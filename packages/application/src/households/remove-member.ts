@@ -9,19 +9,19 @@ import type { HouseholdContext } from './context';
 import { endMembership } from './end-membership';
 import { isCurrentMember } from './former-members';
 
-/** Whom a head removes (CODE-12). */
-const whom = v.object({ member: v.pipe(v.string(), v.uuid()) });
+/** Whom a head removes, or whose profile they delete (CODE-12). */
+export const whom = v.object({ member: v.pipe(v.string(), v.uuid()) });
 
 /**
- * A head removing a member: besides the household and who acts, whether their sign-in is recent,
- * which removing a member needs (ADR-0010 §6).
+ * A head removing a member, or deleting a profile: besides the household and who acts, whether
+ * their sign-in is recent, which removing a member needs (ADR-0010 §6).
  */
 export interface RemovingContext extends HouseholdContext {
   recentSignIn: boolean;
 }
 
 /** Member `memberId` of the household now, with their name, locked until the transaction ends. */
-async function removable(tx: Transaction, memberId: string) {
+export async function lockedMember(tx: Transaction, memberId: string) {
   const [row] = await tx
     .select({ ...profile, name: members.name })
     .from(members)
@@ -52,7 +52,7 @@ export async function memberToRemove(
   const parsed = v.safeParse(whom, input);
   if (!parsed.success) return { ok: false, error: 'not-found' };
   return inHousehold(context.db, context.householdId, async (tx): Promise<MemberToRemoveResult> => {
-    const row = await removable(tx, parsed.output.member);
+    const row = await lockedMember(tx, parsed.output.member);
     if (!row) return { ok: false, error: 'not-found' };
     if (!can(context.member, { action: 'member.remove', member: asMember(row) })) {
       return { ok: false, error: 'not-allowed' };
@@ -96,7 +96,7 @@ export async function removeMember(
     // Before the member's row, the order Start locks them in; it holds the planning lock too.
     const log = await changeLog(tx, context);
     const planning = await planningOf(tx, { lock: true });
-    const row = await removable(tx, parsed.output.member);
+    const row = await lockedMember(tx, parsed.output.member);
     if (!row) return { ok: false, error: 'not-found' };
     if (!can(context.member, { action: 'member.remove', member: asMember(row) })) {
       return { ok: false, error: 'not-allowed' };

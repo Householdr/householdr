@@ -61,6 +61,7 @@ const on = {
   swaps: false,
   'account-page': false,
   'profile-corrections': false,
+  'profile-deletion': false,
   'password-change': false,
   'email-change': false,
 };

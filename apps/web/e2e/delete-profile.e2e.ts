@@ -1,0 +1,91 @@
+import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+
+// A head deletes the profile of a member without an account, after a recent sign-in (ADR-0012 §6,
+// ADR-0010 §6). Behind its release flag (CODE-20).
+
+const flags = {
+  'sign-in': true,
+  onboarding: true,
+  'activity-log': true,
+  'profile-corrections': true,
+  'profile-deletion': true,
+};
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await forceFlags(context, baseURL, flags);
+});
+
+type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
+
+/** Ash Lane, whose head is the account at `email`, with two factors, and Sam, without an account. */
+const household = async (accounts: Accounts, email: string) => {
+  await accounts.addSecondFactor(email);
+  const id = await accounts.addHousehold(email, 'Ash Lane');
+  await accounts.addProfile(id, 'Sam');
+  return id;
+};
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
+    test.use({ javaScriptEnabled });
+
+    test('a head deletes a profile, whose name is then nowhere in the household', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await household(accounts, account.email);
+      // Started, with this week's plan, so it is logged and a nameless record stays.
+      await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+      await accounts.publishThisWeek(id);
+      await signIn(page, account, `/households/${id}`);
+      await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+      await page.getByRole('link', { name: 'Delete Sam’s profile' }).click();
+      await expect(page).toHaveURL(new RegExp(`/households/${id}/members/[^/]+/delete$`));
+      await expect(page).toHaveTitle('Delete Sam’s profile · Ash Lane · Householdr');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Delete Sam’s profile');
+      if (javaScriptEnabled) await expectAccessible(page);
+
+      await page.getByRole('button', { name: 'Delete Sam’s profile' }).click();
+      await expect(page).toHaveURL(`/households/${id}?removed`);
+      const members = page.getByRole('list', { name: 'Members' });
+      await expect(members.getByRole('listitem')).toHaveCount(1);
+      await page.goto(`/households/${id}/activity`);
+      await expect(page.getByText('You removed a former member from the household.')).toBeVisible();
+      await expect(page.getByText('Sam')).toHaveCount(0);
+    });
+  });
+}
+
+test('after an old sign-in, the head confirms it’s them first', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await household(accounts, account.email);
+  await signIn(page, account, `/households/${id}`);
+  await accounts.signedInLongAgo(account.email);
+  await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+  await page.getByRole('link', { name: 'Delete Sam’s profile' }).click();
+  await expect(page.getByRole('link', { name: 'Confirm it’s you' })).toHaveAttribute(
+    'href',
+    '/security?confirm=remove-member',
+  );
+  await expect(page.getByRole('button', { name: 'Delete Sam’s profile' })).toHaveCount(0);
+  await expectAccessible(page, 'to confirm');
+});
+
+test('is not offered while its flag is off (CODE-20)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, 'profile-deletion': false });
+  const id = await household(accounts, account.email);
+  await signIn(page, account, `/households/${id}`);
+  await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Delete Sam’s profile' })).toHaveCount(0);
+});

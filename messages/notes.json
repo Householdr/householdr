@@ -3617,5 +3617,29 @@
   "activity.profile-corrected": {
     "note": "Activity log entry, after the household started: a head corrected the name, role or birth date on the profile of {subject}, a member without an account or a child (ADR-0012 §6, ADR-0018 §5). Never which, or to what. {actor} and {subject} are names, or “a former member”. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, '*' otherwise (ADR-0018 §5, clarification).",
     "needsReview": ["nl"]
+  },
+  "profile.delete": {
+    "note": "Link, for heads, on the page that corrects {name}'s profile, to the page that deletes it. {name} is a member without an account.",
+    "needsReview": ["nl"]
+  },
+  "delete-profile.page-title": {
+    "note": "Browser tab title of the page where a head deletes the profile of {name}, a member of the household {household} without an account (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "delete-profile.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "delete-profile.intro": {
+    "note": "What deleting a profile does: the membership ends as when a head removes the member, and unlike removing, their name goes too.",
+    "needsReview": ["nl"]
+  },
+  "delete-profile.history": {
+    "note": "What stays: the household's records of what they did, without their name (ADR-0012 §6). 'Former member' as the history words it. {name} is there for languages that need it.",
+    "needsReview": ["nl"]
+  },
+  "delete-profile.consent": {
+    "note": "Shown if the profile has a parental consent record, which is kept for a year after the profile is deleted (ADR-0012 §2, §5, clarifications).",
+    "needsReview": ["nl"]
   }
 }

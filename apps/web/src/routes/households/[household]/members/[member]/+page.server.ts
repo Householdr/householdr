@@ -19,8 +19,8 @@ async function correctingContext(locals: App.Locals) {
 export const load = (async ({ locals, params }) => {
   const result = await profileToCorrect(await correctingContext(locals), { member: params.member });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
-  const { household, profile, may, own } = result;
-  return { household, profile, may, own };
+  const { household, profile, may, own, deletable } = result;
+  return { household, profile, may, own, deletable };
 }) satisfies PageServerLoad;
 
 const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : '');

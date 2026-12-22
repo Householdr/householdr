@@ -189,6 +189,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'profile-deletion': {
+    kind: 'release',
+    description:
+      'A page where a head deletes the profile of a member without an account, linked from the page that corrects it (ADR-0012 §6). Turn it on with profile-corrections.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'password-change': {
     kind: 'release',
     description:

@@ -164,6 +164,7 @@ describe('correcting your own name (ADR-0012 §6)', () => {
       profile: { name: 'Alex', role: 'child', birthDate: null, version: 1 },
       may: { name: true, role: false, birthDate: false },
       own: true,
+      deletable: false,
     });
     expect(
       await correct(child, h.alex, { name: 'Lex', role: 'adult', birthDate: '2001-01-01' }),
@@ -182,6 +183,7 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
       profile: { name: 'Kim', role: 'child', birthDate: '2016-03-01', version: 1 },
       may: { name: true, role: true, birthDate: true },
       own: false,
+      deletable: true,
     });
     expect(
       await correct(h.head, kim, { name: 'Kimi', role: 'child', birthDate: '2015-03-01' }),

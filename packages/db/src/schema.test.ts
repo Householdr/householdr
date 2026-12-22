@@ -207,6 +207,11 @@ describe('members', () => {
 
   it('needs a name and a known role', async () => {
     expect(await refusal(addMember({ name: '', role: 'adult' }))).toBe('members_name');
+    // Only a deleted profile has no name: a former member who never shows under one (ADR-0012 §6).
+    const leftAt = new Date('2026-10-08T08:00:00Z');
+    const nameless = { name: '', role: 'adult', leftAt } as const;
+    expect(await refusal(addMember({ ...nameless, showsName: false }))).toBeUndefined();
+    expect(await refusal(addMember({ ...nameless, showsName: true }))).toBe('members_name');
     expect(await refusal(addMember({ name: 'Alex', role: 'owner' as 'adult' }))).toBe(
       'members_role',
     );
@@ -293,6 +298,27 @@ describe('guardians and consents of a child’s profile (ADR-0010 §9)', () => {
     inHousehold(db, householdId, (tx) =>
       tx.insert(profileGuardians).values({ householdId, memberId, accountId }),
     );
+
+  it('detach a consent from a deleted profile only with the child’s name (ADR-0012 §2)', async () => {
+    const child = await withChild();
+    const profileDeletedAt = new Date('2026-10-09T08:00:00Z');
+    const detached = { memberId: null, childName: 'Kim', profileDeletedAt };
+    expect(await refusal(consentOf(child, detached))).toBeUndefined();
+    expect(
+      await refusal(consentOf(child, { ...detached, childBirthDate: '2016-03-01' })),
+    ).toBeUndefined();
+    for (const fields of [
+      { memberId: null },
+      { memberId: null, childName: 'Kim' },
+      { memberId: null, profileDeletedAt },
+      { ...detached, childName: '' },
+      { childName: 'Kim' },
+      { childBirthDate: '2016-03-01' },
+      { profileDeletedAt },
+    ]) {
+      expect(await refusal(consentOf(child, fields))).toBe('parental_consents_child');
+    }
+  });
 
   it('keep the consent’s text, and its language as a language tag', async () => {
     const child = await withChild();

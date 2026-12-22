@@ -77,6 +77,8 @@ type ProfileToCorrectResult =
       may: Correctable;
       /** Whether it is the profile of the member acting. */
       own: boolean;
+      /** Whether they may delete it: a head, one without an account (ADR-0012 §6). */
+      deletable: boolean;
     }
   /** No such member in the household now. */
   | { ok: false; error: 'not-found' }
@@ -103,6 +105,7 @@ export async function profileToCorrect(
       profile: detailsOf(row, may),
       may,
       own: row.id === context.member.id,
+      deletable: can(context.member, { action: 'profile.delete', member: seen(row) }),
     };
   });
 }
