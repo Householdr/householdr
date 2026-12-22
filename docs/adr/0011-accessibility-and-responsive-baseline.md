@@ -1,6 +1,6 @@
 # ADR-0011: Accessibility and responsive-first baseline
 
-- **Status:** Draft
+- **Status:** Accepted
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0008](0008-tech-stack.md) §1, §5, §7 (principles, UI, web APIs),
