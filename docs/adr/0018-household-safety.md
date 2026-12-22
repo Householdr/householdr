@@ -240,26 +240,39 @@ These are excluded on purpose, however often they are requested:
   suspend an account or a household in serious cases, with the reason logged.
 
   > **Clarification (2026-12-22):** **suspending an account that is a head** passes the head role
-  > on as its leaving would (§2), for the role only: in each household where it is a head, it stays
-  > a member and becomes an adult member. Where it was the last head, the adult member with an
-  > account, not suspended, who has been in the household longest becomes head by the rule of §2,
-  > and acts as head once their account has two factors
+  > on as its leaving would (§2), for the role only. The operator suspends an account on evidence,
+  > never on a report alone. In each household where the account is a head, it stays a member and
+  > becomes an adult member, unless the household is paused (below). Where it was the last head,
+  > the role passes by the rule of §2, and the new head acts once their account has two factors
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3). A suspended account can't
-  > name a successor. Once it is an adult member, a head can unlink it from its profile and invite
-  > the person to that profile again (ADR-0010 §5, §8), and later propose them as head again
-  > (ADR-0010 §3). The role passing is logged as making someone a head (§5).
+  > name a successor, and never becomes head by that rule, whoever's leaving brings it into play.
+  > Once the account is an adult member, a head can unlink it from its profile and invite the
+  > person to that profile again (ADR-0010 §5, §8), and later propose them as head again
+  > (ADR-0010 §3). Where the role passes this way, the activity log (§5) shows that it passed by
+  > the rule, naming no one as having done it and saying nothing of the suspension, whose reason
+  > stays in the operator's log (§8, above).
   >
-  > With **no other adult with an account**, the suspended account stays head and the household is
-  > **paused**, not closed: nothing is planned or sent for it until the suspension is lifted, when
-  > it resumes, or the operator closes it, as the last head leaving closes it (§2, clarification).
+  > With **no other adult with an account who isn't suspended**, the suspended account stays head
+  > and the household is **paused**, not closed: nothing is planned or sent for it. It resumes,
+  > with the account still head, when the suspension is lifted. If the account is closed first,
+  > the household follows §2's rule for its last head leaving, and closes if no adult with an
+  > account remains.
   >
-  > **Guardianships** stay with the suspended account (§6) but can't be used while it is
-  > suspended. The child's other guardians keep theirs. A change of guardianship on evidence
-  > follows the operator's process of §6.
+  > **Guardianships** stay with the suspended account, which can't use them while it is
+  > suspended, until the account is closed, as when the person is invited again (ADR-0010 §8). They
+  > then end with it, as a deleted account's do (ADR-0010 §10, clarification). The child's other
+  > guardians keep theirs. A change of guardianship on evidence follows the operator's process of
+  > §6.
   >
-  > **Lifting a suspension** gives the head role back only in a paused household. Elsewhere the
-  > account stays an adult member, and a head can propose it as head again (ADR-0010 §3).
-  > Suspension isn't built yet; this is the rule for when it is.
+  > **Lifting a suspension** where the household wasn't paused: the operator gives the head role
+  > back where the suspension proved unfounded or the owner recovered the account, and whoever
+  > became head meanwhile stays head beside them. Otherwise the account stays an adult member, and a
+  > head can propose it as head again (ADR-0010 §3).
+  >
+  > Suspension isn't built yet; this is the rule for when it is. How a paused household looks to
+  > its members, what happens to a week in progress, inactivity periods while an account is
+  > suspended or a household paused, and a child whose only guardian is suspended are decided when
+  > it is built.
 
 ## Alternatives considered
 
