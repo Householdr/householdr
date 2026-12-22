@@ -29,7 +29,7 @@
 | [0025](0025-public-api-and-connected-apps.md) | A public API, and apps that members connect | Draft |
 | [0026](0026-mcp-server.md) | An MCP server for AI assistants | Draft |
 | [0027](0027-feature-branches.md) | Feature branches, with end-to-end tests only on the way into `main` | Accepted |
-| [0028](0028-e-mail-address-changes-are-one-way.md) | An e-mail address change is one-way | Draft |
+| [0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) | E-mail address changes are one-way, and sign-in changes ask for a factor | Accepted |
 
 ## Planned
 
