@@ -111,10 +111,9 @@ on 8025), where the tests read them: run it with
 brackets, so a hard-coded string or a layout too tight for longer languages stands out
 (ADR-0016 §5).
 
-On WSL2, the wall clock can step back about 2.5 seconds every 30 seconds (`systemd-journald` logs
-"Time jumped backwards"). An end-to-end test, which runs on the real clock, can then fail locally
-and pass in CI: `two-factor.e2e.ts` › "asks for a code with a new password from a reset link", for
-one. Run the file again before looking for the cause in your change.
+On WSL2, the wall clock can step back by up to a few seconds, about every 30 seconds
+(`systemd-journald` logs "Time jumped backwards"). An end-to-end test, which runs on the real clock,
+can then fail locally and pass in CI. Run the file again before looking for the cause in your change.
 
 Every feature starts with an accepted ADR (PROC-1); bug fixes, refactors, tests and copy fixes don't
 need one. Pull requests follow the [template](.github/pull_request_template.md) and the
