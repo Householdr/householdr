@@ -125,6 +125,16 @@ export function nameOf(name: TaskName): string {
   return name.name ?? templateName(name.template);
 }
 
+/**
+ * The name typed in `form`, unless it is the one the form showed, sent back as `shown-name`: saved
+ * unchanged, a template's copy keeps following its template (ADR-0016 §6). A form that shows none
+ * sends any name it has, so an emptied one is refused.
+ */
+export function changedName(form: FormData, name: string): string | undefined {
+  const shown = form.get('shown-name');
+  return typeof shown === 'string' && shown !== '' && name.trim() === shown ? undefined : name;
+}
+
 /** An area’s name as the reader reads it: its own, or its catalogue area’s in their language. */
 export function areaNameText(name: AreaName): string {
   return name.name ?? catalogueAreaName(name.area);

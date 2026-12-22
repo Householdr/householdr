@@ -10,7 +10,7 @@ import {
 } from '#lib/task-schedule.js';
 import { rulesInput, rulesValues, sentRules } from '#lib/task-rules.js';
 import { windowData, windowInput, windowValues } from '#lib/task-window.js';
-import { areaNameText, byName, nameOf } from '#lib/template-names.js';
+import { areaNameText, byName, changedName, nameOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -71,15 +71,6 @@ export const load = (async ({ locals, params }) => {
 const text = (form: FormData, field: string) => {
   const value = form.get(field);
   return typeof value === 'string' ? value : '';
-};
-
-/**
- * The name typed in `form`, unless it is the one the form showed (ADR-0016 §6). A form that shows
- * none sends any name it has, so an emptied one is refused.
- */
-const changedName = (form: FormData, name: string) => {
-  const shown = text(form, 'shown-name');
-  return shown !== '' && name.trim() === shown ? undefined : name;
 };
 
 export const actions = {

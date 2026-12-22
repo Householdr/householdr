@@ -57,7 +57,8 @@ const completionData = ({ id, day, when, at, doers, loggedBy, mayUndo }: PlanCom
 
 /**
  * A week's tasks in the order the plan shows them: by when, then by name in the reader's language
- * (ADR-0016 §6).
+ * (ADR-0016 §6). It mirrors `viewPlan`'s order (window start, date, name, id), with the names
+ * translated; keep the two the same.
  */
 const inOrder = <T extends Omit<WeekPlan['unassigned'][number], 'cause'>>(
   items: readonly T[],

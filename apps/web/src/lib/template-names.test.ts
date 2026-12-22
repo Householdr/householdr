@@ -1,14 +1,15 @@
 import { catalogueAreas, templateKeys } from '@householdr/domain';
 import { describe, expect, it } from 'vitest';
-import { overwriteGetLocale } from '#lib/paraglide/runtime.js';
 import {
   areaNameText,
   byName,
   catalogueAreaName,
+  changedName,
   nameOf,
   templateDescription,
   templateName,
 } from './template-names';
+import { inLanguage } from './testing';
 
 // The catalogue's words in every maintained language (ADR-0016 §6): a template's name follows
 // the reader until someone renames the task.
@@ -29,24 +30,41 @@ describe('the catalogue’s names', () => {
     expect(catalogueAreaName('kitchen', { locale: 'nl' })).toBe('Keuken');
   });
 
-  it('says a task’s or an area’s name in the reader’s language, or as typed', () => {
-    overwriteGetLocale(() => 'nl');
-    expect(nameOf({ template: 'clean-oven' })).toBe('De oven poetsen');
-    expect(nameOf({ name: 'Ramen' })).toBe('Ramen');
-    expect(areaNameText({ area: 'kitchen' })).toBe('Keuken');
-    expect(areaNameText({ name: 'Zolder' })).toBe('Zolder');
-    overwriteGetLocale(() => 'en');
-    expect(nameOf({ template: 'clean-oven' })).toBe('Clean the oven');
-    expect(nameOf({ name: 'Ramen' })).toBe('Ramen');
+  it('says a task’s or an area’s name in the reader’s language, or as typed', async () => {
+    const names = () =>
+      Promise.resolve([
+        nameOf({ template: 'clean-oven' }),
+        nameOf({ name: 'Ramen' }),
+        areaNameText({ area: 'kitchen' }),
+        areaNameText({ name: 'Zolder' }),
+      ]);
+    expect(await inLanguage('nl', names)).toEqual(['De oven poetsen', 'Ramen', 'Keuken', 'Zolder']);
+    expect(await inLanguage('en', names)).toEqual(['Clean the oven', 'Ramen', 'Kitchen', 'Zolder']);
   });
 
-  it('sorts by the words shown, in the reader’s language, then by id', () => {
-    overwriteGetLocale(() => 'nl');
+  it('sorts by the words shown, in the reader’s language, then by id', async () => {
     const list = [
       { id: '2', name: 'Strijken' },
       { id: '3', name: 'Afwas' },
       { id: '1', name: 'Afwas' },
     ];
-    expect(byName(list).map(({ id }) => id)).toEqual(['1', '3', '2']);
+    const sorted = await inLanguage('nl', () => Promise.resolve(byName(list)));
+    expect(sorted.map(({ id }) => id)).toEqual(['1', '3', '2']);
+  });
+
+  it('takes a name sent back as shown, trimmed, as no change, and any other as a new name', () => {
+    const form = (fields: Record<string, string>) => {
+      const body = new FormData();
+      for (const [field, value] of Object.entries(fields)) body.set(field, value);
+      return body;
+    };
+    const shown = form({ 'shown-name': 'Clean the oven' });
+    expect(changedName(shown, ' Clean the oven ')).toBeUndefined();
+    // Even a change of case is a new name.
+    expect(changedName(shown, 'Clean the Oven')).toBe('Clean the Oven');
+    expect(changedName(shown, '')).toBe('');
+    // A form that showed no name sends any it has, an empty one too, which is refused.
+    expect(changedName(form({}), 'Clean the oven')).toBe('Clean the oven');
+    expect(changedName(form({ 'shown-name': '' }), '')).toBe('');
   });
 });

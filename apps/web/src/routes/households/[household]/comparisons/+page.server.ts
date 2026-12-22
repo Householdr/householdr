@@ -15,13 +15,14 @@ async function householdContext(locals: App.Locals) {
   return { db, clock, random, ...locals.membership };
 }
 
+/** A task in the game, by its name in the reader's language (ADR-0016 §6). */
+const named = (task: ComparedTask) => ({ id: task.id, name: nameOf(task) });
+
 /**
  * The next pair to compare, after the pairs skipped, and the member's own burdens as an order
  * (ADR-0003 §3a, §5). Skipping records nothing, so it only asks for this page with one more pair
  * skipped.
  */
-/** A task in the game, by its name in the reader's language (ADR-0016 §6). */
-const named = (task: ComparedTask) => ({ id: task.id, name: nameOf(task) });
 
 export const load = (async ({ locals, url }) => {
   const context = await householdContext(locals);

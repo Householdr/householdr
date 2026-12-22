@@ -6,7 +6,6 @@ import type { Random } from '../ports';
 import { burdenTasks, memberBurdens } from './household-burdens';
 import { byName, justTheName, type NamedTask, type TaskName } from '../tasks/task-name';
 
-/** A task of the household, as the comparison game names it. */
 /** A task in the game, by its own name or its template's (ADR-0016 §6). */
 export type ComparedTask = NamedTask;
 

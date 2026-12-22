@@ -1,7 +1,7 @@
 import { addArea, listAreas, removeArea, renameArea } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { areaNameText, byName } from '#lib/template-names.js';
+import { areaNameText, byName, changedName } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -31,15 +31,6 @@ export const load = (async ({ locals }) => {
 const text = (form: FormData, field: string) => {
   const value = form.get(field);
   return typeof value === 'string' ? value : '';
-};
-
-/**
- * The name typed in `form`, unless it is the one the form showed (ADR-0016 §6). A form that shows
- * none sends any name it has, so an emptied one is refused.
- */
-const changedName = (form: FormData, name: string) => {
-  const shown = text(form, 'shown-name');
-  return shown !== '' && name.trim() === shown ? undefined : name;
 };
 
 export const actions = {
