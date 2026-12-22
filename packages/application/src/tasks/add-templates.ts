@@ -19,7 +19,15 @@ import { written } from './stored-task';
 import { day, sinceLastDone, type TaskRepeatInput } from './task-fields';
 
 type AddTemplatesResult =
-  | { ok: true; taskIds: string[] }
+  | {
+      ok: true;
+      taskIds: string[];
+      /**
+       * Whether setup's step 5 comes next: the household is in setup, and one of the copies usually
+       * follows an outside calendar, whose days are still to set (ADR-0007 §2, §6).
+       */
+      calendarNext: boolean;
+    }
   /** Only heads change tasks, once signed in with two factors (ADR-0001 §2, ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' }
   /**
@@ -102,7 +110,11 @@ export async function addTemplates(
     // area or a copy of one template, nor one add a "Keuken" another is adding (CODE-3; ADR-0007
     // §2, §6, clarifications).
     const [household] = await tx
-      .select({ timeZone: households.timeZone, language: households.language })
+      .select({
+        timeZone: households.timeZone,
+        language: households.language,
+        firstPlanWeek: households.firstPlanWeek,
+      })
       .from(households)
       .for('update');
     if (!household) throw new Error('The household of a member is gone.');
@@ -163,7 +175,10 @@ export async function addTemplates(
       if (!task) throw new Error('No task was written.');
       taskIds.push(task.id);
     }
-    return { ok: true, taskIds };
+    const calendarNext =
+      household.firstPlanWeek === null &&
+      choices.some(({ template }) => templates[template].outsideCalendar);
+    return { ok: true, taskIds, calendarNext };
   });
 }
 

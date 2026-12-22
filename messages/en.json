@@ -1360,5 +1360,19 @@
   "home.show": "Show the tasks",
   "catalogue.choices": "Tasks to add",
   "catalogue.intro-choosing": "The chores that suit your home are ticked already: untick what your household doesn’t do, and tick what’s missing. Once they’re added, you can change how often and how long each one takes on its own page.",
-  "catalogue.none-fit": "No other task in the catalogue suits these answers."
+  "catalogue.none-fit": "No other task in the catalogue suits these answers.",
+  "calendar.page-title": "Collection days · {household} · Householdr",
+  "calendar.title": "Set the collection days",
+  "calendar.intro": "These tasks usually follow someone else’s calendar, such as that of the waste collection. Set each one’s days from that calendar. Until you do, it stays on the schedule shown here.",
+  "calendar.none": "None of your tasks usually follows someone else’s calendar.",
+  "calendar.set": "Set the days",
+  "calendar.saved": "The days of “{task}” are saved.",
+  "calendar.continue": "Continue to the tasks",
+  "calendar.task-page-title": "Collection days of {task} · {household} · Householdr",
+  "calendar.task-title": "{task}: which days is it collected?",
+  "calendar.task-intro": "Give the days of the collection itself, as its calendar has them. If a holiday moves a collection, add an extra date for the new day and a date to leave out for the old one.",
+  "calendar.window": "Set times, around each of these days: {window}",
+  "calendar.save": "Save the days",
+  "calendar.failed": "Saving the days didn’t work",
+  "calendar.back": "Back to the collection days"
 }

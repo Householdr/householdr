@@ -3765,5 +3765,61 @@
   "catalogue.none-fit": {
     "note": "Shown instead of the list when the household can still add chores from the catalogue, but none that suit the answers about the home.",
     "needsReview": ["nl"]
+  },
+  "calendar.page-title": {
+    "note": "Title of the page of setup step 5, in the browser’s tab.",
+    "needsReview": ["nl"]
+  },
+  "calendar.title": {
+    "note": "Heading of setup step 5: the household’s tasks that follow someone else’s calendar, such as putting the bins out (ADR-0007 §2).",
+    "needsReview": ["nl"]
+  },
+  "calendar.intro": {
+    "note": "Introduction above the tasks that follow an outside calendar, each with how often it is done now.",
+    "needsReview": ["nl"]
+  },
+  "calendar.none": {
+    "note": "Shown instead of the list when the household has no such task, such as after removing them.",
+    "needsReview": ["nl"]
+  },
+  "calendar.set": {
+    "note": "Link next to a task to the page where a head sets its collection days. Read out with the task’s name after it.",
+    "needsReview": ["nl"]
+  },
+  "calendar.saved": {
+    "note": "Status message after a head set a task’s collection days. {task} is the task’s name.",
+    "needsReview": ["nl"]
+  },
+  "calendar.continue": {
+    "note": "Link at the end of setup step 5, which can be skipped, to the household’s task list.",
+    "needsReview": ["nl"]
+  },
+  "calendar.task-page-title": {
+    "note": "Title of the page where a head sets one task’s collection days, in the browser’s tab.",
+    "needsReview": ["nl"]
+  },
+  "calendar.task-title": {
+    "note": "Heading of the page where a head sets one task’s collection days. {task} is the task’s name, such as “Put out the recycling”.",
+    "needsReview": ["nl"]
+  },
+  "calendar.task-intro": {
+    "note": "Introduction above the schedule editor for one task’s collection days. A rule, an extra date and a date to leave out are parts of that editor.",
+    "needsReview": ["nl"]
+  },
+  "calendar.window": {
+    "note": "When the task is done around each collection day. {window} is such as “From the day before at 18:00 to the day itself at 07:00” (tasks.window-words).",
+    "needsReview": ["nl"]
+  },
+  "calendar.save": {
+    "note": "Button that saves a task’s collection days.",
+    "needsReview": ["nl"]
+  },
+  "calendar.failed": {
+    "note": "Heading of the summary of what is wrong with a task’s collection days.",
+    "needsReview": ["nl"]
+  },
+  "calendar.back": {
+    "note": "Link from one task’s collection days to the list of tasks that follow an outside calendar.",
+    "needsReview": ["nl"]
   }
 }
