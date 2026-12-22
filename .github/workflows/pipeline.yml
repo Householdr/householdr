@@ -312,10 +312,14 @@ jobs:
       # finding. This gate is narrower: it fails on high and critical findings that have a fix. A
       # finding without a fix, in the base image say, is nothing a release can act on, and failing on
       # it would also block our own security releases. Those are listed in the summary instead, so
-      # they are seen at every release.
+      # they are seen at every release. Every image is scanned and listed before the gate fails.
       - name: '🐳 Container: Scan'
         env:
           GRYPE_CHECK_FOR_APP_UPDATE: 'false'
+          # The findings that fail the release: Grype's `--only-fixed --fail-on high`.
+          FIXABLE: >-
+            [.matches[] | select((.vulnerability.severity == "High" or .vulnerability.severity == "Critical")
+            and .vulnerability.fix.state == "fixed")] | length
           QUERY: >-
             .matches[] | select(.vulnerability.severity == "High" or .vulnerability.severity == "Critical")
             | .vulnerability.fix as $fix | [.vulnerability.id, .vulnerability.severity, .artifact.name,
@@ -324,6 +328,7 @@ jobs:
             | "| " + join(" | ") + " |"
         run: |
           set -o pipefail
+          failed=''
           echo "### Image scan: high and critical findings" >> "$GITHUB_STEP_SUMMARY"
           for service in web worker migrate; do
             image="${IMAGE}-${service}:${GITHUB_SHA}"
@@ -341,8 +346,15 @@ jobs:
                 echo "$rows"
               fi
             } >> "$GITHUB_STEP_SUMMARY"
-            "${RUNNER_TEMP}/grype" "$image" --only-fixed --fail-on high
+            fixable="$(jq "$FIXABLE" "${RUNNER_TEMP}/${service}.json")"
+            if [ "$fixable" -gt 0 ]; then
+              echo "::error title=Image scan::${service} has high or critical findings with a fix (${fixable})."
+              failed=yes
+            fi
           done
+          if [ -n "$failed" ]; then
+            exit 1
+          fi
 
       - name: '🗃️ Artifact: Pack images'
         run: |

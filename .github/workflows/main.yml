@@ -11,7 +11,9 @@ on:
 permissions:
   contents: read
 
-# One run at a time, in order: a release must never be overtaken by the next push's run.
+# One run at a time. A running release is never cancelled. GitHub keeps only the newest waiting run,
+# though, so a later push can replace the release's run before it starts. That release then fails at
+# `🚀 Publish: Check the commit`, and is fixed forward (docs/releasing.md).
 concurrency:
   group: main
   cancel-in-progress: false

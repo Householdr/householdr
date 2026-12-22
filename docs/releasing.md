@@ -28,17 +28,25 @@ it announces it.
 
 ## When a release fails
 
-The tag and the GitHub release exist before the images are pushed, so a failure in the pipeline, the
-scan or the push leaves a release without images.
+The tag and the GitHub release exist before the images are pushed. So a failure in the commit check,
+the pipeline, the scan or the push leaves a release without images.
 
 - **Never move or delete a published tag.** Someone may already have it.
+- **Use "Re-run failed jobs", never "Re-run all jobs".** Re-running all jobs runs release-please again.
+  It finds its pull request already released and creates nothing, so every job after it is skipped. The
+  run goes green, and nothing is published. If that has happened, fix forward.
 - **A transient failure**, such as a runner, the network or the registry: re-run the failed jobs of the
-  same workflow run. They build the same commit.
+  same workflow run. They build the same commit. The jobs hand the build and the images to each other
+  as artifacts, which are kept for one day. After that, a re-run fails, so fix forward.
+- **A failed commit check** (`🚀 Publish: Check the commit`) means release-please released a commit
+  other than the one the run builds. That happens when a later push replaced the release's run before
+  it started (`main.yml`). A re-run can't fix it: fix forward.
 - **A real failure**, such as a failing test or a vulnerability the scan stops: fix forward. The fix
   merges as `fix(...)`, and release-please cuts the next patch version. Edit the failed release's notes
   to say that no images were published for it.
-- **A failed smoke test** means the images are already pushed. Fix forward the same way, and say in
-  the failed release's notes not to use it.
+- **A failed smoke test** means the images are already pushed. If the failure was transient, such as a
+  pull from the registry, re-run the smoke test alone: it pulls again. Otherwise fix forward the same
+  way, and say in the failed release's notes not to use it.
 
 ## After the first release
 
