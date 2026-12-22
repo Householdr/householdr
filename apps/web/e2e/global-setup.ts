@@ -58,6 +58,8 @@ export default async function startServer(config: FullConfig) {
       SMTP_USER: '',
       SMTP_REQUIRE_TLS: 'false',
       MAIL_FROM: 'Householdr <householdr@example.org>',
+      // Any free port: the tests don't ask the worker's health.
+      WORKER_HEALTH_PORT: '0',
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   });

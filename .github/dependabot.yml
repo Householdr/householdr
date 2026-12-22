@@ -33,3 +33,37 @@ updates:
     commit-message:
       prefix: ci
       include: scope
+
+  # The base image of the Dockerfile, pinned by digest (ADR-0008 §13, ADR-0009 §7).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    groups:
+      docker:
+        patterns: ['*']
+    commit-message:
+      prefix: build
+      include: scope
+
+  # The PostgreSQL image of compose.yaml, pinned by digest (ADR-0008 §13, ADR-0009 §7). A new major
+  # version needs every self-hosted database upgraded by hand, so it is a change of its own, never an
+  # update. compose.test.ts fails until CI's service containers in pipeline.yml run the same image,
+  # which Dependabot doesn't update: move them along in the same pull request.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    ignore:
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
+    groups:
+      docker-compose:
+        patterns: ['*']
+    commit-message:
+      prefix: build
+      include: scope

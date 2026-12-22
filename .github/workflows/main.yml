@@ -1,0 +1,173 @@
+# What runs on a push to `main` (ADR-0009 §3, §6, §8): release-please, which keeps the release pull
+# request up to date. When that pull request is merged, it creates the release, and the full pipeline
+# runs on the release's commit. Only when it passes are the images it built and scanned pushed to the
+# GitHub Container Registry, then started from there as a self-hoster would.
+name: '🏁 Main'
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One run at a time. A running release is never cancelled. GitHub keeps only the newest waiting run,
+# though, so a later push can replace the release's run before it starts. That release then fails at
+# `🚀 Publish: Check the commit`, and is fixed forward (docs/releasing.md).
+concurrency:
+  group: main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: '🚀 Publish: Release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      major: ${{ steps.release.outputs.major }}
+      minor: ${{ steps.release.outputs.minor }}
+    steps:
+      # A pull request opened with the workflow's own token starts no workflows, so the release pull
+      # request would never get the title check `main` requires (ADR-0009 §6). The token can only do
+      # what release-please does: write the release pull request, its labels and the release.
+      - name: '🚀 Publish: App token'
+        id: token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: '🚀 Publish: Release'
+        id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          token: ${{ steps.token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      # The images are built from this run's commit, so the release must be that commit too, or a
+      # later commit would be pushed under its version (ADR-0009 §6).
+      - name: '🚀 Publish: Check the commit'
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          RELEASED: ${{ steps.release.outputs.sha }}
+        run: |
+          if [ "$RELEASED" != "$GITHUB_SHA" ]; then
+            echo "::error title=Release::The release is ${RELEASED}, but this run builds ${GITHUB_SHA}."
+            exit 1
+          fi
+
+  pipeline:
+    name: '🚦 Pipeline'
+    needs: release
+    if: needs.release.outputs.created == 'true'
+    uses: ./.github/workflows/pipeline.yml
+    with:
+      e2e: true
+      images: true
+
+  # Pushes the images the pipeline built and scanned, not new ones: a release is exactly what CI
+  # tested (ADR-0009 §6). The only job that may write packages (§8).
+  publish:
+    name: '🚀 Publish: Images'
+    needs: [release, pipeline]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ${{ github.event.repository.name }}
+    steps:
+      - name: '🗃️ Artifact: Download images'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: images
+          path: ${{ runner.temp }}/images
+
+      - name: '🐳 Container: Load'
+        env:
+          ARCHIVE: ${{ runner.temp }}/images/images.tar.zst
+        run: |
+          set -o pipefail
+          zstd -dc "$ARCHIVE" | docker load
+
+      - name: '🚀 Publish: Sign in'
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+
+      - name: '🚀 Publish: Images'
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          MINOR: ${{ needs.release.outputs.major }}.${{ needs.release.outputs.minor }}
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for service in web worker migrate; do
+            built="${IMAGE}-${service}:${GITHUB_SHA}"
+            for tag in "$VERSION" "$MINOR" "$GITHUB_SHA"; do
+              docker tag "$built" "${registry}-${service}:${tag}"
+              docker push --quiet "${registry}-${service}:${tag}"
+            done
+          done
+
+  # Starts the release from the registry with compose.yaml, as docs/self-hosting.md does, and waits
+  # until every service is healthy (ADR-0021 §5).
+  smoke:
+    name: '🧪 Test: Smoke'
+    needs: [release, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: '📂 Source: Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Only while the packages are private, as a new package is until an admin makes it public
+      # after the first release (docs/releasing.md). Then this step and `packages: read` go, so the
+      # smoke test pulls as a self-hoster does, without signing in.
+      - name: '🐳 Container: Sign in'
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+
+      # The release's own .env.example names its version, as docs/self-hosting.md promises; only the
+      # secrets and the address are set here.
+      - name: '🧪 Test: Settings'
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          if ! grep -qxF "HOUSEHOLDR_VERSION=${VERSION}" .env.example; then
+            echo "::error title=Smoke test::.env.example doesn't name version ${VERSION}."
+            exit 1
+          fi
+          cp .env.example .env
+          sed -i \
+            -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 32)|" \
+            -e "s|^MIGRATION_DATABASE_PASSWORD=.*|MIGRATION_DATABASE_PASSWORD=$(openssl rand -hex 32)|" \
+            -e "s|^APP_DATABASE_PASSWORD=.*|APP_DATABASE_PASSWORD=$(openssl rand -hex 32)|" \
+            -e "s|^SESSION_SECRET=.*|SESSION_SECRET=$(openssl rand -hex 32)|" \
+            -e "s|^ORIGIN=.*|ORIGIN=http://localhost:3000|" \
+            .env
+
+      - name: '🐳 Container: Start the release'
+        run: docker compose up --detach --wait --wait-timeout 180
+
+      - name: '🧪 Test: Health'
+        run: curl --fail --silent --show-error http://127.0.0.1:3000/health
+
+      - name: '🐳 Container: Logs'
+        if: ${{ !cancelled() }}
+        run: docker compose logs --no-color
+
+      - name: '🐳 Container: Stop'
+        if: ${{ !cancelled() }}
+        run: docker compose down --volumes

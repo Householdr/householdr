@@ -1,0 +1,110 @@
+# A self-hosted Householdr (ADR-0021 §5). docs/self-hosting.md says how to set it up: put this file
+# and a .env made from .env.example in one folder, then run `docker compose up -d`.
+#
+# Each service gets only the settings it reads. The web app and the worker never see the password of
+# the role that owns the tables, which row-level security doesn't bind (ADR-0008 §9). Neither gets
+# Flipt's settings: a self-hosted instance runs on the flag registry's defaults (ADR-0015 §4), so it
+# gets exactly the released features.
+name: householdr
+
+x-database-url: &database-url postgres://householdr_app:${APP_DATABASE_PASSWORD:?Set APP_DATABASE_PASSWORD in .env}@postgres:5432/householdr
+
+services:
+  # Upstream PostgreSQL (ADR-0008 §13). Its first start creates the database, the role that owns the
+  # tables and the role the app connects as, neither a superuser (ADR-0008 §9, clarification). The
+  # superuser, postgres, is only for administration from inside the container.
+  postgres:
+    image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336 # 18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: householdr
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      MIGRATION_DATABASE_PASSWORD: ${MIGRATION_DATABASE_PASSWORD:?Set MIGRATION_DATABASE_PASSWORD in .env}
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?Set APP_DATABASE_PASSWORD in .env}
+    configs:
+      - source: roles
+        target: /docker-entrypoint-initdb.d/roles.sh
+    volumes:
+      - postgres:/var/lib/postgresql
+    # Over TCP: while the first start creates the database and the roles, PostgreSQL listens on its
+    # socket only, so `migrate` waits until that is done.
+    healthcheck:
+      test: pg_isready --host 127.0.0.1 --username postgres --dbname householdr
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Brings the database up to this release, then exits. The others start only once it has succeeded.
+  migrate:
+    image: ghcr.io/householdr/householdr-migrate:${HOUSEHOLDR_VERSION:?Set HOUSEHOLDR_VERSION in .env}
+    environment:
+      MIGRATION_DATABASE_URL: postgres://householdr:${MIGRATION_DATABASE_PASSWORD}@postgres:5432/householdr
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Reachable from this machine only: put your reverse proxy in front of it for TLS.
+  web:
+    image: ghcr.io/householdr/householdr-web:${HOUSEHOLDR_VERSION}
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:3000:3000
+    environment:
+      ORIGIN: ${ORIGIN:?Set ORIGIN in .env}
+      ADDRESS_HEADER: ${ADDRESS_HEADER-X-Forwarded-For}
+      XFF_DEPTH: ${XFF_DEPTH-1}
+      DATABASE_URL: *database-url
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      TOTP_ENCRYPTION_KEYS: ${TOTP_ENCRYPTION_KEYS:-}
+      TOTP_ENCRYPTION_KEY_CURRENT: ${TOTP_ENCRYPTION_KEY_CURRENT:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      BREACHED_PASSWORD_CHECK: ${BREACHED_PASSWORD_CHECK:-true}
+      TERMS_URL: ${TERMS_URL:-}
+      TERMS_VERSION: ${TERMS_VERSION:-}
+      SECURITY_CONTACT: ${SECURITY_CONTACT:-}
+      SECURITY_POLICY_URL: ${SECURITY_POLICY_URL:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Background jobs, not reachable from outside (ADR-0017 §9).
+  worker:
+    image: ghcr.io/householdr/householdr-worker:${HOUSEHOLDR_VERSION}
+    restart: unless-stopped
+    # Running jobs get up to 30 seconds to finish when the worker stops.
+    stop_grace_period: 40s
+    environment:
+      ORIGIN: ${ORIGIN}
+      DATABASE_URL: *database-url
+      SESSION_SECRET: ${SESSION_SECRET}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST in .env}
+      SMTP_PORT: ${SMTP_PORT:?Set SMTP_PORT in .env}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM in .env}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-true}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+configs:
+  # The owner, which runs the migrations, and the role the web app and the worker connect as, which
+  # only reads and writes data as the migrations grant it (ADR-0008 §9, clarification). Runs on the
+  # database's first start only. The owner of the database owns its public schema too.
+  roles:
+    content: |
+      set -e
+      psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_DB" \
+        --set owner_password="$$MIGRATION_DATABASE_PASSWORD" \
+        --set app_password="$$APP_DATABASE_PASSWORD" <<'SQL'
+      create role householdr login password :'owner_password';
+      create role householdr_app login password :'app_password';
+      alter database householdr owner to householdr;
+      SQL
+
+volumes:
+  postgres:

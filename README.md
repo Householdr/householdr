@@ -17,13 +17,15 @@ service, and everything you need to host it yourself
 
 ## Status
 
-**Stage 0: foundations.** The product is designed in
+**Before the first release.** The product is designed in
 [architecture decision records](docs/adr/README.md); ADRs move from `Draft` to `Accepted` once
 reviewed, and only accepted ADRs are built
-([ADR-0022](docs/adr/0022-development-standards-and-adr-first.md)). The workspace, the toolchain, the app
-skeletons and the pull-request pipeline are in place; the domain package comes next, then everything
-a household would see. There is nothing to run or self-host yet: self-hosting documentation and the
-`compose.yaml` arrive with the first releases.
+([ADR-0022](docs/adr/0022-development-standards-and-adr-first.md)). Most of what a household would see
+is built: signing up, households and invitations, tasks and how heavy each is for whom, the weekly
+plan, balances, absences and notifications. Every feature sits behind a release flag until it is
+released ([ADR-0015](docs/adr/0015-feature-flags-and-experiments.md)), and every flag is still off.
+So a release installs and runs, as [self-hosting](#self-hosting) describes, but offers no sign-up
+yet: a feature reaches a release once its flag is removed or defaults to on.
 
 | Package | Holds |
 |---|---|
@@ -43,14 +45,17 @@ enforces it.
 - [Architecture decision records](docs/adr/README.md): what the product does and why.
 - [Development standards](docs/standards/README.md): how code is written, as numbered rules
   (`PROC-*`, `PRIN-*`, `CODE-*`, `UI-*`, `TEST-*`, `SEC-*`).
+- [Self-hosting Householdr](docs/self-hosting.md): running an instance of your own.
+- [Releasing Householdr](docs/releasing.md): how a release happens, and what to do when one fails.
 - [AGENTS.md](AGENTS.md): the entry point for AI coding agents.
 
 ## Self-hosting
 
 A self-hosted instance runs `web`, `worker`, `migrate` and `postgres` from the published container
-images, behind a reverse proxy for TLS of your choice. You provide a server, a domain, SMTP credentials
-and VAPID keys for push; every setting is an environment variable, listed in
-[`.env.example`](.env.example). Nothing is ever sent back to us: no telemetry, no update checks, no
+images with [`compose.yaml`](compose.yaml), behind a reverse proxy for TLS of your choice. You provide
+a server, a domain, SMTP credentials and VAPID keys for push; every setting is an environment
+variable, listed in [`.env.example`](.env.example). [Self-hosting Householdr](docs/self-hosting.md)
+says how to set one up, upgrade it and back it up. Nothing is ever sent back to us: no telemetry, no update checks, no
 licence server. See [ADR-0021](docs/adr/0021-self-hosted-edition.md) §5.
 
 Whoever runs an instance is the controller of the data in it.
