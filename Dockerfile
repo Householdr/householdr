@@ -11,7 +11,8 @@ LABEL org.opencontainers.image.source=https://github.com/Householdr/householdr \
       org.opencontainers.image.licenses=FSL-1.1-ALv2
 ENV NODE_ENV=production
 # /app and the files copied into it belong to root, so a service can't change its own code. Each
-# service switches back to the user without rights once its files are in.
+# service switches back to the user without rights, 65532 (distroless's nonroot), once its files
+# are in: by number, so Kubernetes can check `runAsNonRoot` (ADR-0008 §13).
 USER root
 WORKDIR /app
 
@@ -24,7 +25,7 @@ ENV PORT=3000
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
   CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-USER nonroot
+USER 65532
 CMD ["build"]
 
 # The background jobs, bundled with everything they use; any number of replicas.
@@ -34,7 +35,7 @@ COPY apps/worker/build ./build
 ENV WORKER_HEALTH_PORT=3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
   CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:' + process.env.WORKER_HEALTH_PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
-USER nonroot
+USER 65532
 CMD ["build/index.js"]
 
 # The migrations, run to completion before each release's web app and worker start. The bundle
@@ -43,5 +44,5 @@ FROM runtime AS migrate
 COPY packages/db/package.json ./
 COPY packages/db/migrations ./migrations
 COPY packages/db/build ./build
-USER nonroot
+USER 65532
 CMD ["build/migrate-database.js"]
