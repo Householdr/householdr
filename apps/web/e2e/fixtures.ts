@@ -118,6 +118,14 @@ export async function expectAccessible(page: Page, state = 'page') {
       impact: violation.impact,
       elements: violation.nodes.map((node) => node.target.join(' ')),
     }));
+    // For the run summary's violations by page (ADR-0009 §9), as a property of the JUnit report.
+    if (found.length > 0) {
+      const path = new URL(page.url()).pathname;
+      test.info().annotations.push({
+        type: 'axe',
+        description: JSON.stringify({ page: path, state, colorScheme, violations: found }),
+      });
+    }
     expect(found, `Accessibility problems (${state}, ${colorScheme})`).toEqual([]);
   }
   await withColorScheme(page, 'light');
