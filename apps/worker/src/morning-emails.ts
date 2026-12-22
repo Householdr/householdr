@@ -43,16 +43,27 @@ function cut(text: string, length: number) {
   return characters.length <= length ? text : `${characters.slice(0, length - 1).join('')}…`;
 }
 
-/** `about`, with the names of members and tasks in it cut as an e-mail shows them. */
+/**
+ * `about`, with the names of members and tasks in it cut as an e-mail shows them. Each kind is
+ * named, so a new one doesn't compile until it says what of it to cut.
+ */
 function cutNames(about: NotificationAbout): NotificationAbout {
-  if (!('give' in about)) return about;
-  const { member, give, take } = about;
-  return {
-    ...about,
-    member: member === null ? null : cut(member, nameLength),
-    give: cut(give, nameLength),
-    take: take === null ? null : cut(take, nameLength),
-  };
+  switch (about.kind) {
+    case 'plan.drafted':
+    case 'plan.published':
+      return about;
+    case 'swap.proposed':
+    case 'swap.accepted':
+    case 'swap.declined': {
+      const { member, give, take } = about;
+      return {
+        ...about,
+        member: member === null ? null : cut(member, nameLength),
+        give: cut(give, nameLength),
+        take: take === null ? null : cut(take, nameLength),
+      };
+    }
+  }
 }
 
 /**

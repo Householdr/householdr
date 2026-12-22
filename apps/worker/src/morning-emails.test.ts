@@ -132,18 +132,21 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
   it('writes the names of tasks and members as plain text, cut to 50 characters', () => {
     const long = (name: string) => `${name} ${'x'.repeat(60)}`;
     const shown = (name: string) => `${long(name).slice(0, 49)}…`;
+    // Each of these is one character on screen, of several code points.
+    const chef = '👩🏽‍🍳';
+    const zoe = 'Zoe\u0301';
     const swap = {
       kind: 'swap.proposed' as const,
       week: days,
-      member: long('<i>Alex</i>'),
-      give: long('Dishes & pans'),
+      member: `${zoe} ${chef.repeat(60)}`,
+      give: long('<i>Dishes</i> & pans'),
       take: long('Bins'),
     };
     const { text, html } = morningEmail({ ...prepared, notifications: [swap] }, 'h-1', origin);
     expect(text).toContain(
-      `- ${shown('<i>Alex</i>')} offers you ${shown('Dishes & pans')}, for your ${shown('Bins')}.`,
+      `- ${zoe} ${chef.repeat(45)}… offers you ${shown('<i>Dishes</i> & pans')}, for your ${shown('Bins')}.`,
     );
-    expect(html).toContain('&lt;i&gt;Alex&lt;/i&gt;');
+    expect(html).toContain('&lt;i&gt;Dishes&lt;/i&gt; &amp; pans');
     expect(html).not.toContain('<i>');
   });
 
