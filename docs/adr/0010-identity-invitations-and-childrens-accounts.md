@@ -356,7 +356,12 @@ A child can take part in three ways, in increasing independence:
 > leave, since a child can't: the child's profile stays a member of each household, without an
 > account, and heads act for it as for any profile. The account's guardians keep guarding that
 > profile in the households they belong to, and its consent record goes back to the profile it came
-> from (§9, clarification). Where none of the guardians belongs to a household, the profile there is
+> from (§9, clarification). If that profile is gone, the record keeps the child's name and birth
+> date, and its year starts, as when a profile is deleted
+> ([ADR-0012](0012-privacy-and-data-protection.md) §2, §5, clarifications). Each profile keeps the
+> account's birth date, which its heads keep from then on, as for any profile without an account
+> ([ADR-0012](0012-privacy-and-data-protection.md) §6, clarification), so nothing changes for the
+> child's share, minimum ages or 18th birthday. Where none of the guardians belongs to a household, the profile there is
 > left without a guardian, which the delete page warns of without stopping the deletion
 > ([ADR-0018](0018-household-safety.md) §2). The child's **burden evidence** goes with the account
 > ([ADR-0012](0012-privacy-and-data-protection.md) §6), so the profile's estimates start again from
@@ -367,9 +372,10 @@ A child can take part in three ways, in increasing independence:
 > child without a guardian, but doesn't stop the deletion
 > ([ADR-0018](0018-household-safety.md) §2). Consents it gave are kept for their year
 > ([ADR-0012](0012-privacy-and-data-protection.md) §5, clarification). Like leaving, deleting an
-> account is not logged and sends no e-mail ([ADR-0018](0018-household-safety.md) §8). Other members
-> get no e-mail, push or in-app notice either: work that moves to them simply appears in their
-> plans, and heads see only the membership change.
+> account is not logged, and sends its holder no e-mail ([ADR-0018](0018-household-safety.md) §8).
+> Leaving, and deleting an account, send other members nothing: no e-mail, push or in-app notice.
+> Work that moves to them simply appears in their plans. Heads get only the in-app notice that a
+> member left ([ADR-0014](0014-notifications-and-reminders.md) §2).
 
 ## Alternatives considered
 

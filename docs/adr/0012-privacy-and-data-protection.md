@@ -105,11 +105,13 @@ touches it, and how people exercise their rights.
 > the account is deleted. An **account** keeps the **day it was last used**, when a session was
 > started or used. A **household** keeps the **day it was last opened** by a member with an
 > account. These two days serve only to delete inactive accounts and households (§5), on the basis
-> of legitimate interest (f), and are shown to nobody ([ADR-0018](0018-household-safety.md) §3).
+> of legitimate interest (f), and are shown to nobody else
+> ([ADR-0018](0018-household-safety.md) §3); the account's own day is in its export (§6,
+> clarification).
 > When the account that gave a **consent record** is deleted, the record keeps that person's name
 > and e-mail address. When the child's profile is deleted, it keeps the child's name and birth
 > date. Either way it still proves who consented for which child, on the same basis (c). What it
-> keeps is shown to nobody in the household, and kept only as that proof.
+> keeps is shown to nobody, guardians included, and kept only as that proof.
 
 What is deliberately **not** stored:
 
@@ -200,7 +202,8 @@ by the fewest people possible, and every such access is logged with its reason.
 > "Former member". An inactive household is deleted as §6 deletes a household after its grace
 > period, with everything in it except the consent records, which keep the child's name and birth
 > date (§2, clarification) and are kept for their year. It gets no grace period of its own, since
-> its heads were warned 30 days before.
+> its heads were warned 30 days before, and it isn't deleted if a member with an account opens it
+> in those 30 days, as an account isn't if its holder signs in.
 
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
@@ -240,15 +243,17 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >
 > - The **account**: its name, e-mail address, culture and terms, when it was created and the day
 >   it was last used (§2, clarification), its **sign-in methods** without anything secret (passkey
->   names and dates, and whether two factors are on), its **sessions**, its **notification
->   preferences**, its **push subscriptions** without their keys, and its **in-app notifications**.
+>   names and dates, and whether two factors are on), its **sessions**, its **guardianships**
+>   (which children's profiles or accounts it guards), its **notification preferences**, its **push
+>   subscriptions** without their keys, when pushes were sent to it (§2, clarification), and its
+>   **in-app notifications**.
 > - For each household it is in, or has left as a former member
 >   ([ADR-0018](0018-household-safety.md) §2, clarification), the person's own:
 >   - profile and role
 >   - share, and its changes
 >   - availability (absences, times they couldn't, temporary shares)
 >   - constraints set on them, which in the app only heads see
->     ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §1)
+>     ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §3, clarification)
 >   - their assignments in each plan
 >   - completions they logged or were credited for, with the exact times of their own
 >   - swaps they proposed or answered ([ADR-0002](0002-balance-ledger.md) §5)
@@ -268,9 +273,10 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > The worker builds the file. The *export ready* e-mail
 > ([ADR-0014](0014-notifications-and-reminders.md) §2) links to the account's own page, where the
 > file downloads only while signed in to that account. The e-mail carries no token. There is one
-> export at a time, kept 24 hours (§5): a new one can be asked for once the last is ready, and
-> replaces it. The *export ready* e-mail counts toward the e-mails to one address
-> ([ADR-0017](0017-security-baseline.md) §5, clarification), so asking is limited as they are.
+> export at a time, kept 24 hours (§5): a new one can be asked for once the last has been
+> downloaded or has expired, and replaces it. Its e-mail goes only to the account's own address, so
+> it doesn't count toward the e-mails anyone can make us send to an address
+> ([ADR-0017](0017-security-baseline.md) §5).
 
 > **Clarification (2026-12-22):** **deleting a household** goes in steps:
 >
