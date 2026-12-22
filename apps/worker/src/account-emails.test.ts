@@ -174,6 +174,7 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
       'https://',
       'mailto:',
       'mailto:abuse',
+      'mailto:100%@example.org',
       'tel:+3212345678',
     ]) {
       expect(() => reportContactOf({ ABUSE_CONTACT: wrong }, logger)).toThrow(
@@ -183,8 +184,13 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
   });
 
   it('link no security contact that isn’t a link, and say so once, without stopping', () => {
-    // security.txt allows these (RFC 9116 §2.5.3); an e-mail can't link them.
-    for (const other of ['security@example.org', 'tel:+3212345678', 'https:']) {
+    // security.txt allows the first two (RFC 9116 §2.5.3); an e-mail can't link any of them.
+    for (const other of [
+      'security@example.org',
+      'tel:+3212345678',
+      'https:',
+      'mailto:100%@example.org',
+    ]) {
       const logger = recordingLogger();
       expect(reportContactOf({ SECURITY_CONTACT: other }, logger)).toBeNull();
       expect(logger.lines).toEqual([

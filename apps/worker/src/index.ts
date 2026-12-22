@@ -61,16 +61,16 @@ const mailAddress = /^[^\s@]+@[^\s@]+$/;
  * an `https:` URL with a host. A bare address or a `tel:` URI, which security.txt allows, isn't.
  */
 function linkable(contact: string) {
-  let url: URL;
   try {
-    url = new URL(contact);
+    const url = new URL(contact);
+    if (url.protocol === 'https:') return url.hostname !== '';
+    if (url.protocol !== 'mailto:') return false;
+    // Throws on a % that encodes nothing, which a URL may hold.
+    const addresses = decodeURIComponent(url.pathname).split(',');
+    return addresses.every((address) => mailAddress.test(address.trim()));
   } catch {
     return false;
   }
-  if (url.protocol === 'https:') return url.hostname !== '';
-  if (url.protocol !== 'mailto:') return false;
-  const addresses = decodeURIComponent(url.pathname).split(',');
-  return addresses.every((address) => mailAddress.test(address.trim()));
 }
 
 /**
