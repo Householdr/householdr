@@ -1,4 +1,5 @@
 import { goto } from '$app/navigation';
+import { resolve } from '$app/paths';
 import { onMount } from 'svelte';
 import { languageName } from '#lib/intl.js';
 import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
@@ -90,7 +91,7 @@ export function useInvitationSignUp(profile: string, languages: readonly string[
         return;
       }
       const { household } = (await finished.json()) as { household: string };
-      await goto(`/households/${household}`);
+      await goto(resolve('/households/[household]', { household }));
     } catch {
       // Cancelled, timed out, or refused by the browser or the authenticator.
       outcome = 'not-created';

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -11,7 +11,7 @@
   import type { MemberShare, Role, TemporaryShareField } from '@householdr/application';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
 
   /** A role in words. */
   const roles: Record<Role, () => string> = {
@@ -305,7 +305,7 @@
     {/each}
   </ul>
 
-  <a href="/households/{page.params.household}" class="underline underline-offset-4">
+  <a href={resolve('/households/[household]', params)} class="underline underline-offset-4">
     {m['settings.back']()}
   </a>
 </main>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import OneOffDetails from '#lib/components/OneOffDetails.svelte';
   import OneOffFields from '#lib/components/OneOffFields.svelte';
@@ -16,7 +16,7 @@
   import { defaultOnMiss } from '@householdr/domain';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
 
   const invalid = $derived(form?.invalid ?? []);
   const refused = $derived(invalid.map((id) => ({ id, problem: taskProblems[id]() })));
@@ -80,7 +80,7 @@
 
   <!-- Every member sees the areas, which group the tasks (ADR-0001 §1, clarification). -->
   <a
-    href="/households/{page.params.household}/tasks/areas"
+    href={resolve('/households/[household]/tasks/areas', params)}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['tasks.areas']()}
@@ -94,7 +94,7 @@
         <TaskListItem
           id={task.id}
           name={task.name}
-          household={page.params.household}
+          household={params.household}
           mayChange={data.mayChangeTasks}
         >
           <TaskDetails {task} locale={data.locale} />
@@ -113,7 +113,7 @@
             <TaskListItem
               id={task.id}
               name={task.name}
-              household={page.params.household}
+              household={params.household}
               mayChange={data.mayChangeTasks}
             >
               <TaskDetails {task} locale={data.locale} />
@@ -141,7 +141,10 @@
             {#if oneOff.mayChange}
               <Button
                 id="edit-{oneOff.id}"
-                href="/households/{page.params.household}/tasks/one-off/{oneOff.id}"
+                href={resolve('/households/[household]/tasks/one-off/[task]', {
+                  household: params.household,
+                  task: oneOff.id,
+                })}
                 variant="outline"
                 class="self-start"
                 aria-labelledby="edit-{oneOff.id} task-{oneOff.id}"
@@ -234,7 +237,7 @@
   {/if}
 
   <a
-    href="/households/{page.params.household}"
+    href={resolve('/households/[household]', params)}
     class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
   >
     {m['tasks.back']({ household: data.household })}

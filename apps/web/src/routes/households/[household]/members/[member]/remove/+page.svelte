@@ -1,11 +1,11 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import { Button } from '#lib/components/ui/button/index.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, params }: PageProps = $props();
 </script>
 
 <svelte:head>
@@ -28,7 +28,10 @@
   {#if data.confirm}
     <!-- Removing a member needs a recent sign-in (ADR-0010 §6). -->
     <p>{m['remove.confirm']()}</p>
-    <a href="/security" class="flex min-h-11 items-center self-start underline underline-offset-4">
+    <a
+      href={resolve('/security')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
       {m['remove.confirm-link']()}
     </a>
   {:else}
@@ -40,7 +43,7 @@
   {/if}
 
   <a
-    href="/households/{page.params.household}"
+    href={resolve('/households/[household]', params)}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['remove.keep']({ name: data.name })}
