@@ -79,7 +79,10 @@ export async function reportUnavailable(
           endsAt,
         });
       }
-      await reallocateUnavailable(tx, { planning, now }, member.id);
+      await reallocateUnavailable(tx, { planning, now }, member.id, {
+        householdId: context.householdId,
+        actor: context.member.id,
+      });
       if (!member.hasAccount) await log('unavailable.reported', member.id);
       return { ok: true };
     },

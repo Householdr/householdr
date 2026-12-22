@@ -124,16 +124,38 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     };
     const swap = { week, member: 'Alex', give: 'Vacuum', take: null };
     const said = (about: PreparedPush['about']) => pushContent({ ...push, about }, 'h-1').body;
-    expect(said({ kind: 'swap.proposed', ...swap })).toBe(
-      'Alex offers you Vacuum, for nothing in return.',
-    );
-    expect(said({ kind: 'swap.proposed', ...swap, take: 'Laundry' })).toBe(
+    const proposed = { kind: 'swap.proposed' as const, ...swap, applies: true };
+    expect(said(proposed)).toBe('Alex offers you Vacuum, for nothing in return.');
+    expect(said({ ...proposed, take: 'Laundry' })).toBe(
       'Alex offers you Vacuum, for your Laundry.',
+    );
+    expect(said({ ...proposed, take: 'Laundry', applies: false })).toBe(
+      'Alex offered you Vacuum, but the offer no longer applies.',
     );
     expect(said({ kind: 'swap.accepted', ...swap })).toBe('Alex accepted your offer of Vacuum.');
     expect(said({ kind: 'swap.declined', ...swap, member: null })).toBe(
       'A former member declined your offer of Vacuum.',
     );
+    // Never why, nor who (ADR-0018 §8).
+    expect(said({ kind: 'swap.closed', week, give: 'Vacuum' })).toBe(
+      'Your offer of Vacuum no longer applies: one of its tasks changed.',
+    );
+  });
+
+  it('says how many of the member’s tasks changed, never why', () => {
+    const push = { account: 'a', culture: 'nl-BE', targets: [], household: 'Ash Lane' };
+    const week = {
+      first: Temporal.PlainDate.from('2026-10-12'),
+      last: Temporal.PlainDate.from('2026-10-18'),
+    };
+    const said = (count: number) =>
+      pushContent({ ...push, about: { kind: 'plan.changed', week, count } }, 'h-1');
+    expect(said(1)).toEqual({
+      title: 'Ash Lane',
+      body: '1 task in your plan changed.',
+      path: '/households/h-1/plan',
+    });
+    expect(said(3).body).toBe('3 tasks in your plan changed.');
   });
 });
 

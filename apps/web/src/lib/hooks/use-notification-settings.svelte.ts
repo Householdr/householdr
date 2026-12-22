@@ -27,6 +27,11 @@ export function useNotificationSettings(locale: string) {
       who: m['notification-settings.plan-published-who'](),
     },
     {
+      field: 'plan.changed',
+      name: m['notification-settings.plan-changed'](),
+      who: m['notification-settings.plan-changed-who'](),
+    },
+    {
       field: 'swaps',
       name: m['notification-settings.swaps'](),
       who: m['notification-settings.swaps-who'](),
@@ -51,6 +56,7 @@ export function useNotificationSettings(locale: string) {
 
   const problems: Record<PreferencesField, () => string> = {
     'plan.published': m['notification-settings.invalid-channel'],
+    'plan.changed': m['notification-settings.invalid-channel'],
     swaps: m['notification-settings.invalid-channel'],
     'plan.drafted': m['notification-settings.invalid-channel'],
     quietStart: m['notification-settings.invalid-time'],

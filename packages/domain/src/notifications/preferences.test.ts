@@ -16,6 +16,7 @@ describe('defaultPreferences (ADR-0014 §2–§5)', () => {
   it('pushes every category, keeps quiet from 21:30 to 07:30, and falls back to e-mail', () => {
     expect(defaultPreferences.channels).toEqual({
       'plan.published': 'push',
+      'plan.changed': 'push',
       swaps: 'push',
       'plan.drafted': 'push',
     });
@@ -29,13 +30,20 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
   it('chooses each kind by its row of the catalogue, one row for every swap notification', () => {
     expect(categoryOf('plan.published')).toBe('plan.published');
     expect(categoryOf('plan.drafted')).toBe('plan.drafted');
+    expect(categoryOf('plan.changed')).toBe('plan.changed');
     expect(categoryOf('swap.proposed')).toBe('swaps');
     expect(categoryOf('swap.accepted')).toBe('swaps');
     expect(categoryOf('swap.declined')).toBe('swaps');
+    expect(categoryOf('swap.closed')).toBe('swaps');
   });
 
   it('lists every category with a default, in the catalogue’s order', () => {
-    expect(notificationCategories).toEqual(['plan.published', 'swaps', 'plan.drafted']);
+    expect(notificationCategories).toEqual([
+      'plan.published',
+      'plan.changed',
+      'swaps',
+      'plan.drafted',
+    ]);
     expect(Object.keys(defaultPreferences.channels).sort()).toEqual(
       notificationCategories.toSorted(),
     );
@@ -44,14 +52,19 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
 
 describe('channelsWith (ADR-0014 §3, clarification)', () => {
   it('keeps what the account chose', () => {
-    expect(
-      channelsWith({ 'plan.published': 'email', swaps: 'push', 'plan.drafted': 'app' }),
-    ).toEqual({ 'plan.published': 'email', swaps: 'push', 'plan.drafted': 'app' });
+    const chosen = {
+      'plan.published': 'email',
+      'plan.changed': 'push-and-email',
+      swaps: 'push',
+      'plan.drafted': 'app',
+    } as const;
+    expect(channelsWith(chosen)).toEqual(chosen);
   });
 
   it('gives a category the account hasn’t chosen for its catalogue default', () => {
     expect(channelsWith({ 'plan.published': 'push-and-email' })).toEqual({
       'plan.published': 'push-and-email',
+      'plan.changed': 'push',
       swaps: 'push',
       'plan.drafted': 'push',
     });
@@ -77,6 +90,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
       ...defaultPreferences,
       channels: {
         'plan.published': 'push-and-email',
+        'plan.changed': 'email',
         swaps: 'push',
         'plan.drafted': 'email',
       } as const,
@@ -84,7 +98,12 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
     };
     expect(withoutEmail(before)).toEqual({
       ...before,
-      channels: { 'plan.published': 'push', swaps: 'push', 'plan.drafted': 'app' },
+      channels: {
+        'plan.published': 'push',
+        'plan.changed': 'app',
+        swaps: 'push',
+        'plan.drafted': 'app',
+      },
       emailFallback: false,
     });
     expect(withoutEmail(withoutEmail(before))).toEqual(withoutEmail(before));

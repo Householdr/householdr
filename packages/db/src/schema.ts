@@ -1294,6 +1294,11 @@ export const notifications = pgTable(
     /** For a swap's notification, the swap: it goes with the swap. */
     swapId: uuid(),
     /**
+     * For a notification that a member's plan changed, the assignments that changed for them while
+     * it gathered changes, each once (ADR-0014 §4, clarification). Only how many is ever shown.
+     */
+    changed: uuid().array(),
+    /**
      * When its push is due, while one may still go out: from when it is made, or until quiet
      * hours end; empty once it went out or won't (ADR-0014 §4, §7, clarifications).
      */
@@ -1335,17 +1340,19 @@ export const notifications = pgTable(
       .where(sql`${t.emailAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'swap.proposed', 'swap.accepted', 'swap.declined')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
-    // the swap. Both sides are true or false, never null, which a check would let through.
+    // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,
+    // never null, which a check would let through.
     check(
       'notifications_week',
-      sql`(${t.kind} in ('plan.drafted', 'plan.published', 'swap.proposed', 'swap.accepted', 'swap.declined')) = (${t.week} is not null)`,
+      sql`(${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (${t.week} is not null)`,
     ),
     check(
       'notifications_swap_id',
-      sql`(${t.kind} in ('swap.proposed', 'swap.accepted', 'swap.declined')) = (${t.swapId} is not null)`,
+      sql`(${t.kind} in ('swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (${t.swapId} is not null)`,
     ),
+    check('notifications_changed', sql`(${t.kind} = 'plan.changed') = (${t.changed} is not null)`),
   ],
 );

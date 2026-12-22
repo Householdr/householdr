@@ -106,6 +106,7 @@ export async function removeMember(
     await log('member.removed', row.id);
     await endMembership(tx, { householdId, planning, now: context.clock.now() }, row.id, {
       showsName: false,
+      removedBy: context.member.id,
     });
     return { ok: true };
   });

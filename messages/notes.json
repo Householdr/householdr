@@ -2190,6 +2190,10 @@
     "note": "A notification for each member with tasks in a week's plan: it is published, so everyone sees it (ADR-0014 §2). {days} is the week's first and last day, such as “12–18 October 2026”. A link to the plan.",
     "needsReview": ["nl"]
   },
+  "notifications.plan-changed": {
+    "note": "A notification for a member whose published plan changed: a task was given to them when someone couldn't, a head removed a member, or a one-off task was added, or a head moved one of theirs to someone else or to them (ADR-0014 §2, §4, clarifications). Never says why. A member leaving sends nothing (ADR-0018 §8). Changes within 5 minutes make one notification, so {count} is how many of their tasks changed then, in this week's plan and the next one's together. So it names no week. A link to the plan of the first week with a change.",
+    "needsReview": ["nl"]
+  },
   "notifications.swap-hand-off": {
     "note": "A notification for the member a swap is offered to, with nothing asked in return (ADR-0014 §2, clarification). {member} is the member who offers it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task's name, as the household wrote it. A link to the plan, where it is answered.",
     "needsReview": ["nl"]
@@ -2198,12 +2202,20 @@
     "note": "A notification for the member a swap is offered to, for one of their own tasks in return (ADR-0014 §2, clarification). {member} is the member who offers it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered, {take} theirs asked in return, as the household wrote them. A link to the plan, where it is answered.",
     "needsReview": ["nl"]
   },
+  "notifications.swap-proposed-void": {
+    "note": "A notification for the member a swap was offered to, once it no longer applies because one of its tasks changed (ADR-0019 §6; ADR-0014 §2, clarification). {member} is the member who offered it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered. It never says why. A link to the plan, where it no longer shows.",
+    "needsReview": ["nl"]
+  },
   "notifications.swap-accepted": {
     "note": "A notification for the member who offered a swap: the other accepted it, so the tasks moved (ADR-0014 §2, clarification). {member} is the member who answered, as the household sees them, or “A former member”. {give} is the task offered. A link to the plan.",
     "needsReview": ["nl"]
   },
   "notifications.swap-declined": {
     "note": "A notification for the member who offered a swap: the other declined it, so nothing moved (ADR-0014 §2, clarification). {member} is the member who answered, as the household sees them, or “A former member”. {give} is the task offered. A link to the plan.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-closed": {
+    "note": "A notification for the member who offered a swap: it was closed as it no longer applies, because one of its tasks changed before it could go through, such as done or moved (ADR-0014 §2, ADR-0019 §6, clarifications). Neutral on purpose: it never says why, or who. {give} is the task offered, as the household wrote it. A link to the plan.",
     "needsReview": ["nl"]
   },
   "email.morning.subject": {
@@ -2248,6 +2260,14 @@
   },
   "notification-settings.plan-published-who": {
     "note": "Under “Your week’s plan is published”: who gets it (ADR-0014 §3, clarification).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.plan-changed": {
+    "note": "A category on the notification settings page: your published plan changed, because a task was given to you or a head moved one of yours (ADR-0014 §2, §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.plan-changed-who": {
+    "note": "Under “Your plan changes”: who gets it (ADR-0014 §3, clarification).",
     "needsReview": ["nl"]
   },
   "notification-settings.swaps": {

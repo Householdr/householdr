@@ -24,7 +24,7 @@ import {
 } from '@householdr/domain';
 import { and, eq, gt, gte, inArray, isNotNull, lt, lte } from 'drizzle-orm';
 import type { Clock, Flags, PushOutcome, PushTarget } from '../ports';
-import { aboutEach, type NotificationAbout } from './about';
+import { aboutEach, closedOffers, type NotificationAbout } from './about';
 import { savedOf } from './preferences';
 import { isReleased } from './released';
 
@@ -113,8 +113,8 @@ const noPush = (tx: Transaction, id: string) =>
 /**
  * Decides a notification's push, now that it is due (ADR-0014 §3–§5, §7, clarifications), and
  * returns it to send, or null. None while push or the notification's kind isn't offered or released (CODE-20), for a member who chose
- * no push or has no device with it on, a day after the notification, or over the daily ceiling:
- * the notification stays in the list. One due in quiet hours waits until they end, in the
+ * no push or has no device with it on, a day after the notification, for a swap offer that has
+ * closed since, or over the daily ceiling: the notification stays in the list. One due in quiet hours waits until they end, in the
  * household's time zone. A push to send is taken off the notification first, so a job that runs
  * again never sends it twice (ADR-0014 §7).
  */
@@ -136,6 +136,7 @@ export async function preparePush(
         weekStart: plans.weekStart,
         weekEnd: plans.weekEnd,
         swapId: notifications.swapId,
+        changed: notifications.changed,
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
@@ -168,7 +169,8 @@ export async function preparePush(
       hasPush: targets.length > 0,
       emailFallback: preferences.emailFallback,
     });
-    if (!push || isTooLate(notifiedAt, now)) {
+    const offer = { id: job.notification, kind: row.kind, swapId: row.swapId };
+    if (!push || isTooLate(notifiedAt, now) || (await closedOffers(tx, [offer])).size > 0) {
       await noPush(tx, job.notification);
       return null;
     }

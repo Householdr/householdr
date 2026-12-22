@@ -17,6 +17,8 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
+import { leaveHousehold } from '../households/leave';
+import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
@@ -131,6 +133,48 @@ describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
     expect(waiting.filter((j) => j.member === h.robin)).toHaveLength(1);
   });
 
+  it('puts a plan changed just before quiet hours end in the next morning’s e-mail, once', async () => {
+    const { h, context } = await household();
+    const alex = { household: h.householdId, member: h.alex };
+    // Tuesday 13 October, 07:27 in Brussels: Robin gives Alex one of theirs. Its 5 minutes end
+    // after the quiet hours do, at 07:30, when Alex's e-mail of the day goes.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:27:00Z')));
+    const [robins] = await h.inIt((tx) =>
+      tx
+        .select({ id: assignments.id, version: assignments.version })
+        .from(assignments)
+        .where(eq(assignments.memberId, h.robin)),
+    );
+    if (!robins) throw new Error('Robin has nothing');
+    const moved = await moveAssignment(h.head, {
+      ...robins,
+      assignment: robins.id,
+      member: h.alex,
+    });
+    expect(moved).toEqual({ ok: true });
+    h.clock.advance({ minutes: 3 });
+    const released = {
+      ...context,
+      flags: settableFlags({
+        'morning-email': true,
+        'push-notifications': true,
+        'plan-change-notifications': true,
+      }),
+    };
+    // The e-mail of the day leaves it out; the plan published days ago is too old to send.
+    expect(await prepareMorningEmail(released, alex)).toBeNull();
+    // Once its 5 minutes are over, it makes no second e-mail that morning.
+    h.clock.advance({ minutes: 3 });
+    await queueDueEmails({ ...released, queue });
+    expect((await waitingFor(h.householdId)).filter((j) => j.member === h.alex)).toEqual([]);
+    // It comes the next morning, less than a day after its 5 minutes ended.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-14T05:30:00Z')));
+    await queueDueEmails({ ...released, queue });
+    expect(await waitingFor(h.householdId)).toContainEqual(alex);
+    const next = await prepareMorningEmail(released, alex);
+    expect(next?.notifications.map(({ kind }) => kind)).toEqual(['plan.changed']);
+  });
+
   it('waits for the quiet hours each member chose', async () => {
     const { h, account, context } = await household();
     await choose(account, { quietStart: '22:00', quietEnd: '06:45' });
@@ -180,8 +224,36 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
       }),
     };
     expect((await prepareMorningEmail(released, job))?.notifications).toEqual([
-      { kind: 'swap.proposed', week: days, member: 'Alex', give: 'Dishes', take: null },
+      {
+        kind: 'swap.proposed',
+        week: days,
+        member: 'Alex',
+        give: 'Dishes',
+        take: null,
+        applies: true,
+      },
     ]);
+  });
+
+  it('leaves out an offer that has closed since, as its push would be (clarification)', async () => {
+    const { h, context, job } = await household();
+    // Monday 12 October, 10:00 in Brussels: Alex offers Robin a dish, then leaves that night.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+    const [first] = await alexs(h);
+    if (!first) throw new Error('Alex has nothing');
+    await proposeSwap(h.adult, { from: h.alex, give: first.id, to: h.robin });
+    h.clock.advance({ hours: 12 });
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    const released = {
+      ...context,
+      flags: settableFlags({
+        'morning-email': true,
+        'push-notifications': true,
+        'plan-change-notifications': true,
+      }),
+    };
+    expect(await prepareMorningEmail(released, job)).toBeNull();
   });
 
   it('says what the member gets by e-mail, in the order it came, to the address they sign in with, once', async () => {
@@ -337,6 +409,7 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
     expect(saved.channels).toEqual({
       'plan.drafted': 'app',
       'plan.published': 'push',
+      'plan.changed': 'push',
       swaps: 'push',
     });
     expect(saved.emailFallback).toBe(false);

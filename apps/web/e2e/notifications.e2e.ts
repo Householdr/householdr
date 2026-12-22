@@ -5,8 +5,8 @@ import { ownNetwork } from './proxy';
 
 // A member's own notifications from a household, newest first, each a link to the plan it is
 // about, which nobody else sees (ADR-0014 §7, clarification): heads hear that a draft is ready,
-// members with tasks that a plan is published, a member that a swap is offered to them or theirs
-// answered (§2). Behind their release flags (CODE-20).
+// members with tasks that a plan is published, a member that their plan changed, never why, and
+// that a swap is offered to them or theirs answered (§2). Behind their release flags (CODE-20).
 
 const flags = {
   'sign-in': true,
@@ -14,6 +14,8 @@ const flags = {
   plans: true,
   notifications: true,
   swaps: true,
+  availability: true,
+  unavailability: true,
   'plan-change-notifications': true,
 };
 
@@ -156,6 +158,55 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
   } finally {
     await device.close();
   }
+});
+
+test('a member hears that their plan changed when someone can’t, never why', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  // Ash Lane, where Robin, the test's account, has every task of this week's plan.
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, alex.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  await accounts.setShare(id, alex.email, 100);
+
+  // Robin can't for the rest of the week, so Alex gets their tasks.
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/availability`);
+  const you = page.getByRole('region', { name: 'Robin (you)' });
+  const field = you.getByLabel('Until the end of');
+  const last = await field.locator('option').last().getAttribute('value');
+  await field.selectOption(last ?? '');
+  await you.getByRole('button', { name: 'I can’t' }).click();
+  await expect(you.getByRole('status')).toHaveText('Noted. Others see until which day, never why.');
+
+  // Alex sees at once how many of their tasks changed, and opens the plan from it.
+  // As many as Robin had left, which depends on the day the test runs.
+  const said = 'in your plan changed.';
+  const device = await deviceOf(browser, testInfo, 'alex');
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/notifications`);
+    const changed = other
+      .getByRole('list', { name: 'Notifications' })
+      .getByRole('link', { name: said });
+    await expect(changed).toBeVisible();
+    await expectAccessible(other, 'a changed plan');
+    await changed.click();
+    await expect(other).toHaveURL(`/households/${id}/plan`);
+  } finally {
+    await device.close();
+  }
+  // Robin, whose own action it was, isn't told (ADR-0014 §2).
+  await page.goto(`/households/${id}/notifications`);
+  await expect(page.getByRole('link', { name: said })).toHaveCount(0);
 });
 
 test('with nothing yet, the page says so', async ({ page, accounts, account }) => {

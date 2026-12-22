@@ -141,6 +141,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
       member: `${zoe} ${chef.repeat(60)}`,
       give: long('<i>Dishes</i> & pans'),
       take: long('Bins'),
+      applies: true,
     };
     const { text, html } = morningEmail({ ...prepared, notifications: [swap] }, 'h-1', origin);
     expect(text).toContain(
@@ -148,6 +149,21 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     );
     expect(html).toContain('&lt;i&gt;Dishes&lt;/i&gt; &amp; pans');
     expect(html).not.toContain('<i>');
+  });
+
+  it('says a changed plan and a swap that no longer applies, cutting the task’s name', () => {
+    const give = `Dishes ${'x'.repeat(60)}`;
+    const notifications: PreparedEmail['notifications'] = [
+      { kind: 'plan.changed', week: days, count: 2 },
+      { kind: 'swap.closed', week: days, give },
+    ];
+    const { text } = morningEmail({ ...prepared, notifications }, 'h-1', origin);
+    expect(text).toContain(
+      [
+        '- 2 tasks in your plan changed.',
+        `- Your offer of ${give.slice(0, 49)}… no longer applies: one of its tasks changed.`,
+      ].join('\n'),
+    );
   });
 
   it('writes the day with the conventions of the account’s country', () => {

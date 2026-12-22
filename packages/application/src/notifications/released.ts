@@ -6,9 +6,11 @@ import type { Flags } from '../ports';
 const releasedBy: Readonly<Record<NotificationKind, FlagKey | null>> = {
   'plan.drafted': null,
   'plan.published': null,
+  'plan.changed': 'plan-change-notifications',
   'swap.proposed': 'plan-change-notifications',
   'swap.accepted': 'plan-change-notifications',
   'swap.declined': 'plan-change-notifications',
+  'swap.closed': 'plan-change-notifications',
 };
 
 /**

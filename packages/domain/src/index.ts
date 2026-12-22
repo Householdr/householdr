@@ -77,8 +77,12 @@ export { isKnownPushService } from './notifications/push-services';
 export {
   channelsFor,
   emailTime,
+  gatheredAt,
+  netChanges,
   isTooLate,
+  joinsChanges,
   pushTime,
+  readyAt,
   underCeiling,
   type Reach,
 } from './notifications/timing';

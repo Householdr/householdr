@@ -1,6 +1,14 @@
-import { assignments, members, occurrences, swaps, tasks, type Transaction } from '@householdr/db';
+import {
+  assignments,
+  members,
+  occurrences,
+  swaps,
+  tasks,
+  type SwapStatus,
+  type Transaction,
+} from '@householdr/db';
 import type { NotificationKind } from '@householdr/domain';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { shownName } from '../households/former-members';
 
@@ -12,19 +20,28 @@ export interface PlanDays<Day = Temporal.PlainDate> {
 
 /**
  * What a notification is about, which its sentence says in the reader's words when it is shown
- * (ADR-0014 §6, §7, clarification): the week of the plan it is about, and for a swap's, the member
- * on the other side of it as the household sees them, none for a former member (ADR-0012 §6), and
- * the tasks given and, for a trade, taken in return.
+ * (ADR-0014 §6, §7, clarifications): the week of the plan it is about; for a changed plan, how many
+ * of the reader's tasks changed, never why (§2); and for a swap's, the member on the other side of
+ * it as the household sees them, none for a former member (ADR-0012 §6), and the tasks given and,
+ * for a trade, taken in return. A swap proposed to the reader that no longer applies says so when
+ * they open it (ADR-0019 §6; ADR-0014 §2, clarification). One of the reader's that closed names
+ * only the task they offered: never who was on the other side, so never that they left, nor why
+ * (ADR-0018 §8).
  */
 export type NotificationAbout<Day = Temporal.PlainDate> =
   | { kind: 'plan.drafted' | 'plan.published'; week: PlanDays<Day> }
-  | {
-      kind: 'swap.proposed' | 'swap.accepted' | 'swap.declined';
-      week: PlanDays<Day>;
-      member: string | null;
-      give: string;
-      take: string | null;
-    };
+  | { kind: 'plan.changed'; week: PlanDays<Day>; count: number }
+  | (SwapAbout<Day> & { kind: 'swap.proposed'; applies: boolean })
+  | (SwapAbout<Day> & { kind: 'swap.accepted' | 'swap.declined' })
+  | { kind: 'swap.closed'; week: PlanDays<Day>; give: string };
+
+/** What a swap's notification is about. */
+interface SwapAbout<Day> {
+  week: PlanDays<Day>;
+  member: string | null;
+  give: string;
+  take: string | null;
+}
 
 /** A stored notification, with the plan it is about. */
 interface Stored {
@@ -32,6 +49,7 @@ interface Stored {
   weekStart: string;
   weekEnd: string;
   swapId: string | null;
+  changed: string[] | null;
 }
 
 /** The days of a plan from its start and its end, which is the first day of the next week. */
@@ -42,6 +60,7 @@ const daysOf = (weekStart: string, weekEnd: string): PlanDays => ({
 
 /** A swap as its notifications name it. */
 interface SwapNames {
+  status: SwapStatus;
   proposer: string | null;
   answerer: string | null;
   give: string;
@@ -62,6 +81,7 @@ async function swapsOf(tx: Transaction, ids: string[]): Promise<Map<string, Swap
   const rows = await tx
     .select({
       id: swaps.id,
+      status: swaps.status,
       proposer: shownName(proposer),
       answerer: shownName(answerer),
       give: givenTask.name,
@@ -80,6 +100,37 @@ async function swapsOf(tx: Transaction, ids: string[]): Promise<Map<string, Swap
   return new Map(rows.map((row) => [row.id, row]));
 }
 
+/**
+ * The notifications of `rows` that offer a swap that has closed since: answered, or no longer
+ * applying for whatever reason. Their push or e-mail line is dropped, as a reminder whose task is
+ * done or whose window closed is (ADR-0014 §4, clarification): it would ask what can no longer be
+ * answered, and a leave overnight would show in it (ADR-0018 §8). The list keeps them, and says
+ * the offer no longer applies when opened (§2, clarification).
+ */
+export async function closedOffers(
+  tx: Transaction,
+  rows: readonly { id: string; kind: NotificationKind; swapId: string | null }[],
+): Promise<Set<string>> {
+  const offers = rows.flatMap(({ id, kind, swapId }) =>
+    kind === 'swap.proposed' && swapId !== null ? [{ id, swapId }] : [],
+  );
+  if (offers.length === 0) return new Set();
+  const closed = await tx
+    .select({ id: swaps.id })
+    .from(swaps)
+    .where(
+      and(
+        inArray(
+          swaps.id,
+          offers.map(({ swapId }) => swapId),
+        ),
+        ne(swaps.status, 'pending'),
+      ),
+    );
+  const swapIds = new Set(closed.map(({ id }) => id));
+  return new Set(offers.filter(({ swapId }) => swapIds.has(swapId)).map(({ id }) => id));
+}
+
 /** Each of `rows` with what it is about, in the same order. */
 export async function aboutEach<Row extends Stored>(
   tx: Transaction,
@@ -94,14 +145,22 @@ export async function aboutEach<Row extends Stored>(
       case 'plan.drafted':
       case 'plan.published':
         return { ...row, about: { kind, week } };
+      case 'plan.changed':
+        return { ...row, about: { kind, week, count: row.changed?.length ?? 0 } };
       case 'swap.proposed':
       case 'swap.accepted':
-      case 'swap.declined': {
+      case 'swap.declined':
+      case 'swap.closed': {
         const swap = row.swapId === null ? undefined : swapOf.get(row.swapId);
         if (!swap) throw new Error('A swap’s notification without its swap.');
+        if (kind === 'swap.closed') return { ...row, about: { kind, week, give: swap.give } };
         // The member on the other side: who proposed it, or who answered it.
         const member = kind === 'swap.proposed' ? swap.proposer : swap.answerer;
-        return { ...row, about: { kind, week, member, give: swap.give, take: swap.take } };
+        const names = { week, member, give: swap.give, take: swap.take };
+        if (kind === 'swap.proposed') {
+          return { ...row, about: { kind, ...names, applies: swap.status !== 'void' } };
+        }
+        return { ...row, about: { kind, ...names } };
       }
     }
   });

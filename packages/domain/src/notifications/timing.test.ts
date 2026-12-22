@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { channelsFor, emailTime, isTooLate, pushTime, underCeiling, type Reach } from './timing';
+import {
+  channelsFor,
+  emailTime,
+  isTooLate,
+  pushTime,
+  readyAt,
+  underCeiling,
+  type Reach,
+} from './timing';
 
 // When a push goes out, how many a day, and by which channels (ADR-0014 §3–§5, clarifications).
 // Fixed dates and zones (TEST-2), across midnight and daylight-saving changes.
@@ -193,6 +201,17 @@ describe('isTooLate (ADR-0014 §4, clarification)', () => {
     const notified = at('2026-10-08T10:00:00Z');
     expect(isTooLate(notified, at('2026-10-09T09:59:00Z'))).toBe(false);
     expect(isTooLate(notified, at('2026-10-09T10:00:00Z'))).toBe(true);
+  });
+});
+
+describe('readyAt (ADR-0014 §4, §5, clarifications)', () => {
+  const made = at('2026-10-13T05:27:00Z');
+  it('is when the 5 minutes of a changed plan are over', () => {
+    expect(readyAt('plan.changed', made)).toEqual(at('2026-10-13T05:32:00Z'));
+  });
+  it('is at once for any other notification', () => {
+    expect(readyAt('swap.proposed', made)).toEqual(made);
+    expect(readyAt('plan.published', made)).toEqual(made);
   });
 });
 

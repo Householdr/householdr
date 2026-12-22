@@ -9,9 +9,9 @@ import {
   startedHouseholds,
   type JobQueue,
 } from '@householdr/db';
-import { categoryOf, channelsFor, emailTime, isTooLate } from '@householdr/domain';
+import { categoryOf, channelsFor, emailTime, isTooLate, readyAt } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
-import { aboutEach, type NotificationAbout } from './about';
+import { aboutEach, closedOffers, type NotificationAbout } from './about';
 import { savedOf, type SavedPreferences } from './preferences';
 import { isReleased } from './released';
 import { workingPush, type PushDeliveryContext } from './push-delivery';
@@ -53,6 +53,7 @@ export async function queueDueEmails(context: MorningEmailContext & { queue: Job
           member: notifications.memberId,
           account: members.accountId,
           at: notifications.at,
+          kind: notifications.kind,
         })
         .from(notifications)
         .innerJoin(members, eq(members.id, notifications.memberId))
@@ -61,11 +62,11 @@ export async function queueDueEmails(context: MorningEmailContext & { queue: Job
         );
       const preferences = new Map<string, SavedPreferences>();
       const due = new Set<string>();
-      for (const { member, account, at } of waiting) {
+      for (const { member, account, at, kind } of waiting) {
         if (!account || due.has(member)) continue;
         const saved = preferences.get(account) ?? (await savedOf(tx, account));
         preferences.set(account, saved);
-        const comes = emailTime(asInstant(at), saved.quietHours, zone.timeZone);
+        const comes = emailTime(readyAt(kind, asInstant(at)), saved.quietHours, zone.timeZone);
         if (Temporal.Instant.compare(comes, now) <= 0) due.add(member);
       }
       for (const member of due) {
@@ -129,6 +130,7 @@ export async function prepareMorningEmail(
         weekStart: plans.weekStart,
         weekEnd: plans.weekEnd,
         swapId: notifications.swapId,
+        changed: notifications.changed,
       })
       .from(notifications)
       // Every notification so far is about a plan, which it goes with (`notifications_plan`).
@@ -146,9 +148,9 @@ export async function prepareMorningEmail(
       .for('update', { of: notifications });
     const preferences = await savedOf(tx, member.account);
     const due = rows.filter(
-      ({ at }) =>
+      ({ kind, at }) =>
         Temporal.Instant.compare(
-          emailTime(asInstant(at), preferences.quietHours, member.timeZone),
+          emailTime(readyAt(kind, asInstant(at)), preferences.quietHours, member.timeZone),
           now,
         ) <= 0,
     );
@@ -167,9 +169,12 @@ export async function prepareMorningEmail(
       context.pushOffered &&
       context.flags.isOn('push-notifications') &&
       (await workingPush(tx, member.account, now)).length > 0;
+    // A swap offer that has closed since is left out, as its push would be.
+    const closed = await closedOffers(tx, due);
     const told = due.filter(
-      ({ kind, at }) =>
-        !isTooLate(asInstant(at), now) &&
+      ({ id, kind, at }) =>
+        !closed.has(id) &&
+        !isTooLate(readyAt(kind, asInstant(at)), now) &&
         isReleased(kind, context.flags) &&
         channelsFor(kind, {
           choice: preferences.channels[categoryOf(kind)],
