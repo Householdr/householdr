@@ -354,7 +354,9 @@ A child can take part in three ways, in increasing independence:
 >
 > A **child** who deletes their own account doesn't leave, since a child can't: their profile stays
 > a member of each household, without an account, and heads act for it as for any profile. Its
-> guardians keep guarding that profile in the households they belong to (§9, clarification).
+> guardians keep guarding that profile in the households they belong to (§9, clarification). Where
+> none of them belongs to a household, the profile there is left without a guardian, which the
+> delete page warns of without stopping the deletion ([ADR-0018](0018-household-safety.md) §2).
 >
 > The **guardianships** the account holds end with it. The delete page warns when that leaves a
 > child without a guardian, but doesn't stop the deletion

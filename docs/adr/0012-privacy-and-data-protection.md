@@ -262,6 +262,10 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   confirms once they have them
 >   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3). A head who leaves no
 >   longer needs to confirm. Someone who becomes head meanwhile has to confirm as well.
+> - Starting and confirming it need a recent sign-in, the rule
+>   [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6 sets for sensitive actions,
+>   since it destroys more than removing a member does. Cancelling and restoring destroy nothing,
+>   so they don't.
 > - Once every head has confirmed, the household **closes** as when its last adult with an account
 >   leaves ([ADR-0018](0018-household-safety.md) §2, clarification): nobody can open it, and
 >   nothing is planned or sent for it. For 14 days its heads see only a page that **restores** it.
