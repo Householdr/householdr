@@ -618,6 +618,15 @@ describe('the security page’s password (ADR-0010 §2, §6)', () => {
 describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => {
   const withEmail = { ...on, 'email-change': true };
 
+  /** Makes the session's sign-in 11 minutes old, no longer recent (ADR-0010 §6). */
+  const signedInLongAgo = async (sessionId: string) => {
+    const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
+    await test.context.db.$client.query('update auth.sessions set created_at = $1 where id = $2', [
+      at,
+      sessionId,
+    ]);
+  };
+
   /** The kinds and addresses of the account e-mails waiting for the session's account. */
   const waiting = async (session: NonNullable<Locals['session']>) =>
     (
@@ -657,19 +666,49 @@ describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => 
     ]);
   });
 
+  it('says to try again later over the account’s limit, keeping what was typed (ADR-0017 §5)', async () => {
+    const session = await signedIn();
+    for (const n of ['1', '2', '3']) {
+      const { returned } = await submit(
+        'email',
+        session,
+        { email: `new-${n}@example.org` },
+        withEmail,
+      );
+      expect(returned).toMatchObject({ email: 'sent' });
+    }
+    const { returned } = await submit('email', session, { email: 'new-4@example.org' }, withEmail);
+    expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
+      429,
+      { email: 'later', typed: 'new-4@example.org' },
+    ]);
+    expect(await waiting(session)).toHaveLength(3);
+  });
+
   it('asks to confirm it’s you first when the sign-in isn’t recent (ADR-0010 §6)', async () => {
     const session = await signedIn();
-    const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
-    await test.context.db.$client.query('update auth.sessions set created_at = $1 where id = $2', [
-      at,
-      session.id,
-    ]);
+    await signedInLongAgo(session.id);
     const { returned } = await submit('email', session, { email: 'new@example.org' }, withEmail);
     expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
       403,
       { done: 'confirm' },
     ]);
     expect(await waiting(session)).toEqual([]);
+  });
+
+  it('confirms it’s you while only changing the address is released', async () => {
+    const session = await signedIn();
+    await signedInLongAgo(session.id);
+    const { thrown } = await submit('confirm', session, { password }, withEmail);
+    expect(isRedirect(thrown) && thrown).toMatchObject({
+      status: 303,
+      location: '/security?confirmed',
+    });
+  });
+
+  it('refuses a request without a session', async () => {
+    const { thrown } = await submit('email', null, { email: 'new@example.org' }, withEmail);
+    expect(isHttpError(thrown) && thrown.status).toBe(401);
   });
 
   it('isn’t there while its flag is off (CODE-20)', async () => {

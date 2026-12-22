@@ -164,8 +164,9 @@ export const actions = {
     }
     return fail(400, { confirm: result.error });
   },
-  // Sends a link to a new address, which changes the account's once it is opened (ADR-0010 §1,
-  // §2). The answer is the same whether or not the address has an account.
+  // Sends a link to a new address, which changes the account's once it is confirmed there (ADR-0010
+  // §1, §2). The answer is the same whether or not the address has an account, and so is the limit
+  // (ADR-0017 §5, clarification).
   email: async ({ locals, request }) => {
     const session = emailSession(locals);
     const form = await request.formData();
@@ -173,7 +174,8 @@ export const actions = {
     const result = await requestEmailChange(await authContext(), session, { email: typed });
     if (result.ok) return { email: 'sent' as const, to: result.email };
     if (result.error === 'confirm') return fail(403, { done: 'confirm' as const });
-    return fail(400, { email: result.error, typed: typeof typed === 'string' ? typed : '' });
+    const kept = typeof typed === 'string' ? typed : '';
+    return fail(result.error === 'later' ? 429 : 400, { email: result.error, typed: kept });
   },
   // Sets a new password, or a first one (ADR-0010 §2). It never comes back into the page
   // (ADR-0011 §6, clarification).

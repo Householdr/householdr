@@ -3419,7 +3419,7 @@
     "needsReview": ["nl"]
   },
   "security.new-email-hint": {
-    "note": "Hint under the new address field: nothing changes before the link is opened.",
+    "note": "Hint under the new address field: nothing changes before the new address is confirmed on the link's page.",
     "needsReview": ["nl"]
   },
   "security.change-email": {
@@ -3434,12 +3434,16 @@
     "note": "Heading of the box that says why no link was sent to a new address.",
     "needsReview": ["nl"]
   },
-  "security.email-invalid": {
-    "note": "The new address isn't an e-mail address. Same words as at sign-up.",
-    "needsReview": ["nl"]
-  },
   "security.email-same": {
     "note": "The new address typed is the account's current one.",
+    "needsReview": ["nl"]
+  },
+  "security.email-later": {
+    "note": "Over the account's limit on asking for a new address (ADR-0017 §5, clarification): the same words whatever the address, so they never show whether it has an account.",
+    "needsReview": ["nl"]
+  },
+  "security.email-confirm-first": {
+    "note": "Link in the e-mail address section, to the confirm-it's-you step above it, while the sign-in isn't recent (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
   "change-email.page-title": {
@@ -3467,7 +3471,11 @@
     "needsReview": ["nl"]
   },
   "change-email.taken": {
-    "note": "Only the reader of the new address sees this, so it shows nothing they don't know.",
+    "note": "Only the account that asked, signed in with the link sent to the new address, sees this: they read that mailbox, so it shows nothing they don't know.",
+    "needsReview": ["nl"]
+  },
+  "change-email.other-account": {
+    "note": "The link was opened while signed in to an account other than the one that asked; only that one confirms it (ADR-0017 §2). Names neither account.",
     "needsReview": ["nl"]
   },
   "change-email.continue": {

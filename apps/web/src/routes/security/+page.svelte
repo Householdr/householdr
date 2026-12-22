@@ -60,17 +60,22 @@
     form?.passkeys === 'head' ? m['security.passkey-head']() : undefined,
   );
 
-  /** Why no link went to the new address, in words, next to its field (CODE-13, UI-10). */
+  /** Why no link went to the new address, in words (CODE-13). */
   const emailProblem = $derived.by(() => {
     switch (form?.email) {
       case 'invalid':
-        return m['security.email-invalid']();
+        return m['sign-up.invalid']();
       case 'same':
         return m['security.email-same']();
+      case 'later':
+        return m['security.email-later']();
       default:
         return undefined;
     }
   });
+
+  /** The problem next to the address field, when the address is what's wrong (UI-10). */
+  const emailFieldProblem = $derived(form?.email === 'later' ? undefined : emailProblem);
 
   /** Why the new password wasn't saved, in words, next to its field (CODE-13, UI-10). */
   const passwordProblem = $derived.by(() => {
@@ -297,7 +302,7 @@
           <ErrorSummary
             heading={m['security.email-failed']()}
             message={emailProblem}
-            fields={[{ id: 'new-email', problem: emailProblem }]}
+            fields={emailFieldProblem ? [{ id: 'new-email', problem: emailFieldProblem }] : []}
           />
         {/if}
       {/key}
@@ -318,18 +323,26 @@
               required
               maxlength={254}
               value={form?.typed ?? ''}
-              aria-invalid={emailProblem ? true : undefined}
-              aria-describedby={emailProblem
+              aria-invalid={emailFieldProblem ? true : undefined}
+              aria-describedby={emailFieldProblem
                 ? 'new-email-hint new-email-problem'
                 : 'new-email-hint'}
             />
             <p id="new-email-hint" class="text-sm text-muted-foreground">
               {m['security.new-email-hint']()}
             </p>
-            <FieldProblem id="new-email-problem" problem={emailProblem} />
+            <FieldProblem id="new-email-problem" problem={emailFieldProblem} />
           </div>
           <Button type="submit">{m['security.change-email']()}</Button>
         </form>
+      {:else}
+        <!-- The step that comes first may be scrolled out of view, on a phone (ADR-0010 §6). -->
+        <a
+          href="#confirm"
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['security.email-confirm-first']()}
+        </a>
       {/if}
       <p role="status" class="wrap-break-word">
         {form?.email === 'sent' ? m['security.email-sent']({ email: form.to }) : ''}

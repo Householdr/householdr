@@ -224,7 +224,14 @@ describe('the guard (ADR-0017 §2)', () => {
   };
 
   it('sends a request without a session to the sign-in page, on every route but the open ones', async () => {
-    for (const route of ['/security', '/security/passkeys', '/security/passkeys/confirm']) {
+    for (const route of [
+      '/security',
+      '/security/passkeys',
+      '/security/passkeys/confirm',
+      // A new address is confirmed by its own account, signed in.
+      '/change-email/[token]',
+      '/change-email',
+    ]) {
       expect(await outcome(signedOut, route)).toBe('→ /sign-in');
     }
     for (const route of [
@@ -247,8 +254,6 @@ describe('the guard (ADR-0017 §2)', () => {
       '/health',
       '/unsubscribe/[token]',
       '/unsubscribe',
-      '/change-email/[token]',
-      '/change-email',
       '/.well-known/security.txt',
     ]) {
       expect(await outcome(signedOut, route)).toBe(200);

@@ -101,9 +101,6 @@ const open = new Set([
   // An e-mail's one-click unsubscribe works without signing in (ADR-0014 §6, clarification).
   '/unsubscribe/[token]',
   '/unsubscribe',
-  // A new address is confirmed with its link alone, on whichever device reads that mailbox.
-  '/change-email/[token]',
-  '/change-email',
   // How to report a vulnerability, for anyone (ADR-0017 §11).
   '/.well-known/security.txt',
 ]);

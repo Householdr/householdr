@@ -34,19 +34,27 @@ const client = { address: '192.0.2.1', userAgent: null };
 const on = { 'email-change': true };
 let next = 0;
 
-/** An account that asked for a new address, and the token of the link sent to it. */
-const linked = async () => {
+/** A new account, signed in: its ID and session. */
+const signedIn = async () => {
   const email = `person-${String(++next)}@example.org`;
-  const to = `new-${String(next)}@example.org`;
   const id = await createTestAccount(test.context.auth, { email, password });
-  const signedIn = await signInWithPassword(test.context, { email, password }, client);
-  const [sessionCookie] = signedIn.ok ? signedIn.cookies : [];
+  const result = await signInWithPassword(test.context, { email, password }, client);
+  const [sessionCookie] = result.ok ? result.cookies : [];
   if (!sessionCookie) throw new Error('Not signed in');
   const headers = new Headers({
     cookie: `${sessionCookie.name}=${encodeURIComponent(sessionCookie.value)}`,
   });
   const { session } = await currentSession(test.context.auth, headers);
   if (!session) throw new Error('No session');
+  return { id, session };
+};
+
+type Session = Awaited<ReturnType<typeof signedIn>>['session'];
+
+/** An account that asked for a new address, its session, and the token of the link sent to it. */
+const linked = async () => {
+  const { id, session } = await signedIn();
+  const to = `new-${String(next)}@example.org`;
   await requestEmailChange(context(), session, { email: to });
   const { rows } = await test.context.db.$client.query<{ id: string }>(
     "select id from auth.account_emails where account_id = $1 and kind = 'email-change'",
@@ -54,19 +62,28 @@ const linked = async () => {
   );
   const prepared = await prepareAccountEmail(test.context, rows[0]?.id ?? '');
   if (prepared?.kind !== 'email-change') throw new Error('No link');
-  return { id, to, token: prepared.link.split('/').at(-1) ?? '' };
+  return { id, session, to, token: prepared.link.split('/').at(-1) ?? '' };
 };
+
+/** The address of the account `id` now. */
+const addressOf = async (id: string) =>
+  (
+    await test.context.db.$client.query<{ email: string }>(
+      'select email from auth.accounts where id = $1',
+      [id],
+    )
+  ).rows[0]?.email;
 
 const cookiesWith = (token: string | undefined, remove = vi.fn()) => ({
   get: (name: string) => (name === cookie ? token : undefined),
   delete: remove,
 });
 
-const opened = async (token: string | undefined, flags = on) => {
+const opened = async (token: string | undefined, session: Session | null, flags = on) => {
   try {
     return {
       returned: await load({
-        locals: { flags },
+        locals: { flags, session },
         cookies: cookiesWith(token),
       } as unknown as Parameters<typeof load>[0]),
     };
@@ -75,11 +92,12 @@ const opened = async (token: string | undefined, flags = on) => {
   }
 };
 
-const confirmed = async (token: string | undefined, flags = on) => {
+const confirmed = async (token: string | undefined, session: Session | null, flags = on) => {
   const remove = vi.fn();
-  const event = { locals: { flags }, cookies: cookiesWith(token, remove) } as unknown as Parameters<
-    typeof actions.default
-  >[0];
+  const event = {
+    locals: { flags, session },
+    cookies: cookiesWith(token, remove),
+  } as unknown as Parameters<typeof actions.default>[0];
   try {
     return { returned: await actions.default(event), remove };
   } catch (thrown) {
@@ -89,43 +107,61 @@ const confirmed = async (token: string | undefined, flags = on) => {
 
 describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
   it('shows the new address while the link works, and changes nothing just by opening', async () => {
-    const { id, to, token } = await linked();
-    expect((await opened(token)).returned).toEqual({ address: to });
-    const { rows } = await test.context.db.$client.query<{ email: string }>(
-      'select email from auth.accounts where id = $1',
-      [id],
-    );
-    expect(rows[0]?.email).not.toBe(to);
+    const { id, session, to, token } = await linked();
+    expect((await opened(token, session)).returned).toEqual({ address: to, otherAccount: false });
+    expect(await addressOf(id)).not.toBe(to);
   });
 
   it('makes the change once, and forgets the token', async () => {
-    const { id, to, token } = await linked();
-    const { returned, remove } = await confirmed(token);
+    const { id, session, to, token } = await linked();
+    const { returned, remove } = await confirmed(token, session);
     expect(returned).toEqual({ changed: to });
     expect(remove).toHaveBeenCalledWith(cookie, expect.objectContaining({ path: '/' }));
-    const { rows } = await test.context.db.$client.query<{ email: string }>(
-      'select email from auth.accounts where id = $1',
-      [id],
-    );
-    expect(rows[0]?.email).toBe(to);
-    const again = (await confirmed(token)).returned;
+    expect(await addressOf(id)).toBe(to);
+    const again = (await confirmed(token, session)).returned;
     expect(isActionFailure(again) && again.data).toEqual({ error: 'expired' });
-    expect((await opened(token)).returned).toEqual({ address: null });
+    expect((await opened(token, session)).returned).toEqual({ address: null, otherAccount: false });
   });
 
   it('says a link that isn’t one no longer works', async () => {
-    expect((await opened(undefined)).returned).toEqual({ address: null });
-    const { returned } = await confirmed('not-a-token');
+    const { session } = await signedIn();
+    expect((await opened(undefined, session)).returned).toEqual({
+      address: null,
+      otherAccount: false,
+    });
+    const { returned } = await confirmed('not-a-token', session);
     expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
       400,
       { error: 'expired' },
     ]);
   });
 
-  it('isn’t there while its flag is off (CODE-20)', async () => {
+  it('changes nothing for another account, and still works for its own (ADR-0017 §2, ADR-0018 §2)', async () => {
+    const { id, session, to, token } = await linked();
+    const other = await signedIn();
+    const otherAddress = await addressOf(other.id);
+    expect((await opened(token, other.session)).returned).toEqual({
+      address: null,
+      otherAccount: true,
+    });
+    const { returned } = await confirmed(token, other.session);
+    expect(isActionFailure(returned) && returned.data).toEqual({ error: 'other-account' });
+    expect(await addressOf(other.id)).toBe(otherAddress);
+    expect(await addressOf(id)).not.toBe(to);
+    expect((await confirmed(token, session)).returned).toEqual({ changed: to });
+    expect(await addressOf(id)).toBe(to);
+  });
+
+  it('refuses a request without a session, which the guard sends to sign in first', async () => {
     const { token } = await linked();
+    expect(isHttpError((await opened(token, null)).thrown, 401)).toBe(true);
+    expect(isHttpError((await confirmed(token, null)).thrown, 401)).toBe(true);
+  });
+
+  it('isn’t there while its flag is off (CODE-20)', async () => {
+    const { session, token } = await linked();
     const off = { 'email-change': false };
-    expect(isHttpError((await opened(token, off)).thrown, 404)).toBe(true);
-    expect(isHttpError((await confirmed(token, off)).thrown, 404)).toBe(true);
+    expect(isHttpError((await opened(token, session, off)).thrown, 404)).toBe(true);
+    expect(isHttpError((await confirmed(token, session, off)).thrown, 404)).toBe(true);
   });
 });
