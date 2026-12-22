@@ -2231,7 +2231,7 @@
     "needsReview": ["nl"]
   },
   "email.morning.intro": {
-    "note": "First line of the morning e-mail, above the list of notifications, each in the same sentence as in the app. {household} is the household's name.",
+    "note": "First line of the morning e-mail, and of the one sent at once when a notification can't wait for it (ADR-0014 §5), above the list of notifications, each in the same sentence as in the app. {household} is the household's name.",
     "needsReview": ["nl"]
   },
   "email.morning.list": {
@@ -2239,11 +2239,27 @@
     "needsReview": ["nl"]
   },
   "email.morning.why": {
-    "note": "Why the morning e-mail came: the member chose e-mail for these notifications, or gets them by e-mail because push doesn't reach any of their devices (ADR-0014 §5). Calm, no blame.",
+    "note": "Why the morning e-mail, or the one sent at once when a notification can't wait for it, came: the member chose e-mail for these notifications, or gets them by e-mail because push doesn't reach any of their devices (ADR-0014 §5). Calm, no blame.",
     "needsReview": ["nl"]
   },
   "email.morning.settings": {
-    "note": "Link in the morning e-mail to the account's notification settings, where e-mail can be turned off.",
+    "note": "Link in the morning e-mail, and in the one sent at once, to the account's notification settings, where e-mail can be turned off.",
+    "needsReview": ["nl"]
+  },
+  "email.same-day.subject-swap": {
+    "note": "Subject of the e-mail sent at once when a swap is offered to a member with a task that closes before the next morning e-mail (ADR-0014 §5, clarification). {household} is the household's name, as its members wrote it. Calm: the member may decline, or not answer.",
+    "needsReview": ["nl"]
+  },
+  "email.same-day.subject-task": {
+    "note": "Subject of the e-mail sent at once when a plan published or changed, or an accepted swap, gives a member a task at set times before the next morning e-mail could tell them (ADR-0014 §5, clarification). {household} is the household's name. The same for all three; never says why the plan changed.",
+    "needsReview": ["nl"]
+  },
+  "email.same-day.task": {
+    "note": "A line of the e-mail sent at once (ADR-0014 §5, clarification), below the notification's sentence: a task at set times, and its window. {task} is the task's name, as the household wrote it; {from} and {to} are a day and a time, such as “Tuesday, 13 October at 18:00”.",
+    "needsReview": ["nl"]
+  },
+  "email.same-day.plan": {
+    "note": "Link in the e-mail sent at once to the household's plan, where a swap is answered too (ADR-0014 §5, clarification).",
     "needsReview": ["nl"]
   },
   "notification-settings.page-title": {

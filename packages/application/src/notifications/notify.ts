@@ -2,6 +2,7 @@ import { assignments, members, notifications, plans, type Transaction } from '@h
 import {
   gatheredAt,
   joinsChanges,
+  mayNeedSameDay,
   netChanges,
   recipients,
   type Notifiable,
@@ -45,6 +46,8 @@ export async function notify(
       // whether, and when, each goes (ADR-0014 §5, §7).
       pushAfter: new Date(at.epochMilliseconds),
       emailAfter: new Date(at.epochMilliseconds),
+      // Unless it needs the same day, which the worker decides too (§5, clarification).
+      sameDayAfter: mayNeedSameDay(event.kind) ? new Date(at.epochMilliseconds) : null,
     })),
   );
 }
@@ -173,6 +176,7 @@ export async function notifyPlanChanged(
       changed: ids,
       pushAfter: due,
       emailAfter: due,
+      sameDayAfter: due,
     });
   }
 }

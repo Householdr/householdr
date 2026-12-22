@@ -178,7 +178,7 @@ export const flags = {
   'plan-change-notifications': {
     kind: 'release',
     description:
-      'Notifications of changes to a member’s own plan: a task given to them by re-allocation, or moved to or from them by a head, after publishing, and a swap proposed to them, or theirs accepted, declined or no longer applying (ADR-0014 §2, §4, ADR-0006 §5, ADR-0019 §6, clarifications), in the list, by push and by e-mail, and their categories on the settings page. They are written all the same while it is off. It stays off until the same-day e-mails of ADR-0014 §5 (clarification) exist.',
+      'Notifications of changes to a member’s own plan: a task given to them by re-allocation, or moved to or from them by a head, after publishing, and a swap proposed to them, or theirs accepted, declined or no longer applying (ADR-0014 §2, §4, ADR-0006 §5, ADR-0019 §6, clarifications), in the list, by push and by e-mail, and their categories on the settings page. They are written all the same while it is off. With morning-email, it also sends the same-day e-mails: a swap that needs an answer, or a plan published or changed that gives a fixed task, before the next morning e-mail (ADR-0014 §5, clarification).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

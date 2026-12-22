@@ -33,12 +33,12 @@ export async function tickEmails(context: MorningEmailsContext & { queue: JobQue
  * How much of a name members wrote an e-mail shows: the household's, a task's or a member's
  * (ADR-0017 §5, clarification; ADR-0014 §5, clarification).
  */
-const nameLength = 50;
+export const nameLength = 50;
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /** `text`, cut to `length` characters with an ellipsis if it is longer, never within one. */
-function cut(text: string, length: number) {
+export function cut(text: string, length: number) {
   const characters = Array.from(graphemes.segment(text), ({ segment }) => segment);
   return characters.length <= length ? text : `${characters.slice(0, length - 1).join('')}…`;
 }
@@ -47,7 +47,7 @@ function cut(text: string, length: number) {
  * `about`, with the names of members and tasks in it cut as an e-mail shows them. Each kind is
  * named, so a new one doesn't compile until it says what of it to cut.
  */
-function cutNames(about: NotificationAbout): NotificationAbout {
+export function cutNames(about: NotificationAbout): NotificationAbout {
   switch (about.kind) {
     case 'plan.drafted':
     case 'plan.published':

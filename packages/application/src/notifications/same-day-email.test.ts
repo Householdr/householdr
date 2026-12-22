@@ -1,0 +1,489 @@
+import { createECDH, randomBytes } from 'node:crypto';
+import {
+  accounts,
+  assignments,
+  jobQueue,
+  members,
+  notificationPreferences,
+  notifications,
+  occurrences,
+  pushSubscriptions,
+  sentPushes,
+  sessions,
+  tasks,
+  type Database,
+  type JobQueue,
+  type Jobs,
+} from '@householdr/db';
+import { testDatabase } from '@householdr/db/testing';
+import type { NotificationKind } from '@householdr/domain';
+import { and, eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { leaveHousehold } from '../households/leave';
+import { draftPlan } from '../plans/draft-plan';
+import { moveAssignment } from '../plans/move-assignment';
+import { publishPlan } from '../plans/publish-plan';
+import { answerSwap, proposeSwap } from '../plans/swaps';
+import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { addTask } from '../tasks/add-task';
+import { settableFlags } from '../testing';
+import { prepareMorningEmail, type MorningEmailContext } from './morning-email';
+import { preparePush, pushSent } from './push-delivery';
+import {
+  prepareSameDayEmail,
+  queueDueSameDayEmails,
+  sameDayEmailFailed,
+  sameDayEmailSent,
+} from './same-day-email';
+
+// Which notifications go at once in an e-mail of their own, as they need the same day (ADR-0014
+// §5, clarification), on a real database (TEST-11). Invented households and addresses (TEST-8).
+
+let db: Database;
+let close: () => Promise<void>;
+let queue: JobQueue;
+beforeAll(async () => {
+  ({ db, close } = await testDatabase());
+  queue = await jobQueue(db).start();
+});
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await close();
+});
+
+const at = (text: string) => Temporal.Instant.from(text);
+const week = '2026-10-12';
+const [monday, tuesday, sunday] = ['2026-10-12', '2026-10-13', '2026-10-18'] as const;
+/** Monday 12 October 2026, 10:00 in Brussels; Tuesday's morning e-mail comes at 07:30. */
+const monday10 = at('2026-10-12T08:00:00Z');
+const tuesdayMorning = at('2026-10-13T05:30:00Z');
+
+const flags = {
+  'morning-email': true,
+  'push-notifications': true,
+  'plan-change-notifications': true,
+};
+
+/** Cooking, daily from 17:00 to 19:00, a task at set times (ADR-0004 §4). */
+const cook = {
+  name: 'Cook',
+  duration: 30,
+  frequency: 'daily',
+  start: monday,
+  onMiss: 'lapse',
+  when: 'set',
+  fromDay: 0,
+  fromTime: '17:00',
+  toDay: 0,
+  toTime: '19:00',
+};
+const cookOn = (day: string) => ({
+  name: 'Cook',
+  start: at(`${day}T15:00:00Z`),
+  end: at(`${day}T17:00:00Z`),
+});
+
+/**
+ * Ash Lane, on Monday 12 October at 10:00, with cooking every day, to be done from 17:00 to 19:00,
+ * and dishes any time that week, all of it Robin's, its head: Alex has a share of 0. The week was
+ * published on Thursday. Neither has push.
+ */
+const household = async ({ published = true } = {}) => {
+  const h = await plannedHousehold(db);
+  const added = await addTask(h.head, cook);
+  if (!added.ok) throw new Error(`Not added: ${added.error}`);
+  await h.task('Dishes', 20, 'daily', monday);
+  await h.share(h.alex, 0);
+  await draftPlan(h.scheduler, { week });
+  if (published) await publishPlan(h.scheduler, { week });
+  h.clock.advance(h.clock.now().until(monday10));
+  const context: MorningEmailContext = {
+    db,
+    clock: h.clock,
+    flags: settableFlags(flags),
+    pushOffered: true,
+  };
+  const account = async (member: string) => {
+    const [row] = await h.inIt((tx) =>
+      tx
+        .select({ id: accounts.id, email: accounts.email })
+        .from(members)
+        .innerJoin(accounts, eq(accounts.id, members.accountId))
+        .where(eq(members.id, member)),
+    );
+    if (!row) throw new Error('No account');
+    return row;
+  };
+  return { h, context, robin: await account(h.robin), alex: await account(h.alex) };
+};
+
+/** The assignment of `task` on `day`, as it is now. */
+const assignmentOf = async (h: PlannedHousehold, task: string, day: string) => {
+  const [row] = await h.inIt((tx) =>
+    tx
+      .select({ id: assignments.id, version: assignments.version, occurrence: occurrences.id })
+      .from(assignments)
+      .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+      .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+      .where(and(eq(tasks.name, task), eq(occurrences.date, day))),
+  );
+  if (!row) throw new Error(`No ${task} on ${day}`);
+  return row;
+};
+
+/** Robin, the head, gives `member` a task. */
+const give = async (h: PlannedHousehold, member: string, task: string, day: string) => {
+  const { id, version } = await assignmentOf(h, task, day);
+  expect(await moveAssignment(h.head, { assignment: id, version, member })).toEqual({ ok: true });
+};
+
+/** The same-day job of the member's latest notification of `kind`. */
+const jobOf = async (h: PlannedHousehold, member: string, kind: NotificationKind) => {
+  const rows = await h.inIt((tx) =>
+    tx
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(and(eq(notifications.memberId, member), eq(notifications.kind, kind)))
+      .orderBy(notifications.at),
+  );
+  const last = rows.at(-1);
+  if (!last) throw new Error(`No ${kind}`);
+  return { household: h.householdId, notification: last.id };
+};
+
+/** Robin gives Alex Monday's cooking, and the 5 minutes its notification gathers are over. */
+const given = async () => {
+  const made = await household();
+  const { h } = made;
+  await give(h, h.alex, 'Cook', monday);
+  h.clock.advance({ minutes: 5 });
+  return { ...made, job: await jobOf(h, h.alex, 'plan.changed') };
+};
+
+/** What the next morning's e-mail tells the member. */
+const nextMorning = async (h: PlannedHousehold, context: MorningEmailContext, member: string) => {
+  h.clock.advance(h.clock.now().until(tuesdayMorning));
+  const email = await prepareMorningEmail(context, { household: h.householdId, member });
+  return email?.notifications.map(({ kind }) => kind) ?? [];
+};
+
+const choose = (account: string, fields: Partial<typeof notificationPreferences.$inferInsert>) =>
+  db.insert(notificationPreferences).values({
+    accountId: account,
+    channels: {},
+    quietStart: '21:30',
+    quietEnd: '07:30',
+    emailFallback: true,
+    version: 1,
+    ...fields,
+  });
+
+/** Turns push on for `account` on a phone it is signed in on, and gives its endpoint. */
+const withPush = async (account: string) => {
+  const [session] = await db
+    .insert(sessions)
+    .values({
+      userId: account,
+      token: `token-${crypto.randomUUID()}`,
+      expiresAt: new Date('2026-11-08T08:00:00Z'),
+    })
+    .returning({ id: sessions.id });
+  if (!session) throw new Error('No session');
+  const endpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`;
+  await db.insert(pushSubscriptions).values({
+    accountId: account,
+    sessionId: session.id,
+    endpoint,
+    p256dh: createECDH('prime256v1').generateKeys().toString('base64url'),
+    auth: randomBytes(16).toString('base64url'),
+  });
+  return endpoint;
+};
+
+const sentTo = async (account: string) =>
+  (await db.select().from(sentPushes).where(eq(sentPushes.accountId, account))).length;
+const sendBefore = (account: string, count: number) =>
+  db
+    .insert(sentPushes)
+    .values(
+      Array.from({ length: count }, () => ({
+        accountId: account,
+        sentAt: new Date('2026-10-12T07:00:00Z'),
+      })),
+    );
+
+describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', () => {
+  it('comes at once when its first reminder is due before the next morning e-mail, and only then', async () => {
+    const { h, context, alex } = await household();
+    await give(h, h.alex, 'Cook', monday);
+    const job = await jobOf(h, h.alex, 'plan.changed');
+    // Not while it gathers changes (§4, clarification).
+    h.clock.advance({ minutes: 4 });
+    expect(await prepareSameDayEmail(context, job)).toBeNull();
+    h.clock.advance({ minutes: 1 });
+    expect(await prepareSameDayEmail(context, job)).toEqual({
+      account: alex.id,
+      to: alex.email,
+      culture: 'en-BE',
+      household: 'Ash Lane',
+      timeZone: 'Europe/Brussels',
+      about: {
+        kind: 'plan.changed',
+        week: { first: Temporal.PlainDate.from(monday), last: Temporal.PlainDate.from(sunday) },
+        count: 1,
+      },
+      tasks: [cookOn(monday)],
+      unsubscribe: expect.any(String) as unknown,
+    });
+    // Once, and not again in the morning.
+    expect(await prepareSameDayEmail(context, job)).toBeNull();
+    expect(await nextMorning(h, context, h.alex)).toEqual([]);
+  });
+
+  it('waits for the morning with a task for later, or one at no set times', async () => {
+    const { h, context } = await household();
+    await give(h, h.alex, 'Cook', tuesday);
+    await give(h, h.alex, 'Dishes', monday);
+    h.clock.advance({ minutes: 5 });
+    expect(await prepareSameDayEmail(context, await jobOf(h, h.alex, 'plan.changed'))).toBeNull();
+    expect(await nextMorning(h, context, h.alex)).toEqual(['plan.changed']);
+  });
+
+  it('waits when the task was taken from them, or is done', async () => {
+    const { h, context } = await given();
+    await give(h, h.robin, 'Cook', monday);
+    h.clock.advance({ minutes: 5 });
+    expect(await prepareSameDayEmail(context, await jobOf(h, h.alex, 'plan.changed'))).toBeNull();
+
+    const other = await given();
+    const { occurrence } = await assignmentOf(other.h, 'Cook', monday);
+    await other.h.inIt((tx) =>
+      tx.update(occurrences).set({ status: 'done' }).where(eq(occurrences.id, occurrence)),
+    );
+    expect(await prepareSameDayEmail(other.context, other.job)).toBeNull();
+  });
+
+  it('comes for a plan published after the morning e-mail, but not for one before its week', async () => {
+    const { h, context } = await household({ published: false });
+    await publishPlan(h.scheduler, { week });
+    const prepared = await prepareSameDayEmail(context, await jobOf(h, h.robin, 'plan.published'));
+    expect(prepared).toMatchObject({
+      about: { kind: 'plan.published' },
+      tasks: [cookOn(monday)],
+    });
+
+    const early = await household();
+    early.h.clock.advance(early.h.clock.now().until(at('2026-10-08T08:00:00Z')));
+    const job = await jobOf(early.h, early.h.robin, 'plan.published');
+    expect(await prepareSameDayEmail(early.context, job)).toBeNull();
+  });
+
+  it('never lists what a leave moved to them since their plan was published (ADR-0018 §8)', async () => {
+    const { h, context } = await household({ published: false });
+    // Alex has Monday's cooking in the draft.
+    await give(h, h.alex, 'Cook', monday);
+    await publishPlan(h.scheduler, { week });
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    const mine = await h.plan(week);
+    expect(mine?.rows.find((r) => r.task === 'Cook' && r.date === monday)?.member).toBe('Robin');
+    const job = await jobOf(h, h.robin, 'plan.published');
+    expect(await prepareSameDayEmail(context, job)).toBeNull();
+  });
+
+  it('waits while the household is away, when no reminder comes (ADR-0005 §5)', async () => {
+    const { h, context, job } = await given();
+    await h.away(monday, monday);
+    expect(await prepareSameDayEmail(context, job)).toBeNull();
+  });
+});
+
+describe('a swap (ADR-0014 §5, clarification)', () => {
+  const offer = async (h: PlannedHousehold, task: string, day: string) => {
+    const { id } = await assignmentOf(h, task, day);
+    const proposed = await proposeSwap(h.head, { from: h.robin, give: id, to: h.alex });
+    if (!proposed.ok) throw new Error(proposed.error);
+    return proposed.swapId;
+  };
+
+  it('proposed comes at once when a task in it closes before the next morning e-mail', async () => {
+    const { h, context } = await household();
+    await offer(h, 'Cook', monday);
+    expect(
+      await prepareSameDayEmail(context, await jobOf(h, h.alex, 'swap.proposed')),
+    ).toMatchObject({
+      about: { kind: 'swap.proposed', member: 'Robin', give: 'Cook', take: null, applies: true },
+      tasks: [cookOn(monday)],
+    });
+    h.clock.advance({ minutes: 1 });
+    await offer(h, 'Cook', tuesday);
+    expect(await prepareSameDayEmail(context, await jobOf(h, h.alex, 'swap.proposed'))).toBeNull();
+  });
+
+  it('proposed comes at once on the week’s last day for a task any time that week, in quiet hours too', async () => {
+    const { h, context } = await household();
+    h.clock.advance(h.clock.now().until(at('2026-10-18T20:00:00Z')));
+    await offer(h, 'Dishes', monday);
+    expect(
+      await prepareSameDayEmail(context, await jobOf(h, h.alex, 'swap.proposed')),
+    ).toMatchObject({ about: { kind: 'swap.proposed', give: 'Dishes' }, tasks: [] });
+  });
+
+  it('proposed is dropped once it closed', async () => {
+    const { h, context } = await household();
+    const swap = await offer(h, 'Cook', monday);
+    const job = await jobOf(h, h.alex, 'swap.proposed');
+    expect(await answerSwap(h.adult, { swap, accept: false })).toEqual({ ok: true });
+    expect(await prepareSameDayEmail(context, job)).toBeNull();
+    expect(await nextMorning(h, context, h.alex)).toEqual([]);
+  });
+
+  it('accepted comes at once when the trade gives its proposer a fixed task to do', async () => {
+    const { h, context } = await household();
+    await give(h, h.alex, 'Dishes', monday);
+    const [mine, theirs] = [
+      await assignmentOf(h, 'Dishes', monday),
+      await assignmentOf(h, 'Cook', monday),
+    ];
+    const proposed = await proposeSwap(h.adult, {
+      from: h.alex,
+      give: mine.id,
+      to: h.robin,
+      take: theirs.id,
+    });
+    if (!proposed.ok) throw new Error(proposed.error);
+    await answerSwap(h.head, { swap: proposed.swapId, accept: true });
+    expect(
+      await prepareSameDayEmail(context, await jobOf(h, h.alex, 'swap.accepted')),
+    ).toMatchObject({
+      about: { kind: 'swap.accepted', member: 'Robin', give: 'Dishes' },
+      tasks: [cookOn(monday)],
+    });
+  });
+
+  it('accepted waits when it was a hand-off, which gives its proposer nothing', async () => {
+    const { h, context } = await household();
+    const swap = await offer(h, 'Cook', monday);
+    await answerSwap(h.adult, { swap, accept: true });
+    expect(await prepareSameDayEmail(context, await jobOf(h, h.robin, 'swap.accepted'))).toBeNull();
+    expect(await nextMorning(h, context, h.robin)).toEqual(['swap.accepted']);
+  });
+});
+
+describe('who gets a same-day e-mail (ADR-0014 §3, §5)', () => {
+  it('a member who chose e-mail as well as push, though push works', async () => {
+    const { context, alex, job } = await given();
+    await withPush(alex.id);
+    await choose(alex.id, { channels: { 'plan.changed': 'push-and-email' } });
+    expect(await prepareSameDayEmail(context, job)).not.toBeNull();
+  });
+
+  it('nobody whose push works, who turned the fallback off, or a child', async () => {
+    const pushed = await given();
+    await withPush(pushed.alex.id);
+    expect(await prepareSameDayEmail(pushed.context, pushed.job)).toBeNull();
+    const without = await given();
+    await choose(without.alex.id, { emailFallback: false });
+    expect(await prepareSameDayEmail(without.context, without.job)).toBeNull();
+    const child = await given();
+    await child.h.inIt((tx) =>
+      tx
+        .update(members)
+        .set({ role: 'child', birthDate: '2014-05-01' })
+        .where(eq(members.id, child.h.alex)),
+    );
+    expect(await prepareSameDayEmail(child.context, child.job)).toBeNull();
+  });
+
+  it('a member whose only device the push service no longer knows', async () => {
+    const { h, context, alex, job } = await given();
+    const endpoint = await withPush(alex.id);
+    expect(await prepareSameDayEmail(context, job)).toBeNull();
+    expect(await preparePush(context, job)).not.toBeNull();
+    await pushSent(context, {
+      ...job,
+      account: alex.id,
+      outcomes: [{ endpoint, outcome: 'gone' }],
+    });
+    expect(await prepareSameDayEmail(context, job)).toMatchObject({ tasks: [cookOn(monday)] });
+    expect(await nextMorning(h, context, h.alex)).toEqual([]);
+  });
+
+  it('nobody from another household’s job', async () => {
+    const { context, job } = await given();
+    const other = await household();
+    const elsewhere = { ...job, household: other.h.householdId };
+    expect(await prepareSameDayEmail(context, elsewhere)).toBeNull();
+    expect(await prepareSameDayEmail(context, job)).not.toBeNull();
+  });
+});
+
+describe('the daily ceiling (ADR-0014 §4–§5, clarifications)', () => {
+  it('makes one beyond the day’s 5 wait for the morning e-mail', async () => {
+    const { h, context, alex, job } = await given();
+    await sendBefore(alex.id, 5);
+    expect(await prepareSameDayEmail(context, job)).toBeNull();
+    expect(await nextMorning(h, context, h.alex)).toEqual(['plan.changed']);
+  });
+
+  it('counts a notification once, pushed and e-mailed alike', async () => {
+    const { context, alex, job } = await given();
+    const endpoint = await withPush(alex.id);
+    await choose(alex.id, { channels: { 'plan.changed': 'push-and-email' } });
+    await sendBefore(alex.id, 4);
+    // Its e-mail is the fifth, and its push, the same notification, no sixth.
+    expect(await prepareSameDayEmail(context, job)).not.toBeNull();
+    await sameDayEmailSent(context, { ...job, account: alex.id });
+    expect(await sentTo(alex.id)).toBe(5);
+    expect(await preparePush(context, job)).not.toBeNull();
+    await pushSent(context, {
+      ...job,
+      account: alex.id,
+      outcomes: [{ endpoint, outcome: 'sent' }],
+    });
+    expect(await sentTo(alex.id)).toBe(5);
+  });
+});
+
+describe('the jobs of same-day e-mails (ADR-0014 §7)', () => {
+  const waitingFor = async (household: string) => {
+    const jobs = await queue.fetch<Jobs['same-day-email']>('same-day-email', { batchSize: 100 });
+    return jobs.filter((j) => j.data.household === household).map((j) => j.data);
+  };
+
+  it('are queued once a notification is ready, once, by its key, while released (CODE-20)', async () => {
+    const { h, context, job } = await given();
+    for (const off of ['morning-email', 'plan-change-notifications']) {
+      const without = { ...context, flags: settableFlags({ ...flags, [off]: false }) };
+      await queueDueSameDayEmails({ ...without, queue });
+      expect(await waitingFor(h.householdId)).toEqual([]);
+    }
+    await queueDueSameDayEmails({ ...context, queue });
+    await queueDueSameDayEmails({ ...context, queue });
+    const theirs = (await waitingFor(h.householdId)).filter(
+      (j) => j.notification === job.notification,
+    );
+    expect(theirs).toEqual([job]);
+  });
+
+  it('send none while it isn’t released: it waits for the morning e-mail', async () => {
+    const { h, context } = await household({ published: false });
+    await publishPlan(h.scheduler, { week });
+    const off = { ...context, flags: settableFlags({ 'morning-email': true }) };
+    expect(await prepareSameDayEmail(off, await jobOf(h, h.robin, 'plan.published'))).toBeNull();
+    expect(await nextMorning(h, off, h.robin)).toEqual(['plan.published']);
+  });
+
+  it('try a failed one again in 5 minutes, or leave it to a morning e-mail that comes first', async () => {
+    const { h, context, job } = await given();
+    expect(await prepareSameDayEmail(context, job)).not.toBeNull();
+    await sameDayEmailFailed(context, job);
+    h.clock.advance({ minutes: 4 });
+    expect(await prepareSameDayEmail(context, job)).toBeNull();
+    h.clock.advance({ minutes: 1 });
+    expect(await prepareSameDayEmail(context, job)).not.toBeNull();
+    await sameDayEmailFailed(context, job);
+    h.clock.advance(h.clock.now().until(tuesdayMorning));
+    expect(await prepareSameDayEmail(context, job)).toBeNull();
+    expect(await nextMorning(h, context, h.alex)).toEqual(['plan.changed']);
+  });
+});

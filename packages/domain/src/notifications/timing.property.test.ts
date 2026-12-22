@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { emailTime, gatheredAt, joinsChanges, netChanges, pushTime } from './timing';
+import { emailTime, gatheredAt, joinsChanges, netChanges, pushTime, reminderTime } from './timing';
 
 // Invariants of when a push goes out, over generated moments, quiet hours and zones (TEST-1,
 // ADR-0014 §4, clarification).
@@ -83,6 +83,25 @@ describe('net changes invariants (ADR-0014 §4, clarification)', () => {
         const net = netChanges(netChanges(gathered, first), second);
         expect(new Set(net).size).toBe(net.length);
         expect(sorted(net)).toEqual(sorted(netChanges(netChanges(gathered, second), first)));
+      }),
+    );
+  });
+});
+
+describe('reminderTime invariants (ADR-0014 §4, clarification)', () => {
+  // At least two hours a day are not quiet: a daylight-saving change can skip less than that.
+  const nights = quiet.filter(({ start, end }) => {
+    const free = end.until(start).total('minutes');
+    return (free + 24 * 60) % (24 * 60) >= 120;
+  });
+
+  it('never comes after the window opens or in quiet hours, and at most a day before', async () => {
+    await fc.assert(
+      fc.property(moment, nights, zone, (start, hours, timeZone) => {
+        const reminder = reminderTime(start, hours, timeZone);
+        expect(Temporal.Instant.compare(reminder, start)).toBeLessThanOrEqual(0);
+        expect(reminder.until(start).total('hours')).toBeLessThan(25);
+        expect(pushTime(reminder, hours, timeZone)).toEqual(reminder);
       }),
     );
   });

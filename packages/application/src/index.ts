@@ -99,6 +99,13 @@ export {
   type PreparedEmail,
 } from './notifications/morning-email';
 export {
+  prepareSameDayEmail,
+  queueDueSameDayEmails,
+  sameDayEmailFailed,
+  sameDayEmailSent,
+  type PreparedSameDayEmail,
+} from './notifications/same-day-email';
+export {
   deleteExpiredPushes,
   preparePush,
   pushSent,

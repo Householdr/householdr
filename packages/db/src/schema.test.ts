@@ -1132,6 +1132,9 @@ describe('notifications (ADR-0014 §7)', () => {
     expect(await refusal(add(n, { ...ended, emailAfter: new Date() }))).toBe(
       'notifications_in_app_only',
     );
+    expect(await refusal(add(n, { ...ended, sameDayAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
   });
 
   it('keeps a notice whose member’s profile goes, naming nobody then', async () => {

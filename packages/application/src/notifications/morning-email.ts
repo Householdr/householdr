@@ -106,8 +106,8 @@ export interface PreparedEmail {
  * clarifications), and returns it to send, or null. It takes each notification whose e-mail time has
  * come, in the order they came, and says those the member gets by e-mail, or by the fallback for push:
  * none for a child, none a day after the notification, and none of a kind not yet released
- * (CODE-20). What it takes is taken off the
- * notifications first, so a job that runs again never sends it twice (ADR-0014 §7); there is none
+ * (CODE-20). One whose same-day e-mail went already isn't among them (§5, clarification). What it
+ * takes is taken off the notifications first, so a job that runs again never sends it twice (ADR-0014 §7); there is none
  * while it isn't released.
  */
 export async function prepareMorningEmail(
@@ -168,7 +168,7 @@ export async function prepareMorningEmail(
     if (due.length === 0) return null;
     await tx
       .update(notifications)
-      .set({ emailAfter: null })
+      .set({ emailAfter: null, sameDayAfter: null })
       .where(
         inArray(
           notifications.id,

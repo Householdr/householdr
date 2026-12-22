@@ -1314,6 +1314,17 @@ export const notifications = pgTable(
      * failed send is tried again; empty once it went or won't (ADR-0014 §5, clarification).
      */
     emailAfter: timestamp({ withTimezone: true }),
+    /**
+     * When to decide whether it needs the same day, so an e-mail of its own instead of its place
+     * in the morning's: from when it is ready, or until a failed send is tried again; empty once
+     * decided, and for a kind that never does (ADR-0014 §5, clarification).
+     */
+    sameDayAfter: timestamp({ withTimezone: true }),
+    /**
+     * Whether it counted toward its member's daily ceiling, which it does once, pushed and
+     * e-mailed alike (ADR-0014 §5, clarification).
+     */
+    counted: boolean().notNull().default(false),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -1344,6 +1355,10 @@ export const notifications = pgTable(
     index('notifications_email_after')
       .on(t.householdId, t.emailAfter)
       .where(sql`${t.emailAfter} is not null`),
+    // The notifications that may need the same day, which the worker looks for every minute.
+    index('notifications_same_day_after')
+      .on(t.householdId, t.sameDayAfter)
+      .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
       sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named')`,
@@ -1368,7 +1383,7 @@ export const notifications = pgTable(
     ),
     check(
       'notifications_in_app_only',
-      sql`${t.kind} <> 'membership.ended' or (${t.pushAfter} is null and ${t.emailAfter} is null)`,
+      sql`${t.kind} <> 'membership.ended' or (${t.pushAfter} is null and ${t.emailAfter} is null and ${t.sameDayAfter} is null)`,
     ),
   ],
 );

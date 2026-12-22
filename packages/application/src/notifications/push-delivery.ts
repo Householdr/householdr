@@ -112,6 +112,51 @@ const noPush = (tx: Transaction, id: string) =>
   tx.update(notifications).set({ pushAfter: null }).where(eq(notifications.id, id));
 
 /**
+ * Whether a notification may still be pushed, or e-mailed the same day, within its account's daily
+ * ceiling at `now` (ADR-0014 §4–§5, clarifications): one that counted already, as its other
+ * channel went, always may.
+ */
+export async function mayStillSend(
+  tx: Transaction,
+  { account, timeZone, counted }: { account: string; timeZone: string; counted: boolean },
+  now: Temporal.Instant,
+): Promise<boolean> {
+  if (counted) return true;
+  const sent = await tx
+    .select({ at: sentPushes.sentAt })
+    .from(sentPushes)
+    .where(
+      and(
+        eq(sentPushes.accountId, account),
+        gte(sentPushes.sentAt, asDate(now.subtract({ hours: 25 }))),
+      ),
+    );
+  const times = sent.map(({ at }) => Temporal.Instant.fromEpochMilliseconds(at.getTime()));
+  return underCeiling(times, now, timeZone);
+}
+
+/**
+ * Counts a notification that was pushed, or e-mailed the same day, at `now` toward its account's
+ * daily ceiling, once, whichever of the two went first (ADR-0014 §5, clarification).
+ */
+export async function countSent(
+  context: { db: Database; clock: Clock },
+  { household, notification, account }: PushJob & { account: string },
+) {
+  await inHousehold(context.db, household, async (tx) => {
+    const [row] = await tx
+      .select({ counted: notifications.counted })
+      .from(notifications)
+      .where(eq(notifications.id, notification))
+      .for('update');
+    // One that is gone since, such as with its plan, went out all the same.
+    if (row?.counted) return;
+    await tx.insert(sentPushes).values({ accountId: account, sentAt: asDate(context.clock.now()) });
+    await tx.update(notifications).set({ counted: true }).where(eq(notifications.id, notification));
+  });
+}
+
+/**
  * Decides a notification's push, now that it is due (ADR-0014 §3–§5, §7, clarifications), and
  * returns it to send, or null. None while push or the notification's kind isn't offered or
  * released (CODE-20), for a kind the catalogue keeps in the app, for a member who chose no push or
@@ -141,6 +186,7 @@ export async function preparePush(
         changed: notifications.changed,
         subjectId: notifications.subjectId,
         memberId: notifications.memberId,
+        counted: notifications.counted,
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
@@ -189,18 +235,8 @@ export async function preparePush(
         .where(eq(notifications.id, job.notification));
       return null;
     }
-    const sent = await tx
-      .select({ at: sentPushes.sentAt })
-      .from(sentPushes)
-      .where(
-        and(
-          eq(sentPushes.accountId, row.account),
-          gte(sentPushes.sentAt, asDate(now.subtract({ hours: 25 }))),
-        ),
-      );
-    const times = sent.map(({ at }) => Temporal.Instant.fromEpochMilliseconds(at.getTime()));
     await noPush(tx, job.notification);
-    if (!underCeiling(times, now, row.timeZone)) return null;
+    if (!(await mayStillSend(tx, { ...row, account: row.account }, now))) return null;
     const [described] = await aboutEach(tx, [row]);
     if (!described) throw new Error('A notification without what it is about.');
     return {
@@ -217,7 +253,7 @@ export async function preparePush(
  * Records what came of a notification's push (ADR-0014 §4, §7, clarifications): when it was sent,
  * for the daily ceiling; the subscriptions the push service no longer knows, deleted; and, if no
  * device took it but some may later, the push due again in 5 minutes, while the notification still
- * exists.
+ * exists. One that no device can take any more may need its e-mail the same day (§5).
  */
 export async function pushSent(
   context: PushDeliveryContext,
@@ -238,13 +274,22 @@ export async function pushSent(
       );
   }
   if (of('sent').length > 0) {
-    await context.db.insert(sentPushes).values({ accountId: job.account, sentAt: asDate(now) });
+    await countSent(context, job);
   } else if (of('failed').length > 0) {
     await inHousehold(context.db, job.household, (tx) =>
       tx
         .update(notifications)
         .set({ pushAfter: asDate(now.add(retryAfter)) })
         .where(eq(notifications.id, job.notification)),
+    );
+  } else if (gone.length > 0) {
+    // It reached no device after all, so the e-mail fallback is decided again: at once if it needs
+    // the same day, or with the next morning e-mail, if it is still to go in one (§5).
+    await inHousehold(context.db, job.household, (tx) =>
+      tx
+        .update(notifications)
+        .set({ sameDayAfter: asDate(now) })
+        .where(and(eq(notifications.id, job.notification), isNotNull(notifications.emailAfter))),
     );
   }
 }
