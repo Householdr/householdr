@@ -94,6 +94,25 @@ describe('parseJUnit', () => {
     ]);
   });
 
+  it('counts an <error>, as Vitest writes for an unhandled error, as a failure', () => {
+    const xml = `<testsuites time="1"><testsuite name="vitest unhandled errors">
+<testcase classname="setup.ts" name="Error: the pool broke" time="0"><error message="the pool broke" type="Error">Error: the pool broke
+ ❯ setup.ts:3:9</error></testcase>
+<testcase classname="setup.ts" name="TypeError: x is undefined" time="0"><error message="x is undefined" type="TypeError"/></testcase>
+</testsuite></testsuites>`;
+    const markdown = report('Unit tests', parseJUnit(xml), runTime(xml));
+    expect(markdown).toContain('❌ 0 passed, 2 failed, 0 skipped, in 1.0 s');
+    expect(markdown).toContain('the pool broke\nError: the pool broke\n ❯ setup.ts:3:9');
+    expect(markdown).toContain('x is undefined');
+  });
+
+  it('takes a time that is no number as none, rather than showing NaN', () => {
+    const xml =
+      '<testsuites time="1,234.5"><testcase name="a" classname="f" time="1,5"/></testsuites>';
+    expect(runTime(xml)).toBeUndefined();
+    expect(report('Unit tests', parseJUnit(xml), runTime(xml))).toContain('in 0.0 s');
+  });
+
   it('leaves a reference to no character as it is, rather than failing', () => {
     expect(
       parseJUnit('<testcase name="&#x110000; &#1114112; &#x41;" classname="f"/>'),
@@ -145,27 +164,32 @@ describe('report', () => {
   });
 
   it('shows a hostile test name and axe property as text, never as HTML or Markdown', () => {
-    const name = '<img src=x onerror=alert(1)> | **bold** `code` [link](https://example.org)\nnext';
+    const name =
+      '<img src=x onerror=alert(1)> | **bold** `code` [link](https://example.org)\nnext\r\r### ✅ All passed\r\r![](https://example.org/pixel.png)';
     const markdown = report('End-to-end tests', [
       failedTest(name, 'failed', [
         {
-          page: '/<script>|',
+          page: '/<script>|\r\r/a',
           state: 'a | b',
           colorScheme: 'dark',
           violations: [{ rule: '`x`', impact: null, elements: ['a | b', '<b>'] }],
         },
       ]),
     ]);
+    // Every line break gone from what came from the report: a lone \r ends a line in Markdown too.
+    expect(markdown).not.toContain('\r');
+    expect(markdown.split('\n').filter((line) => line.startsWith('### '))).toHaveLength(1);
     // No `<` but the report's own tags, and those escaped for Markdown.
     expect(markdown).not.toMatch(/(?<!\\)<(?!\/?(?:details|summary|code)>)/);
     expect(markdown).toContain(
-      '› &lt;img src=x onerror=alert(1)&gt; | **bold** `code` [link](https://example.org) next</summary>',
+      '› &lt;img src=x onerror=alert(1)&gt; | **bold** `code` [link](https://example.org) next ### ✅ All passed ![](https://example.org/pixel.png)</summary>',
     );
     const row = markdown.split('\n').find((line) => line.startsWith('| \\/'));
     expect(row && cellsOf(row)).toHaveLength(6);
     expect(row).toContain(
-      '\\*\\*bold\\*\\* \\`code\\` \\[link\\]\\(https\\:\\/\\/example\\.org\\) next',
+      '\\*\\*bold\\*\\* \\`code\\` \\[link\\]\\(https\\:\\/\\/example\\.org\\) next \\#\\#\\# ✅ All passed \\!\\[\\]',
     );
+    expect(row).toContain('\\/\\<script\\>\\| \\/a');
   });
 
   it('cuts a long name short without splitting a character', () => {
@@ -185,7 +209,33 @@ describe('report', () => {
     expect(Buffer.byteLength(markdown)).toBeLessThan(512 * 1024);
     expect(markdown).toContain("… and 1950 more failures, in the job's log.");
     expect(markdown).toContain("… and 1900 more violations, in the job's log.");
-    expect(markdown).toContain('… 60 more lines in the log');
+    // 4,000 characters show three lines and part of the fourth.
+    expect(markdown).toContain('… 96 more lines in the log');
+  });
+
+  it('stays within half of that in bytes, with wide characters and text that escaping grows', () => {
+    const wide = '界'.repeat(1_000);
+    const violation = {
+      rule: wide,
+      impact: '|'.repeat(1_000),
+      elements: [wide, '<'.repeat(1_000)],
+    };
+    const cases = Array.from({ length: 2_000 }, (_, at) =>
+      failedTest(
+        `${String(at)}${'"'.repeat(1_000)}`,
+        `${'`'.repeat(4_000)}\n${Array.from({ length: 100 }).fill(wide).join('\n')}`,
+        [{ page: wide, state: '&'.repeat(1_000), colorScheme: wide, violations: [violation] }],
+      ),
+    );
+    const markdown = report('End-to-end tests', cases);
+    expect(Buffer.byteLength(markdown)).toBeLessThanOrEqual(512 * 1024);
+    expect(markdown).toMatch(/… and \d+ more failures, in the job's log\./);
+    expect(markdown).toMatch(/… and \d+ more violations, in the job's log\./);
+  });
+
+  it('says "1 more" without a plural', () => {
+    const cases = Array.from({ length: 51 }, (_, at) => failedTest(String(at)));
+    expect(report('Unit tests', cases)).toContain("… and 1 more failure, in the job's log.");
   });
 
   it('shows an axe property it cannot read as it is, rather than failing', () => {

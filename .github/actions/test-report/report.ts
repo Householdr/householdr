@@ -4,8 +4,8 @@
 // `node report.ts <report.xml> <title>`; it appends to $GITHUB_STEP_SUMMARY.
 //
 // Everything in the file is untrusted: test names can carry a branch name or a pull request's
-// title. So every piece of it is escaped for where it goes, and the summary is kept far below the
-// 1 MiB GitHub accepts for a step.
+// title. So every piece of it is escaped for where it goes, and the summary is kept to half the
+// 1 MiB GitHub accepts for a step, measured in bytes.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 
 /** One test, as a JUnit `testcase` says it ended. */
@@ -66,10 +66,11 @@ export function parseJUnit(xml: string): TestCase[] {
     }
     const attrs = attributes(rest);
     if (tag === 'testcase') {
+      const seconds = Number(attrs.time ?? 0);
       current = {
         file: attrs.file ?? attrs.classname ?? '',
         name: attrs.name ?? '',
-        seconds: Number(attrs.time ?? 0),
+        seconds: Number.isFinite(seconds) ? seconds : 0,
         outcome: 'passed',
         properties: [],
       };
@@ -98,11 +99,26 @@ const testsuites = /<testsuites\b([^>]*)>/;
  */
 export function runTime(xml: string) {
   const time = attributes(testsuites.exec(xml)?.[1] ?? '').time;
-  return time === undefined ? undefined : Number(time);
+  const seconds = Number(time);
+  return time === undefined || !Number.isFinite(seconds) ? undefined : seconds;
 }
 
 /** The most of each shown; the rest is in the job's log. */
-const most = { failures: 50, failureLines: 40, failureCharacters: 4_000, rows: 100, cell: 200 };
+const most = {
+  failures: 50,
+  failureLines: 40,
+  failureCharacters: 4_000,
+  rows: 100,
+  cell: 200,
+  /** Of the whole summary, in UTF-8: escaping and wide characters make bytes of characters. */
+  bytes: 512 * 1024,
+};
+
+/** Room kept for the headings and the lines that say what's left out, in bytes. */
+const reserved = 4 * 1024;
+
+/** A line break, as CommonMark ends a line: \n, \r or both. */
+const lineBreak = /\s*[\r\n]\s*/g;
 
 /** The first half of a character outside the Basic Multilingual Plane. */
 const highSurrogate = /[\uD800-\uDBFF]/;
@@ -123,14 +139,14 @@ const html = (text: string) =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
-    .replaceAll(/\s*\n\s*/g, ' ');
+    .replaceAll(lineBreak, ' ');
 
 /**
  * `text` as literal text in Markdown, such as a table cell, on one line: every ASCII punctuation
  * character backslash-escaped, `|` and `<` included.
  */
 const markdown = (text: string) =>
-  text.replaceAll(/\s*\n\s*/g, ' ').replaceAll(/[!-/:-@[-`{-~]/g, (character) => `\\${character}`);
+  text.replaceAll(lineBreak, ' ').replaceAll(/[!-/:-@[-`{-~]/g, (character) => `\\${character}`);
 
 /** A table cell holding `text`, cut short and escaped. */
 const cell = (text: string) => markdown(cut(text, most.cell));
@@ -142,17 +158,23 @@ function fenced(text: string) {
   return `${fence}text\n${text}\n${fence}`;
 }
 
+/** `count` of `one`, or of `many` when that isn't 1. */
+const counted = (count: number, one: string, many: string) =>
+  `${String(count)} ${count === 1 ? one : many}`;
+
 /** A failure's text, at most `most.failureLines` lines and `most.failureCharacters` long. */
 function shortened(failure: string) {
   const lines = failure.split('\n');
   const shown = cut(lines.slice(0, most.failureLines).join('\n'), most.failureCharacters);
-  const more = lines.length - most.failureLines;
-  return more > 0 ? `${shown}\n… ${String(more)} more lines in the log` : shown;
+  const hidden = lines.length - shown.split('\n').length;
+  return hidden > 0
+    ? `${shown}\n… ${counted(hidden, 'more line', 'more lines')} in the log`
+    : shown;
 }
 
 /** The line that says `more` items aren't listed. */
-const andMore = (more: number, items: string) =>
-  more > 0 ? ['', `… and ${String(more)} more ${items}, in the job's log.`] : [];
+const andMore = (more: number, one: string, many: string) =>
+  more > 0 ? ['', `… and ${counted(more, one, many)}, in the job's log.`] : [];
 
 /** Accessibility violations an end-to-end test recorded, as its `axe` properties hold them. */
 interface Violations {
@@ -209,25 +231,40 @@ export function report(
   const passed = count('passed');
   // ✅ only when something passed and nothing failed: no tests at all is no success.
   const mark = failed.length > 0 ? '❌' : passed > 0 ? '✅' : '⚠️';
-  const lines = [
-    `### ${markdown(title)}`,
-    '',
-    cases.length === 0
-      ? `${mark} No tests ran: the report lists none.`
-      : `${mark} ${String(passed)} passed, ${String(failed.length)} failed, ${String(count('skipped'))} skipped, in ${seconds.toFixed(1)} s`,
-  ];
+  const lines: string[] = [];
+  let bytes = 0;
+  /** Adds `block` unless it would take the summary over its budget; says whether it did. */
+  const added = (block: string) => {
+    const size = Buffer.byteLength(block) + 1;
+    if (bytes + size > most.bytes - reserved) return false;
+    bytes += size;
+    lines.push(block);
+    return true;
+  };
+  added(
+    [
+      `### ${markdown(title)}`,
+      '',
+      cases.length === 0
+        ? `${mark} No tests ran: the report lists none.`
+        : `${mark} ${String(passed)} passed, ${String(failed.length)} failed, ${String(count('skipped'))} skipped, in ${seconds.toFixed(1)} s`,
+    ].join('\n'),
+  );
   if (failed.length > 0) lines.push('', '#### Failures');
+  let failuresShown = 0;
   for (const test of failed.slice(0, most.failures)) {
-    lines.push(
+    const block = [
       '',
       `<details><summary><code>${html(cut(test.file, most.cell))}</code> › ${html(cut(test.name, most.cell))}</summary>`,
       '',
       fenced(shortened(test.failure ?? '')),
       '',
       '</details>',
-    );
+    ].join('\n');
+    if (!added(block)) break;
+    failuresShown += 1;
   }
-  lines.push(...andMore(failed.length - most.failures, 'failures'));
+  lines.push(...andMore(failed.length - failuresShown, 'more failure', 'more failures'));
   const rows = cases
     .flatMap((test) =>
       test.properties
@@ -256,9 +293,13 @@ export function report(
       '',
       '| Page | State | Rule | Impact | Elements | Test |',
       '|---|---|---|---|---|---|',
-      ...rows.slice(0, most.rows).map(({ cells }) => `| ${cells.map(cell).join(' | ')} |`),
-      ...andMore(rows.length - most.rows, 'violations'),
     );
+    let rowsShown = 0;
+    for (const { cells } of rows.slice(0, most.rows)) {
+      if (!added(`| ${cells.map(cell).join(' | ')} |`)) break;
+      rowsShown += 1;
+    }
+    lines.push(...andMore(rows.length - rowsShown, 'more violation', 'more violations'));
   }
   return `${lines.join('\n')}\n`;
 }
