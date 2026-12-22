@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -13,7 +13,7 @@
   import type { SettingsField } from '@householdr/application';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
   /** What the form shows: what was entered when saving didn't work, the saved settings otherwise. */
   const values = $derived(form?.values ?? data.settings);
   // The offered languages are the instance's, and the locale the account's, which don't change
@@ -158,7 +158,7 @@
     <Button type="submit" class="w-full">{m['settings.save']()}</Button>
   </form>
 
-  <a href="/households/{page.params.household}" class="underline underline-offset-4">
+  <a href={resolve('/households/[household]', params)} class="underline underline-offset-4">
     {m['settings.back']()}
   </a>
 </main>

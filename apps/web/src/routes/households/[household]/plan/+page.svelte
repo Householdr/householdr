@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PlanWeek from '#lib/components/PlanWeek.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -8,7 +8,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
 
   const plan = usePlan(
     () => data,
@@ -122,7 +122,7 @@
   <!-- To the tasks page's form, which starts on today, so on this week (ADR-0006 §3). -->
   {#if data.mayAddOneOffs}
     <a
-      href="/households/{page.params.household}/tasks#add-one-off"
+      href={resolve('/households/[household]/tasks#add-one-off', params)}
       class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
     >
       {m['plan.add-one-off']()}
@@ -130,7 +130,7 @@
   {/if}
 
   <a
-    href="/households/{page.params.household}"
+    href={resolve('/households/[household]', params)}
     class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
   >
     {m['plan.back']({ household: data.household })}

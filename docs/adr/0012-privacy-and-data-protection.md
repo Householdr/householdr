@@ -100,6 +100,19 @@ touches it, and how people exercise their rights.
 > data on the basis of the contract (b), with nothing about what was sent or from which household,
 > and is forgotten after two days.
 
+> **Clarification (2026-12-22):** a **former member's** record keeps which account it was
+> ([ADR-0018](0018-household-safety.md) §2, clarification). This is membership data, removed when
+> the account is deleted. An **account** keeps the **day it was last used**, when a session was
+> started or used. A **household** keeps the **day it was last opened** by a member with an
+> account. These two days serve only to delete inactive accounts and households (§5), on the basis
+> of legitimate interest (f), and are shown to nobody else
+> ([ADR-0018](0018-household-safety.md) §3); the account's own day is in its export (§6,
+> clarification).
+> When the account that gave a **consent record** is deleted, the record keeps that person's name
+> and e-mail address. When the child's profile is deleted, it keeps the child's name and birth
+> date. Either way it still proves who consented for which child, on the same basis (c). What it
+> keeps is shown to nobody, guardians included, and kept only as that proof.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -179,6 +192,19 @@ by the fewest people possible, and every such access is logged with its reason.
 > of the contract (b): only its token's hash, the account and when it expires. It is deleted when
 > it is used, or when it expires 30 days after its e-mail was sent.
 
+> **Clarification (2026-12-22):** a **consent record's** year starts once neither the child's
+> profile nor an account of the child exists any more. The account that gave it being deleted
+> doesn't start it (§2, clarification). **Inactivity** counts from the day an account was last used
+> and the day a household was last opened (§2, clarification). Accounts and households that
+> existed before those days were kept count from the day they were first kept. An inactive account
+> is deleted as if its holder deleted it
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10, clarification), shown as
+> "Former member". An inactive household is deleted as §6 deletes a household after its grace
+> period, with everything in it except the consent records, which keep the child's name and birth
+> date (§2, clarification) and are kept for their year. It gets no grace period of its own, since
+> its heads were warned 30 days before, and it isn't deleted if a member with an account opens it
+> in those 30 days, as an account isn't if its holder signs in.
+
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
 ### 6. People's rights, built into the product
@@ -211,6 +237,71 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
   > child's households share one consent age and one 18th birthday
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1, clarification). Heads keep
   > the birth date of a profile without an account, and the role as before.
+
+> **Clarification (2026-12-22):** *Download my data* holds everything about the account, as
+> above, and any data about the account that is added later (§2). Today that is:
+>
+> - The **account**: its name, e-mail address, culture and terms, when it was created and the day it
+>   was last used (§2, clarification), its **sign-in methods** without anything secret (passkey
+>   names and dates, and whether two factors are on), its **sessions** without their tokens, its
+>   **guardianships** (which children's profiles or accounts it guards), its **notification
+>   preferences**, its **push subscriptions** without their keys, when pushes were sent to it (§2,
+>   clarification), and its **in-app notifications**.
+> - For each household it is in, or has left as a former member
+>   ([ADR-0018](0018-household-safety.md) §2, clarification), the person's own:
+>   - profile and role
+>   - share, and its changes
+>   - availability (absences, times they couldn't, temporary shares)
+>   - constraints set on them, which in the app only heads see
+>     ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §3, clarification)
+>   - their assignments in each plan
+>   - completions they logged or were credited for, with the exact times of their own
+>   - swaps they proposed or answered ([ADR-0002](0002-balance-ledger.md) §5)
+>   - ledger entries
+>   - burden estimates, comparison answers and feedback
+>   - consents they gave
+>   - the activity log's entries by or about them, up to when their membership ended
+>
+> A household closed for deletion counts until it is deleted, so the file never depends on its
+> heads ([ADR-0018](0018-household-safety.md) §2). Security records and newsletter consent join the
+> file once they are built. Tasks appear by name. Other people appear only by the name the
+> household shows them under, without anything else of theirs. In a household they were removed
+> from, the file shows that and when they were removed, not which head did it: the activity log
+> makes power visible inside the household ([ADR-0018](0018-household-safety.md) §5), which they
+> are no longer in.
+>
+> The worker builds the file. The *export ready* e-mail
+> ([ADR-0014](0014-notifications-and-reminders.md) §2) links to the account's own page, where the
+> file downloads only while signed in to that account. The e-mail carries no token. There is one
+> export at a time, kept 24 hours (§5): a new one can be asked for once the last has been
+> downloaded or has expired, and replaces it. Its e-mail goes only to the account's own address, so
+> it doesn't count toward the e-mails anyone can make us send to an address
+> ([ADR-0017](0017-security-baseline.md) §5).
+
+> **Clarification (2026-12-22):** **deleting a household** goes in steps:
+>
+> - Any head **starts** it from the household's settings. Until **every other head** has confirmed
+>   there, the household works as before, and any head can cancel it. A head without two factors
+>   confirms once they have them
+>   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3). A head who leaves no
+>   longer needs to confirm. Someone who becomes head meanwhile has to confirm as well.
+> - Starting and confirming it need a recent sign-in, the rule
+>   [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6 sets for sensitive actions,
+>   since it destroys more than removing a member does. Cancelling and restoring destroy nothing,
+>   so they don't.
+> - Once every head has confirmed, the household **closes** as when its last adult with an account
+>   leaves ([ADR-0018](0018-household-safety.md) §2, clarification): nobody can open it, and
+>   nothing is planned or sent for it. For 14 days its heads see only a page that **restores** it.
+>   Restoring opens it again as it was. From the moment it closes, its days count as the household
+>   being away ([ADR-0005](0005-membership-and-availability.md) §5), so nothing is owed for them, a
+>   week settled meanwhile ([ADR-0002](0002-balance-ledger.md) §1, clarification) already counts
+>   them so, and restoring needs no correction.
+> - After the 14 days it is deleted with everything in it, except the consent records, which are
+>   kept for their year (§5, clarification).
+> - Starting it and restoring it tell the other heads
+>   ([ADR-0014](0014-notifications-and-reminders.md) §2). Other members aren't told, but starting,
+>   confirming, cancelling and restoring it are each an entry in the household's activity log
+>   ([ADR-0018](0018-household-safety.md) §5), which every member sees while it is open.
 
 ### 7. Children
 

@@ -37,8 +37,10 @@
         }}
         onclick={() => {
           if (touch) open = !open;
-        }}><time {datetime}>{said}</time></Tooltip.Trigger
-      ><Tooltip.Portal>
+        }}
+      >
+        <time {datetime}>{said}</time>
+      </Tooltip.Trigger><Tooltip.Portal>
         <Tooltip.Content
           sideOffset={4}
           class="z-50 rounded-md bg-foreground px-3 py-1.5 text-sm text-balance text-background"

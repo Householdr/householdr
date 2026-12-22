@@ -1,6 +1,6 @@
 # ADR-0019: Live updates and concurrent edits
 
-- **Status:** Draft
+- **Status:** Accepted
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0006](0006-plan-lifecycle-and-completion.md) (plans, completions, swaps),

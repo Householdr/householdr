@@ -63,7 +63,10 @@ export async function countAttempt(
     for (const limit of limits) {
       const counted = counts.get(limit.key);
       if (!counted || counted.count === 0) continue;
-      const until = counted.changedAt.add(limit.waitAfter(counted.count));
+      const wait = limit.waitAfter(counted.count);
+      // No wait is due: one from the last attempt's time would wait if the clock went back since.
+      if (wait.blank) continue;
+      const until = counted.changedAt.add(wait);
       if (isAfter(until, now) && (!waitUntil || isAfter(until, waitUntil))) waitUntil = until;
     }
     if (waitUntil) return { waitUntil };

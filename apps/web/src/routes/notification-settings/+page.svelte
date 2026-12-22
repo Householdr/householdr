@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -205,5 +206,7 @@
     {/if}
   </section>
 
-  <a href="/" class="underline underline-offset-4">{m['notification-settings.back']()}</a>
+  <a href={resolve('/')} class="underline underline-offset-4">
+    {m['notification-settings.back']()}
+  </a>
 </main>
