@@ -4,12 +4,12 @@ import {
   inHousehold,
   members,
   notifications,
+  openHouseholds,
   plans,
   pushSubscriptions,
   queueJob,
   sentPushes,
   sessions,
-  startedHouseholds,
   type Database,
   type JobQueue,
   type Transaction,
@@ -25,7 +25,7 @@ import {
 } from '@householdr/domain';
 import { and, eq, gt, gte, inArray, isNotNull, lt, lte } from 'drizzle-orm';
 import type { Clock, Flags, PushOutcome, PushTarget } from '../ports';
-import { aboutEach, closedOffers, type NotificationAbout } from './about';
+import { aboutEach, closedQuestions, type NotificationAbout } from './about';
 import { savedOf } from './preferences';
 import { isReleased } from './released';
 
@@ -77,13 +77,13 @@ export async function workingPush(
 /**
  * Queues a job for each notification whose push is due, household by household, while push is
  * offered and released (ADR-0014 §7, CODE-20). Each is keyed by its notification, so a tick that
- * runs twice queues it once (CODE-19). Notifications so far are all about plans, which only
- * households past setup have.
+ * runs twice queues it once (CODE-19). It visits every household not closed: one still in setup has
+ * no plans, but its last head may leave naming the next (ADR-0010 §3).
  */
 export async function queueDuePushes(context: PushDeliveryContext & { queue: JobQueue }) {
   if (!context.pushOffered || !context.flags.isOn('push-notifications')) return;
   const now = asDate(context.clock.now());
-  for (const household of await startedHouseholds(context.db)) {
+  for (const household of await openHouseholds(context.db)) {
     await inHousehold(context.db, household, async (tx) => {
       const due = await tx
         .select({ id: notifications.id })
@@ -115,7 +115,7 @@ const noPush = (tx: Transaction, id: string) =>
  * Decides a notification's push, now that it is due (ADR-0014 §3–§5, §7, clarifications), and
  * returns it to send, or null. None while push or the notification's kind isn't offered or
  * released (CODE-20), for a kind the catalogue keeps in the app, for a member who chose no push or
- * has no device with it on, a day after the notification, for a swap offer that has closed since,
+ * has no device with it on, a day after the notification, for a question answered since,
  * or over the daily ceiling: the notification stays in the list. One due in quiet hours waits
  * until they end, in the household's time zone. A push to send is taken off the notification
  * first, so a job that runs again never sends it twice (ADR-0014 §7).
@@ -140,12 +140,14 @@ export async function preparePush(
         swapId: notifications.swapId,
         changed: notifications.changed,
         subjectId: notifications.subjectId,
+        memberId: notifications.memberId,
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
       .innerJoin(accounts, eq(accounts.id, members.accountId))
       .innerJoin(households, eq(households.id, notifications.householdId))
-      .innerJoin(
+      // One about a plan goes with it (`notifications_plan`); one about being named head has none.
+      .leftJoin(
         plans,
         and(
           eq(plans.householdId, notifications.householdId),
@@ -174,8 +176,8 @@ export async function preparePush(
       hasPush: targets.length > 0,
       emailFallback: preferences.emailFallback,
     });
-    const offer = { id: job.notification, kind: row.kind, swapId: row.swapId };
-    if (!push || isTooLate(notifiedAt, now) || (await closedOffers(tx, [offer])).size > 0) {
+    const asked = { ...row, id: job.notification };
+    if (!push || isTooLate(notifiedAt, now) || (await closedQuestions(tx, [asked])).size > 0) {
       await noPush(tx, job.notification);
       return null;
     }

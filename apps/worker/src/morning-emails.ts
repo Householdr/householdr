@@ -52,6 +52,7 @@ function cutNames(about: NotificationAbout): NotificationAbout {
     case 'plan.drafted':
     case 'plan.published':
     case 'plan.changed':
+    case 'head.named':
       return about;
     case 'swap.closed':
       return { ...about, give: cut(about.give, nameLength) };

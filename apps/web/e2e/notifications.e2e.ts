@@ -4,8 +4,9 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // A member's own notifications from a household, newest first, each a link to the plan it is
 // about, which nobody else sees (ADR-0014 §7, clarification): heads hear that a draft is ready,
 // members with tasks that a plan is published, a member that their plan changed, never why, and
-// that a swap is offered to them or theirs answered, and heads that a member is no longer in the
-// household (§2). Behind their release flags (CODE-20).
+// that a swap is offered to them or theirs answered, heads that a member is no longer in the
+// household, and an adult the last head named head that they are (§2). Behind their release flags
+// (CODE-20).
 
 const flags = {
   'sign-in': true,
@@ -239,6 +240,40 @@ test('a head sees that a member is no longer in the household, never how', async
   await ended.click();
   await expect(page).toHaveURL(`/households/${id}`);
   await expect(page.getByRole('heading', { name: 'Members' })).toBeVisible();
+});
+
+test('an adult the last head names head hears of it, on the page that asks them', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  // Ash Lane, whose last head is Robin, the test's account, with Alex, an adult with an account.
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+
+  // Robin leaves, naming Alex head.
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/leave`);
+  await page
+    .getByRole('group', { name: 'Who becomes head?' })
+    .getByRole('radio', { name: 'Alex', exact: true })
+    .check();
+  await page.getByRole('button', { name: 'Leave the household' }).click();
+  await expect(page).toHaveURL('/?left');
+
+  // Alex hears of it, and it leads to the household's page, which asks them.
+  await signIn(page, alex, `/households/${id}`);
+  await page.goto(`/households/${id}/notifications`);
+  const named = page.getByRole('list', { name: 'Notifications' }).getByRole('link', {
+    name: 'You’re head now: the household’s last head named you when they left.',
+  });
+  await expect(named).toBeVisible();
+  await expectAccessible(page, 'named head');
+  await named.click();
+  await expect(page).toHaveURL(`/households/${id}`);
+  await expect(page.getByRole('region', { name: 'You’re head now' })).toBeVisible();
 });
 
 test('the notifications aren’t there while their flag is off (CODE-20)', async ({

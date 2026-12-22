@@ -20,6 +20,7 @@ describe('defaultPreferences (ADR-0014 §2–§5)', () => {
       'plan.changed': 'push',
       swaps: 'push',
       'plan.drafted': 'push',
+      head: 'push',
     });
     expect(defaultPreferences.quietHours.start.toString()).toBe('21:30:00');
     expect(defaultPreferences.quietHours.end.toString()).toBe('07:30:00');
@@ -36,6 +37,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
     expect(categoryOf('swap.accepted')).toBe('swaps');
     expect(categoryOf('swap.declined')).toBe('swaps');
     expect(categoryOf('swap.closed')).toBe('swaps');
+    expect(categoryOf('head.named')).toBe('head');
   });
 
   it('leaves a member no longer in the household to the catalogue: in the app only (ADR-0018 §8)', () => {
@@ -49,6 +51,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
       'plan.changed',
       'swaps',
       'plan.drafted',
+      'head',
     ]);
     expect(Object.keys(defaultPreferences.channels).sort()).toEqual(
       notificationCategories.toSorted(),
@@ -63,6 +66,7 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
       'plan.changed': 'push-and-email',
       swaps: 'push',
       'plan.drafted': 'app',
+      head: 'email',
     } as const;
     expect(channelsWith(chosen)).toEqual(chosen);
   });
@@ -73,6 +77,7 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
       'plan.changed': 'push',
       swaps: 'push',
       'plan.drafted': 'push',
+      head: 'push',
     });
     expect(channelsWith({})).toEqual(defaultPreferences.channels);
   });
@@ -99,6 +104,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
         'plan.changed': 'email',
         swaps: 'push',
         'plan.drafted': 'email',
+        head: 'push-and-email',
       } as const,
       emailFallback: true,
     };
@@ -109,6 +115,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
         'plan.changed': 'app',
         swaps: 'push',
         'plan.drafted': 'app',
+        head: 'push',
       },
       emailFallback: false,
     });

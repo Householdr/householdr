@@ -150,6 +150,15 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     expect(said(null)).toBe('A former member is no longer in the household.');
   });
 
+  it('tells an adult named head so, leading to the household’s page, where they are asked', () => {
+    const push = { account: 'a', culture: 'nl-BE', targets: [], household: 'Ash Lane' };
+    expect(pushContent({ ...push, about: { kind: 'head.named' } }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'You’re head now: the household’s last head named you when they left.',
+      path: '/households/h-1',
+    });
+  });
+
   it('says how many of the member’s tasks changed, never why', () => {
     const push = { account: 'a', culture: 'nl-BE', targets: [], household: 'Ash Lane' };
     const week = {

@@ -16,7 +16,8 @@ export interface NotificationData {
 
 /**
  * A notification in words: what happened, on which day, and the page it leads to, where it can be
- * acted on: the plan, or the household's page, with its members, for one about its membership.
+ * acted on: the plan, or the household's page for one about its membership or its heads, where
+ * its members are, and a named head is asked whether they take it on.
  */
 export interface ShownNotification {
   id: string;
@@ -73,6 +74,8 @@ export function useNotifications(
         return m['notifications.membership-ended']({
           member: about.member ?? m['activity.former-member'](),
         });
+      case 'head.named':
+        return m['notifications.head-named']();
     }
   };
 
@@ -82,7 +85,9 @@ export function useNotifications(
       id: notification.id,
       said: said(notification.about, locale),
       day: pastDayWords(notification.when, notification.day, locale),
-      leadsTo: notification.about.kind === 'membership.ended' ? 'household' : 'plan',
+      leadsTo: ['membership.ended', 'head.named'].includes(notification.about.kind)
+        ? 'household'
+        : 'plan',
     }));
   });
 

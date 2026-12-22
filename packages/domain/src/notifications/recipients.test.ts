@@ -49,6 +49,12 @@ describe('recipients (ADR-0014 §2)', () => {
     expect(recipients(ended, household, 'robin')).toEqual(['sam']);
   });
 
+  it('tells only the adult the last head named head as they left', () => {
+    expect(recipients({ kind: 'head.named', member: 'alex' }, household, 'robin')).toEqual([
+      'alex',
+    ]);
+  });
+
   it('never tells the member whose own action it was', () => {
     expect(recipients({ kind: 'plan.drafted' }, household, 'robin')).toEqual(['sam']);
     const assigned = new Set(['robin', 'alex']);

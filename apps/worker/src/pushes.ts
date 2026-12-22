@@ -35,13 +35,16 @@ export async function forgetSentPushes(context: PushesContext) {
 
 /**
  * What a push says (ADR-0014 §6, clarification): the household it comes from, the notification's
- * sentence as its list says it, and the plan's page.
+ * sentence as its list says it, and the page it leads to, as its list's link does: the household's
+ * page for one about its membership or its heads, the plan's for the others.
  */
 export function pushContent(push: PreparedPush, householdId: string): PushContent {
+  const kind = push.about.kind;
+  const household = kind === 'head.named' || kind === 'membership.ended';
   return {
     title: push.household,
     body: sentence(push.about, push.culture),
-    path: `/households/${householdId}/plan`,
+    path: household ? `/households/${householdId}` : `/households/${householdId}/plan`,
   };
 }
 

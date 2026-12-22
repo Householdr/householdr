@@ -22,7 +22,8 @@ export const load = (async ({ locals }) => {
       day: day.toString(),
       when,
       about:
-        about.kind === 'membership.ended'
+        // Only those about a plan have its week.
+        about.kind === 'membership.ended' || about.kind === 'head.named'
           ? about
           : {
               ...about,

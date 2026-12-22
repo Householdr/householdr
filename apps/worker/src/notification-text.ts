@@ -67,5 +67,7 @@ export function sentence(about: NotificationAbout, culture: string) {
       const member = about.member ?? m['activity.former-member']({}, say);
       return m['notifications.membership-ended']({ member }, say);
     }
+    case 'head.named':
+      return m['notifications.head-named']({}, say);
   }
 }

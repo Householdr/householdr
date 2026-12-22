@@ -18,6 +18,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
 import { leaveHousehold } from '../households/leave';
+import { answerHeadRole } from '../households/succession';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
@@ -124,6 +125,24 @@ const alexs = (h: PlannedHousehold) =>
       .orderBy(assignments.windowStart),
   );
 
+/** Alex is the household's last head, and leaves naming Robin head (ADR-0018 §2, clarification). */
+const namesRobin = async (h: PlannedHousehold) => {
+  await h.inIt(async (tx) => {
+    await tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex));
+    await tx.update(members).set({ role: 'adult' }).where(eq(members.id, h.robin));
+  });
+  const alex = { ...h.adult, member: { ...h.adult.member, role: 'head' as const } };
+  expect(await leaveHousehold(alex, { shownAs: 'name', successor: h.robin })).toEqual({ ok: true });
+  const [named] = await h.inIt((tx) =>
+    tx
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(eq(notifications.kind, 'head.named')),
+  );
+  if (!named) throw new Error('Robin isn’t told');
+  return { household: h.householdId, notification: named.id };
+};
+
 describe('queueDuePushes (ADR-0014 §7)', () => {
   it('queues each notification whose push is due, once, by its key', async () => {
     const { context, job } = await household();
@@ -146,6 +165,19 @@ describe('queueDuePushes (ADR-0014 §7)', () => {
       batchSize: 100,
     });
     expect(waiting.filter((j) => j.data.notification === job.notification)).toEqual([]);
+  });
+
+  it('queues a naming as head in a household still in setup, which has no plans (ADR-0010 §3)', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const context = { db, clock: h.clock, flags: settableFlags({ 'push-notifications': true }) };
+    const job = await namesRobin(h);
+    await queueDuePushes({ ...context, pushOffered: true, queue });
+    const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
+      batchSize: 100,
+    });
+    expect(
+      waiting.filter((j) => j.data.notification === job.notification).map((j) => j.data),
+    ).toEqual([job]);
   });
 
   it('queues none from a household that closed (ADR-0018 §2, clarification)', async () => {
@@ -220,6 +252,35 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
     expect(await preparePush(released, job)).toBeNull();
     expect(await dueAt(h, row.id)).toBeNull();
+  });
+
+  it('pushes a naming as head at once, and drops one held in quiet hours once answered', async () => {
+    const released = (context: PushDeliveryContext) => ({
+      ...context,
+      flags: settableFlags({ 'push-notifications': true, 'membership-notifications': true }),
+    });
+    // Monday 12 October, 10:00 in Brussels: Alex leaves, naming Robin head. No push while its
+    // kind isn't released (CODE-20).
+    const unreleased = await household();
+    const at10 = Temporal.Instant.from('2026-10-12T08:00:00Z');
+    unreleased.h.clock.advance(unreleased.h.clock.now().until(at10));
+    expect(await preparePush(unreleased.context, await namesRobin(unreleased.h))).toBeNull();
+    const sent = await household();
+    sent.h.clock.advance(sent.h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+    expect(await preparePush(released(sent.context), await namesRobin(sent.h))).toMatchObject({
+      about: { kind: 'head.named' },
+    });
+    // At 22:00, in Robin's quiet hours, it waits; Robin takes the role on before they end, so it
+    // asks nothing any more and isn't pushed.
+    const night = await household();
+    night.h.clock.advance(night.h.clock.now().until(Temporal.Instant.from('2026-10-12T20:00:00Z')));
+    const held = await namesRobin(night.h);
+    expect(await preparePush(released(night.context), held)).toBeNull();
+    expect(await dueAt(night.h, held.notification)).toBe('2026-10-13T05:30:00.000Z');
+    expect(await answerHeadRole(night.h.head, { answer: 'take on' })).toEqual({ ok: true });
+    night.h.clock.advance(night.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    expect(await preparePush(released(night.context), held)).toBeNull();
+    expect(await dueAt(night.h, held.notification)).toBeNull();
   });
 
   it('pushes a changed plan once its 5 minutes are over, saying how many tasks (clarification)', async () => {

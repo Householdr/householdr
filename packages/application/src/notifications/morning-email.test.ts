@@ -18,6 +18,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { leaveHousehold } from '../households/leave';
+import { answerHeadRole } from '../households/succession';
 import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
@@ -120,6 +121,16 @@ const alexs = (h: PlannedHousehold) =>
       .orderBy(assignments.windowStart),
   );
 
+/** Alex, made the last head, leaves naming Robin head. */
+const namesRobin = async (h: PlannedHousehold) => {
+  await h.inIt(async (tx) => {
+    await tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex));
+    await tx.update(members).set({ role: 'adult' }).where(eq(members.id, h.robin));
+  });
+  const alex = { ...h.adult, member: { ...h.adult.member, role: 'head' as const } };
+  expect(await leaveHousehold(alex, { shownAs: 'name', successor: h.robin })).toEqual({ ok: true });
+};
+
 describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
   it('queues each member’s e-mail once their quiet hours end, once, by its key', async () => {
     const { h, context } = await household();
@@ -131,6 +142,18 @@ describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
     const waiting = await waitingFor(h.householdId);
     expect(waiting).toContainEqual({ household: h.householdId, member: h.robin });
     expect(waiting.filter((j) => j.member === h.robin)).toHaveLength(1);
+  });
+
+  it('queues one for a naming as head in a household still in setup, which has no plans (ADR-0010 §3)', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const context = { db, clock: h.clock, flags: settableFlags({ 'morning-email': true }) };
+    await namesRobin(h);
+    // Robin has no device with push, so it waits for the end of their quiet hours on Friday.
+    h.clock.advance(h.clock.now().until(friday));
+    await queueDueEmails({ ...context, pushOffered: true, queue });
+    expect(await waitingFor(h.householdId)).toEqual([
+      { household: h.householdId, member: h.robin },
+    ]);
   });
 
   it('puts a plan changed just before quiet hours end in the next morning’s e-mail, once', async () => {
@@ -254,6 +277,34 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
       }),
     };
     expect(await prepareMorningEmail(released, job)).toBeNull();
+  });
+
+  it('e-mails a naming as head to a member without push, unless they answered it since', async () => {
+    const released = (context: MorningEmailContext) => ({
+      ...context,
+      flags: settableFlags({ 'morning-email': true, 'membership-notifications': true }),
+    });
+    /** Monday 12 October, 10:00 in Brussels: Alex, the last head, leaves naming Robin head. */
+    const named = async () => {
+      const made = await household();
+      const { h } = made;
+      h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+      await namesRobin(h);
+      return made;
+    };
+    // Robin has no device with push, so it falls back to the next morning's e-mail (§5).
+    const told = await named();
+    told.h.clock.advance(told.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    expect(await prepareMorningEmail(released(told.context), told.job)).toMatchObject({
+      notifications: [{ kind: 'head.named' }],
+    });
+    // Taken on the same day, it asks nothing any more, so it isn't e-mailed.
+    const answered = await named();
+    expect(await answerHeadRole(answered.h.head, { answer: 'take on' })).toEqual({ ok: true });
+    answered.h.clock.advance(
+      answered.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')),
+    );
+    expect(await prepareMorningEmail(released(answered.context), answered.job)).toBeNull();
   });
 
   it('says what the member gets by e-mail, in the order it came, to the address they sign in with, once', async () => {
@@ -408,6 +459,7 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
     const saved = await savedOf(db, account);
     expect(saved.channels).toEqual({
       'plan.drafted': 'app',
+      head: 'push',
       'plan.published': 'push',
       'plan.changed': 'push',
       swaps: 'push',

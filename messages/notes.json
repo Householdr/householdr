@@ -2218,6 +2218,10 @@
     "note": "A notification for the member who offered a swap: it was closed as it no longer applies, because one of its tasks changed before it could go through, such as done or moved (ADR-0014 §2, ADR-0019 §6, clarifications). Neutral on purpose: it never says why, or who. {give} is the task offered, as the household wrote it. A link to the plan.",
     "needsReview": ["nl"]
   },
+  "notifications.head-named": {
+    "note": "A notification for the adult whom a household's last head named head as they left: they are head from that moment, and the household's page asks whether they take it on (ADR-0014 §2, ADR-0018 §2, ADR-0010 §3, clarifications). Worded as the household page's own question (household.named-head), but without asking, as the only adult with an account can't decline. Pushed, or e-mailed. A link to the household's page.",
+    "needsReview": ["nl"]
+  },
   "notifications.membership-ended": {
     "note": "A notification for the household's heads, in the app only: a member left or was removed (ADR-0014 §2, ADR-0018 §2, §8, clarifications). Neutral on purpose: it says only that the membership ended, never whether they left or were removed, nor why. {member} is the member's name, or “A former member” (activity.former-member) when they didn't choose to be shown by name, so it starts the sentence. A link to the household's page, with its members.",
     "needsReview": ["nl"]
@@ -2288,6 +2292,14 @@
   },
   "notification-settings.plan-drafted-who": {
     "note": "Under “A draft plan is ready to check”: who gets it. Every account sees it, so the choice holds once they become a head (ADR-0014 §3, clarification).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.head": {
+    "note": "A category of notification the account chooses a channel for: being named head of a household by its last head as they leave (ADR-0014 §2, ADR-0018 §2, clarifications). Being asked to become head joins it once heads can propose another head; the label then widens.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.head-who": {
+    "note": "Under “You’re named head”: who gets it. Every account sees it, as anyone may be named.",
     "needsReview": ["nl"]
   },
   "notification-settings.push-and-email": {

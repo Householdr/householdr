@@ -1121,6 +1121,10 @@ describe('notifications (ADR-0014 §7)', () => {
     expect(await refusal(add(n, { ...ended, subjectId: null }))).toBeUndefined();
     expect(await refusal(add(n, { subjectId: n.member.id }))).toBe('notifications_subject_id');
     expect(await refusal(add(n, { ...ended, week: '2026-10-12' }))).toBe('notifications_week');
+    // Being named head is about no plan either, and its push and e-mail may go.
+    const named = { kind: 'head.named' as const, week: null, pushAfter: new Date() };
+    expect(await refusal(add(n, { ...named, emailAfter: new Date() }))).toBeUndefined();
+    expect(await refusal(add(n, { ...named, week: '2026-10-12' }))).toBe('notifications_week');
     // Never pushed or e-mailed, so that leaving stays quiet (ADR-0018 §8).
     expect(await refusal(add(n, { ...ended, pushAfter: new Date() }))).toBe(
       'notifications_in_app_only',
@@ -1179,6 +1183,7 @@ describe('notification_preferences (ADR-0014 §3, clarifications)', () => {
   it('keeps a known choice for each category it names, and only those', async () => {
     expect(await refusal(save({}))).toBeUndefined();
     expect(await refusal(save({ channels: {} }))).toBeUndefined();
+    expect(await refusal(save({ channels: { head: 'email' } }))).toBeUndefined();
     const unknown = { 'plan.lost': 'push' } as Preferences['channels'];
     expect(await refusal(save({ channels: unknown }))).toBe('notification_preferences_channels');
     const wrong = { 'plan.published': 'sms' } as unknown as Preferences['channels'];

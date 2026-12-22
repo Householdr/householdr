@@ -78,6 +78,32 @@ export async function notifyMembershipEnded(
   );
 }
 
+/**
+ * Writes inside `tx` that the household's last head named adult `member` head as they left at
+ * `at` (ADR-0014 §2, ADR-0018 §2, ADR-0010 §3, clarifications): they took the role at that moment
+ * and are asked on the household's page whether they take it on. Its push is due at once, with the
+ * e-mail fallback, as the member chose. Whoever becomes head by the rule isn't asked, so isn't
+ * told.
+ */
+export async function notifyNamedHead(
+  tx: Transaction,
+  { householdId, at }: { householdId: string; at: Temporal.Instant },
+  member: string,
+) {
+  const told = recipients({ kind: 'head.named', member }, await notifiable(tx), undefined);
+  if (told.length === 0) return;
+  await tx.insert(notifications).values(
+    told.map((memberId) => ({
+      householdId,
+      memberId,
+      kind: 'head.named' as const,
+      at: new Date(at.epochMilliseconds),
+      pushAfter: new Date(at.epochMilliseconds),
+      emailAfter: new Date(at.epochMilliseconds),
+    })),
+  );
+}
+
 /** An assignment of a published plan that changed for a member: given to them, or taken off them. */
 export interface PlanChange {
   member: string;

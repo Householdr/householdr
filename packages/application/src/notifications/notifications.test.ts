@@ -824,6 +824,44 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
     }
   });
 
+  it('tells the adult the last head named head, by push with the fallback, once released', async () => {
+    const h = await household();
+    await underWay(h);
+    expect(await leaveHousehold(h.head, { shownAs: 'name', successor: h.alex })).toEqual({
+      ok: true,
+    });
+    const named = await h.inIt((tx) =>
+      tx
+        .select({
+          to: notifications.memberId,
+          push: notifications.pushAfter,
+          email: notifications.emailAfter,
+        })
+        .from(notifications)
+        .where(eq(notifications.kind, 'head.named')),
+    );
+    const due = new Date('2026-10-14T08:00:00Z');
+    expect(named).toEqual([{ to: h.alex, push: due, email: due }]);
+    const alexs = { ...h.adult, member: { ...h.adult.member, role: 'head' as const } };
+    const kinds = async (flags?: ReturnType<typeof settableFlags>) => {
+      const result = await listed(alexs, flags);
+      if (!result.ok) throw new Error(result.error);
+      return new Set(result.notifications.map(({ about }) => about.kind));
+    };
+    expect(await kinds(released)).toContain('head.named');
+    expect(await kinds()).not.toContain('head.named');
+  });
+
+  it('tells nobody that they are head when the role passes by the rule, who isn’t asked', async () => {
+    const h = await household();
+    await underWay(h);
+    expect(await leaveHousehold(h.head, { shownAs: 'name' })).toEqual({ ok: true });
+    const named = await h.inIt((tx) =>
+      tx.select().from(notifications).where(eq(notifications.kind, 'head.named')),
+    );
+    expect(named).toEqual([]);
+  });
+
   it('tells nobody when leaving closes the household', async () => {
     const h = await household();
     await h.inIt((tx) => tx.update(members).set({ accountId: null }).where(eq(members.id, h.alex)));

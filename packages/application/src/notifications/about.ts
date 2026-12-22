@@ -27,7 +27,8 @@ export interface PlanDays<Day = Temporal.PlainDate> {
  * they open it (ADR-0019 §6; ADR-0014 §2, clarification). One of the reader's that closed names
  * only the task they offered: never who was on the other side, so never that they left, nor why
  * (ADR-0018 §8). That a member is no longer in the household names them as the household's history
- * does, none for a former member who didn't choose their name (ADR-0014 §2, clarification).
+ * does, none for a former member who didn't choose their name (ADR-0014 §2, clarification). Being
+ * named head needs nothing more: the reader is who was named.
  */
 export type NotificationAbout<Day = Temporal.PlainDate> =
   | { kind: 'plan.drafted' | 'plan.published'; week: PlanDays<Day> }
@@ -35,7 +36,8 @@ export type NotificationAbout<Day = Temporal.PlainDate> =
   | (SwapAbout<Day> & { kind: 'swap.proposed'; applies: boolean })
   | (SwapAbout<Day> & { kind: 'swap.accepted' | 'swap.declined' })
   | { kind: 'swap.closed'; week: PlanDays<Day>; give: string }
-  | { kind: 'membership.ended'; member: string | null };
+  | { kind: 'membership.ended'; member: string | null }
+  | { kind: 'head.named' };
 
 /** What a swap's notification is about. */
 interface SwapAbout<Day> {
@@ -117,34 +119,56 @@ async function swapsOf(tx: Transaction, ids: string[]): Promise<Map<string, Swap
 }
 
 /**
- * The notifications of `rows` that offer a swap that has closed since: answered, or no longer
- * applying for whatever reason. Their push or e-mail line is dropped, as a reminder whose task is
- * done or whose window closed is (ADR-0014 §4, clarification): it would ask what can no longer be
- * answered, and a leave overnight would show in it (ADR-0018 §8). The list keeps them, and says
- * the offer no longer applies when opened (§2, clarification).
+ * The notifications of `rows` that ask what can no longer be answered, whose push or e-mail line is
+ * dropped, as a reminder's is once its task is done or its window closed (ADR-0014 §4,
+ * clarification): a swap offer that has closed since, answered or no longer applying for whatever
+ * reason, in which a leave overnight would otherwise show (ADR-0018 §8); and a naming as head that
+ * its member has since taken on or declined, or left. The list keeps them, and an offer says it no
+ * longer applies when opened (§2, clarification).
  */
-export async function closedOffers(
+export async function closedQuestions(
   tx: Transaction,
-  rows: readonly { id: string; kind: NotificationKind; swapId: string | null }[],
+  rows: readonly { id: string; kind: NotificationKind; swapId: string | null; memberId: string }[],
 ): Promise<Set<string>> {
+  const closed = new Set<string>();
   const offers = rows.flatMap(({ id, kind, swapId }) =>
     kind === 'swap.proposed' && swapId !== null ? [{ id, swapId }] : [],
   );
-  if (offers.length === 0) return new Set();
-  const closed = await tx
-    .select({ id: swaps.id })
-    .from(swaps)
-    .where(
-      and(
-        inArray(
-          swaps.id,
-          offers.map(({ swapId }) => swapId),
+  if (offers.length > 0) {
+    const swapIds = await tx
+      .select({ id: swaps.id })
+      .from(swaps)
+      .where(
+        and(
+          inArray(
+            swaps.id,
+            offers.map(({ swapId }) => swapId),
+          ),
+          ne(swaps.status, 'pending'),
         ),
-        ne(swaps.status, 'pending'),
-      ),
-    );
-  const swapIds = new Set(closed.map(({ id }) => id));
-  return new Set(offers.filter(({ swapId }) => swapIds.has(swapId)).map(({ id }) => id));
+      );
+    const ids = new Set(swapIds.map(({ id }) => id));
+    for (const { id, swapId } of offers) if (ids.has(swapId)) closed.add(id);
+  }
+  const namings = rows.filter(({ kind }) => kind === 'head.named');
+  if (namings.length > 0) {
+    // Answering, as leaving, clears it.
+    const asked = await tx
+      .select({ id: members.id })
+      .from(members)
+      .where(
+        and(
+          inArray(
+            members.id,
+            namings.map(({ memberId }) => memberId),
+          ),
+          eq(members.namedHead, true),
+        ),
+      );
+    const ids = new Set(asked.map(({ id }) => id));
+    for (const { id, memberId } of namings) if (!ids.has(memberId)) closed.add(id);
+  }
+  return closed;
 }
 
 /** Each of `rows` with what it is about, in the same order. */
@@ -169,6 +193,8 @@ export async function aboutEach<Row extends Stored>(
         const member = row.subjectId === null ? null : (nameOf.get(row.subjectId) ?? null);
         return { ...row, about: { kind, member } };
       }
+      case 'head.named':
+        return { ...row, about: { kind } };
       case 'swap.proposed':
       case 'swap.accepted':
       case 'swap.declined':
