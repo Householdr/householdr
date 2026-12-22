@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { inRandomOrder, nextPair } from './next-pair';
 
@@ -18,8 +18,8 @@ const pairs = (n: number) => (n < 2 ? 0 : (n * (n - 1)) / 2);
 const draw = fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true });
 
 describe('the next pair of the comparison game (ADR-0003 §3a)', () => {
-  it('asks about two different tasks it was given, or nothing with fewer than two', () => {
-    fc.assert(
+  it('asks about two different tasks it was given, or nothing with fewer than two', async () => {
+    await fc.assert(
       fc.property(entries(), fc.nat({ max: 100 }), (list, skipped) => {
         const pair = nextPair(new Map(list), skipped);
         if (list.length < 2) {
@@ -36,8 +36,8 @@ describe('the next pair of the comparison game (ADR-0003 §3a)', () => {
     );
   });
 
-  it('asks the same whatever order the tasks come in', () => {
-    fc.assert(
+  it('asks the same whatever order the tasks come in', async () => {
+    await fc.assert(
       fc.property(entries(), fc.nat({ max: 100 }), (list, skipped) => {
         const reversed = list.toReversed();
         expect(nextPair(new Map(reversed), skipped)).toEqual(nextPair(new Map(list), skipped));
@@ -45,8 +45,8 @@ describe('the next pair of the comparison game (ADR-0003 §3a)', () => {
     );
   });
 
-  it('asks every pair once before asking one again, as the member skips', () => {
-    fc.assert(
+  it('asks every pair once before asking one again, as the member skips', async () => {
+    await fc.assert(
       fc.property(entries(), (list) => {
         const estimates = new Map(list);
         const count = pairs(list.length);
@@ -59,8 +59,8 @@ describe('the next pair of the comparison game (ADR-0003 §3a)', () => {
     );
   });
 
-  it('prefers the closest estimates when all are as uncertain', () => {
-    fc.assert(
+  it('prefers the closest estimates when all are as uncertain', async () => {
+    await fc.assert(
       fc.property(entries(fc.record({ theta, uncertainty: fc.constant(0.5) })), (list) => {
         fc.pre(list.length >= 2);
         const estimates = new Map(list);
@@ -77,8 +77,8 @@ describe('the next pair of the comparison game (ADR-0003 §3a)', () => {
     );
   });
 
-  it('prefers the most uncertain tasks when all estimates are level', () => {
-    fc.assert(
+  it('prefers the most uncertain tasks when all estimates are level', async () => {
+    await fc.assert(
       fc.property(entries(fc.record({ theta: fc.constant(0), uncertainty })), (list) => {
         fc.pre(list.length >= 2);
         const estimates = new Map(list);
@@ -93,8 +93,8 @@ describe('the next pair of the comparison game (ADR-0003 §3a)', () => {
     );
   });
 
-  it('shows the same two tasks, in the order asked for half the draws and swapped for the others', () => {
-    fc.assert(
+  it('shows the same two tasks, in the order asked for half the draws and swapped for the others', async () => {
+    await fc.assert(
       fc.property(entries(), fc.nat({ max: 100 }), draw, (list, skipped, chosen) => {
         fc.pre(list.length >= 2);
         const pair = nextPair(new Map(list), skipped);

@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { HouseholdCalendar } from '../schedules/week';
 import {
@@ -66,8 +66,8 @@ const availability = (zone: string): fc.Arbitrary<Availability> =>
 const withCalendar = calendar.chain((c) => fc.tuple(fc.constant(c), availability(c.timeZone), day));
 
 describe('availability invariants (ADR-0005 §2)', () => {
-  it('is a fraction of the week, and the whole week without any layer', () => {
-    fc.assert(
+  it('is a fraction of the week, and the whole week without any layer', async () => {
+    await fc.assert(
       fc.property(withCalendar, ([c, a, d]) => {
         const fraction = availabilityInWeek(a, d, c);
         expect(fraction).toBeGreaterThanOrEqual(0);
@@ -77,8 +77,8 @@ describe('availability invariants (ADR-0005 §2)', () => {
     );
   });
 
-  it('never grows when an absence is added', () => {
-    fc.assert(
+  it('never grows when an absence is added', async () => {
+    await fc.assert(
       fc.property(withCalendar, absence, ([c, a, d], extra) => {
         const more = { ...a, absences: [...a.absences, extra] };
         expect(availabilityInWeek(more, d, c)).toBeLessThanOrEqual(availabilityInWeek(a, d, c));
@@ -86,8 +86,8 @@ describe('availability invariants (ADR-0005 §2)', () => {
     );
   });
 
-  it('returns ordered, separate windows inside the range', () => {
-    fc.assert(
+  it('returns ordered, separate windows inside the range', async () => {
+    await fc.assert(
       fc.property(withCalendar, fc.integer({ min: 1, max: 240 }), ([c, a, d], hours) => {
         const start = d.toZonedDateTime({ timeZone: c.timeZone });
         const range = { start, end: start.add({ hours }) };

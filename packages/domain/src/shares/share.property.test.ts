@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { planWeek, type HouseholdCalendar } from '../schedules/week';
 import { ageShare, overlap, weekShare, type ShareSettings, type TemporaryShare } from './share';
@@ -49,8 +49,8 @@ const base = (s: ShareSettings, d: Temporal.PlainDate, c: HouseholdCalendar) =>
   s.override ?? (s.basis.role === 'child' ? ageShare(s.basis.birthDate, planWeek(d, c).start) : 1);
 
 describe('share invariants (ADR-0001 §4)', () => {
-  it('is the same for every day of a plan week', () => {
-    fc.assert(
+  it('is the same for every day of a plan week', async () => {
+    await fc.assert(
       fc.property(settings, calendar, day(60), fc.integer({ min: 0, max: 9 }), (s, c, d, n) => {
         const { start, end } = planWeek(d, c);
         const other = start.add({ days: n % start.until(end).days });
@@ -59,8 +59,8 @@ describe('share invariants (ADR-0001 §4)', () => {
     );
   });
 
-  it("is the mean of its days' shares, over the week's actual length", () => {
-    fc.assert(
+  it("is the mean of its days' shares, over the week's actual length", async () => {
+    await fc.assert(
       fc.property(settings, calendar, day(60), (s, c, d) => {
         const { start, end } = planWeek(d, c);
         const daily: number[] = [];
@@ -82,8 +82,8 @@ describe('share invariants (ADR-0001 §4)', () => {
     );
   });
 
-  it('counts only the days at home in a week the household is partly away (ADR-0005 §5)', () => {
-    fc.assert(
+  it('counts only the days at home in a week the household is partly away (ADR-0005 §5)', async () => {
+    await fc.assert(
       fc.property(settings, calendar, day(60), day(60), fc.nat(9), (s, c, d, from, length) => {
         const away = [{ from, to: from.add({ days: length }) }];
         const { start, end } = planWeek(d, c);
@@ -116,8 +116,8 @@ describe('share invariants (ADR-0001 §4)', () => {
     );
   });
 
-  it('is the base share without temporary shares, and lies between the shares of its days', () => {
-    fc.assert(
+  it('is the base share without temporary shares, and lies between the shares of its days', async () => {
+    await fc.assert(
       fc.property(settings, calendar, day(60), (s, c, d) => {
         expect(weekShare({ ...s, temporary: [] }, d, c)).toBe(base(s, d, c));
         const values = [base(s, d, c), ...s.temporary.map((t) => t.share)];
@@ -128,8 +128,8 @@ describe('share invariants (ADR-0001 §4)', () => {
     );
   });
 
-  it("never lowers a child's age share as they grow up", () => {
-    fc.assert(
+  it("never lowers a child's age share as they grow up", async () => {
+    await fc.assert(
       fc.property(birthDate, day(3000), fc.integer({ min: 0, max: 400 }), (b, d, later) => {
         const now = ageShare(b, d);
         expect(now).toBeGreaterThanOrEqual(0);
@@ -145,8 +145,8 @@ describe('overlap (ADR-0001 §4, clarification)', () => {
     .tuple(day(60), fc.integer({ min: 0, max: 20 }))
     .map(([from, length]) => ({ from, to: from.add({ days: length }) }));
 
-  it('is symmetric, and true exactly when a day lies in both', () => {
-    fc.assert(
+  it('is symmetric, and true exactly when a day lies in both', async () => {
+    await fc.assert(
       fc.property(period, period, (a, b) => {
         const within = (p: typeof a, d: Temporal.PlainDate) =>
           Temporal.PlainDate.compare(p.from, d) <= 0 && Temporal.PlainDate.compare(d, p.to) <= 0;
@@ -160,8 +160,8 @@ describe('overlap (ADR-0001 §4, clarification)', () => {
     );
   });
 
-  it('never holds between generated temporary shares, which never overlap', () => {
-    fc.assert(
+  it('never holds between generated temporary shares, which never overlap', async () => {
+    await fc.assert(
       fc.property(temporaries, (list) => {
         list.forEach((a, i) => {
           list.slice(i + 1).forEach((b) => {
