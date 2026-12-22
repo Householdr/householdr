@@ -3285,5 +3285,345 @@
   "plan.redraft-intro": {
     "note": "For heads, above the 'Draft it again' button of a draft: re-running the allocator keeps what heads moved (ADR-0006 §2).",
     "needsReview": ["nl"]
+  },
+  "template.cook-dinner.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.cook-dinner.description": {
+    "note": "What the catalogue's chore \"Cook dinner\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.set-table.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.set-table.description": {
+    "note": "What the catalogue's chore \"Set and clear the table\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.load-dishwasher.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.load-dishwasher.description": {
+    "note": "What the catalogue's chore \"Load and start the dishwasher\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.empty-dishwasher.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.empty-dishwasher.description": {
+    "note": "What the catalogue's chore \"Empty the dishwasher\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.wash-up.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.wash-up.description": {
+    "note": "What the catalogue's chore \"Do the washing-up\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.wipe-kitchen.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.wipe-kitchen.description": {
+    "note": "What the catalogue's chore \"Wipe the worktops and hob\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-fridge.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-fridge.description": {
+    "note": "What the catalogue's chore \"Clean out the fridge\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-oven.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-oven.description": {
+    "note": "What the catalogue's chore \"Clean the oven\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-toilets.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-toilets.description": {
+    "note": "What the catalogue's chore \"Clean the toilets\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-bathroom.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-bathroom.description": {
+    "note": "What the catalogue's chore \"Clean the shower, bath and sink\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.change-towels.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.change-towels.description": {
+    "note": "What the catalogue's chore \"Change the towels\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.tidy-living-room.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.tidy-living-room.description": {
+    "note": "What the catalogue's chore \"Tidy the living room\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.vacuum.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.vacuum.description": {
+    "note": "What the catalogue's chore \"Vacuum the floors\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.mop.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.mop.description": {
+    "note": "What the catalogue's chore \"Mop the floors\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.dust.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.dust.description": {
+    "note": "What the catalogue's chore \"Dust\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.water-plants.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.water-plants.description": {
+    "note": "What the catalogue's chore \"Water the houseplants\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-windows.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-windows.description": {
+    "note": "What the catalogue's chore \"Clean the windows\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.change-bedding.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.change-bedding.description": {
+    "note": "What the catalogue's chore \"Change the bedding\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.tidy-toys.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.tidy-toys.description": {
+    "note": "What the catalogue's chore \"Put the toys away\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.wash-laundry.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.wash-laundry.description": {
+    "note": "What the catalogue's chore \"Wash and hang up a load of laundry\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.fold-laundry.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.fold-laundry.description": {
+    "note": "What the catalogue's chore \"Fold and put away the laundry\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.ironing.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.ironing.description": {
+    "note": "What the catalogue's chore \"Do the ironing\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.take-out-rubbish.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.take-out-rubbish.description": {
+    "note": "What the catalogue's chore \"Take out the rubbish\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-general.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-general.description": {
+    "note": "What the catalogue's chore \"Put out the general waste\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-recycling.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-recycling.description": {
+    "note": "What the catalogue's chore \"Put out the recycling\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-paper.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-paper.description": {
+    "note": "What the catalogue's chore \"Put out the paper and cardboard\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-organic.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-organic.description": {
+    "note": "What the catalogue's chore \"Put out the food and garden waste\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.mow-lawn.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.mow-lawn.description": {
+    "note": "What the catalogue's chore \"Mow the lawn\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.weed-garden.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.weed-garden.description": {
+    "note": "What the catalogue's chore \"Weed the garden\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.trim-hedges.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.trim-hedges.description": {
+    "note": "What the catalogue's chore \"Trim the hedges\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.sweep-outside.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.sweep-outside.description": {
+    "note": "What the catalogue's chore \"Sweep the terrace and paths\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.wash-car.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.wash-car.description": {
+    "note": "What the catalogue's chore \"Wash the car\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.feed-pets.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.feed-pets.description": {
+    "note": "What the catalogue's chore \"Feed the pets\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.walk-dog.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.walk-dog.description": {
+    "note": "What the catalogue's chore \"Walk the dog\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-litter.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-litter.description": {
+    "note": "What the catalogue's chore \"Clean the litter tray or cage\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.groceries.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.groceries.description": {
+    "note": "What the catalogue's chore \"Do the grocery shopping\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.plan-meals.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.plan-meals.description": {
+    "note": "What the catalogue's chore \"Plan the meals and the shopping list\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.bills-and-post.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.bills-and-post.description": {
+    "note": "What the catalogue's chore \"Pay the bills and sort the post\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "area.kitchen": {
+    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.bathroom": {
+    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.living-spaces": {
+    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.bedrooms": {
+    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.laundry": {
+    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.waste": {
+    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.outdoor": {
+    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.pets": {
+    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.admin": {
+    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
   }
 }
