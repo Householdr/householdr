@@ -116,19 +116,26 @@ export function emailTime(
 /**
  * Whether one more push, or same-day e-mail, may go to an account at `at`, given when those before
  * it were `sent`: fewer than 5 since the day began in `timeZone`, the zone of the household it
- * comes from, whatever household they came from (ADR-0014 §4–§5, clarifications).
+ * comes from, whatever household they came from (ADR-0014 §4–§5, clarifications). One that isn't a
+ * fixed-task reminder leaves room for the pushes of `reminders` still to go out that day, given
+ * when they do, as `reminderPushTimes` gives them for each of the account's households (§4,
+ * clarification): only reminders that are pushed to it, not those it gets by e-mail or in the app.
  */
 export function underCeiling(
   sent: readonly Temporal.Instant[],
   at: Temporal.Instant,
   timeZone: string,
+  reminders: readonly Temporal.Instant[] = [],
 ): boolean {
-  const dayBegan = at.toZonedDateTimeISO(timeZone).startOfDay().toInstant();
+  const local = at.toZonedDateTimeISO(timeZone);
+  const dayBegan = local.startOfDay().toInstant();
+  const dayEnds = local.add({ days: 1 }).startOfDay().toInstant();
   const today = sent.filter(
     (time) =>
       Temporal.Instant.compare(time, dayBegan) >= 0 && Temporal.Instant.compare(time, at) <= 0,
   );
-  return today.length < dailyPushes;
+  const toCome = reminders.filter((time) => Temporal.Instant.compare(time, dayEnds) < 0);
+  return today.length + toCome.length < dailyPushes;
 }
 
 /**
