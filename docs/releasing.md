@@ -66,8 +66,9 @@ tab turns it back on.
 
 ## After the first release
 
-Start `🐳 Image scan` once by hand from the Actions tab. Its sign-in to the GitHub Container Registry
-and its pull can't run before a release exists, so this first run checks them.
+Once the first release's run has passed, start `🐳 Image scan` by hand from the Actions tab. Its
+sign-in to the GitHub Container Registry and its pull can't run until a release has published images,
+so this first run checks them.
 
 A new package on the GitHub Container Registry is private. An admin makes `householdr-web`,
 `householdr-worker` and `householdr-migrate` public, so self-hosters can pull them without signing in.
