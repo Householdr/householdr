@@ -80,6 +80,21 @@ const waiting = async (accountId: string) =>
       .where(eq(accountEmails.accountId, accountId))
   ).map((row) => row.kind);
 
+/**
+ * How many queries in this test's database wait for a lock another transaction holds: by the
+ * database of the locks they hold, since a wait for a transaction names none.
+ */
+const waitingForALock = async () =>
+  (
+    await test.context.db.$client.query<{ n: number }>(
+      `select count(*)::int as n from pg_locks waiting
+       where not waiting.granted and exists (
+         select from pg_locks held join pg_database on pg_database.oid = held.database
+         where held.pid = waiting.pid and pg_database.datname = current_database()
+       )`,
+    )
+  ).rows[0]?.n;
+
 const sessionExists = async (session: Session) =>
   (await test.context.db.select().from(sessions).where(eq(sessions.id, session.id))).length > 0;
 
@@ -106,6 +121,33 @@ describe('changePassword (ADR-0010 §2, §6)', () => {
     expect(await accountHasPassword(context, session)).toBe(true);
     expect(await signIn(email, newPassword)).toMatchObject({ accountId: session.accountId });
     expect(await waiting(session.accountId)).toEqual(['password-set']);
+  });
+
+  it('waits for a first password a reset adds at the same moment, and replaces it', async () => {
+    const { session, email } = await signedIn();
+    await test.context.db.delete(credentials).where(eq(credentials.userId, session.accountId));
+    let changing: ReturnType<typeof changePassword> | undefined;
+    await test.context.db.transaction(async (tx) => {
+      // As the library adds one when a reset link is used, not yet committed: the change can't
+      // see it, so without the account's lock it would add a second row, which the database's
+      // one-password index refuses.
+      await tx.insert(credentials).values({
+        userId: session.accountId,
+        accountId: session.accountId,
+        providerId: 'credential',
+        password: 'the hash of the reset’s password',
+      });
+      changing = changePassword(context, session, { password: newPassword });
+      // The change waits at the account's lock, which the insert's foreign key shares.
+      await expect.poll(waitingForALock, { timeout: 3000 }).toBe(1);
+    });
+    expect(await changing).toEqual({ ok: true });
+    const rows = await test.context.db
+      .select({ id: credentials.id })
+      .from(credentials)
+      .where(eq(credentials.userId, session.accountId));
+    expect(rows).toHaveLength(1);
+    expect(await signIn(email, newPassword)).toMatchObject({ accountId: session.accountId });
   });
 
   it('adds one password row when two first passwords are sent at once', async () => {
