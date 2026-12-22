@@ -33,6 +33,26 @@ const row = async (key: string) => {
 };
 const date = (seconds: number) => new Date(at(seconds).epochMilliseconds);
 
+/** What every `work` answers when the count under `key` is forgotten just as they wait for it. */
+const whileForgotten = async <T>(key: string, ...work: (() => Promise<T>)[]) => {
+  let answers!: Promise<T[]>;
+  await db.transaction(async (tx) => {
+    await tx.select().from(rateLimits).where(eq(rateLimits.key, key)).for('update');
+    answers = Promise.all(work.map((each) => each()));
+    await expect
+      .poll(async () => {
+        const waiting = await db.execute(
+          sql`select pid from pg_stat_activity
+            where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
+        );
+        return waiting.rows.length;
+      })
+      .toBe(work.length);
+    await tx.delete(rateLimits).where(eq(rateLimits.key, key));
+  });
+  return answers;
+};
+
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
 });
@@ -44,6 +64,16 @@ describe('countAttempt', () => {
     expect(await attempt([limit(key)], 0)).toHaveProperty('counted');
     expect(await attempt([limit(key)], 5)).toHaveProperty('counted');
     expect(await row(key)).toEqual({ count: 2, changedAt: date(5), expiresAt: date(5 + 86_400) });
+  });
+
+  it('counts every attempt that was waiting when the count is forgotten', async () => {
+    const key = newKey();
+    await attempt([limit(key)], 0);
+    const waiting = () => attempt([limit(key)], 1);
+    for (const answer of await whileForgotten(key, waiting, waiting)) {
+      expect(answer).toHaveProperty('counted');
+    }
+    expect(await row(key)).toMatchObject({ count: 2, changedAt: date(1) });
   });
 
   it('turns an attempt away during a wait, without counting it', async () => {
@@ -203,6 +233,13 @@ describe('countAllowed (ADR-0017 §5, clarification)', () => {
       })
       .catch(() => undefined);
     expect(await row(`${key}:hour`)).toBeUndefined();
+  });
+
+  it('counts what was waiting when the count is forgotten', async () => {
+    const key = newKey();
+    await count(key, 0);
+    expect(await whileForgotten(`${key}:hour`, () => count(key, 1))).toEqual([true]);
+    expect(await row(`${key}:hour`)).toMatchObject({ count: 1, changedAt: date(1) });
   });
 
   it('lets no burst past the most a window holds', async () => {
