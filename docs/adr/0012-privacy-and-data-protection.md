@@ -124,8 +124,10 @@ touches it, and how people exercise their rights.
 > e-mail or IP address: wrong two-factor or recovery codes at sign-in
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification) and requests
 > to change the account's e-mail address ([ADR-0017](0017-security-baseline.md) §5,
-> clarification). Such a counter is kept under a keyed hash of the account's id, with a count and
-> when it changed, on the same basis as the others, and forgotten when its window ends (§5).
+> clarification). With them, a **two-factor code once used** is remembered for 2 minutes, by the
+> account and the code, so that it works only once. Each is kept under a keyed hash of what it
+> counts, never the account's id or the code itself, with a count and when it changed, on the same
+> basis as the other counters, and forgotten when its window ends (§5).
 
 What is deliberately **not** stored:
 
@@ -229,12 +231,13 @@ by the fewest people possible, and every such access is logged with its reason.
 > link, the previous one for the notice that it changed. While the link works, the new address it
 > confirms is in the account's export, without the token (§6, clarification).
 
-> **Clarification (2026-12-22):** an **account e-mail** (a link to sign up, to reset a password or
-> to confirm a new address, or a notice that the address changed) holds the address it goes to
-> until it is sent, or until its last try fails, when it is deleted too
-> ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification). Whatever becomes of its job,
-> a sweep deletes any account e-mail older than 3 days. Its tries span at most about 34 hours, so
-> only one whose job ended without a last try is ever that old.
+> **Clarification (2026-12-22):** an **account e-mail** waiting to be sent
+> ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification) is deleted once it is sent,
+> or once its last try fails. One to an address rather than to an account (a link to sign up or to
+> confirm a new address, or the notice to the previous address) holds that address until then; the
+> others hold only the account. Whatever becomes of its job, a sweep deletes any account e-mail
+> older than 3 days. Its retries wait at most about 34 hours in all, so only one whose job ended
+> without a last try, or never ran while the worker was down, is ever that old.
 
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
