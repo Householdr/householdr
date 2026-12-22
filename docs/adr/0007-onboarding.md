@@ -170,6 +170,10 @@ Children get a simpler version of the same story.
   ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §1); a custom task can be given an area or
   none. The task list in step 4, and later in the app, is grouped by area. An area from the catalogue
   follows the reader's language the same way, until a head renames it.
+
+  > **Clarification (2026-12-22):** a template's area that the household doesn't have yet goes to the
+  > household's own area of the same name as the catalogue area's in the household's language,
+  > whatever the case ("Keuken"), instead of adding a second one.
 - A task with an **interval since last done** asks when it was last done. Its first due date is that
   day plus the interval; "don't know" spreads the first due dates of such tasks across their intervals,
   so they don't all fall in the first week ([ADR-0004](0004-recurrence-schedules.md) §8).
