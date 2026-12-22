@@ -4,7 +4,7 @@
   "include-component-in-tag": false,
   "bump-minor-pre-major": true,
   "initial-version": "0.1.0",
-  "bootstrap-sha": "a5c0b8e1db14bbc3d7074aebeef1c94d2ec0c206",
+  "bootstrap-sha": "d39b2b70f666a7824541491030786d526d7b7268",
   "changelog-sections": [
     { "type": "feat", "section": "Features" },
     { "type": "fix", "section": "Bug fixes" },
