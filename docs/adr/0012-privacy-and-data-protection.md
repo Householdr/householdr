@@ -212,6 +212,15 @@ by the fewest people possible, and every such access is logged with its reason.
 > its heads were warned 30 days before, and it isn't deleted if a member with an account opens it
 > in those 30 days, as an account isn't if its holder signs in.
 
+> **Clarification (2026-12-22):** a **link to confirm a new e-mail address**
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1, §2) is account data on the
+> basis of the contract (b): only its token's hash, the account, the new address and when it
+> expires. It is deleted when it is used or a newer one replaces it, and otherwise 7 days after it
+> expires, as a pending e-mail verification of a sign-up is. The **account e-mails** about a change
+> hold the address they go to until they are sent
+> ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification): the new address for the
+> link, the previous one for the notice that it changed.
+
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
 ### 6. People's rights, built into the product
