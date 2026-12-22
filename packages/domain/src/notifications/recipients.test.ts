@@ -24,6 +24,13 @@ describe('recipients (ADR-0014 §2)', () => {
     ]);
   });
 
+  it('tells the member a swap is proposed to, and its proposer once it is answered', () => {
+    expect(recipients({ kind: 'swap.proposed', to: 'alex' }, household, 'robin')).toEqual(['alex']);
+    for (const kind of ['swap.accepted', 'swap.declined'] as const) {
+      expect(recipients({ kind, from: 'robin' }, household, 'alex')).toEqual(['robin']);
+    }
+  });
+
   it('never tells the member whose own action it was', () => {
     expect(recipients({ kind: 'plan.drafted' }, household, 'robin')).toEqual(['sam']);
     const assigned = new Set(['robin', 'alex']);
@@ -35,5 +42,8 @@ describe('recipients (ADR-0014 §2)', () => {
     expect(recipients({ kind: 'plan.drafted' }, [head], undefined)).toEqual([]);
     const assigned = new Set(['jo']);
     expect(recipients({ kind: 'plan.published', assigned }, household, undefined)).toEqual([]);
+    // A head proposing for a profile without an account to themselves tells nobody.
+    expect(recipients({ kind: 'swap.proposed', to: 'jo' }, household, 'robin')).toEqual([]);
+    expect(recipients({ kind: 'swap.accepted', from: 'robin' }, household, 'robin')).toEqual([]);
   });
 });

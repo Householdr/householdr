@@ -40,7 +40,7 @@ export async function forgetSentPushes(context: PushesContext) {
 export function pushContent(push: PreparedPush, householdId: string): PushContent {
   return {
     title: push.household,
-    body: sentence(push, push.culture),
+    body: sentence(push.about, push.culture),
     path: `/households/${householdId}/plan`,
   };
 }

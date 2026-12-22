@@ -10,13 +10,19 @@ const member = fc.record({
   hasAccount: fc.boolean(),
 }) satisfies fc.Arbitrary<Notifiable>;
 const household = fc.uniqueArray(member, { selector: (m) => m.id, maxLength: 6 });
+const id = fc.constantFrom('a', 'b', 'c', 'd', 'e', 'f');
 const event: fc.Arbitrary<NotificationEvent> = fc.oneof(
   fc.constant({ kind: 'plan.drafted' as const }),
   fc
     .subarray(['a', 'b', 'c', 'd', 'e', 'f'])
     .map((ids) => ({ kind: 'plan.published' as const, assigned: new Set(ids) })),
+  id.map((to) => ({ kind: 'swap.proposed' as const, to })),
+  fc.record({
+    kind: fc.constantFrom('swap.accepted' as const, 'swap.declined' as const),
+    from: id,
+  }),
 );
-const actor = fc.option(fc.constantFrom('a', 'b', 'c', 'd', 'e', 'f'), { nil: undefined });
+const actor = fc.option(id, { nil: undefined });
 
 describe('recipients invariants (ADR-0014 §2, clarification)', () => {
   it('names only members of the household with an account, each once, never the actor', () => {
@@ -28,6 +34,22 @@ describe('recipients invariants (ADR-0014 §2, clarification)', () => {
           expect(id).not.toBe(by);
           expect(members.find((m) => m.id === id)?.hasAccount).toBe(true);
         }
+      }),
+    );
+  });
+
+  it('tells about a swap only the one member on the other side of it (ADR-0006 §5)', () => {
+    fc.assert(
+      fc.property(event, household, actor, (e, members, by) => {
+        if (
+          e.kind !== 'swap.proposed' &&
+          e.kind !== 'swap.accepted' &&
+          e.kind !== 'swap.declined'
+        ) {
+          return;
+        }
+        const other = e.kind === 'swap.proposed' ? e.to : e.from;
+        for (const told of recipients(e, members, by)) expect(told).toBe(other);
       }),
     );
   });

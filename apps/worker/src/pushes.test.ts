@@ -17,6 +17,7 @@ import { createTestAccount, startTestHousehold, testSignInContext } from '@house
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workQueues } from './index';
 import { deliverPush, pushContent } from './pushes';
+import type { PreparedPush } from '@householdr/application';
 
 // A notification's push, from the tick to the push port (ADR-0014 §6, §7), on a real database and
 // queue (TEST-11), behind its flag (CODE-20). Invented households and endpoints (TEST-8).
@@ -76,7 +77,13 @@ const household = async (db: Database, clock: ReturnType<typeof settableClock>) 
   const householdId = created.householdId;
   await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
   const head = { id: created.memberId, role: 'head' as const, hasAccount: true, twoFactor: true };
-  const [notification] = await notificationsOf({ db, clock, householdId, member: head });
+  const [notification] = await notificationsOf({
+    db,
+    clock,
+    householdId,
+    member: head,
+    flags: settableFlags(),
+  });
   if (!notification) throw new Error('No notification');
   return { householdId, endpoint, notification };
 };
@@ -93,19 +100,39 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       culture: 'nl-BE',
       targets: [],
       household: 'Ash Lane',
-      week: {
-        first: Temporal.PlainDate.from('2026-10-12'),
-        last: Temporal.PlainDate.from('2026-10-18'),
-      },
     };
-    expect(pushContent({ ...push, kind: 'plan.published' }, 'h-1')).toEqual({
+    const week = {
+      first: Temporal.PlainDate.from('2026-10-12'),
+      last: Temporal.PlainDate.from('2026-10-18'),
+    };
+    expect(pushContent({ ...push, about: { kind: 'plan.published', week } }, 'h-1')).toEqual({
       title: 'Ash Lane',
       body: 'Your plan for 12–18 October 2026 is published.',
       path: '/households/h-1/plan',
     });
     // With the conventions of the account's country (ADR-0008 §6, clarification).
-    expect(pushContent({ ...push, kind: 'plan.drafted', culture: 'en-US' }, 'h-1').body).toMatch(
-      /^The draft plan for October 12\s–\s18, 2026 is ready for you to check\.$/,
+    expect(
+      pushContent({ ...push, about: { kind: 'plan.drafted', week }, culture: 'en-US' }, 'h-1').body,
+    ).toMatch(/^The draft plan for October 12\s–\s18, 2026 is ready for you to check\.$/);
+  });
+
+  it('says who offers which task, or answered, naming a former member as the household does', () => {
+    const push = { account: 'a', culture: 'nl-BE', targets: [], household: 'Ash Lane' };
+    const week = {
+      first: Temporal.PlainDate.from('2026-10-12'),
+      last: Temporal.PlainDate.from('2026-10-18'),
+    };
+    const swap = { week, member: 'Alex', give: 'Vacuum', take: null };
+    const said = (about: PreparedPush['about']) => pushContent({ ...push, about }, 'h-1').body;
+    expect(said({ kind: 'swap.proposed', ...swap })).toBe(
+      'Alex offers you Vacuum, for nothing in return.',
+    );
+    expect(said({ kind: 'swap.proposed', ...swap, take: 'Laundry' })).toBe(
+      'Alex offers you Vacuum, for your Laundry.',
+    );
+    expect(said({ kind: 'swap.accepted', ...swap })).toBe('Alex accepted your offer of Vacuum.');
+    expect(said({ kind: 'swap.declined', ...swap, member: null })).toBe(
+      'A former member declined your offer of Vacuum.',
     );
   });
 });

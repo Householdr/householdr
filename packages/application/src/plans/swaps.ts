@@ -17,6 +17,7 @@ import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { balancesOf } from '../ledger/balances';
 import { householdBurdens } from '../burdens/household-burdens';
+import { notify } from '../notifications/notify';
 import { planningOf } from './planning';
 
 const id = v.pipe(v.string(), v.uuid());
@@ -46,7 +47,8 @@ async function memberOf(tx: Transaction, memberId: string): Promise<Member | und
 
 /**
  * Assignments `ids` as a swap needs them: whose they are, whether their occurrence is still open,
- * whether their plan is published and its week not over at `today`, and their task's minutes.
+ * whether their plan is published and its week not over at `today`, the week, and their task's
+ * minutes.
  */
 async function swappable(tx: Transaction, ids: string[], today: Temporal.PlainDate) {
   const rows = await tx
@@ -56,6 +58,7 @@ async function swappable(tx: Transaction, ids: string[], today: Temporal.PlainDa
       memberId: assignments.memberId,
       open: occurrences.status,
       planStatus: plans.status,
+      weekStart: plans.weekStart,
       weekEnd: plans.weekEnd,
       duration: tasks.duration,
       taskId: tasks.id,
@@ -112,8 +115,8 @@ type ProposeSwapResult =
 /**
  * Proposes a swap (ADR-0002 §5): an open occurrence of member `from`'s, in a published plan whose
  * week isn't over, to member `to`, for an open occurrence of theirs in the same plan (a trade) or
- * nothing (a hand-off). `to` accepts or declines it. A head proposing for a profile without an
- * account is logged (ADR-0018 §5).
+ * nothing (a hand-off). `to` accepts or declines it, and is told (ADR-0014 §2, clarification). A
+ * head proposing for a profile without an account is logged (ADR-0018 §5).
  */
 export async function proposeSwap(
   context: HouseholdContext,
@@ -153,6 +156,11 @@ export async function proposeSwap(
       .onConflictDoNothing()
       .returning({ id: swaps.id });
     if (!added) return { ok: false, error: 'already-proposed' };
+    await notify(tx, context.householdId, context.clock.now(), context.member.id, {
+      event: { kind: 'swap.proposed', to },
+      week: Temporal.PlainDate.from(given.weekStart),
+      swap: added.id,
+    });
     await logForProfile(tx, context, 'swap.proposed', proposer);
     return { ok: true, swapId: added.id };
   });
@@ -169,11 +177,12 @@ type AnswerSwapResult =
   | { ok: false; error: 'gone' };
 
 /**
- * Accepts or declines a swap proposed to a member (ADR-0002 §5). Accepting reassigns the
- * occurrences, each to its new member at their own cost, with the reason "swapped"; what each owes
- * doesn't change, as it follows the allocation. One that can no longer go through, as an occurrence
- * in it was done, moved or its week ended, becomes void instead. A head answering for a profile
- * without an account is logged (ADR-0018 §5).
+ * Accepts or declines a swap proposed to a member (ADR-0002 §5), and tells its proposer (ADR-0014
+ * §2, clarification). Accepting reassigns the occurrences, each to its new member at their own
+ * cost, with the reason "swapped"; what each owes doesn't change, as it follows the allocation. One
+ * that can no longer go through, as an occurrence in it was done, moved or its week ended, becomes
+ * void instead, and tells nobody. A head answering for a profile without an account is logged
+ * (ADR-0018 §5).
  */
 export async function answerSwap(
   context: HouseholdContext,
@@ -193,11 +202,26 @@ export async function answerSwap(
     if (!answerer || !can(context.member, { action: 'swaps.act', member: answerer })) {
       return { ok: false, error: 'not-allowed' };
     }
-    const at = new Date(context.clock.now().epochMilliseconds);
+    const now = context.clock.now();
+    const at = new Date(now.epochMilliseconds);
     const answered = (status: 'accepted' | 'declined' | 'void') =>
       tx.update(swaps).set({ status, answeredAt: at }).where(eq(swaps.id, swap.id));
+    const tell = async (kind: 'swap.accepted' | 'swap.declined') => {
+      const [plan] = await tx
+        .select({ weekStart: plans.weekStart })
+        .from(assignments)
+        .innerJoin(plans, eq(plans.id, assignments.planId))
+        .where(eq(assignments.id, swap.give));
+      if (!plan) throw new Error('A swap’s occurrence without its plan.');
+      await notify(tx, context.householdId, now, context.member.id, {
+        event: { kind, from: swap.fromMember },
+        week: Temporal.PlainDate.from(plan.weekStart),
+        swap: swap.id,
+      });
+    };
     if (!accept) {
       await answered('declined');
+      await tell('swap.declined');
       await logForProfile(tx, context, 'swap.answered', answerer);
       return { ok: true };
     }
@@ -234,6 +258,7 @@ export async function answerSwap(
       );
     }
     await answered('accepted');
+    await tell('swap.accepted');
     // Another swap that offered either occurrence can no longer go through.
     const moved = swap.take ? [swap.give, swap.take] : [swap.give];
     await tx

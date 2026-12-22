@@ -175,6 +175,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'plan-change-notifications': {
+    kind: 'release',
+    description:
+      'Notifications of changes to a member’s own plan: a swap proposed to them, or theirs accepted or declined (ADR-0014 §2, ADR-0006 §5, clarifications), in the list, by push and by e-mail, and their category on the settings page. They are written all the same while it is off.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;

@@ -38,6 +38,7 @@ const channel = v.picklist(channelChoices);
 
 const fields = v.object({
   'plan.published': channel,
+  swaps: channel,
   'plan.drafted': channel,
   quietStart: timeOfDay,
   quietEnd: timeOfDay,

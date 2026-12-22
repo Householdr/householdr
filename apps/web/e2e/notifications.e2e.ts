@@ -5,9 +5,17 @@ import { ownNetwork } from './proxy';
 
 // A member's own notifications from a household, newest first, each a link to the plan it is
 // about, which nobody else sees (ADR-0014 §7, clarification): heads hear that a draft is ready,
-// members with tasks that a plan is published (§2). Behind its release flag (CODE-20).
+// members with tasks that a plan is published, a member that a swap is offered to them or theirs
+// answered (§2). Behind their release flags (CODE-20).
 
-const flags = { 'sign-in': true, onboarding: true, plans: true, notifications: true };
+const flags = {
+  'sign-in': true,
+  onboarding: true,
+  plans: true,
+  notifications: true,
+  swaps: true,
+  'plan-change-notifications': true,
+};
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -91,6 +99,58 @@ test('a head hears that a draft is ready, a member that their plan is published,
       theirs.getByRole('link', { name: `Your plan for ${daysOf(thisWeek)} is published.` }),
     ).toBeVisible();
     await expectAccessible(other, 'a member’s notifications');
+  } finally {
+    await device.close();
+  }
+});
+
+test('a member hears of a swap offered to them, and its proposer of the answer', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  // Ash Lane, whose head Robin, the test's account, has a share of 0, so Alex has every task.
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, account.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+
+  const device = await deviceOf(browser, testInfo, 'alex');
+  try {
+    // Alex offers Robin one of their dishes, for nothing in return.
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}/plan`);
+    const swap = other.locator('details').filter({ hasText: 'Swap or hand off' }).first();
+    await swap.getByText('Swap or hand off').click();
+    await swap.getByLabel('Offer it to').selectOption({ label: 'Robin, for nothing in return' });
+    await swap.getByRole('button', { name: /^Offer: Dishes/ }).click();
+    await expect(other.getByText('Dishes is offered. It moves once they accept.')).toBeVisible();
+
+    // Robin hears of it, and accepts it on the plan it leads to.
+    await signIn(page, account, `/households/${id}/notifications`);
+    const offered = page
+      .getByRole('list', { name: 'Notifications' })
+      .getByRole('link', { name: 'Alex offers you Dishes, for nothing in return.' });
+    await expect(offered).toBeVisible();
+    await expectAccessible(page, 'a swap offered');
+    await offered.click();
+    await expect(page).toHaveURL(`/households/${id}/plan`);
+    await page.getByRole('button', { name: 'Accept' }).click();
+    await expect(page.getByText('The swap is done.')).toBeVisible();
+
+    // Alex hears that it was accepted.
+    await other.goto(`/households/${id}/notifications`);
+    await expect(
+      other
+        .getByRole('list', { name: 'Notifications' })
+        .getByRole('link', { name: 'Robin accepted your offer of Dishes.' }),
+    ).toBeVisible();
+    await expectAccessible(other, 'a swap answered');
   } finally {
     await device.close();
   }

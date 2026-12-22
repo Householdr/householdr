@@ -86,6 +86,7 @@ const on = {
   'notification-preferences': false,
   'push-notifications': false,
   'morning-email': false,
+  'plan-change-notifications': false,
   'plan-moves': false,
   'security-txt': false,
   swaps: false,

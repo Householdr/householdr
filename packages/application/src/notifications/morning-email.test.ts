@@ -1,6 +1,7 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
   accounts,
+  assignments,
   households,
   jobQueue,
   members,
@@ -17,6 +18,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
+import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { settableFlags } from '../testing';
 import {
@@ -106,6 +108,16 @@ const waitingFor = async (household: string) => {
   return jobs.filter((j) => j.data.household === household).map((j) => j.data);
 };
 
+/** Alex's occurrences in the plan, soonest first, to offer Robin. */
+const alexs = (h: PlannedHousehold) =>
+  h.inIt((tx) =>
+    tx
+      .select({ id: assignments.id })
+      .from(assignments)
+      .where(eq(assignments.memberId, h.alex))
+      .orderBy(assignments.windowStart),
+  );
+
 describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
   it('queues each member’s e-mail once their quiet hours end, once, by its key', async () => {
     const { h, context } = await household();
@@ -146,6 +158,32 @@ describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
 });
 
 describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
+  it('leaves out a kind not yet released, and says who offers what once it is (CODE-20)', async () => {
+    const { h, context, job } = await household();
+    // Monday 12 October, 10:00 in Brussels: Alex offers Robin one of their dishes, and another on
+    // Tuesday. Robin has no push, so it falls back to e-mail (ADR-0014 §2, §5).
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+    const [first, second] = await alexs(h);
+    if (!first || !second) throw new Error('Alex has too little');
+    await proposeSwap(h.adult, { from: h.alex, give: first.id, to: h.robin });
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    expect(await prepareMorningEmail(context, job)).toBeNull();
+    h.clock.advance({ hours: 1 });
+    await proposeSwap(h.adult, { from: h.alex, give: second.id, to: h.robin });
+    h.clock.advance({ hours: 23 });
+    const released = {
+      ...context,
+      flags: settableFlags({
+        'morning-email': true,
+        'push-notifications': true,
+        'plan-change-notifications': true,
+      }),
+    };
+    expect((await prepareMorningEmail(released, job))?.notifications).toEqual([
+      { kind: 'swap.proposed', week: days, member: 'Alex', give: 'Dishes', take: null },
+    ]);
+  });
+
   it('says what the member gets by e-mail, in the order it came, to the address they sign in with, once', async () => {
     const { h, account, email, context, job } = await household();
     await choose(account, { channels: { 'plan.drafted': 'email' } });
@@ -296,7 +334,11 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
     expect((await savedOf(db, account)).channels['plan.drafted']).toBe('email');
     expect(await unsubscribe(links, token)).toEqual({ ok: true });
     const saved = await savedOf(db, account);
-    expect(saved.channels).toEqual({ 'plan.drafted': 'app', 'plan.published': 'push' });
+    expect(saved.channels).toEqual({
+      'plan.drafted': 'app',
+      'plan.published': 'push',
+      swaps: 'push',
+    });
     expect(saved.emailFallback).toBe(false);
     // It works once.
     expect(await unsubscribeLinkWorks(links, token)).toBe(false);

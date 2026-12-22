@@ -1,4 +1,9 @@
-import type { ChannelChoice, QuietHours } from './preferences';
+import {
+  categoryOf,
+  type ChannelChoice,
+  type NotificationCategory,
+  type QuietHours,
+} from './preferences';
 import type { NotificationKind } from './recipients';
 
 /** The most pushes an account gets in a day, across its households (ADR-0014 §4). */
@@ -11,8 +16,9 @@ const pushWindow = Temporal.Duration.from({ hours: 24 });
  * The categories whose pushes are e-mailed instead to a member without push, the rows marked
  * *Fallback* in the catalogue (ADR-0014 §2, §5).
  */
-const fallsBack: Readonly<Record<NotificationKind, boolean>> = {
+const fallsBack: Readonly<Record<NotificationCategory, boolean>> = {
   'plan.published': true,
+  swaps: true,
   'plan.drafted': false,
 };
 
@@ -103,7 +109,7 @@ export function isTooLate(notifiedAt: Temporal.Instant, at: Temporal.Instant): b
 
 /** What decides how a member gets a notification. */
 export interface Reach {
-  /** What the member chose for its category (ADR-0014 §3). */
+  /** What the member chose for its category (ADR-0014 §3), `categoryOf` its kind. */
   choice: ChannelChoice;
   /** Children get no chore e-mail (ADR-0014 §3, ADR-0012 §7). */
   child: boolean;
@@ -125,6 +131,7 @@ export function channelsFor(
 ): { push: boolean; email: boolean } {
   const wantsPush = reach.choice === 'push' || reach.choice === 'push-and-email';
   const wantsEmail = reach.choice === 'email' || reach.choice === 'push-and-email';
-  const fallback = wantsPush && !reach.hasPush && reach.emailFallback && fallsBack[kind];
+  const fallback =
+    wantsPush && !reach.hasPush && reach.emailFallback && fallsBack[categoryOf(kind)];
   return { push: wantsPush && reach.hasPush, email: !reach.child && (wantsEmail || fallback) };
 }

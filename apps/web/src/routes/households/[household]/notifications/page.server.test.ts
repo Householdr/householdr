@@ -72,11 +72,9 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
       notifications: [
         {
           id: expect.any(String) as string,
-          kind: 'plan.drafted',
           day: '2026-10-08',
           when: 'today',
-          first: '2026-10-12',
-          last: '2026-10-18',
+          about: { kind: 'plan.drafted', week: { first: '2026-10-12', last: '2026-10-18' } },
         },
       ],
     });

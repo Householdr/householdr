@@ -1,4 +1,4 @@
-import type { NotificationKind } from '@householdr/application';
+import type { NotificationAbout } from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
 import { baseLocale } from './lib/paraglide/runtime.js';
 
@@ -27,18 +27,31 @@ const daysOf = (first: Temporal.PlainDate, last: Temporal.PlainDate, locale: str
 
 /**
  * A notification's sentence, as its list says it, for an account of `culture` (ADR-0014 §6): what
- * a push says, and each line of a morning e-mail (§5, clarification).
+ * a push says, and each line of a morning e-mail (§5, clarification). A former member who didn't
+ * choose their name is “A former member” (ADR-0012 §6).
  */
-export function sentence(
-  notification: {
-    kind: NotificationKind;
-    week: { first: Temporal.PlainDate; last: Temporal.PlainDate };
-  },
-  culture: string,
-) {
-  const days = daysOf(notification.week.first, notification.week.last, localeOf(culture));
+export function sentence(about: NotificationAbout, culture: string) {
   const say = { locale: baseLocale };
-  return notification.kind === 'plan.drafted'
-    ? m['notifications.plan-drafted']({ days }, say)
-    : m['notifications.plan-published']({ days }, say);
+  const days = () => daysOf(about.week.first, about.week.last, localeOf(culture));
+  switch (about.kind) {
+    case 'plan.drafted':
+      return m['notifications.plan-drafted']({ days: days() }, say);
+    case 'plan.published':
+      return m['notifications.plan-published']({ days: days() }, say);
+    case 'swap.proposed':
+    case 'swap.accepted':
+    case 'swap.declined': {
+      const member = about.member ?? m['activity.former-member']({}, say);
+      const { give, take } = about;
+      if (about.kind === 'swap.accepted') {
+        return m['notifications.swap-accepted']({ member, give }, say);
+      }
+      if (about.kind === 'swap.declined') {
+        return m['notifications.swap-declined']({ member, give }, say);
+      }
+      return take === null
+        ? m['notifications.swap-hand-off']({ member, give }, say)
+        : m['notifications.swap-trade']({ member, give, take }, say);
+    }
+  }
 }

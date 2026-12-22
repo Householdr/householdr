@@ -9,9 +9,11 @@ import {
   startedHouseholds,
   type JobQueue,
 } from '@householdr/db';
-import { channelsFor, emailTime, isTooLate, type NotificationKind } from '@householdr/domain';
+import { categoryOf, channelsFor, emailTime, isTooLate } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import { aboutEach, type NotificationAbout } from './about';
 import { savedOf, type SavedPreferences } from './preferences';
+import { isReleased } from './released';
 import { workingPush, type PushDeliveryContext } from './push-delivery';
 import { newUnsubscribeToken } from './unsubscribe';
 
@@ -83,10 +85,7 @@ export interface PreparedEmail {
   /** The day it comes, in the household's time zone. */
   day: Temporal.PlainDate;
   /** What each notification is about, in the order they came. */
-  notifications: {
-    kind: NotificationKind;
-    week: { first: Temporal.PlainDate; last: Temporal.PlainDate };
-  }[];
+  notifications: NotificationAbout[];
   /** The notifications it takes, to give back if sending it fails. */
   taken: string[];
   /** Its unsubscribe link's token, made for this e-mail (ADR-0014 §6, clarification). */
@@ -97,7 +96,8 @@ export interface PreparedEmail {
  * Decides a member's morning e-mail from a household, now that it is due (ADR-0014 §3, §5,
  * clarifications), and returns it to send, or null. It takes each notification whose e-mail time has
  * come, in the order they came, and says those the member gets by e-mail, or by the fallback for push:
- * none for a child, and none a day after the notification. What it takes is taken off the
+ * none for a child, none a day after the notification, and none of a kind not yet released
+ * (CODE-20). What it takes is taken off the
  * notifications first, so a job that runs again never sends it twice (ADR-0014 §7); there is none
  * while it isn't released.
  */
@@ -128,6 +128,7 @@ export async function prepareMorningEmail(
         at: notifications.at,
         weekStart: plans.weekStart,
         weekEnd: plans.weekEnd,
+        swapId: notifications.swapId,
       })
       .from(notifications)
       // Every notification so far is about a plan, which it goes with (`notifications_plan`).
@@ -169,8 +170,9 @@ export async function prepareMorningEmail(
     const told = due.filter(
       ({ kind, at }) =>
         !isTooLate(asInstant(at), now) &&
+        isReleased(kind, context.flags) &&
         channelsFor(kind, {
-          choice: preferences.channels[kind],
+          choice: preferences.channels[categoryOf(kind)],
           child: member.role === 'child',
           hasPush,
           emailFallback: preferences.emailFallback,
@@ -182,14 +184,7 @@ export async function prepareMorningEmail(
       culture: member.culture,
       household: member.household,
       day: now.toZonedDateTimeISO(member.timeZone).toPlainDate(),
-      notifications: told.map(({ kind, weekStart, weekEnd }) => ({
-        kind,
-        // A plan’s end is the first day of the next week.
-        week: {
-          first: Temporal.PlainDate.from(weekStart),
-          last: Temporal.PlainDate.from(weekEnd).subtract({ days: 1 }),
-        },
-      })),
+      notifications: (await aboutEach(tx, told)).map(({ about }) => about),
       taken: told.map(({ id }) => id),
       unsubscribe: await newUnsubscribeToken(tx, member.account, now),
     };
