@@ -150,3 +150,59 @@ test.describe('an account with only a passkey', () => {
     await plain.close();
   });
 });
+
+test('adding a passkey and setting up two-factor fit 320 px, also with text at 200% (UI-16)', async ({
+  page,
+  context,
+  baseURL,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, passkeys: true, 'two-factor': true });
+  await withAuthenticator(page);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await signInWithForm(page, account);
+  /** What sticks out of the page's right side, with text at `size`. */
+  const sticksOut = (size: string) =>
+    page.evaluate((fontSize) => {
+      const root = document.documentElement;
+      root.style.fontSize = fontSize;
+      const { scrollWidth, clientWidth } = root;
+      const wide = [...document.querySelectorAll('main *')].filter(
+        (element) => element.getBoundingClientRect().right > clientWidth,
+      );
+      root.style.fontSize = '';
+      return scrollWidth > clientWidth
+        ? [scrollWidth, ...wide.map(({ tagName, textContent }) => `${tagName} ${textContent}`)]
+        : [];
+    }, size);
+  const fits = async (state: string) => {
+    for (const size of ['100%', '200%']) {
+      expect(await sticksOut(size), `${state}, text at ${size}`).toEqual([]);
+    }
+  };
+  await fits('the page');
+
+  const passkeys = page.getByRole('region', { name: 'Passkeys' });
+  await passkeys.getByRole('button', { name: 'Add a passkey' }).click();
+  const confirming = passkeys.getByRole('form', { name: 'Add a passkey' });
+  await confirming.getByLabel('Your current password').fill('not the password');
+  await confirming.getByRole('button', { name: 'Continue' }).click();
+  await expect(passkeys.getByRole('region')).toBeVisible();
+  await fits('a factor to add a passkey, refused');
+  await confirming.getByLabel('Your current password').fill(account.password);
+  await confirming.getByRole('button', { name: 'Continue' }).click();
+  await expect(passkeys.getByRole('button', { name: 'Add the passkey' })).toBeVisible();
+  await fits('adding the passkey');
+  // With one, the fields offer it beside the password.
+  await passkeys.getByRole('button', { name: 'Add the passkey' }).click();
+  await expect(passkeys.getByRole('listitem')).toHaveCount(1);
+
+  const twoFactor = page.getByRole('region', { name: 'Two-factor authentication', exact: true });
+  await twoFactor.getByRole('button', { name: 'Turn on two-factor authentication' }).click();
+  await twoFactor.getByLabel('Code from the app').fill('123456');
+  await twoFactor.getByLabel('Your current password').fill('not the password');
+  await fits('setting up two-factor');
+  await twoFactor.getByRole('button', { name: 'Turn on', exact: true }).click();
+  await expect(twoFactor.getByRole('region')).toBeVisible();
+  await fits('setting up two-factor, refused');
+});

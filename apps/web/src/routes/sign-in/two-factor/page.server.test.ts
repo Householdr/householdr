@@ -3,6 +3,7 @@ import { recordingLogger } from '@householdr/application/testing';
 import { currentSession, signInWithPassword, type Cookie } from '@householdr/auth';
 import {
   createTestAccount,
+  testPasswordFactor,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
@@ -49,7 +50,10 @@ const withTwoFactor = async () => {
   const [cookie] = signedIn.cookies;
   if (!session || !cookie) throw new Error('No session');
   const context = { ...test.context, queue, logger: recordingLogger() };
-  return { email, ...(await turnOnTestTwoFactor(context, session, cookie)) };
+  return {
+    email,
+    ...(await turnOnTestTwoFactor(context, session, cookie, testPasswordFactor(password))),
+  };
 };
 
 /** The cookie header of a right password for `email`: a step that waits for a code. */

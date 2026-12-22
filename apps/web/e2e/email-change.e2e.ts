@@ -1,4 +1,5 @@
 import {
+  addPasskeyOnPage,
   deviceOf,
   expect,
   expectAccessible,
@@ -228,8 +229,7 @@ test('a passkey of the account sends the link in place of the password (ADR-0028
   await forceFlags(context, baseURL, { ...flags, passkeys: true });
   await withAuthenticator(page);
   await signInWithForm(page, account);
-  await page.getByRole('button', { name: 'Add a passkey' }).click();
-  await expect(page.getByText('The passkey is added.')).toBeVisible();
+  await addPasskeyOnPage(page, account.password);
   const section = page.getByRole('region', { name: 'E-mail address', exact: true });
   // Its fields say what they ask for: what this account can confirm a change with.
   await expect(section.getByRole('group', { name: 'Your password or a passkey' })).toBeVisible();

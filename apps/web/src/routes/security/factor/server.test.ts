@@ -9,7 +9,7 @@ import {
 import {
   addTestPasskey,
   createTestAccount,
-  testAuthenticator,
+  testPasswordFactor,
   testSignInContext,
   type TestAuthenticator,
 } from '@householdr/auth/testing';
@@ -55,7 +55,8 @@ const withPasskey = async () => {
   const header = new Headers({ cookie: `${cookie.name}=${encodeURIComponent(cookie.value)}` });
   const { session } = await currentSession(test.context.auth, header);
   if (!session) throw new Error('No session');
-  await addTestPasskey(context, session, cookie, client, testAuthenticator());
+  const factor = testPasswordFactor(password);
+  expect(await addTestPasskey(context, session, cookie, client, factor)).toEqual({ ok: true });
   return { session, cookie };
 };
 

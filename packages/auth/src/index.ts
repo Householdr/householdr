@@ -28,11 +28,12 @@ export { type Terms } from './passkey-sign-up';
 export {
   accountPasskeys,
   addPasskey,
+  confirmAddingPasskey,
   confirmWithPassword,
   passkeyOptions,
+  type PasskeysContext,
   removePasskey,
   signedInRecently,
-  type PasskeysContext,
 } from './passkeys';
 export { accountAddress, accountHasPassword } from './account';
 export { confirmEmailChange, emailChangeAddress, requestEmailChange } from './email-change';

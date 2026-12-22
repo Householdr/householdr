@@ -11,7 +11,7 @@ import {
 } from '@householdr/db';
 import { symmetricDecrypt } from 'better-auth/crypto';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAuth } from './auth';
 import type { Cookie } from './cookies';
 import { accountPasskeys, removePasskey } from './passkeys';
@@ -103,6 +103,19 @@ const signInWith = async (email: string, input: { code?: string; recoveryCode?: 
   return signInWithCode(test.context, headersWith(...first.cookies), input);
 };
 
+/** Waits, at most 10 seconds, until a query waits for the transaction of connection `pid`. */
+const waitingFor = async (pid: number) => {
+  for (const until = Date.now() + 10_000; Date.now() < until;) {
+    const { rows } = await test.context.db.$client.query<{ waiting: number }>(
+      'select count(*)::int as waiting from pg_stat_activity where $1 = any(pg_blocking_pids(pid))',
+      [pid],
+    );
+    if (rows[0]?.waiting) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('Nothing waited for the other transaction.');
+};
+
 const twoFactorRow = async (accountId: string) => {
   const [row] = await test.context.db
     .select()
@@ -150,19 +163,32 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     if (!started.ok) throw new Error(started.error);
     const headers = headersWith(person.cookie);
     const wrong = String((Number(totpCode(started.setup.key)) + 1) % 1_000_000).padStart(6, '0');
+    const factor = testPasswordFactor(password);
     for (const code of [wrong, '', 'one two', undefined]) {
-      expect(await finishTwoFactor(context, person.session, headers, { code })).toEqual({
+      expect(
+        await finishTwoFactor(
+          context,
+          person.session,
+          headers,
+          { key: started.setup.key, code },
+          factor,
+        ),
+      ).toEqual({
         ok: false,
-        error: 'incorrect',
+        error: 'setup-code',
         setup: started.setup,
       });
     }
     expect(await accountTwoFactor(context, person.session)).toEqual({ on: false });
     expect(await waiting(person.session.accountId)).toEqual([]);
 
-    const finished = await finishTwoFactor(context, person.session, headers, {
-      code: totpCode(started.setup.key),
-    });
+    const finished = await finishTwoFactor(
+      context,
+      person.session,
+      headers,
+      { key: started.setup.key, code: totpCode(started.setup.key) },
+      factor,
+    );
     if (!finished.ok) throw new Error(finished.error);
     expect(finished.recoveryCodes).toHaveLength(10);
     for (const code of finished.recoveryCodes) expect(code).toMatch(/^[a-z0-9]{5}-[a-z0-9]{5}$/);
@@ -173,7 +199,12 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
 
   it('replaces this session with a new one on the same device', async () => {
     const person = await signedIn();
-    const on = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
     expect(on.session.id).not.toBe(person.session.id);
     expect(on.cookie).toMatchObject({ name: sessionCookie, options: { httpOnly: true } });
     const rows = await test.context.db
@@ -183,59 +214,268 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     expect(rows).toEqual([{ id: on.session.id, browser: 'Firefox', system: 'Linux' }]);
   });
 
-  it('asks to confirm it is you when the sign-in is over 10 minutes old (ADR-0010 §6)', async () => {
+  it('asks for a factor to finish, however recent the sign-in (ADR-0028 §3)', async () => {
+    const person = await signedIn();
+    const started = await startTwoFactor(context, person.session);
+    if (!started.ok) throw new Error(started.error);
+    const headers = headersWith(person.cookie);
+    const code = { key: started.setup.key, code: totpCode(started.setup.key) };
+    const { setup } = started;
+    expect(await finishTwoFactor(context, person.session, headers, code, none)).toEqual({
+      ok: false,
+      error: 'factor',
+      setup,
+    });
+    expect(
+      await finishTwoFactor(context, person.session, headers, code, testPasswordFactor('wrong')),
+    ).toEqual({ ok: false, error: 'incorrect', setup });
+    expect(await accountTwoFactor(context, person.session)).toEqual({ on: false });
+    expect(await waiting(person.session.accountId)).toEqual([]);
+  });
+
+  it('starts with no factor, and finishes with one however old the sign-in', async () => {
     const person = await signedIn();
     await signedInLongAgo(person.session);
-    expect(await startTwoFactor(context, person.session)).toEqual({
-      ok: false,
-      error: 'confirm',
-    });
-    const fresh = await signedIn();
-    const started = await startTwoFactor(context, fresh.session);
+    const started = await startTwoFactor(context, person.session);
     if (!started.ok) throw new Error(started.error);
-    await signedInLongAgo(fresh.session);
-    expect(
-      await finishTwoFactor(context, fresh.session, headersWith(fresh.cookie), {
-        code: totpCode(started.setup.key),
-      }),
-    ).toEqual({ ok: false, error: 'confirm' });
-    expect(await accountTwoFactor(context, fresh.session)).toEqual({ on: false });
+    const finished = await finishTwoFactor(
+      context,
+      person.session,
+      headersWith(person.cookie),
+      { key: started.setup.key, code: totpCode(started.setup.key) },
+      testPasswordFactor(password),
+    );
+    expect(finished).toMatchObject({ ok: true });
+    expect(await accountTwoFactor(context, person.session)).toEqual({ on: true });
+  });
+
+  it('takes a passkey of the account as the factor, for this change only', async () => {
+    const person = await signedIn();
+    const { session, cookie } = person;
+    const authenticator = testAuthenticator();
+    const factor = testPasswordFactor(password);
+    expect(await addTestPasskey(context, session, cookie, client, factor, authenticator)).toEqual({
+      ok: true,
+    });
+    const started = await startTwoFactor(context, session);
+    if (!started.ok) throw new Error(started.error);
+    const headers = headersWith(cookie);
+    const code = { key: started.setup.key, code: totpCode(started.setup.key) };
+    const otherChange = await testPasskeyFactor(
+      context,
+      session,
+      cookie,
+      'two-factor-off',
+      authenticator,
+    );
+    expect(await finishTwoFactor(context, session, headers, code, otherChange)).toMatchObject({
+      ok: false,
+      error: 'passkey',
+    });
+    const right = await testPasskeyFactor(context, session, cookie, 'two-factor-on', authenticator);
+    expect(await finishTwoFactor(context, session, headers, code, right)).toMatchObject({
+      ok: true,
+    });
   });
 
   it('finishes only a setup that was started, and the latest one', async () => {
     const person = await signedIn();
     const headers = headersWith(person.cookie);
-    expect(await finishTwoFactor(context, person.session, headers, { code: '123456' })).toEqual({
-      ok: false,
-      error: 'not-started',
-    });
+    const factor = testPasswordFactor(password);
+    expect(
+      await finishTwoFactor(context, person.session, headers, { code: '123456' }, factor),
+    ).toEqual({ ok: false, error: 'setup-gone' });
     const first = await startTwoFactor(context, person.session);
     const second = await startTwoFactor(context, person.session);
     if (!first.ok || !second.ok) throw new Error('Not started');
     expect(second.setup.key).not.toBe(first.setup.key);
     expect(
-      await finishTwoFactor(context, person.session, headers, {
-        code: totpCode(first.setup.key),
-      }),
-    ).toMatchObject({ ok: false, error: 'incorrect' });
+      await finishTwoFactor(
+        context,
+        person.session,
+        headers,
+        { key: first.setup.key, code: totpCode(first.setup.key) },
+        factor,
+      ),
+    ).toEqual({ ok: false, error: 'setup-gone' });
     // Once on, it isn't started again.
-    await turnOnTestTwoFactor(context, person.session, person.cookie);
+    await turnOnTestTwoFactor(context, person.session, person.cookie, testPasswordFactor(password));
   });
 
-  it('isn’t started again while it is on', async () => {
+  it('gives nothing of a setup to whoever doesn’t send its key (ADR-0028 §3)', async () => {
     const person = await signedIn();
-    const on = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const without = await signedIn();
+    const started = await startTwoFactor(context, person.session);
+    if (!started.ok) throw new Error(started.error);
+    const { key } = started.setup;
+    const code = totpCode(key);
+    const headers = headersWith(person.cookie);
+    for (const factor of [none, testPasswordFactor('wrong'), testPasswordFactor(password)]) {
+      for (const sent of [undefined, '', key.slice(1), `${key.slice(1)}A`.toLowerCase()]) {
+        const input = { key: sent, code };
+        const refused = await finishTwoFactor(context, person.session, headers, input, factor);
+        expect(refused).toEqual({ ok: false, error: 'setup-gone' });
+        // It doesn't say that one waits: an account without a setup gets the same answer.
+        expect(
+          await finishTwoFactor(
+            context,
+            without.session,
+            headersWith(without.cookie),
+            input,
+            factor,
+          ),
+        ).toEqual(refused);
+      }
+    }
+    expect(await accountTwoFactor(context, person.session)).toEqual({ on: false });
+    // The setup itself waits as it was.
+    expect(
+      await finishTwoFactor(
+        context,
+        person.session,
+        headers,
+        { key, code },
+        testPasswordFactor(password),
+      ),
+    ).toMatchObject({ ok: true });
+  });
+
+  it('isn’t started again while it is on, and its secret and codes stay as they are', async () => {
+    const person = await signedIn();
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
+    const before = await twoFactorRow(person.session.accountId);
     expect(await startTwoFactor(context, on.session)).toEqual({
       ok: false,
       error: 'unavailable',
     });
+    expect(await twoFactorRow(person.session.accountId)).toEqual(before);
+  });
+
+  it('never replaces two-factor that came on after it was found off', async () => {
+    const person = await signedIn();
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
+    const before = await twoFactorRow(person.session.accountId);
+    // As a start that found two-factor off just before a code turned it on, and writes after.
+    await test.context.db
+      .update(accounts)
+      .set({ twoFactorEnabled: false })
+      .where(eq(accounts.id, person.session.accountId));
+    expect(await startTwoFactor(context, on.session)).toEqual({
+      ok: false,
+      error: 'unavailable',
+    });
+    expect(await twoFactorRow(person.session.accountId)).toEqual(before);
+  });
+
+  it('waits for two-factor coming on, holding the account, and then doesn’t start', async () => {
+    const { session } = await signedIn();
+    const turning = await test.context.db.$client.connect();
+    try {
+      // As finishing does, which holds the account and has the library set its flag.
+      await turning.query('begin');
+      await turning.query('update auth.accounts set two_factor_enabled = true where id = $1', [
+        session.accountId,
+      ]);
+      const turningOn = await turning.query<{ pid: number }>('select pg_backend_pid() as pid');
+      const starting = startTwoFactor(context, session);
+      await waitingFor(turningOn.rows[0]?.pid ?? 0);
+      await turning.query('commit');
+      expect(await starting).toEqual({ ok: false, error: 'unavailable' });
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      turning.release(true);
+    }
+    expect(await twoFactorRow(session.accountId)).toBeUndefined();
+  });
+
+  it('never turns on the secret of a start in another tab while finishing', async () => {
+    const { session, cookie } = await signedIn();
+    const first = await startTwoFactor(context, session);
+    const old = await twoFactorRow(session.accountId);
+    const second = await startTwoFactor(context, session);
+    const newer = await twoFactorRow(session.accountId);
+    if (!first.ok || !second.ok || !old || !newer) throw new Error('Not started');
+    // The first setup again, whose code finishes it while the other tab's start comes in.
+    await test.context.db
+      .update(twoFactors)
+      .set({ secret: old.secret })
+      .where(eq(twoFactors.id, old.id));
+    const other = await test.context.db.$client.connect();
+    let finishing: ReturnType<typeof finishTwoFactor>;
+    try {
+      // The start holds the account and writes its secret. Its lock is the weaker one, which lets
+      // the factor's own check through, so finishing gets as far as it can before the secret changes.
+      await other.query('begin');
+      await other.query('select 1 from auth.accounts where id = $1 for no key update', [
+        session.accountId,
+      ]);
+      const starting = await other.query<{ pid: number }>('select pg_backend_pid() as pid');
+      finishing = finishTwoFactor(
+        context,
+        session,
+        headersWith(cookie),
+        { key: first.setup.key, code: totpCode(first.setup.key) },
+        testPasswordFactor(password),
+      );
+      await waitingFor(starting.rows[0]?.pid ?? 0);
+      await other.query('update auth.two_factors set secret = $1 where user_id = $2', [
+        newer.secret,
+        session.accountId,
+      ]);
+      await other.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      other.release(true);
+    }
+    // The app has the first secret, so its code finishes nothing, and says nothing of the new one.
+    expect(await finishing).toEqual({ ok: false, error: 'setup-gone' });
+    expect(await accountTwoFactor(context, session)).toEqual({ on: false });
+    expect(await twoFactorRow(session.accountId)).toMatchObject({ verified: false });
+  });
+
+  it('comes on with its recovery codes and the e-mail about it, or not at all', async () => {
+    const { session, cookie } = await signedIn();
+    const started = await startTwoFactor(context, session);
+    if (!started.ok) throw new Error(started.error);
+    const before = await twoFactorRow(session.accountId);
+    // The e-mail, the last of the change, can't be queued.
+    vi.spyOn(queue, 'send').mockRejectedValueOnce(new Error('No queue.'));
+    await expect(
+      finishTwoFactor(
+        context,
+        session,
+        headersWith(cookie),
+        { key: started.setup.key, code: totpCode(started.setup.key) },
+        testPasswordFactor(password),
+      ),
+    ).rejects.toThrow('No queue.');
+    expect(await accountTwoFactor(context, session)).toEqual({ on: false });
+    expect(await twoFactorRow(session.accountId)).toEqual(before);
+    expect((await currentSession(test.context.auth, headersWith(cookie))).session?.id).toBe(
+      session.id,
+    );
   });
 });
 
 describe('the secrets of two-factor (ADR-0012 §4, ADR-0017 §7)', () => {
   it('are kept encrypted with the current TOTP key, never as they are', async () => {
     const person = await signedIn();
-    const on = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
     const row = await twoFactorRow(person.session.accountId);
     if (!row) throw new Error('No row');
     expect(row.secret).toMatch(/^\$ba\$1\$[0-9a-f]+$/);
@@ -254,7 +494,12 @@ describe('the secrets of two-factor (ADR-0012 §4, ADR-0017 §7)', () => {
 
   it('stay readable when a new key version is made current, and new ones use it', async () => {
     const person = await signedIn();
-    const on = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
     const old = test.totpKeys.keys.get(1) ?? '';
     const rotated = {
       ...context,
@@ -303,7 +548,12 @@ describe('the secrets of two-factor (ADR-0012 §4, ADR-0017 §7)', () => {
 describe('turning two-factor off (ADR-0010 §2, §3, ADR-0028 §3)', () => {
   it('lets the password sign in on its own again, and e-mails the member', async () => {
     const person = await signedIn();
-    const on = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
     const withCode = testPasswordFactor(password, on.recoveryCodes[0]);
     expect(await turnOffTwoFactor(context, on.session, withCode)).toEqual({ ok: true });
     expect(await accountTwoFactor(context, on.session)).toEqual({ on: false });
@@ -321,7 +571,12 @@ describe('turning two-factor off (ADR-0010 §2, §3, ADR-0028 §3)', () => {
 
   it('asks for the password and a code however recent the sign-in (ADR-0028 §3)', async () => {
     const person = await signedIn();
-    const on = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
     expect(await turnOffTwoFactor(context, on.session, none)).toEqual({
       ok: false,
       error: 'factor',
@@ -335,7 +590,12 @@ describe('turning two-factor off (ADR-0010 §2, §3, ADR-0028 §3)', () => {
 
   it('refuses a head without a passkey, who must keep two factors (ADR-0010 §3)', async () => {
     const person = await signedIn();
-    const on = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
     const created = await createHousehold(
       {
         db: test.context.db,
@@ -360,7 +620,15 @@ describe('turning two-factor off (ADR-0010 §2, §3, ADR-0028 §3)', () => {
     expect(await accountTwoFactor(context, on.session)).toEqual({ on: true });
     expect(await waiting(person.session.accountId)).toEqual(['two-factor-on']);
     // With a passkey, the head keeps two factors without it.
-    expect(await addTestPasskey(context, on.session, on.cookie, client)).toEqual({ ok: true });
+    expect(
+      await addTestPasskey(
+        context,
+        on.session,
+        on.cookie,
+        client,
+        testPasswordFactor(password, totpCode(on.key)),
+      ),
+    ).toEqual({ ok: true });
     expect(
       await turnOffTwoFactor(context, on.session, testPasswordFactor(password, second)),
     ).toEqual({ ok: true });
@@ -370,9 +638,23 @@ describe('turning two-factor off (ADR-0010 §2, §3, ADR-0028 §3)', () => {
 describe('a head’s two factors, changed twice at once (ADR-0010 §3)', () => {
   it('keeps one: removing the last passkey and turning TOTP off wait for each other', async () => {
     const person = await signedIn();
-    const on = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
     const authenticator = testAuthenticator();
-    expect(await addTestPasskey(context, on.session, on.cookie, client, authenticator)).toEqual({
+    expect(
+      await addTestPasskey(
+        context,
+        on.session,
+        on.cookie,
+        client,
+        testPasswordFactor(password, totpCode(on.key)),
+        authenticator,
+      ),
+    ).toEqual({
       ok: true,
     });
     const created = await createHousehold(
@@ -421,7 +703,12 @@ describe('a head’s two factors, changed twice at once (ADR-0010 §3)', () => {
 describe('new recovery codes (ADR-0010 §2, ADR-0028 §3)', () => {
   it('replace the old ones, which stop working, and e-mail the member', async () => {
     const person = await signedIn();
-    const on = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
     const withCode = testPasswordFactor(password, on.recoveryCodes[1]);
     const replaced = await replaceRecoveryCodes(context, on.session, withCode);
     if (!replaced.ok) throw new Error(replaced.error);
@@ -441,7 +728,12 @@ describe('new recovery codes (ADR-0010 §2, ADR-0028 §3)', () => {
 
   it('ask for the password and a code however recent the sign-in (ADR-0028 §3)', async () => {
     const person = await signedIn();
-    const on = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
     expect(await replaceRecoveryCodes(context, on.session, none)).toEqual({
       ok: false,
       error: 'factor',

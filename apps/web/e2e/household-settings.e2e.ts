@@ -1,4 +1,12 @@
-import { expect, expectAccessible, forceFlags, signIn, test, withAuthenticator } from './fixtures';
+import {
+  addPasskeyOnPage,
+  expect,
+  expectAccessible,
+  forceFlags,
+  signIn,
+  test,
+  withAuthenticator,
+} from './fixtures';
 
 // A head changes the household's settings (ADR-0007 §2) from what they saw (ADR-0019 §5), and the
 // activity log shows every member that they did (ADR-0018 §5). Behind their flags (CODE-20).
@@ -140,8 +148,7 @@ test('signed in with a passkey, the activity log writes the exact day the accoun
   await signIn(page, account, `/households/${id}`);
   // A passkey, which also makes the head's second factor, and a change for the log.
   await page.goto('/security');
-  await page.getByRole('button', { name: 'Add a passkey' }).click();
-  await expect(page.getByText('The passkey is added.')).toBeVisible();
+  await addPasskeyOnPage(page, account.password);
   await page.goto(`/households/${id}/settings`);
   await page.getByLabel('Household name').fill('Birch Court');
   await page.getByRole('button', { name: 'Save the settings' }).click();

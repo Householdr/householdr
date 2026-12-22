@@ -11,8 +11,9 @@ import {
   addTestPasskey,
   createTestAccount,
   testAuthenticator,
-  testSignInContext,
   type TestAuthenticator,
+  testPasswordFactor,
+  testSignInContext,
 } from './testing';
 
 // Signing in, and confirming it's you, with a passkey (ADR-0010 §2, §6), on a real database
@@ -63,7 +64,14 @@ const withPasskey = async (authenticator: TestAuthenticator = testAuthenticator(
   const [cookie] = signedIn.cookies;
   if (!cookie) throw new Error('No cookie');
   const session = await sessionOf([cookie]);
-  const added = await addTestPasskey(context, session, cookie, client, authenticator);
+  const added = await addTestPasskey(
+    context,
+    session,
+    cookie,
+    client,
+    testPasswordFactor(password),
+    authenticator,
+  );
   if (!added.ok) throw new Error(`No passkey: ${added.error}`);
   return { email, session, cookie, authenticator };
 };

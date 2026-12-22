@@ -1,6 +1,7 @@
 import { totpCode } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
 import {
+  addPasskeyOnPage,
   expect,
   expectAccessible,
   forceFlags,
@@ -24,16 +25,18 @@ const section = (page: Page) => page.getByRole('region', { name: 'Two-factor aut
 const wrongCode = (key: string) => String((Number(totpCode(key)) + 1) % 1_000_000).padStart(6, '0');
 
 /**
- * Turns two-factor on from the security page `page` shows: scans nothing, but reads the key the
- * page shows for typing in. Returns the key and the recovery codes.
+ * Turns two-factor on from the security page `page` shows, with the account's `password` (ADR-0028
+ * §3): scans nothing, but reads the key the page shows for typing in. Returns the key and the
+ * recovery codes.
  */
-async function turnOn(page: Page) {
+async function turnOn(page: Page, password: string) {
   await section(page).getByRole('button', { name: 'Turn on two-factor authentication' }).click();
   await expect(
     section(page).getByRole('heading', { name: 'Set up your authenticator app' }),
   ).toBeVisible();
   const key = ((await section(page).getByRole('code').textContent()) ?? '').replaceAll(' ', '');
   await section(page).getByLabel('Code from the app').fill(totpCode(key));
+  await section(page).getByLabel('Your current password').fill(password);
   await section(page).getByRole('button', { name: 'Turn on', exact: true }).click();
   const codes = section(page)
     .getByRole('list', { name: 'Your recovery codes' })
@@ -107,9 +110,20 @@ for (const javaScriptEnabled of [true, false]) {
       // What password managers and phones fill in, with a keypad of digits (ADR-0011 §6, UI-14).
       await expect(field).toHaveAttribute('autocomplete', 'one-time-code');
       await expect(field).toHaveAttribute('inputmode', 'numeric');
+      // Turning it on asks for one of the account's factors too (ADR-0028 §3).
+      await expect(section(page).getByRole('group', { name: 'Your password' })).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'setting up the app');
 
-      await field.fill(wrongCode(key));
+      await field.fill(totpCode(key));
+      await section(page).getByLabel('Your current password').fill('not the password');
+      await section(page).getByRole('button', { name: 'Turn on', exact: true }).click();
+      const refused = page.getByRole('region', { name: 'Two-factor authentication didn’t change' });
+      await expect(refused).toContainText('The password is incorrect.');
+      await expect(refused).toBeFocused();
+      await expect(refused.getByRole('link')).toHaveAttribute('href', '#finish-factor-password');
+
+      await section(page).getByLabel('Code from the app').fill(wrongCode(key));
+      await section(page).getByLabel('Your current password').fill(account.password);
       await section(page).getByRole('button', { name: 'Turn on', exact: true }).click();
       const summary = page.getByRole('region', { name: 'Two-factor authentication didn’t change' });
       await expect(summary).toContainText('The code is incorrect.');
@@ -125,6 +139,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'wrong first code');
 
       await section(page).getByLabel('Code from the app').fill(totpCode(key));
+      await section(page).getByLabel('Your current password').fill(account.password);
       await section(page).getByRole('button', { name: 'Turn on', exact: true }).click();
       const codes = section(page).getByRole('list', { name: 'Your recovery codes' });
       await expect(codes.getByRole('listitem')).toHaveCount(10);
@@ -151,12 +166,38 @@ for (const javaScriptEnabled of [true, false]) {
       ).toBeVisible();
     });
 
+    test('doesn’t finish a setup started again elsewhere, nor show that one (ADR-0028 §3)', async ({
+      page,
+      context,
+      account,
+    }) => {
+      await signInWithForm(page, account);
+      const start = { name: 'Turn on two-factor authentication' };
+      await section(page).getByRole('button', start).click();
+      const key = ((await section(page).getByRole('code').textContent()) ?? '').replaceAll(' ', '');
+      const other = await context.newPage();
+      await other.goto('/security');
+      await section(other).getByRole('button', start).click();
+      await expect(section(other).getByRole('code')).toBeVisible();
+
+      await section(page).getByLabel('Code from the app').fill(totpCode(key));
+      await section(page).getByLabel('Your current password').fill(account.password);
+      await section(page).getByRole('button', { name: 'Turn on', exact: true }).click();
+      const refused = page.getByRole('region', { name: 'Two-factor authentication didn’t change' });
+      await expect(refused).toContainText('This setup can’t be finished here');
+      await expect(refused).toBeFocused();
+      await expect(section(page).getByRole('code')).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(page, 'setup started again elsewhere');
+      // Starting again here gives a setup of its own, which turns it on.
+      await turnOn(page, account.password);
+    });
+
     test('asks for a code after the password, and refuses a wrong one', async ({
       page,
       account,
     }) => {
       await signInWithForm(page, account);
-      const { key } = await turnOn(page);
+      const { key } = await turnOn(page, account.password);
       await signOut(page);
 
       await password(page, account);
@@ -190,7 +231,7 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('signs in with a recovery code, which works once', async ({ page, account }) => {
       await signInWithForm(page, account);
-      const { recoveryCodes } = await turnOn(page);
+      const { recoveryCodes } = await turnOn(page, account.password);
       const [code = ''] = recoveryCodes;
       await signOut(page);
 
@@ -223,7 +264,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       await forceFlags(context, baseURL, { ...flags, 'password-reset': true });
       await signInWithForm(page, account);
-      const { key, recoveryCodes } = await turnOn(page);
+      const { key, recoveryCodes } = await turnOn(page, account.password);
       await signOut(page);
       await forgetMail(account.email);
       await page.goto('/forgot-password');
@@ -275,7 +316,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       await signInWithForm(page, account);
-      const { key } = await turnOn(page);
+      const { key } = await turnOn(page, account.password);
       await accounts.signedInLongAgo(account.email);
       await page.goto('/security');
       // No step comes first any more.
@@ -325,7 +366,7 @@ test('makes new recovery codes, and the old ones stop working', async ({
 }) => {
   await forceFlags(context, baseURL, flags);
   await signInWithForm(page, account);
-  const { recoveryCodes } = await turnOn(page);
+  const { recoveryCodes } = await turnOn(page, account.password);
   await section(page).getByRole('link', { name: 'Done' }).click();
   await forgetMail(account.email);
   await section(page).getByRole('button', { name: 'Make new recovery codes' }).click();
@@ -363,7 +404,7 @@ test('keeps it on for a head without a passkey, and says why (ADR-0010 §3)', as
 }) => {
   await forceFlags(context, baseURL, flags);
   await signInWithForm(page, account);
-  const { key } = await turnOn(page);
+  const { key } = await turnOn(page, account.password);
   await accounts.addHousehold(account.email, 'Ash Lane');
   await section(page).getByRole('link', { name: 'Done' }).click();
   await section(page).getByRole('button', { name: 'Turn off two-factor authentication' }).click();
@@ -387,9 +428,8 @@ test('never asks a passkey for a code, since it is two factors already', async (
   await forceFlags(context, baseURL, { ...flags, passkeys: true });
   await withAuthenticator(page);
   await signInWithForm(page, account);
-  await page.getByRole('button', { name: 'Add a passkey' }).click();
-  await expect(page.getByText('The passkey is added.')).toBeVisible();
-  await turnOn(page);
+  await addPasskeyOnPage(page, account.password);
+  await turnOn(page, account.password);
   await signOut(page);
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   await expect(page).toHaveURL('/security');

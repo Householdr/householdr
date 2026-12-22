@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  addPasskeyOnPage,
   deviceOf,
   expect,
   expectAccessible,
@@ -42,7 +43,25 @@ test('adds a passkey, named after the device, and e-mails the member', async ({
   await expectAccessible(page);
 
   await section.getByRole('button', { name: 'Add a passkey' }).click();
+  // It asks for one of the account's factors first, with its own legend (ADR-0028 §3).
+  const confirming = section.getByRole('form', { name: 'Add a passkey' });
+  await expect(confirming.getByRole('heading')).toBeFocused();
+  await expect(confirming.getByRole('group', { name: 'Your password' })).toBeVisible();
+  await expectAccessible(page, 'a factor to add a passkey');
+  await confirming.getByLabel('Your current password').fill('not the password');
+  await confirming.getByRole('button', { name: 'Continue' }).click();
+  const summary = section.getByRole('region', { name: 'Adding a passkey didn’t work' });
+  await expect(summary).toHaveText(/The password is incorrect\./);
+  await expect(summary).toBeFocused();
+  await confirming.getByLabel('Your current password').fill(account.password);
+  await confirming.getByRole('button', { name: 'Continue' }).click();
+  // Then the browser makes it, on a click of its own.
+  await expect(section.getByRole('heading', { name: 'Add the passkey' })).toBeFocused();
+  await expectAccessible(page, 'adding the passkey');
+  await section.getByRole('button', { name: 'Add the passkey' }).click();
   await expect(section.getByRole('status')).toHaveText('The passkey is added.');
+  await expect(section.getByRole('button', { name: 'Add the passkey' })).toHaveCount(0);
+  await expect(section.getByRole('heading', { name: 'Passkeys', exact: true })).toBeFocused();
   const passkeys = section.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
   await expect(passkeys).toHaveCount(1);
   await expect(passkeys).toContainText(/Chrome on (Windows|Android)/);
@@ -51,10 +70,38 @@ test('adds a passkey, named after the device, and e-mails the member', async ({
   await mailTo(account.email, 'A passkey was added to your Householdr account');
 });
 
+test('asks for a factor again once a passkey was refused, as its confirmation is used up', async ({
+  page,
+  context,
+  baseURL,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await withAuthenticator(page);
+  await signInWithForm(page, account);
+  const section = page.getByRole('region', { name: 'Passkeys' });
+  await section.getByRole('button', { name: 'Add a passkey' }).click();
+  const confirming = section.getByRole('form', { name: 'Add a passkey' });
+  await confirming.getByLabel('Your current password').fill(account.password);
+  await confirming.getByRole('button', { name: 'Continue' }).click();
+  // The server gets something other than the passkey the browser made, and refuses it.
+  await page.route('**/security/passkeys', (route) =>
+    route.continue({ postData: JSON.stringify({ response: {} }) }),
+  );
+  await section.getByRole('button', { name: 'Add the passkey' }).click();
+  await expect(section.getByRole('status')).toHaveText(
+    'Adding the passkey didn’t work. Try again, or add it on another device.',
+  );
+  await expect(section.getByRole('button', { name: 'Add the passkey' })).toHaveCount(0);
+  await expect(section.getByRole('heading', { name: 'Passkeys', exact: true })).toBeFocused();
+  await expectAccessible(page, 'passkey refused');
+  await page.unroute('**/security/passkeys');
+  await addPasskeyOnPage(page, account.password);
+});
+
 /** Adds a passkey on the security page `page` shows, and signs out of this device. */
-async function addPasskeyAndSignOut(page: Page) {
-  await page.getByRole('button', { name: 'Add a passkey' }).click();
-  await expect(page.getByText('The passkey is added.')).toBeVisible();
+async function addPasskeyAndSignOut(page: Page, password: string) {
+  await addPasskeyOnPage(page, password);
   await page
     .getByRole('list', { name: 'Signed-in devices' })
     .getByRole('button', { name: 'Sign out' })
@@ -82,7 +129,7 @@ test('signs in with a passkey, first on the sign-in page', async ({
   await forceFlags(context, baseURL, flags);
   await withAuthenticator(page);
   await signInWithForm(page, account);
-  await addPasskeyAndSignOut(page);
+  await addPasskeyAndSignOut(page, account.password);
 
   const passkey = page.getByRole('button', { name: 'Sign in with a passkey' });
   await expect(passkey).toBeVisible();
@@ -105,8 +152,7 @@ test('says when a passkey doesn’t sign in, and keeps the password', async ({
   await forceFlags(context, baseURL, flags);
   await withAuthenticator(page);
   await signInWithForm(page, account);
-  await page.getByRole('button', { name: 'Add a passkey' }).click();
-  await expect(page.getByText('The passkey is added.')).toBeVisible();
+  await addPasskeyOnPage(page, account.password);
   // Removed from the account, though the device still has it, with the passkey itself as the
   // factor (ADR-0028 §3).
   await page
@@ -144,20 +190,18 @@ test('confirms it’s you with a passkey once the sign-in is 10 minutes old', as
   await forceFlags(context, baseURL, flags);
   await withAuthenticator(page);
   await signInWithForm(page, account);
-  await page.getByRole('button', { name: 'Add a passkey' }).click();
-  await expect(page.getByText('The passkey is added.')).toBeVisible();
+  await addPasskeyOnPage(page, account.password);
   await accounts.signedInLongAgo(account.email);
-  await page.reload();
+  // Removing a member is what still asks for a recent sign-in (ADR-0010 §6).
+  await page.goto('/security?confirm=remove-member');
   const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
   await confirm.getByRole('button', { name: 'Confirm with a passkey' }).click();
-  await expect(page).toHaveURL('/security?confirmed');
+  await expect(page).toHaveURL('/security?confirm=remove-member&confirmed');
   await expect(
     page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),
   ).toHaveText(
-    'Confirmed. For the next 10 minutes, you can add a new way of signing in without confirming again.',
+    'Confirmed. For the next 10 minutes, you can remove the member without confirming again. Go back to remove them.',
   );
-  const section = page.getByRole('region', { name: 'Passkeys' });
-  await expect(section.getByRole('button', { name: 'Add a passkey' })).toBeVisible();
 });
 
 for (const javaScriptEnabled of [true, false]) {
@@ -177,8 +221,7 @@ for (const javaScriptEnabled of [true, false]) {
       const there = await laptop.newPage();
       await withAuthenticator(there);
       await signInWithForm(there, account);
-      await there.getByRole('button', { name: 'Add a passkey' }).click();
-      await expect(there.getByText('The passkey is added.')).toBeVisible();
+      await addPasskeyOnPage(there, account.password);
 
       await forgetMail(account.email);
       await signInWithForm(page, account);
@@ -234,18 +277,22 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'head keeps the last passkey');
     });
 
-    test('asks to confirm it’s you to add one once the sign-in is 10 minutes old', async ({
+    test('asks to confirm it’s you only for a page that asks for it, not to add one', async ({
       page,
       accounts,
       account,
     }) => {
       await signInWithForm(page, account);
       await accounts.signedInLongAgo(account.email);
+      // Adding a passkey asks for a factor of its own instead (ADR-0028 §3).
       await page.reload();
+      await expect(page.getByRole('region', { name: 'Confirm it’s you' })).toHaveCount(0);
+      await page.goto('/security?confirm=remove-member');
       const section = page.getByRole('region', { name: 'Confirm it’s you' });
       await expect(section.getByRole('heading', { name: 'Confirm it’s you' })).toBeVisible();
-      await expect(section).toContainText('Confirm it’s you to add a new way of signing in.');
-      await expect(page.getByRole('button', { name: 'Add a passkey' })).toHaveCount(0);
+      await expect(section).toContainText(
+        'Removing a member from a household asks for a sign-in in the last 10 minutes.',
+      );
       // Without two-factor on, the password is enough.
       await expect(section.getByLabel('Code from your authenticator app')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'confirm it’s you');
@@ -262,11 +309,11 @@ for (const javaScriptEnabled of [true, false]) {
 
       await section.getByLabel('Password').fill(account.password);
       await section.getByRole('button', { name: 'Confirm' }).click();
-      await expect(page).toHaveURL('/security?confirmed');
+      await expect(page).toHaveURL('/security?confirm=remove-member&confirmed');
       await expect(
         page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),
       ).toHaveText(
-        'Confirmed. For the next 10 minutes, you can add a new way of signing in without confirming again.',
+        'Confirmed. For the next 10 minutes, you can remove the member without confirming again. Go back to remove them.',
       );
       await expect(page.getByRole('heading', { name: 'Confirm it’s you' })).toHaveCount(0);
       // One device signed in, not two: the confirmation replaced the old session.
