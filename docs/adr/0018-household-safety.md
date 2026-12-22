@@ -277,6 +277,12 @@ These are excluded on purpose, however often they are requested:
   > owner recovers a suspended account, what the leave and delete pages say when the role would go
   > to a suspended adult, and whether a suspended adult can be named as successor.
 
+  > **Clarification (2026-12-22):** reports of misuse or of a taken account go to the instance's
+  > **abuse contact**: an `ABUSE_CONTACT` setting, a `mailto:` or `https:` URI, like the security
+  > contact of [ADR-0017](0017-security-baseline.md) §11 (`SECURITY_CONTACT`). Without it, they go
+  > to the security contact. Where the app says how to report, it names that contact; an instance
+  > with neither says to contact whoever runs it. A form for reports isn't built.
+
 ## Alternatives considered
 
 - **Heads as full administrators of other adults' accounts.** Simpler to explain, and it matches how
