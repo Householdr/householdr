@@ -5,7 +5,7 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAuth } from './auth';
-import { counterKeys } from './counter-keys';
+import { addressPrefix, counterKeys } from './counter-keys';
 import { signInWithPassword, type SignInContext } from './sign-in';
 import { createTestAccount } from './testing';
 
@@ -42,6 +42,27 @@ const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefo
 const signIn = (email: string, typed: string, address = '192.0.2.1') =>
   signInWithPassword(context, { email, password: typed }, { address, userAgent: firefox });
 const later = (seconds: number) => context.clock.now().add({ seconds });
+/**
+ * `count` failures from the addresses `from` gives, each under an e-mail address of its own, made
+ * all at once: the password checks, slow by design, run side by side rather than one after
+ * another, so the test takes a fraction of the time and has room under load. They end as one after
+ * another would: each checked and counted, none turned away by a wait another started, and the
+ * network's count all of them at the test's instant, which is what its wait follows from.
+ */
+const failures = async (count: number, from: (i: number) => string = () => '192.0.2.1') => {
+  const results = await Promise.all(
+    Array.from({ length: count }, (_, i) =>
+      signIn(`guess-${String(i)}@example.org`, 'wrong', from(i)),
+    ),
+  );
+  for (const result of results) expect(result).toMatchObject({ error: 'incorrect' });
+  const network = context.counterKey('sign-in:address', addressPrefix(from(0)));
+  const stored = await db
+    .select({ count: rateLimits.count, changedAt: rateLimits.changedAt })
+    .from(rateLimits)
+    .where(eq(rateLimits.key, network));
+  expect(stored).toEqual([{ count, changedAt: new Date(context.clock.now().epochMilliseconds) }]);
+};
 
 describe('signing in with a password (ADR-0010 §2)', () => {
   it('starts a session in a __Host- cookie (ADR-0017 §4)', async () => {
@@ -141,11 +162,7 @@ describe('the waits after failures (ADR-0010 §2, clarification)', () => {
   });
 
   it('start after 20 failures from an IP address, across e-mail addresses', async () => {
-    for (let i = 0; i < 21; i++) {
-      expect(await signIn(`guess-${String(i)}@example.org`, 'wrong')).toMatchObject({
-        error: 'incorrect',
-      });
-    }
+    await failures(21);
     expect(await signIn('another@example.org', 'wrong')).toEqual({
       ok: false,
       error: 'wait',
@@ -158,9 +175,7 @@ describe('the waits after failures (ADR-0010 §2, clarification)', () => {
   });
 
   it('count an IPv6 network’s addresses together', async () => {
-    for (let i = 0; i < 21; i++) {
-      await signIn(`guess-${String(i)}@example.org`, 'wrong', `2001:db8:0:12::${String(i + 1)}`);
-    }
+    await failures(21, (i) => `2001:db8:0:12::${String(i + 1)}`);
     expect(await signIn('another@example.org', 'wrong', '2001:db8:0:12:ffff::1')).toMatchObject({
       error: 'wait',
     });
@@ -168,7 +183,7 @@ describe('the waits after failures (ADR-0010 §2, clarification)', () => {
 
   it('keep an IP address’s failures when someone there signs in, without adding a wait', async () => {
     const account = await newAccount();
-    for (let i = 0; i < 21; i++) await signIn(`guess-${String(i)}@example.org`, 'wrong');
+    await failures(21);
     context.clock.advance({ seconds: 1 });
     expect(await signIn(account.email, password)).toMatchObject({ ok: true });
     // The success didn't move the wait on: the network's next failure is the 22nd.
