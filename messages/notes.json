@@ -167,7 +167,7 @@
     "needsReview": ["nl"]
   },
   "security.confirm-intro": {
-    "note": "Why it's asked again: the sign-in is over 10 minutes old, and adding a passkey or turning two-factor on still asks for a recent one (ADR-0010 §6). The person confirms with a passkey, or the password (and a code from their authenticator app when two-factor is on). Other changes ask for a factor in their own form (ADR-0028 §3).",
+    "note": "Why it's asked again: the sign-in is over 10 minutes old, and adding a passkey or turning two-factor on (each a new way of signing in) still asks for a recent one (ADR-0010 §6). The person confirms with a passkey, or the password (and a code from their authenticator app when two-factor is on). Other changes ask for a factor in their own form (ADR-0028 §3).",
     "needsReview": ["nl"]
   },
   "security.confirm-passkey": {

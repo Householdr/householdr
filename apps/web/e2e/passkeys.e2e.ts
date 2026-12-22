@@ -11,7 +11,7 @@ import {
 import { forgetMail, mailTo } from './mail';
 
 // Adding and removing passkeys on the security page, signing in with them, and confirming it's you
-// with them (ADR-0010 §2, §6), behind their release flag (CODE-20).
+// or a change with them (ADR-0010 §2, §6, ADR-0028 §3), behind their release flag (CODE-20).
 
 const flags = { 'sign-in': true, passkeys: true };
 const firefoxOnLinux = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
@@ -107,11 +107,16 @@ test('says when a passkey doesn’t sign in, and keeps the password', async ({
   await signInWithForm(page, account);
   await page.getByRole('button', { name: 'Add a passkey' }).click();
   await expect(page.getByText('The passkey is added.')).toBeVisible();
-  // Removed from the account, though the device still has it.
+  // Removed from the account, though the device still has it, with the passkey itself as the
+  // factor (ADR-0028 §3).
   await page
     .getByRole('list', { name: 'Passkeys' })
     .getByRole('button', { name: 'Remove' })
     .click();
+  const removing = page.getByRole('form', { name: /^Remove the passkey on / });
+  await expect(removing.getByRole('heading')).toBeFocused();
+  await expectAccessible(page, 'a factor to remove a passkey');
+  await removing.getByRole('button', { name: 'Use a passkey instead' }).click();
   await expect(page.getByText('The passkey is removed.')).toBeVisible();
   await page
     .getByRole('list', { name: 'Signed-in devices' })
@@ -148,7 +153,9 @@ test('confirms it’s you with a passkey once the sign-in is 10 minutes old', as
   await expect(page).toHaveURL('/security?confirmed');
   await expect(
     page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),
-  ).toHaveText('Confirmed. For the next 10 minutes, you can change how you sign in.');
+  ).toHaveText(
+    'Confirmed. For the next 10 minutes, you can add a new way of signing in without confirming again.',
+  );
   const section = page.getByRole('region', { name: 'Passkeys' });
   await expect(section.getByRole('button', { name: 'Add a passkey' })).toBeVisible();
 });
@@ -185,6 +192,13 @@ for (const javaScriptEnabled of [true, false]) {
       const remove = passkey.getByRole('button', { name: 'Remove' });
       await expect(remove).toHaveAccessibleDescription(/Firefox on Linux/);
       await remove.click();
+      // It asks for a factor first, for that passkey (ADR-0028 §3).
+      const removing = section.getByRole('form', {
+        name: 'Remove the passkey on Firefox on Linux',
+      });
+      if (javaScriptEnabled) await expect(removing.getByRole('heading')).toBeFocused();
+      await removing.getByLabel('Your current password').fill(account.password);
+      await removing.getByRole('button', { name: 'Remove' }).click();
       await expect(section.getByRole('status')).toHaveText('The passkey is removed.');
       await expect(section).toContainText('You have no passkeys yet.');
       if (javaScriptEnabled) {
@@ -207,6 +221,9 @@ for (const javaScriptEnabled of [true, false]) {
       const passkeys = section.getByRole('list', { name: 'Passkeys' }).getByRole('listitem');
       await expect(passkeys).toHaveCount(1);
       await passkeys.getByRole('button', { name: 'Remove' }).click();
+      const removing = section.getByRole('form', { name: /^Remove the passkey on / });
+      await removing.getByLabel('Your current password').fill(account.password);
+      await removing.getByRole('button', { name: 'Remove' }).click();
       const summary = page.getByRole('region', { name: 'Removing the passkey didn’t work' });
       await expect(summary).toContainText(
         'As a head of a household, you need two factors to sign in. Add another passkey first, then you can remove this one.',
@@ -217,7 +234,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'head keeps the last passkey');
     });
 
-    test('asks to confirm it’s you once the sign-in is 10 minutes old', async ({
+    test('asks to confirm it’s you to add one once the sign-in is 10 minutes old', async ({
       page,
       accounts,
       account,
@@ -227,6 +244,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.reload();
       const section = page.getByRole('region', { name: 'Confirm it’s you' });
       await expect(section.getByRole('heading', { name: 'Confirm it’s you' })).toBeVisible();
+      await expect(section).toContainText('Confirm it’s you to add a new way of signing in.');
       await expect(page.getByRole('button', { name: 'Add a passkey' })).toHaveCount(0);
       // Without two-factor on, the password is enough.
       await expect(section.getByLabel('Code from your authenticator app')).toHaveCount(0);
@@ -247,7 +265,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/security?confirmed');
       await expect(
         page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),
-      ).toHaveText('Confirmed. For the next 10 minutes, you can change how you sign in.');
+      ).toHaveText(
+        'Confirmed. For the next 10 minutes, you can add a new way of signing in without confirming again.',
+      );
       await expect(page.getByRole('heading', { name: 'Confirm it’s you' })).toHaveCount(0);
       // One device signed in, not two: the confirmation replaced the old session.
       await expect(

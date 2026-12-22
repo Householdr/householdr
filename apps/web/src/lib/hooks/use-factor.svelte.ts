@@ -73,9 +73,9 @@ export function useFactor(data: () => FactorData, passkeys: PasskeyAttempts) {
   const asking = (change: string) => data().form?.change === change;
 
   /**
-   * After a change's form: the focus goes to `done`'s heading once the change is made, and to the
-   * heading of `asked`, the form that asks for a factor, once one is asked for (ADR-0028 §3). A
-   * refusal's summary takes the focus itself.
+   * After a change's form: the focus goes to `done`'s heading once the change is made, or once
+   * what it changes is gone already, and to the heading of `asked`, the form that asks for a factor,
+   * once one is asked for (ADR-0028 §3). A refusal's summary takes the focus itself.
    */
   const afterChange =
     (done: () => HTMLElement | undefined, asked?: () => HTMLElement | undefined): SubmitFunction =>
@@ -84,7 +84,7 @@ export function useFactor(data: () => FactorData, passkeys: PasskeyAttempts) {
       passkeys.clear();
       await update();
       await tick();
-      if (result.type === 'success') done()?.focus();
+      if (result.type === 'success' || result.status === 404) done()?.focus();
       else if (result.type === 'failure' && result.data?.factor === 'factor') asked?.()?.focus();
     };
 

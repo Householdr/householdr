@@ -9,8 +9,9 @@ import {
 import { forgetMail, mailTo } from './mail';
 import { create, fillIn, household, openSignUpLink } from './sign-up';
 
-// Setting a new password on the security page (ADR-0010 §2, §6, ADR-0018 §2), and the e-mail that
-// says so (ADR-0014 §2). Behind its release flag (CODE-20).
+// Setting a new password on the security page, with the current password or a passkey (ADR-0010
+// §2, ADR-0018 §2, ADR-0028 §3), and the e-mail that says so (ADR-0014 §2). Behind its release flag
+// (CODE-20).
 
 const flags = { 'sign-in': true, 'password-change': true };
 
@@ -39,6 +40,9 @@ for (const javaScriptEnabled of [true, false]) {
 
       const newPassword = `a new password for ${test.info().project.name}`;
       await field.fill(newPassword);
+      const current = section.getByLabel('Your current password');
+      await expect(current).toHaveAttribute('autocomplete', 'current-password');
+      await current.fill(account.password);
       await section.getByRole('button', { name: 'Change the password' }).click();
       await expect(section.getByRole('status')).toHaveText(
         'The new password is saved. Your other devices stay signed in.',
@@ -87,6 +91,21 @@ for (const javaScriptEnabled of [true, false]) {
       );
       await expect(section.getByLabel('New password')).toHaveAttribute('aria-invalid', 'true');
       if (javaScriptEnabled) await expectAccessible(page, 'the password refused');
+
+      // A wrong current password is said next to it (ADR-0028 §3).
+      await section.getByLabel('New password').fill('a long enough new password');
+      await section.getByLabel('Your current password').fill('not the password');
+      await section.getByRole('button', { name: 'Change the password' }).click();
+      await expect(summary).toHaveText(/The password is incorrect\./);
+      await expect(summary).toBeFocused();
+      await expect(summary.getByRole('link')).toHaveAttribute('href', '#password-factor-password');
+      await expect(section.getByLabel('Your current password')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      await expect(section.getByLabel('Your current password')).toHaveAccessibleDescription(
+        'The password is incorrect.',
+      );
       // The old password still signs in.
       await page.getByRole('button', { name: 'Sign out' }).first().click();
       await expect(page).toHaveURL('/sign-in');
@@ -118,6 +137,11 @@ test.describe('an account with only a passkey', () => {
     await expectAccessible(page, 'no password yet');
     const password = 'a first password for this account';
     await section.getByLabel('New password').fill(password);
+    // Without a password, one of the account's passkeys confirms it (ADR-0028 §3).
+    await expect(section).toContainText(
+      'Your browser asks for one of your passkeys when you continue.',
+    );
+    await expect(section.getByLabel('Your current password')).toHaveCount(0);
     await section.getByRole('button', { name: 'Add a password' }).click();
     await expect(section.getByRole('status')).toHaveText(
       'The new password is saved. Your other devices stay signed in.',

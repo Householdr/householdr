@@ -78,7 +78,7 @@
   "security.passkey-head": "Als hoofd van een huishouden heb je twee factoren nodig om in te loggen. Voeg eerst een andere passkey toe, daarna kun je deze verwijderen.",
   "security.passkey-failed": "Toevoegen van de passkey is niet gelukt. Probeer het opnieuw, of voeg hem toe op een ander apparaat.",
   "security.confirm": "Bevestig dat jij het bent",
-  "security.confirm-intro": "Je bent meer dan 10 minuten geleden ingelogd. Bevestig dat jij het bent om een passkey toe te voegen of tweestapsverificatie aan te zetten.",
+  "security.confirm-intro": "Je bent meer dan 10 minuten geleden ingelogd. Bevestig dat jij het bent om een nieuwe manier van inloggen toe te voegen.",
   "security.confirm-passkey": "Bevestig met een passkey",
   "security.passkey-confirm-failed": "Bevestigen met een passkey is niet gelukt. Probeer het opnieuw, of vul je wachtwoord in.",
   "security.confirm-password": "Wachtwoord",

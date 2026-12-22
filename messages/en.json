@@ -78,7 +78,7 @@
   "security.passkey-head": "As a head of a household, you need two factors to sign in. Add another passkey first, then you can remove this one.",
   "security.passkey-failed": "Adding the passkey didn’t work. Try again, or add it on another device.",
   "security.confirm": "Confirm it’s you",
-  "security.confirm-intro": "You signed in more than 10 minutes ago. Confirm it’s you to add a passkey or turn on two-factor authentication.",
+  "security.confirm-intro": "You signed in more than 10 minutes ago. Confirm it’s you to add a new way of signing in.",
   "security.confirm-passkey": "Confirm with a passkey",
   "security.passkey-confirm-failed": "Confirming with a passkey didn’t work. Try again, or enter your password.",
   "security.confirm-password": "Password",
