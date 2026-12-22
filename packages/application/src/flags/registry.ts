@@ -63,6 +63,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  templates: {
+    kind: 'release',
+    description:
+      'Heads choosing tasks from the template catalogue, grouped by area, while setting up and from the task list; a template the household has a copy of isn’t offered again (ADR-0007 §2 step 4 with its clarification, §6). Turn it on with tasks.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   comparisons: {
     kind: 'release',
     description:

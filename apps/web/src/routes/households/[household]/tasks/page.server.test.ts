@@ -123,6 +123,7 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
       shareable: [],
       areas: [],
       removed: false,
+      added: 0,
     });
   });
 
@@ -148,6 +149,30 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
     const membership = await founded();
     const back = new URL('https://householdr.example.org/?task=removed');
     expect(await opened({ ...on, membership }, back)).toMatchObject({ removed: true });
+  });
+
+  it('says how many tasks the catalogue added when its page leads here, and nothing for anything else (ADR-0007 §2)', async () => {
+    const membership = await founded();
+    const count = async (query: string, templates = true) => {
+      const shown = await opened(
+        { flags: { tasks: true, templates }, membership },
+        new URL(`https://householdr.example.org/?${query}`),
+      );
+      return typeof shown === 'number' ? shown : shown.added;
+    };
+    expect(await count('added=3')).toBe(3);
+    // Not while the catalogue's flag is off (CODE-20).
+    expect(await count('added=3', false)).toBe(0);
+    for (const query of [
+      'added=0',
+      'added=-2',
+      'added=1.5',
+      'added=lots',
+      'added=',
+      'task=added',
+    ]) {
+      expect(await count(query)).toBe(0);
+    }
   });
 
   it('adds tasks that roll over or lapse, says so, and lists them (ADR-0002 §2, ADR-0004 §3)', async () => {

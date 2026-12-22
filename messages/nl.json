@@ -1299,5 +1299,53 @@
   "area.waste": "Afval en recyclage",
   "area.outdoor": "Buiten",
   "area.pets": "Huisdieren",
-  "area.admin": "Boodschappen en administratie"
+  "area.admin": "Boodschappen en administratie",
+  "catalogue.page-title": "Taken kiezen · {household} · Householdr",
+  "catalogue.title": "Kies taken uit de catalogus",
+  "catalogue.intro": "Vink de taken aan die jullie huishouden doet. Zodra ze toegevoegd zijn, pas je op de pagina van elke taak aan hoe vaak en hoe lang die duurt.",
+  "catalogue.left-out": "Taken die al uit de catalogus zijn toegevoegd, staan hier niet meer.",
+  "catalogue.none-left": "Elke taak uit de catalogus staat al bij je taken.",
+  "catalogue.last-done": "Wanneer is dit voor het laatst gedaan?",
+  "catalogue.last-done-hint": "Bij een taak die vraagt wanneer ze voor het laatst gedaan is: laat de dag leeg als je het niet weet, dan worden de eerste keren gespreid.",
+  "catalogue.add": "Taken toevoegen",
+  "catalogue.failed": "Het toevoegen van de taken is niet gelukt",
+  "catalogue.none": "Vink minstens één taak aan.",
+  "catalogue.after-today": "Die dag is nog niet geweest.",
+  "catalogue.after-today-of": "{task}: die dag is nog niet geweest.",
+  "catalogue.added": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Er is niets toegevoegd: {tasks} staat al bij je taken.",
+        "countPlural=other": "Er is niets toegevoegd: {tasks} staan al bij je taken."
+      }
+    }
+  ],
+  "catalogue.added-rest": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "De andere taak die je aanvinkte, staat nog aangevinkt: je kunt die nu toevoegen.",
+        "countPlural=other": "De {count} andere taken die je aanvinkte, staan nog aangevinkt: je kunt ze nu toevoegen."
+      }
+    }
+  ],
+  "catalogue.invalid": "Er klopt iets niet in het formulier. Laad de pagina opnieuw en probeer het nog eens.",
+  "catalogue.back": "Terug naar de taken",
+  "tasks.from-catalogue": "Taken toevoegen uit de catalogus",
+  "tasks.added-from-catalogue": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} taak is toegevoegd uit de catalogus.",
+        "countPlural=other": "{count} taken zijn toegevoegd uit de catalogus."
+      }
+    }
+  ],
+  "household.tasks-title": "Kies de taken",
+  "household.tasks-intro": "Kies de taken die jullie huishouden doet uit een lijst van veelvoorkomende. In de takenlijst pas je ze aan of voeg je je eigen taken toe.",
+  "household.tasks-link": "Taken kiezen uit de catalogus"
 }

@@ -1299,5 +1299,53 @@
   "area.waste": "Waste and recycling",
   "area.outdoor": "Outdoor",
   "area.pets": "Pets",
-  "area.admin": "Errands and admin"
+  "area.admin": "Errands and admin",
+  "catalogue.page-title": "Choose tasks · {household} · Householdr",
+  "catalogue.title": "Choose tasks from the catalogue",
+  "catalogue.intro": "Tick the chores your household does. Once they’re added, you can change how often and how long each one takes on its own page.",
+  "catalogue.left-out": "Tasks already added from the catalogue aren’t listed again.",
+  "catalogue.none-left": "Every task in the catalogue is among your tasks already.",
+  "catalogue.last-done": "When was it last done?",
+  "catalogue.last-done-hint": "For a task that asks when it was last done, leave the day empty if you don’t know: its first times are then spread out.",
+  "catalogue.add": "Add the tasks",
+  "catalogue.failed": "Adding the tasks didn’t work",
+  "catalogue.none": "Tick at least one task.",
+  "catalogue.after-today": "That day hasn’t come yet.",
+  "catalogue.after-today-of": "{task}: that day hasn’t come yet.",
+  "catalogue.added": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Nothing was added: {tasks} is among your tasks already.",
+        "countPlural=other": "Nothing was added: {tasks} are among your tasks already."
+      }
+    }
+  ],
+  "catalogue.added-rest": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The other task you ticked is still ticked: you can add it now.",
+        "countPlural=other": "The {count} other tasks you ticked are still ticked: you can add them now."
+      }
+    }
+  ],
+  "catalogue.invalid": "Something in the form isn’t right. Reload the page and try again.",
+  "catalogue.back": "Back to the tasks",
+  "tasks.from-catalogue": "Add tasks from the catalogue",
+  "tasks.added-from-catalogue": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} task is added from the catalogue.",
+        "countPlural=other": "{count} tasks are added from the catalogue."
+      }
+    }
+  ],
+  "household.tasks-title": "Choose the tasks",
+  "household.tasks-intro": "Pick the chores your household does from a list of common ones. You can change them, or add your own, in the task list.",
+  "household.tasks-link": "Choose tasks from the catalogue"
 }
