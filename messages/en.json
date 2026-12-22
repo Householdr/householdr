@@ -1213,5 +1213,16 @@
       }
     }
   ],
-  "plan.redraft-intro": "Drafting it again plans the week anew from the household as it is now. Tasks a head moved stay where they are."
+  "plan.redraft-intro": "Drafting it again plans the week anew from the household as it is now. Tasks a head moved stay where they are.",
+  "account.page-title": "Your account · Householdr",
+  "account.title": "Your account",
+  "account.name": "Your name",
+  "account.name-hint": "The heads of your households see this name next to your profile. Each household shows you by the name on your profile there.",
+  "account.name-invalid": "Type your name, in at most 100 characters.",
+  "account.save-name": "Save your name",
+  "account.saved": "Your name is saved.",
+  "account.failed": "Your name wasn’t saved",
+  "account.conflict": "Your name was changed on another device a moment ago, so this one wasn’t saved. It is still in the form: compare it with your name now, then save again.",
+  "account.name-now": "Your name now: {name}",
+  "account.email": "E-mail address"
 }

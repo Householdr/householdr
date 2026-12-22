@@ -175,6 +175,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'account-page': {
+    kind: 'release',
+    description:
+      'The account’s own page, where its holder corrects their name (ADR-0012 §6, ADR-0010 §1, clarification).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;

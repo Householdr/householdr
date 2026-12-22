@@ -87,6 +87,7 @@ export {
   type PreferencesField,
   type SavedPreferences,
 } from './notifications/preferences';
+export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
 export {
   morningEmailFailed,
   prepareMorningEmail,

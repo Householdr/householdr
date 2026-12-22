@@ -26,6 +26,11 @@ export type AccountAction =
    * §7, ADR-0018 §2).
    */
   | 'account.signIn'
+  /**
+   * Their own name and culture, which only they correct, a child with an account too (ADR-0012
+   * §6, ADR-0010 §1).
+   */
+  | 'account.details'
   /** ADR-0014 §3, ADR-0010 §7. */
   | 'account.notifications'
   /** Download the account's data (ADR-0012 §6, ADR-0018 §2). */
@@ -54,6 +59,7 @@ export function canForAccount(who: SignedIn, action: AccountAction, account: Acc
     case 'account.sessions':
       return self || forManaged;
     case 'account.signIn':
+    case 'account.details':
       return self;
     case 'account.notifications':
     case 'account.export':

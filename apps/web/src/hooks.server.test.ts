@@ -126,6 +126,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'plan-moves': false,
       'security-txt': false,
       swaps: false,
+      'account-page': false,
     });
   });
 
@@ -158,6 +159,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'plan-moves': false,
       'security-txt': false,
       swaps: false,
+      'account-page': false,
     });
   });
 });
