@@ -1,5 +1,8 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseJUnit, report, runTime } from './report.ts';
+import { parseJUnit, report, runTime, summarize, type TestCase } from './report.ts';
 
 // The test report in the run summary (ADR-0009 §9), from JUnit as Vitest and Playwright write it.
 
@@ -84,7 +87,32 @@ describe('parseJUnit', () => {
     expect(dialog?.failure).toContain('Accessibility problems (dialog open, dark)');
     expect(dialog?.properties).toEqual([{ name: 'axe', value: axe }]);
   });
+
+  it('reads a raw > in a quoted attribute, as any JUnit writer may leave it', () => {
+    expect(parseJUnit('<testcase name="a > b" classname=\'f > g\'/>')).toMatchObject([
+      { file: 'f > g', name: 'a > b' },
+    ]);
+  });
+
+  it('leaves a reference to no character as it is, rather than failing', () => {
+    expect(
+      parseJUnit('<testcase name="&#x110000; &#1114112; &#x41;" classname="f"/>'),
+    ).toMatchObject([{ name: '&#x110000; &#1114112; A' }]);
+  });
 });
+
+/** A failed test named `name`, with `failure` and an `axe` property for each of `violations`. */
+const failedTest = (name: string, failure = 'failed', violations: object[] = []): TestCase => ({
+  file: 'hostile.e2e.ts',
+  name,
+  seconds: 1,
+  outcome: 'failed',
+  failure,
+  properties: violations.map((value) => ({ name: 'axe', value: JSON.stringify(value) })),
+});
+
+/** The cells of a table row, split at the `|` that aren't escaped. */
+const cellsOf = (row: string) => row.split(/(?<!\\)\|/).slice(1, -1);
 
 describe('report', () => {
   it('gives the totals, and says when everything passed', () => {
@@ -94,11 +122,19 @@ describe('report', () => {
     );
   });
 
+  it('warns, and shows no success, when no test ran or every test was skipped', () => {
+    expect(report('Unit tests', [])).toBe(
+      '### Unit tests\n\n⚠️ No tests ran: the report lists none.\n',
+    );
+    const skipped = parseJUnit(vitest).filter((test) => test.outcome === 'skipped');
+    expect(report('Unit tests', skipped)).toContain('⚠️ 0 passed, 0 failed, 1 skipped');
+  });
+
   it('lists each failure with its file, name and message', () => {
     const markdown = report('Unit tests', parseJUnit(vitest));
     expect(markdown).toContain('❌ 1 passed, 1 failed, 1 skipped, in 1.5 s');
     expect(markdown).toContain(
-      '<details><summary><code>packages/domain/src/plan.test.ts</code> › plan > balances "shares"</summary>',
+      '<details><summary><code>packages/domain/src/plan.test.ts</code> › plan &gt; balances &quot;shares&quot;</summary>',
     );
     expect(markdown).toContain('AssertionError: expected 2 to be 3');
   });
@@ -108,13 +144,57 @@ describe('report', () => {
     expect(markdown).toContain('````text\n');
   });
 
+  it('shows a hostile test name and axe property as text, never as HTML or Markdown', () => {
+    const name = '<img src=x onerror=alert(1)> | **bold** `code` [link](https://example.org)\nnext';
+    const markdown = report('End-to-end tests', [
+      failedTest(name, 'failed', [
+        {
+          page: '/<script>|',
+          state: 'a | b',
+          colorScheme: 'dark',
+          violations: [{ rule: '`x`', impact: null, elements: ['a | b', '<b>'] }],
+        },
+      ]),
+    ]);
+    // No `<` but the report's own tags, and those escaped for Markdown.
+    expect(markdown).not.toMatch(/(?<!\\)<(?!\/?(?:details|summary|code)>)/);
+    expect(markdown).toContain(
+      '› &lt;img src=x onerror=alert(1)&gt; | **bold** `code` [link](https://example.org) next</summary>',
+    );
+    const row = markdown.split('\n').find((line) => line.startsWith('| \\/'));
+    expect(row && cellsOf(row)).toHaveLength(6);
+    expect(row).toContain(
+      '\\*\\*bold\\*\\* \\`code\\` \\[link\\]\\(https\\:\\/\\/example\\.org\\) next',
+    );
+  });
+
+  it('cuts a long name short without splitting a character', () => {
+    const markdown = report('Unit tests', [failedTest(`${'x'.repeat(199)}😀😀`)]);
+    expect(markdown).toContain(`› ${'x'.repeat(199)}…</summary>`);
+  });
+
+  it('stays far below the 1 MiB GitHub takes for a summary, however much failed', () => {
+    const line = 'x'.repeat(1_000);
+    const violation = { rule: line, impact: line, elements: [line, line] };
+    const cases = Array.from({ length: 2_000 }, (_, at) =>
+      failedTest(`${String(at)} ${line}`, Array.from({ length: 100 }).fill(line).join('\n'), [
+        { page: line, state: line, colorScheme: line, violations: [violation] },
+      ]),
+    );
+    const markdown = report('End-to-end tests', cases);
+    expect(Buffer.byteLength(markdown)).toBeLessThan(512 * 1024);
+    expect(markdown).toContain("… and 1950 more failures, in the job's log.");
+    expect(markdown).toContain("… and 1900 more violations, in the job's log.");
+    expect(markdown).toContain('… 60 more lines in the log');
+  });
+
   it('shows an axe property it cannot read as it is, rather than failing', () => {
     const cases = parseJUnit(playwright).map((test) => ({
       ...test,
       properties: test.properties.map((property) => ({ ...property, value: '{"page":"/x"}' })),
     }));
     expect(report('End-to-end tests', cases)).toContain(
-      '| | | {"page":"/x"} | | | opens a dialog |',
+      '|  |  | \\{\\"page\\"\\:\\"\\/x\\"\\} |  |  | opens a dialog |',
     );
   });
 
@@ -125,8 +205,39 @@ describe('report', () => {
   });
 
   it('lists the accessibility violations by page', () => {
+    const at = (page: string) => ({
+      page,
+      state: 'start',
+      colorScheme: 'light',
+      violations: [{ rule: 'label', impact: 'critical', elements: ['input'] }],
+    });
     expect(report('End-to-end tests', parseJUnit(playwright))).toContain(
-      '| `/households/1/plan` | dialog open, dark | color-contrast | serious | `button.primary` | opens a dialog |',
+      '| \\/households\\/1\\/plan | dialog open\\, dark | color\\-contrast | serious | button\\.primary | opens a dialog |',
     );
+    const pages = report('End-to-end tests', [failedTest('a', 'x', [at('/b'), at('/a')])])
+      .split('\n')
+      .filter((line) => line.startsWith('| \\/'))
+      .map((line) => cellsOf(line)[0]);
+    expect(pages).toEqual([' \\/a ', ' \\/b ']);
+  });
+});
+
+describe('summarize', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'test-report-'));
+
+  it('reports the JUnit file it is given', () => {
+    const file = join(folder, 'unit.xml');
+    writeFileSync(file, vitest);
+    expect(summarize(file, 'Unit tests')).toContain('❌ 1 passed, 1 failed, 1 skipped, in 1.5 s');
+  });
+
+  it('warns when there is no report, or an empty one, as when the tests ended early', () => {
+    const missing = join(folder, 'missing.xml');
+    expect(summarize(missing, 'End-to-end tests')).toContain(
+      '⚠️ No tests ran: there is no report at',
+    );
+    const empty = join(folder, 'empty.xml');
+    writeFileSync(empty, '\n');
+    expect(summarize(empty, 'End-to-end tests')).toContain('⚠️ No tests ran: the report is empty:');
   });
 });

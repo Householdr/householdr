@@ -1,5 +1,5 @@
 name: '🧪 Test: Report'
-description: Turns a JUnit XML report into the job's summary, with the totals, each failure and any accessibility violations by page (ADR-0009 §9). Needs Node.js 24 or later, as set up by an earlier step.
+description: Turns a JUnit XML report into the job's summary, with the totals, each failure and any accessibility violations by page (ADR-0009 §9). Needs Node.js 24.2 or later, as set up by an earlier step.
 
 inputs:
   path:

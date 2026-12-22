@@ -115,7 +115,8 @@ export async function expectAccessible(page: Page, state = 'page') {
     });
     const found = violations.map((violation) => ({
       rule: violation.id,
-      impact: violation.impact,
+      // axe-core leaves `impact` out at times; JSON keeps null, not a missing key.
+      impact: violation.impact ?? null,
       elements: violation.nodes.map((node) => node.target.join(' ')),
     }));
     // For the run summary's violations by page (ADR-0009 §9), as a property of the JUnit report.

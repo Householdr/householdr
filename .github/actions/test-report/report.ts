@@ -2,6 +2,10 @@
 // failure with its file and message, and the accessibility violations end-to-end tests record as
 // `axe` properties. Generic: it reads any JUnit file and knows nothing of the project. Run as
 // `node report.ts <report.xml> <title>`; it appends to $GITHUB_STEP_SUMMARY.
+//
+// Everything in the file is untrusted: test names can carry a branch name or a pull request's
+// title. So every piece of it is escaped for where it goes, and the summary is kept far below the
+// 1 MiB GitHub accepts for a step.
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 
 /** One test, as a JUnit `testcase` says it ended. */
@@ -20,8 +24,9 @@ const entities: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"'
 const entity = /&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi;
 const decode = (text: string) =>
   text.replace(entity, (match, hex?: string, decimal?: string, name?: string) => {
-    if (hex) return String.fromCodePoint(Number.parseInt(hex, 16));
-    if (decimal) return String.fromCodePoint(Number(decimal));
+    const code = hex ? Number.parseInt(hex, 16) : decimal ? Number(decimal) : undefined;
+    // Not a character: left as it is, rather than ending the report.
+    if (code !== undefined) return code <= 0x10ffff ? String.fromCodePoint(code) : match;
     return (name && entities[name]) ?? match;
   });
 
@@ -35,8 +40,9 @@ const attributes = (text: string) =>
   );
 
 // An element's start, end or self-closing tag, CDATA or text; comments and declarations are skipped.
+// A quoted attribute value may hold a raw `>`.
 const token =
-  /<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<(\/?)([\w:-]+)([^>]*?)(\/?)>|([^<]+)/g;
+  /<!\[CDATA\[([\s\S]*?)\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<(\/?)([\w:-]+)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g;
 
 /** The test cases of a JUnit report, in the order it lists them. */
 export function parseJUnit(xml: string): TestCase[] {
@@ -95,8 +101,39 @@ export function runTime(xml: string) {
   return time === undefined ? undefined : Number(time);
 }
 
-/** The longest failure text shown, in lines; the rest is in the job's log. */
-const failureLines = 40;
+/** The most of each shown; the rest is in the job's log. */
+const most = { failures: 50, failureLines: 40, failureCharacters: 4_000, rows: 100, cell: 200 };
+
+/** The first half of a character outside the Basic Multilingual Plane. */
+const highSurrogate = /[\uD800-\uDBFF]/;
+
+/** `text` cut to `length` characters, with an ellipsis if it was longer. */
+function cut(text: string, length: number) {
+  if (text.length <= length) return text;
+  // Never between the two halves of a character.
+  const end = highSurrogate.test(text.charAt(length - 1)) ? length - 1 : length;
+  return `${text.slice(0, end)}…`;
+}
+
+/** `text` as literal text in raw HTML, such as a `<summary>`, on one line. */
+const html = (text: string) =>
+  text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+    .replaceAll(/\s*\n\s*/g, ' ');
+
+/**
+ * `text` as literal text in Markdown, such as a table cell, on one line: every ASCII punctuation
+ * character backslash-escaped, `|` and `<` included.
+ */
+const markdown = (text: string) =>
+  text.replaceAll(/\s*\n\s*/g, ' ').replaceAll(/[!-/:-@[-`{-~]/g, (character) => `\\${character}`);
+
+/** A table cell holding `text`, cut short and escaped. */
+const cell = (text: string) => markdown(cut(text, most.cell));
 
 /** A fenced block that no run of backticks in `text` can end early. */
 function fenced(text: string) {
@@ -105,7 +142,17 @@ function fenced(text: string) {
   return `${fence}text\n${text}\n${fence}`;
 }
 
-const cell = (text: string) => text.replaceAll('|', '\\|').replaceAll('\n', ' ');
+/** A failure's text, at most `most.failureLines` lines and `most.failureCharacters` long. */
+function shortened(failure: string) {
+  const lines = failure.split('\n');
+  const shown = cut(lines.slice(0, most.failureLines).join('\n'), most.failureCharacters);
+  const more = lines.length - most.failureLines;
+  return more > 0 ? `${shown}\n… ${String(more)} more lines in the log` : shown;
+}
+
+/** The line that says `more` items aren't listed. */
+const andMore = (more: number, items: string) =>
+  more > 0 ? ['', `… and ${String(more)} more ${items}, in the job's log.`] : [];
 
 /** Accessibility violations an end-to-end test recorded, as its `axe` properties hold them. */
 interface Violations {
@@ -159,55 +206,72 @@ export function report(
   const count = (outcome: TestCase['outcome']) =>
     cases.filter((test) => test.outcome === outcome).length;
   const failed = cases.filter((test) => test.outcome === 'failed');
+  const passed = count('passed');
+  // ✅ only when something passed and nothing failed: no tests at all is no success.
+  const mark = failed.length > 0 ? '❌' : passed > 0 ? '✅' : '⚠️';
   const lines = [
-    `### ${title}`,
+    `### ${markdown(title)}`,
     '',
-    `${failed.length > 0 ? '❌' : '✅'} ${String(count('passed'))} passed, ${String(failed.length)} failed, ${String(count('skipped'))} skipped, in ${seconds.toFixed(1)} s`,
+    cases.length === 0
+      ? `${mark} No tests ran: the report lists none.`
+      : `${mark} ${String(passed)} passed, ${String(failed.length)} failed, ${String(count('skipped'))} skipped, in ${seconds.toFixed(1)} s`,
   ];
   if (failed.length > 0) lines.push('', '#### Failures');
-  for (const test of failed) {
-    const text = (test.failure ?? '').split('\n');
-    const shown = text.slice(0, failureLines).join('\n');
-    const more =
-      text.length > failureLines
-        ? `\n… ${String(text.length - failureLines)} more lines in the log`
-        : '';
+  for (const test of failed.slice(0, most.failures)) {
     lines.push(
       '',
-      `<details><summary><code>${cell(test.file)}</code> › ${cell(test.name)}</summary>`,
+      `<details><summary><code>${html(cut(test.file, most.cell))}</code> › ${html(cut(test.name, most.cell))}</summary>`,
       '',
-      fenced(shown + more),
+      fenced(shortened(test.failure ?? '')),
       '',
       '</details>',
     );
   }
-  const axe = cases.flatMap((test) =>
-    test.properties
-      .filter((property) => property.name === 'axe')
-      .map((property) => ({ test, value: property.value, found: violationsIn(property.value) })),
-  );
-  if (axe.length > 0) {
+  lines.push(...andMore(failed.length - most.failures, 'failures'));
+  const rows = cases
+    .flatMap((test) =>
+      test.properties
+        .filter((property) => property.name === 'axe')
+        .flatMap(({ value }) => {
+          const found = violationsIn(value);
+          if (!found) return [{ page: '', cells: ['', '', value, '', '', test.name] }];
+          return found.violations.map((violation) => ({
+            page: found.page,
+            cells: [
+              found.page,
+              `${found.state}, ${found.colorScheme}`,
+              violation.rule,
+              violation.impact ?? '',
+              violation.elements.join(', '),
+              test.name,
+            ],
+          }));
+        }),
+    )
+    .sort((a, b) => a.page.localeCompare(b.page));
+  if (rows.length > 0) {
     lines.push(
       '',
       '#### Accessibility violations, by page',
       '',
       '| Page | State | Rule | Impact | Elements | Test |',
       '|---|---|---|---|---|---|',
+      ...rows.slice(0, most.rows).map(({ cells }) => `| ${cells.map(cell).join(' | ')} |`),
+      ...andMore(rows.length - most.rows, 'violations'),
     );
-    for (const { test, value, found } of axe) {
-      if (!found) {
-        lines.push(`| | | ${cell(value)} | | | ${cell(test.name)} |`);
-        continue;
-      }
-      for (const violation of found.violations) {
-        const elements = violation.elements.map((element) => `\`${element}\``).join(', ');
-        lines.push(
-          `| \`${cell(found.page)}\` | ${cell(`${found.state}, ${found.colorScheme}`)} | ${cell(violation.rule)} | ${cell(violation.impact ?? '')} | ${cell(elements)} | ${cell(test.name)} |`,
-        );
-      }
-    }
   }
   return `${lines.join('\n')}\n`;
+}
+
+/**
+ * The summary for the JUnit report at `file`, or a warning if there is none: the tests may have
+ * ended before writing one, and their own step then says why.
+ */
+export function summarize(file: string, title: string) {
+  const xml = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
+  if (xml?.trim()) return report(title, parseJUnit(xml), runTime(xml));
+  const why = xml === undefined ? 'there is no report at' : 'the report is empty:';
+  return `### ${markdown(title)}\n\n⚠️ No tests ran: ${why} ${markdown(file)}. The tests ended before writing results.\n`;
 }
 
 if (import.meta.main) {
@@ -216,10 +280,5 @@ if (import.meta.main) {
   if (!file || !title || !summary) {
     throw new Error('Run as `node report.ts <report.xml> <title>`, with GITHUB_STEP_SUMMARY set.');
   }
-  // The tests may have failed before writing a report; their own step says why.
-  const xml = existsSync(file) ? readFileSync(file, 'utf8') : undefined;
-  const markdown = xml
-    ? report(title, parseJUnit(xml), runTime(xml))
-    : `### ${title}\n\nNo report at \`${file}\`: the tests ended before writing one.\n`;
-  appendFileSync(summary, `${markdown}\n`);
+  appendFileSync(summary, `${summarize(file, title)}\n`);
 }
