@@ -40,13 +40,16 @@ const whileForgotten = async <T>(key: string, ...work: (() => Promise<T>)[]) => 
     await tx.select().from(rateLimits).where(eq(rateLimits.key, key)).for('update');
     answers = Promise.all(work.map((each) => each()));
     await expect
-      .poll(async () => {
-        const waiting = await db.execute(
-          sql`select pid from pg_stat_activity
+      .poll(
+        async () => {
+          const waiting = await db.execute(
+            sql`select pid from pg_stat_activity
             where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
-        );
-        return waiting.rows.length;
-      }, 4_000)
+          );
+          return waiting.rows.length;
+        },
+        { timeout: 4_000 },
+      )
       .toBe(work.length);
     await tx.delete(rateLimits).where(eq(rateLimits.key, key));
   });
