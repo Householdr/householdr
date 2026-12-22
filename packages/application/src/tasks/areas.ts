@@ -12,7 +12,7 @@ import { areaNameOf, byName, type AreaName } from './task-name';
 export type Area = { id: string } & AreaName;
 
 /** An area's name: plain text of 1 to 50 characters (ADR-0001 §1, clarification). */
-const areaName = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(50));
+export const areaName = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(50));
 
 /** Which area a change is for: an id the household's areas could have, or none of them. */
 const areaReference = v.looseObject({ areaId: v.pipe(v.string(), v.uuid()) });
@@ -92,6 +92,9 @@ export async function addArea(
   const { name } = parsed.output;
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<ChangeAreaResult> => {
+    // Locked, as adding a template's copy locks it, so the name is still free when it is added
+    // (CODE-3; ADR-0007 §6, clarification).
+    await tx.select({ id: households.id }).from(households).for('update');
     if (await nameTaken(tx, name)) return { ok: false, error: 'taken' };
     await tx.insert(areas).values({ householdId, name });
     return { ok: true, name };

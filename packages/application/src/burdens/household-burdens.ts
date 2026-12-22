@@ -12,9 +12,10 @@ import { taskNameOf } from '../tasks/task-name';
 
 /**
  * The household's tasks as burden estimates see them (ADR-0003 §1–§2): every recurring task still
- * in it, by name, starting at 1.0 until the template catalogue brings seeds (§2, clarification),
+ * in it, by name, starting at its stored prior (its template's seed burden when it was added if it
+ * is a template's copy, or 1.0 if it is the household's own; §2, clarification; ADR-0007 §4, §6),
  * weighted by how often it occurs in the next 12 months from `today` (ADR-0004 §7). One-off tasks
- * come and go and aren't compared, so their burden stays the prior (ADR-0003 §3a, clarification).
+ * come and go and aren't compared, so their burden stays 1.0 (ADR-0003 §3a, clarification).
  */
 export async function burdenTasks(tx: Transaction, today: Temporal.PlainDate) {
   const rows = await tx
@@ -22,6 +23,7 @@ export async function burdenTasks(tx: Transaction, today: Temporal.PlainDate) {
       id: tasks.id,
       name: tasks.name,
       template: tasks.template,
+      prior: tasks.prior,
       everyCount: tasks.everyCount,
       everyUnit: tasks.everyUnit,
       rules: schedules.rules,
@@ -46,7 +48,7 @@ export async function burdenTasks(tx: Transaction, today: Temporal.PlainDate) {
   return rows.map((row) => ({
     id: row.id,
     ...taskNameOf(row),
-    prior: 1,
+    prior: row.prior,
     weight: weightOf(row),
   }));
 }
@@ -73,9 +75,10 @@ export async function memberBurdens(
 
 /**
  * Every member's burden factor on every task, as of `today` (ADR-0003 §1, §4): a fit of each
- * member's own evidence, which plans and credits charge points by (ADR-0001 §5). A task without an
- * estimate, such as a one-off, and a member without one, are at the prior, 1.0. It only ever leaves
- * the server as the member's own points (ADR-0003 §5).
+ * member's own evidence, which plans and credits charge points by (ADR-0001 §5). A member without
+ * answers is at the priors, rescaled as any fit is, so a template's seed counts for them too
+ * (ADR-0003 §2); a task without an estimate, such as a one-off, is at 1.0. It only ever leaves the
+ * server as the member's own points (ADR-0003 §5).
  */
 export async function householdBurdens(
   tx: Transaction,
@@ -99,5 +102,6 @@ export async function householdBurdens(
       ),
     ]),
   );
-  return (task, member) => fits.get(member)?.get(task)?.burden ?? 1;
+  const priors = estimateBurdens(list, []);
+  return (task, member) => (fits.get(member) ?? priors).get(task)?.burden ?? 1;
 }

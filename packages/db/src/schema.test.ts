@@ -440,6 +440,15 @@ describe('schedules and tasks (ADR-0001 §1, ADR-0004)', () => {
     expect(row).toMatchObject({ ...vacuum, version: 1 });
   });
 
+  it('starts every task at a burden above nothing, 1.0 unless it is given one (ADR-0003 §2)', async () => {
+    const [row] = await addTask();
+    expect(row).toMatchObject({ prior: 1 });
+    expect(
+      await refusal(addTask({ name: null, template: 'clean-oven', prior: 1.5 })),
+    ).toBeUndefined();
+    for (const prior of [0, -1]) expect(await refusal(addTask({ prior }))).toBe('tasks_prior');
+  });
+
   it('needs a name, a duration from a minute to a day, a timing and an on-miss policy', async () => {
     expect(await refusal(addTask({ name: '' }))).toBe('tasks_name');
     // Without a name of its own, a task follows its template's (ADR-0016 §6).

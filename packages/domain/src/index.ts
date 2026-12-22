@@ -166,6 +166,7 @@ export type { Rule, Schedule, Season } from './schedules/schedule';
 export {
   dueDate,
   dueness,
+  firstDueDate,
   sinceLastDoneOccurrence,
   spreadFirstDueDates,
   type AwayPeriod,

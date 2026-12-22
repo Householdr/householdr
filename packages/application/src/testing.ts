@@ -1,6 +1,13 @@
-import { areas, inHousehold, parentalConsents, tasks, type Database } from '@householdr/db';
+import {
+  areas,
+  inHousehold,
+  parentalConsents,
+  tasks,
+  type Database,
+  type Transaction,
+} from '@householdr/db';
 import type { CatalogueArea, TemplateKey } from '@householdr/domain';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { defaultFlags } from './flags/values';
 import type { FlagKey } from './flags/registry';
 import type {
@@ -127,4 +134,24 @@ export async function catalogueArea(context: InHousehold, area: CatalogueArea): 
   );
   if (!row) throw new Error('No area');
   return row.id;
+}
+
+/**
+ * Waits until another connection waits on a lock `tx` holds, so that a test knows the call it
+ * started is held up by that lock rather than merely slower (TEST-2); fails after `ms` if none
+ * does.
+ */
+export async function untilWaitedOn(tx: Transaction, ms = 10_000): Promise<void> {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    const { rows } = await tx.execute<{ waited: boolean }>(sql`
+      select exists (
+        select from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))
+      ) as waited`);
+    if (rows[0]?.waited) return;
+    if (Date.now() > deadline) {
+      throw new Error(`Nothing waited on this transaction's locks within ${String(ms)} ms.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
 }

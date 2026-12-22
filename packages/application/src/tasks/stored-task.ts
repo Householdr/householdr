@@ -13,7 +13,7 @@ import {
   type WindowEdge,
 } from '@householdr/domain';
 import { scheduleOf } from './stored-schedule';
-import { advanced, shared, sinceLastDone, type Repeat, type TaskInput } from './task-fields';
+import { advanced, shared, sinceLastDone, type Repeat, type TaskRepeatInput } from './task-fields';
 
 /** The columns of a task that say when in its week it is done (ADR-0004 §4). */
 export const timingColumns = {
@@ -135,7 +135,7 @@ const timingOn = (schedule: Schedule) => {
  * clarification).
  */
 export function written(
-  input: TaskInput,
+  input: TaskRepeatInput,
   sharing?: Schedule,
 ): {
   schedule: Schedule | undefined;
