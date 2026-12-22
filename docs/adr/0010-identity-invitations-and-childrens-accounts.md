@@ -1,6 +1,8 @@
 # ADR-0010: Identity, invitations and children's accounts
 
-- **Status:** Accepted
+- **Status:** Accepted; in §6, that a sign-in in the last 10 minutes is enough to change the e-mail
+  address, password, passkeys or two-factor settings is superseded by
+  [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (roles, children),
