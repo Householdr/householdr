@@ -7,12 +7,13 @@ import {
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planningOf } from '../plans/planning';
-import { settableClock } from '../testing';
+import { lockWaits, settableClock } from '../testing';
 import { addAdult } from './add-adult';
 import { createHousehold } from './create-household';
+import { endMembership } from './end-membership';
 import { acceptInvitation, invite, openInvitation, revokeInvitation } from './invitations';
 import { membership, viewHousehold } from './membership';
 
@@ -169,19 +170,7 @@ describe('openInvitation (ADR-0010 §5)', () => {
 });
 
 /** Waits until `count` connections to this database wait for another one's lock. */
-const blocked = (count: number) =>
-  expect
-    .poll(
-      async () => {
-        const { rows } = await db.execute(
-          sql`select pid from pg_stat_activity
-          where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
-        );
-        return rows.length;
-      },
-      { timeout: 4_000 },
-    )
-    .toBe(count);
+const blocked = (count: number) => expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(count);
 
 describe('acceptInvitation (ADR-0010 §5)', () => {
   it('links the account to the profile, uses up the link, and shows heads who accepted', async () => {
@@ -272,21 +261,24 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
       { status: 'fulfilled', value: { ok: false, error: 'expired' } },
     ]);
   });
-});
 
-describe('invite, while the household is held (CODE-3)', () => {
-  it('waits for the household before it holds the profile, which a change then takes', async () => {
-    const { head, kim } = await household();
-    let made!: ReturnType<typeof invite>;
-    await inHousehold(db, head.householdId, async (tx) => {
-      // As changing a share or ending a membership does: the household first, then the profile.
-      await planningOf(tx, { lock: true });
-      made = invite(head, { member: kim });
-      made.catch(() => undefined);
-      await blocked(1);
+  it('waits for a head removing the profile at the same moment, after which it is expired', async () => {
+    const { head, kim, clock } = await household();
+    const { token } = await linkFor(head, kim);
+    const sam = await newAccount();
+    const { householdId } = head;
+    let accepted!: ReturnType<typeof acceptInvitation>;
+    await inHousehold(db, householdId, async (tx) => {
+      // As removing them does: the household, then the profile, then its link.
+      const planning = await planningOf(tx, { lock: true });
       await tx.select().from(members).where(eq(members.id, kim)).for('update');
+      accepted = acceptInvitation({ db, clock }, sam.id, token);
+      accepted.catch(() => undefined);
+      await blocked(1);
+      const now = clock.now();
+      await endMembership(tx, { householdId, planning, now }, kim, { showsName: false });
     });
-    expect(await made).toMatchObject({ ok: true });
+    expect(await accepted).toEqual({ ok: false, error: 'expired' });
   });
 });
 
