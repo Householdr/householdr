@@ -464,6 +464,23 @@ describe('pushSent (ADR-0014 §4, §7)', () => {
     expect(await dueAt(h, job.notification)).toBe('2026-10-08T08:05:00.000Z');
     expect(await db.select().from(sentPushes).where(eq(sentPushes.accountId, account))).toEqual([]);
   });
+
+  it('gives its place in the ceiling back when its notification went meanwhile, as with its draft', async () => {
+    const { h, account, phone, context, job } = await household();
+    const place = placeOf(await preparePush(context, job));
+    // Another's, which stays.
+    const later = new Date('2026-10-08T08:01:00Z');
+    await db.insert(sentPushes).values({ accountId: account, sentAt: later });
+    await h.inIt((tx) => tx.delete(notifications).where(eq(notifications.id, job.notification)));
+    await pushSent(context, {
+      ...job,
+      account,
+      place,
+      outcomes: [{ endpoint: phone.endpoint, outcome: 'failed' }],
+    });
+    const kept = await db.select().from(sentPushes).where(eq(sentPushes.accountId, account));
+    expect(kept.map((row) => row.sentAt)).toEqual([later]);
+  });
 });
 
 describe('deleteExpiredPushes (ADR-0012 §2, clarification)', () => {

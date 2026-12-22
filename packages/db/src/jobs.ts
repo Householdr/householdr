@@ -13,7 +13,10 @@ export interface Jobs {
   'expired-sign-up-links': Record<string, never>;
   /** Deletes the in-app notifications older than 90 days: carries nothing (ADR-0014 §7). */
   'expired-notifications': Record<string, never>;
-  /** Forgets when pushes were sent, two days on: carries nothing (ADR-0014 §4, clarification). */
+  /**
+   * Forgets when pushes and same-day e-mails took their place in the daily ceiling, two days on:
+   * carries nothing (ADR-0014 §4–§5, clarifications).
+   */
   'expired-pushes': Record<string, never>;
   /** Queues the pushes that are due, household by household: carries nothing (ADR-0014 §7). */
   'push-tick': Record<string, never>;
@@ -60,6 +63,13 @@ interface PlanJob {
 
 export type QueueName = keyof Jobs;
 
+/**
+ * How long a queue whose finished jobs tell when something was sent to a member keeps them: a day,
+ * well within the two days such times are kept (ADR-0012 §2, clarifications, SEC-10), as pg-boss
+ * may take up to a day more to delete them.
+ */
+const sentJobsKept = 24 * 60 * 60;
+
 const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   // A failed send is tried again after 1, 2, 4… minutes, at most ten times (ADR-0014 §7).
   'account-email': { retryLimit: 10, retryDelay: 60, retryBackoff: true },
@@ -71,7 +81,7 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'push-tick': { policy: 'exclusive', retryLimit: 0 },
   // One job for a notification's push at a time, by its key (ADR-0014 §7); one that fails is
   // queued again by a later tick, while it is still due.
-  'notification-push': { policy: 'exclusive', retryLimit: 0 },
+  'notification-push': { policy: 'exclusive', retryLimit: 0, deleteAfterSeconds: sentJobsKept },
   // One tick at a time; a failed one waits for the next.
   'email-tick': { policy: 'exclusive', retryLimit: 0 },
   // One job for a member's morning e-mail at a time, by its key; one that fails is queued again by
@@ -79,7 +89,7 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'morning-email': { policy: 'exclusive', retryLimit: 0 },
   // One job for a notification's same-day e-mail at a time, by its key; one that fails is queued
   // again by a later tick, while it is still due.
-  'same-day-email': { policy: 'exclusive', retryLimit: 0 },
+  'same-day-email': { policy: 'exclusive', retryLimit: 0, deleteAfterSeconds: sentJobsKept },
   // One tick at a time; a failed one waits for the next.
   'plan-tick': { policy: 'exclusive', retryLimit: 0 },
   // One job for a household's week at a time, by its key (ADR-0008 §10); a failed one is queued

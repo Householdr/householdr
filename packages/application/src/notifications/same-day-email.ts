@@ -158,10 +158,11 @@ async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subje
  * clarification), and returns its e-mail to send, or null: then it waits for the next morning
  * e-mail, which leaves out what the member doesn't get by e-mail. It needs it for a swap proposed
  * with a task that closes by then, or a plan change that gives a fixed task whose first reminder is
- * due before then, unless the household is away as that comes (ADR-0005 §5). None for a member who doesn't get it by e-mail, for an offer that has closed since, over the daily
- * ceiling, or while it isn't released (CODE-20). Quiet hours don't hold it: e-mail wakes nobody
- * (§4). It is decided once, and one to send is taken off the morning e-mail first, so neither a job
- * that runs again nor the morning e-mail sends it twice (§7).
+ * due before then, unless the household is away as that comes (ADR-0005 §5). None for a member who
+ * doesn't get it by e-mail, for an offer that has closed since, over the daily ceiling, or while it
+ * isn't released (CODE-20). Quiet hours don't hold it: e-mail wakes nobody (§4). It is decided once,
+ * and one to send is taken off the morning e-mail first, so neither a job that runs again nor the
+ * morning e-mail sends it twice (§7).
  */
 export async function prepareSameDayEmail(
   context: MorningEmailContext,

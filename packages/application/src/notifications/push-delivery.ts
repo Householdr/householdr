@@ -258,7 +258,10 @@ export async function pushSent(
   });
 }
 
-/** Forgets when pushes were sent, two days on (ADR-0012 §2, clarification). Runs twice harmlessly. */
+/**
+ * Forgets when pushes and same-day e-mails took their place in the daily ceiling, two days on
+ * (ADR-0012 §2, clarifications). Runs twice harmlessly.
+ */
 export async function deleteExpiredPushes(context: { db: Database; clock: Clock }) {
   const before = asDate(context.clock.now().subtract(sentKept));
   await context.db.delete(sentPushes).where(lt(sentPushes.sentAt, before));

@@ -86,7 +86,12 @@ export async function giveBackPlace(
     .from(notifications)
     .where(eq(notifications.id, id))
     .for('update');
-  if (!row?.[columns[as]]) return;
+  if (!row) {
+    // It went meanwhile, such as with its draft: only its sender still knows its place.
+    if (place.id !== null) await tx.delete(sentPushes).where(eq(sentPushes.id, place.id));
+    return;
+  }
+  if (!row[columns[as]]) return;
   await tx
     .update(notifications)
     .set({ [columns[as]]: false })
