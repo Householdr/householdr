@@ -1,6 +1,5 @@
-import type { Browser, Page, TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { ownNetwork } from './proxy';
+import type { Page } from '@playwright/test';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 import type { TestAccount } from '@householdr/auth/testing';
 
 // The account's own page, where its holder corrects their name (ADR-0012 §6, ADR-0010 §1,
@@ -20,25 +19,6 @@ const nameField = (page: Page) => page.getByRole('textbox', { name: 'Your name' 
 const openAccountPage = async (page: Page, account: TestAccount, household: string) => {
   await signIn(page, account, `/households/${household}`);
   await page.goto('/account');
-};
-
-/** The same person's other device, as the test's project sets devices up. */
-const otherDevice = async (browser: Browser, testInfo: TestInfo, javaScriptEnabled: boolean) => {
-  const { viewport, colorScheme, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL } =
-    testInfo.project.use;
-  const context = await browser.newContext({
-    baseURL,
-    extraHTTPHeaders: ownNetwork(`${testInfo.testId}-other`),
-    javaScriptEnabled,
-    viewport,
-    colorScheme,
-    deviceScaleFactor,
-    isMobile,
-    hasTouch,
-    userAgent,
-  });
-  await forceFlags(context, baseURL, flags);
-  return context;
 };
 
 for (const javaScriptEnabled of [true, false]) {
@@ -87,11 +67,11 @@ for (const javaScriptEnabled of [true, false]) {
       browser,
       accounts,
       account,
-    }, testInfo) => {
+    }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await openAccountPage(page, account, id);
 
-      const device = await otherDevice(browser, testInfo, javaScriptEnabled);
+      const device = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
       try {
         const other = await device.newPage();
         await openAccountPage(other, account, id);
