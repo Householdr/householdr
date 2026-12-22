@@ -156,7 +156,8 @@ export async function setNewPassword(
   } catch (error) {
     const gone =
       isAPIError(error) && ['INVALID_TOKEN', 'USER_NOT_FOUND'].includes(error.body?.code ?? '');
-    // Another reset of an account without a password set one first, and used this link up.
+    // Or another reset of an account without a password set one first: this call used its own
+    // link up all the same.
     if (gone || refusedBy(error, 'credentials_one_password')) {
       // The link went in the meantime, after a right code: that was no failure.
       if (counted) await withdrawAttempt(context.db, counted.attempt, counted.key);
