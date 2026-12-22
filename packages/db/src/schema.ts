@@ -1,5 +1,6 @@
 import {
   defaultPlanTimings,
+  type CatalogueArea,
   type Constraint,
   defaultRebalance,
   type HouseholdCalendar,
@@ -10,6 +11,7 @@ import {
   type Reason,
   type RebalancePreset,
   type Role,
+  type TemplateKey,
   type Timing,
   type UnassignedCause,
 } from '@householdr/domain';
@@ -483,9 +485,14 @@ export const activityLog = pgTable(
     subjectId: uuid().references(() => members.id, { onDelete: 'set null' }),
     /**
      * For the actions about a task, the task's name as it was then, kept when the task changes or
-     * goes; none for any other.
+     * goes; none for any other, and none for a task that followed its template then.
      */
     taskName: text(),
+    /**
+     * For the actions about a task that followed its template's name then, that template, whose
+     * name the entry shows in the reader's language (ADR-0016 §6).
+     */
+    taskTemplate: text().$type<TemplateKey>(),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -503,7 +510,8 @@ export const activityLog = pgTable(
     // The actions about a task name it, and only they.
     check(
       'activity_log_task_name',
-      sql`(${t.action} in (${aboutTask})) = (${t.taskName} is not null)`,
+      sql`(${t.action} in (${aboutTask})) = (${t.taskName} is not null or ${t.taskTemplate} is not null)
+        and (${t.taskName} is null or ${t.taskTemplate} is null)`,
     ),
     // Only the actions done to someone name them. One way only: a subject whose profile goes
     // leaves the entry without them.
@@ -585,8 +593,9 @@ export const schedules = pgTable(
 
 /**
  * A room or part of the home that groups the household's tasks (ADR-0001 §1, clarification): a
- * name heads give it, unlike the household's other areas whatever the case. It has no effect on
- * allocation; removing it leaves its tasks without one.
+ * name heads give it, unlike the household's other areas whatever the case, or a catalogue area
+ * that adding a template brought, whose name follows the reader until a head renames it (ADR-0007
+ * §6). It has no effect on allocation; removing it leaves its tasks without one.
  */
 export const areas = pgTable(
   'areas',
@@ -595,15 +604,25 @@ export const areas = pgTable(
     householdId: uuid()
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
-    /** As typed: household content is never translated (ADR-0016 §6). */
-    name: text().notNull(),
+    /**
+     * As typed: household content is never translated (ADR-0016 §6). None while a catalogue area
+     * follows the reader's language.
+     */
+    name: text(),
+    /** The catalogue area it came from, if any: once in each household (ADR-0007 §6). */
+    template: text().$type<CatalogueArea>(),
   },
   (t) => [
     householdOnly(t.householdId),
     // What a task refers to, so that it can only be in an area of its own household.
     unique('areas_household_area').on(t.householdId, t.id),
     uniqueIndex('areas_household_name').on(t.householdId, sql`lower(${t.name})`),
-    check('areas_name', sql`${t.name} <> '' and char_length(${t.name}) <= 50`),
+    uniqueIndex('areas_household_template').on(t.householdId, t.template),
+    check(
+      'areas_name',
+      sql`(${t.name} is not null and ${t.name} <> '' and char_length(${t.name}) <= 50)
+        or (${t.name} is null and ${t.template} is not null)`,
+    ),
   ],
 );
 
@@ -623,8 +642,13 @@ export const tasks = pgTable(
     householdId: uuid()
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
-    /** As typed: household content is never translated (ADR-0016 §6). */
-    name: text().notNull(),
+    /**
+     * As typed: household content is never translated (ADR-0016 §6). None while a template's copy
+     * follows its template's name in the reader's language, until a head renames it.
+     */
+    name: text(),
+    /** The template it is a copy of, if any (ADR-0007 §6, ADR-0016 §6). */
+    template: text().$type<TemplateKey>(),
     /** Whole minutes for one occurrence, within the domain's `taskDuration` (ADR-0001 §5). */
     duration: integer().notNull(),
     /** None for a "since last done" task. */
@@ -682,7 +706,10 @@ export const tasks = pgTable(
     index('tasks_household_schedule').on(t.householdId, t.scheduleId),
     // What a row about a task refers to, so that it can only be about one of its own household.
     unique('tasks_household_task').on(t.householdId, t.id),
-    check('tasks_name', sql`${t.name} <> ''`),
+    check(
+      'tasks_name',
+      sql`(${t.name} is not null and ${t.name} <> '') or (${t.name} is null and ${t.template} is not null)`,
+    ),
     check('tasks_duration', sql`${t.duration} between 1 and 1440`),
     check('tasks_timing', sql`${t.timing} in ('flexible', 'floating', 'fixed')`),
     // A fixed task has a window within 3 days of its date, and only a fixed task has one (ADR-0004

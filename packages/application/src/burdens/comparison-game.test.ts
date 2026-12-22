@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
 import { addTask } from '../tasks/add-task';
-import { settableClock } from '../testing';
+import { followTemplate, settableClock } from '../testing';
 import { answerComparison } from './answer-comparison';
 import { comparisonGame } from './comparison-game';
 
@@ -149,7 +149,7 @@ describe('comparisonGame (ADR-0003 §3a)', () => {
     const [first, second] = result.pair ?? [];
     if (!first || !second) throw new Error('No pair');
     expect(first.id).not.toBe(second.id);
-    for (const task of [first, second]) expect(ids[task.name]).toBe(task.id);
+    for (const task of [first, second]) expect(ids[task.name ?? '']).toBe(task.id);
     expect(result).toMatchObject({ answered: false, skipped: 0 });
     expect(result.hardestFirst).toEqual(
       ['Dishes', 'Ironing', 'Vacuum'].map((name) => ({ id: ids[name], name })),
@@ -298,5 +298,23 @@ describe('a member’s answers are theirs alone (ADR-0003 §5, ADR-0018 §4)', (
       answered: false,
       hardestFirst: [],
     });
+  });
+
+  it('names a template’s copy by its template, in the pair and the order (ADR-0016 §6)', async () => {
+    const head = await founded();
+    const ids = await withTasks(head, 'Vacuum', 'Afwas');
+    const vacuum = ids.Vacuum ?? '';
+    await followTemplate(head, vacuum, 'vacuum');
+    const result = await played(head);
+    expect(result.pair).toEqual(
+      expect.arrayContaining([
+        { id: vacuum, template: 'vacuum' },
+        { id: ids.Afwas, name: 'Afwas' },
+      ]),
+    );
+    expect(result.hardestFirst).toHaveLength(2);
+    expect(result.hardestFirst).toEqual(
+      expect.arrayContaining([{ id: vacuum, template: 'vacuum' }]),
+    );
   });
 });

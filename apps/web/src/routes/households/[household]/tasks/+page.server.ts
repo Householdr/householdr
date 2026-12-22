@@ -3,6 +3,7 @@ import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { changedSchedule, scheduleData, scheduleFields, sentSchedule } from '#lib/task-schedule.js';
 import { windowData, windowInput } from '#lib/task-window.js';
+import { areaNameText, byName, nameOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -27,12 +28,18 @@ export const load = (async ({ locals, url }) => {
   const { earliest, latest } = result.starts;
   return {
     household: result.household,
-    // A window's times as `HH:MM`; an advanced schedule's days as `YYYY-MM-DD`.
-    tasks: result.tasks.map(({ window, schedule, ...task }) => ({
-      ...task,
-      window: window && windowData(window),
-      schedule: schedule && scheduleData(schedule),
-    })),
+    // Names in the reader's language, and in its order (ADR-0016 §6); a window's times as `HH:MM`;
+    // an advanced schedule's days as `YYYY-MM-DD`.
+    tasks: byName(
+      result.tasks.map(({ window, schedule, sharedWith, linkedTo, ...task }) => ({
+        ...task,
+        name: nameOf(task),
+        ...(sharedWith && { sharedWith: sharedWith.map(nameOf) }),
+        ...(linkedTo && { linkedTo: nameOf(linkedTo) }),
+        window: window && windowData(window),
+        schedule: schedule && scheduleData(schedule),
+      })),
+    ),
     // Days as `YYYY-MM-DD`.
     oneOffs: result.oneOffs.map(({ date, deadline, ...oneOff }) => ({
       ...oneOff,
@@ -43,8 +50,8 @@ export const load = (async ({ locals, url }) => {
     mayChangeTasks: result.mayChangeTasks,
     starts: { earliest: earliest.toString(), latest: latest.toString() },
     dates: { earliest: result.dates.earliest.toString(), latest: result.dates.latest.toString() },
-    shareable: result.shareable,
-    areas: result.areas,
+    shareable: byName(result.shareable.map((task) => ({ id: task.id, name: nameOf(task) }))),
+    areas: byName(result.areas.map((area) => ({ id: area.id, name: areaNameText(area) }))),
     removed: url.searchParams.get('task') === 'removed',
   };
 }) satisfies PageServerLoad;

@@ -2,6 +2,7 @@ import { members, taskConstraints, tasks, type Transaction } from '@householdr/d
 import type { Constraint } from '@householdr/domain';
 import { and, eq, isNull, ne } from 'drizzle-orm';
 import * as v from 'valibot';
+import { byName, taskNameOf, type NamedTask } from './task-name';
 
 /** A head's setting for one member of a task (ADR-0001 §3, clarification). */
 interface MemberConstraint {
@@ -72,10 +73,10 @@ export async function constrainedMembers(tx: Transaction): Promise<ConstrainedMe
  */
 export async function linkableTasks(tx: Transaction, taskId: string) {
   const rows = await tx
-    .select({ id: tasks.id, name: tasks.name })
+    .select({ id: tasks.id, name: tasks.name, template: tasks.template })
     .from(tasks)
     .where(and(ne(tasks.id, taskId), isNull(tasks.once), eq(tasks.removed, false)));
-  return rows.toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  return rows.map((row): NamedTask => ({ id: row.id, ...taskNameOf(row) })).toSorted(byName);
 }
 
 /** The rules of task `taskId`, from its `row`, with its constraints by member id. */

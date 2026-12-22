@@ -570,6 +570,7 @@ describe('days away in the activity log (ADR-0018 §5)', () => {
         setBeforeStart: null,
         subjectId,
         taskName: null,
+        taskTemplate: null,
       };
     };
     const first = entry('absence.added', sam.id);
@@ -671,6 +672,7 @@ describe('the household’s time away in the activity log (ADR-0018 §5, clarifi
         subjectId: null,
         setBeforeStart: null,
         taskName: null,
+        taskTemplate: null,
       })),
     );
     // Every member sees them.

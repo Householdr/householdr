@@ -1,7 +1,9 @@
 import { addTask, createHousehold, membership } from '@householdr/application';
+import { followTemplate } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // A task's page maps the task and the changes to it to the page, a failure or a status (TEST-4),
@@ -210,6 +212,25 @@ describe('a task’s page (ADR-0001 §2)', () => {
     expect(await opened({ ...on, membership }, taskId)).toMatchObject({
       task: { name: 'Hoover', frequency: 'monthly', version: 2 },
     });
+  });
+
+  it('keeps a template’s copy following it until its name is changed (ADR-0016 §6)', async () => {
+    const { membership, taskId } = await founded();
+    await followTemplate({ db: test.context.db, ...membership }, taskId, 'clean-oven');
+    const nameIn = async (locale: 'en' | 'nl') => {
+      const shown = await inLanguage(locale, () => opened({ ...on, membership }, taskId));
+      return typeof shown === 'number' ? shown : shown.task.name;
+    };
+    expect(await nameIn('en')).toBe('Clean the oven');
+    // Saved with the name it showed, it still follows its template, in every language.
+    const unchanged = { ...vacuum, name: 'Clean the oven', 'shown-name': 'Clean the oven' };
+    const asShown = { ...unchanged, duration: '45', version: '1' };
+    expect(await saved({ ...on, membership }, taskId, asShown)).toEqual({ saved: true });
+    expect(await nameIn('nl')).toBe('De oven poetsen');
+    // Any change, even of case, makes it the household's own name.
+    const renamed = { ...unchanged, name: 'clean the oven', version: '2' };
+    expect(await saved({ ...on, membership }, taskId, renamed)).toEqual({ saved: true });
+    expect(await nameIn('nl')).toBe('clean the oven');
   });
 
   it('saves a task as counted from when it was last done, and shows its interval (ADR-0004 §8)', async () => {

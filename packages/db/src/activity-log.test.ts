@@ -64,6 +64,7 @@ describe('the activity log (ADR-0018 §5)', () => {
         setBeforeStart: null,
         subjectId: null,
         taskName: null,
+        taskTemplate: null,
       },
     ]);
   });
@@ -146,6 +147,25 @@ describe('the activity log (ADR-0018 §5)', () => {
       expect(await refusal(entry(action))).toBe('activity_log_task_name');
     }
     expect(await refusal(entry('household.name', 'Fix the shelf'))).toBe('activity_log_task_name');
+  });
+
+  it('names a task that follows its template by the template, not by a name (ADR-0016 §6)', async () => {
+    const { id, robin } = await withEntry();
+    const entry = (fields: Partial<typeof activityLog.$inferInsert>) =>
+      inHousehold(db, id, (tx) =>
+        tx.insert(activityLog).values({
+          householdId: id,
+          at: new Date(),
+          actorId: robin,
+          action: 'assignment.given',
+          ...fields,
+        }),
+      );
+    expect(await refusal(entry({ taskTemplate: 'clean-oven' }))).toBeUndefined();
+    expect(await refusal(entry({ taskName: 'Ramen', taskTemplate: 'clean-oven' }))).toBe(
+      'activity_log_task_name',
+    );
+    expect(await refusal(entry({}))).toBe('activity_log_task_name');
   });
 
   it('names whose share or availability a head changed after the start, never a value', async () => {

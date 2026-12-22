@@ -5,6 +5,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { thisWeek } from '../shares/member-share';
 import { shownName } from './former-members';
 import type { HouseholdContext } from './membership';
+import { taskNameLogged, type TaskName } from '../tasks/task-name';
 
 /** How many entries the log shows, newest first. */
 const shown = 100;
@@ -37,8 +38,11 @@ export interface ActivityEntry {
    * null for a former member; null for any other.
    */
   subject: string | null;
-  /** For the entries about a task, such as adding a one-off, its name as it was then; null for any other. */
-  task: string | null;
+  /**
+   * For the entries about a task, such as adding a one-off, its name as it was then, or its
+   * template's (ADR-0016 §6); null for any other.
+   */
+  task: TaskName | null;
   /** For the start entry, what was set before, the starter's own share included; null for any other. */
   setBeforeStart: SetBeforeStartNames | null;
   /** Whether the reader did it, so the log says "you" (ADR-0018 §5, clarification). */
@@ -74,7 +78,8 @@ export async function householdActivity(
         action: activityLog.action,
         subjectId: activityLog.subjectId,
         subject: shownName(subjects),
-        task: activityLog.taskName,
+        taskName: activityLog.taskName,
+        taskTemplate: activityLog.taskTemplate,
         setBeforeStart: activityLog.setBeforeStart,
       })
       .from(activityLog)
@@ -97,28 +102,31 @@ export async function householdActivity(
         .filter((id) => id !== reader)
         .map((id) => names.get(id) ?? null)
         .sort((a, b) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a.localeCompare(b)));
-    const entries = rows.map(({ at, setBeforeStart, actorId, subjectId, ...row }) => {
-      const instant = Temporal.Instant.fromEpochMilliseconds(at.getTime());
-      const day = instant.toZonedDateTimeISO(calendar.timeZone).toPlainDate();
-      return {
-        ...row,
-        at: instant,
-        day,
-        when: pastDay(day, today, calendar),
-        setBeforeStart: setBeforeStart && {
-          shares: named(setBeforeStart.shares),
-          daysAway: named(setBeforeStart.daysAway),
-          reader: {
-            shares: setBeforeStart.shares.includes(reader),
-            daysAway: setBeforeStart.daysAway.includes(reader),
+    const entries = rows.map(
+      ({ at, setBeforeStart, actorId, subjectId, taskName, taskTemplate, ...row }) => {
+        const instant = Temporal.Instant.fromEpochMilliseconds(at.getTime());
+        const day = instant.toZonedDateTimeISO(calendar.timeZone).toPlainDate();
+        return {
+          ...row,
+          task: taskNameLogged({ taskName, taskTemplate }),
+          at: instant,
+          day,
+          when: pastDay(day, today, calendar),
+          setBeforeStart: setBeforeStart && {
+            shares: named(setBeforeStart.shares),
+            daysAway: named(setBeforeStart.daysAway),
+            reader: {
+              shares: setBeforeStart.shares.includes(reader),
+              daysAway: setBeforeStart.daysAway.includes(reader),
+            },
           },
-        },
-        byReader: actorId === reader,
-        toReader: subjectId === reader,
-        // A former member's ids are gone, so whether they acted on themselves is no longer known.
-        toActor: actorId !== null && actorId === subjectId,
-      };
-    });
+          byReader: actorId === reader,
+          toReader: subjectId === reader,
+          // A former member's ids are gone, so whether they acted on themselves is no longer known.
+          toActor: actorId !== null && actorId === subjectId,
+        };
+      },
+    );
     return { ok: true as const, timeZone: calendar.timeZone, entries };
   });
 }

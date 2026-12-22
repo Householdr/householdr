@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
 import { areasOf, type Area } from './areas';
-import { tasksBySchedule, othersOn, type TaskName } from './shared-schedules';
+import { tasksBySchedule, othersOn } from './shared-schedules';
 import { repeatColumns, repeatOf, type TaskRepeat } from './stored-task';
 import {
   constrainedMembers,
@@ -14,19 +14,24 @@ import {
   type TaskRules,
 } from './task-rules';
 import { taskReference } from './task-fields';
+import { byName, taskNameOf, type NamedTask, type TaskName } from './task-name';
 
-/** A task as the form that changes it shows it, with the version it is changed from (ADR-0019 §5). */
-export interface EditableTask extends TaskRepeat, TaskRules {
-  id: string;
-  name: string;
-  /** In minutes. */
-  duration: number;
-  version: number;
-  /** The other tasks on its schedule, by name (ADR-0004 §1, clarification). */
-  sharedWith: TaskName[];
-  /** The area it is in, if any (ADR-0001 §1). */
-  areaId?: string;
-}
+/**
+ * A task as the form that changes it shows it, by its own name or its template's (ADR-0016 §6),
+ * with the version it is changed from (ADR-0019 §5).
+ */
+export type EditableTask = TaskRepeat &
+  TaskRules &
+  TaskName & {
+    id: string;
+    /** In minutes. */
+    duration: number;
+    version: number;
+    /** The other tasks on its schedule, by name (ADR-0004 §1, clarification). */
+    sharedWith: NamedTask[];
+    /** The area it is in, if any (ADR-0001 §1). */
+    areaId?: string;
+  };
 
 /**
  * The task `taskId` of the household `tx` works in, and the id and version of its schedule if it
@@ -37,6 +42,7 @@ export async function readTask(tx: Transaction, taskId: string) {
     .select({
       id: tasks.id,
       name: tasks.name,
+      template: tasks.template,
       duration: tasks.duration,
       version: tasks.version,
       scheduleId: schedules.id,
@@ -51,12 +57,12 @@ export async function readTask(tx: Transaction, taskId: string) {
     // A removed task is hidden for good (ADR-0001 §1, clarification).
     .where(and(eq(tasks.id, taskId), eq(tasks.removed, false)));
   if (!row) return undefined;
-  const { id, name, duration, version, scheduleId, scheduleVersion } = row;
+  const { id, duration, version, scheduleId, scheduleVersion } = row;
   const sharedWith = othersOn(await tasksBySchedule(tx), scheduleId, id);
   const rules = await rulesOf(tx, id, row);
   const task: EditableTask = {
     id,
-    name,
+    ...taskNameOf(row),
     duration,
     version,
     sharedWith,
@@ -87,11 +93,11 @@ type TaskToEditResult =
       /** Today in the household's time zone: the first time a rule added to it starts with. */
       today: Temporal.PlainDate;
       /** The tasks on another calendar schedule, whose dates it can share (ADR-0004 §1). */
-      shareable: TaskName[];
+      shareable: NamedTask[];
       /** The household's members, by name, for its constraints (ADR-0001 §3, clarification). */
       members: ConstrainedMember[];
       /** The tasks it can be linked to, by name (ADR-0001 §7, clarification). */
-      linkable: TaskName[];
+      linkable: NamedTask[];
       /** The household's areas, by name (ADR-0001 §1). */
       areas: Area[];
     }
@@ -138,7 +144,7 @@ export async function taskToEdit(
       shareable: [...(await tasksBySchedule(tx)).entries()]
         .filter(([scheduleId]) => scheduleId !== found.schedule?.id)
         .flatMap(([, names]) => names)
-        .toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+        .toSorted(byName),
       members: await constrainedMembers(tx),
       linkable: await linkableTasks(tx, found.task.id),
       areas: await areasOf(tx),

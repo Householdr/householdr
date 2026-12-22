@@ -1,6 +1,7 @@
 import { addArea, listAreas, removeArea, renameArea } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { areaNameText, byName, changedName } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -18,7 +19,12 @@ async function householdContext(locals: App.Locals) {
 export const load = (async ({ locals }) => {
   const result = await listAreas(await householdContext(locals));
   if (!result.ok) error(403);
-  return { household: result.household, areas: result.areas, mayChange: result.mayChange };
+  return {
+    household: result.household,
+    // In the reader's language until a head names it (ADR-0007 §6, ADR-0016 §6).
+    areas: byName(result.areas.map((area) => ({ id: area.id, name: areaNameText(area) }))),
+    mayChange: result.mayChange,
+  };
 }) satisfies PageServerLoad;
 
 /** The text of a form's field, or nothing. */
@@ -33,7 +39,7 @@ export const actions = {
     const context = await householdContext(locals);
     const name = text(await request.formData(), 'name');
     const result = await addArea(context, { name });
-    if (result.ok) return { added: result.name };
+    if (result.ok) return { added: areaNameText(result) };
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'not-found') error(404);
     // What was typed stays in the form (UI-10).
@@ -45,8 +51,9 @@ export const actions = {
     const form = await request.formData();
     const areaId = text(form, 'areaId');
     const name = text(form, 'name');
-    const result = await renameArea(context, { areaId, name });
-    if (result.ok) return { renamed: result.name };
+    // The name it showed, sent back unchanged, keeps a catalogue area following the reader.
+    const result = await renameArea(context, { areaId, name: changedName(form, name) });
+    if (result.ok) return { renamed: areaNameText(result) };
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'not-found') error(404);
     return fail(400, { problem: result.error, areaId, name });
@@ -55,7 +62,7 @@ export const actions = {
   remove: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const result = await removeArea(context, { areaId: text(await request.formData(), 'areaId') });
-    if (result.ok) return { removed: result.name };
+    if (result.ok) return { removed: areaNameText(result) };
     if (result.error === 'not-allowed') error(403);
     error(404);
   },

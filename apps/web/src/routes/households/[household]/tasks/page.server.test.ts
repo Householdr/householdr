@@ -1,7 +1,9 @@
 import { addTask, createHousehold, membership } from '@householdr/application';
+import { followTemplate } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // A household's tasks page maps what its members see to the page, or to a status, and the form
@@ -122,6 +124,24 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
       areas: [],
       removed: false,
     });
+  });
+
+  it('shows a template’s copy in each reader’s language, in order among the household’s own (ADR-0016 §6)', async () => {
+    const membership = await founded();
+    for (const name of ['Collect parcels', 'Oven', 'Dishes']) {
+      await add({ ...on, membership }, { ...vacuum, name });
+    }
+    const listed = await opened({ ...on, membership });
+    if (typeof listed === 'number') throw new Error('Not shown');
+    const oven = listed.tasks.find((task) => task.name === 'Oven');
+    if (!oven) throw new Error('No oven');
+    await followTemplate({ db: test.context.db, ...membership }, oven.id, 'clean-oven');
+    const names = async (locale: 'en' | 'nl') => {
+      const shown = await inLanguage(locale, () => opened({ ...on, membership }));
+      return typeof shown === 'number' ? shown : shown.tasks.map((task) => task.name);
+    };
+    expect(await names('en')).toEqual(['Clean the oven', 'Collect parcels', 'Dishes']);
+    expect(await names('nl')).toEqual(['Collect parcels', 'De oven poetsen', 'Dishes']);
   });
 
   it('says a task is removed when the task’s own page leads back after removing it', async () => {
