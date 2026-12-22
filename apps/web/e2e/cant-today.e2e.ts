@@ -1,6 +1,5 @@
 import { weekDay } from '../src/lib/intl';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { ownNetwork } from './proxy';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // "I can't today": a member says it with one tap, to the end of today or a later day of the
 // week, and "I can after all"; everyone else sees only until which day (ADR-0005 §3, ADR-0018 §3).
@@ -88,12 +87,8 @@ test('another adult sees until which day, and can’t change it', async ({
   // Never for another adult (ADR-0018 §4).
   await expect(page.getByRole('region', { name: 'Alex' }).getByRole('button')).toHaveCount(0);
 
-  const theirs = await browser.newContext({
-    baseURL: testInfo.project.use.baseURL,
-    extraHTTPHeaders: ownNetwork(`${testInfo.testId}-alex`),
-  });
+  const theirs = await deviceOf(browser, 'alex', flags);
   try {
-    await forceFlags(theirs, testInfo.project.use.baseURL, flags);
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);
     await other.goto(`/households/${id}/availability`);

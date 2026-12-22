@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { signInWaits, waitAfter, type WaitRule } from './waits';
 
@@ -32,9 +32,9 @@ describe('waitAfter', () => {
     expect([15, 16, 10_000].map(account)).toEqual([512, 900, 900]);
   });
 
-  it('never waits less after more failures', () => {
+  it('never waits less after more failures', async () => {
     const rules = fc.constantFrom(signInWaits.email, signInWaits.address, signInWaits.account);
-    fc.assert(
+    await fc.assert(
       fc.property(rules, fc.nat(100_000), fc.nat(100), (rule, failures, more) => {
         expect(seconds(failures + more, rule)).toBeGreaterThanOrEqual(seconds(failures, rule));
       }),

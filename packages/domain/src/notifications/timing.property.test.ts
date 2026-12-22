@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { emailTime, gatheredAt, joinsChanges, netChanges, pushTime } from './timing';
 
@@ -18,8 +18,8 @@ const moment = fc
   .map((ms) => Temporal.Instant.fromEpochMilliseconds(ms));
 
 describe('pushTime invariants (ADR-0014 §4, clarification)', () => {
-  it('never sends early, waits less than a day, and lands outside quiet hours', () => {
-    fc.assert(
+  it('never sends early, waits less than a day, and lands outside quiet hours', async () => {
+    await fc.assert(
       fc.property(moment, quiet, zone, (at, hours, timeZone) => {
         const sent = pushTime(at, hours, timeZone);
         expect(Temporal.Instant.compare(sent, at)).toBeGreaterThanOrEqual(0);
@@ -32,8 +32,8 @@ describe('pushTime invariants (ADR-0014 §4, clarification)', () => {
 });
 
 describe('emailTime invariants (ADR-0014 §5, clarification)', () => {
-  it('never comes before a push would, comes within a day, and as quiet hours end', () => {
-    fc.assert(
+  it('never comes before a push would, comes within a day, and as quiet hours end', async () => {
+    await fc.assert(
       fc.property(moment, quiet, zone, (at, hours, timeZone) => {
         const sent = emailTime(at, hours, timeZone);
         expect(
@@ -48,9 +48,9 @@ describe('emailTime invariants (ADR-0014 §5, clarification)', () => {
 });
 
 describe('coalescing invariants (ADR-0014 §4, clarification)', () => {
-  it('gathers changes for 5 minutes from the first, never before it', () => {
+  it('gathers changes for 5 minutes from the first, never before it', async () => {
     const offset = fc.integer({ min: -10 * 60_000, max: 10 * 60_000 });
-    fc.assert(
+    await fc.assert(
       fc.property(moment, offset, (first, ms) => {
         const at = first.add({ milliseconds: ms });
         expect(joinsChanges(first, at)).toBe(ms >= 0 && ms < 5 * 60_000);
@@ -66,8 +66,8 @@ describe('net changes invariants (ADR-0014 §4, clarification)', () => {
   const ids = fc.uniqueArray(fc.constantFrom('a', 'b', 'c', 'd', 'e'));
   const sorted = (list: string[]) => list.toSorted();
 
-  it('undoes a change made twice, so taken and given back comes to nothing', () => {
-    fc.assert(
+  it('undoes a change made twice, so taken and given back comes to nothing', async () => {
+    await fc.assert(
       fc.property(ids, ids, (gathered, changed) => {
         expect(sorted(netChanges(netChanges(gathered, changed), changed))).toEqual(
           sorted(gathered),
@@ -77,8 +77,8 @@ describe('net changes invariants (ADR-0014 §4, clarification)', () => {
     );
   });
 
-  it('counts each assignment once, whatever order the changes come in', () => {
-    fc.assert(
+  it('counts each assignment once, whatever order the changes come in', async () => {
+    await fc.assert(
       fc.property(ids, ids, ids, (gathered, first, second) => {
         const net = netChanges(netChanges(gathered, first), second);
         expect(new Set(net).size).toBe(net.length);

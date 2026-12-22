@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { allocate, type AllocationInput } from '../allocation/allocate';
 import { settleWeek, type Points } from './settlement';
@@ -21,8 +21,8 @@ const fairFractions = fc
 const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
 
 describe('settlement invariants (ADR-0002 §1)', () => {
-  it('owes exactly what was allocated, between all members', () => {
-    fc.assert(
+  it('owes exactly what was allocated, between all members', async () => {
+    await fc.assert(
       fc.property(fairFractions, fc.array(points), fc.array(points), (f, allocated, done) => {
         const settled = settleWeek(f, allocated, done);
         expect(sum(settled.map((s) => s.owed))).toBeCloseTo(sum(allocated.map((a) => a.points)), 9);
@@ -32,16 +32,16 @@ describe('settlement invariants (ADR-0002 §1)', () => {
     );
   });
 
-  it('changes the balances by nothing overall when the plan is followed exactly', () => {
-    fc.assert(
+  it('changes the balances by nothing overall when the plan is followed exactly', async () => {
+    await fc.assert(
       fc.property(fairFractions, fc.array(points), (f, plan) => {
         expect(sum(settleWeek(f, plan, plan).map((s) => s.change))).toBeCloseTo(0, 9);
       }),
     );
   });
 
-  it('raises only the doer’s balance for one more completion, by its cost', () => {
-    fc.assert(
+  it('raises only the doer’s balance for one more completion, by its cost', async () => {
+    await fc.assert(
       fc.property(
         fairFractions,
         fc.array(points),
@@ -59,7 +59,7 @@ describe('settlement invariants (ADR-0002 §1)', () => {
     );
   });
 
-  it('changes each balance by at most one task when everyone does exactly their plan', () => {
+  it('changes each balance by at most one task when everyone does exactly their plan', async () => {
     // Members alike, each available all week, with every task theirs to take: the allocator can
     // only miss each fair portion by its rounding, one occurrence at most (ADR-0002 §1).
     const monday = Temporal.PlainDate.from('2026-10-12');
@@ -72,7 +72,7 @@ describe('settlement invariants (ADR-0002 §1)', () => {
         { maxLength: 14 },
       ),
     });
-    fc.assert(
+    await fc.assert(
       fc.property(week, ({ size, durations, occurrences }) => {
         const ids = members.slice(0, size);
         const input: AllocationInput = {

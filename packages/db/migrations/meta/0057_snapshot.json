@@ -1,5 +1,5 @@
 {
-  "id": "57c20477-3993-4a34-b48e-e799d4f0e42a",
+  "id": "2c70e035-512e-4867-a805-76a9988cee72",
   "prevId": "3946b41b-1010-412e-a91a-e289f2b3230b",
   "version": "7",
   "dialect": "postgresql",
@@ -1776,12 +1776,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "swap_id": {
-          "name": "swap_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "push_after": {
           "name": "push_after",
           "type": "timestamp with time zone",
@@ -1911,21 +1905,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "notifications_swap": {
-          "name": "notifications_swap",
-          "tableFrom": "notifications",
-          "tableTo": "swaps",
-          "columnsFrom": [
-            "household_id",
-            "swap_id"
-          ],
-          "columnsTo": [
-            "household_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1945,15 +1924,11 @@
       "checkConstraints": {
         "notifications_kind": {
           "name": "notifications_kind",
-          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'swap.proposed', 'swap.accepted', 'swap.declined')"
+          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published')"
         },
         "notifications_week": {
           "name": "notifications_week",
-          "value": "(\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'swap.proposed', 'swap.accepted', 'swap.declined')) = (\"notifications\".\"week\" is not null)"
-        },
-        "notifications_swap_id": {
-          "name": "notifications_swap_id",
-          "value": "(\"notifications\".\"kind\" in ('swap.proposed', 'swap.accepted', 'swap.declined')) = (\"notifications\".\"swap_id\" is not null)"
+          "value": "(\"notifications\".\"kind\" in ('plan.drafted', 'plan.published')) = (\"notifications\".\"week\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -2883,16 +2858,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "swaps_household_id": {
-          "name": "swaps_household_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "household_id",
-            "id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {
         "household_only": {
           "name": "household_only",
@@ -3858,6 +3824,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "credentials_one_password": {
+          "name": "credentials_one_password",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"auth\".\"credentials\".\"provider_id\" = 'credential'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -3946,7 +3928,7 @@
       "checkConstraints": {
         "notification_preferences_channels": {
           "name": "notification_preferences_channels",
-          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'swaps', 'plan.drafted'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
+          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'plan.drafted'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
         },
         "notification_preferences_quiet_hours": {
           "name": "notification_preferences_quiet_hours",

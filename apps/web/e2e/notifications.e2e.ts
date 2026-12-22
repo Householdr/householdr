@@ -1,7 +1,5 @@
-import type { Browser, TestInfo } from '@playwright/test';
 import { calendarDays } from '../src/lib/intl';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { ownNetwork } from './proxy';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // A member's own notifications from a household, newest first, each a link to the plan it is
 // about, which nobody else sees (ADR-0014 §7, clarification): heads hear that a draft is ready,
@@ -22,24 +20,6 @@ const flags = {
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
 });
-
-/** Another person's device, as the test's project sets devices up, from a network of its own. */
-const deviceOf = async (browser: Browser, testInfo: TestInfo, who: string) => {
-  const { viewport, colorScheme, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL } =
-    testInfo.project.use;
-  const context = await browser.newContext({
-    baseURL,
-    extraHTTPHeaders: ownNetwork(`${testInfo.testId}-${who}`),
-    viewport,
-    colorScheme,
-    deviceScaleFactor,
-    isMobile,
-    hasTouch,
-    userAgent,
-  });
-  await forceFlags(context, baseURL, flags);
-  return context;
-};
 
 /**
  * The days of the week starting on `start`, as the page writes them: in English with the test
@@ -90,7 +70,7 @@ test('a head hears that a draft is ready, a member that their plan is published,
   await expect(page).toHaveURL(`/households/${id}/plan`);
 
   // Alex sees their own published plan, and nothing of the draft, which only heads see.
-  const device = await deviceOf(browser, testInfo, 'alex');
+  const device = await deviceOf(browser, 'alex', flags);
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -122,7 +102,7 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   await accounts.publishThisWeek(id);
 
-  const device = await deviceOf(browser, testInfo, 'alex');
+  const device = await deviceOf(browser, 'alex', flags);
   try {
     // Alex offers Robin one of their dishes, for nothing in return.
     const other = await device.newPage();
@@ -189,7 +169,7 @@ test('a member hears that their plan changed when someone can’t, never why', a
   // Alex sees at once how many of their tasks changed, and opens the plan from it.
   // As many as Robin had left, which depends on the day the test runs.
   const said = 'in your plan changed.';
-  const device = await deviceOf(browser, testInfo, 'alex');
+  const device = await deviceOf(browser, 'alex', flags);
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);

@@ -1,6 +1,6 @@
 {
-  "id": "9735169d-68ad-4c6c-be4f-2ffd37418635",
-  "prevId": "57c20477-3993-4a34-b48e-e799d4f0e42a",
+  "id": "57c20477-3993-4a34-b48e-e799d4f0e42a",
+  "prevId": "2c70e035-512e-4867-a805-76a9988cee72",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1782,12 +1782,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "changed": {
-          "name": "changed",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": false
-        },
         "push_after": {
           "name": "push_after",
           "type": "timestamp with time zone",
@@ -1951,19 +1945,15 @@
       "checkConstraints": {
         "notifications_kind": {
           "name": "notifications_kind",
-          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')"
+          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'swap.proposed', 'swap.accepted', 'swap.declined')"
         },
         "notifications_week": {
           "name": "notifications_week",
-          "value": "(\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (\"notifications\".\"week\" is not null)"
+          "value": "(\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'swap.proposed', 'swap.accepted', 'swap.declined')) = (\"notifications\".\"week\" is not null)"
         },
         "notifications_swap_id": {
           "name": "notifications_swap_id",
-          "value": "(\"notifications\".\"kind\" in ('swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (\"notifications\".\"swap_id\" is not null)"
-        },
-        "notifications_changed": {
-          "name": "notifications_changed",
-          "value": "(\"notifications\".\"kind\" = 'plan.changed') = (\"notifications\".\"changed\" is not null)"
+          "value": "(\"notifications\".\"kind\" in ('swap.proposed', 'swap.accepted', 'swap.declined')) = (\"notifications\".\"swap_id\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -3868,6 +3858,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "credentials_one_password": {
+          "name": "credentials_one_password",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"auth\".\"credentials\".\"provider_id\" = 'credential'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -3956,7 +3962,7 @@
       "checkConstraints": {
         "notification_preferences_channels": {
           "name": "notification_preferences_channels",
-          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'plan.changed', 'swaps', 'plan.drafted'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
+          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'swaps', 'plan.drafted'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
         },
         "notification_preferences_quiet_hours": {
           "name": "notification_preferences_quiet_hours",
