@@ -1,0 +1,27 @@
+import type { NotificationKind } from './recipients';
+
+/** A page a notification leads to, where it can be acted on. */
+export type NotificationPage = 'plan' | 'household';
+
+/** Each kind's page: every kind names one, so a new kind can't be left to lead nowhere. */
+const pages: Record<NotificationKind, NotificationPage> = {
+  'plan.drafted': 'plan',
+  'plan.published': 'plan',
+  'plan.changed': 'plan',
+  'swap.proposed': 'plan',
+  'swap.accepted': 'plan',
+  'swap.declined': 'plan',
+  'swap.closed': 'plan',
+  'membership.ended': 'household',
+  'head.named': 'household',
+};
+
+/**
+ * The page a notification of `kind` leads to, from its list and its push alike (ADR-0014 §6,
+ * clarification): the household's page for one about its membership or its heads, where its
+ * members are and a named head is asked whether they take it on (ADR-0010 §3); the plan for the
+ * others.
+ */
+export function leadsTo(kind: NotificationKind): NotificationPage {
+  return pages[kind];
+}

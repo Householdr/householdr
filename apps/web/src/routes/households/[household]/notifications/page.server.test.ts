@@ -62,6 +62,23 @@ const household = async () => {
   return head;
 };
 
+/** Alex, who accepts an invitation to their profile, made by Robin with two factors (ADR-0010 §5). */
+const withAlex = async (head: Awaited<ReturnType<typeof household>>) => {
+  const context = { ...test.context, ...head };
+  const profile = await addAdult(context, { name: 'Alex' });
+  if (!profile.ok) throw new Error('No profile');
+  const link = await invite(context, { member: profile.memberId });
+  if (!link.ok) throw new Error('No link');
+  const alexAccount = await createTestAccount(test.context.auth, {
+    email: `alex-${crypto.randomUUID()}@example.org`,
+    password: 'correct horse battery staple',
+  });
+  expect(await acceptInvitation(test.context, alexAccount, link.token)).toMatchObject({ ok: true });
+  return alexAccount;
+};
+
+const released = { notifications: true, 'membership-notifications': true };
+
 describe('the notifications page (ADR-0014 §7, clarification)', () => {
   it('shows the member’s own notifications, with the day they came and the plan’s week', async () => {
     const head = await household();
@@ -91,26 +108,12 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
 
   it('shows that a member is no longer in the household, about no plan', async () => {
     const head = await household();
-    // Alex accepts an invitation to their profile, made by Robin with two factors (ADR-0010 §5).
-    const context = { ...test.context, ...head };
-    const profile = await addAdult(context, { name: 'Alex' });
-    if (!profile.ok) throw new Error('No profile');
-    const link = await invite(context, { member: profile.memberId });
-    if (!link.ok) throw new Error('No link');
-    const alexAccount = await createTestAccount(test.context.auth, {
-      email: `alex-${crypto.randomUUID()}@example.org`,
-      password: 'correct horse battery staple',
-    });
-    expect(await acceptInvitation(test.context, alexAccount, link.token)).toMatchObject({
-      ok: true,
-    });
-    const alex = await membership(test.context, alexAccount, head.householdId);
+    const alex = await membership(test.context, await withAlex(head), head.householdId);
     if (!alex) throw new Error('Not a member');
     const leaving = { ...test.context, householdId: head.householdId, member: alex };
     expect(await leaveHousehold(leaving, { shownAs: 'name' })).toEqual({ ok: true });
-    const flags = { notifications: true, 'membership-notifications': true };
     // Alex had nothing to keep yet, so their profile went with them: "A former member".
-    expect(await opened({ flags, membership: head })).toEqual({
+    expect(await opened({ flags: released, membership: head })).toEqual({
       household: 'Ash Lane',
       notifications: [
         {
@@ -120,6 +123,30 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
           about: { kind: 'membership.ended', member: null },
         },
       ],
+    });
+  });
+
+  it('shows an adult the last head named that they are head, about no plan', async () => {
+    const head = await household();
+    const alexAccount = await withAlex(head);
+    const before = await membership(test.context, alexAccount, head.householdId);
+    if (!before) throw new Error('Not a member');
+    // Robin, the last head, leaves naming Alex head (ADR-0010 §3).
+    const robin = { ...test.context, ...head };
+    expect(await leaveHousehold(robin, { shownAs: 'name', successor: before.id })).toEqual({
+      ok: true,
+    });
+    const alex = await membership(test.context, alexAccount, head.householdId);
+    if (!alex) throw new Error('Not a member');
+    const loaded = await opened({ flags: released, membership: { ...head, member: alex } });
+    if (typeof loaded !== 'object') throw new Error('Not shown');
+    // Alex is told that Robin is no longer in the household too, at the same moment.
+    const named = loaded.notifications.find(({ about }) => about.kind === 'head.named');
+    expect(named).toStrictEqual({
+      id: expect.any(String) as string,
+      day: '2026-10-08',
+      when: 'today',
+      about: { kind: 'head.named' },
     });
   });
 

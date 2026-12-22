@@ -4,9 +4,9 @@ import {
   inHousehold,
   members,
   notifications,
+  openHouseholds,
   plans,
   queueJob,
-  startedHouseholds,
   type JobQueue,
 } from '@householdr/db';
 import {
@@ -18,7 +18,7 @@ import {
   readyAt,
 } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
-import { aboutEach, closedOffers, type NotificationAbout } from './about';
+import { aboutEach, closedQuestions, type NotificationAbout } from './about';
 import { savedOf, type SavedPreferences } from './preferences';
 import { isReleased } from './released';
 import { workingPush, type PushDeliveryContext } from './push-delivery';
@@ -46,12 +46,13 @@ const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.ge
  * Queues a job for each member whose morning e-mail from a household is due, while it is released
  * (ADR-0014 §5, clarification, CODE-20): the member has a notification it may still take, and their
  * quiet hours ended since it came, in the household's time zone. Each is keyed by its member, so a
- * tick that runs twice queues it once (CODE-19).
+ * tick that runs twice queues it once (CODE-19). It visits every household not closed: one still in
+ * setup has no plans, but its last head may leave naming the next (ADR-0010 §3).
  */
 export async function queueDueEmails(context: MorningEmailContext & { queue: JobQueue }) {
   if (!context.flags.isOn('morning-email')) return;
   const now = context.clock.now();
-  for (const household of await startedHouseholds(context.db)) {
+  for (const household of await openHouseholds(context.db)) {
     await inHousehold(context.db, household, async (tx) => {
       const [zone] = await tx.select({ timeZone: households.timeZone }).from(households);
       if (!zone) return;
@@ -139,11 +140,12 @@ export async function prepareMorningEmail(
         swapId: notifications.swapId,
         changed: notifications.changed,
         subjectId: notifications.subjectId,
+        memberId: notifications.memberId,
       })
       .from(notifications)
-      // Only one about a plan may be e-mailed so far, so only those are joined: one about the
-      // membership is in the app alone (ADR-0018 §8).
-      .innerJoin(
+      // One about a plan goes with it (`notifications_plan`); one about being named head has none.
+      // One about the membership is never e-mailed: it is in the app alone (ADR-0018 §8).
+      .leftJoin(
         plans,
         and(
           eq(plans.householdId, notifications.householdId),
@@ -178,8 +180,8 @@ export async function prepareMorningEmail(
       context.pushOffered &&
       context.flags.isOn('push-notifications') &&
       (await workingPush(tx, member.account, now)).length > 0;
-    // A swap offer that has closed since is left out, as its push would be.
-    const closed = await closedOffers(tx, due);
+    // A question answered since is left out, as its push would be.
+    const closed = await closedQuestions(tx, due);
     const told = due.filter(
       ({ id, kind, at }) =>
         !closed.has(id) &&

@@ -3,8 +3,9 @@ import type { Role } from '../permissions/household';
 /**
  * What a notification says happened, from the rows of the catalogue the app sends so far (ADR-0014
  * §2): a week's draft is ready for the heads to review, a week's plan is published, a member's plan
- * changed, a swap is proposed, accepted, declined, or closed as it no longer applies, or a member
- * is no longer in the household, as they left or were removed.
+ * changed, a swap is proposed, accepted, declined, or closed as it no longer applies, a member is
+ * no longer in the household, as they left or were removed, or the household's last head named an
+ * adult head as they left.
  */
 export type NotificationKind =
   | 'plan.drafted'
@@ -14,7 +15,8 @@ export type NotificationKind =
   | 'swap.accepted'
   | 'swap.declined'
   | 'swap.closed'
-  | 'membership.ended';
+  | 'membership.ended'
+  | 'head.named';
 
 /** A member of the household, as notifications see them. */
 export interface Notifiable {
@@ -46,14 +48,20 @@ export type NotificationEvent =
       /** The member who proposed it. */
       from: string;
     }
-  | { kind: 'membership.ended' };
+  | { kind: 'membership.ended' }
+  | {
+      kind: 'head.named';
+      /** The adult the household's last head named head as they left. */
+      member: string;
+    };
 
 /**
  * The members told about `event` (ADR-0014 §2, ADR-0006 §5, clarifications): heads for a draft
  * ready for review, each member with an occurrence in a published plan, each member whose plan
  * changed, the member a swap is proposed to, the member who proposed it once it is answered or
- * closed, and heads for a member no longer in the household. Only members with an account, who can
- * read it, and never `actor`, whose own action it was: a head who removed the member.
+ * closed, heads for a member no longer in the household, and the adult named head. Only members
+ * with an account, who can read it, and never `actor`, whose own action it was: a head who removed
+ * the member.
  */
 export function recipients(
   event: NotificationEvent,
@@ -75,6 +83,8 @@ export function recipients(
       case 'swap.declined':
       case 'swap.closed':
         return member.id === event.from;
+      case 'head.named':
+        return member.id === event.member;
     }
   };
   return members

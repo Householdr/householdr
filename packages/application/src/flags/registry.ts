@@ -185,7 +185,7 @@ export const flags = {
   'membership-notifications': {
     kind: 'release',
     description:
-      'Notifications of changes to the household’s membership (ADR-0014 §2, ADR-0018 §8, clarifications): heads see in their list that a member is no longer in the household, as they left or were removed. They are written all the same while it is off.',
+      'Notifications of changes to the household’s membership (ADR-0014 §2, ADR-0018 §8, clarifications): heads see in their list that a member is no longer in the household, as they left or were removed; and the adult the last head names head as they leave is told, by push with the e-mail fallback, with its category on the settings page. They are written all the same while it is off.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

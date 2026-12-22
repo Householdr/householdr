@@ -56,6 +56,7 @@ const form = (version: string) => ({
   'plan.changed': 'app',
   swaps: 'push-and-email',
   'plan.drafted': 'app',
+  head: 'push',
   quietStart: '22:00',
   quietEnd: '06:30',
   emailFallback: 'on',
@@ -71,6 +72,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         'plan.changed': 'push',
         swaps: 'push',
         'plan.drafted': 'push',
+        head: 'push',
         quietStart: '21:30',
         quietEnd: '07:30',
         emailFallback: true,
@@ -92,6 +94,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         'plan.changed': 'app',
         swaps: 'push-and-email',
         'plan.drafted': 'app',
+        head: 'push',
         quietStart: '22:00',
         quietEnd: '06:30',
         emailFallback: false,
@@ -112,14 +115,14 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     });
   });
 
-  it('shows that a member left, on and locked, once its notices are released (CODE-20)', async () => {
+  it('offers being named head, and shows that a member left as locked, once released (CODE-20)', async () => {
     const session = await signedIn();
     const off = { flags: { ...on, 'membership-notifications': false }, session };
     expect(await opened(off)).toMatchObject({ membershipEnded: false });
     const released = { flags: { ...on, 'membership-notifications': true }, session };
-    // A fixed row, never a category to choose (ADR-0014 §2, §3).
+    // That a member left is a fixed row, never a category to choose (ADR-0014 §2, §3).
     expect(await opened(released)).toMatchObject({
-      offered: ['plan.published', 'plan.drafted'],
+      offered: ['plan.published', 'plan.drafted', 'head'],
       membershipEnded: true,
     });
   });

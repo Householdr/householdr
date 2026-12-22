@@ -41,6 +41,11 @@ export function useNotificationSettings(locale: string) {
       name: m['notification-settings.plan-drafted'](),
       who: m['notification-settings.plan-drafted-who'](),
     },
+    {
+      field: 'head',
+      name: m['notification-settings.head'](),
+      who: m['notification-settings.head-who'](),
+    },
   ];
 
   const channelNames: Record<ChannelChoice, () => string> = {
@@ -59,6 +64,7 @@ export function useNotificationSettings(locale: string) {
     'plan.changed': m['notification-settings.invalid-channel'],
     swaps: m['notification-settings.invalid-channel'],
     'plan.drafted': m['notification-settings.invalid-channel'],
+    head: m['notification-settings.invalid-channel'],
     quietStart: m['notification-settings.invalid-time'],
     quietEnd: m['notification-settings.invalid-quiet-end'],
     emailFallback: m['notification-settings.invalid-fallback'],

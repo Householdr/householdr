@@ -1,5 +1,6 @@
 import {
   deleteExpiredPushes,
+  leadsTo,
   preparePush,
   pushSent,
   queueDuePushes,
@@ -35,13 +36,14 @@ export async function forgetSentPushes(context: PushesContext) {
 
 /**
  * What a push says (ADR-0014 §6, clarification): the household it comes from, the notification's
- * sentence as its list says it, and the plan's page.
+ * sentence as its list says it, and the page it leads to, as its list's link does (`leadsTo`).
  */
 export function pushContent(push: PreparedPush, householdId: string): PushContent {
+  const page = leadsTo(push.about.kind);
   return {
     title: push.household,
     body: sentence(push.about, push.culture),
-    path: `/households/${householdId}/plan`,
+    path: page === 'household' ? `/households/${householdId}` : `/households/${householdId}/plan`,
   };
 }
 

@@ -25,6 +25,7 @@ const fallsBack: Readonly<Record<NotificationCategory, boolean>> = {
   'plan.changed': true,
   swaps: true,
   'plan.drafted': false,
+  head: true,
 };
 
 /** Whether `time` falls in `quiet`, from its start up to its end, across midnight too. */
