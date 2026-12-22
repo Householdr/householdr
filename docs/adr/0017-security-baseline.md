@@ -142,10 +142,11 @@ A CSP violation during end-to-end tests fails the test (§10).
   > is simply not sent.
 
   > **Clarification (2026-12-22):** changing an account's e-mail address
-  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1) sends a link to the new
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1, §6) sends a link to the new
   > address. That is a verification e-mail, so it counts towards the limit on e-mails to one address
-  > above. Each request also sends our e-mail to an address someone typed, as a sign-up does, so the
-  > requests have a limit of their own, per account:
+  > above. A request can send our e-mail to an address someone typed, as a sign-up can, so the
+  > requests have a limit of their own, per account. Each request counts, whatever the address, so
+  > the answer never shows whether it has an account:
   >
   > | What | Limit |
   > |---|---|
