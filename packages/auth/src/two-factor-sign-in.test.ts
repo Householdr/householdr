@@ -81,8 +81,9 @@ const passwordStep = async (email: string) => {
   return result.cookies;
 };
 
-/** A code for `key` that is wrong now. */
-const wrongCode = (key: string) => String((Number(totpCode(key)) + 1) % 1_000_000).padStart(6, '0');
+/** A code for `key` that is wrong now, another for each `i`. */
+const wrongCode = (key: string, i = 0) =>
+  String((Number(totpCode(key)) + 1 + i) % 1_000_000).padStart(6, '0');
 
 const later = (seconds: number) => test.context.clock.now().add({ seconds });
 
@@ -298,21 +299,43 @@ describe('the waits after wrong codes (ADR-0010 §2, clarification)', () => {
     ).toEqual({ ok: false, error: 'wait', until: later(1) });
   });
 
-  it('start again from nothing once the account signs in, or its password is reset', async () => {
+  /**
+   * 5 wrong codes, from nothing, in the step `headers` carry: each checked, none turned away by a
+   * wait, and all of them counted for the account.
+   */
+  const fiveWrongCodes = async (person: { accountId: string; key: string }, headers: Headers) => {
+    for (let i = 0; i < 5; i++) {
+      expect(
+        await signInWithCode(test.context, headers, { code: wrongCode(person.key) }),
+      ).toMatchObject({ error: 'incorrect' });
+    }
+    const stored = await test.context.db
+      .select({ count: rateLimits.count })
+      .from(rateLimits)
+      .where(eq(rateLimits.key, test.context.counterKey('sign-in:account', person.accountId)));
+    expect(stored).toEqual([{ count: 5 }]);
+  };
+
+  it('start again from nothing once the account signs in', async () => {
     const person = await withTwoFactor();
-    const failFive = async () => {
-      const headers = headersWith(...(await passwordStep(person.email)));
-      for (let i = 0; i < 5; i++) {
-        await signInWithCode(test.context, headers, { code: wrongCode(person.key) });
-      }
-    };
-    await failFive();
+    // The steps don't depend on each other, so their password checks, slow by design, run at once.
+    const [first, second, third] = await Promise.all([
+      passwordStep(person.email),
+      passwordStep(person.email),
+      passwordStep(person.email),
+    ]);
+    await fiveWrongCodes(person, headersWith(...first));
     expect(
-      await signInWithCode(test.context, headersWith(...(await passwordStep(person.email))), {
+      await signInWithCode(test.context, headersWith(...second), {
         recoveryCode: person.recoveryCodes[0] ?? '',
       }),
     ).toMatchObject({ ok: true });
-    await failFive();
+    await fiveWrongCodes(person, headersWith(...third));
+  });
+
+  it('start again from nothing once the account’s password is reset', async () => {
+    const person = await withTwoFactor();
+    await fiveWrongCodes(person, headersWith(...(await passwordStep(person.email))));
     await requestPasswordReset(context, { email: person.email });
     const [row] = await test.context.db.$client
       .query<{ id: string }>(
@@ -325,14 +348,9 @@ describe('the waits after wrong codes (ADR-0010 §2, clarification)', () => {
     await accountEmailSent(test.context, row?.id ?? '');
     const token = prepared.link.split('/').at(-1) ?? '';
     // With two-factor on, a new password needs a code too (ADR-0010 §8).
-    const code = person.recoveryCodes[1] ?? '';
+    const code = person.recoveryCodes[0] ?? '';
     expect(await setNewPassword(context, { token, password, code })).toEqual({ ok: true });
-    const headers = headersWith(...(await passwordStep(person.email)));
-    for (let i = 0; i < 5; i++) {
-      expect(
-        await signInWithCode(test.context, headers, { code: wrongCode(person.key) }),
-      ).toMatchObject({ error: 'incorrect' });
-    }
+    await fiveWrongCodes(person, headersWith(...(await passwordStep(person.email))));
   });
 });
 
@@ -377,12 +395,14 @@ describe('confirming it is you with two-factor on (ADR-0010 §6)', () => {
 
   it('counts wrong codes as signing in does', async () => {
     const person = await signedInLongAgo();
-    for (let i = 0; i < 6; i++) {
-      expect(await confirm(person.session, { password, code: wrongCode(person.key) })).toEqual({
-        ok: false,
-        error: 'incorrect-code',
-      });
-    }
+    // Made at once, so the password checks, slow by design, run side by side. Each has a step and a
+    // wrong code of its own, so each code is checked, and the wait below shows all 6 were counted.
+    const results = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        confirm(person.session, { password, code: wrongCode(person.key, i) }),
+      ),
+    );
+    for (const result of results) expect(result).toEqual({ ok: false, error: 'incorrect-code' });
     expect(await confirm(person.session, { password, code: totpCode(person.key) })).toEqual({
       ok: false,
       error: 'wait',
