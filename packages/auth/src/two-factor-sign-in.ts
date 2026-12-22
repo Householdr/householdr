@@ -100,7 +100,10 @@ export async function useAppCode(
 ) {
   const used = context.counterKey('two-factor:code', `${accountId}\n${code}`);
   const fresh = [{ key: used, max: 1, window: usedCodeRemembered }];
-  return (await countAllowed(context.db, fresh, context.clock.now())) ? used : null;
+  const allowed = await context.db.transaction((tx) =>
+    countAllowed(tx, fresh, context.clock.now()),
+  );
+  return allowed ? used : null;
 }
 
 /** Whether the account has two-factor on, so a password alone doesn't sign in to it. */
