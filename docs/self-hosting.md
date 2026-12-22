@@ -1,0 +1,182 @@
+# Self-hosting Householdr
+
+You can run your own Householdr for your household, family or friends
+([ADR-0021](adr/0021-self-hosted-edition.md) §5).
+
+> **No features are released yet.** Every feature sits behind a release flag that is still off, and a
+> self-hosted instance runs on the flags' defaults
+> ([ADR-0015](adr/0015-feature-flags-and-experiments.md) §4). So an instance installs and runs, but
+> nobody can sign up to it yet. A feature reaches a release once its flag is removed or defaults to
+> on, and the release notes say so. Until the first release is published, there are no images to
+> pull either.
+
+An instance is four containers, started with Docker Compose from [`compose.yaml`](../compose.yaml):
+
+| Service | Does |
+|---|---|
+| `postgres` | The database, from the upstream PostgreSQL image |
+| `migrate` | Brings the database up to the release you run, then exits |
+| `web` | The app people use, on `127.0.0.1:3000` for your reverse proxy |
+| `worker` | Background jobs: weekly plans, e-mails and push notifications |
+
+`web`, `worker` and `migrate` are the images we publish for each release, at
+`ghcr.io/householdr/householdr-web`, `-worker` and `-migrate`, tagged with the version. Nothing is
+ever sent back to us: no telemetry, no update checks, no licence server.
+
+Whoever runs an instance is the **controller** of the data in it. For your own privacy notice, what an
+instance stores and for how long is in [ADR-0012](adr/0012-privacy-and-data-protection.md) §2 and §5,
+and who receives data in §8. An instance connects out to three parties only: your SMTP provider, the
+browser push services your members' devices use, and Have I Been Pwned for the breached-password
+check (`BREACHED_PASSWORD_CHECK`), which gets the first five characters of a password's hash.
+
+## What you need
+
+- A server with Docker Engine and Docker Compose 2.23.1 or later, for x86-64 (`linux/amd64`).
+- A domain name for the instance, pointing at that server.
+- An SMTP server to send e-mail from, with its credentials.
+- A reverse proxy for TLS. The examples use [Caddy](https://caddyserver.com), which gets and renews
+  the certificate itself.
+
+## 1. Get the files
+
+Take `compose.yaml` and `.env.example` from the release you want to run, here `X.Y.Z`. The
+[releases page](https://github.com/Householdr/householdr/releases) lists each version.
+
+```sh
+mkdir householdr && cd householdr
+curl -fsSLO https://raw.githubusercontent.com/Householdr/householdr/vX.Y.Z/compose.yaml
+curl -fsSL -o .env https://raw.githubusercontent.com/Householdr/householdr/vX.Y.Z/.env.example
+chmod 600 .env
+```
+
+## 2. Fill in `.env`
+
+Every setting is explained in the file itself. With Compose, set at least:
+
+- **`HOUSEHOLDR_VERSION`**: the release to run, such as `X.Y.Z`.
+- **`POSTGRES_PASSWORD`**, **`MIGRATION_DATABASE_PASSWORD`** and **`APP_DATABASE_PASSWORD`**: three
+  different passwords, for PostgreSQL's superuser, for the role that owns the tables and runs the
+  migrations, and for the role the app connects as. Generate each with `openssl rand -hex 32`: hex,
+  because they go into a URL, where `@`, `/` or `:` would break it. Compose builds `DATABASE_URL`
+  and `MIGRATION_DATABASE_URL` from them, so leave those two lines as they are.
+- **`ORIGIN`**: the address people use, such as `https://householdr.example.org`. Passkeys belong to
+  its host name, so choose it once.
+- **`SESSION_SECRET`**: generate it with `openssl rand -base64 32`.
+- **`TOTP_ENCRYPTION_KEYS`** and **`TOTP_ENCRYPTION_KEY_CURRENT`**, for two-factor authentication:
+  `1:` followed by a key from `openssl rand -base64 32`, and `1`. Leave both empty for an instance
+  without two-factor.
+- **`SMTP_HOST`**, **`SMTP_PORT`**, **`SMTP_USER`**, **`SMTP_PASSWORD`** and **`MAIL_FROM`**.
+- **`VAPID_PUBLIC_KEY`**, **`VAPID_PRIVATE_KEY`** and **`VAPID_SUBJECT`**, for push notifications: see
+  below, or leave all three empty for an instance without push.
+
+Compose refuses to start while a required setting is missing, and names it.
+
+### VAPID keys for push notifications
+
+The web app's image generates a key pair with Node.js's own crypto, so you need nothing else:
+
+```sh
+docker run --rm ghcr.io/householdr/householdr-web:X.Y.Z -e "
+  const ecdh = require('node:crypto').createECDH('prime256v1');
+  ecdh.generateKeys();
+  const key = ecdh.getPrivateKey();
+  console.log('VAPID_PUBLIC_KEY=' + ecdh.getPublicKey('base64url'));
+  console.log('VAPID_PRIVATE_KEY=' + Buffer.concat([Buffer.alloc(32 - key.length), key]).toString('base64url'));
+"
+```
+
+Put both lines in `.env`, with `VAPID_SUBJECT` set to an address where push services can reach you,
+such as `mailto:admin@example.org`. Keep the same keys for as long as the instance runs: new keys
+end every device's push subscription.
+
+## 3. Start it
+
+```sh
+docker compose up -d
+docker compose ps
+```
+
+On the first start, `postgres` creates the database and its two roles, neither a superuser, and
+`migrate` creates the tables, then exits. `web` and `worker` start once it has succeeded. `docker compose logs migrate` shows why, if
+it didn't. Once `web` is up, it answers on this server:
+
+```sh
+curl -fsS http://127.0.0.1:3000/health
+```
+
+### Changing a database password
+
+`postgres` sets the three passwords on its first start only. To change one later, change it in the
+database, where `psql` asks for the new one, then in `.env`, and restart:
+
+```sh
+docker compose exec postgres psql --username postgres --command '\password householdr_app'
+docker compose up -d
+```
+
+Use `householdr_app` for `APP_DATABASE_PASSWORD`, `householdr` for `MIGRATION_DATABASE_PASSWORD` and
+`postgres` for `POSTGRES_PASSWORD`. The superuser's password is for administration only: nothing
+connects with it.
+
+## 4. Put Caddy in front
+
+`web` only listens on `127.0.0.1:3000`. With Caddy on the same server, this `Caddyfile` serves it on
+your domain over HTTPS:
+
+```caddyfile
+householdr.example.org {
+	reverse_proxy 127.0.0.1:3000
+}
+```
+
+Caddy passes on the visitor's address in `X-Forwarded-For`, which the app uses to limit failed
+sign-ins per address; `ADDRESS_HEADER` and `XFF_DEPTH` in `.env` are already set for one proxy in
+front. Another proxy works the same way, as long as it sets that header and terminates TLS.
+
+## Upgrading
+
+There are no update checks, so watch the repository's releases and security advisories on GitHub
+(**Watch → Custom**) to hear of new versions and security fixes
+([ADR-0021](adr/0021-self-hosted-edition.md) §6).
+
+Read the release notes of every version between yours and the new one: they say if anything needs
+doing by hand. Then back up the database (below), take the new release's `compose.yaml`, set the new
+version in `.env` and restart:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/Householdr/householdr/vX.Y.Z/compose.yaml
+docker compose pull
+docker compose up -d
+```
+
+Compare your `.env` with the new release's `.env.example` too: a new setting is listed there.
+
+`migrate` brings the database up to the new release before the new `web` and `worker` start.
+Migrations only move forward, so going back to an older version means restoring the backup made
+before the upgrade. First take that version's `compose.yaml` and set its version in `.env` again, so
+that the restore below starts the old version.
+
+## Backups
+
+The database holds everything. A dump while the instance runs:
+
+```sh
+docker compose exec -T postgres pg_dump --username postgres --format custom householdr > householdr.dump
+```
+
+Keep dumps somewhere other than the server, and as private as the instance: they contain every
+household's data.
+
+Restoring replaces the whole database with the one in the dump, tables a newer release added
+included. These commands stop the app and the worker first, so nothing is connected to it, and
+start everything again only if the restore succeeded:
+
+```sh
+docker compose stop web worker &&
+  docker compose exec -T postgres pg_restore --username postgres --dbname postgres --clean --if-exists --create --exit-on-error < householdr.dump &&
+  docker compose up -d
+```
+
+If the restore fails, it stops at the first error and leaves the database half restored, so `web`
+and `worker` stay stopped. Fix the cause, such as a damaged or incomplete dump, and run the same
+commands again: the restore drops the database and creates it anew each time.

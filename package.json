@@ -1,5 +1,6 @@
 {
   "name": "householdr",
+  "version": "0.0.0",
   "private": true,
   "license": "FSL-1.1-ALv2",
   "type": "module",
@@ -10,6 +11,7 @@
   "scripts": {
     "verify": "pnpm lint && pnpm deps:check && pnpm knip && pnpm format:check && pnpm messages:check && pnpm typecheck && pnpm test",
     "build": "pnpm --recursive build",
+    "bundle:check": "node scripts/check-bundle-size.ts",
     "lint": "eslint .",
     "deps:check": "depcruise apps packages scripts --config dependency-cruiser.config.js",
     "knip": "knip",

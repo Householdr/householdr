@@ -150,17 +150,27 @@ describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
     const { householdId, email } = await household(context.db, clock);
     clock.advance(clock.now().until(friday));
     const queue = await workQueues(context);
-    try {
+    // The worker runs each tick, then the e-mails it queues, as soon as they are queued: draining
+    // doesn't wait out its polls, two seconds apart, and ends once both queues are empty. A tick
+    // already running, as cron sends one every minute, ends first, or the queue would drop this one.
+    const tick = async () => {
+      await queue.drain('email-tick');
       await queue.send('email-tick', {});
-      await expect.poll(() => mailer.sent.length, { timeout: 10_000 }).toBe(1);
-      const [sent] = mailer.sent;
+      await queue.drain('email-tick');
+      await queue.drain('morning-email');
+    };
+    // The e-mails to this member, not those another test may have left due.
+    const toMember = () => mailer.sent.filter(({ to }) => to === email);
+    try {
+      await tick();
+      expect(toMember().length).toBe(1);
+      const [sent] = toMember();
       expect(sent?.to).toBe(email);
       expect(sent?.text).toContain('- Your plan for 12–18 October 2026 is published.');
       expect(sent?.text).toContain(`${origin}/households/${householdId}/notifications`);
       // A tick again sends nothing more.
-      await queue.send('email-tick', {});
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
-      expect(mailer.sent).toHaveLength(1);
+      await tick();
+      expect(toMember()).toHaveLength(1);
     } finally {
       await queue.stop({ graceful: false });
     }
