@@ -104,6 +104,25 @@ describe('the password-set e-mail (ADR-0010 §2, ADR-0014 §2)', () => {
   });
 });
 
+describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', () => {
+  it('send the new address a link, naming no account or person (ADR-0017 §5)', () => {
+    const link = 'https://householdr.example.org/change-email/a-token';
+    const { subject, text, html } = written({ kind: 'email-change', to: 'sam@example.org', link });
+    expect(subject).toBe('Confirm your new e-mail address for Householdr');
+    expect(text).toContain('The link works once, within 30 minutes.');
+    expect(html).toContain(`<a href="${link}">Use this address</a>`);
+  });
+
+  it('tell the previous address, without the new one and with no link (ADR-0018 §2)', () => {
+    const { subject, text, html } = written({ kind: 'email-changed', to: 'robin@example.org' });
+    expect(subject).toBe('The e-mail address of your Householdr account was changed');
+    expect(text).toContain('This address no longer signs in to it');
+    expect(text).toContain('Sign in with a passkey if you have one');
+    expect(text).not.toContain('@');
+    expect(html).not.toContain('<a ');
+  });
+});
+
 describe('the passkey e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
   it('say a passkey was added or removed, and what to do if it wasn’t you, with no link', () => {
     const added = written({ kind: 'passkey-added', to: 'robin@example.org' });

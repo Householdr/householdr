@@ -8,11 +8,18 @@ import {
   type JobQueue,
   type LinkKind,
   type Transaction,
+  verifications,
 } from '@householdr/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, like } from 'drizzle-orm';
 import type { Auth } from './auth';
 import type { CounterKey } from './counter-keys';
-import { linkInTheMaking, signUpLinkId, type Link } from './links';
+import {
+  emailChangeLinkId,
+  emailChangeLinkValue,
+  linkInTheMaking,
+  signUpLinkId,
+  type Link,
+} from './links';
 
 /** What preparing and finishing an account e-mail needs from the app. */
 export interface AccountEmailContext {
@@ -23,7 +30,10 @@ export interface AccountEmailContext {
 /** An account e-mail, ready to be written in the recipient's language and sent. */
 export type AccountEmail =
   | {
-      /** A link to sign up (ADR-0010 §1, clarification), or to choose a new password (§8). */
+      /**
+       * A link to sign up (ADR-0010 §1, clarification), to choose a new password (§8), or to
+       * confirm a new address for an account (§1, §2).
+       */
       kind: LinkKind;
       to: string;
       /** A token link, made now: only its hash is stored (ADR-0014 §7, clarification). */
@@ -31,7 +41,8 @@ export type AccountEmail =
     }
   /**
    * A notice that a way of signing in changed: the password, which every recovery sends
-   * (ADR-0010 §8), a passkey, two-factor or its recovery codes (§2).
+   * (ADR-0010 §8), the e-mail address, to the previous one, a passkey, two-factor or its recovery
+   * codes (§2).
    */
   | { kind: Exclude<AccountEmailKind, LinkKind>; to: string };
 
@@ -56,14 +67,31 @@ async function queueEmail(
   return written.id;
 }
 
+/** The account e-mails about a change of address, which go to an address of their own. */
+type AddressChangeKind = Extract<AccountEmailKind, 'email-change' | 'email-changed'>;
+
 /** Queues an account e-mail to `accountId` inside `tx` (ADR-0014 §7, clarification). */
 export function queueAccountEmail(
   tx: Transaction,
   queue: JobQueue,
   accountId: string,
-  kind: Exclude<AccountEmailKind, 'sign-up'>,
+  kind: Exclude<AccountEmailKind, 'sign-up' | AddressChangeKind>,
 ) {
   return queueEmail(tx, queue, { kind, accountId });
+}
+
+/**
+ * Queues an e-mail about `accountId`'s change of address to `email` inside `tx`: the link to the
+ * new address, or the notice to the previous one (ADR-0010 §2, ADR-0014 §2).
+ */
+export function queueAddressChangeEmail(
+  tx: Transaction,
+  queue: JobQueue,
+  accountId: string,
+  kind: AddressChangeKind,
+  email: string,
+) {
+  return queueEmail(tx, queue, { kind, accountId, email });
 }
 
 /**
@@ -84,14 +112,24 @@ export async function prepareAccountEmail(
   id: string,
 ): Promise<AccountEmail | null> {
   const [row] = await context.db
-    .select({ kind: accountEmails.kind, address: accountEmails.email, to: accounts.email })
+    .select({
+      kind: accountEmails.kind,
+      address: accountEmails.email,
+      accountId: accounts.id,
+      to: accounts.email,
+    })
     .from(accountEmails)
     .leftJoin(accounts, eq(accounts.id, accountEmails.accountId))
     .where(eq(accountEmails.id, id));
   if (!row) return null;
-  const { kind, address, to } = row;
+  const { kind, address, accountId, to } = row;
   if (kind === 'sign-up') return address ? signUpEmail(context, id, address) : null;
-  if (!to) return null;
+  if (!to || !accountId) return null;
+  if (kind === 'email-change') {
+    return address ? emailChangeEmail(context, id, accountId, address) : null;
+  }
+  // To the previous address, which the account no longer has (ADR-0014 §2).
+  if (kind === 'email-changed') return address ? { kind, to: address } : null;
   if (kind !== 'password-reset') return { kind, to };
   const link: Link = { purpose: kind };
   // The reset link lasts 30 minutes and works once (ADR-0010 §8).
@@ -133,6 +171,46 @@ async function signUpEmail(
     }),
   );
   return { kind: 'sign-up', to: email, link: `${origin(context.auth)}/sign-up/${token}` };
+}
+
+/** How long a link to confirm a new address works, from when it is sent, as one to sign up. */
+const emailChangeLinkLifetime = Temporal.Duration.from({ minutes: 30 });
+
+/**
+ * The e-mail to `email` with a link that makes it the address of `accountId`, made now, in place of
+ * the account's older links for that (ADR-0014 §7, clarification). An address that has an account
+ * by now gets none, so its row goes (ADR-0010 §2).
+ */
+async function emailChangeEmail(
+  context: AccountEmailContext,
+  id: string,
+  accountId: string,
+  email: string,
+): Promise<AccountEmail | null> {
+  const [taken] = await context.db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(eq(accounts.email, email));
+  if (taken) {
+    await accountEmailSent(context, id);
+    return null;
+  }
+  await context.db
+    .delete(verifications)
+    .where(
+      and(eq(verifications.purpose, 'email-change'), like(verifications.value, `${accountId} %`)),
+    );
+  const token = randomBytes(32).toString('base64url');
+  const internal = await context.auth.$context;
+  const expiresAt = Temporal.Now.instant().add(emailChangeLinkLifetime);
+  await linkInTheMaking.run({ purpose: 'email-change' }, () =>
+    internal.internalAdapter.createVerificationValue({
+      identifier: emailChangeLinkId(token),
+      value: emailChangeLinkValue(accountId, email),
+      expiresAt: new Date(expiresAt.epochMilliseconds),
+    }),
+  );
+  return { kind: 'email-change', to: email, link: `${origin(context.auth)}/change-email/${token}` };
 }
 
 /** Deletes the row `id` once its e-mail is sent, or has none to send (ADR-0014 §7, clarification). */

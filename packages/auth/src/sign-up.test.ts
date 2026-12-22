@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { prepareAccountEmail } from './account-emails';
 import {
-  deleteExpiredSignUpLinks,
+  deleteExpiredLinks,
   requestSignUp,
   signUpLinkAddress,
   type SignUpContext,
@@ -163,9 +163,9 @@ describe('the link to sign up (ADR-0010 §1, clarification)', () => {
     const expiry = await expiryOf(email);
     const remaining = () =>
       test.context.db.select().from(verifications).where(eq(verifications.value, email));
-    await deleteExpiredSignUpLinks(at(expiry.add({ hours: 7 * 24 })));
+    await deleteExpiredLinks(at(expiry.add({ hours: 7 * 24 })));
     expect(await remaining()).toHaveLength(1);
-    await deleteExpiredSignUpLinks(at(expiry.add({ hours: 7 * 24, seconds: 1 })));
+    await deleteExpiredLinks(at(expiry.add({ hours: 7 * 24, seconds: 1 })));
     expect(await remaining()).toEqual([]);
   });
 });

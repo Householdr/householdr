@@ -1235,5 +1235,13 @@
   "security.change-password": "Change the password",
   "security.add-password": "Add a password",
   "security.password-saved": "The new password is saved. Your other devices stay signed in.",
-  "security.password-failed": "The password wasn’t saved"
+  "security.password-failed": "The password wasn’t saved",
+  "email.email-change.subject": "Confirm your new e-mail address for Householdr",
+  "email.email-change.request": "Someone asked to use this e-mail address for their Householdr account.",
+  "email.email-change.action": "Use this address",
+  "email.email-change.expiry": "The link works once, within 30 minutes.",
+  "email.email-change.not-you": "Wasn’t it you? Then ignore this e-mail: no account uses this address without the link.",
+  "email.email-changed.subject": "The e-mail address of your Householdr account was changed",
+  "email.email-changed.done": "Your Householdr account just got a new e-mail address. This address no longer signs in to it, and gets no more e-mails about it.",
+  "email.email-changed.not-you": "Wasn’t it you? Then someone else is signed in to your account. Sign in with a passkey if you have one, sign out all other devices on the security page, and change the address back."
 }

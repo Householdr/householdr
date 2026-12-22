@@ -207,7 +207,10 @@ export const verifications = auth.table(
   (t) => [
     index('verifications_identifier').on(t.identifier),
     index('verifications_purpose').on(t.purpose, t.value),
-    check('verifications_purpose', sql`${t.purpose} in ('password-reset', 'sign-up')`),
+    check(
+      'verifications_purpose',
+      sql`${t.purpose} in ('password-reset', 'sign-up', 'email-change')`,
+    ),
   ],
 );
 
@@ -217,6 +220,8 @@ export type AccountEmailKind =
   | 'password-reset'
   | 'password-changed'
   | 'password-set'
+  | 'email-change'
+  | 'email-changed'
   | 'passkey-added'
   | 'passkey-removed'
   | 'two-factor-on'
@@ -224,7 +229,7 @@ export type AccountEmailKind =
   | 'recovery-codes-changed';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
-export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset'>;
+export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;
 
 /**
  * An account e-mail waiting to be sent: deleted once it is, and holding nothing the e-mail can't
@@ -243,14 +248,16 @@ export const accountEmails = auth.table(
   (t) => [
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')`,
     ),
-    // A sign-up's goes to an address, every other one to an account. Both sides are true or false,
-    // never null, which a check would let through.
+    // A sign-up's goes to an address, every other one to an account. A change of address is the
+    // account's and holds the address it goes to: the new one to confirm, or the previous one to
+    // tell. Both sides are true or false, never null, which a check would let through.
     check(
       'account_emails_recipient',
       sql`(${t.kind} = 'sign-up' and ${t.accountId} is null and ${t.email} is not null)
-        or (${t.kind} <> 'sign-up' and ${t.accountId} is not null and ${t.email} is null)`,
+        or (${t.kind} in ('email-change', 'email-changed') and ${t.accountId} is not null and ${t.email} is not null)
+        or (${t.kind} not in ('sign-up', 'email-change', 'email-changed') and ${t.accountId} is not null and ${t.email} is null)`,
     ),
   ],
 );
