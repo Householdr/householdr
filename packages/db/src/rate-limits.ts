@@ -142,7 +142,7 @@ export interface Allowance {
  * with its first count and is forgotten when it ends. Concurrent counts queue on the rows.
  */
 export async function countAllowed(
-  tx: Database | Transaction,
+  tx: Transaction,
   allowances: readonly Allowance[],
   now: Temporal.Instant,
 ): Promise<boolean> {
