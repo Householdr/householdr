@@ -308,6 +308,50 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     });
   });
 
+  it('closes a swap that lapsed with its week silently, but tells of one that changed too', async () => {
+    const lapsed = await swapping();
+    const untouched = await proposeSwap(lapsed.h.adult, {
+      from: lapsed.h.alex,
+      give: lapsed.give.id,
+      to: lapsed.h.robin,
+    });
+    if (!untouched.ok) throw new Error(untouched.error);
+    // Monday after the week: nothing in it changed, only the week ended.
+    const after = Temporal.Instant.from('2026-10-19T08:00:00Z');
+    lapsed.h.clock.advance(lapsed.h.clock.now().until(after));
+    expect(await answerSwap(lapsed.h.head, { swap: untouched.swapId, accept: true })).toEqual({
+      ok: false,
+      error: 'gone',
+    });
+    expect((await swaps(lapsed.h)).map(({ to, kind }) => `${to} ${kind}`)).toEqual([
+      'Robin swap.proposed',
+    ]);
+
+    const changed = await swapping();
+    const moved = await proposeSwap(changed.h.adult, {
+      from: changed.h.alex,
+      give: changed.give.id,
+      to: changed.h.robin,
+    });
+    if (!moved.ok) throw new Error(moved.error);
+    // Its occurrence moved to Robin, and then the week ended as well.
+    await changed.h.inIt((tx) =>
+      tx
+        .update(assignments)
+        .set({ memberId: changed.h.robin })
+        .where(eq(assignments.id, changed.give.id)),
+    );
+    changed.h.clock.advance(changed.h.clock.now().until(after));
+    expect(await answerSwap(changed.h.head, { swap: moved.swapId, accept: true })).toEqual({
+      ok: false,
+      error: 'gone',
+    });
+    expect((await swaps(changed.h)).map(({ to, kind }) => `${to} ${kind}`)).toEqual([
+      'Robin swap.proposed',
+      'Alex swap.closed',
+    ]);
+  });
+
   it('tells the proposer of a swap that accepting another one closes, but who accepted', async () => {
     const { h, give } = await swapping();
     const robins = await h.inIt((tx) =>

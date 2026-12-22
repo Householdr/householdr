@@ -244,7 +244,17 @@ export async function answerSwap(
       (swap.take === null || (taken?.live === true && taken.memberId === swap.toMember));
     if (!still) {
       await answered('void');
-      await tell('swap.closed');
+      // Its proposer is told only when one of its occurrences changed since: done, moved or gone
+      // (ADR-0014 §2, clarification). One that lapsed as its week ended or its plan settled closes
+      // silently: nothing in it changed, so "one of its tasks changed" would be untrue.
+      const changed = (row: typeof given, member: string) =>
+        row === undefined || row.open === 'done' || row.memberId !== member;
+      if (
+        changed(given, swap.fromMember) ||
+        (swap.take !== null && changed(taken, swap.toMember))
+      ) {
+        await tell('swap.closed');
+      }
       return { ok: false, error: 'gone' };
     }
     // Each at their own cost: their own burden (ADR-0003 §1).
