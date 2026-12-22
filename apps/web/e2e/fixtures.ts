@@ -72,12 +72,13 @@ export const test = base.extend<
 export { expect };
 
 /**
- * Makes `goto` and `reload` on every page of `context`, the test's own, wait, once they load one of
- * the app's pages, until the app runs its scripts on it (`useHydrationMark`), as a person would see
- * it working. Until then, Svelte taking over a field the server rendered drops the text a test just
- * selected in it, and `fill` adds to the field's text instead of replacing it (TEST-7).
+ * Makes `goto` and `reload` on every page of `context` wait, once they load one of the app's pages,
+ * until the app runs its scripts on it (`useHydrationMark`), as a person would see it working.
+ * Until then, Svelte taking over a field the server rendered drops the text a test just selected in
+ * it, and `fill` adds to the field's text instead of replacing it (TEST-7). For the test's own
+ * context and for every context with JavaScript that a test sets up itself.
  */
-function waitsForHydration(context: BrowserContext) {
+export function waitsForHydration(context: BrowserContext) {
   const hydrating = (page: Page) => {
     const goto = page.goto.bind(page);
     const reload = page.reload.bind(page);
@@ -90,12 +91,30 @@ function waitsForHydration(context: BrowserContext) {
 
 /**
  * Waits until the app runs its scripts on the page `response` loaded, if it loaded one of the app's
- * pages: an error that `handle` answers, such as a household's page for anyone outside it, is
- * SvelteKit's static error page, which runs none.
+ * pages as HTML. It doesn't wait after any error response, since some of them run no scripts: an
+ * error that `handle` answers, such as a household's page for anyone outside it, is SvelteKit's
+ * static error page. The wait ends as soon as the mark is set, where a locator would look again
+ * only every half second after its first few tries, on every page every test opens.
  */
 async function hydrated(page: Page, response: Response | null) {
   if (response?.ok() && response.headers()['content-type']?.startsWith('text/html')) {
-    await page.locator(':root[data-hydrated]').waitFor({ state: 'attached' });
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const root = document.documentElement;
+          const marked = () => root.hasAttribute('data-hydrated');
+          if (marked()) {
+            resolve();
+            return;
+          }
+          const observer = new MutationObserver(() => {
+            if (!marked()) return;
+            observer.disconnect();
+            resolve();
+          });
+          observer.observe(root, { attributeFilter: ['data-hydrated'] });
+        }),
+    );
   }
   return response;
 }
@@ -181,7 +200,9 @@ export async function signInWithForm(
   await expect(page).toHaveURL(landing);
 }
 
-/** Another device: a browser context of its own, as `userAgent`, with `flags` forced. */
+/**
+ * Another device: a browser context of its own, with JavaScript, as `userAgent`, with `flags` forced.
+ */
 export async function otherDevice(
   browser: Browser,
   url: string | undefined,
@@ -193,6 +214,7 @@ export async function otherDevice(
     userAgent,
     extraHTTPHeaders: proxyHeaders,
   });
+  waitsForHydration(context);
   await forceFlags(context, url, flags);
   return context;
 }
