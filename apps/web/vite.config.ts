@@ -36,8 +36,9 @@ export default defineConfig(({ mode }) => {
         // A plain Node server keeps the container simple (ADR-0008 §4, §13). The test build goes
         // elsewhere, so it never takes the production build's place.
         adapter: adapter({ out: mode === 'test' ? 'build-test' : 'build' }),
-        // Links from resolve() stay absolute, as /security rather than ../security from a
-        // household's page: the app is served from the root of its origin.
+        // Root-relative addresses, as the app is served from the root of its origin: resolve() gives
+        // /security rather than ../security on a household's page, and asset URLs, the build's
+        // scripts and styles included, start with / as well.
         paths: { relative: false },
         // A nonce per request for SvelteKit's own scripts (ADR-0017 §4).
         csp: { mode: 'nonce', directives: contentSecurityPolicy },

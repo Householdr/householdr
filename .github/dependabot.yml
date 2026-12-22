@@ -9,7 +9,8 @@ updates:
     cooldown:
       default-days: 3
     # SvelteKit needs TypeScript's JavaScript compiler API, which TypeScript 7 no longer has
-    # (https://svelte.dev/e/kit/typescript_compiler_api_missing). Remove this once SvelteKit can.
+    # (https://github.com/sveltejs/kit/issues/17537). SvelteKit means to support it once
+    # TypeScript 7.1's API is out; remove this rule when a SvelteKit release does.
     ignore:
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
