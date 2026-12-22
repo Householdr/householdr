@@ -547,6 +547,20 @@ describe('the daily ceiling (ADR-0014 §4–§5, clarifications)', () => {
     expect(await nextMorning(h, context, h.alex)).toEqual(['plan.changed']);
   });
 
+  it('leaves room for the reminders still to be pushed that day (§4, clarification)', async () => {
+    // Of the day's 5, 3 went and Alex's cooking has 2 reminders to come, once they are released.
+    const sends = async (reminders: boolean) => {
+      const { context, alex, job } = await given();
+      await withPush(alex.id);
+      await choose(alex.id, { channels: { 'plan.changed': 'email' } });
+      await sendBefore(alex.id, 3);
+      const released = { ...context, flags: settableFlags({ ...flags, reminders }) };
+      return (await prepareSameDayEmail(released, job)) !== null;
+    };
+    expect(await sends(false)).toBe(true);
+    expect(await sends(true)).toBe(false);
+  });
+
   it('counts a notification once, pushed and e-mailed alike', async () => {
     const { context, alex, job } = await given();
     const endpoint = await withPush(alex.id);

@@ -32,13 +32,16 @@ export interface Place {
  * the same day, at `now`; null if none is left (ADR-0014 §4–§5, clarifications). It is taken
  * before sending, under a lock on the account, so two notifications decided at the same moment
  * never both take the last one. A notification has one place, which its push and its e-mail share.
- * Its caller has the notification locked, and commits before it sends.
+ * Its caller has the notification locked, and commits before it sends. For one that isn't a
+ * reminder, `reminders` says when the reminders still to be pushed go, which it leaves room for (§4,
+ * clarification).
  */
 export async function takePlace(
   tx: Transaction,
   as: Counted,
   { id, account, timeZone, pushCounted, emailCounted }: Going,
   now: Temporal.Instant,
+  reminders: readonly Temporal.Instant[],
 ): Promise<Place | null> {
   let place: Place = { id: null };
   if (!pushCounted && !emailCounted) {
@@ -56,7 +59,7 @@ export async function takePlace(
     const times = sent.map(({ at }) =>
       Temporal.Instant.fromEpochMilliseconds(Math.min(at.getTime(), now.epochMilliseconds)),
     );
-    if (!underCeiling(times, now, timeZone)) return null;
+    if (!underCeiling(times, now, timeZone, reminders)) return null;
     const [taken] = await tx
       .insert(sentPushes)
       .values({ accountId: account, sentAt: new Date(now.epochMilliseconds) })

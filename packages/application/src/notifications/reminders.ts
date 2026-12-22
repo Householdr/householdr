@@ -1,4 +1,5 @@
 import {
+  accountHouseholds,
   assignments,
   awayPeriods,
   households,
@@ -16,16 +17,21 @@ import {
   type Transaction,
 } from '@householdr/db';
 import {
+  channelsFor,
   defaultPreferences,
   dueReminders,
   earlyReminders,
   householdDate,
+  reminderPushTimes,
   type HouseholdReminders,
 } from '@householdr/domain';
 import { and, asc, desc, eq, gt, isNotNull, lte, sql } from 'drizzle-orm';
 import { planningOf } from '../plans/planning';
 import type { Logger } from '../ports';
+import { savedOf } from './preferences';
 import type { PushDeliveryContext } from './push-context';
+import { isReleased } from './released';
+import { workingPush } from './working-push';
 
 /**
  * How far ahead windows are read: today's last reminder is up to 25 hours off, and quiet hours put
@@ -250,4 +256,69 @@ export async function releaseReminders(tx: Transaction, member: string, now: Dat
         isNotNull(notifications.pushAfter),
       ),
     );
+}
+
+/**
+ * When the pushes of fixed-task reminders still to come go out to the account of notification
+ * `job`, from any of its households, for the daily ceiling to leave them room (ADR-0014 §4,
+ * clarification): none if it is a reminder itself, or if the account doesn't get them by push. Read
+ * before the notification is decided, as each household is read in its own transaction.
+ */
+export async function reminderRoom(
+  context: PushDeliveryContext,
+  job: { household: string; notification: string },
+): Promise<Temporal.Instant[]> {
+  const { db, flags, clock } = context;
+  if (!context.pushOffered || !flags.isOn('push-notifications')) return [];
+  if (!isReleased('reminder.due', flags)) return [];
+  const now = clock.now();
+  const account = await inHousehold(db, job.household, async (tx) => {
+    const [row] = await tx
+      .select({ kind: notifications.kind, account: members.accountId, role: members.role })
+      .from(notifications)
+      .innerJoin(members, eq(members.id, notifications.memberId))
+      .where(eq(notifications.id, job.notification));
+    if (!row?.account || row.kind === 'reminder.due') return null;
+    const { channels, emailFallback } = await savedOf(tx, row.account);
+    const { push } = channelsFor('reminder.due', {
+      choice: channels.reminders,
+      child: row.role === 'child',
+      hasPush: (await workingPush(tx, row.account, now)).length > 0,
+      emailFallback,
+    });
+    return push ? row.account : null;
+  });
+  if (!account) return [];
+  const times: Temporal.Instant[] = [];
+  for (const household of await accountHouseholds(db, account)) {
+    await inHousehold(db, household, async (tx) => {
+      const [member] = await tx
+        .select({ id: members.id })
+        .from(members)
+        .where(eq(members.accountId, account));
+      if (!member) return;
+      const pending = await tx
+        .select({ at: notifications.at, reminded: notifications.reminded })
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.memberId, member.id),
+            isNotNull(notifications.pushAfter),
+            eq(notifications.kind, 'reminder.due'),
+          ),
+        );
+      times.push(
+        ...reminderPushTimes(
+          await remindersOf(tx, now),
+          member.id,
+          pending.map(({ at, reminded }) => ({
+            notifiedAt: asInstant(at),
+            occurrences: reminded ?? [],
+          })),
+          now,
+        ),
+      );
+    });
+  }
+  return times;
 }

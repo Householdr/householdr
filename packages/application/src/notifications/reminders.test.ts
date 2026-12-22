@@ -1,5 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
+  accounts,
   assignments,
   households,
   jobQueue,
@@ -9,6 +10,7 @@ import {
   occurrences,
   plans,
   pushSubscriptions,
+  sentPushes,
   sessions,
   tasks,
   unavailabilities,
@@ -652,5 +654,91 @@ describe('preparePush for a reminder (ADR-0014 §4, clarification)', () => {
     const listed = await householdNotifications({ ...h.head, flags: context.flags });
     if (!listed.ok) throw new Error(listed.error);
     expect(listed.notifications[0]?.about).toEqual({ kind: 'reminder.due', tasks: [] });
+  });
+});
+
+describe('the daily ceiling’s room for reminders (ADR-0014 §4, clarification)', () => {
+  /** Robin's notification that the week was published, its push due now. */
+  const published = async (h: PlannedHousehold) => {
+    const [row] = await h.inIt((tx) =>
+      tx
+        .update(notifications)
+        .set({
+          at: new Date(h.clock.now().epochMilliseconds),
+          pushCounted: false,
+          pushAfter: new Date(h.clock.now().epochMilliseconds),
+        })
+        .where(and(eq(notifications.kind, 'plan.published'), eq(notifications.memberId, h.robin)))
+        .returning({ id: notifications.id }),
+    );
+    if (!row) throw new Error('No notification');
+    return { household: h.householdId, notification: row.id };
+  };
+  const sent = (account: string, h: PlannedHousehold, count: number) =>
+    db.insert(sentPushes).values(
+      Array.from({ length: count }, () => ({
+        accountId: account,
+        sentAt: new Date(h.clock.now().epochMilliseconds),
+      })),
+    );
+
+  it('leaves it for the day’s reminders still to come, which then go', async () => {
+    const { h, account, context } = await household();
+    goTo(h, at('2026-10-12T08:00:00Z'));
+    // Of 5 a day, 3 went and cooking's 2 reminders are to come.
+    await sent(account, h, 3);
+    expect(await preparePush(context, await published(h))).toBeNull();
+    goTo(h, opens);
+    await queueDueReminders(context);
+    expect(await preparePush(context, await jobFor(h))).not.toBeNull();
+    goTo(h, opens.add({ hours: 1 }));
+    await queueDueReminders(context);
+    expect(await preparePush(context, await jobFor(h))).not.toBeNull();
+  });
+
+  it('counts a reminder notified whose push hasn’t gone, and no more than there are', async () => {
+    const { h, account, context } = await household();
+    goTo(h, opens);
+    await queueDueReminders(context);
+    await sent(account, h, 2);
+    expect(await preparePush(context, await published(h))).not.toBeNull();
+    // 3 went, and one is to go now and one at 18:00.
+    expect(await preparePush(context, await published(h))).toBeNull();
+  });
+
+  it('counts those from the account’s other households', async () => {
+    const { h, account, context } = await household([]);
+    const birch = await household();
+    // Robin of Ash Lane has the tasks of Birch Court too.
+    await birch.h.inIt((tx) =>
+      tx.update(members).set({ accountId: account }).where(eq(members.id, birch.h.robin)),
+    );
+    await db.delete(accounts).where(eq(accounts.id, birch.account));
+    goTo(h, at('2026-10-12T08:00:00Z'));
+    await sent(account, h, 3);
+    expect(await preparePush(context, await published(h))).toBeNull();
+  });
+
+  it('leaves none for an account whose reminders aren’t pushed', async () => {
+    const { h, account, context } = await household();
+    goTo(h, at('2026-10-12T08:00:00Z'));
+    await sent(account, h, 3);
+    await db.insert(notificationPreferences).values({
+      accountId: account,
+      channels: { reminders: 'email' },
+      quietStart: '21:30',
+      quietEnd: '07:30',
+      emailFallback: true,
+      version: 1,
+    });
+    expect(await preparePush(context, await published(h))).not.toBeNull();
+  });
+
+  it('leaves none while reminders aren’t released (CODE-20)', async () => {
+    const { h, account, context } = await household();
+    goTo(h, at('2026-10-12T08:00:00Z'));
+    await sent(account, h, 3);
+    const off = { ...context, flags: settableFlags({ ...released, reminders: false }) };
+    expect(await preparePush(off, await published(h))).not.toBeNull();
   });
 });

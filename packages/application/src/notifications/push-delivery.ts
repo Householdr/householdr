@@ -9,14 +9,12 @@ import {
   pushSubscriptions,
   queueJob,
   sentPushes,
-  sessions,
   type Database,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
 import {
   channelsFor,
-  isKnownPushService,
   isTooLate,
   categoryOf,
   isChosen,
@@ -25,14 +23,15 @@ import {
   type QuietHours,
   type ReminderPush,
 } from '@householdr/domain';
-import { and, eq, gt, inArray, isNotNull, lt, lte } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, lt, lte } from 'drizzle-orm';
 import type { Clock, PushOutcome, PushTarget } from '../ports';
 import { aboutEach, closedQuestions, type NotificationAbout } from './about';
 import { giveBackPlace, takePlace, type Place } from './daily-ceiling';
 import { savedOf } from './preferences';
 import type { PushDeliveryContext } from './push-context';
 import { isReleased } from './released';
-import { remindersOf } from './reminders';
+import { reminderRoom, remindersOf } from './reminders';
+import { workingPush } from './working-push';
 
 /** A notification's push, as its job names it. */
 interface PushJob {
@@ -46,27 +45,6 @@ const retryAfter = Temporal.Duration.from({ minutes: 5 });
 const sentKept = Temporal.Duration.from({ hours: 48 });
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
-
-/**
- * Where the account's pushes go at `now` (ADR-0014 §5, §7, clarification): the devices still signed
- * in, on a push service still known (ADR-0017 §6). None means the account has no working push.
- */
-export async function workingPush(
-  tx: Transaction,
-  account: string,
-  now: Temporal.Instant,
-): Promise<PushTarget[]> {
-  const targets = await tx
-    .select({
-      endpoint: pushSubscriptions.endpoint,
-      p256dh: pushSubscriptions.p256dh,
-      auth: pushSubscriptions.auth,
-    })
-    .from(pushSubscriptions)
-    .innerJoin(sessions, eq(sessions.id, pushSubscriptions.sessionId))
-    .where(and(eq(pushSubscriptions.accountId, account), gt(sessions.expiresAt, asDate(now))));
-  return targets.filter((target) => isKnownPushService(target.endpoint));
-}
 
 /**
  * Queues a job for each notification whose push is due, household by household, while push is
@@ -126,16 +104,18 @@ function pushOf(
  * returns it to send, or null. None while push or the notification's kind isn't offered or
  * released (CODE-20), for a kind the catalogue keeps in the app, for a member who chose no push or
  * has no device with it on, a day after the notification, for a question answered since,
- * or over the daily ceiling: the notification stays in the list. One due in quiet hours waits
- * until they end, in the household's time zone. A reminder is checked again (`reminderPush`): it
- * names only what is still to do, and also waits while its member can't. A push to send is taken
- * off the notification first, so a job that runs again never sends it twice (ADR-0014 §7).
+ * or over the daily ceiling, with room left for the day's reminders: the notification stays in the
+ * list. One due in quiet hours waits until they end, in the household's time zone. A reminder is
+ * checked again (`reminderPush`): it names only what is still to do, and also waits while its
+ * member can't. A push to send is taken off the notification first, so a job that runs again never
+ * sends it twice (ADR-0014 §7).
  */
 export async function preparePush(
   context: PushDeliveryContext,
   job: PushJob,
 ): Promise<PreparedPush | null> {
   const now = context.clock.now();
+  const room = await reminderRoom(context, job);
   return inHousehold(context.db, job.household, async (tx) => {
     const [row] = await tx
       .select({
@@ -212,7 +192,7 @@ export async function preparePush(
       return null;
     }
     await noPush(tx, job.notification);
-    const place = await takePlace(tx, 'push', { ...asked, account: row.account }, now);
+    const place = await takePlace(tx, 'push', { ...asked, account: row.account }, now, room);
     if (!place) return null;
     const [described] = await aboutEach(tx, [{ ...row, reminded: decided.occurrences }]);
     if (!described) throw new Error('A notification without what it is about.');
