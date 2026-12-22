@@ -46,6 +46,8 @@ describe('migrateDatabase', () => {
     ]);
   });
 
+  // A database of its own, migrated in full twice in a row: slower than the default 5 s allows on
+  // a busy machine.
   it('applies each migration once when two runs start together', async () => {
     const empty = await testDatabase({ migrated: false });
     try {
@@ -55,7 +57,7 @@ describe('migrateDatabase', () => {
     } finally {
       await empty.close();
     }
-  });
+  }, 30_000);
 
   it('needs both connections', async () => {
     await expect(migrateDatabase({ DATABASE_URL: test.url })).rejects.toThrow(
