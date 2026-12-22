@@ -172,6 +172,12 @@ test('a button longer than a screen of 320 px with text at 200% wraps its text (
   const box = await remove.boundingBox();
   expect(box?.x).toBeGreaterThanOrEqual(32);
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(288);
+  // Nor does a word longer than the button, as some are in Dutch, stick out of it.
+  const sizes = await remove.evaluate((button) => {
+    button.textContent = 'Aansprakelijkheidsverzekering';
+    return { text: button.scrollWidth, button: button.clientWidth };
+  });
+  expect(sizes.text).toBeLessThanOrEqual(sizes.button);
 });
 
 test('names the rules when none is complete, and leads to them', async ({
