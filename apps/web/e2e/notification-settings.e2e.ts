@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // The account's own notification settings (ADR-0014 §3, clarifications): a channel for each
-// category, the locked security row, quiet hours and the e-mail fallback, saved from the version
+// category, the locked rows, quiet hours and the e-mail fallback, saved from the version
 // the form was loaded with (ADR-0019 §5). Behind its release flag (CODE-20).
 
 const flags = {
@@ -126,6 +126,32 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
+
+test('that a member left shows as a locked row once its notices are released (ADR-0014 §3)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto('/notification-settings');
+  const row = page.getByText('A member left or was removed');
+  await expect(row).toHaveCount(0);
+
+  await forceFlags(context, baseURL, { ...flags, 'membership-notifications': true });
+  await page.reload();
+  await expect(row).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(main).toContainText('For heads.');
+  await expect(main).toContainText(
+    'So that leaving a household stays quiet: it’s never pushed or e-mailed.',
+  );
+  // On and locked: nothing to choose for it.
+  await expect(page.getByLabel('A member left or was removed')).toHaveCount(0);
+  await expectAccessible(page, 'the locked membership row');
+});
 
 test('the settings aren’t there while their flag is off (CODE-20)', async ({
   page,
