@@ -6,7 +6,8 @@
   /**
    * Setup's questions about the home (ADR-0007 §2 step 3): what it has, ticked if `home` holds it.
    * The answers only go into the address of the page itself, which reads them, and `show` is the
-   * part of it that they change. The empty one says that the home has nothing else (PRIN-5).
+   * part of it that they change. The empty one says that the home has nothing else. The browser
+   * loads the page anew, with scripts as without (PRIN-5), so each answer preselects from scratch.
    */
   let { home, show }: { home: readonly HomeFeature[]; show: `#${string}` } = $props();
 
@@ -19,7 +20,7 @@
   } satisfies Record<HomeFeature, () => string>;
 </script>
 
-<form method="GET" action={show} class="flex flex-col gap-4">
+<form method="GET" action={show} data-sveltekit-reload class="flex flex-col gap-4">
   <input type="hidden" name="home" value="" />
   <fieldset class="flex min-w-0 flex-col">
     <legend class="mb-1 font-medium">{m['home.question']()}</legend>

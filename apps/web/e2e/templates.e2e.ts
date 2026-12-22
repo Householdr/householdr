@@ -121,12 +121,20 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto(`/households/${id}/tasks/catalogue`);
       const task = (name: string) =>
         page.getByRole('listitem').getByRole('checkbox', { name, exact: true });
+      /** Sends the answers, which loads the page anew, and waits until its scripts run. */
+      const showTasks = async () => {
+        await page.getByRole('button', { name: 'Show the tasks' }).click();
+        await page.waitForURL(/#choices$/);
+        if (javaScriptEnabled) {
+          await expect(page.locator('html')).toHaveAttribute('data-hydrated');
+        }
+      };
       await expect(task('Do the washing-up')).toBeChecked();
 
       await task('Cook dinner').uncheck();
       await home(page, 'A garden').check();
       await home(page, 'A dishwasher').check();
-      await page.getByRole('button', { name: 'Show the tasks' }).click();
+      await showTasks();
       // The answers are in the address only, which leads to the tasks.
       await expect(page).toHaveURL(
         `/households/${id}/tasks/catalogue?home=&home=garden&home=dishwasher#choices`,
@@ -137,8 +145,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(task('Mow the lawn')).toBeChecked();
       await expect(task('Empty the dishwasher')).toBeChecked();
       await expect(task('Do the washing-up')).not.toBeChecked();
-      // What the head already unticked stays so, where scripts keep the page.
-      if (javaScriptEnabled) await expect(task('Cook dinner')).not.toBeChecked();
+      // Each answer preselects from scratch, with scripts as without.
+      await expect(task('Cook dinner')).toBeChecked();
       // Not for this home, but still there to tick.
       await expect(task('Feed the pets')).not.toBeChecked();
       if (javaScriptEnabled) await expectAccessible(page, 'answered');
@@ -161,7 +169,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(task('Cook dinner')).not.toBeChecked();
       await expect(task('Weed the garden')).toHaveCount(0);
       await home(page, 'A garden').check();
-      await page.getByRole('button', { name: 'Show the tasks' }).click();
+      await showTasks();
       await expect(task('Weed the garden')).not.toBeChecked();
       await expect(task('Feed the pets')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'adding later');
