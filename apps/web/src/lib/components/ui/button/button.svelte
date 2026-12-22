@@ -20,10 +20,11 @@
         link: 'text-primary underline-offset-4 hover:underline',
       },
       // Every target is at least 44 × 44 px (UI-8), so shadcn's smaller sizes are left out. Text
-      // wraps rather than being cut off, at 200% text and in longer languages (UI-16).
+      // wraps rather than being cut off, at 200% text and in longer languages, also in a row, where a
+      // button keeps its width up to the row's (UI-16).
       size: {
         default:
-          'min-h-11 min-w-11 gap-1.5 px-4 py-2 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3',
+          'min-h-11 max-w-full min-w-11 gap-1.5 px-4 py-2 in-data-[slot=button-group]:rounded-md has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3',
         icon: 'size-11',
       },
     },
