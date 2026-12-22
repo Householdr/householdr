@@ -95,7 +95,9 @@ touches it, and how people exercise their rights.
 
 > **Clarification (2026-12-22):** the **daily overview's time**
 > ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification) is one more notification
-> preference, kept the same way.
+> preference, kept the same way. The times **same-day e-mails** were sent to an account, which the
+> daily ceiling counts with its pushes (ADR-0014 §5, clarification), are kept as the times pushes
+> were sent are, with nothing about what was sent or from which household.
 
 > **Clarification (2026-10-13):** a **push subscription** is kept with the account and the session
 > of the device it was made on, and deleted when that session ends or the push service says it is
