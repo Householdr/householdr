@@ -12,6 +12,7 @@ import {
 import { can } from '@householdr/domain';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import { isCurrentMember } from './former-members';
 import type { HouseholdContext } from './membership';
@@ -60,6 +61,9 @@ export async function invite(context: HouseholdContext, input: unknown): Promise
   const token = randomBytes(32).toString('base64url');
   const expiresAt = context.clock.now().add(linkLifetime);
   const invited = await inHousehold(context.db, context.householdId, async (tx) => {
+    // The household first, as changes to its members do: the new link refers to it, so holding the
+    // profile first could wait for such a change in a circle.
+    await planningOf(tx, { lock: true });
     const [invitable] = await tx
       .select({ accountId: members.accountId, role: members.role })
       .from(members)
@@ -189,7 +193,8 @@ export async function acceptInvitation(
       .from(members)
       .where(eq(members.id, invited.memberId))
       .for('update');
-    // Read again once it is held, and locked, so that of two people accepting the same link at once only one gets it.
+    // Read again once it is held, and locked, so that of two people accepting the same link at once
+    // only one gets it.
     const [invitation] = await tx
       .select({ memberId: invitations.memberId, expiresAt: invitations.expiresAt })
       .from(invitations)
