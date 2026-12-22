@@ -42,6 +42,18 @@ const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefo
 const signIn = (email: string, typed: string, address = '192.0.2.1') =>
   signInWithPassword(context, { email, password: typed }, { address, userAgent: firefox });
 const later = (seconds: number) => context.clock.now().add({ seconds });
+/**
+ * `count` failures from the addresses `from` gives, each under an e-mail address of its own, made
+ * all at once. Their counts don't depend on their order (as "let no burst of attempts past the
+ * count" shows), and the password checks, which are slow by design, run side by side rather than
+ * one after another, so the test's time doesn't grow with the machine's load.
+ */
+const failures = (count: number, from: (i: number) => string = () => '192.0.2.1') =>
+  Promise.all(
+    Array.from({ length: count }, (_, i) =>
+      signIn(`guess-${String(i)}@example.org`, 'wrong', from(i)),
+    ),
+  );
 
 describe('signing in with a password (ADR-0010 §2)', () => {
   it('starts a session in a __Host- cookie (ADR-0017 §4)', async () => {
@@ -141,11 +153,7 @@ describe('the waits after failures (ADR-0010 §2, clarification)', () => {
   });
 
   it('start after 20 failures from an IP address, across e-mail addresses', async () => {
-    for (let i = 0; i < 21; i++) {
-      expect(await signIn(`guess-${String(i)}@example.org`, 'wrong')).toMatchObject({
-        error: 'incorrect',
-      });
-    }
+    for (const result of await failures(21)) expect(result).toMatchObject({ error: 'incorrect' });
     expect(await signIn('another@example.org', 'wrong')).toEqual({
       ok: false,
       error: 'wait',
@@ -158,9 +166,7 @@ describe('the waits after failures (ADR-0010 §2, clarification)', () => {
   });
 
   it('count an IPv6 network’s addresses together', async () => {
-    for (let i = 0; i < 21; i++) {
-      await signIn(`guess-${String(i)}@example.org`, 'wrong', `2001:db8:0:12::${String(i + 1)}`);
-    }
+    await failures(21, (i) => `2001:db8:0:12::${String(i + 1)}`);
     expect(await signIn('another@example.org', 'wrong', '2001:db8:0:12:ffff::1')).toMatchObject({
       error: 'wait',
     });
@@ -168,7 +174,7 @@ describe('the waits after failures (ADR-0010 §2, clarification)', () => {
 
   it('keep an IP address’s failures when someone there signs in, without adding a wait', async () => {
     const account = await newAccount();
-    for (let i = 0; i < 21; i++) await signIn(`guess-${String(i)}@example.org`, 'wrong');
+    await failures(21);
     context.clock.advance({ seconds: 1 });
     expect(await signIn(account.email, password)).toMatchObject({ ok: true });
     // The success didn't move the wait on: the network's next failure is the 22nd.
