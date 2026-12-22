@@ -1,16 +1,19 @@
 import {
   activityLog,
+  assignments,
   invitations,
   members,
   parentalConsents,
   profileGuardians,
+  swaps,
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
+import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { householdActivity } from './activity';
 import { membership, type HouseholdContext } from './membership';
@@ -87,6 +90,23 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
     const log = await householdActivity(h.head);
     expect(log.ok && log.entries.map((e) => [e.action, e.actor, e.subject, e.byReader])).toEqual([
       ['member.removed', 'Robin', null, true],
+    ]);
+  });
+
+  it('closes the pending swaps of the member removed, as leaving does (ADR-0002 §5)', async () => {
+    const h = await started();
+    const [sunday] = await h.inIt((tx) =>
+      tx.select({ id: assignments.id }).from(assignments).orderBy(desc(assignments.windowStart)),
+    );
+    if (!sunday) throw new Error('No dishes');
+    await h.inIt((tx) =>
+      tx.update(assignments).set({ memberId: h.alex }).where(eq(assignments.id, sunday.id)),
+    );
+    const proposed = await proposeSwap(h.adult, { from: h.alex, give: sunday.id, to: h.robin });
+    if (!proposed.ok) throw new Error('Not proposed');
+    expect(await removeMember(recently(h.head), { member: h.alex })).toEqual({ ok: true });
+    expect(await h.inIt((tx) => tx.select({ status: swaps.status }).from(swaps))).toEqual([
+      { status: 'void' },
     ]);
   });
 

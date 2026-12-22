@@ -9,6 +9,7 @@ import {
   members,
   parentalConsents,
   plans,
+  swaps,
   temporaryShares,
   unavailabilities,
   type Transaction,
@@ -30,7 +31,9 @@ interface Ending {
  * Ends member `memberId`'s membership at `now`, at once (ADR-0005 §4, clarifications): they become
  * a former member, without an account or a share of their own, shown as "Former member" unless
  * `showsName`. They leave every plan of a week not yet over: their open occurrences in a published
- * one go to others, or are left unassigned, and a draft is drafted again without them. Their fair
+ * one go to others, or are left unassigned, and a draft is drafted again without them. Every swap
+ * waiting for an answer that they proposed, or that was proposed to them, is void: it can no
+ * longer go through, and nobody is asked to answer for someone who left (ADR-0002 §5). Their fair
  * portion of this week counts up to now. Their comparison answers and invitation link go, and their
  * absences, times they couldn't and temporary shares that start after now; the others go once this
  * week is settled, which counts them. A profile with nothing to keep is deleted instead. Its caller
@@ -55,6 +58,15 @@ export async function endMembership(
       version: sql`${members.version} + 1`,
     })
     .where(eq(members.id, memberId));
+  await tx
+    .update(swaps)
+    .set({ status: 'void', answeredAt: leftAt })
+    .where(
+      and(
+        eq(swaps.status, 'pending'),
+        or(eq(swaps.fromMember, memberId), eq(swaps.toMember, memberId)),
+      ),
+    );
   await reallocateLeaver(tx, { planning, now }, memberId);
   await redraftOpen(tx, { householdId, planning, now });
 
