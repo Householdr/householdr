@@ -8,6 +8,7 @@ import {
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
@@ -316,9 +317,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
   const oven = [{ template: 'clean-oven' }];
   it.each([
     ['an unknown template', { templates: [{ template: 'polish-silver' }] }],
-    ['no templates', { templates: [] }],
     ['the same template twice', { templates: [{ template: 'mop' }, { template: 'mop' }] }],
-    ['a last time tomorrow', { templates: [{ template: 'clean-oven', lastDone: '2026-10-09' }] }],
     ['a last time that is no day', { templates: [{ ...oven[0], lastDone: '2026-02-30' }] }],
     [
       'a last time for one on a frequency',
@@ -347,6 +346,104 @@ describe('addTemplates (ADR-0007 §6)', () => {
     const sent = { areaNames: head.areaNames, ...input };
     expect(await addTemplates(head, sent)).toEqual({ ok: false, error: 'invalid' });
     expect(await stored(head)).toEqual({ tasks: [], areas: [] });
+  });
+
+  it('says when no template was chosen', async () => {
+    const head = await founded();
+    expect(await addTemplates(head, { templates: [], areaNames })).toEqual({
+      ok: false,
+      error: 'none',
+    });
+  });
+
+  it('says which were last done after today in the household’s time zone, and adds nothing', async () => {
+    const head = await founded();
+    // 00:30 on Friday 9 October in Brussels, still the 8th in UTC.
+    head.clock.advance({ hours: 14, minutes: 30 });
+    const result = await addTemplates(head, {
+      templates: [
+        { template: 'clean-oven', lastDone: '2026-10-10' },
+        { template: 'clean-fridge', lastDone: '2026-10-09' },
+        { template: 'dust', lastDone: '2026-10-11' },
+      ],
+      areaNames,
+    });
+    expect(result).toEqual({ ok: false, error: 'after-today', templates: ['clean-oven', 'dust'] });
+    expect(await stored(head)).toEqual({ tasks: [], areas: [] });
+  });
+
+  it('adds a template once: says which the household has a copy of, even renamed, and adds nothing (ADR-0007 §2, clarification)', async () => {
+    const head = await founded();
+    const [oven] = await added(head, 'clean-oven', 'mop');
+    const copy = await shown(head, oven ?? '');
+    const renamed = await editTask(head, {
+      taskId: oven,
+      version: copy.version,
+      name: 'Oven',
+      duration: copy.duration,
+      frequency: 'since-last-done',
+      everyCount: 3,
+      everyUnit: 'months',
+      start: copy.start.toString(),
+      onMiss: 'roll over',
+      areaId: copy.areaId,
+    });
+    expect(renamed).toEqual({ ok: true });
+    const result = await addTemplates(head, {
+      templates: [{ template: 'dust' }, { template: 'mop' }, { template: 'clean-oven' }],
+      areaNames,
+    });
+    expect(result).toEqual({ ok: false, error: 'added', templates: ['mop', 'clean-oven'] });
+    expect((await stored(head)).tasks).toHaveLength(2);
+  });
+
+  it('counts the copies in its own household only (ADR-0007 §2, clarification)', async () => {
+    const neighbour = await founded();
+    await added(neighbour, 'clean-oven');
+    const head = await founded();
+    expect(
+      await addTemplates(head, { templates: [{ template: 'clean-oven' }], areaNames }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it('adds a template again once its copy is removed (ADR-0001 §1, clarification)', async () => {
+    const head = await founded();
+    const [oven] = await added(head, 'clean-oven');
+    await inHousehold(db, head.householdId, (tx) =>
+      tx
+        .update(tasks)
+        .set({ removed: true })
+        .where(eq(tasks.id, oven ?? '')),
+    );
+    expect(
+      await addTemplates(head, { templates: [{ template: 'clean-oven' }], areaNames }),
+    ).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it('waits for a copy added at the same moment, and adds no second one (CODE-3, TEST-10)', async () => {
+    const head = await founded();
+    let adding: ReturnType<typeof addTemplates> | undefined;
+    await inHousehold(db, head.householdId, async (tx) => {
+      // As another add does: the household's lock, then the copy.
+      await tx.select({ id: households.id }).from(households).for('update');
+      await tx.insert(tasks).values({
+        householdId: head.householdId,
+        name: null,
+        template: 'clean-oven',
+        duration: 45,
+        everyCount: 3,
+        everyUnit: 'months',
+        start: '2026-10-08',
+        timing: 'flexible',
+        onMiss: 'roll over',
+      });
+      adding = addTemplates(head, { templates: [{ template: 'clean-oven' }], areaNames });
+      await untilWaitedOn(tx);
+    });
+    expect(await adding).toEqual({ ok: false, error: 'added', templates: ['clean-oven'] });
+    expect((await stored(head)).tasks).toHaveLength(1);
   });
 
   it('is for heads with two factors only (ADR-0001 §2, ADR-0010 §3)', async () => {
