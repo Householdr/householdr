@@ -1,7 +1,7 @@
 import type { Browser, TestInfo } from '@playwright/test';
 import type { TestAccount } from '@householdr/auth/testing';
 import { calendarDays } from '../src/lib/intl';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, waitsForHydration } from './fixtures';
 import { ownNetwork } from './proxy';
 
 // Every member's balance and what each settled week changed it by, which every member sees
@@ -34,6 +34,7 @@ const deviceOf = async (
     hasTouch,
     userAgent,
   });
+  if (javaScriptEnabled) waitsForHydration(context);
   await forceFlags(context, baseURL, flags);
   return context;
 };

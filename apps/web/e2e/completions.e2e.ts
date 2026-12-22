@@ -1,5 +1,5 @@
 import type { Browser, Page, TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, waitsForHydration } from './fixtures';
 import { ownNetwork } from './proxy';
 
 // Marking the tasks of this week's published plan done, and undoing it (ADR-0006 §4): one tap for
@@ -40,6 +40,7 @@ const deviceOf = async (
     hasTouch,
     userAgent,
   });
+  if (javaScriptEnabled) waitsForHydration(context);
   await forceFlags(context, baseURL, flags);
   return context;
 };

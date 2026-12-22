@@ -1,5 +1,5 @@
 import type { Browser, Page, TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, waitsForHydration } from './fixtures';
 import { ownNetwork } from './proxy';
 
 // Start, the last step of setting up a household (ADR-0007 §2 step 7, §3): a head starts now and
@@ -27,6 +27,7 @@ const deviceOf = async (browser: Browser, testInfo: TestInfo, who: string) => {
     hasTouch,
     userAgent,
   });
+  waitsForHydration(context);
   await forceFlags(context, baseURL, flags);
   return context;
 };

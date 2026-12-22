@@ -5,6 +5,7 @@ import {
   forceFlags,
   signInWithForm,
   test,
+  waitsForHydration,
   withAuthenticator,
 } from './fixtures';
 import { forgetMail, mailTo } from './mail';
@@ -173,6 +174,7 @@ for (const javaScriptEnabled of [true, false]) {
         extraHTTPHeaders: proxyHeaders,
         javaScriptEnabled: true,
       });
+      waitsForHydration(laptop);
       await forceFlags(laptop, baseURL, flags);
       const there = await laptop.newPage();
       await withAuthenticator(there);

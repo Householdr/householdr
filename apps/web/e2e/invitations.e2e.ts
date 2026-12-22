@@ -1,5 +1,13 @@
 import type { Browser, Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test, withAuthenticator } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  signIn,
+  test,
+  waitsForHydration,
+  withAuthenticator,
+} from './fixtures';
 import { termsUrl } from './global-setup';
 import { forgetMail, signUpLink } from './mail';
 import { ownNetwork } from './proxy';
@@ -29,6 +37,7 @@ async function someoneElse(
     // From a network of their own, so that limits per network don't count other tests' requests.
     extraHTTPHeaders: ownNetwork(`${test.info().testId}-invitee`),
   });
+  if (javaScriptEnabled) waitsForHydration(context);
   await forceFlags(context, baseURL, flags);
   return context.newPage();
 }

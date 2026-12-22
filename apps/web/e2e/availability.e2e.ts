@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { calendarDay } from '../src/lib/intl';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, waitsForHydration } from './fixtures';
 import { ownNetwork } from './proxy';
 
 // Who is away when: members plan their days away, heads plan them for profiles without an
@@ -186,6 +186,7 @@ for (const javaScriptEnabled of [true, false]) {
         hasTouch,
         userAgent,
       });
+      if (javaScriptEnabled) waitsForHydration(theirs);
       try {
         await forceFlags(theirs, testInfo.project.use.baseURL, flags);
         const other = await theirs.newPage();

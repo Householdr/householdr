@@ -1,5 +1,5 @@
 import type { Browser, Page, TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, waitsForHydration } from './fixtures';
 import { ownNetwork } from './proxy';
 
 // The account's own notification settings (ADR-0014 §3, clarifications): a channel for each
@@ -32,6 +32,7 @@ const otherDevice = async (browser: Browser, testInfo: TestInfo, javaScriptEnabl
     hasTouch,
     userAgent,
   });
+  if (javaScriptEnabled) waitsForHydration(context);
   await forceFlags(context, baseURL, flags);
   return context;
 };

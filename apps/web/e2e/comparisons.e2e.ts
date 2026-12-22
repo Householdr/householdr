@@ -1,6 +1,6 @@
 import type { testAccounts } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, waitsForHydration } from './fixtures';
 import { ownNetwork } from './proxy';
 
 // The comparison game: a member says which of two tasks is harder for them, shown in a random
@@ -143,6 +143,7 @@ test('another member sees none of a member’s answers, and the other way round'
     baseURL,
     extraHTTPHeaders: ownNetwork(`${testInfo.testId}-sam`),
   });
+  waitsForHydration(elsewhere);
   await forceFlags(elsewhere, baseURL, flags);
   const theirs = await elsewhere.newPage();
   await signIn(theirs, sam, `/households/${id}`);

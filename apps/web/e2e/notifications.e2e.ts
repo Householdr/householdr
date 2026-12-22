@@ -1,6 +1,6 @@
 import type { Browser, TestInfo } from '@playwright/test';
 import { calendarDays } from '../src/lib/intl';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, waitsForHydration } from './fixtures';
 import { ownNetwork } from './proxy';
 
 // A member's own notifications from a household, newest first, each a link to the plan it is
@@ -27,6 +27,7 @@ const deviceOf = async (browser: Browser, testInfo: TestInfo, who: string) => {
     hasTouch,
     userAgent,
   });
+  waitsForHydration(context);
   await forceFlags(context, baseURL, flags);
   return context;
 };

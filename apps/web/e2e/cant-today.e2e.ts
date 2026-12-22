@@ -1,5 +1,5 @@
 import { weekDay } from '../src/lib/intl';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, waitsForHydration } from './fixtures';
 import { ownNetwork } from './proxy';
 
 // "I can't today": a member says it with one tap, to the end of today or a later day of the
@@ -92,6 +92,7 @@ test('another adult sees until which day, and can’t change it', async ({
     baseURL: testInfo.project.use.baseURL,
     extraHTTPHeaders: ownNetwork(`${testInfo.testId}-alex`),
   });
+  waitsForHydration(theirs);
   try {
     await forceFlags(theirs, testInfo.project.use.baseURL, flags);
     const other = await theirs.newPage();

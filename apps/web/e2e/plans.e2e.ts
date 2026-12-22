@@ -1,6 +1,6 @@
 import type { Browser, Page, TestInfo } from '@playwright/test';
 import { calendarDays } from '../src/lib/intl';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, forceFlags, signIn, test, waitsForHydration } from './fixtures';
 import { ownNetwork } from './proxy';
 
 // Each week's plan: heads see the draft and can publish it early, everyone sees the published plan,
@@ -37,6 +37,7 @@ const alexDevice = async (browser: Browser, testInfo: TestInfo, javaScriptEnable
     hasTouch,
     userAgent,
   });
+  if (javaScriptEnabled) waitsForHydration(context);
   await forceFlags(context, baseURL, flags);
   return context;
 };
