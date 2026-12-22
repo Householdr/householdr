@@ -46,6 +46,7 @@ enforces it.
 - [Development standards](docs/standards/README.md): how code is written, as numbered rules
   (`PROC-*`, `PRIN-*`, `CODE-*`, `UI-*`, `TEST-*`, `SEC-*`).
 - [Self-hosting Householdr](docs/self-hosting.md): running an instance of your own.
+- [Releasing Householdr](docs/releasing.md): how a release happens, and what to do when one fails.
 - [AGENTS.md](AGENTS.md): the entry point for AI coding agents.
 
 ## Self-hosting
