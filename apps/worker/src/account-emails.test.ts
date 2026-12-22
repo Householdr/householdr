@@ -120,6 +120,9 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
     expect(subject).toBe('The e-mail address of your Householdr account was changed');
     expect(text).toContain('This address no longer signs in to it');
     expect(text).toContain('Sign in with a passkey if you have one');
+    // The change is one-way: without a way to sign in, the way back is a new invitation
+    // (ADR-0010 §8, ADR-0028).
+    expect(text).toContain('a head of your household can invite you to your profile again');
     expect(text).not.toContain('@');
     expect(html).not.toContain('<a ');
   });

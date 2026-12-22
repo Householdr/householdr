@@ -91,6 +91,7 @@ const on = {
   swaps: false,
   'account-page': false,
   'password-change': false,
+  'email-change': false,
 };
 type Locals = App.Locals;
 const loadFor = (locals: Partial<Locals>, address = 'https://householdr.example.org/security') =>
@@ -610,6 +611,109 @@ describe('the security page’s password (ADR-0010 §2, §6)', () => {
   it('isn’t there while its flag is off (CODE-20)', async () => {
     const session = await signedIn();
     const { thrown } = await submit('password', session, { password: newPassword });
+    expect(isHttpError(thrown) && thrown.status).toBe(404);
+  });
+});
+
+describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => {
+  const withEmail = { ...on, 'email-change': true };
+
+  /** Makes the session's sign-in 11 minutes old, no longer recent (ADR-0010 §6). */
+  const signedInLongAgo = async (sessionId: string) => {
+    const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
+    await test.context.db.$client.query('update auth.sessions set created_at = $1 where id = $2', [
+      at,
+      sessionId,
+    ]);
+  };
+
+  /** The kinds and addresses of the account e-mails waiting for the session's account. */
+  const waiting = async (session: NonNullable<Locals['session']>) =>
+    (
+      await test.context.db.$client.query<{ kind: string; email: string | null }>(
+        'select kind, email from auth.account_emails where account_id = $1',
+        [session.accountId],
+      )
+    ).rows;
+
+  it('shows the account’s address, while its flag is on', async () => {
+    const session = await signedIn();
+    const { address } = (await loadFor({ session, flags: withEmail })).email ?? {};
+    expect(address).toMatch(/^person-\d+@example\.org$/);
+    expect((await loadFor({ session })).email).toBeNull();
+  });
+
+  it('sends the new address a link, and says so as it would for any address', async () => {
+    const session = await signedIn();
+    const { returned } = await submit(
+      'email',
+      session,
+      { email: ' Someone.New@Example.org ' },
+      withEmail,
+    );
+    expect(returned).toEqual({ email: 'sent', to: 'someone.new@example.org' });
+    expect(await waiting(session)).toEqual([
+      { kind: 'email-change', email: 'someone.new@example.org' },
+    ]);
+  });
+
+  it('gives the reason no link was sent, keeping what was typed', async () => {
+    const session = await signedIn();
+    const { returned } = await submit('email', session, { email: 'not an address' }, withEmail);
+    expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
+      400,
+      { email: 'invalid', typed: 'not an address' },
+    ]);
+  });
+
+  it('says to try again later over the account’s limit, keeping what was typed (ADR-0017 §5)', async () => {
+    const session = await signedIn();
+    for (const n of ['1', '2', '3']) {
+      const { returned } = await submit(
+        'email',
+        session,
+        { email: `new-${n}@example.org` },
+        withEmail,
+      );
+      expect(returned).toMatchObject({ email: 'sent' });
+    }
+    const { returned } = await submit('email', session, { email: 'new-4@example.org' }, withEmail);
+    expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
+      429,
+      { email: 'later', typed: 'new-4@example.org' },
+    ]);
+    expect(await waiting(session)).toHaveLength(3);
+  });
+
+  it('asks to confirm it’s you first when the sign-in isn’t recent (ADR-0010 §6)', async () => {
+    const session = await signedIn();
+    await signedInLongAgo(session.id);
+    const { returned } = await submit('email', session, { email: 'new@example.org' }, withEmail);
+    expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
+      403,
+      { done: 'confirm' },
+    ]);
+    expect(await waiting(session)).toEqual([]);
+  });
+
+  it('confirms it’s you while only changing the address is released', async () => {
+    const session = await signedIn();
+    await signedInLongAgo(session.id);
+    const { thrown } = await submit('confirm', session, { password }, withEmail);
+    expect(isRedirect(thrown) && thrown).toMatchObject({
+      status: 303,
+      location: '/security?confirmed',
+    });
+  });
+
+  it('refuses a request without a session', async () => {
+    const { thrown } = await submit('email', null, { email: 'new@example.org' }, withEmail);
+    expect(isHttpError(thrown) && thrown.status).toBe(401);
+  });
+
+  it('isn’t there while its flag is off (CODE-20)', async () => {
+    const session = await signedIn();
+    const { thrown } = await submit('email', session, { email: 'new@example.org' });
     expect(isHttpError(thrown) && thrown.status).toBe(404);
   });
 });

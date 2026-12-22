@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -65,4 +66,12 @@
     <dt class="text-sm font-medium">{m['account.email']()}</dt>
     <dd class="wrap-break-word">{data.details.email}</dd>
   </dl>
+  {#if data.flags['email-change']}
+    <a
+      href={resolve('/security#email')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['account.change-email']()}
+    </a>
+  {/if}
 </main>

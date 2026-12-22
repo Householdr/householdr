@@ -5,6 +5,7 @@ import {
   accountTwoFactor,
   changePassword,
   confirmWithPassword,
+  requestEmailChange,
   finishTwoFactor,
   removePasskey,
   replaceRecoveryCodes,
@@ -46,11 +47,19 @@ function passwordSession(locals: App.Locals): Session {
   return locals.session;
 }
 
+/** Changing the address exists while signing in and changing it here are released (CODE-20). */
+function emailSession(locals: App.Locals): Session {
+  if (!locals.flags['sign-in'] || !locals.flags['email-change']) error(404);
+  if (!locals.session) error(401);
+  return locals.session;
+}
+
 /**
  * The session that confirms it's you, while a way of signing in that needs it is released: the
- * password, passkeys or two-factor (ADR-0010 §6).
+ * e-mail address, the password, passkeys or two-factor (ADR-0010 §6).
  */
 function confirmingSession(locals: App.Locals): Session {
+  if (locals.flags['email-change']) return emailSession(locals);
   if (locals.flags['password-change']) return passwordSession(locals);
   return locals.flags['two-factor'] ? twoFactorSession(locals) : passkeysSession(locals);
 }
@@ -78,18 +87,24 @@ export const load = (async ({ locals, url }) => {
   const devices = await signedInDevices(context, session);
   const twoFactor = await accountTwoFactor(context, session);
   const passkeys = locals.flags.passkeys ? await passkeysOf(context, session) : null;
+  // The address the account signs in with and gets its e-mails at (ADR-0010 §1, §2).
+  const address =
+    locals.flags['email-change'] || locals.flags['password-change']
+      ? await accountAddress(context, session)
+      : '';
   return {
     devices: devices.map(({ lastUsed, ...device }) => ({
       ...device,
       daysSinceUse: daysSince(now, lastUsed),
     })),
     passkeys,
+    email: locals.flags['email-change'] ? { address } : null,
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14).
     password: locals.flags['password-change']
       ? {
           set: await accountHasPassword(context, session),
-          address: await accountAddress(context, session),
+          address,
         }
       : null,
     // Nothing about it for an account without a password, whose passkeys are two factors.
@@ -148,6 +163,19 @@ export const actions = {
       return fail(429, { confirm: result.error, seconds: Math.ceil(seconds) });
     }
     return fail(400, { confirm: result.error });
+  },
+  // Sends a link to a new address, which changes the account's once it is confirmed there (ADR-0010
+  // §1, §2). The answer is the same whether or not the address has an account, and so is the limit
+  // (ADR-0017 §5, clarification).
+  email: async ({ locals, request }) => {
+    const session = emailSession(locals);
+    const form = await request.formData();
+    const typed = form.get('email');
+    const result = await requestEmailChange(await authContext(), session, { email: typed });
+    if (result.ok) return { email: 'sent' as const, to: result.email };
+    if (result.error === 'confirm') return fail(403, { done: 'confirm' as const });
+    const kept = typeof typed === 'string' ? typed : '';
+    return fail(result.error === 'later' ? 429 : 400, { email: result.error, typed: kept });
   },
   // Sets a new password, or a first one (ADR-0010 §2). It never comes back into the page
   // (ADR-0011 §6, clarification).

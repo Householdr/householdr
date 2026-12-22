@@ -30,6 +30,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     swaps: false,
     'account-page': false,
     'password-change': false,
+    'email-change': false,
   };
 
   it('turns the flags a test names on or off, and leaves the rest', () => {

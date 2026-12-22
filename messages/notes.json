@@ -3403,7 +3403,91 @@
     "needsReview": ["nl"]
   },
   "email.email-changed.not-you": {
-    "note": "What to do if the person didn't change it, in the e-mail to the previous address. A password no longer helps, since it signs in with the new address.",
+    "note": "What to do if the person didn't change it, in the e-mail to the previous address: change it back from a device still signed in, or be invited to their profile again (ADR-0010 §8). The change is one-way, so there is no link to undo it (ADR-0028). A password no longer helps, since it signs in with the new address.",
+    "needsReview": ["nl"]
+  },
+  "security.email": {
+    "note": "Heading of the security page's section for the account's e-mail address (ADR-0010 §1, §2).",
+    "needsReview": ["nl"]
+  },
+  "security.email-intro": {
+    "note": "Under the e-mail address heading. {email} is the account's current address.",
+    "needsReview": ["nl"]
+  },
+  "security.new-email": {
+    "note": "Label of the field for the account's new address.",
+    "needsReview": ["nl"]
+  },
+  "security.new-email-hint": {
+    "note": "Hint under the new address field: nothing changes before the new address is confirmed on the link's page.",
+    "needsReview": ["nl"]
+  },
+  "security.change-email": {
+    "note": "Button that sends the link to the new address.",
+    "needsReview": ["nl"]
+  },
+  "security.email-sent": {
+    "note": "Status after asking for a new address. The same words whether or not the address has an account, so it never shows that (ADR-0010 §2).",
+    "needsReview": ["nl"]
+  },
+  "security.email-failed": {
+    "note": "Heading of the box that says why no link was sent to a new address.",
+    "needsReview": ["nl"]
+  },
+  "security.email-same": {
+    "note": "The new address typed is the account's current one.",
+    "needsReview": ["nl"]
+  },
+  "security.email-later": {
+    "note": "Over the account's limit on asking for a new address (ADR-0017 §5, clarification): the same words whatever the address, so they never show whether it has an account.",
+    "needsReview": ["nl"]
+  },
+  "security.email-confirm-first": {
+    "note": "Link in the e-mail address section, to the confirm-it's-you step above it, while the sign-in isn't recent (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
+  "change-email.page-title": {
+    "note": "Browser tab title of the page the link in the e-mail opens (ADR-0010 §1, §2).",
+    "needsReview": ["nl"]
+  },
+  "change-email.title": {
+    "note": "Heading of the page the link in the e-mail opens (ADR-0010 §1, §2).",
+    "needsReview": ["nl"]
+  },
+  "change-email.intro": {
+    "note": "On the confirm page. {email} is the new address the link was sent to; only its reader holds the link.",
+    "needsReview": ["nl"]
+  },
+  "change-email.confirm": {
+    "note": "Button on the confirm page that makes the change. A button, so a mail scanner opening the link changes nothing.",
+    "needsReview": ["nl"]
+  },
+  "change-email.done": {
+    "note": "Status once the address changed.",
+    "needsReview": ["nl"]
+  },
+  "change-email.expired": {
+    "note": "The link was used already, expired, or never was one.",
+    "needsReview": ["nl"]
+  },
+  "change-email.taken": {
+    "note": "Only the account that asked, signed in with the link sent to the new address, sees this: they read that mailbox, so it shows nothing they don't know.",
+    "needsReview": ["nl"]
+  },
+  "change-email.other-account": {
+    "note": "The link was opened while signed in to an account other than the one that asked; only that one confirms it (ADR-0017 §2). Names neither account.",
+    "needsReview": ["nl"]
+  },
+  "change-email.continue": {
+    "note": "Link to the app, after the address changed, or when the link is another account's.",
+    "needsReview": ["nl"]
+  },
+  "change-email.settings": {
+    "note": "Link to the e-mail address section of the security page, when the link no longer works or the address got an account: where to ask for a new link. Like the unsubscribe page's link to its settings.",
+    "needsReview": ["nl"]
+  },
+  "account.change-email": {
+    "note": "Link on the account page, next to the address, to the security page's e-mail address section.",
     "needsReview": ["nl"]
   }
 }

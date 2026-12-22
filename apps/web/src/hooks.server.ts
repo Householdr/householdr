@@ -22,6 +22,8 @@ const tokenLinkPages = new Set([
   '/invitation/passkey',
   '/unsubscribe/[token]',
   '/unsubscribe',
+  '/change-email/[token]',
+  '/change-email',
 ]);
 
 /**
