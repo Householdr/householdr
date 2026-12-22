@@ -1,7 +1,6 @@
-import type { Browser, Page, TestInfo } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { calendarDays } from '../src/lib/intl';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { ownNetwork } from './proxy';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Each week's plan: heads see the draft and can publish it early, everyone sees the published plan,
 // and each task says why it went to whoever has it (ADR-0006 §2, ADR-0007 §5). Behind its release
@@ -20,25 +19,6 @@ const openPlan = async (page: Page, id: string) => {
   await expect(page).toHaveURL(`/households/${id}/plan`);
   await expect(page).toHaveTitle('Plan · Ash Lane · Householdr');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plan');
-};
-
-/** Signs Alex in on a device of their own, as the test's project sets devices up. */
-const alexDevice = async (browser: Browser, testInfo: TestInfo, javaScriptEnabled: boolean) => {
-  const { viewport, colorScheme, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL } =
-    testInfo.project.use;
-  const context = await browser.newContext({
-    baseURL,
-    extraHTTPHeaders: ownNetwork(`${testInfo.testId}-alex`),
-    javaScriptEnabled,
-    viewport,
-    colorScheme,
-    deviceScaleFactor,
-    isMobile,
-    hasTouch,
-    userAgent,
-  });
-  await forceFlags(context, baseURL, flags);
-  return context;
 };
 
 for (const javaScriptEnabled of [true, false]) {
@@ -61,7 +41,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.draftNextWeek(id);
 
       // Only heads see the draft (ADR-0006 §2, clarification).
-      const theirs = await alexDevice(browser, testInfo, javaScriptEnabled);
+      const theirs = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);

@@ -1,6 +1,5 @@
-import type { Browser, Page, TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { ownNetwork } from './proxy';
+import type { Page } from '@playwright/test';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Start, the last step of setting up a household (ADR-0007 §2 step 7, §3): a head starts now and
 // publishes this week's draft for the days left, or starts on the week start day and is told when
@@ -12,24 +11,6 @@ const flags = { 'sign-in': true, onboarding: true, plans: true, 'activity-log': 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
 });
-
-/** Another person's device, as the test's project sets devices up, from a network of its own. */
-const deviceOf = async (browser: Browser, testInfo: TestInfo, who: string) => {
-  const { viewport, colorScheme, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL } =
-    testInfo.project.use;
-  const context = await browser.newContext({
-    baseURL,
-    extraHTTPHeaders: ownNetwork(`${testInfo.testId}-${who}`),
-    viewport,
-    colorScheme,
-    deviceScaleFactor,
-    isMobile,
-    hasTouch,
-    userAgent,
-  });
-  await forceFlags(context, baseURL, flags);
-  return context;
-};
 
 /** Opens the Start page from the household's page, where a head in setup is led to it. */
 const openStart = async (page: Page, id: string) => {
@@ -171,7 +152,7 @@ test('the activity log lists what was set before the start, the head’s own sha
   await expect(page).toHaveURL(`/households/${id}?started`);
 
   // Every member sees it, by name, themselves as "you", and no share or day (ADR-0018 §5).
-  const theirs = await deviceOf(browser, testInfo, 'alex');
+  const theirs = await deviceOf(browser, 'alex', flags);
   try {
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -211,7 +192,7 @@ test('only heads are led to Start, and its page is forbidden to anyone else', as
   };
   await accounts.add(noSecondFactor);
   const theirs = await accounts.addHousehold(noSecondFactor.email, 'Birch Court');
-  const context = await deviceOf(browser, testInfo, 'sam');
+  const context = await deviceOf(browser, 'sam', flags);
   try {
     const other = await context.newPage();
     await signIn(other, noSecondFactor, `/households/${theirs}`);

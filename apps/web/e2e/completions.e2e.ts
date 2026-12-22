@@ -1,6 +1,5 @@
-import type { Browser, Page, TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { ownNetwork } from './proxy';
+import type { Page, TestInfo } from '@playwright/test';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Marking the tasks of this week's published plan done, and undoing it (ADR-0006 §4): one tap for
 // one's own, a choice of who did it for anything else, the day for others and the time for those
@@ -19,30 +18,6 @@ const flags = {
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
 });
-
-/** Another person's device, as the test's project sets devices up, from a network of its own. */
-const deviceOf = async (
-  browser: Browser,
-  testInfo: TestInfo,
-  who: string,
-  javaScriptEnabled = true,
-) => {
-  const { viewport, colorScheme, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL } =
-    testInfo.project.use;
-  const context = await browser.newContext({
-    baseURL,
-    extraHTTPHeaders: ownNetwork(`${testInfo.testId}-${who}`),
-    javaScriptEnabled,
-    viewport,
-    colorScheme,
-    deviceScaleFactor,
-    isMobile,
-    hasTouch,
-    userAgent,
-  });
-  await forceFlags(context, baseURL, flags);
-  return context;
-};
 
 /** Opens the plan from the household's page, and returns this week's. */
 const thisWeek = async (page: Page, id: string) => {
@@ -109,7 +84,7 @@ for (const javaScriptEnabled of [true, false]) {
       }
 
       // Another member sees the day it was done, never the time, and can't undo it.
-      const theirs = await deviceOf(browser, testInfo, 'alex', javaScriptEnabled);
+      const theirs = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);
@@ -169,7 +144,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(own).toContainText('Logged by you.');
 
       // Alex is credited too, so sees the time, and may undo it (ADR-0006 §4, clarification).
-      const theirs = await deviceOf(browser, testInfo, 'alex', javaScriptEnabled);
+      const theirs = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
       try {
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);
@@ -208,7 +183,7 @@ test('of two members marking a task done at once, the second is told who did it 
   await expect(box).not.toBeChecked();
 
   // Alex picks it up on a device of their own, while Robin's page still shows it open.
-  const theirs = await deviceOf(browser, testInfo, 'alex');
+  const theirs = await deviceOf(browser, 'alex', flags);
   try {
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -277,7 +252,7 @@ test('a member’s own task done by someone else shows ticked, and they may not 
   await expect(picked).toContainText(new RegExp(`Done today at ${time} by you\\.`));
 
   // Alex sees their task ticked, but neither logged it nor did it, so can't untick it.
-  const theirs = await deviceOf(browser, testInfo, 'alex');
+  const theirs = await deviceOf(browser, 'alex', flags);
   try {
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);

@@ -1,7 +1,6 @@
 import type { testAccounts } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { ownNetwork } from './proxy';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // The comparison game: a member says which of two tasks is harder for them, shown in a random
 // order, and sees what their answers change as an order of their tasks, without figures, which
@@ -123,7 +122,6 @@ for (const javaScriptEnabled of [true, false]) {
 test('another member sees none of a member’s answers, and the other way round', async ({
   page,
   browser,
-  baseURL,
   accounts,
   account,
 }, testInfo) => {
@@ -139,11 +137,7 @@ test('another member sees none of a member’s answers, and the other way round'
   const before = await yours.getByRole('listitem').allInnerTexts();
   expect(before).toHaveLength(3);
 
-  const elsewhere = await browser.newContext({
-    baseURL,
-    extraHTTPHeaders: ownNetwork(`${testInfo.testId}-sam`),
-  });
-  await forceFlags(elsewhere, baseURL, flags);
+  const elsewhere = await deviceOf(browser, 'sam', flags);
   const theirs = await elsewhere.newPage();
   await signIn(theirs, sam, `/households/${id}`);
   await theirs.getByRole('link', { name: title }).click();
