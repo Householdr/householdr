@@ -122,6 +122,15 @@ Households use whatever phone they have, often old and on mobile data:
 - Each route ships at most **100 KB of compressed JavaScript** on first load. The `🛠️ Bundle` job
   reports the size per route in the run summary and fails above the budget; this costs no extra CI
   minutes ([ADR-0009](0009-development-workflow-and-releases.md) §4).
+
+  > **Clarification (2026-12-22):** the budget is **100,000 bytes of brotli-compressed JavaScript**
+  > in the production build's output: what a browser downloads, since the web app serves its
+  > scripts precompressed with brotli. The test build
+  > ([ADR-0009](0009-development-workflow-and-releases.md) §5, clarification) isn't measured. A
+  > route's first load is SvelteKit's client entry plus the scripts its layouts and its page
+  > preload, each counted once; the service worker isn't part of it. An older client without brotli
+  > gets gzip and downloads somewhat more.
+
 - Server rendering and form actions mean core pages work before JavaScript arrives
   ([ADR-0008](0008-tech-stack.md) §4).
 
