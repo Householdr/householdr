@@ -2191,7 +2191,7 @@
     "needsReview": ["nl"]
   },
   "notifications.plan-changed": {
-    "note": "A notification for a member whose published plan changed: a task was given to them when someone couldn't, a head removed a member, or a one-off task was added, or a head moved one of theirs to someone else or to them (ADR-0014 §2, §4, clarifications). Never says why. A member leaving sends nothing (ADR-0018 §8). Changes within 5 minutes make one notification, so {count} is how many of their tasks changed then. {days} is the week's first and last day, such as “12–18 October 2026”. A link to the plan.",
+    "note": "A notification for a member whose published plan changed: a task was given to them when someone couldn't, a head removed a member, or a one-off task was added, or a head moved one of theirs to someone else or to them (ADR-0014 §2, §4, clarifications). Never says why. A member leaving sends nothing (ADR-0018 §8). Changes within 5 minutes make one notification, so {count} is how many of their tasks changed then, in this week's plan and the next one's together. So it names no week. A link to the plan of the first week with a change.",
     "needsReview": ["nl"]
   },
   "notifications.swap-hand-off": {

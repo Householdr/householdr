@@ -22,10 +22,10 @@ import type { Planning } from '../plans/planning';
 import { reallocateLeaver } from '../plans/reallocate';
 
 /**
- * Tells the proposer of each of `closed`, swaps proposed to a member whose membership ended, that
- * it no longer applies, in the neutral words of any swap that closes, never that they left
- * (ADR-0018 §8; ADR-0014 §2, clarification). The member who proposed a swap that closes this way
- * is told nothing new: their entry says it no longer applies.
+ * Tells the proposer of each of `closed`, swaps proposed to a member a head removed, that it no
+ * longer applies, in the neutral words of any swap that closes (ADR-0019 §6; ADR-0014 §2,
+ * clarification). The member a swap from the removed member was offered to is told nothing new:
+ * their entry says it no longer applies.
  */
 async function tellClosed(
   tx: Transaction,
@@ -104,11 +104,15 @@ export async function endMembership(
       ),
     )
     .returning({ id: swaps.id, give: swaps.give, from: swaps.fromMember, to: swaps.toMember });
-  await tellClosed(
-    tx,
-    { householdId, now, actor: removedBy ?? memberId },
-    closed.filter(({ to }) => to === memberId),
-  );
+  // Leaving, and deleting an account, close them silently: they send other members nothing
+  // (ADR-0018 §8; ADR-0014 §2, clarification). A head removing a member isn't leaving.
+  if (removedBy !== undefined) {
+    await tellClosed(
+      tx,
+      { householdId, now, actor: removedBy },
+      closed.filter(({ to }) => to === memberId),
+    );
+  }
   // Leaving tells nobody, not even whoever gets their tasks (ADR-0018 §8); a head removing them
   // tells those, as any re-allocation does (ADR-0014 §2, clarification).
   const telling = removedBy === undefined ? undefined : { householdId, actor: removedBy };

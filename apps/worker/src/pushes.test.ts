@@ -152,10 +152,10 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       pushContent({ ...push, about: { kind: 'plan.changed', week, count } }, 'h-1');
     expect(said(1)).toEqual({
       title: 'Ash Lane',
-      body: '1 task in your plan for 12–18 October 2026 changed.',
+      body: '1 task in your plan changed.',
       path: '/households/h-1/plan',
     });
-    expect(said(3).body).toBe('3 tasks in your plan for 12–18 October 2026 changed.');
+    expect(said(3).body).toBe('3 tasks in your plan changed.');
   });
 });
 

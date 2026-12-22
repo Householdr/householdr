@@ -49,9 +49,8 @@ export type NotificationEvent =
  * The members told about `event` (ADR-0014 §2, ADR-0006 §5, clarifications): heads for a draft
  * ready for review, each member with an occurrence in a published plan, each member whose plan
  * changed, the member a swap is proposed to, and the member who proposed it once it is answered or
- * closed.
- * Only members with an account,
- * who can read it, and never `actor`, whose own action it was.
+ * closed. Only members with an account, who can read it, and never `actor`, whose own action it
+ * was.
  */
 export function recipients(
   event: NotificationEvent,

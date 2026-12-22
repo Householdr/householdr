@@ -39,7 +39,8 @@ export function sentence(about: NotificationAbout, culture: string) {
     case 'plan.published':
       return m['notifications.plan-published']({ days: days() }, say);
     case 'plan.changed':
-      return m['notifications.plan-changed']({ days: days(), count: about.count }, say);
+      // It may count tasks of two weeks, so it names neither (§4, clarification).
+      return m['notifications.plan-changed']({ count: about.count }, say);
     case 'swap.closed':
       // Never why, nor who (ADR-0018 §8).
       return m['notifications.swap-closed']({ give: about.give }, say);

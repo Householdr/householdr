@@ -42,10 +42,8 @@ export function useNotifications(
           days: calendarDays(about.week.first, about.week.last, locale),
         });
       case 'plan.changed':
-        return m['notifications.plan-changed']({
-          days: calendarDays(about.week.first, about.week.last, locale),
-          count: about.count,
-        });
+        // It may count tasks of two weeks, so it names neither (ADR-0014 §4, clarification).
+        return m['notifications.plan-changed']({ count: about.count });
       case 'swap.closed':
         // Never why, nor who (ADR-0018 §8).
         return m['notifications.swap-closed']({ give: about.give });

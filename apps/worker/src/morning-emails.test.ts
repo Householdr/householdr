@@ -151,6 +151,21 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(html).not.toContain('<i>');
   });
 
+  it('says a changed plan and a swap that no longer applies, cutting the task’s name', () => {
+    const give = `Dishes ${'x'.repeat(60)}`;
+    const notifications: PreparedEmail['notifications'] = [
+      { kind: 'plan.changed', week: days, count: 2 },
+      { kind: 'swap.closed', week: days, give },
+    ];
+    const { text } = morningEmail({ ...prepared, notifications }, 'h-1', origin);
+    expect(text).toContain(
+      [
+        '- 2 tasks in your plan changed.',
+        `- Your offer of ${give.slice(0, 49)}… no longer applies: one of its tasks changed.`,
+      ].join('\n'),
+    );
+  });
+
   it('writes the day with the conventions of the account’s country', () => {
     const { subject } = morningEmail({ ...prepared, culture: 'en-US' }, 'h-1', origin);
     expect(subject).toBe('Ash Lane: your notifications for Friday, October 9, 2026');

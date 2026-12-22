@@ -6,6 +6,7 @@ import {
   occurrences,
   tasks,
   type Database,
+  plans,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { and, asc, eq, gte } from 'drizzle-orm';
@@ -161,6 +162,29 @@ describe('a published plan (ADR-0014 §2, ADR-0006 §5)', () => {
     expect((await kept(h)).map((n) => n.kind)).toEqual(['plan.drafted']);
   });
 });
+
+/** Kim, an adult with an account, who joined before any plan, as Robin and Alex did. */
+const withKim = async (h: PlannedHousehold) => {
+  const [account] = await db
+    .insert(accounts)
+    .values({ name: 'kim', email: `kim-${crypto.randomUUID()}@example.org`, culture: 'en-BE' })
+    .returning({ id: accounts.id });
+  if (!account) throw new Error('No account');
+  const [kim] = await h.inIt((tx) =>
+    tx
+      .insert(members)
+      .values({
+        householdId: h.householdId,
+        name: 'Kim',
+        role: 'adult',
+        accountId: account.id,
+        joinedAt: new Date('2026-10-01T00:00:00Z'),
+      })
+      .returning({ id: members.id }),
+  );
+  if (!kim) throw new Error('No member');
+  return kim.id;
+};
 
 describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification)', () => {
   const released = settableFlags({ 'plan-change-notifications': true });
@@ -333,9 +357,9 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     expect(await offered(h.adult)).toEqual([true, false]);
   });
 
-  it('tells the proposer of a swap made to a member who leaves, never that they left', async () => {
+  it('closes the swaps of a member who leaves, telling nobody (ADR-0018 §8)', async () => {
     const { h, give, take } = await swapping();
-    // Robin offers Alex a task, and Alex offers Robin one; then Alex leaves, as "Former member".
+    // Robin offers Alex a task, and Alex offers Robin one; then Alex leaves.
     const toAlex = await proposeSwap(h.head, { from: h.robin, give: take.id, to: h.alex });
     const toRobin = await proposeSwap(h.adult, { from: h.alex, give: give.id, to: h.robin });
     if (!toAlex.ok || !toRobin.ok) throw new Error('A swap isn’t proposed');
@@ -344,15 +368,31 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     expect((await swaps(h)).map(({ to, kind }) => `${to} ${kind}`)).toEqual([
       'Alex swap.proposed',
       'Robin swap.proposed',
-      'Robin swap.closed',
     ]);
-    // Neither entry says who was on the other side, so neither shows that Alex left (ADR-0018 §8).
-    const list = await listed(h.head, released);
+    // Robin's entry of Alex's offer says it no longer applies, when Robin opens it.
+    expect(await listed(h.head, released)).toMatchObject({
+      notifications: [{ about: { kind: 'swap.proposed', applies: false } }, {}, {}],
+    });
+  });
+
+  it('tells the proposer of a swap made to a member a head removes, but that head', async () => {
+    const { h, give, take } = await swapping();
+    const kim = await withKim(h);
+    // Alex and Robin each offer Kim a task; then Robin removes Kim.
+    const fromAlex = await proposeSwap(h.adult, { from: h.alex, give: give.id, to: kim });
+    const fromRobin = await proposeSwap(h.head, { from: h.robin, give: take.id, to: kim });
+    if (!fromAlex.ok || !fromRobin.ok) throw new Error('A swap isn’t proposed');
+    h.clock.advance({ minutes: 1 });
+    const removing = { ...h.head, recentSignIn: true };
+    expect(await removeMember(removing, { member: kim })).toEqual({ ok: true });
+    const closed = (await swaps(h)).filter(({ kind }) => kind === 'swap.closed');
+    expect(closed.map(({ to }) => to)).toEqual(['Alex']);
+    // It names only the task offered: never who was on the other side, nor why (ADR-0018 §8).
+    const list = await listed(h.adult, released);
     if (!list.ok) throw new Error(list.error);
-    const [closed, offered] = list.notifications.map(({ about }) => about);
-    expect(closed).toMatchObject({ kind: 'swap.closed', give: take.task });
-    expect(closed).not.toHaveProperty('member');
-    expect(offered).toMatchObject({ kind: 'swap.proposed', applies: false });
+    const [told] = list.notifications.map(({ about }) => about);
+    expect(told).toMatchObject({ kind: 'swap.closed', give: give.task });
+    expect(told).not.toHaveProperty('member');
   });
 
   it('names a member who has since left as the household’s history does (ADR-0012 §6)', async () => {
@@ -372,29 +412,6 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
 
 describe('a changed plan (ADR-0014 §2, §4, ADR-0006 §5, clarifications)', () => {
   const released = settableFlags({ 'plan-change-notifications': true });
-
-  /** Kim, an adult with an account, who joined before any plan, as Robin and Alex did. */
-  const withKim = async (h: PlannedHousehold) => {
-    const [account] = await db
-      .insert(accounts)
-      .values({ name: 'kim', email: `kim-${crypto.randomUUID()}@example.org`, culture: 'en-BE' })
-      .returning({ id: accounts.id });
-    if (!account) throw new Error('No account');
-    const [kim] = await h.inIt((tx) =>
-      tx
-        .insert(members)
-        .values({
-          householdId: h.householdId,
-          name: 'Kim',
-          role: 'adult',
-          accountId: account.id,
-          joinedAt: new Date('2026-10-01T00:00:00Z'),
-        })
-        .returning({ id: members.id }),
-    );
-    if (!kim) throw new Error('No member');
-    return kim.id;
-  };
 
   /** The plan for `week` published, on its Wednesday, 10:00 in Brussels. */
   const underWay = async (h: PlannedHousehold) => {
@@ -547,6 +564,45 @@ describe('a changed plan (ADR-0014 §2, §4, ADR-0006 §5, clarifications)', () 
       { to: 'Alex', at: later, pushAfter: laterDue, emailAfter: laterDue, count: 1 },
       { to: 'Kim', at: later, pushAfter: laterDue, emailAfter: laterDue, count: 1 },
     ]);
+  });
+
+  it('gathers changes to this week’s plan and next week’s into one, linked to the first', async () => {
+    const h = await household();
+    await underWay(h);
+    const next = '2026-10-19';
+    await draftPlan(h.scheduler, { week: next });
+    await publishPlan(h.scheduler, { week: next });
+    const robins = await h.inIt((tx) =>
+      tx
+        .select({ id: assignments.id, version: assignments.version, week: plans.weekStart })
+        .from(assignments)
+        .innerJoin(plans, eq(plans.id, assignments.planId))
+        .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+        .where(
+          and(
+            eq(assignments.memberId, h.robin),
+            eq(occurrences.status, 'open'),
+            gte(occurrences.date, '2026-10-14'),
+          ),
+        ),
+    );
+    const later = robins.find((row) => row.week === next);
+    const sooner = robins.find((row) => row.week === week);
+    if (!later || !sooner) throw new Error('Robin has nothing to move in one of the weeks');
+    // A head moves one of next week's, then one of this week's: one notification, of both.
+    await move(h, later, h.alex);
+    h.clock.advance({ minutes: 1 });
+    await move(h, sooner, h.alex);
+    expect((await changes(h)).map(({ to, count }) => ({ to, count }))).toEqual([
+      { to: 'Alex', count: 2 },
+    ]);
+    const weeks = await h.inIt((tx) =>
+      tx
+        .select({ week: notifications.week })
+        .from(notifications)
+        .where(eq(notifications.kind, 'plan.changed')),
+    );
+    expect(weeks).toEqual([{ week }]);
   });
 
   it('lets a head’s own move undo a change they were told of, but never be news', async () => {

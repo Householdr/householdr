@@ -119,6 +119,16 @@ export function gatheredAt(first: Temporal.Instant): Temporal.Instant {
   return first.add(coalescing);
 }
 
+/**
+ * When a notification of `kind` made at `at` counts as made, for when its e-mail comes and how long
+ * it may wait (ADR-0014 §4, §5, clarifications): a changed plan's once its 5 minutes are over, as
+ * its push and e-mail are due then, so it never makes a second e-mail that morning; any other's at
+ * once.
+ */
+export function readyAt(kind: NotificationKind, at: Temporal.Instant): Temporal.Instant {
+  return kind === 'plan.changed' ? gatheredAt(at) : at;
+}
+
 /** Whether a change at `at` joins the notification of changes first made at `first`. */
 export function joinsChanges(first: Temporal.Instant, at: Temporal.Instant): boolean {
   return (

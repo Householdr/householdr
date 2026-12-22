@@ -1,4 +1,4 @@
-import { members, notifications, type Transaction } from '@householdr/db';
+import { assignments, members, notifications, plans, type Transaction } from '@householdr/db';
 import {
   gatheredAt,
   joinsChanges,
@@ -7,7 +7,7 @@ import {
   type Notifiable,
   type NotificationEvent,
 } from '@householdr/domain';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, min } from 'drizzle-orm';
 
 /** A notification about a plan: what happened, to the plan of which week, and in which swap. */
 interface PlanNotification {
@@ -58,11 +58,13 @@ export interface PlanChange {
  * Writes inside `tx` that the published plan of week `week` changed for the members of `changes`
  * at `at` (ADR-0014 §2, §4, clarifications): each with an account, never `actor`, is told how many
  * of their assignments changed, not why. A change within 5 minutes of the first change their
- * notification about that week gathers joins it, which counts the net change: one taken and given
- * back comes to nothing, and a notification that comes to nothing goes. Its push and e-mail are due
- * once the 5 minutes are over, so a head's several moves make one push. A later change makes a
- * notification of its own. `actor`'s own change only undoes one their gathering notification counts,
- * such as a task just given to them that they pass on: it is never news to them.
+ * notification in the household gathers joins it, in whichever of its published plans it is, and
+ * counts the net change: one taken and given back comes to nothing, and a notification that comes
+ * to nothing goes. It links to the earliest week with a change. Its push and e-mail are due once the
+ * 5 minutes are over, so a head's several moves make one push. A later change makes a notification
+ * of its own. `actor`'s own change only undoes one their gathering notification counts, such as a
+ * task just given to them that they pass on: it is never news to them. The gathering notification
+ * is locked as it is read, so a change made at the same moment waits for it, and can't be lost.
  */
 export async function notifyPlanChanged(
   tx: Transaction,
@@ -76,28 +78,28 @@ export async function notifyPlanChanged(
   const counted = actor !== undefined && changed.has(actor) ? [...told, actor] : told;
   for (const memberId of counted) {
     const theirs = changes.filter(({ member }) => member === memberId);
-    const assignments = [...new Set(theirs.map(({ assignment }) => assignment))];
+    const ids = [...new Set(theirs.map(({ assignment }) => assignment))];
     const [open] = await tx
       .select({ id: notifications.id, at: notifications.at, changed: notifications.changed })
       .from(notifications)
-      .where(
-        and(
-          eq(notifications.memberId, memberId),
-          eq(notifications.kind, 'plan.changed'),
-          eq(notifications.week, week.toString()),
-        ),
-      )
+      .where(and(eq(notifications.memberId, memberId), eq(notifications.kind, 'plan.changed')))
       .orderBy(desc(notifications.at))
-      .limit(1);
+      .limit(1)
+      .for('update');
     if (open && joinsChanges(Temporal.Instant.fromEpochMilliseconds(open.at.getTime()), at)) {
       const gathered = open.changed ?? [];
-      const counts =
-        memberId === actor ? assignments.filter((id) => gathered.includes(id)) : assignments;
+      const counts = memberId === actor ? ids.filter((id) => gathered.includes(id)) : ids;
       if (counts.length === 0) continue;
       const net = netChanges(gathered, counts);
-      await (net.length === 0
-        ? tx.delete(notifications).where(eq(notifications.id, open.id))
-        : tx.update(notifications).set({ changed: net }).where(eq(notifications.id, open.id)));
+      if (net.length === 0) {
+        await tx.delete(notifications).where(eq(notifications.id, open.id));
+        continue;
+      }
+      const first = await earliestWeek(tx, net);
+      await tx
+        .update(notifications)
+        .set({ changed: net, ...(first === null ? {} : { week: first }) })
+        .where(eq(notifications.id, open.id));
       continue;
     }
     if (memberId === actor) continue;
@@ -108,11 +110,21 @@ export async function notifyPlanChanged(
       kind: 'plan.changed',
       at: new Date(at.epochMilliseconds),
       week: week.toString(),
-      changed: assignments,
+      changed: ids,
       pushAfter: due,
       emailAfter: due,
     });
   }
+}
+
+/** The first week of the plans that assignments `ids` are in, none if none of them is left. */
+async function earliestWeek(tx: Transaction, ids: string[]) {
+  const [row] = await tx
+    .select({ week: min(plans.weekStart) })
+    .from(assignments)
+    .innerJoin(plans, eq(plans.id, assignments.planId))
+    .where(inArray(assignments.id, ids));
+  return row?.week ?? null;
 }
 
 /** The household's members, as recipients sees them. */

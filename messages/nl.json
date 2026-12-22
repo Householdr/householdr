@@ -808,8 +808,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{count} taak in je planning voor {days} is gewijzigd.",
-        "countPlural=other": "{count} taken in je planning voor {days} zijn gewijzigd."
+        "countPlural=one": "{count} taak in je planning is gewijzigd.",
+        "countPlural=other": "{count} taken in je planning zijn gewijzigd."
       }
     }
   ],

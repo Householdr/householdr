@@ -187,10 +187,8 @@ test('a member hears that their plan changed when someone can’t, never why', a
   await expect(you.getByRole('status')).toHaveText('Noted. Others see until which day, never why.');
 
   // Alex sees at once how many of their tasks changed, and opens the plan from it.
-  const today = Temporal.Now.plainDateISO('Europe/Brussels');
-  const days = daysOf(today.subtract({ days: today.dayOfWeek - 1 }));
   // As many as Robin had left, which depends on the day the test runs.
-  const said = `in your plan for ${days} changed.`;
+  const said = 'in your plan changed.';
   const device = await deviceOf(browser, testInfo, 'alex');
   try {
     const other = await device.newPage();
