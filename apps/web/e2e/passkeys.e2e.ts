@@ -70,6 +70,35 @@ test('adds a passkey, named after the device, and e-mails the member', async ({
   await mailTo(account.email, 'A passkey was added to your Householdr account');
 });
 
+test('asks for a factor again once a passkey was refused, as its confirmation is used up', async ({
+  page,
+  context,
+  baseURL,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await withAuthenticator(page);
+  await signInWithForm(page, account);
+  const section = page.getByRole('region', { name: 'Passkeys' });
+  await section.getByRole('button', { name: 'Add a passkey' }).click();
+  const confirming = section.getByRole('form', { name: 'Add a passkey' });
+  await confirming.getByLabel('Your current password').fill(account.password);
+  await confirming.getByRole('button', { name: 'Continue' }).click();
+  // The server gets something other than the passkey the browser made, and refuses it.
+  await page.route('**/security/passkeys', (route) =>
+    route.continue({ postData: JSON.stringify({ response: {} }) }),
+  );
+  await section.getByRole('button', { name: 'Add the passkey' }).click();
+  await expect(section.getByRole('status')).toHaveText(
+    'Adding the passkey didn’t work. Try again, or add it on another device.',
+  );
+  await expect(section.getByRole('button', { name: 'Add the passkey' })).toHaveCount(0);
+  await expect(section.getByRole('heading', { name: 'Passkeys', exact: true })).toBeFocused();
+  await expectAccessible(page, 'passkey refused');
+  await page.unroute('**/security/passkeys');
+  await addPasskeyOnPage(page, account.password);
+});
+
 /** Adds a passkey on the security page `page` shows, and signs out of this device. */
 async function addPasskeyAndSignOut(page: Page, password: string) {
   await addPasskeyOnPage(page, password);

@@ -114,6 +114,40 @@ const confirmed = async ({ session }: { session: Session }) => {
   if (!result.ok) throw new Error(`Not confirmed: ${result.error}`);
 };
 
+/** The session's confirmation to add a passkey, as the library's table has it. */
+const confirmation = async (session: Session) => {
+  const internal = await context.auth.$context;
+  const row = await internal.internalAdapter.findVerificationValue(`add-passkey:${session.id}`);
+  if (!row) throw new Error('No confirmation');
+  return row;
+};
+
+/** Makes the session's confirmation run out in `milliseconds`, or that long ago. */
+const expiresIn = async (session: Session, milliseconds: number) => {
+  const { id } = await confirmation(session);
+  await test.context.db
+    .update(verifications)
+    .set({ expiresAt: new Date(Date.now() + milliseconds) })
+    .where(eq(verifications.id, id));
+};
+
+/** A passkey the browser made for a new challenge of the session, not added yet. */
+const madeFor = async ({ session, cookie }: { session: Session; cookie: Cookie }) => {
+  const options = await passkeyOptions(context, session, headersWith(cookie));
+  if (!options.ok) throw new Error(`No options: ${options.error}`);
+  const response = testAuthenticator().register(
+    options.options as Parameters<ReturnType<typeof testAuthenticator>['register']>[0],
+    origin,
+  );
+  return { response, cookies: options.cookies };
+};
+
+/** Sends a passkey from `madeFor`, as the page does. */
+const add = (
+  { session, cookie }: { session: Session; cookie: Cookie },
+  { response, cookies }: Awaited<ReturnType<typeof madeFor>>,
+) => addPasskey(context, session, headersWith(cookie, ...cookies), { response }, client);
+
 /** Adds a passkey made by a test authenticator, as the security page's endpoints would. */
 const added = ({ session, cookie }: { session: Session; cookie: Cookie }) =>
   addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
@@ -267,21 +301,58 @@ describe('adding a passkey (ADR-0010 §2)', () => {
       ok: false,
       error: 'factor',
     });
-    // Five minutes after it was given, a confirmation no longer works.
+    // Five minutes after it was given, a confirmation no longer starts one.
     await confirmed(person);
-    const internal = await context.auth.$context;
-    const row = await internal.internalAdapter.findVerificationValue(
-      `add-passkey:${person.session.id}`,
-    );
-    if (!row) throw new Error('No confirmation');
-    await test.context.db
-      .update(verifications)
-      .set({ expiresAt: new Date(Date.now() - 1000) })
-      .where(eq(verifications.id, row.id));
+    await expiresIn(person.session, 5 * 60_000 - 1000);
     expect(await passkeyOptions(context, person.session, headersWith(person.cookie))).toEqual({
       ok: false,
       error: 'factor',
     });
+    expect(await accountPasskeys(context, person.session)).toHaveLength(1);
+  });
+
+  it('counts both of its limits from the factor, and takes a passkey started in time', async () => {
+    const person = await signedIn();
+    const before = Date.now();
+    await confirmed(person);
+    const minute = 60_000;
+    const expiresAt = (await confirmation(person.session)).expiresAt.getTime();
+    // Five minutes to start, and five more for the browser to make it.
+    expect(expiresAt).toBeGreaterThanOrEqual(before + 10 * minute);
+    expect(expiresAt).toBeLessThanOrEqual(Date.now() + 10 * minute);
+    const made = await madeFor(person);
+    // Asking for a challenge extends nothing.
+    expect((await confirmation(person.session)).expiresAt.getTime()).toBe(expiresAt);
+    // Over five minutes later: too late to start, and in time to finish.
+    await expiresIn(person.session, 5 * minute - 1000);
+    expect(await passkeyOptions(context, person.session, headersWith(person.cookie))).toEqual({
+      ok: false,
+      error: 'factor',
+    });
+    expect(await add(person, made)).toEqual({ ok: true });
+  });
+
+  it('adds nothing with a confirmation that ran out, or of another session', async () => {
+    const person = await signedIn();
+    await confirmed(person);
+    const made = await madeFor(person);
+    await expiresIn(person.session, -1000);
+    expect(await add(person, made)).toEqual({ ok: false, error: 'factor' });
+    const other = await signedInAgain(person.email);
+    await confirmed(other);
+    expect(await add(person, made)).toEqual({ ok: false, error: 'factor' });
+    expect(await accountPasskeys(context, person.session)).toEqual([]);
+    // The other session's own still works there.
+    expect(await add(other, await madeFor(other))).toEqual({ ok: true });
+  });
+
+  it('adds one of two passkeys sent at once for a confirmation', async () => {
+    const person = await signedIn();
+    await confirmed(person);
+    const [first, second] = [await madeFor(person), await madeFor(person)];
+    const results = await Promise.all([add(person, first), add(person, second)]);
+    expect(results).toContainEqual({ ok: true });
+    expect(results).toContainEqual({ ok: false, error: 'factor' });
     expect(await accountPasskeys(context, person.session)).toHaveLength(1);
   });
 

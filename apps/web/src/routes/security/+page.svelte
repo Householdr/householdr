@@ -68,7 +68,9 @@
   /** What the last change to the passkeys did, for their status message (UI-12). */
   const passkeysStatus = $derived.by(() => {
     if (passkeys.outcome === 'added') return m['security.passkey-added']();
-    if (passkeys.outcome === 'not-added') return m['security.passkey-failed']();
+    if (passkeys.outcome === 'not-added' || passkeys.outcome === 'refused') {
+      return m['security.passkey-failed']();
+    }
     if (passkeys.outcome === 'expired') return m['security.passkey-add-expired']();
     if (form?.done === 'passkey-removed') return m['security.passkey-removed']();
     if (form?.done === 'passkey-not-found') return m['security.passkey-not-found']();
@@ -93,9 +95,7 @@
    * the passkey, on a click of its own, as some browsers make one only right after a click.
    */
   const addFactor = $derived(factorProblemOf('add-passkey'));
-  const addConfirmed = $derived(
-    form?.adding === true && passkeys.outcome !== 'added' && passkeys.outcome !== 'expired',
-  );
+  const addConfirmed = $derived(form?.adding === true && !passkeys.confirmationUsed);
 
   /** Adds the passkey. Its button leaves once that is done or too late, so the focus moves on. */
   async function addPasskey() {

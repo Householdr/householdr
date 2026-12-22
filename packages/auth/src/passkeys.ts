@@ -109,11 +109,15 @@ export async function confirmWithPassword(
   return { ok: true, cookies: signedIn.cookies };
 }
 
+/** How long after confirming it's you the browser can start making the passkey (ADR-0028 §3). */
+const startingLifetime = Temporal.Duration.from({ minutes: 5 });
+
 /**
- * How long confirming it's you to add a passkey works, unused: as long as the library's challenge
- * for the passkey it makes (ADR-0028 §3).
+ * How long the browser then has to make it: as long as the library's challenge for it lasts. A
+ * passkey started in time is taken until then, as the device would otherwise keep one that the
+ * account doesn't know. Both count from the factor, so asking for another challenge extends nothing.
  */
-const addingLifetime = Temporal.Duration.from({ minutes: 5 });
+const makingLifetime = Temporal.Duration.from({ minutes: 5 });
 
 /** How the library's table knows that a session confirmed adding a passkey: by it, hashed. */
 const addingId = (session: Session) => `add-passkey:${session.id}`;
@@ -122,8 +126,8 @@ const addingId = (session: Session) => `add-passkey:${session.id}`;
  * Confirms adding a passkey with one of the account's factors (ADR-0028 §3). The factor can't come
  * with the new passkey: the browser makes it in a step of its own, and a passkey's answer and the
  * new passkey's challenge share the library's cookie. So the factor gives a confirmation instead,
- * which only this session can use, only to add one passkey, within five minutes; a newer one
- * replaces it.
+ * which only this session can use, only to add one passkey, started within five minutes; a newer
+ * one replaces it.
  */
 export async function confirmAddingPasskey(
   context: PasskeysContext,
@@ -135,7 +139,7 @@ export async function confirmAddingPasskey(
   const internal = await context.auth.$context;
   await internal.internalAdapter.deleteVerificationByIdentifier(addingId(session));
   // By the system's clock, which the library's clean-up and its use of the row go by.
-  const expiresAt = Temporal.Now.instant().add(addingLifetime);
+  const expiresAt = Temporal.Now.instant().add(startingLifetime).add(makingLifetime);
   await internal.internalAdapter.createVerificationValue({
     identifier: addingId(session),
     value: session.accountId,
@@ -144,15 +148,13 @@ export async function confirmAddingPasskey(
   return { ok: true };
 }
 
-/** Whether the session confirmed adding a passkey, and the confirmation is unused and in time. */
+/** Whether the session confirmed adding a passkey, unused and in time to start making it. */
 async function addingConfirmed(context: Pick<PasskeysContext, 'auth'>, session: Session) {
   const internal = await context.auth.$context;
   const found = await internal.internalAdapter.findVerificationValue(addingId(session));
-  return (
-    found !== null &&
-    found.value === session.accountId &&
-    found.expiresAt.getTime() > Temporal.Now.instant().epochMilliseconds
-  );
+  if (found?.value !== session.accountId) return false;
+  const expiresAt = Temporal.Instant.fromEpochMilliseconds(found.expiresAt.getTime());
+  return Temporal.Instant.compare(Temporal.Now.instant(), expiresAt.subtract(makingLifetime)) < 0;
 }
 
 /** Uses up the session's confirmation to add a passkey: whether there was one, in time. */
@@ -195,7 +197,7 @@ const newPasskey = v.object({ response: v.record(v.string(), v.unknown()) });
 
 type AddPasskeyResult =
   | { ok: true }
-  /** The session hasn't confirmed adding one, or not in the last five minutes (ADR-0028 §3). */
+  /** The session hasn't confirmed adding one, or used that up, or took too long (ADR-0028 §3). */
   | { ok: false; error: 'factor' }
   /** Not a passkey made for the challenge this session was given, or the challenge expired. */
   | { ok: false; error: 'failed' };
