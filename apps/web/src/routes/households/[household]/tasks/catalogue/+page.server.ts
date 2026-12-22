@@ -1,5 +1,5 @@
 import { addTemplates, templateCatalogue } from '@householdr/application';
-import { templates, type TemplateKey } from '@householdr/domain';
+import type { TemplateKey } from '@householdr/domain';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import {
@@ -38,19 +38,12 @@ export const load = (async ({ locals }) => {
     areas: result.areas.map((group) => ({
       area: group.area,
       name: areaNameText(group.name),
-      templates: group.templates.map((key) => {
-        const { duration, schedule } = templates[key];
-        return {
-          key,
-          name: templateName(key),
-          description: templateDescription(key),
-          duration,
-          // One counted from when it was last done asks when that was (ADR-0004 §8).
-          ...(schedule.kind === 'frequency'
-            ? { frequency: schedule.frequency }
-            : { frequency: 'since-last-done' as const, every: schedule.every }),
-        };
-      }),
+      // One counted from when it was last done asks when that was (ADR-0004 §8).
+      templates: group.templates.map((template) => ({
+        ...template,
+        name: templateName(template.key),
+        description: templateDescription(template.key),
+      })),
     })),
   };
 }) satisfies PageServerLoad;

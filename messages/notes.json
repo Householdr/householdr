@@ -3655,7 +3655,7 @@
     "needsReview": ["nl"]
   },
   "catalogue.last-done-hint": {
-    "note": "Hint under the date field of when a chore was last done. Left empty, the first due dates of such chores are spread across their intervals so they don't all come in the first week (ADR-0007 §6).",
+    "note": "Shown once above the catalogue's areas, and read out by screen readers with each field of when a task was last done. Left empty, the first due dates of such tasks are spread across their intervals so they don't all come in the first week (ADR-0004 §8, ADR-0007 §6).",
     "needsReview": ["nl"]
   },
   "catalogue.add": {
@@ -3679,7 +3679,11 @@
     "needsReview": ["nl"]
   },
   "catalogue.added": {
-    "note": "When the household already has some of the ticked chores, for instance because the form was sent twice, nothing is added. {tasks} is the list of their names, such as “Clean the oven and Dust”; {count} is how many.",
+    "note": "When the household already has some of the ticked chores, for instance because the form was sent twice, nothing is added; a link “Back to the tasks” follows, where those chores are. {tasks} is the list of their names, such as “Clean the oven and Dust”; {count} is how many.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.added-rest": {
+    "note": "Follows catalogue.added when the head also ticked chores the household doesn’t have yet. Those are still ticked on the page, which no longer lists the ones already added, so sending the form again adds them. {count} is how many.",
     "needsReview": ["nl"]
   },
   "catalogue.invalid": {

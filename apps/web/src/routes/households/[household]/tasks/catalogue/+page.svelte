@@ -2,17 +2,27 @@
   import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import FieldProblem from '#lib/components/FieldProblem.svelte';
   import TemplateChoice from '#lib/components/TemplateChoice.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
-  import { useTemplateChoices } from '#lib/hooks/use-template-choices.svelte.js';
+  import { choicesProblemId, useTemplateChoices } from '#lib/hooks/use-template-choices.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
+  /** Whether a task listed asks when it was last done, which one hint explains for all. */
+  const asksLastDone = $derived(
+    data.areas.some(({ templates }) =>
+      templates.some(({ frequency }) => frequency === 'since-last-done'),
+    ),
+  );
+  const first = $derived(data.areas[0]?.templates[0]?.key);
+  const tasks = $derived(resolve('/households/[household]/tasks', params));
   const choices = useTemplateChoices(
     () => form ?? undefined,
-    () => data.areas[0]?.templates[0]?.key,
+    () => first,
     () => data.locale,
+    () => tasks,
   );
 </script>
 
@@ -37,6 +47,14 @@
     <p class="text-sm text-muted-foreground">{m['catalogue.left-out']()}</p>
 
     <form method="POST" action="?/add" use:enhance={choices.submit} class="flex flex-col gap-6">
+      <!-- Next to the choices as well as in the summary, describing the first, which it links to. -->
+      <FieldProblem id={choicesProblemId} problem={choices.none} />
+      <!-- Once for every field of when a task was last done, which each field is described by. -->
+      {#if asksLastDone}
+        <p id="last-done-hint" class="text-sm text-muted-foreground">
+          {m['catalogue.last-done-hint']()}
+        </p>
+      {/if}
       <!-- Grouped by the household's area each task joins, in the catalogue's order (ADR-0007 §6). -->
       {#each data.areas as group (group.area)}
         <fieldset class="flex min-w-0 flex-col gap-2">
@@ -46,9 +64,11 @@
               <TemplateChoice
                 {template}
                 today={data.today}
+                hint="last-done-hint"
                 chosen={choices.chosen(template.key)}
                 lastDone={choices.lastDone(template.key)}
                 problem={choices.problem(template.key)}
+                none={choices.none !== undefined && template.key === first}
                 locale={data.locale}
               />
             {/each}
@@ -59,10 +79,7 @@
     </form>
   {/if}
 
-  <a
-    href={resolve('/households/[household]/tasks', params)}
-    class="flex min-h-11 items-center self-start underline underline-offset-4"
-  >
+  <a href={tasks} class="flex min-h-11 items-center self-start underline underline-offset-4">
     {m['catalogue.back']()}
   </a>
 </main>

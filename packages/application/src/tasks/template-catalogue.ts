@@ -5,13 +5,36 @@ import {
   templateKeys,
   templates,
   type CatalogueArea,
+  type Frequency,
+  type Interval,
   type TemplateKey,
 } from '@householdr/domain';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
 import { copiedTemplates, joinedArea } from './add-templates';
 import { catalogueAreaNames, namesIn } from './areas';
+import { sinceLastDone } from './task-fields';
 import { areaNameOf, type AreaName } from './task-name';
+
+/**
+ * A template the household can add, with how long it takes and how often it is done to begin with:
+ * a simple frequency, or about an interval after it was last done (ADR-0004 §3, §8; ADR-0007 §6).
+ */
+interface CatalogueTemplate {
+  key: TemplateKey;
+  /** In minutes. */
+  duration: number;
+  frequency: Frequency | typeof sinceLastDone;
+  every?: Interval;
+}
+
+/** `key`'s template as the catalogue offers it. */
+function catalogueTemplate(key: TemplateKey): CatalogueTemplate {
+  const { duration, schedule } = templates[key];
+  return schedule.kind === 'frequency'
+    ? { key, duration, frequency: schedule.frequency }
+    : { key, duration, frequency: sinceLastDone, every: schedule.every };
+}
 
 /**
  * A catalogue area's templates the household can add, in the catalogue's order, under the name of
@@ -21,7 +44,7 @@ import { areaNameOf, type AreaName } from './task-name';
 export interface CatalogueGroup {
   area: CatalogueArea;
   name: AreaName;
-  templates: TemplateKey[];
+  templates: CatalogueTemplate[];
 }
 
 type TemplateCatalogueResult =
@@ -74,7 +97,11 @@ export async function templateCatalogue(
         const left = templateKeys.filter((key) => templates[key].area === area && !copied.has(key));
         if (left.length === 0) continue;
         const joined = await joinedArea(tx, area, areaNames[area]);
-        groups.push({ area, name: joined ? areaNameOf(joined) : { area }, templates: left });
+        groups.push({
+          area,
+          name: joined ? areaNameOf(joined) : { area },
+          templates: left.map(catalogueTemplate),
+        });
       }
       return {
         ok: true,

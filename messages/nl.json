@@ -1306,7 +1306,7 @@
   "catalogue.left-out": "Taken die al uit de catalogus zijn toegevoegd, staan hier niet meer.",
   "catalogue.none-left": "Elke taak uit de catalogus staat al bij je taken.",
   "catalogue.last-done": "Wanneer is dit voor het laatst gedaan?",
-  "catalogue.last-done-hint": "Laat het leeg als je het niet weet: de eerste keren worden dan gespreid.",
+  "catalogue.last-done-hint": "Bij een taak die vraagt wanneer ze voor het laatst gedaan is: laat de dag leeg als je het niet weet, dan worden de eerste keren gespreid.",
   "catalogue.add": "Taken toevoegen",
   "catalogue.failed": "Het toevoegen van de taken is niet gelukt",
   "catalogue.none": "Vink minstens één taak aan.",
@@ -1319,6 +1319,16 @@
       "match": {
         "countPlural=one": "Er is niets toegevoegd: {tasks} staat al bij je taken.",
         "countPlural=other": "Er is niets toegevoegd: {tasks} staan al bij je taken."
+      }
+    }
+  ],
+  "catalogue.added-rest": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "De andere taak die je aanvinkte, staat nog aangevinkt: je kunt die nu toevoegen.",
+        "countPlural=other": "De {count} andere taken die je aanvinkte, staan nog aangevinkt: je kunt ze nu toevoegen."
       }
     }
   ],

@@ -2,7 +2,11 @@
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
-  import { choiceId, lastDoneId } from '#lib/hooks/use-template-choices.svelte.js';
+  import {
+    choiceId,
+    choicesProblemId,
+    lastDoneId,
+  } from '#lib/hooks/use-template-choices.svelte.js';
   import { minutesText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import { howOften } from '#lib/task-words.js';
@@ -12,15 +16,18 @@
   /**
    * A template of the catalogue to tick (ADR-0007 §2 step 4): its name, what it involves, how often
    * and how long it is to begin with; one counted from when it was last done also asks when that
-   * was, a day no later than `today`, or none if nobody knows (ADR-0004 §8). `chosen`, `lastDone`
-   * and `problem` are what the form was refused with.
+   * was, a day no later than `today`, or none if nobody knows (ADR-0004 §8), described by the
+   * page's one hint about that, `hint` by its id. `chosen`, `lastDone` and `problem` are what the
+   * form was refused with; `none`, on the first template, that nothing was ticked.
    */
   let {
     template,
     today,
+    hint,
     chosen,
     lastDone,
     problem,
+    none = false,
     locale,
   }: {
     template: {
@@ -33,10 +40,12 @@
     };
     /** `YYYY-MM-DD`, in the household's time zone. */
     today: string;
+    hint: string;
     chosen: boolean;
     /** `YYYY-MM-DD`, or empty. */
     lastDone: string;
     problem: string | undefined;
+    none?: boolean;
     /** The locale values are written in: the page's language, the account's conventions (ADR-0008 §6). */
     locale: string;
   } = $props();
@@ -53,7 +62,7 @@
       name="template"
       value={template.key}
       checked={chosen}
-      aria-describedby="{id}-about"
+      aria-describedby={none ? `${choicesProblemId} ${id}-about` : `${id}-about`}
       class="size-5 shrink-0 accent-primary"
     />
     <span id="{id}-name" class="font-medium wrap-break-word">{template.name}</span>
@@ -78,9 +87,8 @@
         class="w-fit"
         aria-labelledby="{day}-label {id}-name"
         aria-invalid={problem ? true : undefined}
-        aria-describedby={problem ? `${day}-hint ${day}-problem` : `${day}-hint`}
+        aria-describedby={problem ? `${hint} ${day}-problem` : hint}
       />
-      <p id="{day}-hint" class="text-sm text-muted-foreground">{m['catalogue.last-done-hint']()}</p>
       <FieldProblem id="{day}-problem" {problem} />
     </div>
   {/if}

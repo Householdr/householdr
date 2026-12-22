@@ -153,14 +153,16 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
 
   it('says how many tasks the catalogue added when its page leads here, and nothing for anything else (ADR-0007 §2)', async () => {
     const membership = await founded();
-    const count = async (query: string) => {
+    const count = async (query: string, templates = true) => {
       const shown = await opened(
-        { ...on, membership },
+        { flags: { tasks: true, templates }, membership },
         new URL(`https://householdr.example.org/?${query}`),
       );
       return typeof shown === 'number' ? shown : shown.added;
     };
     expect(await count('added=3')).toBe(3);
+    // Not while the catalogue's flag is off (CODE-20).
+    expect(await count('added=3', false)).toBe(0);
     for (const query of [
       'added=0',
       'added=-2',

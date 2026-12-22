@@ -42,6 +42,10 @@ const catalogue = async (h: Household) => {
 const group = async (h: Household, area: string) =>
   (await catalogue(h)).areas.find((g) => g.area === area);
 
+/** The templates `area` offers, by key. */
+const offered = async (h: Household, area: string) =>
+  (await group(h, area))?.templates.map(({ key }) => key);
+
 describe('templateCatalogue (ADR-0007 §2 step 4, §6)', () => {
   it('offers every template to a new household, by area, in the catalogue’s order', async () => {
     const h = await plannedHousehold(db);
@@ -49,28 +53,41 @@ describe('templateCatalogue (ADR-0007 §2 step 4, §6)', () => {
     expect(result).toMatchObject({ ok: true, household: 'Ash Lane' });
     expect(result.today.toString()).toBe('2026-10-08');
     expect(result.areas.map(({ area }) => area)).toEqual([...catalogueAreas]);
-    expect(result.areas.flatMap(({ templates }) => templates)).toEqual([...templateKeys]);
+    const listed = result.areas.flatMap(({ templates }) => templates);
+    expect(listed.map(({ key }) => key)).toEqual([...templateKeys]);
     expect(result.areas[0]).toMatchObject({ area: 'kitchen', name: { area: 'kitchen' } });
+    // How long and how often to begin with, a frequency or an interval since last done.
+    expect(listed.find(({ key }) => key === 'cook-dinner')).toEqual({
+      key: 'cook-dinner',
+      duration: 45,
+      frequency: 'daily',
+    });
+    expect(listed.find(({ key }) => key === 'clean-oven')).toEqual({
+      key: 'clean-oven',
+      duration: 45,
+      frequency: 'since-last-done',
+      every: { count: 3, unit: 'months' },
+    });
   });
 
   it('leaves out a template the household has a copy of, even renamed, until it is removed (clarification)', async () => {
     const h = await plannedHousehold(db);
     const [oven] = await added(h, 'clean-oven');
-    expect((await group(h, 'kitchen'))?.templates).not.toContain('clean-oven');
+    expect(await offered(h, 'kitchen')).not.toContain('clean-oven');
     await h.inIt((tx) =>
       tx
         .update(tasks)
         .set({ name: 'Oven' })
         .where(eq(tasks.id, oven ?? '')),
     );
-    expect((await group(h, 'kitchen'))?.templates).not.toContain('clean-oven');
+    expect(await offered(h, 'kitchen')).not.toContain('clean-oven');
     await h.inIt((tx) =>
       tx
         .update(tasks)
         .set({ removed: true })
         .where(eq(tasks.id, oven ?? '')),
     );
-    expect((await group(h, 'kitchen'))?.templates).toContain('clean-oven');
+    expect(await offered(h, 'kitchen')).toContain('clean-oven');
   });
 
   it('reads the household’s own copies and areas only (TEST-4)', async () => {
@@ -80,7 +97,7 @@ describe('templateCatalogue (ADR-0007 §2 step 4, §6)', () => {
     await addArea(neighbour.head, { name: 'badkamer', areaNames });
     const h = await plannedHousehold(db);
     await h.inIt((tx) => tx.update(households).set({ language: 'nl' }));
-    expect((await group(h, 'kitchen'))?.templates).toContain('clean-oven');
+    expect(await offered(h, 'kitchen')).toContain('clean-oven');
     expect((await group(h, 'bathroom'))?.name).toEqual({ area: 'bathroom' });
   });
 

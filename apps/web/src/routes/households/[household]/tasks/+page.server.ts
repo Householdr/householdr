@@ -54,7 +54,8 @@ export const load = (async ({ locals, url }) => {
     shareable: byName(result.shareable.map((task) => ({ id: task.id, name: nameOf(task) }))),
     areas: byName(result.areas.map((area) => ({ id: area.id, name: areaNameText(area) }))),
     removed: url.searchParams.get('task') === 'removed',
-    added: addedCount(url.searchParams.get('added')),
+    // Only while the catalogue is there to lead here (CODE-20).
+    added: locals.flags.templates ? addedCount(url.searchParams.get('added')) : 0,
   };
 }) satisfies PageServerLoad;
 

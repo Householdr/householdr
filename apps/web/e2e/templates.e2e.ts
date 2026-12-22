@@ -57,10 +57,13 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(kitchen.getByRole('listitem').first()).toHaveText(
         /^\s*Cook dinner\s*.+\s*How often\s*Every day\s*How long\s*45 minutes\s*$/,
       );
+      // One hint for every such field, seen once and read out with each (ADR-0004 §8).
+      const hint =
+        'For a task that asks when it was last done, leave the day empty if you don’t know: its first times are then spread out.';
+      await expect(page.getByText(hint)).toHaveCount(1);
       const oven = lastDone(page, 'Clean the oven');
-      await expect(oven).toHaveAccessibleDescription(
-        'Leave it empty if you don’t know: the first times are then spread out.',
-      );
+      await expect(oven).toHaveAccessibleDescription(hint);
+      await expect(lastDone(page, 'Dust')).toHaveAccessibleDescription(hint);
       await expect(oven).toHaveAttribute('max', today().toString());
       if (javaScriptEnabled) await expectAccessible(page, 'catalogue');
 
@@ -105,6 +108,10 @@ for (const javaScriptEnabled of [true, false]) {
       const summary = page.getByRole('region', { name: 'Adding the tasks didn’t work' });
       await expect(summary).toBeFocused();
       await expect(summary.getByRole('link')).toHaveText('Tick at least one task.');
+      // Next to the choices too, describing the first, which the summary links to.
+      const cook = page.getByRole('checkbox', { name: 'Cook dinner' });
+      await expect(page.getByText('Tick at least one task.', { exact: true })).toHaveCount(2);
+      await expect(cook).toHaveAccessibleDescription(/^Tick at least one task\. /);
       await expect(fridge).toHaveValue(typed);
       if (javaScriptEnabled) await expectAccessible(page, 'nothing ticked');
       // It leads to the first task to tick.
@@ -113,10 +120,27 @@ for (const javaScriptEnabled of [true, false]) {
       // The browser offers no day after today, and won't send one.
       const oven = lastDone(page, 'Clean the oven');
       await page.getByRole('checkbox', { name: 'Clean the oven' }).check();
-      await oven.fill(today().add({ days: 1 }).toString());
+      const tomorrow = today().add({ days: 1 }).toString();
+      await oven.fill(tomorrow);
       expect(await oven.evaluate((field: HTMLInputElement) => field.validity.rangeOverflow)).toBe(
         true,
       );
+
+      // Sent all the same, the day is refused next to its field and in the summary, and kept.
+      await oven.evaluate((field) => {
+        field.removeAttribute('max');
+      });
+      await page.getByRole('button', { name: 'Add the tasks' }).click();
+      const late = page.getByRole('region', { name: 'Adding the tasks didn’t work' });
+      await expect(late).toBeFocused();
+      await expect(late.getByRole('link')).toHaveText('Clean the oven: that day hasn’t come yet.');
+      await expect(late.getByRole('link')).toHaveAttribute('href', '#lastDone-clean-oven');
+      await expect(oven).toHaveAttribute('aria-invalid', 'true');
+      await expect(oven).toHaveAccessibleDescription(/That day hasn’t come yet\.$/);
+      await expect(oven).toHaveValue(tomorrow);
+      await expect(page.getByRole('checkbox', { name: 'Clean the oven' })).toBeChecked();
+      await expect(fridge).toHaveValue(typed);
+      if (javaScriptEnabled) await expectAccessible(page, 'a day after today');
     });
 
     test('the same choice sent from two devices adds it once, and the second is told (TEST-10)', async ({
@@ -136,6 +160,7 @@ for (const javaScriptEnabled of [true, false]) {
         await device.goto(`/households/${id}/tasks/catalogue`);
         await device.getByRole('checkbox', { name: 'Clean the shower, bath and sink' }).check();
       }
+      await other.getByRole('checkbox', { name: 'Dust' }).check();
       await page.getByRole('button', { name: 'Add the tasks' }).click();
       await expect(page.getByRole('status')).toHaveText('1 task is added from the catalogue.');
 
@@ -143,24 +168,33 @@ for (const javaScriptEnabled of [true, false]) {
       const summary = other.getByRole('region', { name: 'Adding the tasks didn’t work' });
       await expect(summary).toBeFocused();
       await expect(summary).toContainText(
-        'Nothing was added: Clean the shower, bath and sink is among your tasks already.',
+        'Nothing was added: Clean the shower, bath and sink is among your tasks already. The other task you ticked is still ticked: you can add it now.',
       );
-      // The list shows what the household can still add.
+      // The list shows what the household can still add, with the rest still ticked.
       await expect(
         other.getByRole('checkbox', { name: 'Clean the shower, bath and sink' }),
       ).toHaveCount(0);
+      await expect(other.getByRole('checkbox', { name: 'Dust' })).toBeChecked();
       if (javaScriptEnabled) await expectAccessible(other, 'already added');
+      // The summary leads to the task list, where the shower is (CODE-13).
+      await expect(summary.getByRole('link', { name: 'Back to the tasks' })).toHaveAttribute(
+        'href',
+        `/households/${id}/tasks`,
+      );
+      await other.getByRole('button', { name: 'Add the tasks' }).click();
+      await expect(other.getByRole('status')).toHaveText('1 task is added from the catalogue.');
 
       await page.goto(`/households/${id}/tasks`);
       await expect(page.getByRole('list', { name: 'Bathroom' }).getByRole('listitem')).toHaveCount(
         1,
       );
+      await expect(page.getByRole('list', { name: 'Living spaces' })).toContainText('Dust');
       await laptop.close();
     });
   });
 }
 
-test('a member who isn’t a head isn’t offered the catalogue, nor let in', async ({
+test('a head without two factors isn’t offered the catalogue, nor let in', async ({
   page,
   accounts,
   account,

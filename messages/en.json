@@ -1306,7 +1306,7 @@
   "catalogue.left-out": "Tasks already added from the catalogue aren’t listed again.",
   "catalogue.none-left": "Every task in the catalogue is among your tasks already.",
   "catalogue.last-done": "When was it last done?",
-  "catalogue.last-done-hint": "Leave it empty if you don’t know: the first times are then spread out.",
+  "catalogue.last-done-hint": "For a task that asks when it was last done, leave the day empty if you don’t know: its first times are then spread out.",
   "catalogue.add": "Add the tasks",
   "catalogue.failed": "Adding the tasks didn’t work",
   "catalogue.none": "Tick at least one task.",
@@ -1319,6 +1319,16 @@
       "match": {
         "countPlural=one": "Nothing was added: {tasks} is among your tasks already.",
         "countPlural=other": "Nothing was added: {tasks} are among your tasks already."
+      }
+    }
+  ],
+  "catalogue.added-rest": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The other task you ticked is still ticked: you can add it now.",
+        "countPlural=other": "The {count} other tasks you ticked are still ticked: you can add them now."
       }
     }
   ],
