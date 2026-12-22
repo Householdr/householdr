@@ -130,7 +130,7 @@ describe('dueReminders invariants (ADR-0014 §4, clarification)', () => {
     );
   });
 
-  it('reminds of every open occurrence of a member with an account, unless away', async () => {
+  it('reminds of every open occurrence of a member with an account, in a household at home', async () => {
     await fc.assert(
       fc.property(generated, ({ base, household }) => {
         const named = ticked({ ...household, awayPeriods: [] }, base).came.flatMap(

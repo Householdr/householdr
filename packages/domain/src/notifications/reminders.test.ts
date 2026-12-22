@@ -253,6 +253,45 @@ describe('reminderPushTimes (ADR-0014 §4, clarification)', () => {
     ]);
   });
 
+  describe('for a notification from before, whose push is still to go out', () => {
+    const settled = ['start', 'nudge'] as const;
+    const pending = [{ notifiedAt: local('2026-10-12T14:00'), occurrences: ['bin'] }];
+    const long = { ...bin, end: local('2026-10-13T12:00'), settled };
+
+    it('gives now for one due again now, such as after a failed send', () => {
+      const again = local('2026-10-12T14:05');
+      expect(reminderPushTimes(household([{ ...bin, settled }]), 'ann', pending, again)).toEqual([
+        again,
+      ]);
+    });
+
+    it('gives nothing once its window has closed', () => {
+      expect(
+        reminderPushTimes(
+          household([{ ...bin, settled }]),
+          'ann',
+          pending,
+          local('2026-10-12T18:00'),
+        ),
+      ).toEqual([]);
+    });
+
+    it("gives the end of the wait for one held by quiet hours or 'I can't today'", () => {
+      expect(
+        reminderPushTimes(household([long]), 'ann', pending, local('2026-10-12T22:00')),
+      ).toEqual([local('2026-10-13T07:30')]);
+      const members = [{ ...ann, cannotUntil: local('2026-10-12T20:00') }];
+      expect(
+        reminderPushTimes(
+          household([long], { members }),
+          'ann',
+          pending,
+          local('2026-10-12T15:00'),
+        ),
+      ).toEqual([local('2026-10-12T20:00')]);
+    });
+  });
+
   it("leaves out those whose window closes while the member can't, or that fall while away", () => {
     const members = [{ ...ann, cannotUntil: local('2026-10-13T00:00') }];
     expect(reminderPushTimes(household([bin], { members }), 'ann', [], now)).toEqual([]);
