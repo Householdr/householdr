@@ -50,19 +50,19 @@ export async function areasOf(tx: Transaction): Promise<Area[]> {
 }
 
 /**
- * Whether the household has an area called `name`, whatever the case, other than `except`: by its
+ * The household's area called `name`, whatever the case, other than `except`, if it has one: by its
  * own name, or by its catalogue area's name in `catalogue`, the household's language, while it
  * follows the reader (ADR-0001 §1, clarification; ADR-0007 §6, clarification).
  */
-async function nameTaken(
+async function areaNamed(
   tx: Transaction,
   name: string,
   catalogue: Record<CatalogueArea, string>,
   except?: string,
-) {
+): Promise<string | undefined> {
   const lower = name.toLowerCase();
   const found = await tx
-    .select({ name: areas.name, template: areas.template })
+    .select({ id: areas.id, name: areas.name, template: areas.template })
     .from(areas)
     .where(
       and(
@@ -70,11 +70,13 @@ async function nameTaken(
         except === undefined ? undefined : ne(areas.id, except),
       ),
     );
-  return found.some(
+  const named = found.find(
     (area) =>
+      // An area with a name of its own is here only because that name matched.
       area.name !== null ||
       (area.template !== null && catalogue[area.template].toLowerCase() === lower),
   );
+  return named?.id;
 }
 
 /**
@@ -131,10 +133,10 @@ type ChangeAreaResult =
    */
   | { ok: false; error: 'invalid' }
   /**
-   * Another of the household's areas has that name, whatever the case, or reads so to the
-   * household as a catalogue area.
+   * Another of the household's areas, `areaId`, has that name, whatever the case, or reads so to
+   * the household as a catalogue area.
    */
-  | { ok: false; error: 'taken' };
+  | { ok: false; error: 'taken'; areaId: string };
 
 /**
  * Adds an area with the name given, by a head (ADR-0001 §1, clarification), unless another area has
@@ -157,7 +159,8 @@ export async function addArea(
   return inHousehold(context.db, householdId, async (tx): Promise<ChangeAreaResult> => {
     const catalogue = await lockedNames(tx, areaNames);
     if (!catalogue) return { ok: false, error: 'invalid' };
-    if (await nameTaken(tx, name, catalogue)) return { ok: false, error: 'taken' };
+    const taken = await areaNamed(tx, name, catalogue);
+    if (taken) return { ok: false, error: 'taken', areaId: taken };
     await tx.insert(areas).values({ householdId, name });
     return { ok: true, name };
   });
@@ -194,7 +197,8 @@ export async function renameArea(
     }
     const catalogue = await lockedNames(tx, areaNames);
     if (!catalogue) return { ok: false, error: 'invalid' };
-    if (await nameTaken(tx, name, catalogue, areaId)) return { ok: false, error: 'taken' };
+    const taken = await areaNamed(tx, name, catalogue, areaId);
+    if (taken) return { ok: false, error: 'taken', areaId: taken };
     const [renamed] = await tx
       .update(areas)
       .set({ name })

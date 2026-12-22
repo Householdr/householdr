@@ -61,14 +61,18 @@ describe('areas (ADR-0001 §1, clarification)', () => {
   it('are added one at a time, so a name added at the same moment is taken (CODE-3)', async () => {
     const h = await plannedHousehold(db);
     let adding: ReturnType<typeof addArea> | undefined;
+    let added: { id: string } | undefined;
     await h.inIt(async (tx) => {
       // As adding a template's copy does: the household's lock, then the area.
       await tx.select({ id: households.id }).from(households).for('update');
-      await tx.insert(areas).values({ householdId: h.householdId, name: 'Keuken' });
+      [added] = await tx
+        .insert(areas)
+        .values({ householdId: h.householdId, name: 'Keuken' })
+        .returning({ id: areas.id });
       adding = addArea(h.head, { name: 'keuken', areaNames });
       await untilWaitedOn(tx);
     });
-    expect(await adding).toEqual({ ok: false, error: 'taken' });
+    expect(await adding).toEqual({ ok: false, error: 'taken', areaId: added?.id });
   });
 
   it('are renamed one at a time, so a name a template’s copy brings at the same moment is taken (CODE-3)', async () => {
@@ -76,23 +80,31 @@ describe('areas (ADR-0001 §1, clarification)', () => {
     await addArea(h.head, { name: 'Zolder', areaNames });
     const attic = await areaId(h, 'Zolder');
     let renaming: ReturnType<typeof renameArea> | undefined;
+    let kitchen: { id: string } | undefined;
     await h.inIt(async (tx) => {
       // As adding a template's copy does: the household's lock, then its catalogue area.
       await tx.select({ id: households.id }).from(households).for('update');
-      await tx
+      [kitchen] = await tx
         .insert(areas)
-        .values({ householdId: h.householdId, name: null, template: 'kitchen' });
+        .values({ householdId: h.householdId, name: null, template: 'kitchen' })
+        .returning({ id: areas.id });
       renaming = renameArea(h.head, { areaId: attic, name: 'keuken', areaNames });
       await untilWaitedOn(tx);
     });
-    expect(await renaming).toEqual({ ok: false, error: 'taken' });
+    expect(await renaming).toEqual({ ok: false, error: 'taken', areaId: kitchen?.id });
   });
 
   it('keep apart from a catalogue area’s name as the household reads it, while that area follows the reader (ADR-0007 §6, clarification)', async () => {
     const h = await dutch();
     const kitchen = await catalogueArea(h.head, 'kitchen');
-    const taken = { ok: false, error: 'taken' };
+    const taken = { ok: false, error: 'taken', areaId: kitchen };
     expect(await addArea(h.head, { name: 'keuken', areaNames })).toEqual(taken);
+    // Only the household's own areas count: a Dutch neighbour without the kitchen may use it.
+    const neighbour = await dutch();
+    expect(await addArea(neighbour.head, { name: 'Keuken', areaNames })).toEqual({
+      ok: true,
+      name: 'Keuken',
+    });
     await addArea(h.head, { name: 'Zolder', areaNames });
     const attic = await areaId(h, 'Zolder');
     expect(await renameArea(h.head, { areaId: attic, name: 'KEUKEN', areaNames })).toEqual(taken);
@@ -140,6 +152,7 @@ describe('areas (ADR-0001 §1, clarification)', () => {
   it('refuse a name that is empty, too long, or another area’s whatever the case', async () => {
     const h = await plannedHousehold(db);
     await addArea(h.head, { name: 'Kitchen', areaNames });
+    const kitchen = await areaId(h, 'Kitchen');
     expect(await addArea(h.head, { name: '  ', areaNames })).toEqual({
       ok: false,
       error: 'invalid',
@@ -151,12 +164,14 @@ describe('areas (ADR-0001 §1, clarification)', () => {
     expect(await addArea(h.head, { name: 'KITCHEN', areaNames })).toEqual({
       ok: false,
       error: 'taken',
+      areaId: kitchen,
     });
     await addArea(h.head, { name: 'Garden', areaNames });
     const garden = await areaId(h, 'Garden');
     expect(await renameArea(h.head, { areaId: garden, name: 'kitchen', areaNames })).toEqual({
       ok: false,
       error: 'taken',
+      areaId: kitchen,
     });
     // Its own name, in another case, is fine.
     expect(await renameArea(h.head, { areaId: garden, name: 'GARDEN', areaNames })).toEqual({

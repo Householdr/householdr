@@ -33,6 +33,10 @@ const text = (form: FormData, field: string) => {
   return typeof value === 'string' ? value : '';
 };
 
+/** The area that has the name refused, if that is why. */
+const takenBy = (result: { error: string; areaId?: string }) =>
+  result.error === 'taken' ? result.areaId : undefined;
+
 export const actions = {
   // Adds an area, by a head (ADR-0001 §1, clarification), with the catalogue's area names it
   // keeps apart from in the household's language (ADR-0007 §6, clarification).
@@ -43,8 +47,8 @@ export const actions = {
     if (result.ok) return { added: areaNameText(result) };
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'not-found') error(404);
-    // What was typed stays in the form (UI-10).
-    return fail(400, { problem: result.error, areaId: undefined, name });
+    // What was typed stays in the form (UI-10), and the area whose name it is is named.
+    return fail(400, { problem: result.error, areaId: undefined, name, takenBy: takenBy(result) });
   },
   // Renames an area, by a head.
   rename: async ({ locals, request }) => {
@@ -61,7 +65,7 @@ export const actions = {
     if (result.ok) return { renamed: areaNameText(result) };
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'not-found') error(404);
-    return fail(400, { problem: result.error, areaId, name });
+    return fail(400, { problem: result.error, areaId, name, takenBy: takenBy(result) });
   },
   // Removes an area, by a head; its tasks are left without one.
   remove: async ({ locals, request }) => {

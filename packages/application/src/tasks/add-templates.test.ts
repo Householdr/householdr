@@ -11,7 +11,7 @@ import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
-import { areaNamesByLanguage, settableClock, untilWaitedOn } from '../testing';
+import { areaNamesByLanguage as areaNames, settableClock, untilWaitedOn } from '../testing';
 import { addTemplates } from './add-templates';
 import { addArea, renameArea } from './areas';
 import { editTask } from './edit-task';
@@ -27,8 +27,6 @@ afterAll(() => close());
 let next = 0;
 /** Thursday 8 October 2026, 10:00 in Brussels. */
 const morning = Temporal.Instant.from('2026-10-08T08:00:00Z');
-
-const areaNames = areaNamesByLanguage;
 
 /**
  * A household in Brussels in `language`, and its founding head with two factors, as the guard
