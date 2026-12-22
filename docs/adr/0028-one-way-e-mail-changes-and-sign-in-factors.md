@@ -64,9 +64,8 @@ an address after it was given up, with a job, a school, a provider or a domain.
   head (ADR-0010 §5, ADR-0018 §4). There they report the account to the operator, who suspends it
   on evidence (ADR-0018 §8, clarification). Where another adult with an account who isn't
   suspended is left, its head role then passes on, and a head can invite them again. Otherwise the
-  household is paused until the suspension is lifted or the account is closed. Where it wasn't
-  paused, lifting the suspension gives the role back if it proved unfounded or the owner recovered
-  the account.
+  household is paused, as ADR-0018 §8, clarification, sets out. Where it wasn't paused, lifting the
+  suspension gives the role back if it proved unfounded or the owner recovered the account.
 
 §1 and §2 record what the accepted ADRs already imply: ADR-0010 §1 and §8 and ADR-0018 §2 give the
 previous address no power over the account.
@@ -156,15 +155,16 @@ it can't take the owner's way back in.
   where two-factor is on. A member with only a password types it again to add a passkey, even
   straight after signing in, in onboarding step 1 too. A member with only passkeys who signs in on
   a new device by approval gives a passkey from another device, such as their phone, before the new
-  device gets one of its own, or adds one through the e-mail link of ADR-0010 §8.
+  device gets one of its own. Only someone with no passkey left adds one through the e-mail link of
+  ADR-0010 §8.
 - An owner who has lost every way to sign in loses the account itself: its passkeys, devices and
   settings. Where they weren't a head, a head's new invitation gives them back their place and
   history in that household (ADR-0010 §8). Where they were a head, they report the account to the
   operator, who suspends it on evidence (ADR-0018 §8, clarification). Its head role then passes on,
   and a head can invite them again and propose them as head (ADR-0010 §3), unless no other adult
-  with an account who isn't suspended is left: then the household is paused until the suspension
-  is lifted or the account is closed. The taken account keeps its guardianships, which it can't use
-  while suspended, until it is closed; a change of guardianship on evidence follows ADR-0018 §6.
+  with an account who isn't suspended is left: then the household is paused, as ADR-0018 §8,
+  clarification, sets out. The taken account keeps its guardianships, which it can't use while
+  suspended, until it is closed; a change of guardianship on evidence follows ADR-0018 §6.
 - The security row of [ADR-0014](0014-notifications-and-reminders.md) §2 stays as it is: the notice
   goes to the previous address, without the new one and without a link.
 - The `email-change` release flag can be turned on once §3 is built.
