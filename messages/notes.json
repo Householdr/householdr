@@ -1107,7 +1107,7 @@
     "needsReview": ["nl"]
   },
   "activity.former-member": {
-    "note": "Stands for {actor} in the entries when the person is no longer a member. Starts with a capital, as it begins the sentence.",
+    "note": "Stands for {actor} in the entries when the person is no longer a member, and for {member} in the swap notifications, their pushes and their e-mails (ADR-0012 §6). Starts with a capital, as it begins the sentence.",
     "needsReview": ["nl"]
   },
   "activity.household-name": {
