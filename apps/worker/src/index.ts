@@ -8,7 +8,7 @@ import {
   type VapidSettings,
 } from '@householdr/adapters';
 import { connect, deleteExpiredNotifications, jobQueue, type Jobs } from '@householdr/application';
-import { createAuth, deleteExpiredLinks } from '@householdr/auth';
+import { createAuth, deleteExpiredLinks, deleteOldAccountEmails } from '@householdr/auth';
 import { deliverAccountEmail, type DeliveryContext } from './account-emails';
 import { serveHealth } from './health';
 import { deliverMorningEmail, tickEmails, type MorningEmailsContext } from './morning-emails';
@@ -107,6 +107,10 @@ export async function workQueues(context: WorkerContext) {
   );
   await queue.work<Jobs['expired-sign-up-links']>('expired-sign-up-links', () =>
     deleteExpiredLinks(context),
+  );
+  // Like the other deletions, behind no flag (ADR-0012 §5, clarification).
+  await queue.work<Jobs['expired-account-emails']>('expired-account-emails', () =>
+    deleteOldAccountEmails(context),
   );
   // Unlike the features it serves, behind no flag: what was kept is deleted in time whatever is
   // switched off since (ADR-0012 §5).

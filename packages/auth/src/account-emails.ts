@@ -10,7 +10,7 @@ import {
   type Transaction,
   verifications,
 } from '@householdr/db';
-import { and, eq, like } from 'drizzle-orm';
+import { and, eq, like, lt } from 'drizzle-orm';
 import type { Auth } from './auth';
 import type { CounterKey } from './counter-keys';
 import {
@@ -20,6 +20,7 @@ import {
   signUpLinkId,
   type Link,
 } from './links';
+import type { SignInContext } from './sign-in';
 
 /** What preparing and finishing an account e-mail needs from the app. */
 export interface AccountEmailContext {
@@ -219,6 +220,18 @@ async function emailChangeEmail(
  */
 export async function forgetAccountEmail(context: AccountEmailContext, id: string) {
   await context.db.delete(accountEmails).where(eq(accountEmails.id, id));
+}
+
+/**
+ * Deletes every account e-mail older than 3 days, whatever became of its job. Its retries wait at
+ * most about 34 hours in all, so only one whose job ended without a last try, or never ran while
+ * the worker was down, is that old (ADR-0012 §5, clarification).
+ */
+export async function deleteOldAccountEmails(context: Pick<SignInContext, 'db' | 'clock'>) {
+  const before = context.clock.now().subtract({ hours: 3 * 24 });
+  await context.db
+    .delete(accountEmails)
+    .where(lt(accountEmails.createdAt, new Date(before.epochMilliseconds)));
 }
 
 /** The public URL the library was set up with. */
