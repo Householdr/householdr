@@ -189,6 +189,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'email-change': {
+    kind: 'release',
+    description:
+      'Changing the account’s e-mail address on the security page, confirmed by a link to the new one (ADR-0010 §1, §2). Off until ADR-0028 (undoing a change from the previous address) is decided.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;

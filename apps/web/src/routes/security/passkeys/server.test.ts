@@ -61,6 +61,7 @@ const on = {
   swaps: false,
   'account-page': false,
   'password-change': false,
+  'email-change': false,
 };
 let next = 0;
 

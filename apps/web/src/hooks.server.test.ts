@@ -85,6 +85,8 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/invitation',
       '/invitation/passkey/options',
       '/invitation/passkey',
+      '/change-email/[token]',
+      '/change-email',
     ]) {
       const headers = (await respond(harden, {}, {}, {}, route)).headers;
       expect(headers.get('referrer-policy')).toBe('same-origin');
@@ -128,6 +130,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       swaps: false,
       'account-page': false,
       'password-change': false,
+      'email-change': false,
     });
   });
 
@@ -162,6 +165,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       swaps: false,
       'account-page': false,
       'password-change': false,
+      'email-change': false,
     });
   });
 });
@@ -243,6 +247,8 @@ describe('the guard (ADR-0017 §2)', () => {
       '/health',
       '/unsubscribe/[token]',
       '/unsubscribe',
+      '/change-email/[token]',
+      '/change-email',
       '/.well-known/security.txt',
     ]) {
       expect(await outcome(signedOut, route)).toBe(200);

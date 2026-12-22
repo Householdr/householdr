@@ -17,6 +17,7 @@
   let heading = $state<HTMLElement>();
   let passkeysHeading = $state<HTMLElement>();
   let passwordHeading = $state<HTMLElement>();
+  let emailHeading = $state<HTMLElement>();
   let twoFactorHeading = $state<HTMLElement>();
   let setupHeading = $state<HTMLElement>();
   let codesHeading = $state<HTMLElement>();
@@ -59,6 +60,18 @@
     form?.passkeys === 'head' ? m['security.passkey-head']() : undefined,
   );
 
+  /** Why no link went to the new address, in words, next to its field (CODE-13, UI-10). */
+  const emailProblem = $derived.by(() => {
+    switch (form?.email) {
+      case 'invalid':
+        return m['security.email-invalid']();
+      case 'same':
+        return m['security.email-same']();
+      default:
+        return undefined;
+    }
+  });
+
   /** Why the new password wasn't saved, in words, next to its field (CODE-13, UI-10). */
   const passwordProblem = $derived.by(() => {
     switch (form?.password) {
@@ -75,7 +88,7 @@
 
   /** Whether ways of signing in can change here: some are offered, and not just yet. */
   const confirming = $derived(
-    (data.password || data.passkeys || data.twoFactor) && !data.changeable,
+    (data.email || data.password || data.passkeys || data.twoFactor) && !data.changeable,
   );
 
   /** Why confirming it's you didn't work, in words (CODE-13). */
@@ -215,7 +228,7 @@
     <p role="status">{status}</p>
   </section>
 
-  {#if data.password || data.passkeys || data.twoFactor}
+  {#if data.email || data.password || data.passkeys || data.twoFactor}
     <!-- Takes no room while empty, but stays in place to be announced (UI-12). -->
     <p role="status" class="empty:-mb-6">
       {data.confirmed && data.changeable ? m['security.confirmed']() : ''}
@@ -270,6 +283,57 @@
         {/if}
         <Button type="submit">{m['security.confirm-submit']()}</Button>
       </form>
+    </section>
+  {/if}
+
+  {#if data.email}
+    <section aria-labelledby="email" class="flex flex-col gap-4">
+      <h2 id="email" tabindex="-1" bind:this={emailHeading} class="text-lg font-semibold">
+        {m['security.email']()}
+      </h2>
+      <p class="wrap-break-word">{m['security.email-intro']({ email: data.email.address })}</p>
+      {#key form}
+        {#if emailProblem}
+          <ErrorSummary
+            heading={m['security.email-failed']()}
+            message={emailProblem}
+            fields={[{ id: 'new-email', problem: emailProblem }]}
+          />
+        {/if}
+      {/key}
+      {#if data.changeable}
+        <form
+          method="POST"
+          action="?/email"
+          use:enhance={focusOnSuccess(() => emailHeading)}
+          class="flex flex-col gap-4"
+        >
+          <div class="flex flex-col gap-2">
+            <Label for="new-email">{m['security.new-email']()}</Label>
+            <Input
+              id="new-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+              maxlength={254}
+              value={form?.typed ?? ''}
+              aria-invalid={emailProblem ? true : undefined}
+              aria-describedby={emailProblem
+                ? 'new-email-hint new-email-problem'
+                : 'new-email-hint'}
+            />
+            <p id="new-email-hint" class="text-sm text-muted-foreground">
+              {m['security.new-email-hint']()}
+            </p>
+            <FieldProblem id="new-email-problem" problem={emailProblem} />
+          </div>
+          <Button type="submit">{m['security.change-email']()}</Button>
+        </form>
+      {/if}
+      <p role="status" class="wrap-break-word">
+        {form?.email === 'sent' ? m['security.email-sent']({ email: form.to }) : ''}
+      </p>
     </section>
   {/if}
 

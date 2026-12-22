@@ -65,4 +65,12 @@
     <dt class="text-sm font-medium">{m['account.email']()}</dt>
     <dd class="wrap-break-word">{data.details.email}</dd>
   </dl>
+  {#if data.flags['email-change']}
+    <a
+      href="/security#email"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['account.change-email']()}
+    </a>
+  {/if}
 </main>
