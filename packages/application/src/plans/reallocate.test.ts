@@ -4,6 +4,8 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdBurdens } from '../burdens/household-burdens';
 import { completeOccurrence } from '../completions/complete-occurrence';
+import { leaveHousehold } from '../households/leave';
+import { writeRules, type TaskRules } from '../tasks/task-rules';
 import { endUnavailable, reportUnavailable } from '../availability/unavailability';
 import { draftPlan } from './draft-plan';
 import { publishPlan } from './publish-plan';
@@ -28,11 +30,16 @@ const week = '2026-10-05';
 /**
  * A household whose plan for this week is published, with the dishes every day from today and
  * the windows once, all Alex's: every task on a simple frequency may be done any time this week.
+ * `before` is what a head sets before it is drafted.
  */
-async function published() {
+async function published(
+  before: (h: PlannedHousehold, tasks: { dishes: string; windows: string }) => Promise<void> = () =>
+    Promise.resolve(),
+) {
   const h = await plannedHousehold(db, { started: week, startedNow: true });
-  await h.task('Dishes', 20, 'daily', '2026-10-08');
-  await h.task('Windows', 15, 'weekly', '2026-10-08');
+  const dishes = await h.task('Dishes', 20, 'daily', '2026-10-08');
+  const windows = await h.task('Windows', 15, 'weekly', '2026-10-08');
+  await before(h, { dishes, windows });
   const drafted = await draftPlan(h.head, { week });
   if (!drafted.ok || !drafted.planned) throw new Error('Not drafted');
   await everything(h, h.alex);
@@ -255,5 +262,133 @@ describe('re-allocation when a member can’t (ADR-0005 §3)', () => {
     expect(new Set(plan?.rows.map((row) => `${row.member ?? '-'} (${row.reason ?? ''})`))).toEqual(
       new Set(['Alex (re-allocated: member unavailable)']),
     );
+  });
+});
+
+describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–§4)', () => {
+  /** Adds a member who joined before the plans: an adult, or a child born on `birthDate`. */
+  const add = async (h: PlannedHousehold, name: string, birthDate: string | null = null) => {
+    const [row] = await h.inIt((tx) =>
+      tx
+        .insert(members)
+        .values({
+          householdId: h.householdId,
+          name,
+          role: birthDate ? 'child' : 'adult',
+          birthDate,
+          joinedAt: new Date('2026-10-01T00:00:00Z'),
+        })
+        .returning({ id: members.id }),
+    );
+    if (!row) throw new Error(`No ${name}`);
+    return row.id;
+  };
+  const rules = (h: PlannedHousehold, task: string, set: TaskRules) =>
+    h.inIt((tx) => writeRules(tx, h.householdId, task, set));
+  /** Who has `task` in this week's plan, and why: once each, by name. */
+  const have = async (h: PlannedHousehold, task: string) => {
+    const rows = (await h.plan(week))?.rows.filter((row) => row.task === task) ?? [];
+    expect(rows).not.toEqual([]);
+    return [...new Set(rows.map((r) => `${r.member ?? '-'} (${r.reason ?? r.cause ?? ''})`))];
+  };
+  const moved = (name: string) => [`${name} (re-allocated: member unavailable)`];
+  const stays = ['Alex (lowest relative load)'];
+  const bound = (memberId: string) => ({ memberId, constraint: 'bound' as const });
+
+  it('leaves a task bound only to a member who can’t with them (ADR-0005 §3)', async () => {
+    const h = await published((h, { dishes }) =>
+      rules(h, dishes, { constraints: [bound(h.alex)] }),
+    );
+    expect(await cant(h, '2026-10-11')).toEqual({ ok: true });
+    expect(await have(h, 'Dishes')).toEqual(stays);
+    expect(await have(h, 'Windows')).toEqual(moved('Robin'));
+  });
+
+  describe.each([
+    {
+      when: 'can’t for the rest of the week',
+      stop: (h: PlannedHousehold) => cant(h, '2026-10-11'),
+      nobody: stays,
+    },
+    {
+      when: 'leaves',
+      stop: (h: PlannedHousehold) => leaveHousehold(h.adult, { shownAs: 'former member' }),
+      nobody: ['- (nobody eligible)'],
+    },
+  ])('when a member $when', ({ stop, nobody }) => {
+    it('never gives it to someone excluded from it', async () => {
+      const h = await published(async (h, { dishes }) => {
+        await add(h, 'Sam');
+        await rules(h, dishes, { constraints: [{ memberId: h.robin, constraint: 'excluded' }] });
+      });
+      expect(await stop(h)).toEqual({ ok: true });
+      expect(await have(h, 'Dishes')).toEqual(moved('Sam'));
+    });
+
+    it('gives it to a child under its minimum age only when a head allows it', async () => {
+      const withKim = (constraint?: 'allowed') =>
+        published(async (h, { dishes, windows }) => {
+          // Kim is 10, and the only one at home.
+          const kim = await add(h, 'Kim', '2016-03-01');
+          await h.absent(h.robin, '2026-10-08', '2026-10-11');
+          const constraints = constraint ? [{ memberId: kim, constraint }] : [];
+          await rules(h, dishes, { minimumAge: 12, constraints });
+          await rules(h, windows, { minimumAge: 10, constraints: [] });
+        });
+      const tooYoung = await withKim();
+      expect(await stop(tooYoung)).toEqual({ ok: true });
+      expect(await have(tooYoung, 'Dishes')).toEqual(nobody);
+      expect(await have(tooYoung, 'Windows')).toEqual(moved('Kim'));
+      const allowed = await withKim('allowed');
+      expect(await stop(allowed)).toEqual({ ok: true });
+      expect(await have(allowed, 'Dishes')).toEqual(moved('Kim'));
+    });
+
+    it('gives a task bound to them and to another to that one', async () => {
+      const h = await published(async (h, { windows }) => {
+        const sam = await add(h, 'Sam');
+        await rules(h, windows, { constraints: [bound(h.alex), bound(sam)] });
+        // With so small a share, Sam wouldn't get the windows otherwise.
+        await h.share(sam, 10);
+      });
+      expect(await stop(h)).toEqual({ ok: true });
+      expect(await have(h, 'Windows')).toEqual(moved('Sam'));
+    });
+
+    it('leaves it when everyone else is excluded', async () => {
+      const h = await published((h, { dishes }) =>
+        rules(h, dishes, { constraints: [{ memberId: h.robin, constraint: 'excluded' }] }),
+      );
+      expect(await stop(h)).toEqual({ ok: true });
+      expect(await have(h, 'Dishes')).toEqual(nobody);
+      expect(await have(h, 'Windows')).toEqual(moved('Robin'));
+    });
+
+    it('counts a rule changed since the plan was drafted', async () => {
+      const tasks = { dishes: '' };
+      const h = await published(async (h, { dishes }) => {
+        await add(h, 'Sam');
+        tasks.dishes = dishes;
+      });
+      await rules(h, tasks.dishes, {
+        constraints: [{ memberId: h.robin, constraint: 'excluded' }],
+      });
+      expect(await stop(h)).toEqual({ ok: true });
+      expect(await have(h, 'Dishes')).toEqual(moved('Sam'));
+    });
+
+    it('gives two linked tasks to the same person', async () => {
+      const h = await published(async (h, { windows }) => {
+        const sam = await add(h, 'Sam');
+        const plants = await h.task('Plants', 20, 'weekly', '2026-10-08');
+        await rules(h, plants, { constraints: [], linkedTo: windows });
+        // Robin may do only the plants, and would get them if they went on their own.
+        await rules(h, windows, { constraints: [{ memberId: h.robin, constraint: 'excluded' }] });
+        await h.share(sam, 10);
+      });
+      expect(await stop(h)).toEqual({ ok: true });
+      expect(await have(h, 'Plants')).toEqual(moved('Sam'));
+      expect(await have(h, 'Windows')).toEqual(moved('Sam'));
+    });
   });
 });
