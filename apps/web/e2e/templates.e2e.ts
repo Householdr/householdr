@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
-// Step 4 of setting up, and adding tasks later: a head ticks chores from the template catalogue,
-// grouped by the area each joins, and adds them; one counted from when it was last done asks when
+// Steps 3 and 4 of setting up, and adding tasks later: a head says what the home has, which ticks
+// the chores that suit it, or lists only those later (ADR-0007 §2); then ticks chores from the
+// template catalogue, grouped by the area each joins, and adds them; one counted from when it was last done asks when
 // that was (ADR-0004 §8, ADR-0007 §2, §6). A template the household has a copy of isn't offered,
 // nor added, again (ADR-0007 §2, clarification). Behind the templates' flag, with the tasks'
 // (CODE-20).
@@ -16,6 +17,18 @@ test.beforeEach(async ({ context, baseURL }) => {
 /** The catalogue's field of when `task` was last done, named with its task. */
 const lastDone = (page: Page, task: string) =>
   page.getByRole('textbox', { name: `When was it last done? ${task}`, exact: true });
+
+/** The checkbox of a question about the home, apart from the tasks' checkboxes. */
+const home = (page: Page, name: string) =>
+  page
+    .getByRole('group', { name: 'What does your home have?' })
+    .getByRole('checkbox', { name, exact: true });
+
+/** Unticks every task, so that a test ticks its own few. */
+const untickAll = async (page: Page) => {
+  const ticked = page.getByRole('listitem').getByRole('checkbox', { checked: true });
+  for (let left = await ticked.count(); left > 0; left--) await ticked.first().uncheck();
+};
 
 /** Today in Brussels, where `addHousehold` makes households. */
 const today = () => Temporal.Now.plainDateISO('Europe/Brussels');
@@ -40,9 +53,10 @@ for (const javaScriptEnabled of [true, false]) {
         'Choose tasks from the catalogue',
       );
 
-      // By area, in the catalogue's order, none ticked to begin with.
+      // By area, in the catalogue's order, after the questions about the home.
       const kitchen = page.getByRole('group', { name: 'Kitchen' });
       await expect(page.getByRole('group')).toHaveText([
+        /^What does your home have\?/,
         /^Kitchen/,
         /^Bathroom/,
         /^Living spaces/,
@@ -53,7 +67,12 @@ for (const javaScriptEnabled of [true, false]) {
         /^Pets/,
         /^Errands and admin/,
       ]);
-      await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+      // Nothing answered: no to everything, and the chores of every home ticked.
+      for (const name of ['A garden', 'Pets', 'A car', 'Children', 'A dishwasher']) {
+        await expect(home(page, name)).not.toBeChecked();
+      }
+      await expect(page.getByRole('checkbox', { name: 'Cook dinner' })).toBeChecked();
+      await expect(page.getByRole('checkbox', { name: 'Mow the lawn' })).not.toBeChecked();
       await expect(kitchen.getByRole('listitem').first()).toHaveText(
         /^\s*Cook dinner\s*.+\s*How often\s*Every day\s*How long\s*45 minutes\s*$/,
       );
@@ -67,6 +86,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(oven).toHaveAttribute('max', today().toString());
       if (javaScriptEnabled) await expectAccessible(page, 'catalogue');
 
+      await untickAll(page);
       await page.getByRole('checkbox', { name: 'Cook dinner' }).check();
       await page.getByRole('checkbox', { name: 'Clean the oven' }).check();
       await oven.fill(today().subtract({ months: 2 }).toString());
@@ -90,6 +110,63 @@ for (const javaScriptEnabled of [true, false]) {
       }
     });
 
+    test('what the home has ticks the tasks that suit it, and later lists only those (ADR-0007 §2)', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/tasks/catalogue`);
+      const task = (name: string) =>
+        page.getByRole('listitem').getByRole('checkbox', { name, exact: true });
+      await expect(task('Do the washing-up')).toBeChecked();
+
+      await task('Cook dinner').uncheck();
+      await home(page, 'A garden').check();
+      await home(page, 'A dishwasher').check();
+      await page.getByRole('button', { name: 'Show the tasks' }).click();
+      // The answers are in the address only, which leads to the tasks.
+      await expect(page).toHaveURL(
+        `/households/${id}/tasks/catalogue?home=&home=garden&home=dishwasher#choices`,
+      );
+      await expect(page.getByRole('heading', { name: 'Tasks to add' })).toBeInViewport();
+      await expect(home(page, 'A garden')).toBeChecked();
+      await expect(home(page, 'Pets')).not.toBeChecked();
+      await expect(task('Mow the lawn')).toBeChecked();
+      await expect(task('Empty the dishwasher')).toBeChecked();
+      await expect(task('Do the washing-up')).not.toBeChecked();
+      // What the head already unticked stays so, where scripts keep the page.
+      if (javaScriptEnabled) await expect(task('Cook dinner')).not.toBeChecked();
+      // Not for this home, but still there to tick.
+      await expect(task('Feed the pets')).not.toBeChecked();
+      if (javaScriptEnabled) await expectAccessible(page, 'answered');
+
+      // Refused, the form keeps the answers and what was ticked.
+      await untickAll(page);
+      await page.getByRole('button', { name: 'Add the tasks' }).click();
+      await expect(
+        page.getByRole('region', { name: 'Adding the tasks didn’t work' }),
+      ).toBeFocused();
+      await expect(home(page, 'A garden')).toBeChecked();
+      await expect(task('Mow the lawn')).not.toBeChecked();
+      await task('Mow the lawn').check();
+      await page.getByRole('button', { name: 'Add the tasks' }).click();
+      await expect(page.getByRole('status')).toHaveText('1 task is added from the catalogue.');
+
+      // Asked again when adding tasks later, for no home to begin with: nothing starts ticked.
+      await page.getByRole('link', { name: 'Add tasks from the catalogue' }).click();
+      await expect(home(page, 'A garden')).not.toBeChecked();
+      await expect(task('Cook dinner')).not.toBeChecked();
+      await expect(task('Weed the garden')).toHaveCount(0);
+      await home(page, 'A garden').check();
+      await page.getByRole('button', { name: 'Show the tasks' }).click();
+      await expect(task('Weed the garden')).not.toBeChecked();
+      await expect(task('Feed the pets')).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(page, 'adding later');
+    });
+
     test('a head is told what won’t do, and nothing ticked or typed is lost (UI-10)', async ({
       page,
       accounts,
@@ -100,6 +177,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/tasks/catalogue`);
 
+      await untickAll(page);
       // A day typed next to a task not ticked stays too.
       const fridge = lastDone(page, 'Clean out the fridge');
       const typed = today().subtract({ weeks: 3 }).toString();
@@ -158,9 +236,11 @@ for (const javaScriptEnabled of [true, false]) {
 
       for (const device of [page, other]) {
         await device.goto(`/households/${id}/tasks/catalogue`);
+        await untickAll(device);
         await device.getByRole('checkbox', { name: 'Clean the shower, bath and sink' }).check();
       }
-      await other.getByRole('checkbox', { name: 'Dust' }).check();
+      // For a garden this home didn't say it has: still listed once the answers only filter.
+      await other.getByRole('checkbox', { name: 'Mow the lawn' }).check();
       await page.getByRole('button', { name: 'Add the tasks' }).click();
       await expect(page.getByRole('status')).toHaveText('1 task is added from the catalogue.');
 
@@ -174,7 +254,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(
         other.getByRole('checkbox', { name: 'Clean the shower, bath and sink' }),
       ).toHaveCount(0);
-      await expect(other.getByRole('checkbox', { name: 'Dust' })).toBeChecked();
+      await expect(other.getByRole('checkbox', { name: 'Mow the lawn' })).toBeChecked();
+      await expect(other.getByRole('checkbox', { name: 'Weed the garden' })).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(other, 'already added');
       // The summary leads to the task list, where the shower is (CODE-13).
       await expect(summary.getByRole('link', { name: 'Back to the tasks' })).toHaveAttribute(
@@ -188,7 +269,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('list', { name: 'Bathroom' }).getByRole('listitem')).toHaveCount(
         1,
       );
-      await expect(page.getByRole('list', { name: 'Living spaces' })).toContainText('Dust');
+      await expect(page.getByRole('list', { name: 'Outdoor' })).toContainText('Mow the lawn');
       await laptop.close();
     });
   });

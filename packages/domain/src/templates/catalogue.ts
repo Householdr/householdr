@@ -415,3 +415,13 @@ export const templateKeys = Object.keys(templates) as readonly TemplateKey[];
 export function isTemplateKey(key: string): key is TemplateKey {
   return Object.hasOwn(templates, key);
 }
+
+/**
+ * Whether `template` applies to a home that has `home` and none of the other features: every
+ * answer it needs is the home's, and one that needs none applies to every home (ADR-0007 §6).
+ */
+export function appliesToHome({ appliesTo }: TaskTemplate, home: readonly HomeFeature[]): boolean {
+  return homeFeatures.every(
+    (feature) => appliesTo[feature] === undefined || appliesTo[feature] === home.includes(feature),
+  );
+}

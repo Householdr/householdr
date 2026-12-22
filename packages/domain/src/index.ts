@@ -201,6 +201,7 @@ export {
   taskInterval,
 } from './tasks/task';
 export {
+  appliesToHome,
   catalogueAreas,
   homeFeatures,
   isTemplateKey,

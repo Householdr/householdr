@@ -1,6 +1,6 @@
 import type { SubmitFunction } from '$app/forms';
 import type { ResolvedPathname } from '$app/types';
-import type { TemplateKey } from '@householdr/domain';
+import type { HomeFeature, TemplateKey } from '@householdr/domain';
 import { listOf } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import { templateName } from '#lib/template-names.js';
@@ -27,21 +27,39 @@ export const choiceId = (key: TemplateKey) => `template-${key}`;
 /** The id of why nothing was added when nothing was ticked, shown above the choices. */
 export const choicesProblemId = 'choices-problem';
 
+/** What the hook reads of the catalogue's areas, each with its templates. */
+interface Group {
+  templates: { key: TemplateKey; listed: boolean; preselected: boolean }[];
+}
+
 /**
  * What the catalogue page needs besides its data (CODE-9): what was ticked and typed when the form
  * was refused, so none of it is lost (UI-10); why, in the summary that takes the focus and next to
- * each day after today; and the button off from sending until the answer is applied, so that it
- * isn't sent twice (ADR-0007 §2, clarification). `first` is the first template listed, which a
- * form with nothing ticked links to; `locale` writes a list of names (ADR-0008 §6); `tasks` is the
+ * each day after today; which templates are listed, as one ticked or typed next to stays listed
+ * whatever the answers about the home; and the button off from sending until the answer is applied, so that it
+ * isn't sent twice (ADR-0007 §2, clarification). `areas` are the catalogue's; `home` is what the home
+ * has, which the form's address keeps (ADR-0007 §2 step 3); `locale` writes a list of names (ADR-0008 §6); `tasks` is the
  * task list, where templates already added are.
  */
-export function useTemplateChoices(
+export function useTemplateChoices<G extends Group>(
   refusal: () => Refusal | undefined,
-  first: () => TemplateKey | undefined,
+  areas: () => G[],
+  home: () => readonly HomeFeature[],
   locale: () => string,
   tasks: () => ResolvedPathname,
 ) {
   let busy = $state(false);
+
+  /** The areas with their templates listed: those for the home, and those ticked or typed next to. */
+  const listed = $derived.by(() => {
+    const refused = refusal();
+    const kept = [...(refused?.chosen ?? []), ...Object.keys(refused?.lastDone ?? {})];
+    return areas().flatMap((group): G[] => {
+      const templates = group.templates.filter((t) => t.listed || kept.includes(t.key));
+      return templates.length > 0 ? [{ ...group, templates }] : [];
+    });
+  });
+  const first = $derived(listed[0]?.templates[0]?.key);
 
   const summary = $derived.by(() => {
     const refused = refusal();
@@ -49,8 +67,7 @@ export function useTemplateChoices(
     const heading = m['catalogue.failed']();
     const { problem, templates } = refused;
     if (problem === 'none') {
-      const key = first();
-      const fields = key ? [{ id: choiceId(key), problem: m['catalogue.none']() }] : [];
+      const fields = first ? [{ id: choiceId(first), problem: m['catalogue.none']() }] : [];
       return { heading, message: m['tasks.check'](), fields };
     }
     if (problem === 'after-today') {
@@ -75,6 +92,17 @@ export function useTemplateChoices(
   });
 
   return {
+    get areas() {
+      return listed;
+    },
+    /** The first template listed, which a form with nothing ticked links to. */
+    get first() {
+      return first;
+    },
+    /** Where the form is sent: with the answers about the home, so a refusal shows the same list. */
+    get action() {
+      return `?/add${['', ...home()].map((has) => `&home=${has}`).join('')}`;
+    },
     get summary() {
       return summary;
     },
@@ -86,8 +114,9 @@ export function useTemplateChoices(
     get none() {
       return refusal()?.problem === 'none' ? m['catalogue.none']() : undefined;
     },
-    /** Whether `key` was ticked when the form was refused; nothing is to begin with. */
-    chosen: (key: TemplateKey) => refusal()?.chosen.includes(key) ?? false,
+    /** Whether `template` was ticked when the form was refused, or is preselected to begin with. */
+    chosen: ({ key, preselected }: Group['templates'][number]) =>
+      refusal()?.chosen.includes(key) ?? preselected,
     /** The day typed next to `key` when the form was refused. */
     lastDone: (key: TemplateKey) => {
       const days = refusal()?.lastDone;

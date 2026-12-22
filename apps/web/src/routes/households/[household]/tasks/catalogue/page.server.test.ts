@@ -46,9 +46,10 @@ const founded = async () => {
 
 const on = { flags: { tasks: true, templates: true } };
 
-const opened = async (locals: object) => {
+const opened = async (locals: object, answers = '') => {
+  const url = new URL(`https://householdr.example.org/${answers}`);
   try {
-    return await load({ locals } as unknown as Parameters<typeof load>[0]);
+    return await load({ locals, url } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -56,8 +57,8 @@ const opened = async (locals: object) => {
 };
 
 /** The page's data, which must be there. */
-const shown = async (locals: object) => {
-  const page = await opened(locals);
+const shown = async (locals: object, answers?: string) => {
+  const page = await opened(locals, answers);
   if (typeof page === 'number') throw new Error(`No page: ${String(page)}`);
   return page;
 };
@@ -107,6 +108,8 @@ describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
       description: expect.any(String) as unknown,
       duration: 45,
       frequency: 'daily',
+      listed: true,
+      preselected: true,
     });
     expect(kitchen?.templates.find(({ key }) => key === 'clean-oven')).toMatchObject({
       name: 'Clean the oven',
@@ -117,6 +120,29 @@ describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
     const dutch = await inLanguage('nl', () => shown(locals));
     expect(dutch.areas[0]?.name).toBe('Keuken');
     expect(dutch.areas[0]?.templates[0]).toMatchObject({ name: 'Avondeten koken' });
+  });
+
+  it('reads the answers about the home from its address (ADR-0007 §2 step 3)', async () => {
+    const membership = await founded();
+    const locals = { ...on, membership };
+    const preselected = async (answers?: string) => {
+      const page = await shown(locals, answers);
+      const offers = page.areas.flatMap(({ templates }) => templates);
+      return {
+        home: page.home,
+        keys: offers.filter((offer) => offer.preselected).map(({ key }) => key),
+      };
+    };
+    const skipped = await preselected();
+    expect(skipped.home).toEqual([]);
+    expect(skipped.keys).not.toContain('mow-lawn');
+    const garden = await preselected('?home=&home=garden');
+    expect(garden.home).toEqual(['garden']);
+    expect(garden.keys).toContain('mow-lawn');
+    // None of them, as answered.
+    expect(await preselected('?home=')).toEqual(skipped);
+    // An address nobody's form made.
+    expect(await opened(locals, '?home=pool')).toBe(400);
   });
 
   it('adds the ticked templates, then leads to the task list, which no longer lists them here', async () => {

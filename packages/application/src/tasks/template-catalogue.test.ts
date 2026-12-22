@@ -1,4 +1,4 @@
-import { households, tasks, type Database } from '@householdr/db';
+import { households, members, tasks, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { catalogueAreas, templateKeys } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
@@ -61,12 +61,16 @@ describe('templateCatalogue (ADR-0007 §2 step 4, §6)', () => {
       key: 'cook-dinner',
       duration: 45,
       frequency: 'daily',
+      listed: true,
+      preselected: false,
     });
     expect(listed.find(({ key }) => key === 'clean-oven')).toEqual({
       key: 'clean-oven',
       duration: 45,
       frequency: 'since-last-done',
       every: { count: 3, unit: 'months' },
+      listed: true,
+      preselected: false,
     });
   });
 
@@ -147,6 +151,89 @@ describe('templateCatalogue (ADR-0007 §2 step 4, §6)', () => {
     }
     for (const names of [undefined, { nl: areaNames.nl }]) {
       expect(await templateCatalogue(h.head, { areaNames: names })).toEqual({
+        ok: false,
+        error: 'invalid',
+      });
+    }
+  });
+});
+
+describe('the questions about the home (ADR-0007 §2 step 3)', () => {
+  /** The catalogue for `home` as answered, or before the head answers. */
+  const answered = async (h: Household, home?: string[]) => {
+    const result = await templateCatalogue(h.head, { areaNames, home });
+    if (!result.ok) throw new Error(`No catalogue: ${result.error}`);
+    const offers = result.areas.flatMap(({ templates }) => templates);
+    return {
+      choosing: result.choosing,
+      home: result.home,
+      listed: offers.filter(({ listed }) => listed).map(({ key }) => key),
+      preselected: offers.filter(({ preselected }) => preselected).map(({ key }) => key),
+    };
+  };
+
+  it('preselect in setup what applies to the home, with every template listed', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const before = await answered(h);
+    // Skipped: no to everything, as nobody is a child.
+    expect(before).toMatchObject({ choosing: true, home: [], listed: [...templateKeys] });
+    expect(before.preselected).toEqual(expect.arrayContaining(['cook-dinner', 'wash-up']));
+    expect(before.preselected).not.toContain('mow-lawn');
+    const after = await answered(h, ['garden', 'dishwasher']);
+    expect(after).toMatchObject({ home: ['garden', 'dishwasher'], listed: [...templateKeys] });
+    expect(after.preselected).toEqual(expect.arrayContaining(['mow-lawn', 'load-dishwasher']));
+    expect(after.preselected).not.toContain('wash-up');
+    // Not stored: asked again, they start over.
+    expect(await answered(h)).toEqual(before);
+  });
+
+  it('start on children while the household has a child, until answered', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const [child] = await h.inIt((tx) =>
+      tx
+        .insert(members)
+        .values({
+          householdId: h.householdId,
+          name: 'Kim',
+          role: 'child',
+          birthDate: '2019-05-01',
+        })
+        .returning({ id: members.id }),
+    );
+    const assumed = await answered(h);
+    expect(assumed.home).toEqual(['children']);
+    expect(assumed.preselected).toContain('tidy-toys');
+    const denied = await answered(h, []);
+    expect(denied.home).toEqual([]);
+    expect(denied.preselected).not.toContain('tidy-toys');
+    // Another household's children say nothing about this one (TEST-4).
+    expect((await answered(await plannedHousehold(db))).home).toEqual([]);
+    // Nor does a former member.
+    await h.inIt((tx) =>
+      tx
+        .update(members)
+        .set({ leftAt: new Date('2026-10-05T00:00:00Z') })
+        .where(eq(members.id, child?.id ?? '')),
+    );
+    expect((await answered(h)).home).toEqual([]);
+  });
+
+  it('only filter when adding tasks later: once some were added, or the household started', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    await added(h, 'cook-dinner');
+    for (const household of [h, await plannedHousehold(db)]) {
+      const later = await answered(household, ['pets']);
+      expect(later).toMatchObject({ choosing: false, preselected: [] });
+      expect(later.listed).toEqual(expect.arrayContaining(['feed-pets', 'wash-up', 'mop']));
+      expect(later.listed).not.toContain('mow-lawn');
+      expect(later.listed).not.toContain('load-dishwasher');
+    }
+  });
+
+  it('are the five setup asks, and no others', async () => {
+    const h = await plannedHousehold(db);
+    for (const home of [['pool'], 'garden', [null]]) {
+      expect(await templateCatalogue(h.head, { areaNames, home })).toEqual({
         ok: false,
         error: 'invalid',
       });

@@ -22,19 +22,30 @@ async function householdContext(locals: App.Locals) {
 }
 
 /**
+ * What the home has, as step 3's form answers it in the address: `home` once for each, and once
+ * empty, so that a home with none of them differs from no answer (ADR-0007 §2).
+ */
+const answered = ({ searchParams }: URL) =>
+  searchParams.has('home') ? searchParams.getAll('home').filter((has) => has !== '') : undefined;
+
+/**
  * The templates a head can add, by area, as step 4 of setting up and later from the task list
  * (ADR-0007 §2): each with its name and description in the reader's language (ADR-0016 §6), and how
- * often and how long it is to begin with (§6).
+ * often and how long it is to begin with (§6). The answers about the home come with the address and
+ * are kept nowhere else (§2 step 3).
  */
-export const load = (async ({ locals }) => {
+export const load = (async ({ locals, url }) => {
   const result = await templateCatalogue(await householdContext(locals), {
     areaNames: catalogueAreaNames(),
+    home: answered(url),
   });
-  if (!result.ok) error(result.error === 'not-allowed' ? 403 : 500);
+  if (!result.ok) error(result.error === 'not-allowed' ? 403 : 400);
   return {
     household: result.household,
     // No template was last done after today in the household's time zone, as `YYYY-MM-DD`.
     today: result.today.toString(),
+    choosing: result.choosing,
+    home: result.home,
     areas: result.areas.map((group) => ({
       area: group.area,
       name: areaNameText(group.name),
