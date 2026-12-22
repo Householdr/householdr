@@ -1,7 +1,9 @@
 import { addTask, createHousehold, editTask, membership } from '@householdr/application';
+import { followTemplate } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // The page that confirms removing a task maps the task and its removal to the page, a redirect,
@@ -116,6 +118,31 @@ describe('removing a task (ADR-0001 §2)', () => {
       data: { conflict: { current: { ...vacuum, id: taskId, name: 'Hoover', version: 2 } } },
     });
     expect(await opened({ ...on, membership }, taskId)).toMatchObject({ task: { version: 2 } });
+  });
+
+  it('names a template’s copy in each reader’s language, now and in a conflict (ADR-0016 §6)', async () => {
+    const { context, membership, taskId } = await founded();
+    await followTemplate(context, taskId, 'clean-oven');
+    const named = async (locale: 'en' | 'nl') => {
+      const page = await inLanguage(locale, () => opened({ ...on, membership }, taskId));
+      return typeof page === 'number' ? page : page.task.name;
+    };
+    expect(await named('en')).toBe('Clean the oven');
+    expect(await named('nl')).toBe('De oven poetsen');
+    // Changed since without a new name, so it still follows its template.
+    const edited = await editTask(context, {
+      ...vacuum,
+      name: undefined,
+      duration: 45,
+      taskId,
+      version: 1,
+    });
+    expect(edited).toMatchObject({ ok: true });
+    const late = await inLanguage('nl', () => removed({ ...on, membership }, taskId, '1'));
+    expect(isActionFailure(late) && late).toMatchObject({
+      status: 409,
+      data: { conflict: { current: { name: 'De oven poetsen', duration: 45, version: 2 } } },
+    });
   });
 
   it('is not found for a task the household doesn’t have, or no longer (TEST-4)', async () => {
