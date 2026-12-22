@@ -3591,39 +3591,39 @@
     "needsReview": ["nl"]
   },
   "area.kitchen": {
-    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
     "needsReview": ["nl"]
   },
   "area.bathroom": {
-    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
     "needsReview": ["nl"]
   },
   "area.living-spaces": {
-    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
     "needsReview": ["nl"]
   },
   "area.bedrooms": {
-    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
     "needsReview": ["nl"]
   },
   "area.laundry": {
-    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
     "needsReview": ["nl"]
   },
   "area.waste": {
-    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
     "needsReview": ["nl"]
   },
   "area.outdoor": {
-    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
     "needsReview": ["nl"]
   },
   "area.pets": {
-    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
     "needsReview": ["nl"]
   },
   "area.admin": {
-    "note": "An area of the template catalogue: a part of the home that heads the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
     "needsReview": ["nl"]
   }
 }

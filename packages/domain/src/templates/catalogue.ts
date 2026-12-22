@@ -1,5 +1,5 @@
 import type { PlanTask } from '../plans/week-occurrences';
-import type { Frequency } from '../schedules/frequency';
+import { defaultTiming, type Frequency } from '../schedules/frequency';
 import type { Timing } from '../schedules/occurrence';
 import type { Interval } from '../schedules/since-last-done';
 
@@ -46,8 +46,6 @@ export interface TaskTemplate {
   outsideCalendar: boolean;
 }
 
-const flexible: Timing = { kind: 'flexible' };
-
 /** Out the evening before, until the collection the morning of (ADR-0004 §4). */
 const collection: Timing = {
   kind: 'fixed',
@@ -55,17 +53,11 @@ const collection: Timing = {
   to: { dayOffset: 0, time: Temporal.PlainTime.from('07:00') },
 };
 
-const daily = (onMiss: PlanTask['onMiss']): TemplateSchedule => ({
+/** On a simple frequency, timed as any task on it starts (ADR-0004 §4). */
+const onFrequency = (frequency: Frequency, onMiss: PlanTask['onMiss']): TemplateSchedule => ({
   kind: 'frequency',
-  frequency: 'daily',
-  timing: flexible,
-  onMiss,
-});
-
-const weekly = (onMiss: PlanTask['onMiss']): TemplateSchedule => ({
-  kind: 'frequency',
-  frequency: 'weekly',
-  timing: flexible,
+  frequency,
+  timing: defaultTiming(frequency),
   onMiss,
 });
 
@@ -87,13 +79,17 @@ const everywhere = { appliesTo: {}, outsideCalendar: false } as const;
  * The catalogue, by slug. A household's copy keeps its template's slug, and takes its name from it
  * until renamed (ADR-0016 §6), so **a slug is never removed or reused**: a template that is
  * dropped will be marked retired instead, once the first one is.
+ *
+ * A template without a natural date is counted from when it was last done (ADR-0004 §8), read as:
+ * daily routines and weekly cleaning keep a frequency, and chores that come round when needed are
+ * counted from when they were last done.
  */
 export const templates = {
   'cook-dinner': {
     duration: 45,
     burden: 1.2,
     minimumAge: 12,
-    schedule: daily('lapse'),
+    schedule: onFrequency('daily', 'lapse'),
     area: 'kitchen',
     ...everywhere,
   },
@@ -101,7 +97,7 @@ export const templates = {
     duration: 10,
     burden: 0.6,
     minimumAge: 5,
-    schedule: daily('lapse'),
+    schedule: onFrequency('daily', 'lapse'),
     area: 'kitchen',
     ...everywhere,
   },
@@ -109,7 +105,7 @@ export const templates = {
     duration: 10,
     burden: 0.8,
     minimumAge: 8,
-    schedule: daily('lapse'),
+    schedule: onFrequency('daily', 'lapse'),
     area: 'kitchen',
     appliesTo: { dishwasher: true },
     outsideCalendar: false,
@@ -118,7 +114,7 @@ export const templates = {
     duration: 10,
     burden: 0.7,
     minimumAge: 6,
-    schedule: daily('lapse'),
+    schedule: onFrequency('daily', 'lapse'),
     area: 'kitchen',
     appliesTo: { dishwasher: true },
     outsideCalendar: false,
@@ -127,7 +123,7 @@ export const templates = {
     duration: 25,
     burden: 1.1,
     minimumAge: 10,
-    schedule: daily('lapse'),
+    schedule: onFrequency('daily', 'lapse'),
     area: 'kitchen',
     appliesTo: { dishwasher: false },
     outsideCalendar: false,
@@ -136,7 +132,7 @@ export const templates = {
     duration: 10,
     burden: 0.8,
     minimumAge: 8,
-    schedule: daily('lapse'),
+    schedule: onFrequency('daily', 'lapse'),
     area: 'kitchen',
     ...everywhere,
   },
@@ -160,7 +156,7 @@ export const templates = {
     duration: 15,
     burden: 1.4,
     minimumAge: 10,
-    schedule: weekly('roll over'),
+    schedule: onFrequency('weekly', 'roll over'),
     area: 'bathroom',
     ...everywhere,
   },
@@ -168,7 +164,7 @@ export const templates = {
     duration: 30,
     burden: 1.3,
     minimumAge: 10,
-    schedule: weekly('roll over'),
+    schedule: onFrequency('weekly', 'roll over'),
     area: 'bathroom',
     ...everywhere,
   },
@@ -176,7 +172,7 @@ export const templates = {
     duration: 5,
     burden: 0.5,
     minimumAge: 6,
-    schedule: weekly('lapse'),
+    schedule: onFrequency('weekly', 'lapse'),
     area: 'bathroom',
     ...everywhere,
   },
@@ -184,7 +180,7 @@ export const templates = {
     duration: 10,
     burden: 0.7,
     minimumAge: 5,
-    schedule: daily('lapse'),
+    schedule: onFrequency('daily', 'lapse'),
     area: 'living-spaces',
     ...everywhere,
   },
@@ -192,7 +188,7 @@ export const templates = {
     duration: 45,
     burden: 1.1,
     minimumAge: 10,
-    schedule: weekly('roll over'),
+    schedule: onFrequency('weekly', 'roll over'),
     area: 'living-spaces',
     ...everywhere,
   },
@@ -200,7 +196,7 @@ export const templates = {
     duration: 30,
     burden: 1.2,
     minimumAge: 12,
-    schedule: weekly('roll over'),
+    schedule: onFrequency('weekly', 'roll over'),
     area: 'living-spaces',
     ...everywhere,
   },
@@ -216,7 +212,7 @@ export const templates = {
     duration: 10,
     burden: 0.5,
     minimumAge: 6,
-    schedule: weekly('lapse'),
+    schedule: onFrequency('weekly', 'lapse'),
     area: 'living-spaces',
     ...everywhere,
   },
@@ -240,7 +236,7 @@ export const templates = {
     duration: 10,
     burden: 0.7,
     minimumAge: 4,
-    schedule: daily('lapse'),
+    schedule: onFrequency('daily', 'lapse'),
     area: 'bedrooms',
     appliesTo: { children: true },
     outsideCalendar: false,
@@ -362,7 +358,7 @@ export const templates = {
     duration: 5,
     burden: 0.4,
     minimumAge: 6,
-    schedule: daily('lapse'),
+    schedule: onFrequency('daily', 'lapse'),
     area: 'pets',
     appliesTo: { pets: true },
     outsideCalendar: false,
@@ -371,7 +367,7 @@ export const templates = {
     duration: 30,
     burden: 0.9,
     minimumAge: 10,
-    schedule: daily('lapse'),
+    schedule: onFrequency('daily', 'lapse'),
     area: 'pets',
     appliesTo: { pets: true },
     outsideCalendar: false,
@@ -389,7 +385,7 @@ export const templates = {
     duration: 60,
     burden: 1,
     minimumAge: 14,
-    schedule: weekly('roll over'),
+    schedule: onFrequency('weekly', 'roll over'),
     area: 'admin',
     ...everywhere,
   },
@@ -397,7 +393,7 @@ export const templates = {
     duration: 20,
     burden: 0.9,
     minimumAge: 12,
-    schedule: weekly('lapse'),
+    schedule: onFrequency('weekly', 'lapse'),
     area: 'admin',
     ...everywhere,
   },
@@ -405,12 +401,7 @@ export const templates = {
     duration: 30,
     burden: 1.2,
     minimumAge: 16,
-    schedule: {
-      kind: 'frequency',
-      frequency: 'monthly',
-      timing: { kind: 'floating' },
-      onMiss: 'roll over',
-    },
+    schedule: onFrequency('monthly', 'roll over'),
     area: 'admin',
     ...everywhere,
   },

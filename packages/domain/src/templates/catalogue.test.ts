@@ -47,8 +47,9 @@ const EVER = [
 
 // The template catalogue (ADR-0007 §6), checked as data: what any template must be.
 describe('the template catalogue', () => {
-  it('keeps every slug it ever had', () => {
-    expect(templateKeys).toEqual(expect.arrayContaining(EVER));
+  it('keeps every slug it ever had, and has each in that list', () => {
+    // A retired template stays in the catalogue, so the two lists are always the same.
+    expect(templateKeys.toSorted()).toEqual(EVER.toSorted());
   });
 
   it('has the seeds the ADRs allow', () => {
