@@ -28,7 +28,10 @@ let next = 0;
 /** Thursday 8 October 2026, 10:00 in Brussels. */
 const morning = Temporal.Instant.from('2026-10-08T08:00:00Z');
 
-/** The catalogue's area names as a household reads them, as the page passes them in. */
+/**
+ * The catalogue's area names in every language, as the page passes them in: the household's
+ * language picks which it reads its areas by.
+ */
 const areaNames: Record<'en' | 'nl', Record<CatalogueArea, string>> = {
   en: {
     kitchen: 'Kitchen',
@@ -98,7 +101,7 @@ const founded = async (language: 'en' | 'nl' = 'en') => {
     clock: settableClock(morning),
     householdId: result.householdId,
     member,
-    areaNames: areaNames[language],
+    areaNames,
   };
 };
 
@@ -187,12 +190,14 @@ describe('addTemplates (ADR-0007 §6)', () => {
       { id: expect.any(String) as string, name: 'keuken', template: null },
     ]);
     expect(inOwn.tasks[0]?.areaId).toBe(inOwn.areas[0]?.id);
+  });
 
+  it('matches by the names in the household’s language, not another it is given', async () => {
     // "Kitchen" is the English name, which isn't this household's language.
-    const other = await founded('nl');
-    await addArea(other, { name: 'Kitchen' });
-    await added(other, 'clean-oven');
-    const { areas: both } = await stored(other);
+    const dutch = await founded('nl');
+    await addArea(dutch, { name: 'Kitchen' });
+    await added(dutch, 'clean-oven');
+    const { areas: both } = await stored(dutch);
     expect(both).toEqual(
       expect.arrayContaining([
         { id: expect.any(String) as string, name: 'Kitchen', template: null },
@@ -200,6 +205,20 @@ describe('addTemplates (ADR-0007 §6)', () => {
       ]),
     );
     expect(both).toHaveLength(2);
+  });
+
+  it('matches and adds areas in its own household only (ADR-0001 §1)', async () => {
+    const neighbour = await founded('nl');
+    await addArea(neighbour, { name: 'Keuken' });
+    const dutch = await founded('nl');
+    await added(dutch, 'clean-oven');
+    expect((await stored(dutch)).areas).toEqual([
+      { id: expect.any(String) as string, name: null, template: 'kitchen' },
+    ]);
+    expect(await stored(neighbour)).toEqual({
+      tasks: [],
+      areas: [{ id: expect.any(String) as string, name: 'Keuken', template: null }],
+    });
   });
 
   it('puts a copy in an area from the catalogue a head renamed to its area’s name', async () => {
@@ -285,11 +304,23 @@ describe('addTemplates (ADR-0007 §6)', () => {
       'a last time for one on a frequency',
       { templates: [{ template: 'mop', lastDone: '2026-10-01' }] },
     ],
-    ['no name for its area', { templates: oven, areaNames: { bathroom: 'Badkamer' } }],
-    ['an empty name for its area', { templates: oven, areaNames: { kitchen: ' ' } }],
+    ['no area names', { templates: oven, areaNames: undefined }],
+    ['no area names in its language', { templates: oven, areaNames: { en: areaNames.en } }],
+    [
+      'no name for an area in its language',
+      { templates: oven, areaNames: { ...areaNames, nl: { kitchen: 'Keuken' } } },
+    ],
+    [
+      'no name for an area in another language',
+      { templates: oven, areaNames: { ...areaNames, en: { kitchen: 'Kitchen' } } },
+    ],
+    [
+      'an empty name for an area',
+      { templates: oven, areaNames: { ...areaNames, nl: { ...areaNames.nl, kitchen: ' ' } } },
+    ],
     [
       'a name for no catalogue area',
-      { templates: oven, areaNames: { kitchen: 'Keuken', attic: 'Zolder' } },
+      { templates: oven, areaNames: { ...areaNames, nl: { ...areaNames.nl, attic: 'Zolder' } } },
     ],
   ])('refuses %s, and adds nothing', async (_case, input: object) => {
     const head = await founded('nl');
@@ -298,14 +329,21 @@ describe('addTemplates (ADR-0007 §6)', () => {
     expect(await stored(head)).toEqual({ tasks: [], areas: [] });
   });
 
-  it('is only for heads (ADR-0001 §2)', async () => {
+  it('is for heads with two factors only (ADR-0001 §2, ADR-0010 §3)', async () => {
     const head = await founded();
-    const adult = { ...head, member: { ...head.member, role: 'adult' as const } };
     const input = { templates: [{ template: 'mop' }], areaNames: head.areaNames };
-    expect(await addTemplates(adult, input)).toEqual({
-      ok: false,
-      error: 'not-allowed',
-    });
+    for (const member of [
+      { ...head.member, twoFactor: false },
+      { ...head.member, role: 'adult' as const },
+      { ...head.member, role: 'child' as const },
+      // A profile without an account never acts for itself (ADR-0018 §4).
+      { ...head.member, hasAccount: false },
+    ]) {
+      expect(await addTemplates({ ...head, member }, input)).toEqual({
+        ok: false,
+        error: 'not-allowed',
+      });
+    }
     expect(await stored(head)).toEqual({ tasks: [], areas: [] });
   });
 });

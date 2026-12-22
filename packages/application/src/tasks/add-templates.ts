@@ -25,14 +25,23 @@ type AddTemplatesResult =
   | { ok: false; error: 'not-allowed' }
   | { ok: false; error: 'invalid' };
 
+/** A name for each of the catalogue's areas, in one language. */
+const namesInOneLanguage = v.pipe(
+  v.record(v.picklist(catalogue), areaName),
+  v.check((names) => catalogue.every((area) => names[area] !== undefined)),
+  // Checked to name every area.
+  v.transform((names) => names as Record<CatalogueArea, string>),
+);
+
 /**
  * What a head chose from the catalogue: at least one template, each once, and for one counted from
- * when it was last done, that day or `unknown` (ADR-0004 §8); and the names of the catalogue's
- * areas as the household reads them, in its language, which its own areas are matched by
- * (ADR-0007 §6, clarification). The messages hold those words, so the caller passes them in.
+ * when it was last done, that day or `unknown` (ADR-0004 §8); and the catalogue's area names in
+ * every language, by language, of which the household's own are matched by its language's
+ * (ADR-0007 §6, clarification). The messages hold those words, so the caller passes them in,
+ * knowing nothing of the household (CODE-10, CODE-26).
  */
 const chosen = v.looseObject({
-  areaNames: v.record(v.picklist(catalogue), areaName),
+  areaNames: v.record(v.string(), namesInOneLanguage),
   templates: v.pipe(
     v.array(
       v.looseObject({
@@ -77,14 +86,15 @@ export async function addTemplates(
     lastDone,
   }));
   // A name for the area of every template chosen.
-  const { areaNames } = parsed.output;
-  if (choices.some(({ template }) => areaNames[templates[template].area] === undefined)) {
-    return { ok: false, error: 'invalid' };
-  }
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AddTemplatesResult> => {
-    const [household] = await tx.select({ timeZone: households.timeZone }).from(households);
+    const [household] = await tx
+      .select({ timeZone: households.timeZone, language: households.language })
+      .from(households);
     if (!household) throw new Error('The household of a member is gone.');
+    // The names the household reads the catalogue's areas by, in its language now.
+    const areaNames = parsed.output.areaNames[household.language];
+    if (!areaNames) return { ok: false, error: 'invalid' };
     const today = context.clock.now().toZonedDateTimeISO(household.timeZone).toPlainDate();
     // A last time only for a template counted from it, and never after today.
     const valid = choices.every(
@@ -99,7 +109,7 @@ export async function addTemplates(
       tx,
       householdId,
       choices.map(({ template }) => templates[template].area),
-      (area) => areaNames[area] ?? '',
+      (area) => areaNames[area],
     );
     const taskIds: string[] = [];
     for (const { template } of choices) {
