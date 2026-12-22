@@ -4,13 +4,14 @@
 - **Date:** 2026-12-22
 - **Deciders:** Jens
 - **Related:** [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1 (the address is
-  the identity and the recovery channel), §2 (wait after wrong codes), §3 (two factors for heads and
-  guardians), §5 (links valid 7 days), §6 (a recent sign-in), §7 (managed accounts), §8 (recovery);
-  [ADR-0012](0012-privacy-and-data-protection.md) §1, §2, §3, §5, §6 (minimisation, account data,
-  what heads see, retention, the export); [ADR-0014](0014-notifications-and-reminders.md) §2 (the
-  security e-mails), §7 (account e-mails and token links); [ADR-0017](0017-security-baseline.md) §4
-  (token links), §5 (rate limits), §7 (keys and logs); [ADR-0018](0018-household-safety.md) §1, §2,
-  §3, §8
+  the identity and the recovery channel), §2 (password rules, wait after wrong codes), §3 (two
+  factors for heads and guardians), §5 (links valid 7 days), §6 (a recent sign-in), §7 (managed
+  accounts), §8 (recovery), §9 (guardians);
+  [ADR-0012](0012-privacy-and-data-protection.md) §1, §2, §3, §4, §5, §6 (minimisation, account
+  data, what heads see, encryption, retention, the export);
+  [ADR-0014](0014-notifications-and-reminders.md) §2 (the security e-mails), §7 (account e-mails and
+  token links); [ADR-0017](0017-security-baseline.md) §4 (token links), §5 (rate limits), §7 (keys
+  and logs); [ADR-0018](0018-household-safety.md) §1, §2, §3, §8
 - **Supersedes:** in [ADR-0018](0018-household-safety.md) §2, that nobody else can change an
   adult's e-mail address, password, passkeys or two-factor settings, for one case: for 7 days after
   the address changes, whoever reads the previous address can change it back. That sets the address
@@ -114,8 +115,9 @@ off until this is decided.
   stay gone.
 - **The page then works as a password reset**
   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §8): the person chooses a new
-  password, and sets up two factors again where ADR-0010 §3 requires them and none are left. As in
-  onboarding, it doesn't finish until the account meets that rule. No reset e-mail is needed.
+  password under the rules of ADR-0010 §2, and sets up two factors again where ADR-0010 §3 requires
+  them and none are left. As in onboarding, it doesn't finish until the account meets that rule. No
+  reset e-mail is needed.
 - The restored address gets the "recovery used" e-mail. Each address that was undone is told so,
   without naming the restored one.
 - The page then says that every device was signed out, lists what was removed, and gives the advice
@@ -127,7 +129,8 @@ off until this is decided.
 
 - Each link keeps, with its hashed token: the address it would restore, when its window started,
   and, where two-factor counts (§1 above), a copy of that TOTP set-up to check a code against: its
-  secret encrypted and its recovery codes hashed, as on the account. Rotating the TOTP key
+  secret encrypted and its recovery codes hashed, as on the account
+  ([ADR-0012](0012-privacy-and-data-protection.md) §4). Rotating the TOTP key
   ([ADR-0017](0017-security-baseline.md) §7) re-encrypts these copies too. Nothing else is kept.
 - All of it is personal data of the account ([ADR-0012](0012-privacy-and-data-protection.md) §2),
   kept only while it can be used (ADR-0012 §1, §5): it is deleted the moment the link is used, ends
@@ -183,12 +186,19 @@ off until this is decided.
   line and its index row say "superseded in part by 0028", as ADR-0009's do.
 - **The cost falls on a member getting away, and on anyone who gave an address up.** For 7 days the
   previous mailbox's reader can change the address back, set a new password on the page, and hold
-  the account at once: every household the member is in, its plans and the days they are away
-  ([ADR-0018](0018-household-safety.md) §3). What the member added in the window goes, and what they
-  removed stays removed. TOTP set up a day before the change was asked for stops this, as it stops
-  resets. An account that has only a password or only passkeys, or a head or guardian who meets
-  ADR-0010 §3 with a passkey alone, is changed back with the mailbox alone, unless open question 1
-  says otherwise.
+  the account at once. That gives them every household the member is in, with its members, its plans
+  and the days they are away; the account's security records of the last 90 days, with each
+  sign-in's approximate location, which only the account owner sees
+  ([ADR-0018](0018-household-safety.md) §3); and any powers of a head or guardian, over children's
+  accounts too (ADR-0010 §9). For a member getting away, those records show where they signed in
+  from since the change. Open question 4 asks what to do about them.
+- What the member added in the window goes, and what they removed stays removed. TOTP set up a day
+  before the change was asked for stops this, as it stops resets. An account that has only a
+  password or only passkeys, or a head or guardian who meets ADR-0010 §3 with a passkey alone, is
+  changed back with the mailbox alone, unless open question 1 says otherwise.
+- **The owner's own factors go too.** Changing it back removes every passkey and two-factor set-up
+  added in the window, whoever added it: an owner who changes it back themselves sets up again what
+  they added since.
 - **The owner of a hijacked account** registers again any passkey the session removed, and sets
   two-factor up again if it was replaced.
 - Adds a recovery path to [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §8, and
@@ -218,6 +228,10 @@ off until this is decided.
   member's exposure; a longer one helps an owner who reads their old mail rarely. A longer start to
   the window asks a member getting away to plan further ahead; a shorter one lets a session that
   waits that long set up a factor that counts.
+- **What happens to the security records on a change back?** Changing it back hands the reader the
+  sign-ins of the last 90 days with their approximate locations (Consequences). Either changing it
+  back removes or hides the records made since the window started, or this ADR accepts that and also
+  supersedes ADR-0018 §3 in part. This draft chooses neither.
 - **Choices this draft makes, for Jens to confirm or change:** the window starts 24 hours before
   the change was asked for (§1 above); a later change doesn't end a link (§1 above); the address to
   restore stays reserved (§1 above); changing it back removes what the window added and asks for a
