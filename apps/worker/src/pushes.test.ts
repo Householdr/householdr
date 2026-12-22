@@ -125,10 +125,21 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
     };
     const { householdId, endpoint } = await household(context.db, clock);
     const queue = await workQueues(context);
-    try {
+    // The worker runs each tick, then the pushes it queues, as soon as they are queued: draining
+    // doesn't wait out its polls, two seconds apart, and ends once both queues are empty. A tick
+    // already running, as cron sends one every minute, ends first, or the queue would drop this one.
+    const tick = async () => {
+      await queue.drain('push-tick');
       await queue.send('push-tick', {});
-      await expect.poll(() => push.sent.length, { timeout: 10_000 }).toBe(1);
-      expect(push.sent).toEqual([
+      await queue.drain('push-tick');
+      await queue.drain('notification-push');
+    };
+    // The pushes to this member's device, not those another test may have left due.
+    const sent = () => push.sent.filter(({ to }) => to.endpoint === endpoint);
+    try {
+      await tick();
+      expect(sent().length).toBe(1);
+      expect(sent()).toEqual([
         {
           to: { endpoint, ...keys },
           content: {
@@ -139,9 +150,8 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
         },
       ]);
       // A tick again sends nothing more.
-      await queue.send('push-tick', {});
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
-      expect(push.sent).toHaveLength(1);
+      await tick();
+      expect(sent()).toHaveLength(1);
     } finally {
       await queue.stop({ graceful: false });
     }
