@@ -36,3 +36,8 @@ jobs:
           images: try
           tag: t
           title: 'Try: high and critical findings'
+
+      # The run summary is shown only to signed-in users, so the scan step's summary goes to the log too.
+      - name: 'Summary'
+        if: always()
+        run: cat "${RUNNER_TEMP}"/_runner_file_commands/step_summary_*
