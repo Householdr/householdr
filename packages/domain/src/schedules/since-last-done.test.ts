@@ -172,17 +172,15 @@ describe('isAway (ADR-0005 §5)', () => {
 describe('firstDueDate (ADR-0007 §6)', () => {
   it('is due an interval after it was last done, a missing day moving to the next month', () => {
     const monthly = { count: 1, unit: 'months' } as const;
-    expect(firstDueDate(monthly, date('2027-01-31'), date('2027-01-31'))).toEqual(
-      date('2027-03-01'),
+    expect(firstDueDate(monthly, date('2027-01-31'))).toEqual(date('2027-03-01'));
+    expect(firstDueDate({ count: 2, unit: 'weeks' }, date('2027-01-04'))).toEqual(
+      date('2027-01-18'),
     );
-    expect(
-      firstDueDate({ count: 2, unit: 'weeks' }, date('2027-01-04'), date('2027-01-10')),
-    ).toEqual(date('2027-01-18'));
   });
 
-  it('is due today, not in the past, when it was last done long ago', () => {
-    expect(
-      firstDueDate({ count: 1, unit: 'months' }, date('2026-01-15'), date('2027-01-10')),
-    ).toEqual(date('2027-01-10'));
+  it('is due an interval after it was last done long ago, and so overdue (ADR-0004 §8)', () => {
+    expect(firstDueDate({ count: 1, unit: 'months' }, date('2026-01-15'))).toEqual(
+      date('2026-02-15'),
+    );
   });
 });

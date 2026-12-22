@@ -150,8 +150,11 @@ export async function addTemplates(
 
 /**
  * The first due dates of the templates counted from when they were last done: an interval after
- * that day, but never before today, or spread across their intervals from today when nobody knows
- * (ADR-0004 §8, ADR-0007 §6).
+ * that day, or spread across their intervals from today when nobody knows (ADR-0004 §8,
+ * ADR-0007 §6). A day that has passed stays: the chore is overdue, as it stays due until it is
+ * done (ADR-0004 §8), and the days before today don't pause its clock (ADR-0007 §3,
+ * clarification). So a copy is the one new task whose start can lie before today: `isStartDay`
+ * bounds a first time a head picks, and this one comes from when the chore was last done.
  */
 function firstDueDates(
   choices: readonly Choice[],
@@ -163,7 +166,7 @@ function firstDueDates(
     const { schedule } = templates[template];
     if (schedule.kind !== 'since-last-done') continue;
     if (lastDone === 'unknown') unknown.push({ id: template, every: schedule.every });
-    else starts.set(template, firstDueDate(schedule.every, lastDone, today));
+    else starts.set(template, firstDueDate(schedule.every, lastDone));
   }
   const spread = spreadFirstDueDates(unknown, today);
   for (const { id } of unknown) {

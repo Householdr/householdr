@@ -80,15 +80,10 @@ export function spreadFirstDueDates(
 
 /**
  * When a chore last done on `lastDone` is first due, as a template's copy gets it in onboarding
- * (ADR-0007 §6): an interval later, but never before `today`.
+ * (ADR-0007 §6): an interval later, even when that has passed, so it is overdue (ADR-0004 §8).
  */
-export function firstDueDate(
-  every: Interval,
-  lastDone: Temporal.PlainDate,
-  today: Temporal.PlainDate,
-): Temporal.PlainDate {
-  const due = add(lastDone, every);
-  return Temporal.PlainDate.compare(due, today) < 0 ? today : due;
+export function firstDueDate(every: Interval, lastDone: Temporal.PlainDate): Temporal.PlainDate {
+  return add(lastDone, every);
 }
 
 /** How due the chore is on `today`, for the bar from "just done" to "due" (ADR-0004 §8). */

@@ -146,14 +146,11 @@ describe('spreading first due dates (ADR-0007 §6)', () => {
 });
 
 describe('firstDueDate', () => {
-  it('is an interval after the last time, or today once that has passed (ADR-0007 §6)', () => {
+  it('is an interval after the last time, even once that has passed (ADR-0004 §8, ADR-0007 §6)', () => {
     fc.assert(
-      fc.property(anyTask, day, day, ({ every }, lastDone, today) => {
-        const first = firstDueDate(every, lastDone, today);
+      fc.property(anyTask, day, ({ every }, lastDone) => {
         const interval = dueDate({ every, start: lastDone }, lastDone, []);
-        expect(Temporal.PlainDate.compare(first, today)).toBeGreaterThanOrEqual(0);
-        const passed = Temporal.PlainDate.compare(interval, today) < 0;
-        expect(first.toString()).toBe((passed ? today : interval).toString());
+        expect(firstDueDate(every, lastDone).toString()).toBe(interval.toString());
       }),
     );
   });

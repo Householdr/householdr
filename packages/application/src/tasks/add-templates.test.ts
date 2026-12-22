@@ -15,6 +15,7 @@ import { membership } from '../households/membership';
 import { settableClock } from '../testing';
 import { addTemplates } from './add-templates';
 import { addArea, renameArea } from './areas';
+import { editTask } from './edit-task';
 import { taskToEdit } from './task-to-edit';
 
 let db: Database;
@@ -302,7 +303,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
     expect(starts).toEqual(['2026-10-08', '2026-10-18', '2026-12-08']);
   });
 
-  it('is first due an interval after it was last done, but never before today', async () => {
+  it('is first due an interval after it was last done, even when that has passed (ADR-0004 §8)', async () => {
     const head = await founded();
     const result = await addTemplates(head, {
       templates: [
@@ -314,7 +315,32 @@ describe('addTemplates (ADR-0007 §6)', () => {
     if (!result.ok) throw new Error(`Not added: ${result.error}`);
     const [oven, fridge] = result.taskIds;
     expect((await shown(head, oven ?? '')).start.toString()).toBe('2026-12-01');
-    expect((await shown(head, fridge ?? '')).start.toString()).toBe('2026-10-08');
+    // A year ago, monthly: overdue since 8 November 2025, as the clock never stopped.
+    expect((await shown(head, fridge ?? '')).start.toString()).toBe('2025-11-08');
+  });
+
+  it('keeps a first due date that has passed when its copy is saved without changing it (ADR-0004 §3)', async () => {
+    const head = await founded();
+    const result = await addTemplates(head, {
+      templates: [{ template: 'clean-fridge', lastDone: '2025-10-08' }],
+      areaNames: head.areaNames,
+    });
+    if (!result.ok) throw new Error(`Not added: ${result.error}`);
+    const [taskId = ''] = result.taskIds;
+    const copy = await shown(head, taskId);
+    const saved = await editTask(head, {
+      duration: copy.duration,
+      frequency: 'since-last-done',
+      everyCount: 1,
+      everyUnit: 'months',
+      start: '2025-11-08',
+      onMiss: 'roll over',
+      areaId: copy.areaId,
+      taskId,
+      version: copy.version,
+    });
+    expect(saved).toEqual({ ok: true });
+    expect((await shown(head, taskId)).start.toString()).toBe('2025-11-08');
   });
 
   const oven = [{ template: 'clean-oven' }];
