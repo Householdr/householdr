@@ -3629,5 +3629,85 @@
   "area.admin": {
     "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
     "needsReview": ["nl"]
+  },
+  "catalogue.page-title": {
+    "note": "Browser tab title of the page where a head chooses tasks from the template catalogue (setup step 4, ADR-0007 §2). {household} is the household's name; Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.title": {
+    "note": "Heading of the page where a head chooses common chores from the template catalogue to add to the household (setup step 4, ADR-0007 §2).",
+    "needsReview": ["nl"]
+  },
+  "catalogue.intro": {
+    "note": "Introduction on the catalogue page. The chores are added as the household's own tasks, which a head can then change one by one.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.left-out": {
+    "note": "On the catalogue page: a chore the household already has a copy of, even renamed, isn't offered again (ADR-0007 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "catalogue.none-left": {
+    "note": "Shown on the catalogue page instead of the list when the household has a copy of every chore in it.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.last-done": {
+    "note": "Label of a date field next to a chore that is due some time after it was last done, such as cleaning the oven (ADR-0004 §8). Its first due date is that day plus its interval.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.last-done-hint": {
+    "note": "Hint under the date field of when a chore was last done. Left empty, the first due dates of such chores are spread across their intervals so they don't all come in the first week (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "catalogue.add": {
+    "note": "Button that adds the chores ticked on the catalogue page to the household's tasks.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.failed": {
+    "note": "Heading of the error summary at the top of the catalogue page when nothing was added.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.none": {
+    "note": "Shown when the catalogue form was sent with no chore ticked.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.after-today": {
+    "note": "Next to the date a chore was last done, when it is after today in the household's time zone.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.after-today-of": {
+    "note": "In the error summary, a link to the date field of a chore whose last time is after today. {task} is the chore's name.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.added": {
+    "note": "When the household already has some of the ticked chores, for instance because the form was sent twice, nothing is added. {tasks} is the list of their names, such as “Clean the oven and Dust”; {count} is how many.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.invalid": {
+    "note": "When the catalogue form sent something no page sends, such as a chore that doesn't exist.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.back": {
+    "note": "Link from the catalogue page to the household's task list.",
+    "needsReview": ["nl"]
+  },
+  "tasks.from-catalogue": {
+    "note": "Link from the task list, for heads, to the page where they choose common chores from the template catalogue (ADR-0007 §2).",
+    "needsReview": ["nl"]
+  },
+  "tasks.added-from-catalogue": {
+    "note": "Status on the task list right after a head added chores from the catalogue. {count} is how many.",
+    "needsReview": ["nl"]
+  },
+  "household.tasks-title": {
+    "note": "Heading of the box on the household's page that leads a head to the template catalogue while the household is in setup (setup step 4, ADR-0007 §2).",
+    "needsReview": ["nl"]
+  },
+  "household.tasks-intro": {
+    "note": "Introduction in the box that leads a head to the template catalogue while setting up.",
+    "needsReview": ["nl"]
+  },
+  "household.tasks-link": {
+    "note": "Link in the setup box on the household's page to the template catalogue.",
+    "needsReview": ["nl"]
   }
 }

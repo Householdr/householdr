@@ -19,7 +19,8 @@ async function householdContext(locals: App.Locals) {
 
 /**
  * The household's tasks and one-off tasks, and what the member opening them may do there; whether
- * a task was just removed, as its page says when it leads back here.
+ * a task was just removed, as its page says when it leads back here, or how many the catalogue
+ * just added (ADR-0007 §2).
  */
 export const load = (async ({ locals, url }) => {
   const context = await householdContext(locals);
@@ -53,8 +54,15 @@ export const load = (async ({ locals, url }) => {
     shareable: byName(result.shareable.map((task) => ({ id: task.id, name: nameOf(task) }))),
     areas: byName(result.areas.map((area) => ({ id: area.id, name: areaNameText(area) }))),
     removed: url.searchParams.get('task') === 'removed',
+    added: addedCount(url.searchParams.get('added')),
   };
 }) satisfies PageServerLoad;
+
+/** How many tasks the catalogue added, as its page says when it leads here; none otherwise. */
+const addedCount = (sent: string | null) => {
+  const count = Number(sent);
+  return sent && Number.isSafeInteger(count) && count > 0 ? count : 0;
+};
 
 /** The text of a form's field, or nothing. */
 const text = (form: FormData, field: string) => {

@@ -1,0 +1,93 @@
+import { addTemplates, templateCatalogue } from '@householdr/application';
+import { templates, type TemplateKey } from '@householdr/domain';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { authContext } from '#lib/server/auth.js';
+import {
+  areaNameText,
+  catalogueAreaNames,
+  templateDescription,
+  templateName,
+} from '#lib/template-names.js';
+import type { Actions, PageServerLoad } from './$types';
+
+/**
+ * The household's context for the head choosing from the catalogue; the guard has checked that
+ * they are one of its members (ADR-0017 §2). The page exists only while the templates' release
+ * flag is on, with the tasks' (CODE-20).
+ */
+async function householdContext(locals: App.Locals) {
+  if (!locals.flags.templates || !locals.flags.tasks || !locals.membership) error(404);
+  const { db, clock } = await authContext();
+  return { db, clock, ...locals.membership };
+}
+
+/**
+ * The templates a head can add, by area, as step 4 of setting up and later from the task list
+ * (ADR-0007 §2): each with its name and description in the reader's language (ADR-0016 §6), and how
+ * often and how long it is to begin with (§6).
+ */
+export const load = (async ({ locals }) => {
+  const result = await templateCatalogue(await householdContext(locals), {
+    areaNames: catalogueAreaNames(),
+  });
+  if (!result.ok) error(result.error === 'not-allowed' ? 403 : 500);
+  return {
+    household: result.household,
+    // No template was last done after today in the household's time zone, as `YYYY-MM-DD`.
+    today: result.today.toString(),
+    areas: result.areas.map((group) => ({
+      area: group.area,
+      name: areaNameText(group.name),
+      templates: group.templates.map((key) => {
+        const { duration, schedule } = templates[key];
+        return {
+          key,
+          name: templateName(key),
+          description: templateDescription(key),
+          duration,
+          // One counted from when it was last done asks when that was (ADR-0004 §8).
+          ...(schedule.kind === 'frequency'
+            ? { frequency: schedule.frequency }
+            : { frequency: 'since-last-done' as const, every: schedule.every }),
+        };
+      }),
+    })),
+  };
+}) satisfies PageServerLoad;
+
+/** The fields of the days the templates were last done, by template: `lastDone-clean-oven`. */
+const lastDoneField = 'lastDone-';
+
+export const actions = {
+  // Adds copies of the ticked templates, each counted from the day typed next to it, if any
+  // (ADR-0004 §8, ADR-0007 §2, §6), then leads to the task list, which says how many it added.
+  add: async ({ locals, request, params }) => {
+    const context = await householdContext(locals);
+    const form = await request.formData();
+    const chosen = form.getAll('template').filter((value) => typeof value === 'string');
+    // Every day typed, ticked or not, so that none is lost if the form shows again (UI-10).
+    const lastDone: Record<string, string> = Object.fromEntries(
+      [...form]
+        .filter(([field, value]) => field.startsWith(lastDoneField) && value !== '')
+        .flatMap(([field, value]) =>
+          typeof value === 'string' ? [[field.slice(lastDoneField.length), value]] : [],
+        ),
+    );
+    const result = await addTemplates(context, {
+      areaNames: catalogueAreaNames(),
+      // An empty day: nobody knows when it was last done (ADR-0004 §8).
+      templates: chosen.map((template) => ({
+        template,
+        lastDone: Object.hasOwn(lastDone, template) ? lastDone[template] : undefined,
+      })),
+    });
+    if (result.ok) {
+      redirect(303, `/households/${params.household}/tasks?added=${String(result.taskIds.length)}`);
+    }
+    if (result.error === 'not-allowed') error(403);
+    const refused: TemplateKey[] =
+      result.error === 'added' || result.error === 'after-today' ? result.templates : [];
+    // What was ticked and typed stays in the form (UI-10).
+    return fail(400, { problem: result.error, templates: refused, chosen, lastDone });
+  },
+} satisfies Actions;
