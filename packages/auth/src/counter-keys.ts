@@ -9,7 +9,9 @@ type CounterKind =
   | 'two-factor:code'
   | 'sign-ups:address'
   | 'emails:hour'
-  | 'emails:day';
+  | 'emails:day'
+  | 'email-changes:hour'
+  | 'email-changes:day';
 
 /** The key a count is stored under, for one kind and value. */
 export type CounterKey = (kind: CounterKind, value: string) => string;

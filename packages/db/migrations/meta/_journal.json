@@ -414,6 +414,13 @@
       "when": 1797927645781,
       "tag": "0058_password-set-email",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797929905125,
+      "tag": "0059_email-change",
+      "breakpoints": true
     }
   ]
 }

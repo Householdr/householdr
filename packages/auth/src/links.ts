@@ -19,6 +19,15 @@ export const linkInTheMaking = new AsyncLocalStorage<Link>();
  */
 export const signUpLinkId = (token: string) => `sign-up:${token}`;
 
+/** How the library's table knows a link to confirm a new e-mail address by its token, hashed. */
+export const emailChangeLinkId = (token: string) => `email-change:${token}`;
+
+/**
+ * What a link to confirm a new address holds: the account, then the address, apart by a space,
+ * which no address has. The account comes first, so a newer request finds the older one to replace.
+ */
+export const emailChangeLinkValue = (accountId: string, email: string) => `${accountId} ${email}`;
+
 /**
  * The account that signing up with a passkey creates, with the household it creates (ADR-0010 §1,
  * clarification). The library asks a callback of its configuration whom a passkey is for, and

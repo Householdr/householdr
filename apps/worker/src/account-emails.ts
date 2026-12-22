@@ -51,6 +51,13 @@ const links = {
     m['email.password-reset.expiry'],
     m['email.password-reset.not-you'],
   ],
+  'email-change': [
+    m['email.email-change.subject'],
+    m['email.email-change.request'],
+    m['email.email-change.action'],
+    m['email.email-change.expiry'],
+    m['email.email-change.not-you'],
+  ],
 } as const;
 
 /**
@@ -67,6 +74,11 @@ const notices = {
     m['email.password-set.subject'],
     m['email.password-set.done'],
     m['email.password-set.not-you'],
+  ],
+  'email-changed': [
+    m['email.email-changed.subject'],
+    m['email.email-changed.done'],
+    m['email.email-changed.not-you'],
   ],
   'passkey-added': [
     m['email.passkey-added.subject'],

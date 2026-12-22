@@ -33,6 +33,7 @@ export {
   type PasskeysContext,
 } from './passkeys';
 export { accountAddress, accountHasPassword } from './account';
+export { confirmEmailChange, emailChangeAddress, requestEmailChange } from './email-change';
 export { changePassword } from './password-change';
 export {
   passwordResetRequest,
@@ -50,7 +51,7 @@ export {
   type SignInResult,
 } from './sign-in';
 export {
-  deleteExpiredSignUpLinks,
+  deleteExpiredLinks,
   requestSignUp,
   signUpLinkAddress,
   signUpRequest,
