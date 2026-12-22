@@ -83,8 +83,11 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     const { head } = await started(context.db, clock);
     const queue = await workQueues(context);
     // The worker runs each tick, then the step it queues, as soon as they are queued: draining
-    // doesn't wait out its polls, two seconds apart, and ends once both queues are empty.
+    // doesn't wait out its polls, two seconds apart, and ends once both queues are empty. A tick
+    // already running, as cron sends one every minute, ends first: it may have read the time before
+    // the clock moved on, and the queue would drop this one while it runs.
     const tick = async (step: 'plan-draft' | 'plan-publish') => {
+      await queue.drain('plan-tick');
       await queue.send('plan-tick', {});
       await queue.drain('plan-tick');
       await queue.drain(step);
