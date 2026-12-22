@@ -280,8 +280,9 @@ These are excluded on purpose, however often they are requested:
   > **Clarification (2026-12-22):** reports of misuse or of a taken account go to the instance's
   > **abuse contact**: an `ABUSE_CONTACT` setting, a `mailto:` or `https:` URI, like the security
   > contact of [ADR-0017](0017-security-baseline.md) §11 (`SECURITY_CONTACT`). Without it, they go
-  > to the security contact. Where the app says how to report, it names that contact; an instance
-  > with neither says to contact whoever runs it. A form for reports isn't built.
+  > to the security contact. Where the app or one of its e-mails says how to report, it names that
+  > contact; an instance with neither says to contact whoever runs it. A form for reports isn't
+  > built.
 
 ## Alternatives considered
 
