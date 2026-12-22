@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { defaultTiming, frequencies, frequencyOf, frequencyRule } from './frequency';
 import { spacing } from './rule';
@@ -11,8 +11,8 @@ const day = fc
   .map((n) => Temporal.PlainDate.from('2026-01-01').add({ days: n }));
 
 describe('simple frequency invariants (ADR-0004 §3, §4)', () => {
-  it('read back as the frequency they were made from, whatever the start', () => {
-    fc.assert(
+  it('read back as the frequency they were made from, whatever the start', async () => {
+    await fc.assert(
       fc.property(frequency, day, (f, start) => {
         const schedule = { rules: [frequencyRule(f, start)], extraDates: [], exceptionDates: [] };
         expect(frequencyOf(schedule)).toBe(f);
@@ -20,8 +20,8 @@ describe('simple frequency invariants (ADR-0004 §3, §4)', () => {
     );
   });
 
-  it('float exactly when they recur a month or more apart, and are flexible otherwise', () => {
-    fc.assert(
+  it('float exactly when they recur a month or more apart, and are flexible otherwise', async () => {
+    await fc.assert(
       fc.property(frequency, day, (f, start) => {
         const apart = Temporal.Duration.compare(
           spacing(frequencyRule(f, start)),

@@ -1,11 +1,4 @@
-import {
-  expect,
-  expectAccessible,
-  forceFlags,
-  otherDevice,
-  signInWithForm,
-  test,
-} from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, signInWithForm, test } from './fixtures';
 
 // The security page's signed-in devices (ADR-0010 §6, ADR-0018 §2), behind sign-in's flag
 // (CODE-20).
@@ -31,10 +24,12 @@ for (const javaScriptEnabled of [true, false]) {
     test('lists this device and another, and signs the other out', async ({
       page,
       browser,
-      baseURL,
       account,
     }) => {
-      const laptop = await otherDevice(browser, baseURL, firefoxOnLinux, flags);
+      const laptop = await deviceOf(browser, 'laptop', flags, {
+        javaScriptEnabled,
+        userAgent: firefoxOnLinux,
+      });
       const elsewhere = await laptop.newPage();
       await signInWithForm(elsewhere, account);
       await signInWithForm(page, account);
@@ -72,9 +67,9 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
-test('signs every other device out at once', async ({ page, browser, baseURL, account }) => {
-  const laptop = await otherDevice(browser, baseURL, firefoxOnLinux, flags);
-  const phone = await otherDevice(browser, baseURL, safariOnIphone, flags);
+test('signs every other device out at once', async ({ page, browser, account }) => {
+  const laptop = await deviceOf(browser, 'laptop', flags, { userAgent: firefoxOnLinux });
+  const phone = await deviceOf(browser, 'phone', flags, { userAgent: safariOnIphone });
   const others = [await laptop.newPage(), await phone.newPage()];
   for (const other of others) await signInWithForm(other, account);
   await signInWithForm(page, account);

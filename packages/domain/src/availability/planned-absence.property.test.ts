@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { HouseholdCalendar } from '../schedules/week';
 import { isAvailableDuring } from './availability';
@@ -18,8 +18,8 @@ const before = (a: Temporal.PlainDate, b: Temporal.PlainDate) =>
   Temporal.PlainDate.compare(a, b) < 0;
 
 describe('planned absence invariants (ADR-0005 §2)', () => {
-  it('can be planned exactly when today ≤ first ≤ last ≤ a year from today', () => {
-    fc.assert(
+  it('can be planned exactly when today ≤ first ≤ last ≤ a year from today', async () => {
+    await fc.assert(
       fc.property(day, offset, offset, (today, first, last) => {
         const from = today.add({ days: first });
         const to = today.add({ days: last });
@@ -30,8 +30,8 @@ describe('planned absence invariants (ADR-0005 §2)', () => {
     );
   });
 
-  it('can always be planned for the whole of the plannable days, or any one of them', () => {
-    fc.assert(
+  it('can always be planned for the whole of the plannable days, or any one of them', async () => {
+    await fc.assert(
       fc.property(day, fc.integer({ min: 0, max: 366 }), (today, n) => {
         const days = plannableDays(today);
         expect(unplannableEnds(days, today)).toEqual([]);
@@ -42,8 +42,8 @@ describe('planned absence invariants (ADR-0005 §2)', () => {
     );
   });
 
-  it('makes the member unavailable on every one of its days, both ends included', () => {
-    fc.assert(
+  it('makes the member unavailable on every one of its days, both ends included', async () => {
+    await fc.assert(
       fc.property(
         calendar,
         day,

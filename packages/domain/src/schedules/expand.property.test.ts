@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { expand } from './expand';
 import { frequencyRule, type Frequency } from './frequency';
@@ -38,8 +38,8 @@ const range = fc
 const iso = (dates: Temporal.PlainDate[]) => dates.map((d) => d.toString());
 
 describe('expand invariants (ADR-0004 §2)', () => {
-  it('returns each date once, in order, within the range', () => {
-    fc.assert(
+  it('returns each date once, in order, within the range', async () => {
+    await fc.assert(
       fc.property(schedule, range, (s, [from, to]) => {
         const result = expand(s, from, to);
         result.forEach((d, i) => {
@@ -52,8 +52,8 @@ describe('expand invariants (ADR-0004 §2)', () => {
     );
   });
 
-  it('never returns an exception date, and always an extra date in range that is not one', () => {
-    fc.assert(
+  it('never returns an exception date, and always an extra date in range that is not one', async () => {
+    await fc.assert(
       fc.property(schedule, range, (s, [from, to]) => {
         const result = new Set(iso(expand(s, from, to)));
         const exceptions = new Set(iso([...s.exceptionDates]));
@@ -67,8 +67,8 @@ describe('expand invariants (ADR-0004 §2)', () => {
     );
   });
 
-  it('gives the same dates for a range as for its two halves', () => {
-    fc.assert(
+  it('gives the same dates for a range as for its two halves', async () => {
+    await fc.assert(
       fc.property(schedule, range, fc.nat(), (s, [from, to], split) => {
         const days = from.until(to).days;
         const middle = from.add({ days: days === 0 ? 0 : split % days });
@@ -82,8 +82,8 @@ describe('expand invariants (ADR-0004 §2)', () => {
     );
   });
 
-  it('keeps a rule with a season inside that season', () => {
-    fc.assert(
+  it('keeps a rule with a season inside that season', async () => {
+    await fc.assert(
       fc.property(rule, season, range, (r, s, [from, to]) => {
         const seasonal = { rules: [{ ...r, season: s }], extraDates: [], exceptionDates: [] };
         const key = (month: number, d: number) => month * 100 + d;
@@ -97,8 +97,8 @@ describe('expand invariants (ADR-0004 §2)', () => {
     );
   });
 
-  it('gives a monthly rule exactly twelve dates in every year from its start', () => {
-    fc.assert(
+  it('gives a monthly rule exactly twelve dates in every year from its start', async () => {
+    await fc.assert(
       fc.property(day, (start) => {
         const monthly = {
           rules: [frequencyRule('monthly', start)],

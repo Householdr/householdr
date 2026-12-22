@@ -1,6 +1,6 @@
 {
-  "id": "4dc648c6-f46a-455f-ab7f-0c9f64e45433",
-  "prevId": "47919bbe-14af-4fc2-b7bf-6cca550fc6e2",
+  "id": "c0dbc515-cd72-452f-86fb-246cdb407e03",
+  "prevId": "2c70e035-512e-4867-a805-76a9988cee72",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3167,13 +3167,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "prior": {
-          "name": "prior",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
         "linked_to": {
           "name": "linked_to",
           "type": "uuid",
@@ -3339,10 +3332,6 @@
         "tasks_minimum_age": {
           "name": "tasks_minimum_age",
           "value": "\"tasks\".\"minimum_age\" is null or \"tasks\".\"minimum_age\" between 1 and 17"
-        },
-        "tasks_prior": {
-          "name": "tasks_prior",
-          "value": "\"tasks\".\"prior\" > 0"
         },
         "tasks_linked_to_other": {
           "name": "tasks_linked_to_other",
@@ -3871,6 +3860,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "credentials_one_password": {
+          "name": "credentials_one_password",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"auth\".\"credentials\".\"provider_id\" = 'credential'",
           "concurrently": false,
           "method": "btree",
           "with": {}

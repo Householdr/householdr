@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { householdDate } from '../households/date';
 import { planWeek, type HouseholdCalendar } from '../schedules/week';
@@ -19,8 +19,8 @@ const before = (a: Temporal.PlainDate, b: Temporal.PlainDate) =>
   Temporal.PlainDate.compare(a, b) < 0;
 
 describe('starting a household (ADR-0007 §3)', () => {
-  it('starts now in the week of today, or on the start of the week after it', () => {
-    fc.assert(
+  it('starts now in the week of today, or on the start of the week after it', async () => {
+    await fc.assert(
       fc.property(calendar, moment, (cal, now) => {
         const today = householdDate(now, cal.timeZone);
         const thisWeek = firstPlanWeek('now', now, cal);
@@ -37,8 +37,8 @@ describe('starting a household (ADR-0007 §3)', () => {
     );
   });
 
-  it('counts exactly the days of the week before today as gone, never today', () => {
-    fc.assert(
+  it('counts exactly the days of the week before today as gone, never today', async () => {
+    await fc.assert(
       fc.property(calendar, moment, (cal, now) => {
         const today = householdDate(now, cal.timeZone);
         const week = firstPlanWeek('now', now, cal);

@@ -5,6 +5,7 @@ import { inHousehold, type Database, type Transaction } from './connection';
 import {
   accountEmails,
   accounts,
+  credentials,
   notificationPreferences,
   pushSubscriptions,
   sessions,
@@ -1005,6 +1006,19 @@ describe('accounts and sessions (ADR-0010)', () => {
     const [row] = await db.select().from(twoFactors).where(eq(twoFactors.userId, account.id));
     // Not set up until the first code was right.
     expect(row?.verified).toBe(false);
+  });
+
+  it('keeps one password per account (ADR-0010 §2)', async () => {
+    const [account] = await addAccount();
+    const [other] = await addAccount();
+    if (!account || !other) throw new Error('No account');
+    const password = (userId: string) =>
+      db
+        .insert(credentials)
+        .values({ userId, accountId: userId, providerId: 'credential', password: 'a slow hash' });
+    expect(await refusal(password(account.id))).toBeUndefined();
+    expect(await refusal(password(account.id))).toBe('credentials_one_password');
+    expect(await refusal(password(other.id))).toBeUndefined();
   });
 
   it('sends a sign-up’s e-mail to an address, and every other one to an account (ADR-0014 §7)', async () => {

@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   dueDate,
@@ -33,8 +33,8 @@ const isAway = (d: Temporal.PlainDate, list: readonly AwayPeriod[]) =>
   );
 
 describe('since last done invariants (ADR-0004 §8, ADR-0005 §5)', () => {
-  it('counts exactly the interval in days at home, and is due on a day at home', () => {
-    fc.assert(
+  it('counts exactly the interval in days at home, and is due on a day at home', async () => {
+    await fc.assert(
       fc.property(daysTask, day, periods, (task, lastDone, away) => {
         const due = dueDate(task, lastDone, away);
         let homeDays = 0;
@@ -51,8 +51,8 @@ describe('since last done invariants (ADR-0004 §8, ADR-0005 §5)', () => {
     );
   });
 
-  it('is never earlier for being away, and unchanged without away periods', () => {
-    fc.assert(
+  it('is never earlier for being away, and unchanged without away periods', async () => {
+    await fc.assert(
       fc.property(anyTask, day, periods, (task, lastDone, away) => {
         const without = dueDate(task, lastDone, []);
         expect(
@@ -62,8 +62,8 @@ describe('since last done invariants (ADR-0004 §8, ADR-0005 §5)', () => {
     );
   });
 
-  it('only moves later when another away period is added', () => {
-    fc.assert(
+  it('only moves later when another away period is added', async () => {
+    await fc.assert(
       fc.property(anyTask, day, periods, period, (task, lastDone, away, extra) => {
         const before = dueDate(task, lastDone, away);
         const after = dueDate(task, lastDone, [...away, extra]);
@@ -72,8 +72,8 @@ describe('since last done invariants (ADR-0004 §8, ADR-0005 §5)', () => {
     );
   });
 
-  it('fills the bar from 0 to 1 and never beyond', () => {
-    fc.assert(
+  it('fills the bar from 0 to 1 and never beyond', async () => {
+    await fc.assert(
       fc.property(anyTask, day, periods, day, (task, lastDone, away, today) => {
         const { progress } = dueness(task, lastDone, away, today);
         expect(progress).toBeGreaterThanOrEqual(0);
@@ -95,8 +95,8 @@ describe('spreading first due dates (ADR-0007 §6)', () => {
     { selector: (task) => task.id, maxLength: 12 },
   );
 
-  it('gives every task one date, within its interval from the start', () => {
-    fc.assert(
+  it('gives every task one date, within its interval from the start', async () => {
+    await fc.assert(
       fc.property(tasks, day, (list, from) => {
         const spread = spreadFirstDueDates(list, from);
         expect(spread.size).toBe(list.length);
@@ -112,8 +112,8 @@ describe('spreading first due dates (ADR-0007 §6)', () => {
     );
   });
 
-  it('does not depend on the order of the tasks', () => {
-    fc.assert(
+  it('does not depend on the order of the tasks', async () => {
+    await fc.assert(
       fc.property(tasks, day, (list, from) => {
         const forward = Array.from(
           spreadFirstDueDates(list, from),
@@ -128,8 +128,8 @@ describe('spreading first due dates (ADR-0007 §6)', () => {
     );
   });
 
-  it('gives tasks with the same interval different days, when it has enough of them', () => {
-    fc.assert(
+  it('gives tasks with the same interval different days, when it has enough of them', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 12 }),
         fc.integer({ min: 0, max: 60 }),
@@ -146,8 +146,8 @@ describe('spreading first due dates (ADR-0007 §6)', () => {
 });
 
 describe('firstDueDate', () => {
-  it('is an interval after the last time, even once that has passed (ADR-0004 §8, ADR-0007 §6)', () => {
-    fc.assert(
+  it('is an interval after the last time, even once that has passed (ADR-0004 §8, ADR-0007 §6)', async () => {
+    await fc.assert(
       fc.property(anyTask, day, ({ every }, lastDone) => {
         const interval = dueDate({ every, start: lastDone }, lastDone, []);
         expect(firstDueDate(every, lastDone).toString()).toBe(interval.toString());

@@ -113,6 +113,13 @@ touches it, and how people exercise their rights.
 > date. Either way it still proves who consented for which child, on the same basis (c). What it
 > keeps is shown to nobody, guardians included, and kept only as that proof.
 
+> **Clarification (2026-12-22):** the **daily overview's time**
+> ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification) is one more notification
+> preference, kept the same way. The times **same-day e-mails** were sent to an account, which the
+> daily ceiling counts with its pushes (ADR-0014 §5, clarification), are kept as the times pushes
+> were sent are, with nothing about what was sent or from which household, and are in the
+> account's export with them (§6, clarification).
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't

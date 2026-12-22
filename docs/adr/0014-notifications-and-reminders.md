@@ -78,6 +78,55 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > the scheduler or by starting now ([ADR-0007](0007-onboarding.md) §3); a head drafting it again
 > tells nobody, since the heads know about that draft already.
 
+> **Clarification (2026-12-22):** *Your plan changed* goes to each member who is given an
+> occurrence in a published plan: by a **re-allocation** after "I can't today" or after a head
+> removes a member ([ADR-0005](0005-membership-and-availability.md) §3–§4), or when a **one-off
+> task** added after publishing is allocated to them
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §3), since their own plan changed (ADR-0006
+> §5); and, for a **head's reassignment** in a published plan, to the member it was taken from and
+> to the member it was given to. It never says why the plan changed.
+>
+> Leaving, and deleting an account, send other members nothing: no e-mail, push or in-app notice.
+> Work that moves to them simply appears in their plans. Heads get only the in-app notice that a
+> member left (ADR-0014 §2). This is ADR-0018 §8, "Leaving sends nothing to the household beyond
+> the membership change heads need", and deleting an account ends each of its adult memberships
+> the way leaving does ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10,
+> clarification). Work a leave moves keeps its reminders as for any other: for a member who gets
+> reminders by e-mail, a fixed task due that day that a leave gives them isn't e-mailed to them
+> that day, which follows from ADR-0018 §8, and no e-mail is added for it. A head removing a member
+> isn't leaving, so whoever gets their work is told.
+>
+> A head moving an occurrence in a draft tells nobody, as only heads see a draft
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §2, clarification). *Swap proposed to you* goes
+> to the member it is proposed to; *your swap answered* goes to the member who proposed it, whether
+> it was accepted or declined, and also when it **no longer applies** as it is accepted, because one
+> of its occurrences changed since ([ADR-0019](0019-live-updates-and-concurrent-edits.md) §6): it is
+> closed, and tells them so in neutral words ("one of its tasks changed"), never why, so it never
+> shows that someone left (ADR-0018 §8). The member who accepted it sees that at once as they
+> answer, so isn't told again, and a proposer who has left is no longer a member to tell. The
+> proposer of a pending swap closed because accepting another swap moved one of its occurrences gets
+> *your swap answered* too, with the same neutral reason, naming nobody: they are waiting for an
+> answer (ADR-0006 §5), and ADR-0019 §6 closes a swap with a reason rather than letting it vanish.
+> The member it was proposed to did nothing, so gets nothing new; their *swap proposed to you* shows
+> that it no longer applies when they open it, never a dead link. *Named as successor* goes to the
+> adult the household's last head **named** as they left, at that moment, pushed with the e-mail
+> fallback as the catalogue says: they take the role at once and can decline it
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3, clarification), so it is the
+> membership change a head needs that ADR-0018 §8 allows. Whoever becomes head by the rule isn't
+> asked ([ADR-0018](0018-household-safety.md) §2, clarification), so isn't told, and promoting a
+> member to head (ADR-0010 §3) adds its notification when it is built. *A member left or was
+> removed* goes to the household's heads, in the app only, as the membership change they need
+> (ADR-0018 §8), never to the head who removed them, and names the member as the household's history
+> does ([ADR-0012](0012-privacy-and-data-protection.md) §6).
+>
+> The **daily overview** starts at *only in the app*: it is in each member's list, and "off by
+> default" means it is neither pushed nor e-mailed until the member chooses so. It counts the
+> member's open occurrences in the published plan that are for today: those at set times whose
+> window has a part in today, and those without set times whose date is today
+> ([ADR-0004](0004-recurrence-schedules.md) §4). On a day with none, it doesn't come. It comes at
+> 07:30 until the member picks another time, read in the household's time zone (§4); chosen by
+> e-mail, it is part of that day's morning e-mail (§5).
+
 ### 3. Preferences
 
 - Each member chooses, for each category, **how they receive it**: by push, by e-mail, both, or only
@@ -143,6 +192,48 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > any household, and forgotten after two days
 > ([ADR-0012](0012-privacy-and-data-protection.md) §2, clarification).
 
+> **Clarification (2026-12-22):** a **fixed-task reminder** goes to whoever has the occurrence when
+> it is due, if they have an account: once at the start of its window, and once more 1 hour before
+> the window closes if the occurrence is still open then. A window of an hour or less gets only the
+> first. One that falls in the member's quiet hours comes at the last minute before they begin
+> ("bin out tonight"). A member's reminders from one household that are due within 5 minutes of
+> the first of them come as **one** notification and push at the time of that first, naming each
+> task; so the start and the nudge of a short window that quiet hours move to the same evening come
+> as one. Reminders are only for occurrences in a **published** plan, so none shows a draft
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §2, clarification); one that fell due before
+> its plan was published comes when it is, if its window is still open, as after a worker outage.
+> A reminder is a notification like any other, in the member's list (§1). When it is due, and
+> again as its push goes out, which can be later (held in quiet hours, or tried again, §7), it is
+> **checked**, and none comes, or its push isn't sent, when:
+>
+> - the occurrence is done, skipped, or no longer theirs;
+> - the household is away ([ADR-0005](0005-membership-and-availability.md) §5): the household, not
+>   a member's own absence, which allocation already counts;
+> - its window has closed, so a worker that was down catches up only on reminders still worth
+>   sending.
+>
+> The push of a reminder that would go out while its member **can't** ("I can't today", ADR-0005
+> §3) waits: it goes out the moment that ends, at its end or by "I can after all", if its window is
+> still open then and, like any push, not more than a day after its notification (§4,
+> clarification), held in quiet hours and counted in the ceiling as usual, much as a push due in
+> quiet hours waits for their end. If the window has closed by then, it isn't sent; that covers an
+> occurrence that stays theirs only because nobody else can do it, which follows its on-miss
+> policy. Its notification is in the list either way.
+>
+> **Coalescing** is for *your plan changed*, whose bursts come from changes to a published plan,
+> since a head rearranging a draft tells nobody (§2, clarification): the first change to a member's
+> plan in a household starts 5 minutes, and each change that reaches them within them joins the
+> same notification. It counts the occurrences that changed for them over those 5 minutes, each
+> once ("your plan changed: 3 tasks"): one taken from them and given back within them counts as
+> nothing, and a notification that comes to nothing is dropped. It is in the list at once; its push
+> goes out when the 5 minutes are over, and by e-mail it joins the next morning e-mail unless it
+> needs the same day (§5, clarification). Swap notifications are never merged, since each asks or
+> answers something of its own.
+>
+> **Priority within the ceiling:** a push that isn't a fixed-task reminder goes out only if enough
+> of the day's 5 are left after it for the fixed-task reminders still to be pushed to the account
+> that day, from any of its households; otherwise it stays in the list only.
+
 ### 5. Members without push
 
 An adult member with no working push subscription (never allowed, not installed on iOS, or the
@@ -166,6 +257,29 @@ home screen) at the moments it would have helped, at most once a week.
 > clarification). Children get none (§3). It goes to the address the account signs in with.
 > Notifications with no e-mail of their own so far are all of this kind: none needs an answer the
 > same day.
+
+> **Clarification (2026-12-22):** for a member who gets fixed-task reminders by e-mail, the morning
+> e-mail lists the **day's reminders** ahead of time: once each, with its window, every fixed task
+> of theirs whose first reminder is due before the next morning e-mail from that household. The
+> reminders themselves aren't e-mailed again; they are pushed if the member chose push too, and
+> are in the list either way. A daily overview chosen by e-mail is part of the same e-mail (§2,
+> clarification). An e-mail to a household's own members may name another member as the household
+> shows them, "A former member" where that applies, as the list's sentence does, cut to a fixed
+> length like a task's name (§6; [ADR-0017](0017-security-baseline.md) §5).
+>
+> Two kinds of notification **need the same day**, so each comes at once in an e-mail of its own to
+> a member who gets it by e-mail: a **swap proposed** to them when an occurrence in it closes
+> before the next morning e-mail from that household would come, which needs an answer; and a
+> **plan change that gives them a fixed task** whose first reminder is due before that e-mail and
+> wasn't in the last one, which needs doing. That is *your week's plan is published* for a plan
+> published after the morning e-mail ([ADR-0004](0004-recurrence-schedules.md) §4), *your plan
+> changed* once its 5 minutes are over (§4, clarification), and *your swap answered* when the trade
+> it accepts gives them one. Such an e-mail says the notification's sentence, and the fixed task
+> with its window. It counts toward the day's 5 like a push (§4, clarifications), and one
+> notification counts once, pushed and e-mailed alike; not toward the limits on e-mails anyone can
+> make us send to an address ([ADR-0017](0017-security-baseline.md) §5), which it can't be: it goes
+> only to a member's own address, about their household. Beyond the 5, it waits for the morning
+> e-mail, as does every other notification.
 
 ### 6. Content
 

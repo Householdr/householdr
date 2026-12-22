@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { allocationUnits, linkedPairs, type PlannedOccurrence } from './units';
 
@@ -28,8 +28,8 @@ const unitIds = (list: readonly PlannedOccurrence[], l: ReadonlyMap<string, stri
   allocationUnits(list, l).map((unit) => unit.map((o) => o.id));
 
 describe('unit invariants (ADR-0001 §7)', () => {
-  it('puts every occurrence in exactly one unit', () => {
-    fc.assert(
+  it('puts every occurrence in exactly one unit', async () => {
+    await fc.assert(
       fc.property(occurrences, links, (list, l) => {
         const all = unitIds(list, l).flat();
         expect(all.toSorted()).toEqual(list.map((o) => o.id).sort());
@@ -37,8 +37,8 @@ describe('unit invariants (ADR-0001 §7)', () => {
     );
   });
 
-  it('keeps each linked pair together', () => {
-    fc.assert(
+  it('keeps each linked pair together', async () => {
+    await fc.assert(
       fc.property(occurrences, links, (list, l) => {
         const unitOf = new Map(unitIds(list, l).flatMap((ids, n) => ids.map((id) => [id, n])));
         for (const [first, second] of linkedPairs(list, l)) {
@@ -48,8 +48,8 @@ describe('unit invariants (ADR-0001 §7)', () => {
     );
   });
 
-  it('pairs with the earliest occurrence of the linked task on or after the date', () => {
-    fc.assert(
+  it('pairs with the earliest occurrence of the linked task on or after the date', async () => {
+    await fc.assert(
       fc.property(occurrences, links, (list, l) => {
         for (const [first, second] of linkedPairs(list, l)) {
           expect(second.task).toBe(l.get(first.task));
@@ -66,8 +66,8 @@ describe('unit invariants (ADR-0001 §7)', () => {
     );
   });
 
-  it('does not depend on the order of the input', () => {
-    fc.assert(
+  it('does not depend on the order of the input', async () => {
+    await fc.assert(
       fc.property(
         occurrences.chain((list) =>
           fc.tuple(fc.constant(list), fc.shuffledSubarray(list, { minLength: list.length })),

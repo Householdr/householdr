@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   advancedRule,
@@ -49,16 +49,16 @@ const normal = (r: AdvancedRule) =>
       : r;
 
 describe('advanced rule invariants (ADR-0004 §3)', () => {
-  it('read back as the rule they were made from, days in order', () => {
-    fc.assert(
+  it('read back as the rule they were made from, days in order', async () => {
+    await fc.assert(
       fc.property(rule, (r) => {
         expect(advancedRuleOf(advancedRule(r))).toEqual(normal(r));
       }),
     );
   });
 
-  it('produce dates only from their first time on, on one of their weekdays', () => {
-    fc.assert(
+  it('produce dates only from their first time on, on one of their weekdays', async () => {
+    await fc.assert(
       fc.property(rule, (r) => {
         const schedule = { rules: [advancedRule(r)], extraDates: [], exceptionDates: [] };
         const produced = expand(
