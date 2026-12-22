@@ -48,6 +48,17 @@ the pipeline, the scan or the push leaves a release without images.
   pull from the registry, re-run the smoke test alone: it pulls again. Otherwise fix forward the same
   way, and say in the failed release's notes not to use it.
 
+## Between releases
+
+Every Monday, `🐳 Image scan` (`.github/workflows/image-scan.yml`) scans the latest release's images
+again, with the same Grype and the same rule as the release. It lists every high and critical finding
+in its summary, and fails when one has a fix. It can also be started by hand from the Actions tab.
+
+A failure means a published release has a vulnerability that a new release can fix, often in the base
+image. Merge what brings the fix as a `fix(...)`, such as Dependabot's base-image bump or a dependency
+update, and release-please cuts the next patch version. GitHub turns a scheduled workflow off after
+60 days without activity in the repository; the Actions tab turns it back on.
+
 ## After the first release
 
 A new package on the GitHub Container Registry is private. An admin makes `householdr-web`,
