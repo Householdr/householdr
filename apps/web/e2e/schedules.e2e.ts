@@ -194,7 +194,9 @@ test('the schedule’s fields fit a screen of 320 px with text at 200% (UI-16)',
       message: 'The page doesn’t scroll sideways',
     })
     .toBe(320);
-  // Its day wraps onto a second line rather than being cut off.
+  // Its day wraps onto a second line rather than being cut off, which the width alone wouldn't show.
+  // That relies on today's layout, where the day doesn't fit on one line: with more room for it, one
+  // line is right too.
   await expect.poll(async () => (await first.boundingBox())?.height).toBeGreaterThan(2 * oneLine);
   await expectAccessible(page, 'text at 200%');
 });
