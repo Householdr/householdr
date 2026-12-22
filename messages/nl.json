@@ -1243,7 +1243,7 @@
   "email.email-change.not-you": "Was jij het niet? Negeer deze e-mail dan: zonder de link gebruikt geen account dit adres.",
   "email.email-changed.subject": "Het e-mailadres van je Householdr-account is gewijzigd",
   "email.email-changed.done": "Je Householdr-account heeft net een nieuw e-mailadres gekregen. Met dit adres meld je je er niet meer bij aan, en je krijgt er geen e-mails meer over.",
-  "email.email-changed.not-you": "Was jij het niet? Dan is iemand anders aangemeld op je account. Meld je aan met een passkey als je er een hebt, meld alle andere apparaten af op de beveiligingspagina, en zet het adres terug.",
+  "email.email-changed.not-you": "Was jij het niet? Dan is iemand anders aangemeld op je account. Meld je aan met een passkey als je er een hebt, meld alle andere apparaten af op de beveiligingspagina, en zet het adres daar terug. Kun je je niet meer aanmelden, dan kan een hoofd van je huishouden je opnieuw uitnodigen voor je profiel.",
   "security.email": "E-mailadres",
   "security.email-intro": "Het adres van je account is {email}. Daarmee meld je je aan, en daar komen de e-mails over je account.",
   "security.new-email": "Nieuw e-mailadres",

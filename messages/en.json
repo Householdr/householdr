@@ -1243,7 +1243,7 @@
   "email.email-change.not-you": "Wasn’t it you? Then ignore this e-mail: no account uses this address without the link.",
   "email.email-changed.subject": "The e-mail address of your Householdr account was changed",
   "email.email-changed.done": "Your Householdr account just got a new e-mail address. This address no longer signs in to it, and gets no more e-mails about it.",
-  "email.email-changed.not-you": "Wasn’t it you? Then someone else is signed in to your account. Sign in with a passkey if you have one, sign out all other devices on the security page, and change the address back.",
+  "email.email-changed.not-you": "Wasn’t it you? Then someone else is signed in to your account. Sign in with a passkey if you have one, sign out all other devices on the security page, and change the address back there. If you can’t sign in any more, a head of your household can invite you to your profile again.",
   "security.email": "E-mail address",
   "security.email-intro": "Your account’s address is {email}. You sign in with it, and the e-mails about your account go there.",
   "security.new-email": "New e-mail address",

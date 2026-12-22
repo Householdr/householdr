@@ -3403,7 +3403,7 @@
     "needsReview": ["nl"]
   },
   "email.email-changed.not-you": {
-    "note": "What to do if the person didn't change it, in the e-mail to the previous address. A password no longer helps, since it signs in with the new address.",
+    "note": "What to do if the person didn't change it, in the e-mail to the previous address: change it back from a device still signed in, or be invited to their profile again (ADR-0010 §8). The change is one-way, so there is no link to undo it (ADR-0028). A password no longer helps, since it signs in with the new address.",
     "needsReview": ["nl"]
   },
   "security.email": {

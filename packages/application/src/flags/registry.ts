@@ -192,7 +192,7 @@ export const flags = {
   'email-change': {
     kind: 'release',
     description:
-      'Changing the account’s e-mail address on the security page, confirmed by a link to the new one (ADR-0010 §1, §2). Off until ADR-0028 (undoing a change from the previous address) is decided.',
+      'Changing the account’s e-mail address on the security page, confirmed by a link to the new one (ADR-0010 §1, §2). Off until ADR-0028 (an e-mail address change is one-way) is accepted.',
     owner: 'Jens',
     expires: '2027-03-31',
   },
