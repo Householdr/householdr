@@ -15,10 +15,45 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { householdDate } from '@householdr/domain';
-import { and, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, inArray, lte, or, sql } from 'drizzle-orm';
+import { notify } from '../notifications/notify';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
 import { reallocateLeaver } from '../plans/reallocate';
+
+/**
+ * Tells the proposer of each of `closed`, swaps proposed to a member whose membership ended, that
+ * it no longer applies, in the neutral words of any swap that closes, never that they left
+ * (ADR-0018 §8; ADR-0014 §2, clarification). The member who proposed a swap that closes this way
+ * is told nothing new: their entry says it no longer applies.
+ */
+async function tellClosed(
+  tx: Transaction,
+  { householdId, now, actor }: { householdId: string; now: Temporal.Instant; actor: string },
+  closed: readonly { id: string; give: string; from: string }[],
+) {
+  if (closed.length === 0) return;
+  const weeks = await tx
+    .select({ id: assignments.id, weekStart: plans.weekStart })
+    .from(assignments)
+    .innerJoin(plans, eq(plans.id, assignments.planId))
+    .where(
+      inArray(
+        assignments.id,
+        closed.map(({ give }) => give),
+      ),
+    );
+  const weekOf = new Map(weeks.map(({ id, weekStart }) => [id, weekStart]));
+  for (const swap of closed) {
+    const weekStart = weekOf.get(swap.give);
+    if (weekStart === undefined) throw new Error('A swap’s occurrence without its plan.');
+    await notify(tx, householdId, now, actor, {
+      event: { kind: 'swap.closed', from: swap.from },
+      week: Temporal.PlainDate.from(weekStart),
+      swap: swap.id,
+    });
+  }
+}
 
 /** When a membership ends, and in which household. */
 interface Ending {
@@ -59,7 +94,7 @@ export async function endMembership(
       version: sql`${members.version} + 1`,
     })
     .where(eq(members.id, memberId));
-  await tx
+  const closed = await tx
     .update(swaps)
     .set({ status: 'void', answeredAt: leftAt })
     .where(
@@ -67,7 +102,13 @@ export async function endMembership(
         eq(swaps.status, 'pending'),
         or(eq(swaps.fromMember, memberId), eq(swaps.toMember, memberId)),
       ),
-    );
+    )
+    .returning({ id: swaps.id, give: swaps.give, from: swaps.fromMember, to: swaps.toMember });
+  await tellClosed(
+    tx,
+    { householdId, now, actor: removedBy ?? memberId },
+    closed.filter(({ to }) => to === memberId),
+  );
   // Leaving tells nobody, not even whoever gets their tasks (ADR-0018 §8); a head removing them
   // tells those, as any re-allocation does (ADR-0014 §2, clarification).
   const telling = removedBy === undefined ? undefined : { householdId, actor: removedBy };

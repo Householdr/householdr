@@ -137,7 +137,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       'A former member declined your offer of Vacuum.',
     );
     // Never why, nor who (ADR-0018 §8).
-    expect(said({ kind: 'swap.closed', ...swap })).toBe(
+    expect(said({ kind: 'swap.closed', week, give: 'Vacuum' })).toBe(
       'Your offer of Vacuum no longer applies: one of its tasks changed.',
     );
   });

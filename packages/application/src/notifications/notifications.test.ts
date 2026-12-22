@@ -333,6 +333,28 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     expect(await offered(h.adult)).toEqual([true, false]);
   });
 
+  it('tells the proposer of a swap made to a member who leaves, never that they left', async () => {
+    const { h, give, take } = await swapping();
+    // Robin offers Alex a task, and Alex offers Robin one; then Alex leaves, as "Former member".
+    const toAlex = await proposeSwap(h.head, { from: h.robin, give: take.id, to: h.alex });
+    const toRobin = await proposeSwap(h.adult, { from: h.alex, give: give.id, to: h.robin });
+    if (!toAlex.ok || !toRobin.ok) throw new Error('A swap isn’t proposed');
+    h.clock.advance({ minutes: 1 });
+    expect(await leaveHousehold(h.adult, { shownAs: 'former member' })).toEqual({ ok: true });
+    expect((await swaps(h)).map(({ to, kind }) => `${to} ${kind}`)).toEqual([
+      'Alex swap.proposed',
+      'Robin swap.proposed',
+      'Robin swap.closed',
+    ]);
+    // Neither entry says who was on the other side, so neither shows that Alex left (ADR-0018 §8).
+    const list = await listed(h.head, released);
+    if (!list.ok) throw new Error(list.error);
+    const [closed, offered] = list.notifications.map(({ about }) => about);
+    expect(closed).toMatchObject({ kind: 'swap.closed', give: take.task });
+    expect(closed).not.toHaveProperty('member');
+    expect(offered).toMatchObject({ kind: 'swap.proposed', applies: false });
+  });
+
   it('names a member who has since left as the household’s history does (ADR-0012 §6)', async () => {
     const { h, give } = await swapping();
     await proposeSwap(h.adult, { from: h.alex, give: give.id, to: h.robin });

@@ -24,13 +24,16 @@ export interface PlanDays<Day = Temporal.PlainDate> {
  * of the reader's tasks changed, never why (§2); and for a swap's, the member on the other side of
  * it as the household sees them, none for a former member (ADR-0012 §6), and the tasks given and,
  * for a trade, taken in return. A swap proposed to the reader that no longer applies says so when
- * they open it (ADR-0019 §6; ADR-0014 §2, clarification).
+ * they open it (ADR-0019 §6; ADR-0014 §2, clarification). One of the reader's that closed names
+ * only the task they offered: never who was on the other side, so never that they left, nor why
+ * (ADR-0018 §8).
  */
 export type NotificationAbout<Day = Temporal.PlainDate> =
   | { kind: 'plan.drafted' | 'plan.published'; week: PlanDays<Day> }
   | { kind: 'plan.changed'; week: PlanDays<Day>; count: number }
   | (SwapAbout<Day> & { kind: 'swap.proposed'; applies: boolean })
-  | (SwapAbout<Day> & { kind: 'swap.accepted' | 'swap.declined' | 'swap.closed' });
+  | (SwapAbout<Day> & { kind: 'swap.accepted' | 'swap.declined' })
+  | { kind: 'swap.closed'; week: PlanDays<Day>; give: string };
 
 /** What a swap's notification is about. */
 interface SwapAbout<Day> {
@@ -119,6 +122,7 @@ export async function aboutEach<Row extends Stored>(
       case 'swap.closed': {
         const swap = row.swapId === null ? undefined : swapOf.get(row.swapId);
         if (!swap) throw new Error('A swap’s notification without its swap.');
+        if (kind === 'swap.closed') return { ...row, about: { kind, week, give: swap.give } };
         // The member on the other side: who proposed it, or who answered it.
         const member = kind === 'swap.proposed' ? swap.proposer : swap.answerer;
         const names = { week, member, give: swap.give, take: swap.take };
