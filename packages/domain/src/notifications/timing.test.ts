@@ -181,6 +181,16 @@ describe('underCeiling (ADR-0014 §4, clarification)', () => {
     expect(underCeiling(fifth, at('2026-10-08T17:00:00Z'), brussels)).toBe(false);
   });
 
+  it('leaves room for the reminders still to come that day (ADR-0014 §4, clarification)', () => {
+    const now = at('2026-10-08T16:00:00Z');
+    const tonight = at('2026-10-08T19:29:00Z');
+    // Four went out today: a fifth would take the reminder's place.
+    expect(underCeiling(sent, now, brussels, [tonight])).toBe(false);
+    expect(underCeiling(sent.slice(0, -1), now, brussels, [tonight])).toBe(true);
+    // Midnight in Brussels, so tomorrow's.
+    expect(underCeiling(sent, now, brussels, [at('2026-10-08T22:00:00Z')])).toBe(true);
+  });
+
   it('counts the calendar day in the zone of the household the push comes from', () => {
     const fifth = [...sent, at('2026-10-08T16:00:00Z')];
     // 22:30 UTC is the 9th in Brussels: a new day.

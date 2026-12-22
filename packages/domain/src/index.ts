@@ -89,6 +89,15 @@ export {
   underCeiling,
   type Reach,
 } from './notifications/timing';
+export {
+  dueReminders,
+  reminderPush,
+  reminderPushTimes,
+  type HouseholdReminders,
+  type RemindedMember,
+  type RemindedOccurrence,
+  type ReminderKind,
+} from './notifications/reminders';
 export { mayNeedSameDay, sameDayTasks } from './notifications/same-day';
 export { leadsTo, type NotificationPage } from './notifications/leads-to';
 export {

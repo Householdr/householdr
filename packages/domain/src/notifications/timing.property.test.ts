@@ -1,6 +1,14 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { emailTime, gatheredAt, joinsChanges, netChanges, pushTime, reminderTime } from './timing';
+import {
+  emailTime,
+  gatheredAt,
+  joinsChanges,
+  netChanges,
+  pushTime,
+  reminderTime,
+  underCeiling,
+} from './timing';
 
 // Invariants of when a push goes out, over generated moments, quiet hours and zones (TEST-1,
 // ADR-0014 §4, clarification).
@@ -103,6 +111,37 @@ describe('reminderTime invariants (ADR-0014 §4, clarification)', () => {
         expect(reminder.until(start).total('hours')).toBeLessThan(25);
         expect(pushTime(reminder, hours, timeZone)).toEqual(reminder);
       }),
+    );
+  });
+});
+
+describe('underCeiling invariants (ADR-0014 §4, clarification)', () => {
+  it('lets every reminder still to come through after another push it lets through', async () => {
+    const hours = fc.integer({ min: 0, max: 23 });
+    await fc.assert(
+      fc.property(
+        fc.array(hours, { maxLength: 6 }),
+        hours,
+        fc.array(hours, { maxLength: 6 }),
+        zone,
+        (before, hour, after, timeZone) => {
+          const on = (h: number) =>
+            Temporal.PlainDate.from('2026-10-08')
+              .toZonedDateTime({ timeZone, plainTime: { hour: h } })
+              .toInstant();
+          const sent = before.filter((h) => h <= hour).map(on);
+          const reminders = after
+            .filter((h) => h >= hour)
+            .toSorted((a, b) => a - b)
+            .map(on);
+          if (!underCeiling(sent, on(hour), timeZone, reminders)) return;
+          sent.push(on(hour));
+          for (const reminder of reminders) {
+            expect(underCeiling(sent, reminder, timeZone)).toBe(true);
+            sent.push(reminder);
+          }
+        },
+      ),
     );
   });
 });
