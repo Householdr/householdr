@@ -312,69 +312,22 @@ jobs:
       - name: '🐳 Container: Build migrate'
         run: docker build --target migrate --tag "${IMAGE}-migrate:${GITHUB_SHA}" .
 
-      # Grype, as a release binary whose checksum is pinned here, like an action's SHA (ADR-0009 §7).
-      # Dependabot can't update it: change VERSION and SHA256 together, from the release's checksums
-      # file.
-      - name: '🐳 Container: Install scanner'
-        env:
-          VERSION: 0.124.0
-          SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
-        run: |
-          archive="grype_${VERSION}_linux_amd64.tar.gz"
-          curl --fail --silent --show-error --location --output "${RUNNER_TEMP}/${archive}" \
-            "https://github.com/anchore/grype/releases/download/v${VERSION}/${archive}"
-          echo "${SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
-          tar -xzf "${RUNNER_TEMP}/${archive}" -C "$RUNNER_TEMP" grype
-
       # Known vulnerabilities, before anything is pushed (ADR-0017 §8). Grype sees the base image,
       # Node.js and the web app's node_modules. The npm code bundled into the builds has no
       # package.json left for it to find: `📦 Dependencies: Audit` covers that, and fails on any high
       # finding. This gate is narrower: it fails on high and critical findings that have a fix. A
       # finding without a fix, in the base image say, is nothing a release can act on, and failing on
       # it would also block our own security releases. Those are listed in the summary instead, so
-      # they are seen at every release. Every image is scanned and listed before the gate fails.
+      # they are seen at every release, and `image-scan.yml` scans the latest release again every week
+      # for one that gets a fix.
       - name: '🐳 Container: Scan'
-        env:
-          GRYPE_CHECK_FOR_APP_UPDATE: 'false'
-          # The findings that fail the release: Grype's `--only-fixed --fail-on high`.
-          FIXABLE: >-
-            [.matches[] | select((.vulnerability.severity == "High" or .vulnerability.severity == "Critical")
-            and .vulnerability.fix.state == "fixed")] | length
-          QUERY: >-
-            .matches[] | select(.vulnerability.severity == "High" or .vulnerability.severity == "Critical")
-            | .vulnerability.fix as $fix | [.vulnerability.id, .vulnerability.severity, .artifact.name,
-            .artifact.version, (if $fix.state == "fixed" then ($fix.versions | join(", "))
-            elif $fix.state == "wont-fix" then "won't be fixed" else "not yet" end)]
-            | "| " + join(" | ") + " |"
-        run: |
-          set -o pipefail
-          failed=''
-          echo "### Image scan: high and critical findings" >> "$GITHUB_STEP_SUMMARY"
-          for service in web worker migrate; do
-            image="${IMAGE}-${service}:${GITHUB_SHA}"
-            "${RUNNER_TEMP}/grype" "$image" --quiet --output json --file "${RUNNER_TEMP}/${service}.json"
-            rows="$(jq --raw-output "$QUERY" "${RUNNER_TEMP}/${service}.json" | sort -u)"
-            {
-              echo
-              echo "#### ${service}"
-              echo
-              if [ -z "$rows" ]; then
-                echo "None."
-              else
-                echo "| Vulnerability | Severity | Package | Installed | Fixed in |"
-                echo "|---|---|---|---|---|"
-                echo "$rows"
-              fi
-            } >> "$GITHUB_STEP_SUMMARY"
-            fixable="$(jq "$FIXABLE" "${RUNNER_TEMP}/${service}.json")"
-            if [ "$fixable" -gt 0 ]; then
-              echo "::error title=Image scan::${service} has high or critical findings with a fix (${fixable})."
-              failed=yes
-            fi
-          done
-          if [ -n "$failed" ]; then
-            exit 1
-          fi
+        uses: ./.github/actions/image-scan
+        with:
+          images: >-
+            ${{ env.IMAGE }}-web:${{ github.sha }}
+            ${{ env.IMAGE }}-worker:${{ github.sha }}
+            ${{ env.IMAGE }}-migrate:${{ github.sha }}
+          title: 'Image scan: high and critical findings'
 
       - name: '🗃️ Artifact: Pack images'
         run: |
