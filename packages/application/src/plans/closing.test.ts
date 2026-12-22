@@ -130,7 +130,7 @@ describe('closing when the week it rolls into begins (ADR-0002 §2, clarificatio
     const inWeek2 = shown.nextWeek?.members.flatMap((m) => m.assignments) ?? [];
     expect(inWeek2).toHaveLength(1);
     expect(inWeek2[0]).toMatchObject({
-      task: 'Windows',
+      task: { name: 'Windows' },
       completable: false,
       // Not this week's work, not even for whoever it went to.
       cost: null,
@@ -150,7 +150,7 @@ describe('closing when the week it rolls into begins (ADR-0002 §2, clarificatio
     const shown = await viewPlan(h.head);
     if (!shown.ok) throw new Error('Not shown');
     const [carried] = shown.thisWeek?.members.flatMap((m) => m.assignments) ?? [];
-    expect(carried).toMatchObject({ task: 'Windows', completable: true });
+    expect(carried).toMatchObject({ task: { name: 'Windows' }, completable: true });
     expect(carried?.date.toString()).toBe('2026-10-14');
     expect(await done(h, 'Windows', '2026-10-14')).toMatchObject({ ok: true });
     const [completion] = await h.inIt((tx) =>

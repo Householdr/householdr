@@ -4,12 +4,11 @@ import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
 import type { Random } from '../ports';
 import { burdenTasks, memberBurdens } from './household-burdens';
+import { byName, justTheName, type NamedTask, type TaskName } from '../tasks/task-name';
 
 /** A task of the household, as the comparison game names it. */
-export interface ComparedTask {
-  id: string;
-  name: string;
-}
+/** A task in the game, by its own name or its template's (ADR-0016 §6). */
+export type ComparedTask = NamedTask;
 
 /** What the game needs besides the household: draws for the order a pair is shown in. */
 interface ComparisonGameContext extends HouseholdContext {
@@ -77,7 +76,7 @@ export async function comparisonGame(
     const rows = await burdenTasks(tx, today);
     // The member's own answers only, never another's (ADR-0003 §5, ADR-0018 §4).
     const { estimates, answered } = await memberBurdens(tx, self.id, rows);
-    const named = new Map(rows.map(({ id, name }) => [id, { id, name }]));
+    const named = new Map(rows.map((row) => [row.id, namedTask(row)]));
     const ids = nextPair(estimates, skipped);
     const shown = ids && inRandomOrder(ids, context.random.next());
     const first = shown && named.get(shown[0]);
@@ -85,13 +84,8 @@ export async function comparisonGame(
     // Only the order leaves here, not the burdens themselves (§5, clarification).
     const burdenOf = (id: string) => estimates.get(id)?.burden ?? 1;
     const hardestFirst = rows
-      .map(({ id, name }) => ({ id, name }))
-      .sort(
-        (a, b) =>
-          burdenOf(b.id) - burdenOf(a.id) ||
-          a.name.localeCompare(b.name) ||
-          a.id.localeCompare(b.id),
-      );
+      .map(namedTask)
+      .sort((a, b) => burdenOf(b.id) - burdenOf(a.id) || byName(a, b));
     return {
       ok: true as const,
       household: household.name,
@@ -102,3 +96,9 @@ export async function comparisonGame(
     };
   });
 }
+
+/** Just a task's id and name, from what burden estimates know of it. */
+const namedTask = (task: { id: string } & TaskName): NamedTask => ({
+  id: task.id,
+  ...justTheName(task),
+});

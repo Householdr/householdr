@@ -8,6 +8,7 @@ import {
 } from '@householdr/domain';
 import { and, eq, isNull } from 'drizzle-orm';
 import { scheduleOf } from '../tasks/stored-schedule';
+import { taskNameOf } from '../tasks/task-name';
 
 /**
  * The household's tasks as burden estimates see them (ADR-0003 §1–§2): every recurring task still
@@ -20,6 +21,7 @@ export async function burdenTasks(tx: Transaction, today: Temporal.PlainDate) {
     .select({
       id: tasks.id,
       name: tasks.name,
+      template: tasks.template,
       everyCount: tasks.everyCount,
       everyUnit: tasks.everyUnit,
       rules: schedules.rules,
@@ -41,7 +43,12 @@ export async function burdenTasks(tx: Transaction, today: Temporal.PlainDate) {
     }
     return intervalTimesPerYear({ count: everyCount, unit: everyUnit });
   };
-  return rows.map((row) => ({ id: row.id, name: row.name, prior: 1, weight: weightOf(row) }));
+  return rows.map((row) => ({
+    id: row.id,
+    ...taskNameOf(row),
+    prior: 1,
+    weight: weightOf(row),
+  }));
 }
 
 /**

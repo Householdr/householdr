@@ -62,7 +62,7 @@ describe('same-person links (ADR-0001 §7, clarification)', () => {
     expect(await listTasks(h.adult)).toMatchObject({
       tasks: [
         { name: 'Bring the bins in' },
-        { name: 'Put the bins out', linkedTo: 'Bring the bins in' },
+        { name: 'Put the bins out', linkedTo: { name: 'Bring the bins in' } },
       ],
     });
   });

@@ -562,6 +562,7 @@ describe('share changes in the activity log (ADR-0018 §5)', () => {
       setBeforeStart: null,
       subjectId,
       taskName: null,
+      taskTemplate: null,
     });
     const first = at(1);
     await changeShare(head, { member: sam, percent: 50, version: 1 });

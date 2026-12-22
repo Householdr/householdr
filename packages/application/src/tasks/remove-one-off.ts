@@ -53,7 +53,8 @@ export async function removeOneOff(
       .returning({ name: tasks.name });
     if (!claimed) return { ok: false, error: 'conflict', current };
     await removeClaimed(tx, taskId, null, householdDate(context.clock.now(), calendar.timeZone));
-    await logOneOff(tx, context, 'one-off.removed', claimed.name);
+    // A one-off task is always the household's own, with its own name (ADR-0016 §6).
+    await logOneOff(tx, context, 'one-off.removed', claimed.name ?? current.name);
     return { ok: true };
   });
 }

@@ -3,12 +3,13 @@ import { can } from '@householdr/domain';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
+import { areaNameOf, byName, type AreaName } from './task-name';
 
-/** An area of the household, as its pages show it (ADR-0001 §1). */
-export interface Area {
-  id: string;
-  name: string;
-}
+/**
+ * An area of the household, as its pages show it (ADR-0001 §1): by its own name, or by its
+ * catalogue area's, which follows the reader until renamed (ADR-0007 §6).
+ */
+export type Area = { id: string } & AreaName;
 
 /** An area's name: plain text of 1 to 50 characters (ADR-0001 §1, clarification). */
 const areaName = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(50));
@@ -18,8 +19,10 @@ const areaReference = v.looseObject({ areaId: v.pipe(v.string(), v.uuid()) });
 
 /** The household's areas, by name. */
 export async function areasOf(tx: Transaction): Promise<Area[]> {
-  const rows = await tx.select({ id: areas.id, name: areas.name }).from(areas);
-  return rows.toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const rows = await tx
+    .select({ id: areas.id, name: areas.name, template: areas.template })
+    .from(areas);
+  return rows.map((row): Area => ({ id: row.id, ...areaNameOf(row) })).toSorted(byName);
 }
 
 /** Whether the household has an area called `name`, whatever the case, other than `except`. */
@@ -66,7 +69,7 @@ export async function listAreas(context: HouseholdContext): Promise<ListAreasRes
 }
 
 type ChangeAreaResult =
-  | { ok: true; name: string }
+  | ({ ok: true } & AreaName)
   /** Only heads change areas, once signed in with two factors (ADR-0001 §2, ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' }
   /** The household has no such area, or no longer. */
@@ -95,7 +98,10 @@ export async function addArea(
   });
 }
 
-/** Renames one of the household's areas, by a head (ADR-0001 §1, clarification). */
+/**
+ * Renames one of the household's areas, by a head (ADR-0001 §1, clarification). Without a name,
+ * it keeps the one it has, so a catalogue area keeps following the reader (ADR-0007 §6).
+ */
 export async function renameArea(
   context: HouseholdContext,
   input: unknown,
@@ -105,11 +111,18 @@ export async function renameArea(
   }
   const target = v.safeParse(areaReference, input);
   if (!target.success) return { ok: false, error: 'not-found' };
-  const parsed = v.safeParse(v.looseObject({ name: areaName }), input);
+  const parsed = v.safeParse(v.looseObject({ name: v.optional(areaName) }), input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { areaId } = target.output;
   const { name } = parsed.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<ChangeAreaResult> => {
+    if (name === undefined) {
+      const [kept] = await tx
+        .select({ name: areas.name, template: areas.template })
+        .from(areas)
+        .where(eq(areas.id, areaId));
+      return kept ? { ok: true, ...areaNameOf(kept) } : { ok: false, error: 'not-found' };
+    }
     if (await nameTaken(tx, name, areaId)) return { ok: false, error: 'taken' };
     const [renamed] = await tx
       .update(areas)
@@ -121,7 +134,7 @@ export async function renameArea(
 }
 
 type RemoveAreaResult =
-  | { ok: true; name: string }
+  | ({ ok: true } & AreaName)
   | { ok: false; error: 'not-allowed' }
   | { ok: false; error: 'not-found' };
 
@@ -144,7 +157,7 @@ export async function removeArea(
     const [removed] = await tx
       .delete(areas)
       .where(eq(areas.id, areaId))
-      .returning({ name: areas.name });
-    return removed ? { ok: true, name: removed.name } : { ok: false, error: 'not-found' };
+      .returning({ name: areas.name, template: areas.template });
+    return removed ? { ok: true, ...areaNameOf(removed) } : { ok: false, error: 'not-found' };
   });
 }

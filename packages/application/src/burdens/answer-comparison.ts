@@ -3,6 +3,7 @@ import { can } from '@householdr/domain';
 import { and, eq, inArray } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
+import { taskNameOf, type TaskName } from '../tasks/task-name';
 
 const taskId = v.pipe(v.string(), v.uuid(), v.toLowerCase());
 
@@ -19,7 +20,7 @@ const fields = v.pipe(
 
 type AnswerComparisonResult =
   /** The names of the tasks, for saying what was recorded. */
-  | { ok: true; harder: string; easier: string }
+  | { ok: true; harder: TaskName; easier: TaskName }
   /** Only a member with an account plays, for themselves (ADR-0003 §5, ADR-0018 §4). */
   | { ok: false; error: 'not-allowed' }
   /** Not two different tasks of the household, one of them chosen. */
@@ -48,10 +49,10 @@ export async function answerComparison(
   return inHousehold(context.db, householdId, async (tx): Promise<AnswerComparisonResult> => {
     // Row-level security hides every other household's tasks; removed ones aren't compared.
     const found = await tx
-      .select({ id: tasks.id, name: tasks.name })
+      .select({ id: tasks.id, name: tasks.name, template: tasks.template })
       .from(tasks)
       .where(and(inArray(tasks.id, [harder, easier]), eq(tasks.removed, false)));
-    const names = new Map(found.map(({ id, name }) => [id, name]));
+    const names = new Map(found.map((row) => [row.id, taskNameOf(row)]));
     const harderName = names.get(harder);
     const easierName = names.get(easier);
     if (harderName === undefined || easierName === undefined) {
