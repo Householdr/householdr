@@ -4,40 +4,47 @@
 - **Date:** 2026-12-22
 - **Deciders:** Jens
 - **Related:** [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1 (the address is
-  the identity and the recovery channel), §2 (wait after wrong codes), §3, §5 (links valid 7 days),
-  §6 (a recent sign-in), §7 (managed accounts), §8 (recovery);
-  [ADR-0012](0012-privacy-and-data-protection.md) §2, §3, §5, §6 (account data, what heads see,
-  retention, the export); [ADR-0014](0014-notifications-and-reminders.md) §2 (the security
-  e-mails), §7 (account e-mails and token links); [ADR-0017](0017-security-baseline.md) §4 (token
-  links), §5 (rate limits), §7 (logs); [ADR-0018](0018-household-safety.md) §1, §2, §3, §8
-- **Supersedes:** in [ADR-0018](0018-household-safety.md) §2, that nobody can undo a change of your
-  own sign-in methods, for one case: for 7 days after the e-mail address changes, whoever reads the
-  previous address can change it back (§1 below)
+  the identity and the recovery channel), §2 (wait after wrong codes), §3 (two factors for heads and
+  guardians), §5 (links valid 7 days), §6 (a recent sign-in), §7 (managed accounts), §8 (recovery);
+  [ADR-0012](0012-privacy-and-data-protection.md) §1, §2, §3, §5, §6 (minimisation, account data,
+  what heads see, retention, the export); [ADR-0014](0014-notifications-and-reminders.md) §2 (the
+  security e-mails), §7 (account e-mails and token links); [ADR-0017](0017-security-baseline.md) §4
+  (token links), §5 (rate limits), §7 (keys and logs); [ADR-0018](0018-household-safety.md) §1, §2,
+  §3, §8
+- **Supersedes:** in [ADR-0018](0018-household-safety.md) §2, that nobody else can change an
+  adult's e-mail address, password, passkeys or two-factor settings, for one case: for 7 days after
+  the address changes, whoever reads the previous address can change it back. That sets the address
+  back, ends every session, removes the passkeys and two-factor set up in the window, and replaces
+  the password (§1 and §2 below)
 
 ## Context
 
 An adult signs in with their e-mail address, and resets a forgotten password through it
 ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1, §8). The security page changes
-the address within 10 minutes of the last sign-in or confirmation (§6). A link goes to the new
-address, and the change is made once it is opened. The previous address is then told
+the address within 10 minutes of the last sign-in or confirmation (ADR-0010 §6). A link goes to the
+new address, and the change is made once it is opened. The previous address is then told
 ([ADR-0014](0014-notifications-and-reminders.md) §2).
 
-Someone holding such a session can make that change to a mailbox they read: through a stolen fresh
-cookie, a phone left unlocked right after signing in, or by confirming with a password they know.
-In the same window the session can also remove the owner's passkeys, add one of its own, change the
-password, turn two-factor on or off, and sign out the owner's other devices (§6). Notices of what
-it does after the address change go to the new address. The owner is then locked out:
+Three kinds of people can read a previous address, and this ADR weighs all three:
 
-- signing in with the password needs the address, which is no longer theirs;
-- a reset link goes to the new address;
-- a passkey signs in only if it wasn't removed;
-- "lost everything" (§8) is the only way back: a head invites them to their profile again, and they
-  link a new account.
+- **The owner, locked out.** Someone holding such a session can change the address to a mailbox
+  they read: through a stolen fresh cookie, a phone left unlocked right after signing in, or by
+  confirming with a password they know. Within the same 10 minutes, before asking for the change or
+  while its link waits, the session can also remove the owner's passkeys, add one of its own,
+  change the password, turn two-factor on with its own authenticator, and sign out the owner's
+  other devices (ADR-0010 §6). Notices of what it does after the change go to the new address.
+  Signing in with the password then needs an address that is no longer the owner's, a reset link
+  goes to the new address, and a passkey signs in only if it wasn't removed. "Lost everything"
+  (ADR-0010 §8) is the only way back: a head invites them to their profile again, and they link a
+  new account.
+- **Someone the member is getting away from** ([ADR-0018](0018-household-safety.md) §1): a member
+  changes their address because someone else reads the old mailbox. Today the change is one-way,
+  which protects them.
+- **Whoever gets the old mailbox next.** People give an address up when they leave a job, a school
+  or a provider, or let a domain go. Its next reader gets whatever is sent to the previous address.
 
-The opposite case matters as much ([ADR-0018](0018-household-safety.md) §1): a member changes their
-address to get away from someone who reads the old mailbox. Today the change is one-way, which
-protects them. Nothing in the accepted ADRs lets the previous address act, so the `email-change`
-release flag stays off until this is decided.
+Nothing in the accepted ADRs lets the previous address act, so the `email-change` release flag stays
+off until this is decided.
 
 ## Decision
 
@@ -54,65 +61,94 @@ release flag stays off until this is decided.
 - The notice carries a one-time link to **change it back**. It works for **7 days** from when the
   worker sends it ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification), like an
   invitation ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §5).
-- **A later change doesn't end it.** Whoever made the change holds the new mailbox, so if a second
-  change (A → B → C) ended the first link, they could switch it off at once. Each change sends its
-  own notice and link. A newer link, to any address, doesn't replace one that still works. Any link
-  that still works changes the address back to what it was before the first of those changes (A),
-  and every address it had since (B, C) is told it was undone.
-- **Two-factor counts as it was before the change.** If TOTP was on then, changing it back also
-  needs a TOTP or recovery code from before the change, as a reset does (ADR-0010 §8). The link
-  records that state, so turning TOTP on or off after the change neither blocks nor weakens it. A
-  member getting away must therefore turn two-factor on before changing the address. The security
-  page says so by the field for a new address: the previous address can change it back for 7 days,
-  and with two-factor on it also needs a code.
-- **The previous address stays reserved** for the account while a link to it works. Sign-up and
-  other accounts' changes treat it as an address that has an account, and send nothing
-  (ADR-0010 §1, clarification). Nobody can take it before the owner can change back to it.
+- **The window starts 24 hours before the change was asked for**, not when it was made, and lasts
+  until the link is used or stops working. A session can set things up before asking, or while the
+  link to the new address waits, so whatever it sets up in that time belongs to the window.
+- **Two-factor counts only if it was set up before the window.** If TOTP is on when the address
+  changes and was set up before the window, changing it back also needs a TOTP or recovery code
+  from that set-up, as a reset does (ADR-0010 §8). The link keeps that set-up to check against, so
+  turning TOTP off, or on with another authenticator, afterwards neither blocks nor weakens the
+  change back. TOTP set up in the window, or off when the address changes, leaves the mailbox alone
+  as the check, unless open question 1 decides otherwise.
+- **What that costs.** A session that turns its own TOTP on just before asking doesn't lock out an
+  owner who had none: that TOTP doesn't count, and changing it back removes it. In exchange, a
+  member getting away has to turn two-factor on at least a day before changing the address. It
+  isn't proof against a session held for longer: two-factor or a passkey it set up more than a day
+  before asking counts as the owner's. The owner's address, still theirs then, is told of each at
+  the time ([ADR-0014](0014-notifications-and-reminders.md) §2). The other answer, reading the state
+  when the change was asked for, is under Alternatives.
+- **The security page says so** by the field for a new address: for 7 days the previous address can
+  change it back. A member who doesn't want that should first turn two-factor on, at least a day
+  ahead, with new recovery codes, choose a new password, and remove passkeys from devices others
+  use.
+- **A later change doesn't end the link.** Whoever made the change holds the new mailbox, so if a
+  second change (A → B → C) ended the first link, they could switch it off at once. Each change
+  sends its own notice and link. A newer link, to any address, doesn't replace one that still
+  works. Any link that still works changes the address back to what it was before the first of
+  those changes (A), with the window and the check of that first change, and every address it had
+  since (B, C) is told it was undone.
+- **The address a working link would restore stays reserved** for the account. Sign-up and other
+  accounts' changes treat it as an address that has an account, and send nothing (ADR-0010 §1,
+  clarification). Nobody can take it before the owner can change back to it.
 - The link is a token link like the others ([ADR-0017](0017-security-baseline.md) §4,
   clarifications): random, stored only as a hash, its token moved into a cookie and out of the
   address bar at once, and its pages send `Referrer-Policy: same-origin`. Opening it changes
-  nothing. One button on the page it opens changes the address back.
+  nothing.
 - **The per-address e-mail limit never holds the notice back**
   ([ADR-0017](0017-security-baseline.md) §5, clarification). It goes out only when a verified
   account's address really changes, so it can't be used to mail a stranger, and security e-mails
-  always reach the person (ADR-0014 §2). Wrong TOTP or recovery codes on the page count towards the
-  account's two-factor failures as at sign-in (ADR-0010 §2, clarification).
+  always reach the person ([ADR-0014](0014-notifications-and-reminders.md) §2). Wrong TOTP or
+  recovery codes on the page count towards the account's two-factor failures as at sign-in
+  ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification).
 
-### 2. Changing it back is a recovery
+### 2. Changing it back is a recovery, and nothing deleted comes back
 
 - The address becomes the one from before the first change, verified, since its mailbox just opened
   the link.
-- **The sign-in methods go back to how they were before the change.** Passkeys added since are
-  removed, and passkeys removed since come back. The password and the TOTP set-up are the ones
-  from before, and recovery codes come back without any used since. A head or guardian who met
-  ADR-0010 §3 before the change meets it again. Turning two-factor off, or only removing what was
-  added, could leave such an account below the rule, or with a password someone else knows and
-  no second factor.
-- **Every session ends**, and every token link sent since the change stops working: password
-  resets, passkey recovery, and links to confirm another new address.
+- **Every session ends.** Every token link sent to an address that was undone stops working
+  (password resets, passkey recovery, links to confirm another new address), and account e-mails
+  with a token link still waiting to go to one are dropped
+  ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification).
+- **Passkeys and two-factor set up in the window are removed.** Nothing removed in the window comes
+  back: a passkey on a lost phone, recovery codes that leaked, or an authenticator someone else has
+  stay gone.
+- **The page then works as a password reset**
+  ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §8): the person chooses a new
+  password, and sets up two factors again where ADR-0010 §3 requires them and none are left. As in
+  onboarding, it doesn't finish until the account meets that rule. No reset e-mail is needed.
 - The restored address gets the "recovery used" e-mail. Each address that was undone is told so,
-  without naming the restored one, under the same security row (ADR-0014 §2).
-- The page then says that every device was signed out and the sign-in methods are as they were
-  before the change, and gives the advice of [ADR-0018](0018-household-safety.md) §8: change the
-  password if someone else may know it, and check passkeys and two-factor.
+  without naming the restored one.
+- The page then says that every device was signed out, lists what was removed, and gives the advice
+  of [ADR-0018](0018-household-safety.md) §8.
 - The outcome is logged by account ID, without the addresses
   ([ADR-0017](0017-security-baseline.md) §7).
 
-### 3. What the link keeps
+### 3. What the link keeps, and for how long
 
-- Each link keeps, stored with its hashed token: the previous address, and a copy of the sign-in
-  methods as they were before the change. That copy is the password's hash, the passkeys' public
-  keys, and the TOTP set-up and recovery codes encrypted or hashed as they are on the account
-  ([ADR-0017](0017-security-baseline.md) §7). All of it is personal data of the account
-  ([ADR-0012](0012-privacy-and-data-protection.md) §2). It goes when the link is used, when it ends
-  because another link was used, and otherwise 7 days after it expires, with the other expired
-  links (§5). Deleting the account deletes it.
-- While a link works, *Download my data* lists it: when the address changed, and the address it
-  would change back to (§6), without anything secret. The person downloading already knew that
-  address.
+- Each link keeps, with its hashed token: the address it would restore, when its window started,
+  and, where two-factor counts (§1 above), a copy of that TOTP set-up to check a code against: its
+  secret encrypted and its recovery codes hashed, as on the account. Rotating the TOTP key
+  ([ADR-0017](0017-security-baseline.md) §7) re-encrypts these copies too. Nothing else is kept.
+- All of it is personal data of the account ([ADR-0012](0012-privacy-and-data-protection.md) §2),
+  kept only while it can be used (ADR-0012 §1, §5): it is deleted the moment the link is used, ends
+  because another link was used, or expires, and with the account.
+- While a link works, *Download my data* lists it (ADR-0012 §6): when the address changed, and the
+  address it would change back to, without anything secret. The person downloading already knew
+  that address.
 
 ## Alternatives considered
 
+- **Read two-factor as it was when the change was asked for**, with no 24-hour window. A member
+  getting away could turn two-factor on just before changing the address. But a session that turns
+  its own TOTP on first makes the change back ask for a code the owner never had: a password-only
+  owner is then locked out, as with no link at all. That lock-out exists today without any address
+  change, through a reset (ADR-0010 §6, §8), and would stay a question of its own.
+- **Restore the sign-in methods as they were before the change**, instead of removing what the
+  window added and asking for a new password. It saves the owner registering passkeys and two-factor
+  again. But it brings back secrets the member may have retired on purpose: a password the reader
+  knows, a passkey on their device, recovery codes they hold. Whoever confirmed with the old
+  password could sign in with it again before the owner replaced it. And it means keeping a second
+  copy of every sign-in method for the window, a passkey with its ID, counter and name.
 - **Name the new address in the notice**, so the owner knows where the account went. A member who
   changes their address to get away from someone who reads the old mailbox would hand them the new
   one ([ADR-0018](0018-household-safety.md) §1).
@@ -136,42 +172,53 @@ release flag stays off until this is decided.
   back would need the identity checks that ADR-0010 turned down for a support desk.
 - **Do nothing beyond the notice.** It keeps the change one-way, which protects a member who moved
   away from a mailbox someone else reads. But it leaves a locked-out owner with only the
-  re-invitation of §8, and their sign-in methods and devices are lost.
+  re-invitation of ADR-0010 §8, and their sign-in methods and devices are lost.
 
 ## Consequences
 
 - **[ADR-0018](0018-household-safety.md) §2 is superseded in part**: its row "change their own
-  sign-in methods" gets a 7-day exception for the e-mail address. Accepting this ADR means accepting
-  that knowingly.
-- **The cost falls on the member getting away.** For 7 days the previous mailbox can change the
-  address back. Then it can reset the password, and hold the account: every household the member is
-  in, its plans and the days they are away ([ADR-0018](0018-household-safety.md) §3), at the moment
-  they think they have got away. Two-factor from before the change limits it, as it limits resets.
-  But that means TOTP: an account that has only passkeys, or a head or guardian who meets
+  sign-in methods" gets a 7-day exception. Whoever changes the address back also ends the member's
+  sessions, removes the passkeys and two-factor they set up in the window, and replaces their
+  password. Accepting this ADR means accepting that knowingly. On acceptance, ADR-0018's status
+  line and its index row say "superseded in part by 0028", as ADR-0009's do.
+- **The cost falls on a member getting away, and on anyone who gave an address up.** For 7 days the
+  previous mailbox's reader can change the address back, set a new password on the page, and hold
+  the account at once: every household the member is in, its plans and the days they are away
+  ([ADR-0018](0018-household-safety.md) §3). What the member added in the window goes, and what they
+  removed stays removed. TOTP set up a day before the change was asked for stops this, as it stops
+  resets. An account that has only a password or only passkeys, or a head or guardian who meets
   ADR-0010 §3 with a passkey alone, is changed back with the mailbox alone, unless open question 1
   says otherwise.
+- **The owner of a hijacked account** registers again any passkey the session removed, and sets
+  two-factor up again if it was replaced.
 - Adds a recovery path to [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §8, and
-  keeps a previous address reserved for 7 days (§1).
-- Adds two e-mails under the security row of [ADR-0014](0014-notifications-and-reminders.md) §2:
-  the link in the notice, and the notice that a change was undone. The link is an exception to §7's
-  clarification that a newer link replaces an older one.
+  keeps the address a working link would restore reserved for up to 7 days (§1 above).
+- In the security row of [ADR-0014](0014-notifications-and-reminders.md) §2, the notice to the
+  previous address gains the link and leaves out the new address. The one new e-mail says a change
+  was undone. It goes to addresses that are no longer the account's, though the row's "To" column
+  says "Account owner". The link is an exception to ADR-0014 §7's clarification that a newer link
+  replaces an older one.
 - Adds what the links keep to the account's data, its retention and its export
-  ([ADR-0012](0012-privacy-and-data-protection.md) §2, §5, §6): for 7 days after a change, a second
-  copy of the account's sign-in methods, protected as the first.
+  ([ADR-0012](0012-privacy-and-data-protection.md) §2, §5, §6): for at most 7 days after a change,
+  the address to restore and, where two-factor counts, a copy of its set-up.
 - The `email-change` release flag can be turned on once this is built.
 
 ## Open questions
 
-- **Should changing it back need a factor the account had before the change**: a TOTP or recovery
-  code, or a passkey? Then only an account with a password alone is changed back with the mailbox
-  alone, and a member getting away knows to add a factor first. A password can't serve as that
-  factor: it can be changed without the current one (ADR-0010 §6), and whoever knows it can confirm
-  again at any time. So an account with a password alone may have no factor from before the change,
-  and the answer for it is either the mailbox alone, as above, or no way to change it back.
-- **Is 7 days right?** ADR-0017 §4 asks for short-lived token links, and a reset link works 30
-  minutes, but an owner may notice the notice only days later. Shorter shrinks the window above;
-  longer helps an owner who reads their old mail rarely.
-- **Choices this draft makes, for Jens to confirm or change:** a later change doesn't end a link
-  (§1); two-factor counts as it was before the change (§1); the previous address stays reserved
-  (§1); and the sign-in methods go back to how they were before the change, rather than only
-  losing what was added (§2).
+- **Should changing it back need a factor from before the window even where TOTP doesn't count?**
+  A passkey from before the window is safe to ask for. So is the password, if it wasn't set in the
+  window: the link would keep its hash only to check it. The owner knows it, a stolen cookie or an
+  unlocked phone doesn't give it, and a reader of the old mailbox who doesn't know it is stopped. It
+  fails only when that reader knows it too, which a member getting away covers by changing the
+  password first. Its cost is that an owner who forgot their password has no way back. So an
+  account with a password alone has three answers: the mailbox alone (this draft), the password
+  from before the window, or no way back.
+- **Are 7 days and 24 hours right?** ADR-0017 §4 asks for short-lived token links, and a reset link
+  works 30 minutes, but an owner may notice the notice only days later. A shorter link shrinks the
+  member's exposure; a longer one helps an owner who reads their old mail rarely. A longer start to
+  the window asks a member getting away to plan further ahead; a shorter one lets a session that
+  waits that long set up a factor that counts.
+- **Choices this draft makes, for Jens to confirm or change:** the window starts 24 hours before
+  the change was asked for (§1 above); a later change doesn't end a link (§1 above); the address to
+  restore stays reserved (§1 above); changing it back removes what the window added and asks for a
+  new password, rather than restoring the sign-in methods (§2 above).
