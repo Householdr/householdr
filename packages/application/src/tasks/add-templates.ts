@@ -11,7 +11,7 @@ import {
   type TaskTemplate,
   type TemplateKey,
 } from '@householdr/domain';
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { eq, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
 import { areaName } from './areas';
@@ -59,8 +59,9 @@ interface Choice {
  * schedule from today. One counted from when it was last done is first due an interval after that
  * day, but never before today, and those nobody knows the last time of are spread across their
  * intervals (ADR-0004 §8). Each copy goes into its catalogue area, which becomes one of the
- * household's: the one it already has for that area, else an area its heads added with the name
- * the household reads that area by, whatever the case, else a new one (§6, clarification).
+ * household's: the one it already has for that area, else the one whose name is the one the
+ * household reads that area by, whatever the case and whoever gave it, else a new one (§6,
+ * clarification).
  */
 export async function addTemplates(
   context: HouseholdContext,
@@ -180,9 +181,9 @@ function repeatOf({ schedule }: TaskTemplate, start: Temporal.PlainDate): TaskRe
 
 /**
  * The household's area for each of `wanted`, adding those it doesn't have: the one it has for that
- * catalogue area, even renamed; else one its heads added whose name is `named` for that area,
- * compared whatever the case as area names are (ADR-0001 §1, clarification); else a new one that
- * follows the reader (ADR-0007 §6, clarification).
+ * catalogue area, even renamed; else the one whose name is `named` for that area, whoever gave it
+ * that name, compared whatever the case as area names are (ADR-0001 §1, clarification); else a new
+ * one that follows the reader (ADR-0007 §6, clarification).
  */
 async function catalogueAreas(
   tx: Transaction,
@@ -198,11 +199,12 @@ async function catalogueAreas(
       .where(
         or(
           eq(areas.template, area),
-          and(isNull(areas.template), eq(sql`lower(${areas.name})`, named(area).toLowerCase())),
+          // An area that follows the reader has no name here, and matches by its template only.
+          eq(sql`lower(${areas.name})`, named(area).toLowerCase()),
         ),
       )
       // Its own catalogue area first, should a head have named another area the same.
-      .orderBy(sql`${areas.template} is null`);
+      .orderBy(sql`${areas.template} is distinct from ${area}`);
     if (found) {
       ids.set(area, found.id);
       continue;

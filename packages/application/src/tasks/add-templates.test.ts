@@ -202,6 +202,33 @@ describe('addTemplates (ADR-0007 §6)', () => {
     expect(both).toHaveLength(2);
   });
 
+  it('puts a copy in an area from the catalogue a head renamed to its area’s name', async () => {
+    const dutch = await founded('nl');
+    await added(dutch, 'change-bedding');
+    const [bedrooms] = (await stored(dutch)).areas;
+    if (!bedrooms) throw new Error('No area');
+    await renameArea(dutch, { areaId: bedrooms.id, name: 'Keuken' });
+    const [oven] = await added(dutch, 'clean-oven');
+    const { areas: one, tasks: copies } = await stored(dutch);
+    expect(one).toEqual([{ id: bedrooms.id, name: 'Keuken', template: 'bedrooms' }]);
+    expect(copies.find(({ id }) => id === oven)?.areaId).toBe(bedrooms.id);
+  });
+
+  it('puts a copy in its own area from the catalogue before another of its area’s name', async () => {
+    const dutch = await founded('nl');
+    await added(dutch, 'change-bedding', 'clean-oven');
+    const { areas: both } = await stored(dutch);
+    const bedrooms = both.find(({ template }) => template === 'bedrooms');
+    const kitchen = both.find(({ template }) => template === 'kitchen');
+    if (!bedrooms || !kitchen) throw new Error('No areas');
+    await renameArea(dutch, { areaId: kitchen.id, name: 'Kook' });
+    await renameArea(dutch, { areaId: bedrooms.id, name: 'Keuken' });
+    await renameArea(dutch, { areaId: kitchen.id, name: 'Kookhoek' });
+    const [fridge] = await added(dutch, 'clean-fridge');
+    const { tasks: copies } = await stored(dutch);
+    expect(copies.find(({ id }) => id === fridge)?.areaId).toBe(kitchen.id);
+  });
+
   it('adds the bins weekly, out the evening before until the collection, lapsing (ADR-0004 §4)', async () => {
     const head = await founded();
     const [bins] = await added(head, 'bin-general');
