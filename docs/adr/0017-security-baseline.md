@@ -140,6 +140,18 @@ A CSP violation during end-to-end tests fails the test (§10).
   > says never shows whether an address has an account
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2): an e-mail over its limit
   > is simply not sent.
+
+  > **Clarification (2026-12-22):** changing an account's e-mail address
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1) sends a link to the new
+  > address. That is a verification e-mail, so it counts towards the limit on e-mails to one address
+  > above. Each request also sends our e-mail to an address someone typed, as a sign-up does, so the
+  > requests have a limit of their own, per account:
+  >
+  > | What | Limit |
+  > |---|---|
+  > | E-mail address changes | 3 per account per hour and 12 per day |
+  >
+  > Over it, the screen says to try again later, the same whatever the address.
 - **No user-written text goes into e-mails** to other people: an invitation e-mail says who invited
   you to which household and nothing more. That keeps our sending domain from carrying someone else's
   phishing message.
