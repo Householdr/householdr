@@ -602,6 +602,11 @@ describe('the security page’s password (ADR-0010 §2, §6)', () => {
     });
   });
 
+  it('refuses a request without a session', async () => {
+    const { thrown } = await submit('password', null, { password: newPassword }, withPassword);
+    expect(isHttpError(thrown) && thrown.status).toBe(401);
+  });
+
   it('isn’t there while its flag is off (CODE-20)', async () => {
     const session = await signedIn();
     const { thrown } = await submit('password', session, { password: newPassword });

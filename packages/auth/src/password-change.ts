@@ -42,7 +42,8 @@ export async function changePassword(
   const hash = await internal.password.hash(password);
   const at = new Date(context.clock.now().epochMilliseconds);
   await context.db.transaction(async (tx) => {
-    // Two at once wait for each other, so an account gets one password row, never two.
+    // Two changes at once wait for each other, so they never add two password rows. A reset link
+    // used at the same moment goes through the library, which doesn't take this lock.
     await holdAccount(tx, session.accountId);
     const own = and(
       eq(credentials.userId, session.accountId),

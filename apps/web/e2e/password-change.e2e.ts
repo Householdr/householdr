@@ -54,9 +54,15 @@ for (const javaScriptEnabled of [true, false]) {
       );
       expect(mail).toContain('sign out all other devices');
 
-      // The new password signs in; the old one no longer does.
+      // The old password no longer signs in; the new one does.
       await page.getByRole('button', { name: 'Sign out' }).first().click();
       await expect(page).toHaveURL('/sign-in');
+      await page.getByLabel('E-mail address').fill(account.email);
+      await page.getByLabel('Password').fill(account.password);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Signing in didn’t work' })).toHaveText(
+        /The e-mail address or the password is incorrect\./,
+      );
       await signInWithForm(page, { ...account, password: newPassword });
     });
 
@@ -109,6 +115,7 @@ test.describe('an account with only a passkey', () => {
     );
     // Password managers save it under the address it signs in with (UI-14).
     await expect(section.locator('input[autocomplete="username"]')).toHaveValue(email);
+    await expectAccessible(page, 'no password yet');
     const password = 'a first password for this account';
     await section.getByLabel('New password').fill(password);
     await section.getByRole('button', { name: 'Add a password' }).click();
