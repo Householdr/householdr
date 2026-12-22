@@ -70,7 +70,6 @@ const nextWeek = async (head: Parameters<typeof viewPlan>[0]) => {
 const draftTime = '2026-10-09T22:00:00Z';
 
 describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
-  // Each step waits for the queue's next poll, up to four of them two seconds apart.
   it('draft and then publish the next week, from the tick, once each time has come', async () => {
     const clock = settableClock(Temporal.Instant.from(draftTime));
     const context: WorkerContext = {
@@ -83,13 +82,20 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     };
     const { head } = await started(context.db, clock);
     const queue = await workQueues(context);
-    try {
+    // The worker runs each tick, then the step it queues, as soon as they are queued: draining
+    // doesn't wait out its polls, two seconds apart, and ends once both queues are empty.
+    const tick = async (step: 'plan-draft' | 'plan-publish') => {
       await queue.send('plan-tick', {});
-      await expect.poll(() => nextWeek(head), { timeout: 10_000 }).toBe('draft');
+      await queue.drain('plan-tick');
+      await queue.drain(step);
+    };
+    try {
+      await tick('plan-draft');
+      expect(await nextWeek(head)).toBe('draft');
       // Sunday 11 October, 12:00 in Brussels.
       clock.advance({ hours: 36 });
-      await queue.send('plan-tick', {});
-      await expect.poll(() => nextWeek(head), { timeout: 10_000 }).toBe('published');
+      await tick('plan-publish');
+      expect(await nextWeek(head)).toBe('published');
     } finally {
       await queue.stop({ graceful: false });
     }

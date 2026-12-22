@@ -150,16 +150,22 @@ describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
     const { householdId, email } = await household(context.db, clock);
     clock.advance(clock.now().until(friday));
     const queue = await workQueues(context);
-    try {
+    // The worker runs each tick, then the e-mails it queues, as soon as they are queued: draining
+    // doesn't wait out its polls, two seconds apart, and ends once both queues are empty.
+    const tick = async () => {
       await queue.send('email-tick', {});
-      await expect.poll(() => mailer.sent.length, { timeout: 10_000 }).toBe(1);
+      await queue.drain('email-tick');
+      await queue.drain('morning-email');
+    };
+    try {
+      await tick();
+      expect(mailer.sent.length).toBe(1);
       const [sent] = mailer.sent;
       expect(sent?.to).toBe(email);
       expect(sent?.text).toContain('- Your plan for 12–18 October 2026 is published.');
       expect(sent?.text).toContain(`${origin}/households/${householdId}/notifications`);
       // A tick again sends nothing more.
-      await queue.send('email-tick', {});
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      await tick();
       expect(mailer.sent).toHaveLength(1);
     } finally {
       await queue.stop({ graceful: false });
