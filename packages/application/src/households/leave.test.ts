@@ -12,7 +12,7 @@ import {
   startedHouseholds,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
 import { completeOccurrence } from '../completions/complete-occurrence';
@@ -350,10 +350,14 @@ describe('leaveHousehold, as the last head (ADR-0018 §2, clarification)', () =>
     const sam = await addMember(h, 'Sam', { joinedAt: '2026-10-01T00:00:00Z' });
     const first = [h.alex, sam].sort()[0];
     expect(await leave(h.head)).toEqual({ ok: true });
-    const [head] = await h.inIt((tx) =>
-      tx.select({ id: members.id }).from(members).where(eq(members.role, 'head')),
+    // Robin keeps the role as a former member, so only current members count.
+    const heads = await h.inIt((tx) =>
+      tx
+        .select({ id: members.id })
+        .from(members)
+        .where(and(eq(members.role, 'head'), isNull(members.leftAt))),
     );
-    expect(head?.id).toBe(first);
+    expect(heads.map((head) => head.id)).toEqual([first]);
   });
 
   it('can only name a current adult with an account', async () => {
