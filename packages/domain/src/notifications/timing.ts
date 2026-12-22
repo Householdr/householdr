@@ -7,7 +7,10 @@ import {
 } from './preferences';
 import type { NotificationKind } from './recipients';
 
-/** The most pushes and same-day e-mails an account gets in a day, across its households (ADR-0014 §4–§5). */
+/**
+ * The most pushes and same-day e-mails an account gets in a day, across its households (ADR-0014
+ * §4–§5).
+ */
 const dailyPushes = 5;
 
 /** How long after its notification a push may still go out (ADR-0014 §4, clarification). */
@@ -112,8 +115,8 @@ export function emailTime(
 
 /**
  * Whether one more push, or same-day e-mail, may go to an account at `at`, given when those before
- * it were `sent`: fewer than 5 since the day began in `timeZone`, the zone of the household it comes from, whatever
- * household they came from (ADR-0014 §4, clarification).
+ * it were `sent`: fewer than 5 since the day began in `timeZone`, the zone of the household it
+ * comes from, whatever household they came from (ADR-0014 §4–§5, clarifications).
  */
 export function underCeiling(
   sent: readonly Temporal.Instant[],

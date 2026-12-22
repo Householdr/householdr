@@ -203,14 +203,12 @@ const withPush = async (account: string) => {
 const sentTo = async (account: string) =>
   (await db.select().from(sentPushes).where(eq(sentPushes.accountId, account))).length;
 const sendBefore = (account: string, count: number) =>
-  db
-    .insert(sentPushes)
-    .values(
-      Array.from({ length: count }, () => ({
-        accountId: account,
-        sentAt: new Date('2026-10-12T07:00:00Z'),
-      })),
-    );
+  db.insert(sentPushes).values(
+    Array.from({ length: count }, () => ({
+      accountId: account,
+      sentAt: new Date('2026-10-12T07:00:00Z'),
+    })),
+  );
 
 describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', () => {
   it('comes at once when its first reminder is due before the next morning e-mail, and only then', async () => {
