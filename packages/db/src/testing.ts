@@ -22,10 +22,10 @@ export function testServerUrl() {
 }
 
 /**
- * A fresh database for one test file, migrated by its owner, and the app's role connected to it,
- * so row-level security applies as it does in production (TEST-11).
+ * A fresh database for one test file, migrated by its owner unless `migrated` is false, and the
+ * app's role connected to it, so row-level security applies as it does in production (TEST-11).
  */
-export async function testDatabase() {
+export async function testDatabase({ migrated = true } = {}) {
   const url = testServerUrl();
   const name = `householdr_test_${randomUUID().replaceAll('-', '')}`;
   const admin = new pg.Client({ connectionString: url });
@@ -59,8 +59,9 @@ export async function testDatabase() {
     pools.push(pool);
     return { pool, url: target.href };
   };
-  const owner = database(connectAs(testRoles.owner).pool);
-  await migrate(owner, testRoles.app);
+  const ownerConnection = connectAs(testRoles.owner);
+  const owner = database(ownerConnection.pool);
+  if (migrated) await migrate(owner, testRoles.app);
   const app = connectAs(testRoles.app);
   await refuseBypass(app.pool);
   return {
@@ -70,6 +71,8 @@ export async function testDatabase() {
     owner,
     /** Where to connect, as the app's role, for a process of its own such as a test server. */
     url: app.url,
+    /** Where to connect as the owner, which runs the migrations. */
+    ownerUrl: ownerConnection.url,
     close: async () => {
       const closed = Array.from(open, (client) => new Promise((done) => client.once('end', done)));
       await Promise.all(pools.map((pool) => pool.end()));
