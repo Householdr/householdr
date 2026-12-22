@@ -1224,5 +1224,16 @@
   "account.failed": "Je naam is niet bewaard",
   "account.conflict": "Je naam is net op een ander apparaat gewijzigd, dus deze is niet bewaard. Hij staat nog in het formulier: vergelijk hem met je huidige naam en bewaar opnieuw.",
   "account.name-now": "Je huidige naam: {name}",
-  "account.email": "E-mailadres"
+  "account.email": "E-mailadres",
+  "email.password-set.subject": "Er is een nieuw wachtwoord ingesteld voor je Householdr-account",
+  "email.password-set.done": "Er is net een nieuw wachtwoord ingesteld voor je Householdr-account, op de beveiligingspagina. Daarmee meld je je aan met je e-mailadres.",
+  "email.password-set.not-you": "Was jij het niet? Dan is iemand anders aangemeld op je account. Meld alle andere apparaten af op de beveiligingspagina. Kies daarna een nieuw wachtwoord met “Wachtwoord vergeten?” op de aanmeldpagina.",
+  "security.password": "Wachtwoord",
+  "security.password-intro": "Met je wachtwoord meld je je aan met je e-mailadres.",
+  "security.no-password": "Je account heeft geen wachtwoord: je meldt je aan met je passkeys. Met een wachtwoord kun je je ook aanmelden op een apparaat zonder passkey.",
+  "security.new-password": "Nieuw wachtwoord",
+  "security.change-password": "Wachtwoord wijzigen",
+  "security.add-password": "Wachtwoord toevoegen",
+  "security.password-saved": "Het nieuwe wachtwoord is bewaard. Je andere apparaten blijven aangemeld.",
+  "security.password-failed": "Het wachtwoord is niet bewaard"
 }

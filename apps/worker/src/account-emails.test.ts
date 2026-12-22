@@ -93,6 +93,17 @@ describe('the password-changed e-mail (ADR-0010 §8)', () => {
   });
 });
 
+describe('the password-set e-mail (ADR-0010 §2, ADR-0014 §2)', () => {
+  it('says a new password was set, and what to do if it wasn’t you, with no link', () => {
+    const { subject, text, html } = written({ kind: 'password-set', to: 'robin@example.org' });
+    expect(subject).toBe('A new password was set for your Householdr account');
+    expect(text).toContain('on its security page');
+    expect(text).toContain('sign out all other devices');
+    expect(text).not.toContain('every device was signed out');
+    expect(html).not.toContain('<a ');
+  });
+});
+
 describe('the passkey e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
   it('say a passkey was added or removed, and what to do if it wasn’t you, with no link', () => {
     const added = written({ kind: 'passkey-added', to: 'robin@example.org' });

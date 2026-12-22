@@ -32,6 +32,7 @@ export {
   signedInRecently,
   type PasskeysContext,
 } from './passkeys';
+export { accountHasPassword, changePassword } from './password-change';
 export {
   passwordResetRequest,
   requestPasswordReset,
