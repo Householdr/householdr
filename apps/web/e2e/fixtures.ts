@@ -76,7 +76,9 @@ export { expect };
  * until the app runs its scripts on it (`useHydrationMark`), as a person would see it working.
  * Until then, Svelte taking over a field the server rendered drops the text a test just selected in
  * it, and `fill` adds to the field's text instead of replacing it (TEST-7). For the test's own
- * context and for every context with JavaScript that a test sets up itself.
+ * context and for every context with JavaScript that a test sets up itself. Only for a context with
+ * JavaScript, or it waits forever: one made with `browser.newContext()` takes the test's
+ * `javaScriptEnabled` unless it sets its own, so it sets its own wherever this is called.
  */
 export function waitsForHydration(context: BrowserContext) {
   const hydrating = (page: Page) => {
@@ -201,20 +203,23 @@ export async function signInWithForm(
 }
 
 /**
- * Another device: a browser context of its own, with JavaScript, as `userAgent`, with `flags` forced.
+ * Another device: a browser context of its own, as `userAgent`, with `flags` forced, and with
+ * JavaScript unless `javaScriptEnabled` is false.
  */
 export async function otherDevice(
   browser: Browser,
   url: string | undefined,
   userAgent: string,
   flags: Partial<Record<FlagKey, boolean>>,
+  javaScriptEnabled = true,
 ) {
   const context = await browser.newContext({
     baseURL: url,
     userAgent,
     extraHTTPHeaders: proxyHeaders,
+    javaScriptEnabled,
   });
-  waitsForHydration(context);
+  if (javaScriptEnabled) waitsForHydration(context);
   await forceFlags(context, url, flags);
   return context;
 }

@@ -18,6 +18,7 @@ const deviceOf = async (browser: Browser, testInfo: TestInfo, who: string) => {
   const { viewport, colorScheme, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL } =
     testInfo.project.use;
   const context = await browser.newContext({
+    javaScriptEnabled: true,
     baseURL,
     extraHTTPHeaders: ownNetwork(`${testInfo.testId}-${who}`),
     viewport,

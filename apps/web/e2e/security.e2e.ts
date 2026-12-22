@@ -34,7 +34,7 @@ for (const javaScriptEnabled of [true, false]) {
       baseURL,
       account,
     }) => {
-      const laptop = await otherDevice(browser, baseURL, firefoxOnLinux, flags);
+      const laptop = await otherDevice(browser, baseURL, firefoxOnLinux, flags, javaScriptEnabled);
       const elsewhere = await laptop.newPage();
       await signInWithForm(elsewhere, account);
       await signInWithForm(page, account);

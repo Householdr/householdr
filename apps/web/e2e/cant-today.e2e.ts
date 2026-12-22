@@ -89,6 +89,7 @@ test('another adult sees until which day, and can’t change it', async ({
   await expect(page.getByRole('region', { name: 'Alex' }).getByRole('button')).toHaveCount(0);
 
   const theirs = await browser.newContext({
+    javaScriptEnabled: true,
     baseURL: testInfo.project.use.baseURL,
     extraHTTPHeaders: ownNetwork(`${testInfo.testId}-alex`),
   });

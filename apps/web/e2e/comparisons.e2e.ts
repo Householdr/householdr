@@ -140,6 +140,7 @@ test('another member sees none of a member’s answers, and the other way round'
   expect(before).toHaveLength(3);
 
   const elsewhere = await browser.newContext({
+    javaScriptEnabled: true,
     baseURL,
     extraHTTPHeaders: ownNetwork(`${testInfo.testId}-sam`),
   });
