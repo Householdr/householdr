@@ -262,6 +262,13 @@ subject.
   > owner isn't bound by row-level security, so a data migration across households needs no
   > exception.
 
+  > **Clarification (2026-12-23):** code that is **already in a transaction** when it has to read an
+  > account's households, such as the check that a head keeps two factors
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3), reads them **in that
+  > transaction, one household after another**, so it needs no second database connection. Each is
+  > read under its own setting, so row-level security still checks every row against one household at
+  > a time, and after each the transaction gets back the setting it had before, or none.
+
 - Times are stored as `timestamptz` together with the household's zone where the local time matters
   ([ADR-0004](0004-recurrence-schedules.md) §6).
 
