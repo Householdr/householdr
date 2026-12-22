@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { unsubscribeLinkWorks } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
@@ -5,6 +7,7 @@ import {
   jobQueue,
   rateLimits,
   sessions,
+  unsubscribeTokens,
   verifications,
   type JobQueue,
 } from '@householdr/db';
@@ -107,9 +110,9 @@ const expireLinks = (accountId: string, at: Temporal.Instant) =>
 /** The context with a clock that says `now`. */
 const at = (now: Temporal.Instant) => ({ ...context, clock: { now: () => now } });
 
-/** Waits until a query waits for the transaction of connection `pid`. */
+/** Waits, at most 10 seconds, until a query waits for the transaction of connection `pid`. */
 const waitingFor = async (pid: number) => {
-  for (let tries = 0; tries < 200; tries++) {
+  for (const until = Date.now() + 10_000; Date.now() < until;) {
     const { rows } = await test.context.db.$client.query<{ waiting: number }>(
       'select count(*)::int as waiting from pg_stat_activity where $1 = any(pg_blocking_pids(pid))',
       [pid],
@@ -212,6 +215,24 @@ describe('requestEmailChange (ADR-0010 §1, §2, §6)', () => {
       ok: true,
       email: to,
     });
+  });
+
+  it('takes 12 requests a day from one account, an hour apart (ADR-0017 §5, clarification)', async () => {
+    const { session } = await signedIn();
+    const start = context.clock.now();
+    /** Asks for a new address `hours` after the start, just signed in then (ADR-0010 §6). */
+    const askAfter = async (hours: number, seconds = 0) => {
+      const then = start.add({ hours, seconds });
+      await test.context.db
+        .update(sessions)
+        .set({ createdAt: new Date(then.epochMilliseconds) })
+        .where(eq(sessions.id, session.id));
+      return requestEmailChange(at(then), session, { email: newAddress() });
+    };
+    for (let hour = 0; hour < 12; hour++) expect((await askAfter(hour)).ok).toBe(true);
+    expect(await askAfter(12)).toEqual({ ok: false, error: 'later' });
+    expect(await askAfter(23, 3599)).toEqual({ ok: false, error: 'later' });
+    expect((await askAfter(24)).ok).toBe(true);
   });
 
   it('replaces the older link of the account with each new one', async () => {
@@ -375,6 +396,22 @@ describe('confirmEmailChange (ADR-0010 §1, §2, ADR-0014 §2)', () => {
     });
   });
 
+  it('stops an unsubscribe link sent to the previous address from working (ADR-0018 §2)', async () => {
+    const { session } = await signedIn();
+    // Made as an e-mail to the previous address makes it: stored only as its hash.
+    const unsubscribeToken = 'an-unsubscribe-link-to-the-previous-address';
+    await test.context.db.insert(unsubscribeTokens).values({
+      tokenHash: createHash('sha256').update(unsubscribeToken).digest('base64url'),
+      accountId: session.accountId,
+      expiresAt: new Date(context.clock.now().add({ hours: 24 }).epochMilliseconds),
+    });
+    expect(await unsubscribeLinkWorks(context, unsubscribeToken)).toBe(true);
+    await requestEmailChange(context, session, { email: newAddress() });
+    const { token } = await linkFor(session.accountId);
+    expect((await confirmEmailChange(context, session, token)).ok).toBe(true);
+    expect(await unsubscribeLinkWorks(context, unsubscribeToken)).toBe(false);
+  });
+
   it('refuses a link that expired, or never was one', async () => {
     const { session, email } = await signedIn();
     await requestEmailChange(context, session, { email: newAddress() });
@@ -401,6 +438,12 @@ describe('confirmEmailChange (ADR-0010 §1, §2, ADR-0014 §2)', () => {
     });
     expect(await addressOf(session.accountId)).toBe(email);
     expect(await waiting(session.accountId)).toEqual([]);
+    // The link is kept, and gives the same answer again.
+    expect(await linksOf(session.accountId)).toHaveLength(1);
+    expect(await confirmEmailChange(context, session, token)).toEqual({
+      ok: false,
+      error: 'taken',
+    });
   });
 
   it('sends no link to an address that got an account before it went out', async () => {

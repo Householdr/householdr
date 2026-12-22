@@ -1,4 +1,10 @@
-import { accounts, countAllowed, refusedBy, verifications } from '@householdr/db';
+import {
+  accounts,
+  countAllowed,
+  refusedBy,
+  unsubscribeTokens,
+  verifications,
+} from '@householdr/db';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { emailAllowances, queueAddressChangeEmail } from './account-emails';
@@ -127,9 +133,9 @@ type EmailChangeResult =
  * Makes the address the link with `token` was sent to the address of the session's account, once
  * (ADR-0010 §1, §2). A link of another account changes nothing and keeps working (ADR-0017 §2).
  * The previous address is told, in the same transaction, without the new one: the coordinator's
- * decision under ADR-0018 §1, which Draft ADR-0028 §1 proposes to record (ADR-0014 §2). A reset
- * link sent to it stops working, since the address is how the account is recovered (ADR-0010 §1,
- * §8). Sessions stay signed in, as after setting a password.
+ * decision under ADR-0018 §1, which Draft ADR-0028 §1 proposes to record (ADR-0014 §2). The
+ * reset and unsubscribe links sent to it stop working (ADR-0010 §1, §8, ADR-0018 §2). A taken
+ * address keeps the link. Sessions stay signed in, as after setting a password.
  */
 export async function confirmEmailChange(
   context: Pick<PasswordResetContext, 'auth' | 'db' | 'clock' | 'queue'>,
@@ -150,13 +156,23 @@ export async function confirmEmailChange(
   }
 }
 
-/** Uses `link` up and makes its address its account's, in one transaction. */
+/**
+ * Uses `link` up and makes its address its account's, in one transaction. The links that went to
+ * the previous address stop working with it: its reader may no longer reset the password (ADR-0010
+ * §1, §8) or turn the account's e-mails off (ADR-0018 §2).
+ */
 function confirmed(
   context: Pick<PasswordResetContext, 'db' | 'queue'>,
   link: { id: string; accountId: string; email: string },
   at: Date,
 ): Promise<EmailChangeResult> {
   return context.db.transaction(async (tx) => {
+    // Taken by another account meanwhile: the link is kept, and gives the same answer again.
+    const [taken] = await tx
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(eq(accounts.email, link.email));
+    if (taken) return { ok: false, error: 'taken' } as const;
     // Used up here, so a second use finds nothing.
     const used = await tx
       .delete(verifications)
@@ -168,11 +184,6 @@ function confirmed(
       .from(accounts)
       .where(eq(accounts.id, link.accountId));
     if (!account) return { ok: false, error: 'expired' } as const;
-    const [taken] = await tx
-      .select({ id: accounts.id })
-      .from(accounts)
-      .where(eq(accounts.email, link.email));
-    if (taken) return { ok: false, error: 'taken' } as const;
     await tx
       .update(accounts)
       .set({ email: link.email, emailVerified: true, updatedAt: at })
@@ -182,6 +193,7 @@ function confirmed(
       .where(
         and(eq(verifications.purpose, 'password-reset'), eq(verifications.value, link.accountId)),
       );
+    await tx.delete(unsubscribeTokens).where(eq(unsubscribeTokens.accountId, link.accountId));
     await queueAddressChangeEmail(
       tx,
       context.queue,
