@@ -256,7 +256,10 @@ These are excluded on purpose, however often they are requested:
   > and the household is **paused**, not closed: nothing is planned or sent for it. It resumes,
   > with the account still head, when the suspension is lifted. If the account is closed first,
   > the household follows §2's rule for its last head leaving, and closes if no adult with an
-  > account remains.
+  > account remains. The same holds when a last head who isn't suspended leaves and every other
+  > adult with an account is suspended: the household is paused, with no head, until a suspension
+  > is lifted, when §2's rule gives the role to the longest-standing of those no longer suspended,
+  > or until those accounts are all closed, when it closes.
   >
   > **Guardianships** stay with the suspended account, which can't use them while it is
   > suspended, until the account is closed, as when the person is invited again (ADR-0010 §8). They
