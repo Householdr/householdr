@@ -19,6 +19,7 @@ import { and, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
 import { reallocateLeaver } from '../plans/reallocate';
+import { keepShareChange } from '../shares/share-changes';
 
 /** When a membership ends, and in which household. */
 interface Ending {
@@ -47,6 +48,7 @@ export async function endMembership(
 ) {
   const keep = await hasHistory(tx, memberId, householdDate(now, planning.calendar.timeZone));
   const leftAt = new Date(now.epochMilliseconds);
+  await keepShare(tx, { householdId, planning, now }, memberId);
   await tx
     .update(members)
     .set({
@@ -86,6 +88,26 @@ export async function endMembership(
     .delete(unavailabilities)
     .where(and(eq(unavailabilities.memberId, memberId), gte(unavailabilities.startsAt, leftAt)));
   if (!keep) await tx.delete(members).where(eq(members.id, memberId));
+}
+
+/**
+ * Keeps the share a head had set for member `memberId`, which goes from their record, for settling
+ * the weeks up to when they left (ADR-0002 §1, clarification). One set before the household started
+ * was on that record alone. The default follows from their role and age, which stay.
+ */
+async function keepShare(
+  tx: Transaction,
+  { householdId, planning, now }: Ending,
+  memberId: string,
+) {
+  const [member] = await tx
+    .select({ percent: members.sharePercent })
+    .from(members)
+    .where(eq(members.id, memberId));
+  if (!member) throw new Error('No such member.');
+  const { percent } = member;
+  if (percent === null) return;
+  await keepShareChange(tx, planning, now, { householdId, memberId, previous: percent, percent });
 }
 
 /**

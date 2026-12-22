@@ -23,9 +23,11 @@ import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
+import { changeShare } from '../shares/shares';
 import { householdActivity } from './activity';
 import { leaveHousehold, leaveOptions } from './leave';
 import { membership, viewHousehold, type HouseholdContext } from './membership';
+import { removeMember } from './remove-member';
 
 // Leaving (ADR-0005 §4, ADR-0018 §2, §8, with their clarifications), on a real database (TEST-11)
 // with a clock the tests set (TEST-2).
@@ -197,6 +199,40 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     // all, and nobody did the 80 points of dishes yet.
     expect(change.get(h.alex)).toBeCloseTo((-80 * 11) / 107, 6);
     expect(change.get(h.robin)).toBeCloseTo((-80 * 96) / 107, 6);
+  });
+
+  it('counts that portion by the share they had, one set before the start too (ADR-0002 §1)', async () => {
+    for (const end of [
+      (h: PlannedHousehold) => leave(h.adult),
+      // A head removing them ends the membership the same way.
+      (h: PlannedHousehold) => removeMember({ ...h.head, recentSignIn: true }, { member: h.alex }),
+    ]) {
+      const h = await published();
+      // As set during setup: on the member alone, without a change to a share kept.
+      await h.share(h.alex, 25);
+      expect(await end(h)).toEqual({ ok: true });
+      h.clock.advance({ hours: 96 });
+      await settlePlanWeek(h.scheduler, { week: thisWeek });
+      const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
+      const change = new Map(entries.map((e) => [e.memberId, e.change]));
+      // A quarter of the 11 hours Alex was there, and all of Robin's 96.
+      expect(change.get(h.alex)).toBeCloseTo((-80 * 2.75) / 98.75, 6);
+      expect(change.get(h.robin)).toBeCloseTo((-80 * 96) / 98.75, 6);
+    }
+  });
+
+  it('settles the week with the share before one changed since it was published', async () => {
+    const h = await published();
+    await h.share(h.alex, 25);
+    // From the next unpublished plan on, so not in this week (ADR-0001 §4).
+    const changed = await changeShare(h.head, { member: h.alex, percent: 80, version: 1 });
+    expect(changed).toMatchObject({ ok: true });
+    expect(await leave(h.adult)).toEqual({ ok: true });
+    h.clock.advance({ hours: 96 });
+    await settlePlanWeek(h.scheduler, { week: thisWeek });
+    const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
+    const change = new Map(entries.map((e) => [e.memberId, e.change]));
+    expect(change.get(h.alex)).toBeCloseTo((-80 * 2.75) / 98.75, 6);
   });
 
   it('removes their answers, and their days away once no settlement needs them', async () => {
