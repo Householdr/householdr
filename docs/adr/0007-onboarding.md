@@ -171,9 +171,14 @@ Children get a simpler version of the same story.
   none. The task list in step 4, and later in the app, is grouped by area. An area from the catalogue
   follows the reader's language the same way, until a head renames it.
 
-  > **Clarification (2026-12-22):** a template's area that the household doesn't have yet goes to the
-  > household's own area of the same name as the catalogue area's in the household's language,
-  > whatever the case ("Keuken"), instead of adding a second one.
+  > **Clarification (2026-12-22):** when a template's copy is added and the household doesn't have
+  > its catalogue area yet, the copy goes into an area the household's heads added whose name is the
+  > catalogue area's name as the household reads it, in its language at that moment, compared
+  > whatever the case as area names are (ADR-0001 §1, clarification), instead of a second area being
+  > added: a household in Dutch with "keuken" gets its kitchen copies there. The match is made each
+  > time a copy is added; a later change of language moves no task and merges no areas. The same
+  > comparison keeps names apart the other way: a head can't add an area, or rename one, to the name
+  > of an area from the catalogue as the household reads it, while that area follows the reader.
 - A task with an **interval since last done** asks when it was last done. Its first due date is that
   day plus the interval; "don't know" spreads the first due dates of such tasks across their intervals,
   so they don't all fall in the first week ([ADR-0004](0004-recurrence-schedules.md) §8).
