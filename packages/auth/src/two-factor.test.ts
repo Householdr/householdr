@@ -10,7 +10,7 @@ import {
   type JobQueue,
 } from '@householdr/db';
 import { symmetricDecrypt } from 'better-auth/crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAuth } from './auth';
 import type { Cookie } from './cookies';
@@ -427,5 +427,45 @@ describe('new recovery codes (ADR-0010 §2)', () => {
       .from(accounts)
       .where(eq(accounts.id, person.session.accountId));
     expect(account?.on).toBe(false);
+  });
+
+  it('are made while two-factor is turned off at the same moment, one after the other', async () => {
+    const person = await signedIn();
+    const { session } = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const { db } = test.context;
+    /** Waits until `count` connections to this database wait for another one's lock. */
+    const blocked = (count: number) =>
+      expect
+        .poll(
+          async () => {
+            const { rows } = await db.execute(
+              sql`select pid from pg_stat_activity
+              where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
+            );
+            return rows.length;
+          },
+          { timeout: 4_000 },
+        )
+        .toBe(count);
+    let both!: Promise<PromiseSettledResult<unknown>[]>;
+    await db.transaction(async (tx) => {
+      // Stops the new codes between writing them and queueing their e-mail, which needs the account.
+      await tx.execute(sql`lock table auth.account_emails in share mode`);
+      const codes = replaceRecoveryCodes(context, session);
+      both = Promise.allSettled([codes]);
+      await blocked(1);
+      both = Promise.allSettled([codes, turnOffTwoFactor(context, session)]);
+      await blocked(2);
+    });
+    expect(await both).toMatchObject([
+      { status: 'fulfilled', value: { ok: true } },
+      { status: 'fulfilled', value: { ok: true } },
+    ]);
+    expect(await accountTwoFactor(context, session)).toEqual({ on: false });
+    expect(await waiting(session.accountId)).toEqual([
+      'two-factor-on',
+      'recovery-codes-changed',
+      'two-factor-off',
+    ]);
   });
 });
