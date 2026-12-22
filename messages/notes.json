@@ -3635,7 +3635,7 @@
     "needsReview": ["nl"]
   },
   "delete-profile.history": {
-    "note": "What stays: the household's records of what they did, without their name (ADR-0012 §6). 'Former member' as the history words it. {name} is there for languages that need it.",
+    "note": "What stays: the household's records of what they did, without their name (ADR-0012 §6). 'Former member' as the history words it.",
     "needsReview": ["nl"]
   },
   "delete-profile.consent": {

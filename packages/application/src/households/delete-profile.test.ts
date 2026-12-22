@@ -95,7 +95,7 @@ const storedWith = (h: PlannedHousehold, text: string) =>
     for (const [name, table] of Object.entries({ members, activityLog, parentalConsents })) {
       for (const stored of await tx.select().from(table)) {
         for (const [column, value] of Object.entries(stored)) {
-          if (JSON.stringify(value)?.includes(text)) found.push(`${name}.${column}`);
+          if (JSON.stringify(value).includes(text)) found.push(`${name}.${column}`);
         }
       }
     }
@@ -129,14 +129,12 @@ describe('deleteProfile (ADR-0012 §6)', () => {
     const h = await started();
     const task = await h.task('Bins', 10, 'weekly', '2026-10-12');
     await h.inIt((tx) =>
-      tx
-        .insert(taskConstraints)
-        .values({
-          householdId: h.householdId,
-          taskId: task,
-          memberId: h.kim,
-          constraint: 'excluded',
-        }),
+      tx.insert(taskConstraints).values({
+        householdId: h.householdId,
+        taskId: task,
+        memberId: h.kim,
+        constraint: 'excluded',
+      }),
     );
     expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
     expect(await row(h, h.kim)).toMatchObject({
