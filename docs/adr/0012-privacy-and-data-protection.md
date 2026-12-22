@@ -120,6 +120,13 @@ touches it, and how people exercise their rights.
 > were sent are, with nothing about what was sent or from which household, and are in the
 > account's export with them (§6, clarification).
 
+> **Clarification (2026-12-22):** some **rate-limit counters** count per account, not only per
+> e-mail or IP address: wrong two-factor or recovery codes at sign-in
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification) and requests
+> to change the account's e-mail address ([ADR-0017](0017-security-baseline.md) §5,
+> clarification). Such a counter is kept under a keyed hash of the account's id, with a count and
+> when it changed, on the same basis as the others, and forgotten when its window ends (§5).
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -221,6 +228,13 @@ by the fewest people possible, and every such access is logged with its reason.
 > ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification): the new address for the
 > link, the previous one for the notice that it changed. While the link works, the new address it
 > confirms is in the account's export, without the token (§6, clarification).
+
+> **Clarification (2026-12-22):** an **account e-mail** (a link to sign up, to reset a password or
+> to confirm a new address, or a notice that the address changed) holds the address it goes to
+> until it is sent, or until its last try fails, when it is deleted too
+> ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification). Whatever becomes of its job,
+> a sweep deletes any account e-mail older than 3 days. Its tries span at most about 34 hours, so
+> only one whose job ended without a last try is ever that old.
 
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
