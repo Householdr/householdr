@@ -10,6 +10,8 @@ on:
     # of an hour.
     - cron: '37 4 * * 1'
   workflow_dispatch:
+  # Throwaway: runs this workflow on a test pull request. Never merged.
+  pull_request:
 
 permissions: {}
 

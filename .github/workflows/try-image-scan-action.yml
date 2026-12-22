@@ -1,0 +1,38 @@
+# Throwaway: runs the scan action on GitHub on a test pull request. Never merged.
+# web and worker are the release's distroless base, which has high findings without a fix only.
+# migrate is an old Debian with high findings that have a fix, so the action must list all three and fail.
+name: 'Try: image scan action'
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: 'Try: scan action'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: 'Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/image-scan
+
+      - name: 'Images'
+        run: |
+          base='gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661'
+          docker pull --quiet "$base"
+          docker tag "$base" try-web:t
+          docker tag "$base" try-worker:t
+          docker pull --quiet debian:12.0-slim
+          docker tag debian:12.0-slim try-migrate:t
+
+      - name: 'Scan'
+        uses: ./.github/actions/image-scan
+        with:
+          images: try
+          tag: t
+          title: 'Try: high and critical findings'
