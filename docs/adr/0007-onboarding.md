@@ -107,6 +107,14 @@ The target is a first plan in **under five minutes** when the head accepts the d
 > they set it before Start, because a head changing their own share is logged like any other
 > ([ADR-0018](0018-household-safety.md) §4).
 
+> **Clarification (2026-12-22):** step 4, and adding tasks from the catalogue later, offer only
+> the templates the household has **no copy of** (§6). A copy a head renamed still counts; one a
+> head removed doesn't ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §1, clarification).
+> A template chosen again, such as by the same choice sent twice, isn't added a second time: the
+> head is told it's already among the household's tasks. A second chore like one the household
+> has a copy of, such as cleaning a second bathroom, is a custom task, which starts at the neutral
+> burden rather than the template's seed ([ADR-0003](0003-burden-estimation.md) §2).
+
 ### 3. Starting now: the partial first week
 
 Week start may be days away. At step 7 the head chooses:
