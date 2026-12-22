@@ -198,6 +198,7 @@ export async function finishTwoFactor(
   const recoveryCodes = newRecoveryCodes();
   const backupCodes = await encrypt(context.auth, JSON.stringify(recoveryCodes));
   await context.db.transaction(async (tx) => {
+    await holdAccount(tx, session.accountId);
     await tx
       .update(twoFactors)
       .set({ backupCodes, updatedAt: new Date() })
@@ -261,8 +262,6 @@ export async function replaceRecoveryCodes(
   const recoveryCodes = newRecoveryCodes();
   const backupCodes = await encrypt(context.auth, JSON.stringify(recoveryCodes));
   return context.db.transaction(async (tx) => {
-    // First, as turning it off does: the e-mail's row locks the account too, and the two would
-    // otherwise wait for each other in a circle.
     await holdAccount(tx, session.accountId);
     const replaced = await tx
       .update(twoFactors)
