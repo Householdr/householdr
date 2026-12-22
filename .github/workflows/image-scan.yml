@@ -1,0 +1,99 @@
+# The latest release's images, scanned again every week (ADR-0017 §8, clarification). A release is
+# scanned before it is pushed, and fails only on a high or critical finding that has a fix; one
+# without a fix is listed and shipped. This scan lists them again, so a fix that arrives later, in the
+# base image say, isn't missed: it fails, and so notifies, when one of them has a fix. It also fails,
+# with a message of its own, when the release's images can't be pulled.
+name: '🐳 Image scan'
+
+on:
+  schedule:
+    # Mondays at 04:37 UTC: off the hour, as GitHub delays and can drop scheduled runs at the start
+    # of an hour.
+    - cron: '37 4 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  scan:
+    name: '🐳 Container: Scan the latest release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # The scan action, and the latest release.
+      contents: read
+      # Pulling the images while their packages are private. It goes once an admin makes them public,
+      # with the release's smoke test sign-in (docs/releasing.md).
+      packages: read
+    env:
+      # The images a release publishes, as `main.yml` names them.
+      SERVICES: web worker migrate
+    steps:
+      - name: '📂 Source: Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/image-scan
+
+      # Before the first release there is nothing to scan, which isn't a failure. Any other error is.
+      - name: '📂 Source: Latest release'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! tag="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name 2> "${RUNNER_TEMP}/release.log")"; then
+            if grep -qF 'HTTP 404' "${RUNNER_TEMP}/release.log"; then
+              echo "No release yet, so there are no images to scan." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            cat "${RUNNER_TEMP}/release.log" >&2
+            exit 1
+          fi
+          version="${tag#v}"
+          read -r -a services <<< "$SERVICES"
+          images=()
+          for service in "${services[@]}"; do
+            images+=("ghcr.io/${GITHUB_REPOSITORY,,}-${service}:${version}")
+          done
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "images=${images[*]}" >> "$GITHUB_OUTPUT"
+
+      - name: '🐳 Container: Sign in'
+        if: steps.release.outputs.version
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+
+      # Scanned from the local daemon, as the release scans them. A release whose run failed has no
+      # images (docs/releasing.md), so its pull fails every week until the next release. That is told
+      # apart from a finding, and nothing is scanned.
+      - name: '🐳 Container: Pull'
+        if: steps.release.outputs.version
+        env:
+          IMAGES: ${{ steps.release.outputs.images }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          read -r -a images <<< "$IMAGES"
+          missing=()
+          for image in "${images[@]}"; do
+            if ! docker pull --quiet "$image"; then
+              echo "::error title=Image pull::Can't pull ${image}. If the release run of ${VERSION} failed, the release has no images."
+              missing+=("$image")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            {
+              echo "### Image scan of ${VERSION}: not scanned"
+              echo
+              echo "Can't pull ${missing[*]}. A release whose run failed has no images, and this scan"
+              echo "then fails every week until the next release (docs/releasing.md)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: '🐳 Container: Scan'
+        if: steps.release.outputs.version
+        uses: ./.github/actions/image-scan
+        with:
+          images: ${{ steps.release.outputs.images }}
+          title: 'Image scan of ${{ steps.release.outputs.version }}: high and critical findings'

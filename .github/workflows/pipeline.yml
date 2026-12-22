@@ -8,6 +8,10 @@ on:
         description: 'Whether to run the end-to-end tests: only for what goes into `main` (ADR-0027 §2).'
         type: boolean
         default: true
+      images:
+        description: 'Whether to build the container images from the tested artifact: only for releases (ADR-0009 §6).'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +39,11 @@ jobs:
       - name: '🛠️ Bundle: Build'
         run: pnpm build
 
+      # At most 100 KB of brotli-compressed JavaScript per route on first load, reported per route in
+      # the run summary (ADR-0011 §7 and clarification, UI-18).
+      - name: '🛠️ Bundle: Size per route'
+        run: pnpm bundle:check
+
       # The web app once more, with what only tests may use; the E2E job runs it (ADR-0009 §5,
       # clarification).
       - name: '🛠️ Bundle: Test build'
@@ -55,6 +64,12 @@ jobs:
             echo "::error title=Forced flags::The production build lets requests force flags."
             exit 1
           fi
+
+      # What the web app's image needs besides its build: its production dependencies, from the store
+      # this job installed into (ADR-0008 §13). The worker and the migrate service bundle theirs.
+      - name: '📦 Dependencies: Production'
+        if: inputs.images
+        run: pnpm --filter @householdr/web deploy --prod --frozen-lockfile dist/web
 
       # One archive keeps pnpm's symlinks and file modes intact.
       - name: '🗃️ Artifact: Pack'
@@ -78,7 +93,7 @@ jobs:
     # long as this job and is reachable only from it, so it needs no password.
     services:
       postgres:
-        image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336 # 18
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 # 18
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
@@ -127,10 +142,21 @@ jobs:
         run: pnpm typecheck
 
       - name: '🧪 Test: Unit'
+        id: unit
         if: ${{ !cancelled() }}
         env:
           TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
-        run: pnpm test --reporter=default --reporter=github-actions
+        run: >-
+          pnpm test --reporter=default --reporter=github-actions --reporter=junit
+          --outputFile.junit=test-results/unit.xml
+
+      # The results in the run summary, also when tests fail (ADR-0009 §9).
+      - name: '🧪 Test: Report'
+        if: ${{ !cancelled() && steps.unit.outcome != 'skipped' }}
+        uses: ./.github/actions/test-report
+        with:
+          path: test-results/unit.xml
+          title: Unit tests
 
       - name: '🧹 Lint: Flag expiry'
         if: ${{ !cancelled() }}
@@ -170,7 +196,7 @@ jobs:
     # And the mail server the worker sends to, whose API the tests read the e-mails from.
     services:
       postgres:
-        image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336 # 18
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 # 18
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
@@ -227,9 +253,18 @@ jobs:
           CACHED: ${{ steps.browser.outputs.cache-hit }}
 
       - name: '🧪 Test: E2E'
+        id: e2e
         env:
           TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
         run: pnpm test:e2e
+
+      # The results in the run summary, with the accessibility violations by page (ADR-0009 §9).
+      - name: '🧪 Test: Report'
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        uses: ./.github/actions/test-report
+        with:
+          path: apps/web/test-results/e2e.xml
+          title: End-to-end tests
 
       # Traces and screenshots of the failures, for a few days (ADR-0009 §9).
       - name: '🗃️ Artifact: Upload report'
@@ -246,3 +281,65 @@ jobs:
         env:
           URL: ${{ steps.report.outputs.artifact-url }}
         run: echo "End-to-end tests failed, see the [Playwright report]($URL)." >> "$GITHUB_STEP_SUMMARY"
+
+  # One image per service, from the artifact Verify and E2E passed, for releases only (ADR-0008 §13,
+  # ADR-0009 §5, §6). Docker builds nothing: the Dockerfile only copies the build output. The images
+  # are scanned, then handed on as an artifact, `<repository>-<service>:<sha>`, for the caller to push:
+  # this job may not write packages (§8).
+  container:
+    name: 🐳 Container
+    needs: [bundle, verify, e2e]
+    if: inputs.images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      IMAGE: ${{ github.event.repository.name }}
+    steps:
+      - name: '📂 Source: Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: '🗃️ Artifact: Restore'
+        uses: ./.github/actions/restore-build
+
+      - name: '🐳 Container: Build web'
+        run: docker build --target web --tag "${IMAGE}-web:${GITHUB_SHA}" .
+
+      - name: '🐳 Container: Build worker'
+        run: docker build --target worker --tag "${IMAGE}-worker:${GITHUB_SHA}" .
+
+      - name: '🐳 Container: Build migrate'
+        run: docker build --target migrate --tag "${IMAGE}-migrate:${GITHUB_SHA}" .
+
+      # Known vulnerabilities, before anything is pushed (ADR-0017 §8). Grype sees the base image,
+      # Node.js and the web app's node_modules. The npm code bundled into the builds has no
+      # package.json left for it to find: `📦 Dependencies: Audit` covers that, and fails on any high
+      # finding. This gate is narrower: it fails on high and critical findings that have a fix. A
+      # finding without a fix, in the base image say, is nothing a release can act on, and failing on
+      # it would also block our own security releases. Those are listed in the summary instead, so
+      # they are seen at every release, and `image-scan.yml` scans the latest release again every week
+      # for one that gets a fix.
+      - name: '🐳 Container: Scan'
+        uses: ./.github/actions/image-scan
+        with:
+          images: >-
+            ${{ env.IMAGE }}-web:${{ github.sha }}
+            ${{ env.IMAGE }}-worker:${{ github.sha }}
+            ${{ env.IMAGE }}-migrate:${{ github.sha }}
+          title: 'Image scan: high and critical findings'
+
+      - name: '🗃️ Artifact: Pack images'
+        run: |
+          set -o pipefail
+          docker save "${IMAGE}-web:${GITHUB_SHA}" "${IMAGE}-worker:${GITHUB_SHA}" \
+            "${IMAGE}-migrate:${GITHUB_SHA}" | zstd -T0 -o "${RUNNER_TEMP}/images.tar.zst"
+
+      - name: '🗃️ Artifact: Upload images'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: images
+          path: ${{ runner.temp }}/images.tar.zst
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

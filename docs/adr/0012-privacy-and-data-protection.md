@@ -120,6 +120,15 @@ touches it, and how people exercise their rights.
 > were sent are, with nothing about what was sent or from which household, and are in the
 > account's export with them (§6, clarification).
 
+> **Clarification (2026-12-22):** some **rate-limit counters** count per account, not only per
+> e-mail or IP address: wrong two-factor or recovery codes at sign-in
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification) and requests
+> to change the account's e-mail address ([ADR-0017](0017-security-baseline.md) §5,
+> clarification). With them, a **two-factor code once used** is remembered for 2 minutes, by the
+> account and the code, so that it works only once. Each is kept under a keyed hash of what it
+> counts, never the account's id or the code itself, with a count and when it changed, on the same
+> basis as the other counters, and forgotten when its window ends (§5).
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -211,6 +220,24 @@ by the fewest people possible, and every such access is logged with its reason.
 > date (§2, clarification) and are kept for their year. It gets no grace period of its own, since
 > its heads were warned 30 days before, and it isn't deleted if a member with an account opens it
 > in those 30 days, as an account isn't if its holder signs in.
+
+> **Clarification (2026-12-22):** a **link to confirm a new e-mail address**
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1, §2) is account data on the
+> basis of the contract (b): only its token's hash, the account, the new address and when it
+> expires. It is deleted when it is used or a newer one replaces it, and otherwise 7 days after it
+> expires, as a pending e-mail verification of a sign-up is. The **account e-mails** about a change
+> hold the address they go to until they are sent
+> ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification): the new address for the
+> link, the previous one for the notice that it changed. While the link works, the new address it
+> confirms is in the account's export, without the token (§6, clarification).
+
+> **Clarification (2026-12-22):** an **account e-mail** waiting to be sent
+> ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification) is deleted once it is sent,
+> or once its last try fails. One to an address rather than to an account (a link to sign up or to
+> confirm a new address, or the notice to the previous address) holds that address until then; the
+> others hold only the account. Whatever becomes of its job, a sweep deletes any account e-mail
+> older than 3 days. Its retries wait at most about 34 hours in all, so only one whose job ended
+> without a last try, or never ran while the worker was down, is ever that old.
 
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 

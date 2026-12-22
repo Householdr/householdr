@@ -239,6 +239,51 @@ These are excluded on purpose, however often they are requested:
   ([ADR-0012](0012-privacy-and-data-protection.md) §3) and doesn't mediate within households, but can
   suspend an account or a household in serious cases, with the reason logged.
 
+  > **Clarification (2026-12-22):** **suspending an account that is a head** passes the head role
+  > on as its leaving would (§2), for the role only. The operator suspends an account on evidence,
+  > never on a report alone. In each household where the account is a head, it stays a member and
+  > becomes an adult member, unless the household is paused (below). Where it was the last head,
+  > the role passes by the rule of §2, and the new head acts once their account has two factors
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3). A suspended account can't
+  > name a successor, and that rule passes over it while an adult with an account who isn't
+  > suspended remains, whoever's leaving brings the rule into play. Once the account is an adult
+  > member, a head can unlink it from its profile and invite the person to that profile again
+  > (ADR-0010 §5, §8), and later propose them as head again (ADR-0010 §3). Where the role passes
+  > this way, the activity log (§5) shows that it passed by the rule, naming no one as having done
+  > it and saying nothing of the suspension, whose reason stays in the operator's log (§8, above).
+  >
+  > With **no other adult with an account who isn't suspended**, the household is **paused**, not
+  > closed: the suspended account stays head, and nothing is planned or sent for it. The same holds
+  > when a last head who isn't suspended leaves and every other adult with an account is
+  > suspended: the longest-standing of them becomes head by §2's rule, and the household is paused.
+  > A paused household resumes as soon as it has an adult with an account who isn't suspended; if
+  > that isn't the head, the role passes to them by §2's rule, as at a suspension (above). If the
+  > head's account is closed, §2's rule applies again, as for a last head leaving, and the
+  > household closes if no adult with an account remains.
+  >
+  > **Guardianships** stay with the suspended account, which can't use them while it is suspended,
+  > until the account is closed, as when the person is invited again (ADR-0010 §8). They then end
+  > with it, as a deleted account's do (ADR-0010 §10, clarification). The child's other guardians
+  > keep theirs. A change of guardianship on evidence follows the operator's process of §6.
+  >
+  > **Lifting the suspension of an account that is no longer head**: the operator gives the head
+  > role back where the suspension proved unfounded or the owner recovered the account, and whoever
+  > became head meanwhile stays head beside them. Otherwise the account stays an adult member, and a
+  > head can propose it as head again (ADR-0010 §3).
+  >
+  > Suspension isn't built yet; this is the rule for when it is. Decided then: how a paused
+  > household looks to its members, what happens to a week in progress, inactivity periods while
+  > an account is suspended or a household paused, a child whose only guardian is suspended, how an
+  > owner recovers a suspended account, what the leave and delete pages say when the role would go
+  > to a suspended adult, and whether a suspended adult can be named as successor.
+
+  > **Clarification (2026-12-22):** reports of misuse or of a taken account go to the instance's
+  > **abuse contact**: an `ABUSE_CONTACT` setting, a `mailto:` or `https:` URI, like the security
+  > contact of [ADR-0017](0017-security-baseline.md) §11 (`SECURITY_CONTACT`). Without it, they go
+  > to the security contact. Where the app or one of its e-mails says how to report, it names that
+  > contact; an instance with neither says to contact whoever runs it. A form for reports isn't
+  > built.
+
 ## Alternatives considered
 
 - **Heads as full administrators of other adults' accounts.** Simpler to explain, and it matches how

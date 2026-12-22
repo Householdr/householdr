@@ -53,6 +53,48 @@ describe('the job queue', () => {
     expect(tables.rows).toEqual([{ name: 'queue' }]);
   });
 
+  it('brings a queue that exists up to its options, when migrated again', async () => {
+    // An instance that has the queue from a release whose options were different.
+    await owner.execute(
+      sql`update pgboss.queue set retry_limit = 3, retry_delay = 5, retry_backoff = false
+        where name = 'account-email'`,
+    );
+    await migrate(owner, 'householdr_test_app');
+    expect(await queue.getQueue('account-email')).toMatchObject({
+      retryLimit: 10,
+      retryDelay: 60,
+      retryBackoff: true,
+    });
+  });
+
+  it('stops migrating at a queue whose policy changed, which pg-boss can’t change', async () => {
+    await owner.execute(sql`update pgboss.queue set policy = 'standard' where name = 'plan-tick'`);
+    try {
+      await expect(migrate(owner, 'householdr_test_app')).rejects.toThrow(
+        'The queue plan-tick has the policy standard, not exclusive',
+      );
+    } finally {
+      await owner.execute(
+        sql`update pgboss.queue set policy = 'exclusive' where name = 'plan-tick'`,
+      );
+    }
+    await expect(migrate(owner, 'householdr_test_app')).resolves.toBeUndefined();
+  });
+
+  it('stops migrating at a queue whose partitioning changed, which pg-boss can’t change', async () => {
+    await owner.execute(sql`update pgboss.queue set partition = true where name = 'account-email'`);
+    try {
+      await expect(migrate(owner, 'householdr_test_app')).rejects.toThrow(
+        'The queue account-email has the partition true, not false',
+      );
+    } finally {
+      await owner.execute(
+        sql`update pgboss.queue set partition = false where name = 'account-email'`,
+      );
+    }
+    await expect(migrate(owner, 'householdr_test_app')).resolves.toBeUndefined();
+  });
+
   it('sends a job to delete expired notifications every night (ADR-0014 §7), expired sign-up links (ADR-0012 §5) and push times (ADR-0014 §4) every hour, and the plans’, pushes’ and morning e-mails’ ticks every minute (ADR-0008 §10, ADR-0014 §5, §7)', async () => {
     const schedules = await queue.getSchedules();
     expect(schedules.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
