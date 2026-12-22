@@ -162,10 +162,8 @@
     switch (form?.twoFactor) {
       case 'incorrect':
         return m['security.setup-incorrect']();
-      case 'restarted':
-        return m['security.setup-restarted']();
-      case 'not-started':
-        return m['security.setup-not-started']();
+      case 'setup-gone':
+        return m['security.setup-gone']();
       case 'unavailable':
         return m['security.two-factor-unavailable']();
       case 'head':

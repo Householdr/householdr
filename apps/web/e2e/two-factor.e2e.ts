@@ -184,7 +184,7 @@ for (const javaScriptEnabled of [true, false]) {
       await section(page).getByLabel('Your current password').fill(account.password);
       await section(page).getByRole('button', { name: 'Turn on', exact: true }).click();
       const refused = page.getByRole('region', { name: 'Two-factor authentication didn’t change' });
-      await expect(refused).toContainText('This setup was started again somewhere else');
+      await expect(refused).toContainText('This setup can’t be finished here');
       await expect(refused).toBeFocused();
       await expect(section(page).getByRole('code')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'setup started again elsewhere');

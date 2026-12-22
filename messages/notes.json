@@ -330,12 +330,8 @@
     "note": "When the setup's first code is wrong. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
-  "security.setup-restarted": {
-    "note": "When the setup of the authenticator app was started again in another tab or on another device, so the code belongs to a setup that no longer counts. The new QR code and key show after starting again (ADR-0028 §3).",
-    "needsReview": ["nl"]
-  },
-  "security.setup-not-started": {
-    "note": "When a setup code arrives but no setup waits for one, for instance after it was finished in another tab.",
+  "security.setup-gone": {
+    "note": "When the setup of the authenticator app that this page shows no longer waits: it was finished, or started again in another tab or on another device. The same message whether or not another setup waits, so it can't say which. The new QR code and key show after starting again (ADR-0028 §3).",
     "needsReview": ["nl"]
   },
   "security.two-factor-unavailable": {

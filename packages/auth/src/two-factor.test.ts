@@ -284,7 +284,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     const factor = testPasswordFactor(password);
     expect(
       await finishTwoFactor(context, person.session, headers, { code: '123456' }, factor),
-    ).toEqual({ ok: false, error: 'not-started' });
+    ).toEqual({ ok: false, error: 'setup-gone' });
     const first = await startTwoFactor(context, person.session);
     const second = await startTwoFactor(context, person.session);
     if (!first.ok || !second.ok) throw new Error('Not started');
@@ -297,13 +297,14 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
         { key: first.setup.key, code: totpCode(first.setup.key) },
         factor,
       ),
-    ).toEqual({ ok: false, error: 'restarted' });
+    ).toEqual({ ok: false, error: 'setup-gone' });
     // Once on, it isn't started again.
     await turnOnTestTwoFactor(context, person.session, person.cookie, testPasswordFactor(password));
   });
 
   it('gives nothing of a setup to whoever doesn’t send its key (ADR-0028 §3)', async () => {
     const person = await signedIn();
+    const without = await signedIn();
     const started = await startTwoFactor(context, person.session);
     if (!started.ok) throw new Error(started.error);
     const { key } = started.setup;
@@ -311,9 +312,19 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     const headers = headersWith(person.cookie);
     for (const factor of [none, testPasswordFactor('wrong'), testPasswordFactor(password)]) {
       for (const sent of [undefined, '', key.slice(1), `${key.slice(1)}A`.toLowerCase()]) {
+        const input = { key: sent, code };
+        const refused = await finishTwoFactor(context, person.session, headers, input, factor);
+        expect(refused).toEqual({ ok: false, error: 'setup-gone' });
+        // It doesn't say that one waits: an account without a setup gets the same answer.
         expect(
-          await finishTwoFactor(context, person.session, headers, { key: sent, code }, factor),
-        ).toEqual({ ok: false, error: 'restarted' });
+          await finishTwoFactor(
+            context,
+            without.session,
+            headersWith(without.cookie),
+            input,
+            factor,
+          ),
+        ).toEqual(refused);
       }
     }
     expect(await accountTwoFactor(context, person.session)).toEqual({ on: false });
@@ -427,7 +438,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
       other.release(true);
     }
     // The app has the first secret, so its code finishes nothing, and says nothing of the new one.
-    expect(await finishing).toEqual({ ok: false, error: 'restarted' });
+    expect(await finishing).toEqual({ ok: false, error: 'setup-gone' });
     expect(await accountTwoFactor(context, session)).toEqual({ on: false });
     expect(await twoFactorRow(session.accountId)).toMatchObject({ verified: false });
   });

@@ -193,19 +193,17 @@ type FinishResult =
   /** The factor wasn't taken: with the setup, to try again (ADR-0028 §3). */
   | (FactorFailure & { setup: TwoFactorSetup })
   /**
-   * The setup that waits isn't the one the page showed, as another was started since. Never with
-   * that setup, whose secret whoever started it has.
+   * The setup the page showed doesn't wait to be finished: it was finished, or another was started
+   * since. The same whether or not another waits, so a session without its key learns nothing of it.
    */
-  | { ok: false; error: 'restarted' }
-  /** No setup waits to be finished. */
-  | { ok: false; error: 'not-started' };
+  | { ok: false; error: 'setup-gone' };
 
 /**
  * Finishes turning two-factor on, with one of the account's factors (ADR-0028 §3), the key of the
- * setup the page showed, and a code from the app that was set up with it, which the library checks: from then on, a password sign-in asks for a
- * code too, and the library starts a new session in place of this one. It makes ten recovery codes,
- * shown this once, and e-mails the member that two-factor was turned on, in one change (ADR-0010 §2,
- * ADR-0014 §2, §7).
+ * setup the page showed, and a code from the app that was set up with it, which the library checks:
+ * from then on, a password sign-in asks for a code too, and the library starts a new session in
+ * place of this one. It makes ten recovery codes, shown this once, and e-mails the member that
+ * two-factor was turned on, in one change (ADR-0010 §2, ADR-0014 §2, §7).
  */
 export async function finishTwoFactor(
   context: TwoFactorContext,
@@ -215,8 +213,7 @@ export async function finishTwoFactor(
   factor: Factor,
 ): Promise<FinishResult> {
   const setup = await unfinishedSetup(context, session);
-  if (!setup) return { ok: false, error: 'not-started' };
-  if (!shows(setup, input.key)) return { ok: false, error: 'restarted' };
+  if (!setup || !shows(setup, input.key)) return { ok: false, error: 'setup-gone' };
   // Before the code: the library turns two-factor on as soon as it takes one.
   const checked = await checkFactor(context, session, 'two-factor-on', factor);
   if (!checked.ok) return { ...checked, setup };
@@ -229,8 +226,7 @@ export async function finishTwoFactor(
     // The library works through this transaction too, so it doesn't wait for the hold.
     const auth = await authWithin(context.auth, tx);
     const held = await unfinishedSetup({ auth, db: tx }, session);
-    if (!held) return { ok: false, error: 'not-started' } as const;
-    if (!shows(held, input.key)) return { ok: false, error: 'restarted' } as const;
+    if (!held || !shows(held, input.key)) return { ok: false, error: 'setup-gone' } as const;
     let set: Headers;
     try {
       ({ headers: set } = await auth.api.verifyTOTP({

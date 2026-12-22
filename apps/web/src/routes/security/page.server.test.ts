@@ -670,14 +670,17 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     const person = await signedInHere();
     const keyOf = async () =>
       ((await send('startTwoFactor', person)).returned as { setup: { key: string } }).setup.key;
+    const before = await send('finishTwoFactor', person);
     const first = await keyOf();
     const none = await send('finishTwoFactor', person);
+    // The same answer whether or not a setup waits.
+    expect(none.returned).toEqual(before.returned);
     const second = await keyOf();
     const stale = { key: first, code: totpCode(first), ...factor };
     for (const { returned } of [none, await send('finishTwoFactor', person, stale)]) {
       expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
         409,
-        { twoFactor: 'restarted' },
+        { twoFactor: 'setup-gone' },
       ]);
     }
     const loaded = await loadFor({ session: person.session, flags: withTwoFactor });

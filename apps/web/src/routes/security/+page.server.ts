@@ -260,8 +260,8 @@ export const actions = {
     return fail(409, { twoFactor: result.error });
   },
   // Finishes it with a factor, the key this page showed and the app's first code, and shows the
-  // recovery codes this once.
-  // Neither comes back into the page (ADR-0011 §6, clarification, ADR-0028 §3).
+  // recovery codes this once. The password and the codes don't come back into the page (ADR-0011 §6,
+  // clarification, ADR-0028 §3); the key does, with the setup it belongs to.
   finishTwoFactor: async ({ locals, request, cookies, getClientAddress }) => {
     const session = twoFactorSession(locals);
     const context = await authContext();
