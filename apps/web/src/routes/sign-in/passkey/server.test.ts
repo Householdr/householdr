@@ -10,8 +10,9 @@ import {
   addTestPasskey,
   createTestAccount,
   testAuthenticator,
-  testSignInContext,
   type TestAuthenticator,
+  testPasswordFactor,
+  testSignInContext,
 } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -71,7 +72,14 @@ const withPasskey = async () => {
   const { session } = await currentSession(test.context.auth, header);
   if (!session) throw new Error('No session');
   const authenticator = testAuthenticator();
-  await addTestPasskey(context, session, cookie, client, authenticator);
+  await addTestPasskey(
+    context,
+    session,
+    cookie,
+    client,
+    testPasswordFactor(password),
+    authenticator,
+  );
   return { session, authenticator };
 };
 

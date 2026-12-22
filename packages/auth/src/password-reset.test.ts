@@ -20,7 +20,13 @@ import {
 } from './password-reset';
 import { currentSession } from './sessions';
 import { signInWithPassword } from './sign-in';
-import { createTestAccount, testSignInContext, totpCode, turnOnTestTwoFactor } from './testing';
+import {
+  createTestAccount,
+  testPasswordFactor,
+  testSignInContext,
+  totpCode,
+  turnOnTestTwoFactor,
+} from './testing';
 import { signInWithCode } from './two-factor-sign-in';
 
 // Resetting a forgotten password (ADR-0010 §8), on a real database (TEST-11).
@@ -283,7 +289,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
     const headers = new Headers({ cookie: `${cookie.name}=${encodeURIComponent(cookie.value)}` });
     const { session } = await currentSession(test.context.auth, headers);
     if (!session) throw new Error('No session');
-    const on = await turnOnTestTwoFactor(context, session, cookie);
+    const on = await turnOnTestTwoFactor(context, session, cookie, testPasswordFactor(password));
     await test.context.db.delete(accountEmails).where(eq(accountEmails.accountId, account.id));
     return { ...account, key: on.key, recoveryCodes: on.recoveryCodes };
   };

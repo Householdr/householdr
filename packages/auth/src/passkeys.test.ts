@@ -1,12 +1,20 @@
 import { createHousehold } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
-import { accountEmails, jobQueue, passkeys, sessions, type JobQueue } from '@householdr/db';
+import {
+  accountEmails,
+  jobQueue,
+  passkeys,
+  sessions,
+  verifications,
+  type JobQueue,
+} from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
 import {
   accountPasskeys,
   addPasskey,
+  confirmAddingPasskey,
   confirmWithPassword,
   passkeyOptions,
   removePasskey,
@@ -50,6 +58,8 @@ const firefoxOnLinux = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101
 const client = { address: '192.0.2.1', userAgent: firefoxOnLinux };
 /** The password the accounts have, as the form sends it to show it's their holder (ADR-0028 §3). */
 const factor = testPasswordFactor(password);
+/** Nothing but the request: no password, no passkey (ADR-0028 §3). */
+const none = { headers: new Headers(), client };
 let next = 0;
 
 /** Request headers carrying `cookies`, as the browser sends them back, from Firefox on Linux. */
@@ -63,6 +73,11 @@ const headersWith = (...cookies: Cookie[]) =>
 const signedIn = async () => {
   const email = `person-${String(++next)}@example.org`;
   await createTestAccount(test.context.auth, { email, password });
+  return signedInAgain(email);
+};
+
+/** A session of the account of `email`, as signing in on another device starts one. */
+const signedInAgain = async (email: string) => {
   const result = await signInWithPassword(test.context, { email, password }, client);
   if (!result.ok) throw new Error(`Not signed in: ${result.error}`);
   const [cookie] = result.cookies;
@@ -93,9 +108,15 @@ const headOfAHousehold = async (session: Session) => {
   if (!created.ok) throw new Error(`No household: ${created.error}`);
 };
 
+/** Confirms adding a passkey with the account's password, as the security page does first. */
+const confirmed = async ({ session }: { session: Session }) => {
+  const result = await confirmAddingPasskey(context, session, testPasswordFactor(password));
+  if (!result.ok) throw new Error(`Not confirmed: ${result.error}`);
+};
+
 /** Adds a passkey made by a test authenticator, as the security page's endpoints would. */
 const added = ({ session, cookie }: { session: Session; cookie: Cookie }) =>
-  addTestPasskey(context, session, cookie, client);
+  addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
 
 /** Makes the session's sign-in 11 minutes old, by the library's clock and the context's. */
 const signedInLongAgo = async (sessionId: string) => {
@@ -132,6 +153,7 @@ describe('adding a passkey (ADR-0010 §2)', () => {
 
   it('shows the passkey under the account’s e-mail address in a password manager', async () => {
     const person = await signedIn();
+    await confirmed(person);
     const options = await passkeyOptions(context, person.session, headersWith(person.cookie));
     expect(options.ok && options.options).toMatchObject({
       rp: { id: 'householdr.example.org', name: 'Householdr' },
@@ -141,6 +163,7 @@ describe('adding a passkey (ADR-0010 §2)', () => {
 
   it('refuses a passkey made for another challenge, or without one', async () => {
     const person = await signedIn();
+    await confirmed(person);
     const options = await passkeyOptions(context, person.session, headersWith(person.cookie));
     if (!options.ok) throw new Error('No options');
     const forged = testAuthenticator().register(
@@ -156,6 +179,17 @@ describe('adding a passkey (ADR-0010 §2)', () => {
         client,
       ),
     ).toEqual({ ok: false, error: 'failed' });
+    // That used the confirmation up.
+    expect(
+      await addPasskey(
+        context,
+        person.session,
+        headersWith(person.cookie, ...options.cookies),
+        { response: forged },
+        client,
+      ),
+    ).toEqual({ ok: false, error: 'factor' });
+    await confirmed(person);
     // Without the cookie that keeps the challenge.
     const made = testAuthenticator().register(
       options.options as Parameters<ReturnType<typeof testAuthenticator>['register']>[0],
@@ -179,6 +213,7 @@ describe('adding a passkey (ADR-0010 §2)', () => {
 
   it('checks it against the site’s own address, not the one the request names', async () => {
     const person = await signedIn();
+    await confirmed(person);
     const options = await passkeyOptions(context, person.session, headersWith(person.cookie));
     if (!options.ok) throw new Error('No options');
     const fromElsewhere = 'https://elsewhere.example.org';
@@ -194,32 +229,84 @@ describe('adding a passkey (ADR-0010 §2)', () => {
     });
   });
 
-  it('asks to confirm it is you when the sign-in is over 10 minutes old (ADR-0010 §6)', async () => {
+  it('asks for a factor first, however recent the sign-in (ADR-0028 §3)', async () => {
     const person = await signedIn();
-    expect(await signedInRecently(context, person.session)).toBe(true);
-    await signedInLongAgo(person.session.id);
-    expect(await signedInRecently(context, person.session)).toBe(false);
-    expect(await passkeyOptions(context, person.session, headersWith(person.cookie))).toEqual({
+    const headers = headersWith(person.cookie);
+    expect(await passkeyOptions(context, person.session, headers)).toEqual({
       ok: false,
-      error: 'confirm',
+      error: 'factor',
+    });
+    expect(await confirmAddingPasskey(context, person.session, none)).toEqual({
+      ok: false,
+      error: 'factor',
+    });
+    expect(
+      await confirmAddingPasskey(context, person.session, testPasswordFactor('wrong')),
+    ).toEqual({ ok: false, error: 'incorrect' });
+    expect(await passkeyOptions(context, person.session, headers)).toEqual({
+      ok: false,
+      error: 'factor',
     });
   });
 
-  it('asks again when the sign-in turned 10 minutes old after the challenge (ADR-0010 §6)', async () => {
+  it('adds one passkey for a confirmation, in this session and within five minutes', async () => {
     const person = await signedIn();
-    const options = await passkeyOptions(context, person.session, headersWith(person.cookie));
-    if (!options.ok) throw new Error('No options');
-    await signedInLongAgo(person.session.id);
-    const response = testAuthenticator().register(
-      options.options as Parameters<ReturnType<typeof testAuthenticator>['register']>[0],
-      origin,
-    );
-    const headers = headersWith(person.cookie, ...options.cookies);
-    expect(await addPasskey(context, person.session, headers, { response }, client)).toEqual({
+    const other = await signedInAgain(person.email);
+    await confirmed(person);
+    // Not in another session of the account.
+    expect(await passkeyOptions(context, other.session, headersWith(other.cookie))).toEqual({
       ok: false,
-      error: 'confirm',
+      error: 'factor',
     });
-    expect(await accountPasskeys(context, person.session)).toEqual([]);
+    // A passkey the browser didn't make can be tried again.
+    expect(await passkeyOptions(context, person.session, headersWith(person.cookie))).toMatchObject(
+      { ok: true },
+    );
+    expect(await added(person)).toEqual({ ok: true });
+    expect(await passkeyOptions(context, person.session, headersWith(person.cookie))).toEqual({
+      ok: false,
+      error: 'factor',
+    });
+    // Five minutes after it was given, a confirmation no longer works.
+    await confirmed(person);
+    const internal = await context.auth.$context;
+    const row = await internal.internalAdapter.findVerificationValue(
+      `add-passkey:${person.session.id}`,
+    );
+    if (!row) throw new Error('No confirmation');
+    await test.context.db
+      .update(verifications)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(verifications.id, row.id));
+    expect(await passkeyOptions(context, person.session, headersWith(person.cookie))).toEqual({
+      ok: false,
+      error: 'factor',
+    });
+    expect(await accountPasskeys(context, person.session)).toHaveLength(1);
+  });
+
+  it('takes a passkey of the account as the factor, for this change only', async () => {
+    const person = await signedIn();
+    const { session, cookie } = person;
+    const authenticator = testAuthenticator();
+    const factor = testPasswordFactor(password);
+    expect(await addTestPasskey(context, session, cookie, client, factor, authenticator)).toEqual({
+      ok: true,
+    });
+    const otherChange = await testPasskeyFactor(
+      context,
+      session,
+      cookie,
+      'remove-passkey',
+      authenticator,
+    );
+    expect(await confirmAddingPasskey(context, session, otherChange)).toEqual({
+      ok: false,
+      error: 'passkey',
+    });
+    const right = await testPasskeyFactor(context, session, cookie, 'add-passkey', authenticator);
+    expect(await confirmAddingPasskey(context, session, right)).toEqual({ ok: true });
+    expect(await passkeyOptions(context, session, headersWith(cookie))).toMatchObject({ ok: true });
   });
 
   it('is only for the account signed in, outside signing up (ADR-0010 §1, §2)', async () => {
@@ -253,6 +340,7 @@ describe('adding a passkey (ADR-0010 §2)', () => {
     ).rejects.toMatchObject({ status: 'UNAUTHORIZED' });
     // ...nor to the account signed in.
     const person = await signedIn();
+    await confirmed(person);
     const headers = headersWith(person.cookie, ...forSignUp.cookies);
     const response = testAuthenticator().register(options, origin);
     expect(await addPasskey(context, person.session, headers, { response }, client)).toEqual({
@@ -298,7 +386,6 @@ describe('removing a passkey (ADR-0010 §2, ADR-0028 §3)', () => {
     const person = await signedIn();
     await added(person);
     const [passkey] = await accountPasskeys(context, person.session);
-    const none = { headers: new Headers(), client };
     expect(await removePasskey(context, person.session, { passkey: passkey?.id }, none)).toEqual({
       ok: false,
       error: 'factor',
@@ -314,7 +401,14 @@ describe('removing a passkey (ADR-0010 §2, ADR-0028 §3)', () => {
   it('takes the passkey being removed as the factor (ADR-0028 §3)', async () => {
     const person = await signedIn();
     const authenticator = testAuthenticator();
-    await addTestPasskey(context, person.session, person.cookie, client, authenticator);
+    await addTestPasskey(
+      context,
+      person.session,
+      person.cookie,
+      client,
+      testPasswordFactor(password),
+      authenticator,
+    );
     const [passkey] = await accountPasskeys(context, person.session);
     const { session, cookie } = person;
     const itself = await testPasskeyFactor(
@@ -365,7 +459,12 @@ describe('removing a head’s passkey (ADR-0010 §3, clarification)', () => {
     const person = await signedIn();
     await added(person);
     await headOfAHousehold(person.session);
-    const turnedOn = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const turnedOn = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
     const { session, recoveryCodes } = turnedOn;
     const [passkey] = await accountPasskeys(context, session);
     const withCode = testPasswordFactor(password, recoveryCodes[0]);

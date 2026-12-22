@@ -4,6 +4,7 @@ import {
   accountPasskeys,
   accountTwoFactor,
   changePassword,
+  confirmAddingPasskey,
   confirmWithPassword,
   requestEmailChange,
   finishTwoFactor,
@@ -56,7 +57,7 @@ function emailSession(locals: App.Locals): Session {
 
 /**
  * The session that confirms it's you, for what still asks for a sign-in in the last 10 minutes
- * (ADR-0010 §6): removing a member, adding a passkey and turning two-factor on.
+ * (ADR-0010 §6): removing a member.
  */
 function confirmingSession(locals: App.Locals): Session {
   if (!locals.flags['sign-in']) error(404);
@@ -90,10 +91,6 @@ export const load = (async ({ locals, url }) => {
   const owned = await accountPasskeys(context, session);
   const passkeys = locals.flags.passkeys ? listed(owned, now) : null;
   const changeable = await signedInRecently(context, session);
-  // Adding a passkey and turning two-factor on ask for a sign-in in the last 10 minutes, until
-  // they ask for a factor too (ADR-0010 §6, ADR-0028 §3).
-  const recentForAdding =
-    passkeys !== null || (locals.flags['two-factor'] && twoFactor !== null && !twoFactor.on);
   const asked = url.searchParams.get('confirm');
   const confirmFor = confirmingFor.find((page) => page === asked) ?? null;
   // The address the account signs in with and gets its e-mails at (ADR-0010 §1, §2).
@@ -127,9 +124,10 @@ export const load = (async ({ locals, url }) => {
     },
     // Whether the sign-in is in the last 10 minutes; an older one confirms it's you first, with a
     // code too while two-factor is on, where a sign-in that recent is still asked for (ADR-0010 §6):
-    // by the page that sent someone here, or to add a passkey or turn two-factor on.
+    // by the page that sent someone here. Changes of how the account signs in ask for a factor
+    // instead (ADR-0028 §3).
     changeable,
-    confirming: !changeable && (confirmFor !== null || recentForAdding),
+    confirming: !changeable && confirmFor !== null,
     confirmFor,
     confirmWithCode: twoFactor?.on ?? false,
     // After confirming it's you, which starts a new session (ADR-0010 §6).
@@ -160,8 +158,7 @@ export const actions = {
     return { done: 'signed-out-others' as const };
   },
   // Confirms it's you with your password, and a code while two-factor is on, for what still asks for
-  // a sign-in in the last 10 minutes: removing a member, adding a passkey or turning two-factor on
-  // (ADR-0010 §6, ADR-0028 §3). Neither ever comes back into the page (ADR-0011 §6, clarification).
+  // a sign-in in the last 10 minutes: removing a member (ADR-0010 §6). Neither ever comes back into the page (ADR-0011 §6, clarification).
   confirm: async ({ locals, request, cookies, getClientAddress, url }) => {
     const session = confirmingSession(locals);
     const context = await authContext();
@@ -243,31 +240,51 @@ export const actions = {
     if (result.error === 'head') return fail(403, { passkeys: result.error });
     return fail(404, { done: 'passkey-not-found' as const });
   },
-  // Starts turning two-factor on: the app's setup, for its first code (ADR-0010 §2).
+  // Confirms adding a passkey with a factor (ADR-0028 §3): the browser then makes it, in this
+  // session, within five minutes. Without one, the page asks for it.
+  addPasskey: async ({ locals, request, getClientAddress }) => {
+    const session = passkeysSession(locals);
+    const context = await authContext();
+    const factor = factorOf(await request.formData(), request, getClientAddress());
+    const result = await confirmAddingPasskey(context, session, factor);
+    if (result.ok) return { adding: true as const };
+    const { status, data } = factorProblem('add-passkey', result, context.clock.now());
+    return fail(status, data);
+  },
+  // Starts turning two-factor on: the app's setup, for its first code (ADR-0010 §2). It asks for
+  // no factor: finishing does (ADR-0028 §3).
   startTwoFactor: async ({ locals }) => {
     const session = twoFactorSession(locals);
     const result = await startTwoFactor(await authContext(), session);
     if (result.ok) return { twoFactor: 'setup' as const, setup: shown(result.setup) };
-    if (result.error === 'confirm') return fail(403, { done: 'confirm' as const });
     return fail(409, { twoFactor: result.error });
   },
-  // Finishes it with the app's first code, and shows the recovery codes this once. The code never
-  // comes back into the page (ADR-0011 §6, clarification).
-  finishTwoFactor: async ({ locals, request, cookies }) => {
+  // Finishes it with a factor and the app's first code, and shows the recovery codes this once.
+  // Neither comes back into the page (ADR-0011 §6, clarification, ADR-0028 §3).
+  finishTwoFactor: async ({ locals, request, cookies, getClientAddress }) => {
     const session = twoFactorSession(locals);
+    const context = await authContext();
     const form = await request.formData();
-    const result = await finishTwoFactor(await authContext(), session, request.headers, {
-      code: form.get('code'),
-    });
+    const factor = factorOf(form, request, getClientAddress());
+    const result = await finishTwoFactor(
+      context,
+      session,
+      request.headers,
+      { code: form.get('code') },
+      factor,
+    );
     if (result.ok) {
       for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
       // The page loads with the session that replaced this one.
       locals.session = result.session;
       return { twoFactor: 'on' as const, recoveryCodes: result.recoveryCodes };
     }
-    if (result.error === 'confirm') return fail(403, { done: 'confirm' as const });
-    if (result.error === 'incorrect') {
-      return fail(400, { twoFactor: result.error, setup: shown(result.setup) });
+    if (factorFailed(result)) {
+      const { status, data } = factorProblem('two-factor-on', result, context.clock.now());
+      return fail(status, { ...data, setup: shown(result.setup) });
+    }
+    if (result.error === 'setup-code') {
+      return fail(400, { twoFactor: 'incorrect' as const, setup: shown(result.setup) });
     }
     return fail(409, { twoFactor: result.error });
   },

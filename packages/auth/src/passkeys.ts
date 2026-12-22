@@ -65,8 +65,8 @@ export async function accountPasskeys(
 }
 
 /**
- * Whether the session was signed in to recently enough to remove a member, add a passkey or turn
- * two-factor on; if not, the person confirms it is them first (ADR-0010 §6).
+ * Whether the session was signed in to recently enough for what asks for that, such as removing a
+ * member; if not, the person confirms it is them first (ADR-0010 §6).
  */
 export async function signedInRecently(
   context: Pick<PasskeysContext, 'db' | 'clock'>,
@@ -109,23 +109,78 @@ export async function confirmWithPassword(
   return { ok: true, cookies: signedIn.cookies };
 }
 
+/**
+ * How long confirming it's you to add a passkey works, unused: as long as the library's challenge
+ * for the passkey it makes (ADR-0028 §3).
+ */
+const addingLifetime = Temporal.Duration.from({ minutes: 5 });
+
+/** How the library's table knows that a session confirmed adding a passkey: by it, hashed. */
+const addingId = (session: Session) => `add-passkey:${session.id}`;
+
+/**
+ * Confirms adding a passkey with one of the account's factors (ADR-0028 §3). The factor can't come
+ * with the new passkey: the browser makes it in a step of its own, and a passkey's answer and the
+ * new passkey's challenge share the library's cookie. So the factor gives a confirmation instead,
+ * which only this session can use, only to add one passkey, within five minutes; a newer one
+ * replaces it.
+ */
+export async function confirmAddingPasskey(
+  context: PasskeysContext,
+  session: Session,
+  factor: Factor,
+): Promise<{ ok: true } | FactorFailure> {
+  const checked = await checkFactor(context, session, 'add-passkey', factor);
+  if (!checked.ok) return checked;
+  const internal = await context.auth.$context;
+  await internal.internalAdapter.deleteVerificationByIdentifier(addingId(session));
+  // By the system's clock, which the library's clean-up and its use of the row go by.
+  const expiresAt = Temporal.Now.instant().add(addingLifetime);
+  await internal.internalAdapter.createVerificationValue({
+    identifier: addingId(session),
+    value: session.accountId,
+    expiresAt: new Date(expiresAt.epochMilliseconds),
+  });
+  return { ok: true };
+}
+
+/** Whether the session confirmed adding a passkey, and the confirmation is unused and in time. */
+async function addingConfirmed(context: Pick<PasskeysContext, 'auth'>, session: Session) {
+  const internal = await context.auth.$context;
+  const found = await internal.internalAdapter.findVerificationValue(addingId(session));
+  return (
+    found !== null &&
+    found.value === session.accountId &&
+    found.expiresAt.getTime() > Temporal.Now.instant().epochMilliseconds
+  );
+}
+
+/** Uses up the session's confirmation to add a passkey: whether there was one, in time. */
+async function useAddingConfirmation(context: Pick<PasskeysContext, 'auth'>, session: Session) {
+  const internal = await context.auth.$context;
+  const used = await internal.internalAdapter.consumeVerificationValue(addingId(session));
+  return used !== null && used.value === session.accountId;
+}
+
 type PasskeyOptionsResult =
   /** What the browser needs to make a passkey, and the cookie that keeps its challenge. */
   | { ok: true; options: unknown; cookies: Cookie[] }
-  /** The sign-in isn't recent: the person confirms it is them first (ADR-0010 §6). */
-  | { ok: false; error: 'confirm' };
+  /** The session hasn't confirmed adding one, or not in the last five minutes (ADR-0028 §3). */
+  | { ok: false; error: 'factor' };
 
 /**
- * Starts adding a passkey to the account of the session the request `headers` carry: a
- * challenge for the browser to sign, which works once and for five minutes. The passkey is shown
- * under the account's e-mail address in the person's password manager.
+ * Starts adding a passkey to the account of the session the request `headers` carry, once the
+ * session confirmed it (`confirmAddingPasskey`): a challenge for the browser to sign, which works
+ * once and for five minutes. The passkey is shown under the account's e-mail address in the
+ * person's password manager.
  */
 export async function passkeyOptions(
-  context: Pick<PasskeysContext, 'auth' | 'db' | 'clock'>,
+  context: Pick<PasskeysContext, 'auth' | 'db'>,
   session: Session,
   headers: Headers,
 ): Promise<PasskeyOptionsResult> {
-  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
+  // Checked, not used up: a passkey the browser didn't make can be tried again.
+  if (!(await addingConfirmed(context, session))) return { ok: false, error: 'factor' };
   const email = await accountAddress(context, session);
   const { headers: set, response } = await context.auth.api.generatePasskeyRegistrationOptions({
     headers,
@@ -140,14 +195,15 @@ const newPasskey = v.object({ response: v.record(v.string(), v.unknown()) });
 
 type AddPasskeyResult =
   | { ok: true }
-  /** The sign-in isn't recent: the person confirms it is them first (ADR-0010 §6). */
-  | { ok: false; error: 'confirm' }
+  /** The session hasn't confirmed adding one, or not in the last five minutes (ADR-0028 §3). */
+  | { ok: false; error: 'factor' }
   /** Not a passkey made for the challenge this session was given, or the challenge expired. */
   | { ok: false; error: 'failed' };
 
 /**
  * Adds the passkey the browser made to the session's account, named after the device it was
- * added on, and e-mails the member that a passkey was added (ADR-0010 §2, ADR-0014 §2).
+ * added on, with the session's confirmation, which it uses up (ADR-0028 §3), and e-mails the member
+ * that a passkey was added (ADR-0010 §2, ADR-0014 §2).
  */
 export async function addPasskey(
   context: PasskeysContext,
@@ -158,7 +214,8 @@ export async function addPasskey(
 ): Promise<AddPasskeyResult> {
   const parsed = v.safeParse(newPasskey, input);
   if (!parsed.success) return { ok: false, error: 'failed' };
-  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
+  // Used up whatever comes of it, as the passkey's challenge is.
+  if (!(await useAddingConfirmation(context, session))) return { ok: false, error: 'factor' };
   let added: { id: string };
   try {
     added = await context.auth.api.verifyPasskeyRegistration({

@@ -19,7 +19,7 @@ export function usePasskeys() {
   /** Null until the page runs in the browser. */
   let supported = $state<boolean | null>(null);
   let busy = $state(false);
-  let outcome = $state<'added' | 'not-added' | 'not-signed' | null>(null);
+  let outcome = $state<'added' | 'not-added' | 'expired' | 'not-signed' | null>(null);
   /** The change a passkey last didn't confirm, if it was one (ADR-0028 §3). */
   let failedChange = $state<string | null>(null);
   // Every failed attempt counts, so its error summary appears, and takes the focus, anew.
@@ -51,11 +51,11 @@ export function usePasskeys() {
         const credential = await navigator.credentials.create({ publicKey });
         if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey made.');
         const finished = await post('/security/passkeys', { response: credential.toJSON() });
-        // A 403 means the sign-in is no longer recent: loaded again, the page asks to confirm.
         if (finished.ok) outcome = 'added';
-        else if (finished.status !== 403) outcome = 'not-added';
-      } else if (started.status !== 403) {
-        outcome = 'not-added';
+        else outcome = finished.status === 403 ? 'expired' : 'not-added';
+      } else {
+        // A 403: adding wasn't confirmed with a factor in the last five minutes (ADR-0028 §3).
+        outcome = started.status === 403 ? 'expired' : 'not-added';
       }
       await refreshAll();
     } catch {
