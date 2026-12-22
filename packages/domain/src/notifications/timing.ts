@@ -7,7 +7,10 @@ import {
 } from './preferences';
 import type { NotificationKind } from './recipients';
 
-/** The most pushes an account gets in a day, across its households (ADR-0014 §4). */
+/**
+ * The most pushes and same-day e-mails an account gets in a day, across its households (ADR-0014
+ * §4–§5).
+ */
 const dailyPushes = 5;
 
 /** How long after its notification a push may still go out (ADR-0014 §4, clarification). */
@@ -64,6 +67,30 @@ export function pushTime(
 }
 
 /**
+ * When the first reminder of a fixed task whose window opens at `start` is due (ADR-0014 §4,
+ * clarification): then, or at the last minute before the quiet hours it opens in begin, read in
+ * `timeZone`, the household's zone ("bin out tonight"). A beginning that a daylight-saving change
+ * skips counts as an hour earlier, so the reminder still comes before the quiet hours do.
+ */
+export function reminderTime(
+  start: Temporal.Instant,
+  quiet: QuietHours,
+  timeZone: string,
+): Temporal.Instant {
+  const local = start.toZonedDateTimeISO(timeZone);
+  const time = local.toPlainTime();
+  if (!isQuiet(time, quiet)) return start;
+  // Before the time of day they begin at, it opens in those that began the day before.
+  const beganYesterday = Temporal.PlainTime.compare(time, quiet.start) < 0;
+  const day = beganYesterday ? local.toPlainDate().subtract({ days: 1 }) : local.toPlainDate();
+  return day
+    .toPlainDateTime(quiet.start)
+    .toZonedDateTime(timeZone, { disambiguation: 'earlier' })
+    .toInstant()
+    .subtract({ minutes: 1 });
+}
+
+/**
  * When the morning e-mail with a notification made at `at` comes (ADR-0014 §5, clarification): the
  * first time the member's quiet hours end from then on, read in `timeZone`, the zone of the
  * household it comes from, so it never comes before a push would. Those ends are once a day, so
@@ -87,9 +114,9 @@ export function emailTime(
 }
 
 /**
- * Whether one more push may go to an account at `at`, given when its pushes were `sent`: fewer
- * than 5 since the day began in `timeZone`, the zone of the household it comes from, whatever
- * household they came from (ADR-0014 §4, clarification).
+ * Whether one more push, or same-day e-mail, may go to an account at `at`, given when those before
+ * it were `sent`: fewer than 5 since the day began in `timeZone`, the zone of the household it
+ * comes from, whatever household they came from (ADR-0014 §4–§5, clarifications).
  */
 export function underCeiling(
   sent: readonly Temporal.Instant[],

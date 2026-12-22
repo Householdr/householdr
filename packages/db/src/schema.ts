@@ -1314,6 +1314,26 @@ export const notifications = pgTable(
      * failed send is tried again; empty once it went or won't (ADR-0014 §5, clarification).
      */
     emailAfter: timestamp({ withTimezone: true }),
+    /**
+     * When to decide whether it needs the same day, so an e-mail of its own instead of its place
+     * in the morning's: from when it is ready, or until a failed send is tried again; empty once
+     * decided, and for a kind that never does (ADR-0014 §5, clarification).
+     */
+    sameDayAfter: timestamp({ withTimezone: true }),
+    /**
+     * For a plan published or changed, or a swap accepted, the assignments that change gave its
+     * member, each with the version it had then: only those still at it may need the same day, so
+     * never one that moved since, whatever moved it (ADR-0014 §2, §5, ADR-0018 §8). Written with
+     * the notification's own changes alone; nothing here tells of any other. Never shown.
+     */
+    given: jsonb().$type<Record<string, number>>(),
+    /**
+     * Whether it has a place in its account's daily ceiling, to be pushed and to be e-mailed the
+     * same day: one, if both (ADR-0014 §5, clarification). Never when, which is kept apart from
+     * what was sent, for two days (ADR-0012 §2, clarifications).
+     */
+    pushCounted: boolean().notNull().default(false),
+    emailCounted: boolean().notNull().default(false),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -1344,6 +1364,10 @@ export const notifications = pgTable(
     index('notifications_email_after')
       .on(t.householdId, t.emailAfter)
       .where(sql`${t.emailAfter} is not null`),
+    // The notifications that may need the same day, which the worker looks for every minute.
+    index('notifications_same_day_after')
+      .on(t.householdId, t.sameDayAfter)
+      .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
       sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named')`,
@@ -1360,6 +1384,11 @@ export const notifications = pgTable(
       sql`(${t.kind} in ('swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (${t.swapId} is not null)`,
     ),
     check('notifications_changed', sql`(${t.kind} = 'plan.changed') = (${t.changed} is not null)`),
+    // Only a notification of a change that may give a task names what it gave.
+    check(
+      'notifications_given',
+      sql`${t.given} is null or (jsonb_typeof(${t.given}) = 'object' and ${t.kind} in ('plan.published', 'plan.changed', 'swap.accepted'))`,
+    ),
     // Only a notice that a member is no longer in the household names one, and it is in the list
     // alone: never pushed or e-mailed, so that leaving stays quiet (ADR-0018 §8).
     check(
@@ -1368,7 +1397,7 @@ export const notifications = pgTable(
     ),
     check(
       'notifications_in_app_only',
-      sql`${t.kind} <> 'membership.ended' or (${t.pushAfter} is null and ${t.emailAfter} is null)`,
+      sql`${t.kind} <> 'membership.ended' or (${t.pushAfter} is null and ${t.emailAfter} is null and ${t.sameDayAfter} is null)`,
     ),
   ],
 );

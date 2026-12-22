@@ -5,6 +5,7 @@ import {
   isTooLate,
   pushTime,
   readyAt,
+  reminderTime,
   underCeiling,
   type Reach,
 } from './timing';
@@ -255,5 +256,39 @@ describe('channelsFor (ADR-0014 §3, §5)', () => {
       push: false,
       email: false,
     });
+  });
+});
+
+describe('reminderTime (ADR-0014 §4, clarification)', () => {
+  it('is when the window opens, outside quiet hours', () => {
+    expect(reminderTime(at('2026-10-13T16:00:00Z'), night, brussels)).toEqual(
+      at('2026-10-13T16:00:00Z'),
+    );
+    // 07:30, as they end.
+    expect(reminderTime(at('2026-10-13T05:30:00Z'), night, brussels)).toEqual(
+      at('2026-10-13T05:30:00Z'),
+    );
+  });
+
+  it('is the last minute before quiet hours for a window that opens in them, across midnight', () => {
+    // 22:00, and 05:00 the next day: 21:29.
+    expect(reminderTime(at('2026-10-13T20:00:00Z'), night, brussels)).toEqual(
+      at('2026-10-13T19:29:00Z'),
+    );
+    expect(reminderTime(at('2026-10-14T03:00:00Z'), night, brussels)).toEqual(
+      at('2026-10-13T19:29:00Z'),
+    );
+    const nap = { start: time('13:00'), end: time('15:00') };
+    expect(reminderTime(at('2026-10-13T12:00:00Z'), nap, brussels)).toEqual(
+      at('2026-10-13T10:59:00Z'),
+    );
+  });
+
+  it('comes before quiet hours whose beginning a daylight-saving change skips', () => {
+    // Clocks go from 02:00 to 03:00 on 29 March 2026; the window opens at 05:00.
+    const late = { start: time('02:30'), end: time('07:30') };
+    expect(reminderTime(at('2026-03-29T03:00:00Z'), late, brussels)).toEqual(
+      at('2026-03-29T00:29:00Z'),
+    );
   });
 });

@@ -211,10 +211,14 @@ export async function answerSwap(
     const at = new Date(now.epochMilliseconds);
     const answered = (status: 'accepted' | 'declined' | 'void') =>
       tx.update(swaps).set({ status, answeredAt: at }).where(eq(swaps.id, swap.id));
-    /** Tells the proposer of `answering`, this swap unless another, that it was answered. */
+    /**
+     * Tells the proposer of `answering`, this swap unless another, that it was answered, and gave
+     * them `given`, if anything.
+     */
     const tell = async (
       kind: 'swap.accepted' | 'swap.declined' | 'swap.closed',
       answering: { id: string; give: string; fromMember: string } = swap,
+      given: readonly string[] = [],
     ) => {
       const [plan] = await tx
         .select({ weekStart: plans.weekStart })
@@ -226,6 +230,7 @@ export async function answerSwap(
         event: { kind, from: answering.fromMember },
         week: Temporal.PlainDate.from(plan.weekStart),
         swap: answering.id,
+        given,
       });
     };
     if (!accept) {
@@ -278,7 +283,7 @@ export async function answerSwap(
       );
     }
     await answered('accepted');
-    await tell('swap.accepted');
+    await tell('swap.accepted', swap, swap.take ? [swap.take] : []);
     // Another swap with either occurrence in it can no longer go through.
     const moved = swap.take ? [swap.give, swap.take] : [swap.give];
     const closed = await tx

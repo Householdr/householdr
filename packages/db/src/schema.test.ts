@@ -1114,6 +1114,13 @@ describe('notifications (ADR-0014 §7)', () => {
     );
   });
 
+  it('keeps what a change gave a member only for one that may give a task (ADR-0014 §5)', async () => {
+    const n = await notified();
+    const given = { [n.member.id]: 1 };
+    expect(await refusal(add(n, { kind: 'plan.published', given }))).toBeUndefined();
+    expect(await refusal(add(n, { kind: 'plan.drafted', given }))).toBe('notifications_given');
+  });
+
   it('names the member of a notice that one is no longer in the household, kept in the app', async () => {
     const n = await notified();
     const ended = { kind: 'membership.ended' as const, week: null, subjectId: n.member.id };
@@ -1130,6 +1137,9 @@ describe('notifications (ADR-0014 §7)', () => {
       'notifications_in_app_only',
     );
     expect(await refusal(add(n, { ...ended, emailAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
+    expect(await refusal(add(n, { ...ended, sameDayAfter: new Date() }))).toBe(
       'notifications_in_app_only',
     );
   });

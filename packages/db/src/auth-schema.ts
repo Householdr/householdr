@@ -343,9 +343,9 @@ export const pushSubscriptions = auth.table(
 );
 
 /**
- * When a push was sent to an account, which the daily ceiling counts across its households
- * (ADR-0014 §4, clarification): nothing about what was sent or from where, and forgotten after two
- * days (ADR-0012 §2, clarification).
+ * When a push or a same-day e-mail to an account took its place in the daily ceiling, just before
+ * it was sent, counted across its households (ADR-0014 §4–§5, clarifications): nothing about what
+ * was sent, how or from where, and forgotten after two days (ADR-0012 §2, clarifications).
  */
 export const sentPushes = auth.table(
   'sent_pushes',

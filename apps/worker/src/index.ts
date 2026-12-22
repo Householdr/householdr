@@ -21,10 +21,11 @@ import {
   type PlansContext,
 } from './plans';
 import { deliverPush, forgetSentPushes, tickPushes, type PushesContext } from './pushes';
+import { deliverSameDayEmail, tickSameDayEmails } from './same-day-emails';
 
 /**
- * What the worker's jobs need: sending account e-mails, pushes and morning e-mails, the time for
- * the deletion jobs and the plans, and the flags that hold features back (CODE-20).
+ * What the worker's jobs need: sending account e-mails, pushes and notifications' e-mails, the time
+ * for the deletion jobs and the plans, and the flags that hold features back (CODE-20).
  */
 export interface WorkerContext
   extends DeliveryContext, PlansContext, PushesContext, MorningEmailsContext {}
@@ -111,9 +112,15 @@ export async function workQueues(context: WorkerContext) {
   await queue.work<Jobs['notification-push']>('notification-push', async (jobs) => {
     for (const job of jobs) await deliverPush(context, job.data);
   });
-  await queue.work<Jobs['email-tick']>('email-tick', () => tickEmails({ ...context, queue }));
+  await queue.work<Jobs['email-tick']>('email-tick', async () => {
+    await tickEmails({ ...context, queue });
+    await tickSameDayEmails({ ...context, queue });
+  });
   await queue.work<Jobs['morning-email']>('morning-email', async (jobs) => {
     for (const job of jobs) await deliverMorningEmail(context, job.data);
+  });
+  await queue.work<Jobs['same-day-email']>('same-day-email', async (jobs) => {
+    for (const job of jobs) await deliverSameDayEmail(context, job.data);
   });
   await queue.work<Jobs['plan-tick']>('plan-tick', () => tickPlans({ ...context, queue }));
   await queue.work<Jobs['plan-draft']>('plan-draft', async (jobs) => {
