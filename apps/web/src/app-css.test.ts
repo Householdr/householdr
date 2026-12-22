@@ -136,7 +136,9 @@ describe('the design tokens (ADR-0011 §4)', () => {
 
   it('have the browser draw its own controls, such as a date’s picker button, in the same theme', () => {
     // The dark tokens follow the system's setting, so the browser's own drawing has to as well.
-    expect(css).toMatch(/:root\s*{[^}]*color-scheme: light dark;/);
+    // In the first `:root` rule, which holds in every theme, not one of a media query.
+    const everywhere = /:root\s*{([^}]*)}/.exec(css)?.[1];
+    expect(everywhere).toMatch(/color-scheme\s*:\s*light dark\s*;/);
   });
 
   it('reads each theme’s own tokens', () => {
