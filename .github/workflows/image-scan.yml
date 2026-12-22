@@ -6,7 +6,8 @@ name: '🐳 Image scan'
 
 on:
   schedule:
-    # Mondays at 04:37 UTC, off the hour, when GitHub's scheduler is least busy.
+    # Mondays at 04:37 UTC: off the hour, as GitHub delays and can drop scheduled runs at the start
+    # of an hour.
     - cron: '37 4 * * 1'
   workflow_dispatch:
 
