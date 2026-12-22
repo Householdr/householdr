@@ -187,7 +187,8 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > ([ADR-0005](0005-membership-and-availability.md) §5) (the household, not a member's own absence,
 > which allocation already counts), none while its member can't ("I can't today") at that time,
 > as it stays theirs only because nobody else can do it and follows its on-miss policy (ADR-0005
-> §3), and none once the window has closed, so a worker that was down catches up only on reminders
+> §3), though "I can after all" ends that at once and the reminders due after it come as usual,
+> and none once the window has closed, so a worker that was down catches up only on reminders
 > still worth sending. Its **push checks again** as it goes out, since it can go out later than it
 > was due (held in quiet hours, or tried again, §7): none goes for an occurrence that is done,
 > skipped or no longer theirs by then, or whose window has closed, and the notification stays in
