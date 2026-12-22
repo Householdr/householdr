@@ -56,6 +56,12 @@ describe('countAttempt', () => {
     expect(await row(key)).toMatchObject({ count: 3 });
   });
 
+  it('makes no attempt wait while no wait is due, even when the clock went back', async () => {
+    const key = newKey();
+    await attempt([limit(key)], 10);
+    expect(await attempt([limit(key)], 7)).toHaveProperty('counted');
+  });
+
   it('waits for the longest of its limits, and counts under none of them meanwhile', async () => {
     const [waiting, free] = [newKey(), newKey()];
     await attempt([limit(waiting)], 0);
