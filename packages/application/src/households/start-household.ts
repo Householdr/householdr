@@ -184,7 +184,7 @@ async function setBeforeStart(tx: Transaction): Promise<SetBeforeStart> {
   const corrected = await tx
     .update(members)
     .set({ correctedBeforeStart: false })
-    .where(members.correctedBeforeStart)
+    .where(eq(members.correctedBeforeStart, true))
     .returning({ id: members.id, leftAt: members.leftAt });
   const profiles = corrected.filter((row) => row.leftAt === null).map((row) => row.id);
   return {
