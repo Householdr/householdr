@@ -22,10 +22,10 @@ export function testServerUrl() {
 }
 
 /**
- * A fresh database for one test file, migrated by its owner, and the app's role connected to it,
- * so row-level security applies as it does in production (TEST-11).
+ * A fresh database for one test file, migrated by its owner unless `migrated` is false, and the
+ * app's role connected to it, so row-level security applies as it does in production (TEST-11).
  */
-export async function testDatabase() {
+export async function testDatabase({ migrated = true } = {}) {
   const url = testServerUrl();
   const name = `householdr_test_${randomUUID().replaceAll('-', '')}`;
   const admin = new pg.Client({ connectionString: url });
@@ -61,7 +61,7 @@ export async function testDatabase() {
   };
   const ownerConnection = connectAs(testRoles.owner);
   const owner = database(ownerConnection.pool);
-  await migrate(owner, testRoles.app);
+  if (migrated) await migrate(owner, testRoles.app);
   const app = connectAs(testRoles.app);
   await refuseBypass(app.pool);
   return {

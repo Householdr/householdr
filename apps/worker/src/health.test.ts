@@ -19,6 +19,13 @@ describe('serveHealth', () => {
     expect(await response.text()).toBe('ok');
   });
 
+  it('answers a HEAD request at /health too, without a body', async () => {
+    health = await serveHealth(0);
+    const response = await fetch(at('/health'), { method: 'HEAD' });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('');
+  });
+
   it('serves nothing else', async () => {
     health = await serveHealth(0);
     expect((await fetch(at('/'))).status).toBe(404);
@@ -31,5 +38,13 @@ describe('serveHealth', () => {
     await health.close();
     health = undefined;
     await expect(fetch(url)).rejects.toThrow();
+  });
+
+  it('can be closed twice, as a SIGINT and a SIGTERM both stop the worker', async () => {
+    health = await serveHealth(0);
+    const { close } = health;
+    health = undefined;
+    await expect(Promise.all([close(), close()])).resolves.toEqual([undefined, undefined]);
+    await expect(close()).resolves.toBeUndefined();
   });
 });

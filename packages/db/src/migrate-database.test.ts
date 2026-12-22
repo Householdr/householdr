@@ -11,23 +11,50 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const ran = async () =>
+type Connected = typeof test;
+const ran = async (on: Connected) =>
   (
-    await test.owner.$client.query<{ hash: string }>(
+    await on.owner.$client.query<{ hash: string }>(
       'select hash from drizzle.__drizzle_migrations order by id',
+    )
+  ).rows;
+const allowed = async (role: string, table: string, privilege: string) =>
+  (
+    await test.owner.$client.query<{ allowed: boolean }>(
+      'select has_table_privilege($1, $2, $3) as allowed',
+      [role, table, privilege],
     )
   ).rows;
 
 describe('migrateDatabase', () => {
   it('connects as the owner, skips the migrations that ran, and lets the app role in again', async () => {
-    const before = await ran();
+    const before = await ran(test);
     await test.owner.$client.query('revoke select on public.households from householdr_test_app');
     await migrateDatabase({ MIGRATION_DATABASE_URL: test.ownerUrl, DATABASE_URL: test.url });
-    expect(await ran()).toEqual(before);
-    const { rows } = await test.owner.$client.query<{ allowed: boolean }>(
-      "select has_table_privilege('householdr_test_app', 'public.households', 'select') as allowed",
-    );
-    expect(rows).toEqual([{ allowed: true }]);
+    expect(await ran(test)).toEqual(before);
+    expect(await allowed('householdr_test_app', 'public.households', 'select')).toEqual([
+      { allowed: true },
+    ]);
+  });
+
+  it('refuses an app connection as the owner before it revokes the owner’s own rights', async () => {
+    await expect(
+      migrateDatabase({ MIGRATION_DATABASE_URL: test.ownerUrl, DATABASE_URL: test.ownerUrl }),
+    ).rejects.toThrow(/DATABASE_URL connects as householdr_test, which is or acts as/);
+    expect(await allowed('householdr_test', 'public.ledger_entries', 'update')).toEqual([
+      { allowed: true },
+    ]);
+  });
+
+  it('applies each migration once when two runs start together', async () => {
+    const empty = await testDatabase({ migrated: false });
+    try {
+      const env = { MIGRATION_DATABASE_URL: empty.ownerUrl, DATABASE_URL: empty.url };
+      await Promise.all([migrateDatabase(env), migrateDatabase(env)]);
+      expect(await ran(empty)).toEqual(await ran(test));
+    } finally {
+      await empty.close();
+    }
   });
 
   it('needs both connections', async () => {
