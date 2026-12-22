@@ -134,6 +134,7 @@ export { addArea, listAreas, removeArea, renameArea, type Area } from './tasks/a
 export { addOneOff } from './tasks/add-one-off';
 export { addTask } from './tasks/add-task';
 export { addTemplates } from './tasks/add-templates';
+export { templateCatalogue, type CatalogueGroup } from './tasks/template-catalogue';
 export { editOneOff } from './tasks/edit-one-off';
 export { editTask } from './tasks/edit-task';
 export { listTasks, type OneOffSummary, type TaskSummary } from './tasks/list-tasks';

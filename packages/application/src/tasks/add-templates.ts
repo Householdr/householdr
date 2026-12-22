@@ -10,7 +10,7 @@ import {
   type TaskTemplate,
   type TemplateKey,
 } from '@householdr/domain';
-import { eq, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
 import { catalogueAreaNames, namesIn } from './areas';
@@ -22,13 +22,23 @@ type AddTemplatesResult =
   | { ok: true; taskIds: string[] }
   /** Only heads change tasks, once signed in with two factors (ADR-0001 §2, ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' }
-  | { ok: false; error: 'invalid' };
+  /** Input no form sends: an unknown or repeated template, a malformed day, missing names. */
+  | { ok: false; error: 'invalid' }
+  /** No template was chosen. */
+  | { ok: false; error: 'none' }
+  /**
+   * The household has a copy of these, renamed or not, so they aren't added again (ADR-0007 §2,
+   * clarification).
+   */
+  | { ok: false; error: 'added'; templates: TemplateKey[] }
+  /** These were last done after today, in the household's time zone (ADR-0004 §8). */
+  | { ok: false; error: 'after-today'; templates: TemplateKey[] };
 
 /**
- * What a head chose from the catalogue: at least one template, each once, and for one counted from
- * when it was last done, that day or `unknown` (ADR-0004 §8); and the catalogue's area names in
- * every language, by language, of which the household's own are matched by its language's
- * (ADR-0007 §6, clarification). The messages hold those words, so the caller passes them in,
+ * What a head chose from the catalogue: templates, each once, and for one counted from when it was
+ * last done, that day or `unknown` (ADR-0004 §8); and the catalogue's area names in every
+ * language, by language, of which the household's own are matched by its language's (ADR-0007
+ * §6, clarification). The messages hold those words, so the caller passes them in,
  * knowing nothing of the household (CODE-10, CODE-26).
  */
 const chosen = v.looseObject({
@@ -42,7 +52,6 @@ const chosen = v.looseObject({
         lastDone: v.optional(v.union([v.literal('unknown'), day]), 'unknown'),
       }),
     ),
-    v.minLength(1),
     v.check((list) => new Set(list.map(({ template }) => template)).size === list.length),
   ),
 });
@@ -54,8 +63,9 @@ interface Choice {
 }
 
 /**
- * Adds copies of catalogue templates to the household, by a head (ADR-0007 §6): each named by its
- * template until renamed (ADR-0016 §6), with its seed duration, minimum age and seed burden as they
+ * Adds copies of catalogue templates to the household, by a head (ADR-0007 §6), or none if it has
+ * a copy of any of them already, renamed or not (§2, clarification): each named by its template
+ * until renamed (ADR-0016 §6), with its seed duration, minimum age and seed burden as they
  * are now (§4, ADR-0003 §2), and its default schedule from today. One counted from when it was last
  * done is first due an interval after that day, even when that has passed, and those nobody knows
  * the last time of are spread across their intervals (ADR-0004 §8). Each copy goes into its
@@ -76,10 +86,18 @@ export async function addTemplates(
     template,
     lastDone,
   }));
+  if (choices.length === 0) return { ok: false, error: 'none' };
+  // A last time only for a template counted from it.
+  const valid = choices.every(
+    ({ template, lastDone }) =>
+      lastDone === 'unknown' || templates[template].schedule.kind === 'since-last-done',
+  );
+  if (!valid) return { ok: false, error: 'invalid' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AddTemplatesResult> => {
     // Locked, as adding an area locks it, so that two adds at once don't both add a catalogue
-    // area, nor one add a "Keuken" another is adding (CODE-3; ADR-0007 §6, clarification).
+    // area or a copy of one template, nor one add a "Keuken" another is adding (CODE-3; ADR-0007
+    // §2, §6, clarifications).
     const [household] = await tx
       .select({ timeZone: households.timeZone, language: households.language })
       .from(households)
@@ -88,15 +106,22 @@ export async function addTemplates(
     // The names the household reads the catalogue's areas by, in its language now.
     const areaNames = namesIn(parsed.output.areaNames, household.language);
     if (!areaNames) return { ok: false, error: 'invalid' };
+    const copied = new Set(await copiedTemplates(tx));
+    const added = choices.filter(({ template }) => copied.has(template));
+    if (added.length > 0) {
+      return { ok: false, error: 'added', templates: added.map(({ template }) => template) };
+    }
     const today = context.clock.now().toZonedDateTimeISO(household.timeZone).toPlainDate();
-    // A last time only for a template counted from it, and never after today.
-    const valid = choices.every(
-      ({ template, lastDone }) =>
-        lastDone === 'unknown' ||
-        (templates[template].schedule.kind === 'since-last-done' &&
-          Temporal.PlainDate.compare(lastDone, today) <= 0),
+    const afterToday = choices.filter(
+      ({ lastDone }) => lastDone !== 'unknown' && Temporal.PlainDate.compare(lastDone, today) > 0,
     );
-    if (!valid) return { ok: false, error: 'invalid' };
+    if (afterToday.length > 0) {
+      return {
+        ok: false,
+        error: 'after-today',
+        templates: afterToday.map(({ template }) => template),
+      };
+    }
     const starts = firstDueDates(choices, today);
     const areaIds = await householdAreas(
       tx,
@@ -188,6 +213,41 @@ function repeatOf({ schedule }: TaskTemplate, start: Temporal.PlainDate): TaskRe
 }
 
 /**
+ * The templates the household has a copy of, renamed or not, other than removed ones: a template
+ * is added once (ADR-0007 §2, clarification; ADR-0001 §1, clarification).
+ */
+export async function copiedTemplates(tx: Transaction): Promise<TemplateKey[]> {
+  const rows = await tx
+    .selectDistinct({ template: tasks.template })
+    .from(tasks)
+    .where(and(isNotNull(tasks.template), eq(tasks.removed, false)));
+  return rows.flatMap(({ template }) => (template ? [template] : []));
+}
+
+/**
+ * The household's area a copy from catalogue area `area` joins, if it has one: the one it has for
+ * that catalogue area, even renamed; else the one called `named`, the catalogue area's name in the
+ * household's language, whoever gave it that name, compared whatever the case as area names are
+ * (ADR-0001 §1, clarification; ADR-0007 §6, clarification).
+ */
+export async function joinedArea(tx: Transaction, area: CatalogueArea, named: string) {
+  const [found] = await tx
+    .select({ id: areas.id, name: areas.name, template: areas.template })
+    .from(areas)
+    .where(
+      or(
+        eq(areas.template, area),
+        // An area that follows the reader has no name here, and matches by its template only.
+        eq(sql`lower(${areas.name})`, named.toLowerCase()),
+      ),
+    )
+    // Its own catalogue area first, should a head have named another area the same.
+    .orderBy(sql`${areas.template} is distinct from ${area}`)
+    .limit(1);
+  return found;
+}
+
+/**
  * The household's area for each of `wanted`, adding those it doesn't have: the one it has for that
  * catalogue area, even renamed; else the one whose name is `named` for that area, whoever gave it
  * that name, compared whatever the case as area names are (ADR-0001 §1, clarification); else a new
@@ -201,18 +261,7 @@ async function householdAreas(
 ): Promise<Map<CatalogueArea, string>> {
   const ids = new Map<CatalogueArea, string>();
   for (const area of new Set(wanted)) {
-    const [found] = await tx
-      .select({ id: areas.id })
-      .from(areas)
-      .where(
-        or(
-          eq(areas.template, area),
-          // An area that follows the reader has no name here, and matches by its template only.
-          eq(sql`lower(${areas.name})`, named(area).toLowerCase()),
-        ),
-      )
-      // Its own catalogue area first, should a head have named another area the same.
-      .orderBy(sql`${areas.template} is distinct from ${area}`);
+    const found = await joinedArea(tx, area, named(area));
     if (found) {
       ids.set(area, found.id);
       continue;
