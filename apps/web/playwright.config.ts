@@ -18,7 +18,7 @@ export default defineConfig({
   workers: ci ? 3 : undefined,
   reporter: [
     [ci ? 'github' : 'list'],
-    ['junit', { outputFile: 'test-results/e2e.xml' }],
+    ['junit', { outputFile: 'test-results/e2e.xml', includeProjectInTestName: true }],
     ['html', { open: 'never', outputFolder: 'playwright-report' }],
   ],
   use: { baseURL: origin, extraHTTPHeaders: proxyHeaders, trace: 'retain-on-failure' },

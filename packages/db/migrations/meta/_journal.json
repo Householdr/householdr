@@ -404,22 +404,29 @@
     {
       "idx": 57,
       "version": "7",
-      "when": 1797926143242,
-      "tag": "0057_account-version",
+      "when": 1797936010082,
+      "tag": "0057_one-password-row",
       "breakpoints": true
     },
     {
       "idx": 58,
       "version": "7",
-      "when": 1797927645781,
-      "tag": "0058_password-set-email",
+      "when": 1797936011082,
+      "tag": "0058_account-version",
       "breakpoints": true
     },
     {
       "idx": 59,
       "version": "7",
-      "when": 1797929905125,
-      "tag": "0059_email-change",
+      "when": 1797936012082,
+      "tag": "0059_password-set-email",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797936013082,
+      "tag": "0060_email-change",
       "breakpoints": true
     }
   ]

@@ -364,18 +364,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@householdr/adapters':
-        specifier: workspace:*
-        version: link:../../packages/adapters
-      '@householdr/application':
-        specifier: workspace:*
-        version: link:../../packages/application
-      '@householdr/auth':
-        specifier: workspace:*
-        version: link:../../packages/auth
-      '@householdr/domain':
-        specifier: workspace:*
-        version: link:../../packages/domain
       '@internationalized/date':
         specifier: 'catalog:'
         version: 3.12.4
@@ -398,6 +386,18 @@ importers:
       '@axe-core/playwright':
         specifier: 'catalog:'
         version: 4.14.1(playwright-core@1.66.1)
+      '@householdr/adapters':
+        specifier: workspace:*
+        version: link:../../packages/adapters
+      '@householdr/application':
+        specifier: workspace:*
+        version: link:../../packages/application
+      '@householdr/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
+      '@householdr/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@inlang/paraglide-js':
         specifier: 'catalog:'
         version: 3.5.1(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -543,6 +543,9 @@ importers:
       drizzle-kit:
         specifier: 'catalog:'
         version: 0.31.11
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
   packages/domain:
     dependencies:

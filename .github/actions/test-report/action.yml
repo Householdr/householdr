@@ -1,0 +1,20 @@
+name: '🧪 Test: Report'
+description: Turns a JUnit XML report into the job's summary, with the totals, each failure and any accessibility violations by page (ADR-0009 §9). Needs Node.js 24.2 or later, as set up by an earlier step.
+
+inputs:
+  path:
+    description: The JUnit XML report
+    required: true
+  title:
+    description: The heading of the report in the summary
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: '🧪 Test: Report'
+      shell: bash
+      env:
+        REPORT: ${{ inputs.path }}
+        TITLE: ${{ inputs.title }}
+      run: node "${GITHUB_ACTION_PATH}/report.ts" "$REPORT" "$TITLE"

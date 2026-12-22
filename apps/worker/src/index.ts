@@ -10,6 +10,7 @@ import {
 import { connect, deleteExpiredNotifications, jobQueue, type Jobs } from '@householdr/application';
 import { createAuth, deleteExpiredLinks } from '@householdr/auth';
 import { deliverAccountEmail, type DeliveryContext } from './account-emails';
+import { serveHealth } from './health';
 import { deliverMorningEmail, tickEmails, type MorningEmailsContext } from './morning-emails';
 import {
   closeScheduledOccurrences,
@@ -55,6 +56,7 @@ export async function startWorker(env: Environment = process.env) {
   };
   const settings = {
     database: setting('DATABASE_URL'),
+    healthPort: Number(setting('WORKER_HEALTH_PORT')),
     origin: setting('ORIGIN'),
     secret: setting('SESSION_SECRET'),
     smtp: {
@@ -76,8 +78,11 @@ export async function startWorker(env: Environment = process.env) {
     clock: systemClock,
     flags: flagSource(env),
   });
+  const health = await serveHealth(settings.healthPort);
   stdoutLogger().info('worker.started');
+  // Unhealthy first, so nothing counts on a worker that is stopping (ADR-0008 §13).
   return async () => {
+    await health.close();
     await queue.stop();
     await close();
   };

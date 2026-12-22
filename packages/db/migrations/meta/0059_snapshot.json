@@ -1,6 +1,6 @@
 {
-  "id": "8ac03ce7-ab19-4425-aeb6-ce3e2ab8584d",
-  "prevId": "0c20947b-fe54-4025-b5eb-ea2523803829",
+  "id": "0c20947b-fe54-4025-b5eb-ea2523803829",
+  "prevId": "af6f2a83-8e81-4461-ae33-eae6a86d41db",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3609,11 +3609,11 @@
       "checkConstraints": {
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",
-          "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" in ('email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" not in ('sign-up', 'email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
+          "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" <> 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -3817,6 +3817,22 @@
         }
       },
       "indexes": {
+        "credentials_one_password": {
+          "name": "credentials_one_password",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"auth\".\"credentials\".\"provider_id\" = 'credential'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "credentials_user": {
           "name": "credentials_user",
           "columns": [
@@ -4711,7 +4727,7 @@
       "checkConstraints": {
         "verifications_purpose": {
           "name": "verifications_purpose",
-          "value": "\"auth\".\"verifications\".\"purpose\" in ('password-reset', 'sign-up', 'email-change')"
+          "value": "\"auth\".\"verifications\".\"purpose\" in ('password-reset', 'sign-up')"
         }
       },
       "isRLSEnabled": false

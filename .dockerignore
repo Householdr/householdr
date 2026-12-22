@@ -1,0 +1,12 @@
+# Only CI's build output goes into the images (ADR-0008 §13): sources, tests and any .env stay out.
+*
+!dist/web/package.json
+!dist/web/node_modules
+!dist/web/build
+!apps/worker/package.json
+!apps/worker/build
+!packages/db/package.json
+!packages/db/migrations
+!packages/db/build
+# Source maps stay in CI's artifact.
+**/*.map

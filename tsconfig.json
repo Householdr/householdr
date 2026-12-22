@@ -7,5 +7,5 @@
     "lib": ["es2024", "esnext.temporal"],
     "allowImportingTsExtensions": true
   },
-  "include": ["*.ts", "*.js", "scripts"]
+  "include": ["*.ts", "*.js", "scripts", ".github/actions"]
 }

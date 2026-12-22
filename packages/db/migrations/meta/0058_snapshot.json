@@ -1,6 +1,6 @@
 {
-  "id": "0c20947b-fe54-4025-b5eb-ea2523803829",
-  "prevId": "af6f2a83-8e81-4461-ae33-eae6a86d41db",
+  "id": "af6f2a83-8e81-4461-ae33-eae6a86d41db",
+  "prevId": "2c70e035-512e-4867-a805-76a9988cee72",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3609,7 +3609,7 @@
       "checkConstraints": {
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",
@@ -3817,6 +3817,22 @@
         }
       },
       "indexes": {
+        "credentials_one_password": {
+          "name": "credentials_one_password",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"auth\".\"credentials\".\"provider_id\" = 'credential'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "credentials_user": {
           "name": "credentials_user",
           "columns": [
