@@ -83,7 +83,7 @@ const linkFor = async (accountId: string, email: string) => {
 
 /** Waits, at most 10 seconds, until a query waits for the transaction of connection `pid`. */
 const waitingFor = async (pid: number) => {
-  for (const until = Date.now() + 10_000; Date.now() < until; ) {
+  for (const until = Date.now() + 10_000; Date.now() < until;) {
     const { rows } = await test.context.db.$client.query<{ waiting: number }>(
       'select count(*)::int as waiting from pg_stat_activity where $1 = any(pg_blocking_pids(pid))',
       [pid],
