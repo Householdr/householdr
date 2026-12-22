@@ -59,7 +59,8 @@ export async function testDatabase() {
     pools.push(pool);
     return { pool, url: target.href };
   };
-  const owner = database(connectAs(testRoles.owner).pool);
+  const ownerConnection = connectAs(testRoles.owner);
+  const owner = database(ownerConnection.pool);
   await migrate(owner, testRoles.app);
   const app = connectAs(testRoles.app);
   await refuseBypass(app.pool);
@@ -70,6 +71,8 @@ export async function testDatabase() {
     owner,
     /** Where to connect, as the app's role, for a process of its own such as a test server. */
     url: app.url,
+    /** Where to connect as the owner, which runs the migrations. */
+    ownerUrl: ownerConnection.url,
     close: async () => {
       const closed = Array.from(open, (client) => new Promise((done) => client.once('end', done)));
       await Promise.all(pools.map((pool) => pool.end()));
