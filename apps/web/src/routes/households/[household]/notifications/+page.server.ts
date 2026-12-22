@@ -1,7 +1,33 @@
-import { householdNotifications, type FlagKey } from '@householdr/application';
+import {
+  householdNotifications,
+  type FlagKey,
+  type NotificationAbout,
+} from '@householdr/application';
 import { error } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import type { PageServerLoad } from './$types';
+
+/** What a notification is about as page data: days as `YYYY-MM-DD`, times of a day to the minute. */
+function aboutData(about: NotificationAbout): NotificationAbout<string, string> {
+  switch (about.kind) {
+    case 'membership.ended':
+    case 'head.named':
+      return about;
+    case 'reminder.due':
+      return {
+        ...about,
+        tasks: about.tasks.map(({ name, until }) => ({
+          name,
+          until: until.toString({ smallestUnit: 'minute' }),
+        })),
+      };
+    default:
+      return {
+        ...about,
+        week: { first: about.week.first.toString(), last: about.week.last.toString() },
+      };
+  }
+}
 
 /**
  * The member's own notifications from the household (ADR-0014 §7, clarification); the guard has
@@ -21,14 +47,7 @@ export const load = (async ({ locals }) => {
       id,
       day: day.toString(),
       when,
-      about:
-        // Only those about a plan have its week.
-        about.kind === 'membership.ended' || about.kind === 'head.named'
-          ? about
-          : {
-              ...about,
-              week: { first: about.week.first.toString(), last: about.week.last.toString() },
-            },
+      about: aboutData(about),
     })),
   };
 }) satisfies PageServerLoad;

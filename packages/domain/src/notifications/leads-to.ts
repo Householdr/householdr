@@ -14,6 +14,7 @@ const pages: Record<NotificationKind, NotificationPage> = {
   'swap.closed': 'plan',
   'membership.ended': 'household',
   'head.named': 'household',
+  'reminder.due': 'plan',
 };
 
 /**

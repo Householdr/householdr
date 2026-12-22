@@ -37,7 +37,10 @@ export interface Jobs {
    * its own (ADR-0014 §5, clarification).
    */
   'same-day-email': { household: string; notification: string };
-  /** Queues the plan steps that are due, household by household: carries nothing (ADR-0008 §10). */
+  /**
+   * Queues the plan steps that are due, and writes the reminders that are, household by household:
+   * carries nothing (ADR-0008 §10, ADR-0014 §7).
+   */
   'plan-tick': Record<string, never>;
   /** Drafts a household's plan: its id, and the first day of the plan week (ADR-0006 §2). */
   'plan-draft': PlanJob;

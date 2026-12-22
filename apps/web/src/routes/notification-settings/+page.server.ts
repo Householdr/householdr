@@ -27,6 +27,7 @@ async function accountContext(locals: App.Locals) {
 /** Preferences as the form shows them: quiet hours as `HH:MM`, as a time field takes them. */
 const formValues = ({ channels, quietHours, emailFallback, version }: SavedPreferences) => ({
   'plan.published': channels['plan.published'],
+  reminders: channels.reminders,
   'plan.changed': channels['plan.changed'],
   swaps: channels.swaps,
   'plan.drafted': channels['plan.drafted'],
@@ -67,6 +68,7 @@ export const actions = {
     const form = await request.formData();
     const values = {
       'plan.published': text(form.get('plan.published')),
+      reminders: text(form.get('reminders')),
       'plan.changed': text(form.get('plan.changed')),
       swaps: text(form.get('swaps')),
       'plan.drafted': text(form.get('plan.drafted')),

@@ -4,6 +4,7 @@ import {
   preparePush,
   pushSent,
   queueDuePushes,
+  queueDueReminders,
   type JobQueue,
   type Jobs,
   type PreparedPush,
@@ -27,6 +28,14 @@ export const delivery = (context: PushesContext): PushDeliveryContext => ({
 /** Queues the pushes that are due, every minute (ADR-0014 §7). */
 export async function tickPushes(context: PushesContext & { queue: JobQueue }) {
   await queueDuePushes({ ...delivery(context), queue: context.queue });
+}
+
+/**
+ * Writes the reminders that are due, with their pushes, every minute, with the plans' tick
+ * (ADR-0014 §7).
+ */
+export async function tickReminders(context: PushesContext & { queue: JobQueue }) {
+  await queueDueReminders({ ...delivery(context), queue: context.queue });
 }
 
 /** Forgets when pushes were sent, two days on (ADR-0012 §2, clarification). */

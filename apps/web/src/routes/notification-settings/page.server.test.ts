@@ -53,6 +53,7 @@ const saved = (locals: object, fields: Record<string, string>) => {
 /** What the form sends, at version `version`. */
 const form = (version: string) => ({
   'plan.published': 'email',
+  reminders: 'app',
   'plan.changed': 'app',
   swaps: 'push-and-email',
   'plan.drafted': 'app',
@@ -69,6 +70,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     expect(await opened(locals)).toEqual({
       preferences: {
         'plan.published': 'push',
+        reminders: 'push',
         'plan.changed': 'push',
         swaps: 'push',
         'plan.drafted': 'push',
@@ -91,6 +93,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     expect(await opened(locals)).toEqual({
       preferences: {
         'plan.published': 'email',
+        reminders: 'app',
         'plan.changed': 'app',
         swaps: 'push-and-email',
         'plan.drafted': 'app',
@@ -112,6 +115,13 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     };
     expect(await opened(locals)).toMatchObject({
       offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted'],
+    });
+  });
+
+  it('offers reminders once they are released (CODE-20)', async () => {
+    const locals = { flags: { ...on, reminders: true }, session: await signedIn() };
+    expect(await opened(locals)).toMatchObject({
+      offered: ['plan.published', 'reminders', 'plan.drafted'],
     });
   });
 

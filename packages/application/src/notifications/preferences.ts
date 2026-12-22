@@ -38,6 +38,7 @@ const channel = v.picklist(channelChoices);
 
 const fields = v.object({
   'plan.published': channel,
+  reminders: channel,
   'plan.changed': channel,
   swaps: channel,
   'plan.drafted': channel,

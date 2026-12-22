@@ -5,6 +5,7 @@ import * as v from 'valibot';
 import { changeLog } from '../households/change-log';
 import type { HouseholdContext } from '../households/context';
 import { planningOf, weekInput } from '../plans/planning';
+import { releaseReminders } from '../notifications/reminders';
 import { reallocateUnavailable } from '../plans/reallocate';
 import { memberOf } from './whose';
 
@@ -78,6 +79,8 @@ export async function reportUnavailable(
           startsAt: new Date(now.epochMilliseconds),
           endsAt,
         });
+      } else {
+        await releaseReminders(tx, member.id, new Date(now.epochMilliseconds));
       }
       await reallocateUnavailable(tx, { planning, now }, member.id, {
         householdId: context.householdId,
@@ -98,7 +101,8 @@ type EndUnavailableResult =
 
 /**
  * Says a member can after all (ADR-0005 §3, clarification): their "I can't today" ends now, and
- * counts up to now only. Nothing moved because of it moves back. Logged as reporting it is.
+ * counts up to now only. Nothing moved because of it moves back. Their reminders' pushes held by it
+ * are due at once (ADR-0014 §4, clarification). Logged as reporting it is.
  */
 export async function endUnavailable(
   context: HouseholdContext,
@@ -115,6 +119,7 @@ export async function endUnavailable(
     }
     const now = new Date(context.clock.now().epochMilliseconds);
     if (!(await endNow(tx, member.id, now))) return { ok: false, error: 'not-found' };
+    await releaseReminders(tx, member.id, now);
     if (!member.hasAccount) await log('unavailable.ended', member.id);
     return { ok: true };
   });

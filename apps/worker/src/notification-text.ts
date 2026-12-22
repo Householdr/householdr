@@ -25,6 +25,19 @@ const daysOf = (first: Temporal.PlainDate, last: Temporal.PlainDate, locale: str
     Date.UTC(last.year, last.month - 1, last.day),
   );
 
+/** The weekday and time of `at` in `locale`, such as “Tuesday 07:00”, as the app writes them. */
+const dayTime = (at: Temporal.PlainDateTime, locale: string) =>
+  new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  }).format(at.toZonedDateTime('UTC').epochMilliseconds);
+
+/** `items` as a list in `locale`, such as “Dishes, Vacuum and Laundry”, as the app writes one. */
+const listOf = (items: string[], locale: string) =>
+  new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(items);
+
 /**
  * A notification's sentence, as its list says it, for an account of `culture` (ADR-0014 §6): what
  * a push says, and each line of a morning e-mail (§5, clarification). A former member who didn't
@@ -69,5 +82,13 @@ export function sentence(about: NotificationAbout, culture: string) {
     }
     case 'head.named':
       return m['notifications.head-named']({}, say);
+    case 'reminder.due': {
+      if (about.tasks.length === 0) return m['notifications.reminder-gone']({}, say);
+      const locale = localeOf(culture);
+      const tasks = about.tasks.map(({ name, until }) =>
+        m['notifications.reminder-task']({ task: name, until: dayTime(until, locale) }, say),
+      );
+      return m['notifications.reminder']({ tasks: listOf(tasks, locale) }, say);
+    }
   }
 }

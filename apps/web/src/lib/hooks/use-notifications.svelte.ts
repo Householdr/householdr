@@ -1,4 +1,4 @@
-import { calendarDays } from '#lib/intl.js';
+import { calendarDays, dayTime, listOf } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import { pastDayWords, type PastDayWords } from '#lib/past-day.js';
 import type { NotificationAbout, PastDay } from '@householdr/application';
@@ -6,13 +6,13 @@ import { leadsTo, type NotificationPage } from '@householdr/domain';
 
 /**
  * A notification as page data: the day it came, how long ago that was, and what it is about, with
- * days as `YYYY-MM-DD`.
+ * days as `YYYY-MM-DD` and times of a day as `YYYY-MM-DDTHH:MM`, in the household's time zone.
  */
 export interface NotificationData {
   id: string;
   day: string;
   when: PastDay;
-  about: NotificationAbout<string>;
+  about: NotificationAbout<string, string>;
 }
 
 /**
@@ -36,7 +36,7 @@ export interface ShownNotification {
 export function useNotifications(
   data: () => { locale: string; notifications: NotificationData[] },
 ) {
-  const said = (about: NotificationAbout<string>, locale: string) => {
+  const said = (about: NotificationAbout<string, string>, locale: string) => {
     switch (about.kind) {
       case 'plan.drafted':
         return m['notifications.plan-drafted']({
@@ -76,6 +76,18 @@ export function useNotifications(
         });
       case 'head.named':
         return m['notifications.head-named']();
+      case 'reminder.due': {
+        // Their tasks were removed since.
+        if (about.tasks.length === 0) return m['notifications.reminder-gone']();
+        const tasks = about.tasks.map(({ name, until }) =>
+          m['notifications.reminder-task']({
+            task: name,
+            // A time of the household's own already, so no zone shifts it.
+            until: dayTime(Date.parse(`${until}Z`), 'UTC', locale),
+          }),
+        );
+        return m['notifications.reminder']({ tasks: listOf(tasks, locale) });
+      }
     }
   };
 

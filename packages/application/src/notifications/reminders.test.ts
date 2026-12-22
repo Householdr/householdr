@@ -1,0 +1,394 @@
+import { createECDH, randomBytes } from 'node:crypto';
+import {
+  assignments,
+  jobQueue,
+  members,
+  notificationPreferences,
+  notifications,
+  occurrences,
+  pushSubscriptions,
+  sessions,
+  tasks,
+  unavailabilities,
+  type Database,
+  type JobQueue,
+  type Jobs,
+} from '@householdr/db';
+import { testDatabase } from '@householdr/db/testing';
+import { and, asc, eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { endUnavailable, reportUnavailable } from '../availability/unavailability';
+import { completeOccurrence } from '../completions/complete-occurrence';
+import { draftPlan } from '../plans/draft-plan';
+import { moveAssignment } from '../plans/move-assignment';
+import { publishPlan } from '../plans/publish-plan';
+import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { addTask } from '../tasks/add-task';
+import { removeTask } from '../tasks/remove-task';
+import { settableFlags } from '../testing';
+import { householdNotifications } from './household-notifications';
+import { preparePush } from './push-delivery';
+import { queueDueReminders } from './reminders';
+
+// Fixed tasks' reminders, from the tick to their push (ADR-0014 §4, §7, clarifications), on a real
+// database (TEST-11). Invented households, endpoints and keys (TEST-8).
+
+let db: Database;
+let close: () => Promise<void>;
+let queue: JobQueue;
+beforeAll(async () => {
+  ({ db, close } = await testDatabase());
+  queue = await jobQueue(db).start();
+});
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await close();
+});
+
+const at = (text: string) => Temporal.Instant.from(text);
+const local = (text: string) => Temporal.PlainDateTime.from(text);
+const week = '2026-10-12';
+const monday = '2026-10-12';
+/** Monday 12 October 2026, 17:00 in Brussels, as cooking's window opens. */
+const opens = at('2026-10-12T15:00:00Z');
+const released = { notifications: true, 'push-notifications': true, reminders: true };
+
+/** A task at set times every day, on the day itself (ADR-0004 §4). */
+const daily = (name: string, fromTime: string, toTime: string) => ({
+  name,
+  duration: 30,
+  frequency: 'daily',
+  start: monday,
+  onMiss: 'lapse',
+  when: 'set',
+  fromDay: 0,
+  fromTime,
+  toDay: 0,
+  toTime,
+});
+
+/**
+ * Ash Lane, where Robin, its head, has everything to do: Alex has a share of 0. Its week of 12
+ * October is published, with `given` tasks at set times, cooking from 17:00 to 19:00 unless told
+ * otherwise, and dishes any time. Robin is signed in on a phone that has push on.
+ */
+const household = async (given = [daily('Cook', '17:00', '19:00')], weeks = [week]) => {
+  const h = await plannedHousehold(db);
+  for (const task of given) {
+    const added = await addTask(h.head, task);
+    if (!added.ok) throw new Error(`Not added: ${added.error}`);
+  }
+  await h.task('Dishes', 20, 'daily', monday);
+  await h.share(h.alex, 0);
+  for (const each of weeks) {
+    await draftPlan(h.scheduler, { week: each });
+    await publishPlan(h.scheduler, { week: each });
+  }
+  const [robin] = await h.inIt((tx) =>
+    tx.select({ account: members.accountId }).from(members).where(eq(members.id, h.robin)),
+  );
+  if (!robin?.account) throw new Error('No account');
+  const account = robin.account;
+  const [session] = await db
+    .insert(sessions)
+    .values({
+      userId: account,
+      token: crypto.randomUUID(),
+      expiresAt: new Date('2026-12-08T08:00:00Z'),
+    })
+    .returning({ id: sessions.id });
+  if (!session) throw new Error('No session');
+  await db.insert(pushSubscriptions).values({
+    accountId: account,
+    sessionId: session.id,
+    endpoint: `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`,
+    p256dh: createECDH('prime256v1').generateKeys().toString('base64url'),
+    auth: randomBytes(16).toString('base64url'),
+  });
+  const context = { db, queue, clock: h.clock, flags: settableFlags(released), pushOffered: true };
+  return { h, account, context };
+};
+
+const goTo = (h: PlannedHousehold, time: Temporal.Instant) => {
+  h.clock.advance(h.clock.now().until(time));
+};
+
+/** The household's reminders as stored, oldest first: whose, and when each push is due. */
+const remindersIn = (h: PlannedHousehold) =>
+  h.inIt((tx) =>
+    tx
+      .select({
+        id: notifications.id,
+        member: notifications.memberId,
+        reminded: notifications.reminded,
+        pushAfter: notifications.pushAfter,
+        emailAfter: notifications.emailAfter,
+      })
+      .from(notifications)
+      .where(eq(notifications.kind, 'reminder.due'))
+      .orderBy(asc(notifications.at)),
+  );
+
+const jobFor = async (h: PlannedHousehold) => {
+  const latest = (await remindersIn(h)).at(-1);
+  if (!latest) throw new Error('No reminder');
+  return { household: h.householdId, notification: latest.id };
+};
+
+const dueAt = async (h: PlannedHousehold) =>
+  (await remindersIn(h)).at(-1)?.pushAfter?.toISOString() ?? null;
+
+/** The assignment of `task` on `day`, as it is now. */
+const assignmentOf = async (h: PlannedHousehold, task: string, day: string) => {
+  const [row] = await h.inIt((tx) =>
+    tx
+      .select({ id: assignments.id, version: assignments.version, occurrence: occurrences.id })
+      .from(assignments)
+      .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+      .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+      .where(and(eq(tasks.name, task), eq(occurrences.date, day))),
+  );
+  if (!row) throw new Error(`No ${task} on ${day}`);
+  return row;
+};
+
+const giveAlex = async (h: PlannedHousehold, task: string, day: string) => {
+  const { id, version } = await assignmentOf(h, task, day);
+  expect(await moveAssignment(h.head, { assignment: id, version, member: h.alex })).toEqual({
+    ok: true,
+  });
+};
+
+/** Robin can't until `until`, with what they have left theirs, as if nobody could take it. */
+const cannot = (h: PlannedHousehold, until: Temporal.Instant) =>
+  h.inIt((tx) =>
+    tx.insert(unavailabilities).values({
+      householdId: h.householdId,
+      memberId: h.robin,
+      startsAt: new Date(h.clock.now().epochMilliseconds),
+      endsAt: new Date(until.epochMilliseconds),
+    }),
+  );
+
+const cookUntil = (day: string) => ({ name: 'Cook', until: local(`${day}T19:00`) });
+
+describe('queueDueReminders (ADR-0014 §4, §7)', () => {
+  it('reminds whoever has a fixed task as its window opens and an hour before it closes, once each', async () => {
+    const { h, context } = await household();
+    goTo(h, opens.subtract({ minutes: 1 }));
+    await queueDueReminders(context);
+    expect(await remindersIn(h)).toEqual([]);
+    goTo(h, opens);
+    await queueDueReminders(context);
+    await queueDueReminders(context);
+    const { occurrence } = await assignmentOf(h, 'Cook', monday);
+    const first = {
+      id: expect.any(String) as string,
+      member: h.robin,
+      reminded: [occurrence],
+      pushAfter: new Date(opens.epochMilliseconds),
+      // Never in a morning e-mail itself (§5).
+      emailAfter: null,
+    };
+    expect(await remindersIn(h)).toEqual([first]);
+    const nudge = opens.add({ hours: 1 });
+    goTo(h, nudge);
+    await queueDueReminders(context);
+    await queueDueReminders(context);
+    expect(await remindersIn(h)).toEqual([
+      first,
+      { ...first, pushAfter: new Date(nudge.epochMilliseconds) },
+    ]);
+  });
+
+  it('names what to do and by when, on the household’s clock, across a clock change', async () => {
+    // Clocks go back in Brussels on Sunday 25 October 2026: 17:00 is an hour later in UTC.
+    const { h, context } = await household(undefined, [week, '2026-10-19']);
+    goTo(h, at('2026-10-25T15:59:00Z'));
+    await queueDueReminders(context);
+    // Of the days before, whose windows have closed, none comes now.
+    expect(await remindersIn(h)).toEqual([]);
+    goTo(h, at('2026-10-25T16:00:00Z'));
+    await queueDueReminders(context);
+    const prepared = await preparePush(context, await jobFor(h));
+    const about = { kind: 'reminder.due', tasks: [cookUntil('2026-10-25')] };
+    expect(prepared).toMatchObject({ household: 'Ash Lane', about });
+    const listed = await householdNotifications({ ...h.head, flags: context.flags });
+    if (!listed.ok) throw new Error(listed.error);
+    expect(listed.notifications[0]).toMatchObject({ about });
+  });
+
+  it('writes and queues one when two workers tick at once (CODE-19)', async () => {
+    const { h, context } = await household([
+      daily('Cook', '17:00', '19:00'),
+      daily('Set the table', '17:03', '18:30'),
+    ]);
+    goTo(h, opens);
+    await Promise.all([queueDueReminders(context), queueDueReminders(context)]);
+    const reminders = await remindersIn(h);
+    expect(reminders).toHaveLength(1);
+    // Due within 5 minutes of each other, so together.
+    expect(reminders[0]?.reminded).toHaveLength(2);
+    const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
+      batchSize: 100,
+    });
+    expect(waiting.filter(({ data }) => data.household === h.householdId)).toHaveLength(1);
+  });
+
+  it('sends a push to go just before quiet hours at once, before they begin', async () => {
+    // Opening at 05:00 on Monday, in next week's plan, so due at 21:29 on Sunday.
+    const { h, context } = await household([daily('Bins', '05:00', '05:45')]);
+    goTo(h, at('2026-10-11T19:29:00Z'));
+    await queueDueReminders(context);
+    const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
+      batchSize: 100,
+    });
+    const job = await jobFor(h);
+    expect(waiting.map(({ data }) => data)).toContainEqual(job);
+    expect(await preparePush(context, job)).toMatchObject({
+      about: { tasks: [{ name: 'Bins', until: local('2026-10-12T05:45') }] },
+    });
+  });
+
+  it('comes to nobody for a task done, or while the household is away (ADR-0005 §5)', async () => {
+    const done = await household();
+    goTo(done.h, at('2026-10-12T13:00:00Z'));
+    const { occurrence } = await assignmentOf(done.h, 'Cook', monday);
+    expect(await completeOccurrence(done.h.head, { occurrence })).toMatchObject({ ok: true });
+    goTo(done.h, opens);
+    await queueDueReminders(done.context);
+    expect(await remindersIn(done.h)).toEqual([]);
+    const away = await household();
+    await away.h.away(monday, monday);
+    goTo(away.h, opens);
+    await queueDueReminders(away.context);
+    expect(await remindersIn(away.h)).toEqual([]);
+  });
+
+  it('comes for no task without set times, nor from a plan still a draft', async () => {
+    const { h, context } = await household([]);
+    goTo(h, opens);
+    await queueDueReminders(context);
+    expect(await remindersIn(h)).toEqual([]);
+    const drafted = await household([daily('Cook', '17:00', '19:00')], []);
+    await draftPlan(drafted.h.scheduler, { week });
+    goTo(drafted.h, opens);
+    await queueDueReminders(drafted.context);
+    expect(await remindersIn(drafted.h)).toEqual([]);
+  });
+
+  it('writes none while reminders aren’t released, and shows and sends none written before (CODE-20)', async () => {
+    const { h, context } = await household();
+    const off = { ...context, flags: settableFlags({ ...released, reminders: false }) };
+    goTo(h, opens);
+    await queueDueReminders(off);
+    expect(await remindersIn(h)).toEqual([]);
+    await queueDueReminders(context);
+    const listed = await householdNotifications({ ...h.head, flags: off.flags });
+    expect(listed.ok && listed.notifications.map(({ about }) => about.kind)).not.toContain(
+      'reminder.due',
+    );
+    // Turned off while its push was queued.
+    expect(await preparePush(off, await jobFor(h))).toBeNull();
+    expect(await dueAt(h)).toBeNull();
+  });
+
+  it('keeps one in the list, with no push queued, on an instance without push', async () => {
+    const { h, context } = await household();
+    goTo(h, opens);
+    await queueDueReminders({ ...context, pushOffered: false });
+    expect(await remindersIn(h)).toHaveLength(1);
+    const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
+      batchSize: 100,
+    });
+    expect(waiting.filter(({ data }) => data.household === h.householdId)).toEqual([]);
+  });
+});
+
+describe('preparePush for a reminder (ADR-0014 §4, clarification)', () => {
+  it('names only the tasks still to do and still theirs, and drops one with none left', async () => {
+    const { h, context } = await household([
+      daily('Cook', '17:00', '19:00'),
+      daily('Set the table', '17:00', '18:30'),
+    ]);
+    goTo(h, opens);
+    await queueDueReminders(context);
+    const { occurrence } = await assignmentOf(h, 'Set the table', monday);
+    expect(await completeOccurrence(h.head, { occurrence })).toMatchObject({ ok: true });
+    expect(await preparePush(context, await jobFor(h))).toMatchObject({
+      about: { kind: 'reminder.due', tasks: [cookUntil(monday)] },
+    });
+    // The next one's task goes to Alex between its notification and its push.
+    goTo(h, opens.add({ hours: 1 }));
+    await queueDueReminders(context);
+    await giveAlex(h, 'Cook', monday);
+    expect(await preparePush(context, await jobFor(h))).toBeNull();
+    expect(await dueAt(h)).toBeNull();
+    // Decided already, so none comes to Alex.
+    await queueDueReminders(context);
+    expect((await remindersIn(h)).map(({ member }) => member)).toEqual([h.robin, h.robin]);
+  });
+
+  it('waits while its member can’t, and goes at once when they can after all', async () => {
+    const { h, context } = await household();
+    goTo(h, opens.subtract({ hours: 1 }));
+    await cannot(h, at('2026-10-12T16:30:00Z'));
+    goTo(h, opens);
+    await queueDueReminders(context);
+    expect(await preparePush(context, await jobFor(h))).toBeNull();
+    expect(await dueAt(h)).toBe('2026-10-12T16:30:00.000Z');
+    goTo(h, opens.add({ minutes: 20 }));
+    expect(await endUnavailable(h.head, { member: h.robin })).toEqual({ ok: true });
+    expect(await dueAt(h)).toBe('2026-10-12T15:20:00.000Z');
+    expect(await preparePush(context, await jobFor(h))).toMatchObject({
+      about: { tasks: [cookUntil(monday)] },
+    });
+  });
+
+  it('is decided again when the end of their “I can’t today” moves', async () => {
+    const { h, context } = await household();
+    await cannot(h, at('2026-10-14T22:00:00Z'));
+    goTo(h, opens);
+    await queueDueReminders(context);
+    expect(await preparePush(context, await jobFor(h))).toBeNull();
+    // Past their quiet hours of that night too.
+    expect(await dueAt(h)).toBe('2026-10-15T05:30:00.000Z');
+    expect(await reportUnavailable(h.head, { member: h.robin, lastDay: monday })).toEqual({
+      ok: true,
+    });
+    expect(await dueAt(h)).toBe('2026-10-12T15:00:00.000Z');
+  });
+
+  it('isn’t sent to a member who chose the app only, read as it is sent', async () => {
+    const { h, account, context } = await household();
+    goTo(h, opens);
+    await queueDueReminders(context);
+    await db.insert(notificationPreferences).values({
+      accountId: account,
+      channels: { reminders: 'app' },
+      quietStart: '21:30',
+      quietEnd: '07:30',
+      emailFallback: true,
+      version: 1,
+    });
+    expect(await preparePush(context, await jobFor(h))).toBeNull();
+    expect(await dueAt(h)).toBeNull();
+  });
+
+  it('says so in the list once its task is removed, and is never sent', async () => {
+    const { h, context } = await household();
+    goTo(h, opens);
+    await queueDueReminders(context);
+    const [cook] = await h.inIt((tx) =>
+      tx
+        .select({ taskId: tasks.id, version: tasks.version })
+        .from(tasks)
+        .where(eq(tasks.name, 'Cook')),
+    );
+    expect(await removeTask(h.head, cook)).toEqual({ ok: true });
+    expect(await preparePush(context, await jobFor(h))).toBeNull();
+    const listed = await householdNotifications({ ...h.head, flags: context.flags });
+    if (!listed.ok) throw new Error(listed.error);
+    expect(listed.notifications[0]?.about).toEqual({ kind: 'reminder.due', tasks: [] });
+  });
+});

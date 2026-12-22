@@ -27,6 +27,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'morning-email': false,
     'plan-change-notifications': false,
     'membership-notifications': false,
+    reminders: false,
     'plan-moves': false,
     'security-txt': false,
     swaps: false,

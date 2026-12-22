@@ -17,6 +17,7 @@ describe('defaultPreferences (ADR-0014 §2–§5)', () => {
   it('pushes every category, keeps quiet from 21:30 to 07:30, and falls back to e-mail', () => {
     expect(defaultPreferences.channels).toEqual({
       'plan.published': 'push',
+      reminders: 'push',
       'plan.changed': 'push',
       swaps: 'push',
       'plan.drafted': 'push',
@@ -38,6 +39,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
     expect(categoryOf('swap.declined')).toBe('swaps');
     expect(categoryOf('swap.closed')).toBe('swaps');
     expect(categoryOf('head.named')).toBe('head');
+    expect(categoryOf('reminder.due')).toBe('reminders');
   });
 
   it('leaves a member no longer in the household to the catalogue: in the app only (ADR-0018 §8)', () => {
@@ -48,6 +50,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
   it('lists every category with a default, in the catalogue’s order', () => {
     expect(notificationCategories).toEqual([
       'plan.published',
+      'reminders',
       'plan.changed',
       'swaps',
       'plan.drafted',
@@ -63,6 +66,7 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
   it('keeps what the account chose', () => {
     const chosen = {
       'plan.published': 'email',
+      reminders: 'push',
       'plan.changed': 'push-and-email',
       swaps: 'push',
       'plan.drafted': 'app',
@@ -74,6 +78,7 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
   it('gives a category the account hasn’t chosen for its catalogue default', () => {
     expect(channelsWith({ 'plan.published': 'push-and-email' })).toEqual({
       'plan.published': 'push-and-email',
+      reminders: 'push',
       'plan.changed': 'push',
       swaps: 'push',
       'plan.drafted': 'push',
@@ -101,6 +106,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
       ...defaultPreferences,
       channels: {
         'plan.published': 'push-and-email',
+        reminders: 'push',
         'plan.changed': 'email',
         swaps: 'push',
         'plan.drafted': 'email',
@@ -112,6 +118,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
       ...before,
       channels: {
         'plan.published': 'push',
+        reminders: 'push',
         'plan.changed': 'app',
         swaps: 'push',
         'plan.drafted': 'app',

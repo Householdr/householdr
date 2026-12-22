@@ -152,7 +152,7 @@ interface PendingReminder {
  * What to do about a push now: send it, about the occurrences it is still about; decide it again at
  * `until`, or sooner if the member can after all; or never send it.
  */
-type ReminderPush =
+export type ReminderPush =
   | { kind: 'send'; occurrences: string[] }
   | { kind: 'wait'; until: Temporal.Instant }
   | { kind: 'drop' };

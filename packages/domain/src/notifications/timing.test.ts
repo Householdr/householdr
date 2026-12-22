@@ -262,6 +262,7 @@ describe('channelsFor (ADR-0014 §3, §5)', () => {
     expect(channelsFor('plan.drafted', without)).toEqual({ push: false, email: false });
     // Being named head falls back, as the catalogue says.
     expect(channelsFor('head.named', without)).toEqual({ push: false, email: true });
+    expect(channelsFor('reminder.due', without)).toEqual({ push: false, email: true });
     expect(channelsFor('plan.published', { ...without, emailFallback: false })).toEqual({
       push: false,
       email: false,

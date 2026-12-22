@@ -21,24 +21,18 @@ import {
   categoryOf,
   isChosen,
   pushTime,
+  reminderPush,
+  type QuietHours,
+  type ReminderPush,
 } from '@householdr/domain';
 import { and, eq, gt, inArray, isNotNull, lt, lte } from 'drizzle-orm';
-import type { Clock, Flags, PushOutcome, PushTarget } from '../ports';
+import type { Clock, PushOutcome, PushTarget } from '../ports';
 import { aboutEach, closedQuestions, type NotificationAbout } from './about';
 import { giveBackPlace, takePlace, type Place } from './daily-ceiling';
 import { savedOf } from './preferences';
+import type { PushDeliveryContext } from './push-context';
 import { isReleased } from './released';
-
-/**
- * What delivering pushes needs: the database, the time, the flags, and whether the instance offers
- * push at all, which it doesn't without VAPID keys (ADR-0014 §7, clarification).
- */
-export interface PushDeliveryContext {
-  db: Database;
-  clock: Clock;
-  flags: Flags;
-  pushOffered: boolean;
-}
+import { remindersOf } from './reminders';
 
 /** A notification's push, as its job names it. */
 interface PushJob {
@@ -113,14 +107,29 @@ export interface PreparedPush {
 const noPush = (tx: Transaction, id: string) =>
   tx.update(notifications).set({ pushAfter: null }).where(eq(notifications.id, id));
 
+/** When a push that isn't a reminder's goes: at once, after quiet hours, or never, a day on (§4). */
+function pushOf(
+  notifiedAt: Temporal.Instant,
+  quiet: QuietHours,
+  timeZone: string,
+  now: Temporal.Instant,
+): { kind: 'send'; occurrences: null } | Exclude<ReminderPush, { kind: 'send' }> {
+  if (isTooLate(notifiedAt, now)) return { kind: 'drop' };
+  const until = pushTime(now, quiet, timeZone);
+  return Temporal.Instant.compare(until, now) > 0
+    ? { kind: 'wait', until }
+    : { kind: 'send', occurrences: null };
+}
+
 /**
  * Decides a notification's push, now that it is due (ADR-0014 §3–§5, §7, clarifications), and
  * returns it to send, or null. None while push or the notification's kind isn't offered or
  * released (CODE-20), for a kind the catalogue keeps in the app, for a member who chose no push or
  * has no device with it on, a day after the notification, for a question answered since,
  * or over the daily ceiling: the notification stays in the list. One due in quiet hours waits
- * until they end, in the household's time zone. A push to send is taken off the notification
- * first, so a job that runs again never sends it twice (ADR-0014 §7).
+ * until they end, in the household's time zone. A reminder is checked again (`reminderPush`): it
+ * names only what is still to do, and also waits while its member can't. A push to send is taken
+ * off the notification first, so a job that runs again never sends it twice (ADR-0014 §7).
  */
 export async function preparePush(
   context: PushDeliveryContext,
@@ -141,6 +150,7 @@ export async function preparePush(
         weekEnd: plans.weekEnd,
         swapId: notifications.swapId,
         changed: notifications.changed,
+        reminded: notifications.reminded,
         subjectId: notifications.subjectId,
         memberId: notifications.memberId,
         pushCounted: notifications.pushCounted,
@@ -181,22 +191,30 @@ export async function preparePush(
       emailFallback: preferences.emailFallback,
     });
     const asked = { ...row, id: job.notification };
-    if (!push || isTooLate(notifiedAt, now) || (await closedQuestions(tx, [asked])).size > 0) {
+    const decided =
+      row.kind === 'reminder.due'
+        ? reminderPush(
+            { notifiedAt, occurrences: row.reminded ?? [] },
+            row.memberId,
+            await remindersOf(tx, now),
+            now,
+          )
+        : pushOf(notifiedAt, preferences.quietHours, row.timeZone, now);
+    if (!push || decided.kind === 'drop' || (await closedQuestions(tx, [asked])).size > 0) {
       await noPush(tx, job.notification);
       return null;
     }
-    const when = pushTime(now, preferences.quietHours, row.timeZone);
-    if (Temporal.Instant.compare(when, now) > 0) {
+    if (decided.kind === 'wait') {
       await tx
         .update(notifications)
-        .set({ pushAfter: asDate(when) })
+        .set({ pushAfter: asDate(decided.until) })
         .where(eq(notifications.id, job.notification));
       return null;
     }
     await noPush(tx, job.notification);
     const place = await takePlace(tx, 'push', { ...asked, account: row.account }, now);
     if (!place) return null;
-    const [described] = await aboutEach(tx, [row]);
+    const [described] = await aboutEach(tx, [{ ...row, reminded: decided.occurrences }]);
     if (!described) throw new Error('A notification without what it is about.');
     return {
       account: row.account,

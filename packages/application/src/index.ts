@@ -110,8 +110,9 @@ export {
   pushSent,
   queueDuePushes,
   type PreparedPush,
-  type PushDeliveryContext,
 } from './notifications/push-delivery';
+export type { PushDeliveryContext } from './notifications/push-context';
+export { queueDueReminders } from './notifications/reminders';
 export {
   devicePushEndpoints,
   removePushSubscription,
