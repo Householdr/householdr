@@ -4,6 +4,7 @@ import {
   createHousehold,
   draftPlan,
   householdBalances,
+  jobQueue,
   publishPlan,
   viewPlan,
   type Database,
@@ -149,12 +150,9 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
 
   it('settle a week from the tick once it is over', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-    const context: WorkerContext = {
+    const context = {
       ...test.context,
       clock,
-      mailer: recordingMailer(),
-      push: null,
-      origin: 'https://householdr.example.org',
       flags: settableFlags({ plans: true, balances: true }),
     };
     const { householdId, head } = await started(context.db, clock);
@@ -163,19 +161,29 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     await publishPlan(scheduler, { week: '2026-10-12' });
     // Monday 19 October in Brussels: week 1 is over.
     clock.advance({ hours: 11 * 24 });
-    const queue = await workQueues(context);
     const settledWeeks = async () => {
       const result = await householdBalances(head);
       return result.ok
         ? result.members.flatMap((m) => m.history.map((w) => w.start.toString()))
         : [];
     };
+    // The tick, then the job it queues for this household, each as the worker runs it. Waiting for
+    // the worker instead would wait out its polls, two seconds apart, and behind the jobs the tick
+    // queues for the other tests' households (TEST-2).
+    const queue = await jobQueue(context.db).start();
     try {
-      await queue.send('plan-tick', {});
-      await expect.poll(settledWeeks, { timeout: 10_000 }).toEqual(['2026-10-12']);
+      await tickPlans({ ...context, queue });
+      const queued = await queue.findJobs<Jobs['plan-settle']>('plan-settle', {
+        data: { household: householdId },
+      });
+      expect(queued.map((job) => job.data)).toEqual([
+        { household: householdId, week: '2026-10-12' },
+      ]);
+      for (const job of queued) await settleScheduledWeek(context, job.data);
     } finally {
       await queue.stop({ graceful: false });
     }
+    expect(await settledWeeks()).toEqual(['2026-10-12']);
   }, 30_000);
 
   it('settle a week once it is over, while the balances’ flag is on', async () => {
