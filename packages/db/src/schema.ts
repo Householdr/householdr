@@ -170,6 +170,11 @@ export const members = pgTable(
      * §2, clarification).
      */
     namedHead: boolean().notNull().default(false),
+    /**
+     * Whether a head corrected someone else's profile, this one, before the household started: the
+     * start entry lists it, and starting clears this (ADR-0018 §5, clarification).
+     */
+    correctedBeforeStart: boolean().notNull().default(false),
     /** For versioned updates (CODE-14, ADR-0023 §1). */
     version: integer().notNull().default(1),
   },
@@ -405,6 +410,11 @@ export type ActivityAction =
    */
   | 'member.removed'
   /**
+   * Once it has started, a head corrected the profile of its subject: a name, role or birth date,
+   * never which or to what (ADR-0012 §6, ADR-0018 §5).
+   */
+  | 'profile.corrected'
+  /**
    * A member added a one-off task, named by its name, which every member sees in the task list
    * anyway (ADR-0006 §3, ADR-0018 §5, clarifications).
    */
@@ -434,22 +444,24 @@ const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given
 const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.picked-up',
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
-  'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered'`);
+  'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected'`);
 
 /**
  * What was set before the household started, which its start entry lists
  * (ADR-0007 §2, ADR-0018 §5, clarifications): whose share a head set, as a share of their own or a
- * temporary one, and for which profiles without an account days away were planned, by a head
- * acting for them. Member ids only, never a value: no share, no day. After the start, each such
- * change is an entry of its own, naming its subject.
+ * temporary one, for which profiles without an account days away were planned, by a head acting for
+ * them, and whose profile a head corrected. Member ids only, never a value: no share, no day, not
+ * what was corrected. After the start, each such change is an entry of its own, naming its subject.
  */
 export interface SetBeforeStart {
   shares: string[];
   daysAway: string[];
+  /** Missing in the entries made before corrections were kept. */
+  profiles?: string[];
 }
 
-// An entry of the start entry's object that isn't one of its two lists of member ids (UUIDs).
-const notMemberIds = `$.keyvalue() ? ((@.key != "shares" && @.key != "daysAway")
+// An entry of the start entry's object that isn't one of its lists of member ids (UUIDs).
+const notMemberIds = `$.keyvalue() ? ((@.key != "shares" && @.key != "daysAway" && @.key != "profiles")
   || @.value.type() != "array"
   || exists(@.value[*] ? (@.type() != "string"
     || !(@ like_regex "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))))`;
@@ -498,7 +510,7 @@ export const activityLog = pgTable(
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
-        'swap.answered')`,
+        'swap.answered', 'profile.corrected')`,
     ),
     // The actions about a task name it, and only they.
     check(

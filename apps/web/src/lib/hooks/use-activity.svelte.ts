@@ -87,6 +87,9 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return m['activity.away-removed']({ who, actor });
       case 'member.removed':
         return m['activity.member-removed'](toWhom);
+      // Whose, never what was wrong or right (ADR-0018 §5).
+      case 'profile.corrected':
+        return m['activity.profile-corrected'](toWhom);
       // The task by its name, which every member sees in the task list (ADR-0018 §5, clarification).
       case 'one-off.added':
         return m['activity.one-off-added']({ who, actor, task: entry.task ?? '' });
@@ -104,18 +107,8 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
     }
   };
 
-  /** What the start entry lists as set for others before the start, by name (ADR-0007 §2). */
-  const detail = (set: SetBeforeStartNames | null, locale: string) => {
-    if (!set) return null;
-    // The reader first, as "you".
-    const names = (list: (string | null)[], reader: boolean) => [
-      ...(reader ? [m['activity.you']()] : []),
-      ...list.map((name) => name ?? m['activity.a-former-member']()),
-    ];
-    const [shares, daysAway] = [
-      names(set.shares, set.reader.shares),
-      names(set.daysAway, set.reader.daysAway),
-    ];
+  /** Whose shares were set, and for whom days away were planned, by name. */
+  const setSaid = (shares: string[], daysAway: string[], locale: string) => {
     const [sharesSaid, daysAwaySaid] = [listOf(shares, locale), listOf(daysAway, locale)];
     if (shares.length > 0 && daysAway.length > 0) {
       return m['activity.set-before-start']({ shares: sharesSaid, daysAway: daysAwaySaid });
@@ -125,6 +118,27 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
       return m['activity.set-before-start-days-away']({ daysAway: daysAwaySaid });
     }
     return null;
+  };
+
+  /** What the start entry lists as set for others before the start, by name (ADR-0007 §2). */
+  const detail = (set: SetBeforeStartNames | null, locale: string) => {
+    if (!set) return null;
+    // The reader first, as "you".
+    const names = (list: (string | null)[], reader: boolean) => [
+      ...(reader ? [m['activity.you']()] : []),
+      ...list.map((name) => name ?? m['activity.a-former-member']()),
+    ];
+    const [shares, daysAway, profiles] = [
+      names(set.shares, set.reader.shares),
+      names(set.daysAway, set.reader.daysAway),
+      names(set.profiles, set.reader.profiles),
+    ];
+    const said = [
+      setSaid(shares, daysAway, locale),
+      profiles.length > 0 &&
+        m['activity.corrected-before-start']({ profiles: listOf(profiles, locale) }),
+    ].filter(Boolean);
+    return said.length > 0 ? said.join(' ') : null;
   };
 
   const entries = $derived.by((): ShownEntry[] => {

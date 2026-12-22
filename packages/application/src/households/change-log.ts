@@ -13,6 +13,7 @@ type SetForMember = Extract<
   | 'unavailable.reported'
   | 'unavailable.ended'
   | 'member.removed'
+  | 'profile.corrected'
   | 'swap.proposed'
   | 'swap.answered'
 >;

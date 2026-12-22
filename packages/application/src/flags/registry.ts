@@ -182,6 +182,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'profile-corrections': {
+    kind: 'release',
+    description:
+      'A page where a member corrects their own name in a household, and heads the name, role and birth date of a profile without an account (ADR-0012 §6).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'password-change': {
     kind: 'release',
     description:

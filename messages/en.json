@@ -597,6 +597,7 @@
   "activity.set-before-start": "Set before the start: shares for {shares}; days away for {daysAway}.",
   "activity.set-before-start-shares": "Set before the start: shares for {shares}.",
   "activity.set-before-start-days-away": "Set before the start: days away for {daysAway}.",
+  "activity.corrected-before-start": "Before the start, profiles were corrected for {profiles}.",
   "activity.a-former-member": "a former member",
   "activity.you": "you",
   "plan.draft-heads-publish": "This is a draft. Only heads see it until one of them publishes it.",
@@ -1282,5 +1283,33 @@
   "change-email.other-account": "This link is for another account than the one you’re signed in to, so nothing changed. Sign in to that account, then open the link again.",
   "change-email.continue": "Continue to Householdr",
   "change-email.settings": "E-mail address settings",
-  "account.change-email": "Change your e-mail address"
+  "account.change-email": "Change your e-mail address",
+  "profile.page-title": "Correct {name} · {household} · Householdr",
+  "profile.own-page-title": "Your name in {household} · Householdr",
+  "profile.title": "Correct {name}’s profile",
+  "profile.own-title": "Your name in {household}",
+  "profile.own-hint": "{household} shows you by this name. Your account’s own name, and your name in other households, stay as they are.",
+  "profile.role": "Role",
+  "profile.invalid-role": "Choose whether they’re an adult or a child.",
+  "profile.is-adult": "They’re 18 or older: choose Adult instead.",
+  "profile.invalid-consent": "To make them a child, confirm that you have parental responsibility for them and agree to them using Householdr.",
+  "profile.invitation-ends": "If you invited them, their invitation link stops working: only adults join with one.",
+  "profile.conflict": "This profile was changed a moment ago, so your changes weren’t saved. They’re still in the form: compare them with the profile now, then save again.",
+  "profile.current": "The profile now",
+  "profile.logged": "Everyone in the household sees in the activity log that you corrected this profile, not what you changed.",
+  "profile.save": "Save",
+  "profile.saved": "The changes are saved.",
+  "household.correct": "Correct {name}’s profile",
+  "household.correct-own": "Correct your name",
+  "activity.profile-corrected": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You corrected {subject}’s profile.",
+        "who=to-you": "{actor} corrected your profile.",
+        "who=*": "{actor} corrected {subject}’s profile."
+      }
+    }
+  ]
 }

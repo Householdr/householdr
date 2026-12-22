@@ -29,6 +29,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'security-txt': false,
     swaps: false,
     'account-page': false,
+    'profile-corrections': false,
     'password-change': false,
     'email-change': false,
   };
