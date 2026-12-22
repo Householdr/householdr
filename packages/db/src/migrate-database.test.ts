@@ -46,8 +46,8 @@ describe('migrateDatabase', () => {
     ]);
   });
 
-  // A database of its own, migrated in full twice in a row: slower than the default 5 s allows on
-  // a busy machine.
+  // A database of its own, migrated in full while the second run waits for the lock and then
+  // applies nothing: slower than the default 5 s allows on a busy machine.
   it('applies each migration once when two runs start together', async () => {
     const empty = await testDatabase({ migrated: false });
     try {
