@@ -1239,7 +1239,7 @@
   "email.email-change.subject": "Bevestig je nieuwe e-mailadres voor Householdr",
   "email.email-change.request": "Iemand vroeg om dit e-mailadres te gebruiken voor een Householdr-account.",
   "email.email-change.action": "Dit adres gebruiken",
-  "email.email-change.expiry": "De link werkt één keer, binnen 30 minuten.",
+  "email.email-change.expiry": "Open hem terwijl je aangemeld bent op je Householdr-account. Hij werkt één keer, binnen 30 minuten.",
   "email.email-change.not-you": "Was jij het niet? Negeer deze e-mail dan: zonder de link gebruikt geen account dit adres.",
   "email.email-changed.subject": "Het e-mailadres van je Householdr-account is gewijzigd",
   "email.email-changed.done": "Je Householdr-account heeft net een nieuw e-mailadres gekregen. Met dit adres meld je je er niet meer bij aan, en je krijgt er geen e-mails meer over.",

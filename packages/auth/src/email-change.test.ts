@@ -8,19 +8,19 @@ import {
   verifications,
   type JobQueue,
 } from '@householdr/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { accountAddress } from './account';
 import { prepareAccountEmail } from './account-emails';
 import type { Cookie } from './cookies';
 import { confirmEmailChange, emailChangeAddress, requestEmailChange } from './email-change';
-import type { PasswordResetContext } from './password-reset';
+import { requestPasswordReset, setNewPassword, type PasswordResetContext } from './password-reset';
 import { currentSession, type Session } from './sessions';
 import { signInWithPassword } from './sign-in';
 import { deleteExpiredLinks } from './sign-up';
 import { createTestAccount, testSignInContext } from './testing';
 
-// Changing the account's e-mail address (ADR-0010 §1, §2, §6, ADR-0014 §2, ADR-0018 §2), on a real
+// Changing the account's e-mail address (ADR-0010 §1, §2, §6, ADR-0014 §2, ADR-0018 §1), on a real
 // database (TEST-11). Invented accounts and addresses (TEST-8).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
@@ -86,6 +86,40 @@ const linkFor = async (accountId: string) => {
   return { to: prepared.to, token: prepared.link.split('/').at(-1) ?? '', link: prepared.link };
 };
 
+/** The change links of the account `accountId`, as stored. */
+const linksOf = (accountId: string) =>
+  test.context.db
+    .select()
+    .from(verifications)
+    .where(
+      and(eq(verifications.purpose, 'email-change'), like(verifications.value, `${accountId} %`)),
+    );
+
+/** Moves the change links of `accountId` to expire at `at`. */
+const expireLinks = (accountId: string, at: Temporal.Instant) =>
+  test.context.db
+    .update(verifications)
+    .set({ expiresAt: new Date(at.epochMilliseconds) })
+    .where(
+      and(eq(verifications.purpose, 'email-change'), like(verifications.value, `${accountId} %`)),
+    );
+
+/** The context with a clock that says `now`. */
+const at = (now: Temporal.Instant) => ({ ...context, clock: { now: () => now } });
+
+/** Waits until a query waits for the transaction of connection `pid`. */
+const waitingFor = async (pid: number) => {
+  for (let tries = 0; tries < 200; tries++) {
+    const { rows } = await test.context.db.$client.query<{ waiting: number }>(
+      'select count(*)::int as waiting from pg_stat_activity where $1 = any(pg_blocking_pids(pid))',
+      [pid],
+    );
+    if (rows[0]?.waiting) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('Nothing waited for the other transaction.');
+};
+
 /** Makes the session's sign-in 11 minutes old, by the context's clock (ADR-0010 §6). */
 const signedInLongAgo = async (session: Session) => {
   const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
@@ -105,7 +139,7 @@ describe('requestEmailChange (ADR-0010 §1, §2, §6)', () => {
     expect(link.to).toBe(to);
     expect(link.link).toMatch(/\/change-email\/[\w-]{43}$/);
     expect(await addressOf(session.accountId)).toBe(email);
-    expect(await emailChangeAddress(context, link.token)).toBe(to);
+    expect(await emailChangeAddress(context, session, link.token)).toEqual({ ok: true, email: to });
   });
 
   it('answers the same for an address that has an account, and sends it nothing', async () => {
@@ -145,15 +179,39 @@ describe('requestEmailChange (ADR-0010 §1, §2, §6)', () => {
   });
 
   it('sends one address at most 3 links an hour, answering the same after that (ADR-0017 §5)', async () => {
-    const { session } = await signedIn();
     const to = newAddress();
+    const sent = [];
     for (let i = 0; i < 4; i++) {
+      const { session } = await signedIn();
       expect(await requestEmailChange(context, session, { email: to })).toEqual({
         ok: true,
         email: to,
       });
+      sent.push(...(await waiting(session.accountId)));
     }
-    expect(await waiting(session.accountId)).toHaveLength(3);
+    expect(sent).toHaveLength(3);
+  });
+
+  it('takes 3 requests an hour from one account, whatever the addresses (ADR-0017 §5, clarification)', async () => {
+    const { session } = await signedIn();
+    const other = await signedIn();
+    for (const email of [newAddress(), newAddress(), other.email]) {
+      expect(await requestEmailChange(context, session, { email })).toEqual({ ok: true, email });
+    }
+    for (const email of [newAddress(), other.email]) {
+      expect(await requestEmailChange(context, session, { email })).toEqual({
+        ok: false,
+        error: 'later',
+      });
+    }
+    // Each new link replaced the one before it, which went out all the same.
+    expect(await waiting(session.accountId)).toHaveLength(2);
+    const anHourOn = at(context.clock.now().add({ hours: 1, seconds: 1 }));
+    const to = newAddress();
+    expect(await requestEmailChange(anHourOn, session, { email: to })).toEqual({
+      ok: true,
+      email: to,
+    });
   });
 
   it('replaces the older link of the account with each new one', async () => {
@@ -163,8 +221,14 @@ describe('requestEmailChange (ADR-0010 §1, §2, §6)', () => {
     const to = newAddress();
     await requestEmailChange(context, session, { email: to });
     const second = await linkFor(session.accountId);
-    expect(await emailChangeAddress(context, first.token)).toBeNull();
-    expect(await emailChangeAddress(context, second.token)).toBe(to);
+    expect(await emailChangeAddress(context, session, first.token)).toEqual({
+      ok: false,
+      error: 'expired',
+    });
+    expect(await emailChangeAddress(context, session, second.token)).toEqual({
+      ok: true,
+      email: to,
+    });
   });
 });
 
@@ -174,9 +238,10 @@ describe('confirmEmailChange (ADR-0010 §1, §2, ADR-0014 §2)', () => {
     const to = newAddress();
     await requestEmailChange(context, session, { email: to });
     const { token } = await linkFor(session.accountId);
-    expect(await confirmEmailChange(context, token)).toEqual({ ok: true, email: to });
+    expect(await confirmEmailChange(context, session, token)).toEqual({ ok: true, email: to });
     expect(await addressOf(session.accountId)).toBe(to);
-    // The notice goes to the previous address, and says nothing of the new one (ADR-0018 §2).
+    // The notice goes to the previous address, and says nothing of the new one: the coordinator's
+    // decision under ADR-0018 §1.
     expect(await waiting(session.accountId)).toEqual([{ kind: 'email-changed', email }]);
     const [row] = await test.context.db
       .select({ id: accountEmails.id })
@@ -194,24 +259,133 @@ describe('confirmEmailChange (ADR-0010 §1, §2, ADR-0014 §2)', () => {
       .from(sessions)
       .where(eq(sessions.id, session.id));
     expect(stays).toBeDefined();
-    expect(await confirmEmailChange(context, token)).toEqual({ ok: false, error: 'expired' });
+    expect(await confirmEmailChange(context, session, token)).toEqual({
+      ok: false,
+      error: 'expired',
+    });
+  });
+
+  it('works until it expires, and stores only its token’s hash (ADR-0017 §4, SEC-7)', async () => {
+    const { session } = await signedIn();
+    const to = newAddress();
+    await requestEmailChange(context, session, { email: to });
+    const { token } = await linkFor(session.accountId);
+    const [link] = await linksOf(session.accountId);
+    if (!link) throw new Error('No link');
+    expect(link.identifier).not.toContain(token);
+    expect(link.value).not.toContain(token);
+    const expiry = Temporal.Instant.fromEpochMilliseconds(link.expiresAt.getTime());
+    expect(await emailChangeAddress(at(expiry.subtract({ seconds: 1 })), session, token)).toEqual({
+      ok: true,
+      email: to,
+    });
+    expect(await confirmEmailChange(at(expiry), session, token)).toEqual({
+      ok: false,
+      error: 'expired',
+    });
+    expect(await confirmEmailChange(at(expiry.subtract({ seconds: 1 })), session, token)).toEqual({
+      ok: true,
+      email: to,
+    });
+  });
+
+  it('changes nothing for another account, and keeps working for its own (ADR-0017 §2)', async () => {
+    const { session, email } = await signedIn();
+    const other = await signedIn();
+    const to = newAddress();
+    await requestEmailChange(context, session, { email: to });
+    const { token } = await linkFor(session.accountId);
+    const elsewhere = { ok: false, error: 'other-account' };
+    expect(await emailChangeAddress(context, other.session, token)).toEqual(elsewhere);
+    expect(await confirmEmailChange(context, other.session, token)).toEqual(elsewhere);
+    expect(await addressOf(session.accountId)).toBe(email);
+    expect(await addressOf(other.session.accountId)).toBe(other.email);
+    expect(await confirmEmailChange(context, session, token)).toEqual({ ok: true, email: to });
+  });
+
+  it('lets one of two confirmations at once make the change', async () => {
+    const { session } = await signedIn();
+    const to = newAddress();
+    await requestEmailChange(context, session, { email: to });
+    const { token } = await linkFor(session.accountId);
+    const results = await Promise.all([
+      confirmEmailChange(context, session, token),
+      confirmEmailChange(context, session, token),
+    ]);
+    expect(results).toContainEqual({ ok: true, email: to });
+    expect(results).toContainEqual({ ok: false, error: 'expired' });
+    expect(await waiting(session.accountId)).toHaveLength(1);
+  });
+
+  it('answers taken when the address got an account while it was confirming', async () => {
+    const { session, email } = await signedIn();
+    const other = await signedIn();
+    const to = newAddress();
+    await requestEmailChange(context, session, { email: to });
+    const { token } = await linkFor(session.accountId);
+    // The other account takes the address and hasn't committed when this one looks.
+    const racing = await test.context.db.$client.connect();
+    try {
+      await racing.query('begin');
+      await racing.query('update auth.accounts set email = $1 where id = $2', [
+        to,
+        other.session.accountId,
+      ]);
+      const { rows } = await racing.query<{ pid: number }>('select pg_backend_pid() as pid');
+      const confirming = confirmEmailChange(context, session, token);
+      await waitingFor(rows[0]?.pid ?? 0);
+      await racing.query('commit');
+      expect(await confirming).toEqual({ ok: false, error: 'taken' });
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      racing.release(true);
+    }
+    expect(await addressOf(session.accountId)).toBe(email);
+    // The link was kept, and gives the same answer.
+    expect(await confirmEmailChange(context, session, token)).toEqual({
+      ok: false,
+      error: 'taken',
+    });
+  });
+
+  it('stops a reset link sent to the previous address from working (ADR-0010 §1, §8)', async () => {
+    const { session, email } = await signedIn();
+    await requestPasswordReset(context, { email });
+    const [reset] = await test.context.db
+      .select({ id: accountEmails.id })
+      .from(accountEmails)
+      .where(
+        and(
+          eq(accountEmails.accountId, session.accountId),
+          eq(accountEmails.kind, 'password-reset'),
+        ),
+      );
+    const prepared = await prepareAccountEmail(test.context, reset?.id ?? '');
+    if (prepared?.kind !== 'password-reset') throw new Error('No reset link');
+    await test.context.db.delete(accountEmails).where(eq(accountEmails.id, reset?.id ?? ''));
+    await requestEmailChange(context, session, { email: newAddress() });
+    const { token } = await linkFor(session.accountId);
+    expect((await confirmEmailChange(context, session, token)).ok).toBe(true);
+    const resetToken = prepared.link.split('/').at(-1) ?? '';
+    expect(
+      await setNewPassword(context, { token: resetToken, password: 'a whole new password' }),
+    ).toEqual({
+      ok: false,
+      error: 'expired',
+    });
   });
 
   it('refuses a link that expired, or never was one', async () => {
     const { session, email } = await signedIn();
     await requestEmailChange(context, session, { email: newAddress() });
     const { token } = await linkFor(session.accountId);
-    await test.context.db
-      .update(verifications)
-      .set({ expiresAt: new Date(context.clock.now().epochMilliseconds - 1) })
-      .where(eq(verifications.purpose, 'email-change'));
-    expect(await emailChangeAddress(context, token)).toBeNull();
-    expect(await confirmEmailChange(context, token)).toEqual({ ok: false, error: 'expired' });
-    expect(await confirmEmailChange(context, 'not-a-token')).toEqual({
-      ok: false,
-      error: 'expired',
-    });
-    expect(await confirmEmailChange(context, undefined)).toEqual({ ok: false, error: 'expired' });
+    await expireLinks(session.accountId, context.clock.now().subtract({ milliseconds: 1 }));
+    const expired = { ok: false, error: 'expired' };
+    expect(await emailChangeAddress(context, session, token)).toEqual(expired);
+    expect(await confirmEmailChange(context, session, token)).toEqual(expired);
+    expect(await confirmEmailChange(context, session, 'not-a-token')).toEqual(expired);
+    expect(await confirmEmailChange(context, session, 'x'.repeat(257))).toEqual(expired);
+    expect(await confirmEmailChange(context, session, undefined)).toEqual(expired);
     expect(await addressOf(session.accountId)).toBe(email);
   });
 
@@ -221,7 +395,10 @@ describe('confirmEmailChange (ADR-0010 §1, §2, ADR-0014 §2)', () => {
     await requestEmailChange(context, session, { email: to });
     const { token } = await linkFor(session.accountId);
     await createTestAccount(test.context.auth, { email: to, password });
-    expect(await confirmEmailChange(context, token)).toEqual({ ok: false, error: 'taken' });
+    expect(await confirmEmailChange(context, session, token)).toEqual({
+      ok: false,
+      error: 'taken',
+    });
     expect(await addressOf(session.accountId)).toBe(email);
     expect(await waiting(session.accountId)).toEqual([]);
   });
@@ -247,18 +424,15 @@ describe('deleteExpiredLinks (ADR-0012 §5, clarification)', () => {
     const { session } = await signedIn();
     await requestEmailChange(context, session, { email: newAddress() });
     const { token } = await linkFor(session.accountId);
-    const weekAgo = context.clock.now().subtract({ hours: 7 * 24, seconds: 1 });
-    await test.context.db
-      .update(verifications)
-      .set({ expiresAt: new Date(weekAgo.epochMilliseconds) })
-      .where(eq(verifications.purpose, 'email-change'));
+    await expireLinks(
+      session.accountId,
+      context.clock.now().subtract({ hours: 7 * 24, seconds: 1 }),
+    );
     await deleteExpiredLinks(context);
-    expect(
-      await test.context.db
-        .select()
-        .from(verifications)
-        .where(eq(verifications.purpose, 'email-change')),
-    ).toEqual([]);
-    expect(await emailChangeAddress(context, token)).toBeNull();
+    expect(await linksOf(session.accountId)).toEqual([]);
+    expect(await emailChangeAddress(context, session, token)).toEqual({
+      ok: false,
+      error: 'expired',
+    });
   });
 });

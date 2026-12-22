@@ -1239,7 +1239,7 @@
   "email.email-change.subject": "Confirm your new e-mail address for Householdr",
   "email.email-change.request": "Someone asked to use this e-mail address for their Householdr account.",
   "email.email-change.action": "Use this address",
-  "email.email-change.expiry": "The link works once, within 30 minutes.",
+  "email.email-change.expiry": "Open it while you’re signed in to your Householdr account. It works once, within 30 minutes.",
   "email.email-change.not-you": "Wasn’t it you? Then ignore this e-mail: no account uses this address without the link.",
   "email.email-changed.subject": "The e-mail address of your Householdr account was changed",
   "email.email-changed.done": "Your Householdr account just got a new e-mail address. This address no longer signs in to it, and gets no more e-mails about it.",

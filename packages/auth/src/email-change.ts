@@ -1,12 +1,14 @@
-import { accounts, countAllowed, verifications } from '@householdr/db';
-import { eq } from 'drizzle-orm';
+import { accounts, countAllowed, refusedBy, verifications } from '@householdr/db';
+import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { emailAllowances, queueAddressChangeEmail } from './account-emails';
+import type { CounterKey } from './counter-keys';
 import { emailChangeLinkId } from './links';
 import { signedInRecently } from './passkeys';
 import type { PasswordResetContext } from './password-reset';
 import type { Session } from './sessions';
 import type { SignInContext } from './sign-in';
+import { signUpRequest } from './sign-up';
 
 /** What changing the e-mail address needs from the app. */
 export type EmailChangeContext = Pick<
@@ -14,10 +16,22 @@ export type EmailChangeContext = Pick<
   'db' | 'clock' | 'counterKey' | 'queue'
 >;
 
-/** What the form asking for a new address sends (CODE-12), written as sign-up writes one. */
-const emailChangeRequest = v.object({
-  email: v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email(), v.maxLength(254)),
-});
+/**
+ * Requests to change one account's address: 3 an hour and 12 a day, whatever the addresses, so one
+ * account can't mail many strangers (ADR-0017 §5, clarification).
+ */
+const changeAllowances = (counterKey: CounterKey, accountId: string) => [
+  {
+    key: counterKey('email-changes:hour', accountId),
+    max: 3,
+    window: Temporal.Duration.from({ hours: 1 }),
+  },
+  {
+    key: counterKey('email-changes:day', accountId),
+    max: 12,
+    window: Temporal.Duration.from({ hours: 24 }),
+  },
+];
 
 type EmailChangeRequestResult =
   /** The address as it is kept: trimmed, in lower case. */
@@ -26,21 +40,25 @@ type EmailChangeRequestResult =
   /** It is the account's address already. */
   | { ok: false; error: 'same' }
   /** The sign-in isn't recent: the person confirms it is them first (ADR-0010 §6). */
-  | { ok: false; error: 'confirm' };
+  | { ok: false; error: 'confirm' }
+  /** The account asked too often: try again later (ADR-0017 §5, clarification). */
+  | { ok: false; error: 'later' };
 
 /**
  * Asks to make `input.email` the address of the session's account (ADR-0010 §1, §2, ADR-0018 §2),
  * after a recent sign-in (§6). The new address gets a link that makes the change, within the limit
- * on e-mails to it (ADR-0017 §5, clarification); until it is opened the account keeps its address.
- * An address that has an account gets nothing, and the answer is the same, so it never shows
- * whether an address has one (ADR-0010 §2).
+ * on e-mails to it, and the account within its limit on requests (ADR-0017 §5, clarifications);
+ * until the link is used the account keeps its address. An address that has an account gets
+ * nothing, and the answer is the same, so it never shows whether an address has one (ADR-0010 §2).
+ * A managed account must be refused here once there are any: taking one over has rules of its own,
+ * and its address is never mailed (ADR-0010 §7, clarification).
  */
 export async function requestEmailChange(
   context: EmailChangeContext,
   session: Session,
   input: unknown,
 ): Promise<EmailChangeRequestResult> {
-  const parsed = v.safeParse(emailChangeRequest, input);
+  const parsed = v.safeParse(signUpRequest, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
   const { email } = parsed.output;
@@ -51,6 +69,10 @@ export async function requestEmailChange(
       .from(accounts)
       .where(eq(accounts.email, email));
     if (owner?.id === session.accountId) return { ok: false, error: 'same' } as const;
+    // Counted for any other address, so the answer is the same whether it has an account.
+    if (!(await countAllowed(tx, changeAllowances(context.counterKey, session.accountId), now))) {
+      return { ok: false, error: 'later' } as const;
+    }
     if (owner) return { ok: true, email } as const;
     if (await countAllowed(tx, emailAllowances(context.counterKey, email), now)) {
       await queueAddressChangeEmail(tx, context.queue, session.accountId, 'email-change', email);
@@ -73,36 +95,67 @@ async function emailChangeLink(
   return { id: link.id, accountId: link.value.slice(0, space), email: link.value.slice(space + 1) };
 }
 
-/**
- * The new address the link with `token` confirms, if it still works: it was never used and is under
- * 30 minutes old. Null otherwise. Only someone who reads that address holds the link.
- */
-export async function emailChangeAddress(
-  context: Pick<SignInContext, 'auth' | 'clock'>,
-  token: string | undefined,
-): Promise<string | null> {
-  return (await emailChangeLink(context, token))?.email ?? null;
-}
-
-type EmailChangeResult =
+type EmailChangeLinkState =
   | { ok: true; email: string }
   /** The link was used already, has expired, or never was one. */
   | { ok: false; error: 'expired' }
+  /** The link was made for another account than the session's, which it leaves alone. */
+  | { ok: false; error: 'other-account' };
+
+/**
+ * The new address the link with `token` confirms for the session's account, if it still works: it
+ * was never used and is under 30 minutes old. Only someone who reads that address holds the link,
+ * and only the account it was made for, signed in, can use it (ADR-0017 §2).
+ */
+export async function emailChangeAddress(
+  context: Pick<SignInContext, 'auth' | 'clock'>,
+  session: Session,
+  token: string | undefined,
+): Promise<EmailChangeLinkState> {
+  const link = await emailChangeLink(context, token);
+  if (!link) return { ok: false, error: 'expired' };
+  if (link.accountId !== session.accountId) return { ok: false, error: 'other-account' };
+  return { ok: true, email: link.email };
+}
+
+type EmailChangeResult =
+  | EmailChangeLinkState
   /** The address has an account by now, which may be this one. */
   | { ok: false; error: 'taken' };
 
 /**
- * Makes the address the link with `token` was sent to the address of its account, once
- * (ADR-0010 §1, §2). The previous address is told, in the same transaction, without the new one
- * (ADR-0014 §2, ADR-0018 §2). Sessions stay signed in, as after setting a password.
+ * Makes the address the link with `token` was sent to the address of the session's account, once
+ * (ADR-0010 §1, §2). A link of another account changes nothing and keeps working (ADR-0017 §2).
+ * The previous address is told, in the same transaction, without the new one: the coordinator's
+ * decision under ADR-0018 §1, which Draft ADR-0028 §1 proposes to record (ADR-0014 §2). A reset
+ * link sent to it stops working, since the address is how the account is recovered (ADR-0010 §1,
+ * §8). Sessions stay signed in, as after setting a password.
  */
 export async function confirmEmailChange(
   context: Pick<PasswordResetContext, 'auth' | 'db' | 'clock' | 'queue'>,
+  session: Session,
   token: string | undefined,
 ): Promise<EmailChangeResult> {
   const link = await emailChangeLink(context, token);
   if (!link) return { ok: false, error: 'expired' };
+  if (link.accountId !== session.accountId) return { ok: false, error: 'other-account' };
   const at = new Date(context.clock.now().epochMilliseconds);
+  try {
+    return await confirmed(context, link, at);
+  } catch (error) {
+    // Signed up with, or confirmed for another account, in the meantime. The link is kept, and
+    // gives the same answer again.
+    if (refusedBy(error, 'accounts_email_unique')) return { ok: false, error: 'taken' };
+    throw error;
+  }
+}
+
+/** Uses `link` up and makes its address its account's, in one transaction. */
+function confirmed(
+  context: Pick<PasswordResetContext, 'db' | 'queue'>,
+  link: { id: string; accountId: string; email: string },
+  at: Date,
+): Promise<EmailChangeResult> {
   return context.db.transaction(async (tx) => {
     // Used up here, so a second use finds nothing.
     const used = await tx
@@ -124,6 +177,11 @@ export async function confirmEmailChange(
       .update(accounts)
       .set({ email: link.email, emailVerified: true, updatedAt: at })
       .where(eq(accounts.id, link.accountId));
+    await tx
+      .delete(verifications)
+      .where(
+        and(eq(verifications.purpose, 'password-reset'), eq(verifications.value, link.accountId)),
+      );
     await queueAddressChangeEmail(
       tx,
       context.queue,

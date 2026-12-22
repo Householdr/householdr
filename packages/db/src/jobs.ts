@@ -9,7 +9,10 @@ import type { Database, Transaction } from './connection';
 export interface Jobs {
   /** An account e-mail to send: the ID of its row in `auth.account_emails`. */
   'account-email': { id: string };
-  /** Deletes the links to sign up that expired a week ago: carries nothing (ADR-0012 §5). */
+  /**
+   * Deletes the e-mailed links to sign up or to change an address that expired a week ago, every
+   * hour: carries nothing (ADR-0012 §5, clarification).
+   */
   'expired-sign-up-links': Record<string, never>;
   /** Deletes the in-app notifications older than 90 days: carries nothing (ADR-0014 §7). */
   'expired-notifications': Record<string, never>;

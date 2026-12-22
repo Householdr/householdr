@@ -109,11 +109,13 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
     const link = 'https://householdr.example.org/change-email/a-token';
     const { subject, text, html } = written({ kind: 'email-change', to: 'sam@example.org', link });
     expect(subject).toBe('Confirm your new e-mail address for Householdr');
-    expect(text).toContain('The link works once, within 30 minutes.');
+    expect(text).toContain(
+      'Open it while you’re signed in to your Householdr account. It works once, within 30 minutes.',
+    );
     expect(html).toContain(`<a href="${link}">Use this address</a>`);
   });
 
-  it('tell the previous address, without the new one and with no link (ADR-0018 §2)', () => {
+  it('tell the previous address, without the new one and with no link (ADR-0018 §1)', () => {
     const { subject, text, html } = written({ kind: 'email-changed', to: 'robin@example.org' });
     expect(subject).toBe('The e-mail address of your Householdr account was changed');
     expect(text).toContain('This address no longer signs in to it');
