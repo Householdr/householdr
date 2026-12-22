@@ -162,6 +162,8 @@
     switch (form?.twoFactor) {
       case 'incorrect':
         return m['security.setup-incorrect']();
+      case 'restarted':
+        return m['security.setup-restarted']();
       case 'not-started':
         return m['security.setup-not-started']();
       case 'unavailable':
@@ -661,6 +663,8 @@
               use:enhance={afterChange(() => codesHeading)}
               class="flex flex-col gap-4"
             >
+              <!-- Says which setup this is, should another have been started elsewhere since. -->
+              <input type="hidden" name="key" value={setup.key} />
               <div class="flex flex-col gap-2">
                 <Label for="setup-code">{m['security.setup-code']()}</Label>
                 <Input

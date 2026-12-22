@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { mayTurnOffTwoFactor } from '@householdr/application';
 import { accounts, twoFactors, type Transaction } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
@@ -170,6 +171,17 @@ async function unfinishedSetup(
   return setupFor(await symmetricDecrypt({ key: secretConfig, data: row.secret }), row.email);
 }
 
+/**
+ * Whether `key` is the one of `setup`: the page that finishes a setup has to have shown it. Without
+ * this, a session alone could ask for the secret of a setup the person started elsewhere, or have
+ * them scan one it started itself (ADR-0028 §3).
+ */
+function shows(setup: TwoFactorSetup, key: unknown) {
+  if (typeof key !== 'string') return false;
+  const [own, sent] = [Buffer.from(setup.key), Buffer.from(key)];
+  return own.length === sent.length && timingSafeEqual(own, sent);
+}
+
 type FinishResult =
   /** On: the recovery codes, shown this once, and the session that replaced this one, with its cookie. */
   | { ok: true; recoveryCodes: string[]; session: Session; cookies: Cookie[] }
@@ -180,12 +192,17 @@ type FinishResult =
   | { ok: false; error: 'setup-code'; setup: TwoFactorSetup }
   /** The factor wasn't taken: with the setup, to try again (ADR-0028 §3). */
   | (FactorFailure & { setup: TwoFactorSetup })
+  /**
+   * The setup that waits isn't the one the page showed, as another was started since. Never with
+   * that setup, whose secret whoever started it has.
+   */
+  | { ok: false; error: 'restarted' }
   /** No setup waits to be finished. */
   | { ok: false; error: 'not-started' };
 
 /**
- * Finishes turning two-factor on, with one of the account's factors (ADR-0028 §3), and a code from
- * the app that was set up, which the library checks: from then on, a password sign-in asks for a
+ * Finishes turning two-factor on, with one of the account's factors (ADR-0028 §3), the key of the
+ * setup the page showed, and a code from the app that was set up with it, which the library checks: from then on, a password sign-in asks for a
  * code too, and the library starts a new session in place of this one. It makes ten recovery codes,
  * shown this once, and e-mails the member that two-factor was turned on, in one change (ADR-0010 §2,
  * ADR-0014 §2, §7).
@@ -194,11 +211,12 @@ export async function finishTwoFactor(
   context: TwoFactorContext,
   session: Session,
   headers: Headers,
-  input: { code?: unknown },
+  input: { key?: unknown; code?: unknown },
   factor: Factor,
 ): Promise<FinishResult> {
   const setup = await unfinishedSetup(context, session);
   if (!setup) return { ok: false, error: 'not-started' };
+  if (!shows(setup, input.key)) return { ok: false, error: 'restarted' };
   // Before the code: the library turns two-factor on as soon as it takes one.
   const checked = await checkFactor(context, session, 'two-factor-on', factor);
   if (!checked.ok) return { ...checked, setup };
@@ -212,6 +230,7 @@ export async function finishTwoFactor(
     const auth = await authWithin(context.auth, tx);
     const held = await unfinishedSetup({ auth, db: tx }, session);
     if (!held) return { ok: false, error: 'not-started' } as const;
+    if (!shows(held, input.key)) return { ok: false, error: 'restarted' } as const;
     let set: Headers;
     try {
       ({ headers: set } = await auth.api.verifyTOTP({

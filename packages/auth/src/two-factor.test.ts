@@ -165,7 +165,15 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     const wrong = String((Number(totpCode(started.setup.key)) + 1) % 1_000_000).padStart(6, '0');
     const factor = testPasswordFactor(password);
     for (const code of [wrong, '', 'one two', undefined]) {
-      expect(await finishTwoFactor(context, person.session, headers, { code }, factor)).toEqual({
+      expect(
+        await finishTwoFactor(
+          context,
+          person.session,
+          headers,
+          { key: started.setup.key, code },
+          factor,
+        ),
+      ).toEqual({
         ok: false,
         error: 'setup-code',
         setup: started.setup,
@@ -178,7 +186,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
       context,
       person.session,
       headers,
-      { code: totpCode(started.setup.key) },
+      { key: started.setup.key, code: totpCode(started.setup.key) },
       factor,
     );
     if (!finished.ok) throw new Error(finished.error);
@@ -211,7 +219,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     const started = await startTwoFactor(context, person.session);
     if (!started.ok) throw new Error(started.error);
     const headers = headersWith(person.cookie);
-    const code = { code: totpCode(started.setup.key) };
+    const code = { key: started.setup.key, code: totpCode(started.setup.key) };
     const { setup } = started;
     expect(await finishTwoFactor(context, person.session, headers, code, none)).toEqual({
       ok: false,
@@ -234,7 +242,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
       context,
       person.session,
       headersWith(person.cookie),
-      { code: totpCode(started.setup.key) },
+      { key: started.setup.key, code: totpCode(started.setup.key) },
       testPasswordFactor(password),
     );
     expect(finished).toMatchObject({ ok: true });
@@ -252,7 +260,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     const started = await startTwoFactor(context, session);
     if (!started.ok) throw new Error(started.error);
     const headers = headersWith(cookie);
-    const code = { code: totpCode(started.setup.key) };
+    const code = { key: started.setup.key, code: totpCode(started.setup.key) };
     const otherChange = await testPasskeyFactor(
       context,
       session,
@@ -286,12 +294,39 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
         context,
         person.session,
         headers,
-        { code: totpCode(first.setup.key) },
+        { key: first.setup.key, code: totpCode(first.setup.key) },
         factor,
       ),
-    ).toMatchObject({ ok: false, error: 'setup-code' });
+    ).toEqual({ ok: false, error: 'restarted' });
     // Once on, it isn't started again.
     await turnOnTestTwoFactor(context, person.session, person.cookie, testPasswordFactor(password));
+  });
+
+  it('gives nothing of a setup to whoever doesn’t send its key (ADR-0028 §3)', async () => {
+    const person = await signedIn();
+    const started = await startTwoFactor(context, person.session);
+    if (!started.ok) throw new Error(started.error);
+    const { key } = started.setup;
+    const code = totpCode(key);
+    const headers = headersWith(person.cookie);
+    for (const factor of [none, testPasswordFactor('wrong'), testPasswordFactor(password)]) {
+      for (const sent of [undefined, '', key.slice(1), `${key.slice(1)}A`.toLowerCase()]) {
+        expect(
+          await finishTwoFactor(context, person.session, headers, { key: sent, code }, factor),
+        ).toEqual({ ok: false, error: 'restarted' });
+      }
+    }
+    expect(await accountTwoFactor(context, person.session)).toEqual({ on: false });
+    // The setup itself waits as it was.
+    expect(
+      await finishTwoFactor(
+        context,
+        person.session,
+        headers,
+        { key, code },
+        testPasswordFactor(password),
+      ),
+    ).toMatchObject({ ok: true });
   });
 
   it('isn’t started again while it is on, and its secret and codes stay as they are', async () => {
@@ -378,7 +413,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
         context,
         session,
         headersWith(cookie),
-        { code: totpCode(first.setup.key) },
+        { key: first.setup.key, code: totpCode(first.setup.key) },
         testPasswordFactor(password),
       );
       await waitingFor(starting.rows[0]?.pid ?? 0);
@@ -391,8 +426,8 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
       // Never back into the pool, in case its transaction is still open.
       other.release(true);
     }
-    // The app has the first secret, so its code finishes nothing, and the page shows the new one.
-    expect(await finishing).toEqual({ ok: false, error: 'setup-code', setup: second.setup });
+    // The app has the first secret, so its code finishes nothing, and says nothing of the new one.
+    expect(await finishing).toEqual({ ok: false, error: 'restarted' });
     expect(await accountTwoFactor(context, session)).toEqual({ on: false });
     expect(await twoFactorRow(session.accountId)).toMatchObject({ verified: false });
   });
@@ -409,7 +444,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
         context,
         session,
         headersWith(cookie),
-        { code: totpCode(started.setup.key) },
+        { key: started.setup.key, code: totpCode(started.setup.key) },
         testPasswordFactor(password),
       ),
     ).rejects.toThrow('No queue.');

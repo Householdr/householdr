@@ -481,7 +481,7 @@ export async function turnOnTestTwoFactor(
     context,
     session,
     headers,
-    { code: totpCode(key) },
+    { key, code: totpCode(key) },
     factor,
   );
   if (!finished.ok) throw new Error(`Not finished: ${finished.error}`);

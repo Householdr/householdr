@@ -166,6 +166,32 @@ for (const javaScriptEnabled of [true, false]) {
       ).toBeVisible();
     });
 
+    test('doesn’t finish a setup started again elsewhere, nor show that one (ADR-0028 §3)', async ({
+      page,
+      context,
+      account,
+    }) => {
+      await signInWithForm(page, account);
+      const start = { name: 'Turn on two-factor authentication' };
+      await section(page).getByRole('button', start).click();
+      const key = ((await section(page).getByRole('code').textContent()) ?? '').replaceAll(' ', '');
+      const other = await context.newPage();
+      await other.goto('/security');
+      await section(other).getByRole('button', start).click();
+      await expect(section(other).getByRole('code')).toBeVisible();
+
+      await section(page).getByLabel('Code from the app').fill(totpCode(key));
+      await section(page).getByLabel('Your current password').fill(account.password);
+      await section(page).getByRole('button', { name: 'Turn on', exact: true }).click();
+      const refused = page.getByRole('region', { name: 'Two-factor authentication didn’t change' });
+      await expect(refused).toContainText('This setup was started again somewhere else');
+      await expect(refused).toBeFocused();
+      await expect(section(page).getByRole('code')).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(page, 'setup started again elsewhere');
+      // Starting again here gives a setup of its own, which turns it on.
+      await turnOn(page, account.password);
+    });
+
     test('asks for a code after the password, and refuses a wrong one', async ({
       page,
       account,

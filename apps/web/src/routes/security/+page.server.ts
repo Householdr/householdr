@@ -259,7 +259,8 @@ export const actions = {
     if (result.ok) return { twoFactor: 'setup' as const, setup: shown(result.setup) };
     return fail(409, { twoFactor: result.error });
   },
-  // Finishes it with a factor and the app's first code, and shows the recovery codes this once.
+  // Finishes it with a factor, the key this page showed and the app's first code, and shows the
+  // recovery codes this once.
   // Neither comes back into the page (ADR-0011 §6, clarification, ADR-0028 §3).
   finishTwoFactor: async ({ locals, request, cookies, getClientAddress }) => {
     const session = twoFactorSession(locals);
@@ -270,7 +271,7 @@ export const actions = {
       context,
       session,
       request.headers,
-      { code: form.get('code') },
+      { key: form.get('key'), code: form.get('code') },
       factor,
     );
     if (result.ok) {

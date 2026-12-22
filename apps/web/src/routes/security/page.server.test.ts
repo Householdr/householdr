@@ -599,7 +599,11 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     });
 
     const wrong = String((Number(totpCode(setup.key)) + 1) % 1_000_000).padStart(6, '0');
-    const refused = await send('finishTwoFactor', person, { code: wrong, ...factor });
+    const refused = await send('finishTwoFactor', person, {
+      key: setup.key,
+      code: wrong,
+      ...factor,
+    });
     expect(isActionFailure(refused.returned) && refused.returned).toMatchObject({
       status: 400,
       data: { twoFactor: 'incorrect', setup: { key: setup.key } },
@@ -608,6 +612,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     expect(JSON.stringify(refused.returned)).not.toContain(wrong);
 
     const finished = await send('finishTwoFactor', person, {
+      key: setup.key,
       code: totpCode(setup.key),
       ...factor,
     });
@@ -640,12 +645,12 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     const started = await send('startTwoFactor', person);
     const { key } = (started.returned as { setup: { key: string } }).setup;
     const code = totpCode(key);
-    const without = await send('finishTwoFactor', person, { code });
+    const without = await send('finishTwoFactor', person, { key, code });
     expect(isActionFailure(without.returned) && without.returned).toMatchObject({
       status: 400,
       data: { change: 'two-factor-on', factor: 'factor', setup: { key } },
     });
-    const wrong = { code, 'factor-password': 'not the password' };
+    const wrong = { key, code, 'factor-password': 'not the password' };
     const refused = await send('finishTwoFactor', person, wrong);
     expect(isActionFailure(refused.returned) && refused.returned).toMatchObject({
       status: 403,
@@ -657,8 +662,27 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     expect(sentBack).not.toContain(`"${code}"`);
     const loaded = await loadFor({ session: person.session, flags: withTwoFactor });
     expect(loaded.twoFactor).toEqual({ on: false });
-    const finished = await send('finishTwoFactor', person, { code, ...factor });
+    const finished = await send('finishTwoFactor', person, { key, code, ...factor });
     expect(finished.returned).toMatchObject({ twoFactor: 'on' });
+  });
+
+  it('sends nothing of a setup back without its key, or once another was started (ADR-0028 §3)', async () => {
+    const person = await signedInHere();
+    const keyOf = async () =>
+      ((await send('startTwoFactor', person)).returned as { setup: { key: string } }).setup.key;
+    const first = await keyOf();
+    const none = await send('finishTwoFactor', person);
+    const second = await keyOf();
+    const stale = { key: first, code: totpCode(first), ...factor };
+    for (const { returned } of [none, await send('finishTwoFactor', person, stale)]) {
+      expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
+        409,
+        { twoFactor: 'restarted' },
+      ]);
+    }
+    const loaded = await loadFor({ session: person.session, flags: withTwoFactor });
+    expect(loaded.twoFactor).toEqual({ on: false });
+    expect(JSON.stringify(loaded)).not.toContain(second);
   });
 
   it('confirms it’s you with a code while it is on, once the sign-in is old', async () => {
