@@ -142,10 +142,21 @@ jobs:
         run: pnpm typecheck
 
       - name: '🧪 Test: Unit'
+        id: unit
         if: ${{ !cancelled() }}
         env:
           TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
-        run: pnpm test --reporter=default --reporter=github-actions
+        run: >-
+          pnpm test --reporter=default --reporter=github-actions --reporter=junit
+          --outputFile.junit=test-results/unit.xml
+
+      # The results in the run summary, also when tests fail (ADR-0009 §9).
+      - name: '🧪 Test: Report'
+        if: ${{ !cancelled() && steps.unit.outcome != 'skipped' }}
+        uses: ./.github/actions/test-report
+        with:
+          path: test-results/unit.xml
+          title: Unit tests
 
       - name: '🧹 Lint: Flag expiry'
         if: ${{ !cancelled() }}
@@ -242,9 +253,18 @@ jobs:
           CACHED: ${{ steps.browser.outputs.cache-hit }}
 
       - name: '🧪 Test: E2E'
+        id: e2e
         env:
           TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres
         run: pnpm test:e2e
+
+      # The results in the run summary, with the accessibility violations by page (ADR-0009 §9).
+      - name: '🧪 Test: Report'
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        uses: ./.github/actions/test-report
+        with:
+          path: apps/web/test-results/e2e.xml
+          title: End-to-end tests
 
       # Traces and screenshots of the failures, for a few days (ADR-0009 §9).
       - name: '🗃️ Artifact: Upload report'
