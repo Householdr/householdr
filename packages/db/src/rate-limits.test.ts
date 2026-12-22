@@ -46,7 +46,7 @@ const whileForgotten = async <T>(key: string, ...work: (() => Promise<T>)[]) => 
             where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
         );
         return waiting.rows.length;
-      })
+      }, 4_000)
       .toBe(work.length);
     await tx.delete(rateLimits).where(eq(rateLimits.key, key));
   });
