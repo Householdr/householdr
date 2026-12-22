@@ -85,9 +85,12 @@ reachable only from your machine. The tests themselves run as the two roles of p
 superuser: the owner, which migrates, and the app's, which row-level security binds:
 
 ```sh
-docker run --rm -d -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18
+docker run --rm -d -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18 -c fsync=off
 export TEST_DATABASE_URL=postgres://postgres@localhost:5432/postgres
 ```
+
+`fsync=off` spares each drop a wait for every file the other tests' databases wrote to reach the
+disk: use it only on a throwaway test server, whose data needn't survive a crash.
 
 After changing `packages/db/src/schema.ts`, generate the migration with
 `pnpm --filter @householdr/db generate --name <what-changed>`, and review the SQL it writes. A new
@@ -107,6 +110,10 @@ on 8025), where the tests read them: run it with
 `PARAGLIDE_LOCALE=en-XA`, all text from the message catalogue shows accented, longer and in
 brackets, so a hard-coded string or a layout too tight for longer languages stands out
 (ADR-0016 §5).
+
+On WSL2, the wall clock can step back by up to a few seconds, about every 30 seconds
+(`systemd-journald` logs "Time jumped backwards"). An end-to-end test, which runs on the real clock,
+can then fail locally and pass in CI. Run the file again before looking for the cause in your change.
 
 Every feature starts with an accepted ADR (PROC-1); bug fixes, refactors, tests and copy fixes don't
 need one. Pull requests follow the [template](.github/pull_request_template.md) and the

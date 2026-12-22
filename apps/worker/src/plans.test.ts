@@ -260,7 +260,9 @@ describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
     });
     try {
       await queue.send('expired-notifications', {});
-      await expect.poll(() => kept(householdId), { timeout: 10_000 }).toBe(0);
+      // Draining runs the queue's jobs at once, without waiting out the worker's polls (TEST-2).
+      expect(await queue.drain('expired-notifications')).toMatchObject({ failed: 0 });
+      expect(await kept(householdId)).toBe(0);
     } finally {
       await queue.stop({ graceful: false });
     }
