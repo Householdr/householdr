@@ -19,7 +19,9 @@ const appendOnly = [
  * Brings the database up to the latest migration, those already run skipped, and then pg-boss's
  * tables and queues (ADR-0008 §10, clarification). It runs as the owner of the tables, and lets
  * `appRole`, the role the app and the worker connect as, read and write their data and nothing
- * more (ADR-0008 §9, clarification): of an append-only table, only read and add.
+ * more (ADR-0008 §9, clarification): of an append-only table, only read and add, and of pg-boss's
+ * own bookkeeping, only what its runtime instances write. It sets these grants again on every run,
+ * so it corrects a database migrated before.
  */
 export async function migrate(db: Database, appRole: string) {
   await run(db, { migrationsFolder });
@@ -37,4 +39,13 @@ export async function migrate(db: Database, appRole: string) {
   for (const table of appendOnly) {
     await db.execute(sql`revoke update, delete on ${sql.identifier(table)} from ${app}`);
   }
+  // pg-boss's "Runtime roles" (GHSA-hv8m-hv26-jwwv). Migrating runs the commands stored in `bam` as
+  // the owner, so the app's role only reads them. Of `version` it changes only the times that an
+  // instance with `migrate: false` stamps: revoking UPDATE on the table revokes it on its columns,
+  // so these are granted again after it, on every run.
+  await db.execute(sql`revoke insert, update, delete on pgboss.bam from ${app}`);
+  await db.execute(sql`revoke insert, update, delete on pgboss.version from ${app}`);
+  await db.execute(
+    sql`grant update (cron_on, flow_on, reindex_on, monitor_backoff_on) on pgboss.version to ${app}`,
+  );
 }

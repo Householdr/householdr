@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from './connection';
 import { jobQueue, queueJob, type Jobs } from './jobs';
 import { migrate } from './migrate';
-import { testDatabase } from './testing';
+import { refusal, testDatabase } from './testing';
 
 // The job queue (ADR-0008 §10, clarification), on a real database (TEST-11).
 
@@ -105,5 +105,74 @@ describe('the job queue', () => {
       { household, week: '2026-10-19' },
     ]);
     expect(jobs).toHaveLength(3);
+  });
+});
+
+/** PostgreSQL's code for a statement the role lacks the privilege for. */
+const insufficientPrivilege = '42501';
+
+// pg-boss's "Runtime roles" (GHSA-hv8m-hv26-jwwv): the migration step runs pg-boss with
+// `migrate: true` as the tables' owner, and that runs the commands stored in `bam` as the owner. The
+// app's role, which the app and the worker run as with `migrate: false`, mustn't be able to store one.
+describe('the app’s role in pg-boss’s tables (ADR-0017 §2)', () => {
+  it('can’t store, change or remove a command that the migration step runs', async () => {
+    const store = sql`insert into pgboss.bam (name, version, status, table_name, command)
+      values ('stored', 1, 'completed', 'job', 'select 1')`;
+    expect(await refusal(db.execute(store))).toBe(insufficientPrivilege);
+    expect(await refusal(db.execute(sql`update pgboss.bam set command = 'select 1'`))).toBe(
+      insufficientPrivilege,
+    );
+    expect(await refusal(db.execute(sql`delete from pgboss.bam`))).toBe(insufficientPrivilege);
+  });
+
+  it('changes only the times a runtime instance stamps in pg-boss’s version row', async () => {
+    await expect(
+      db.execute(sql`update pgboss.version set cron_on = cron_on, flow_on = flow_on,
+        reindex_on = reindex_on, monitor_backoff_on = monitor_backoff_on`),
+    ).resolves.toBeDefined();
+    // Only an instance with `migrate: true` stamps `bam_on`, as it runs the stored commands.
+    for (const change of [
+      sql`update pgboss.version set bam_on = bam_on`,
+      sql`update pgboss.version set version = version`,
+      sql`insert into pgboss.version (version) values (0)`,
+      sql`delete from pgboss.version`,
+    ]) {
+      expect(await refusal(db.execute(change))).toBe(insufficientPrivilege);
+    }
+  });
+
+  it('loses what a database migrated before granted it, once migrated again', async () => {
+    await owner.execute(
+      sql`grant insert, update, delete on pgboss.bam, pgboss.version to householdr_test_app`,
+    );
+    await migrate(owner, 'householdr_test_app');
+    expect(await refusal(db.execute(sql`update pgboss.bam set command = 'select 1'`))).toBe(
+      insufficientPrivilege,
+    );
+    expect(await refusal(db.execute(sql`update pgboss.version set bam_on = bam_on`))).toBe(
+      insufficientPrivilege,
+    );
+    await expect(
+      db.execute(sql`update pgboss.version set cron_on = cron_on`),
+    ).resolves.toBeDefined();
+  });
+
+  it('sends, fetches and completes a job, and starts the worker’s queue', async () => {
+    const id = crypto.randomUUID();
+    await queue.send('account-email', { id });
+    const [job] = await queue.fetch('account-email');
+    if (!job) throw new Error('Nothing fetched');
+    expect(job.data).toEqual({ id });
+    await queue.complete('account-email', job.id);
+    expect(await queue.findJobs('account-email', { id: job.id })).toMatchObject([
+      { state: 'completed' },
+    ]);
+
+    const worker = jobQueue(db, { worker: true });
+    const errors: unknown[] = [];
+    worker.on('error', (error) => errors.push(error));
+    await worker.start();
+    await worker.stop({ graceful: false });
+    expect(errors).toEqual([]);
   });
 });
