@@ -361,8 +361,10 @@ A child can take part in three ways, in increasing independence:
 > The **guardianships** the account holds end with it. The delete page warns when that leaves a
 > child without a guardian, but doesn't stop the deletion
 > ([ADR-0018](0018-household-safety.md) §2). Consents it gave are kept for their year
-> ([ADR-0012](0012-privacy-and-data-protection.md) §5, clarification). Deleting an account is not
-> logged, as leaving isn't ([ADR-0018](0018-household-safety.md) §8), and sends no e-mail.
+> ([ADR-0012](0012-privacy-and-data-protection.md) §5, clarification). Like leaving, deleting an
+> account is not logged and sends no e-mail ([ADR-0018](0018-household-safety.md) §8). Other members
+> get no e-mail, push or in-app notice either: work that moves to them simply appears in their
+> plans, and heads see only the membership change.
 
 ## Alternatives considered
 
