@@ -172,13 +172,14 @@ Children get a simpler version of the same story.
   follows the reader's language the same way, until a head renames it.
 
   > **Clarification (2026-12-22):** when a template's copy is added and the household doesn't have
-  > its catalogue area yet, the copy goes into an area the household's heads added whose name is the
-  > catalogue area's name as the household reads it, in its language at that moment, compared
-  > whatever the case as area names are (ADR-0001 §1, clarification), instead of a second area being
-  > added: a household in Dutch with "keuken" gets its kitchen copies there. The match is made each
-  > time a copy is added; a later change of language moves no task and merges no areas. The same
-  > comparison keeps names apart the other way: a head can't add an area, or rename one, to the name
-  > of an area from the catalogue as the household reads it, while that area follows the reader.
+  > its catalogue area yet, the copy goes into the household's area whose name is the catalogue
+  > area's name in the household's language at that moment, whoever named that area (its heads, or
+  > a head renaming one from the catalogue), compared whatever the case as area names are (ADR-0001
+  > §1, clarification), instead of a second area being added: a household in Dutch with "keuken"
+  > gets its kitchen copies there. The match is made each time a copy is added; a later change of
+  > language moves no task and merges no areas. The same comparison keeps names apart the other way:
+  > a head can't add an area, or rename one, to the name of one of the household's areas from the
+  > catalogue as the household reads it, while that area follows the reader.
 - A task with an **interval since last done** asks when it was last done. Its first due date is that
   day plus the interval; "don't know" spreads the first due dates of such tasks across their intervals,
   so they don't all fall in the first week ([ADR-0004](0004-recurrence-schedules.md) §8).
