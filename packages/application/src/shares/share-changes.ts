@@ -90,6 +90,7 @@ export async function keepDefaultShare(
     ended?: boolean;
   },
 ) {
+  if (planning.firstWeek === undefined) return;
   const { householdId, memberId, basis, set, ended = false } = member;
   const next = (await nextUnpublishedWeek(tx, planning, now)).start.toString();
   const open = await tx
