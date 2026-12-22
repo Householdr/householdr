@@ -17,7 +17,7 @@ import {
   turnOnTestTwoFactor,
 } from './testing';
 import type { TwoFactorContext } from './two-factor';
-import { codeAwaited, signInWithCode } from './two-factor-sign-in';
+import { codeAwaited, signInWithCode, useAppCode } from './two-factor-sign-in';
 import { accountEmailSent, prepareAccountEmail } from './account-emails';
 
 // Signing in with a password and then a code (ADR-0010 §2), its waits (§2, clarification) and
@@ -177,6 +177,14 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
         code: totpCode(person.key, Temporal.Now.instant().add({ seconds: 30 })),
       }),
     ).toMatchObject({ ok: true });
+  });
+
+  it('lets one of the requests that bring the same code at once use it', async () => {
+    const account = crypto.randomUUID();
+    const answers = await Promise.all(
+      Array.from({ length: 10 }, () => useAppCode(test.context, account, '123456')),
+    );
+    expect(answers.filter(Boolean)).toHaveLength(1);
   });
 
   it('signs in with a recovery code, however it is typed, and each works once', async () => {
