@@ -34,8 +34,13 @@ const generated = fc
     windows: fc.array(
       fc.record({
         // Close together often, so that reminders combine.
-        opens: fc.oneof(minutes, fc.integer({ min: 600, max: 615 })),
-        length: fc.integer({ min: 1, max: 48 * 60 }),
+        opens: fc.oneof(
+          // The second day, after the clocks change, included.
+          fc.integer({ min: 0, max: 48 * 60 - 1 }),
+          fc.integer({ min: 600, max: 615 }),
+        ),
+        // Often around the hour up to which there is only the first reminder.
+        length: fc.oneof(fc.integer({ min: 1, max: 90 }), fc.integer({ min: 1, max: 48 * 60 })),
         isOpen: fc.boolean(),
         member: owner,
       }),
@@ -125,6 +130,39 @@ describe('dueReminders invariants (ADR-0014 §4, clarification)', () => {
     );
   });
 
+  it('reminds of every open occurrence of a member with an account, unless away', async () => {
+    await fc.assert(
+      fc.property(generated, ({ base, household }) => {
+        const named = ticked({ ...household, awayPeriods: [] }, base).came.flatMap(
+          ({ member, occurrences }) => occurrences.map((id) => `${member} ${id}`),
+        );
+        const expected = household.occurrences
+          .filter(({ isOpen, member }) => isOpen && (member === 'ann' || member === 'bob'))
+          .map(({ id, member }) => `${String(member)} ${id}`);
+        expect(new Set(named)).toEqual(new Set(expected));
+      }),
+    );
+  });
+
+  it('never comes before the window opens, unless quiet hours or another bring it on', async () => {
+    await fc.assert(
+      fc.property(generated, ({ base, household }) => {
+        for (const { member, at, occurrences } of ticked(household, base).came) {
+          const { quiet: hours } = household.members.find(({ id }) => id === member)!;
+          const isQuiet = (time: Temporal.Instant) =>
+            !pushTime(time, hours, household.timeZone).equals(time);
+          for (const id of occurrences) {
+            const { start: opens, end } = household.occurrences.find((o) => o.id === id)!;
+            const lasts = opens.until(end).total('minutes');
+            if (isQuiet(opens) || (lasts > 60 && isQuiet(end.subtract({ hours: 1 })))) continue;
+            // At most 5 minutes early, together with another.
+            expect(at.until(opens).total('minutes')).toBeLessThanOrEqual(5);
+          }
+        }
+      }),
+    );
+  });
+
   it('decides every reminder, and leaves over 5 minutes between two to a member', async () => {
     await fc.assert(
       fc.property(generated, ({ base, household }) => {
@@ -142,24 +180,39 @@ describe('dueReminders invariants (ADR-0014 §4, clarification)', () => {
   });
 });
 
+/** What comes of Ann's pushes, each decided as its notification comes and again after a wait. */
+function pushes(household: HouseholdReminders, from: Temporal.Instant) {
+  return ticked(household, from)
+    .came.filter(({ member }) => member === 'ann')
+    .map(({ at, occurrences }) => {
+      const reminder = { notifiedAt: at, occurrences };
+      const first = reminderPush(reminder, 'ann', household, at);
+      if (first.kind !== 'wait') return { ...reminder, at, push: first };
+      const push = reminderPush(reminder, 'ann', household, first.until);
+      return { ...reminder, at: first.until, push };
+    });
+}
+
 describe('reminderPush invariants (ADR-0014 §4, clarification)', () => {
-  it("never goes out in quiet hours or while the member can't, nor a day late", async () => {
+  it("waits once, out of quiet hours and until the member can, and then goes if it's of use", async () => {
     await fc.assert(
       fc.property(generated, ({ base, household, ann }) => {
-        for (const { member, at, occurrences } of ticked(household, base).came) {
-          if (member !== 'ann') continue;
-          const push = reminderPush({ notifiedAt: at, occurrences }, ann, household, at);
-          expect(Temporal.Instant.compare(push.at, at)).toBeGreaterThanOrEqual(0);
-          expect(pushTime(push.at, ann.quiet, household.timeZone)).toEqual(push.at);
+        for (const { notifiedAt, occurrences, at, push } of pushes(household, base)) {
+          expect(Temporal.Instant.compare(at, notifiedAt)).toBeGreaterThanOrEqual(0);
+          expect(pushTime(at, ann.quiet, household.timeZone)).toEqual(at);
           if (ann.cannotUntil) {
-            expect(Temporal.Instant.compare(push.at, ann.cannotUntil)).toBeGreaterThanOrEqual(0);
+            expect(Temporal.Instant.compare(at, ann.cannotUntil)).toBeGreaterThanOrEqual(0);
           }
-          if (push.occurrences.length > 0) {
-            expect(push.at.since(at).total('hours')).toBeLessThan(24);
-          }
-          // Decided again when it is due, it goes out as foreseen.
-          expect(reminderPush({ notifiedAt: at, occurrences }, ann, household, push.at)).toEqual(
-            push,
+          const today = at.toZonedDateTimeISO(household.timeZone).toPlainDate();
+          const isInTime =
+            at.since(notifiedAt).total('hours') < 24 &&
+            !household.awayPeriods.some(({ from }) => from.equals(today));
+          const open = occurrences.filter((id) => {
+            const { end } = household.occurrences.find((o) => o.id === id)!;
+            return isInTime && Temporal.Instant.compare(end, at) > 0;
+          });
+          expect(push).toEqual(
+            open.length > 0 ? { kind: 'send', occurrences: open } : { kind: 'drop' },
           );
         }
       }),
@@ -170,15 +223,9 @@ describe('reminderPush invariants (ADR-0014 §4, clarification)', () => {
 describe('reminderPushTimes invariants (ADR-0014 §4, clarification)', () => {
   it('foresees every push, if nothing changes', async () => {
     await fc.assert(
-      fc.property(generated, ({ base, household, ann }) => {
-        const pushed = ticked(household, base)
-          .came.filter(({ member }) => member === 'ann')
-          .map(({ at, occurrences }) =>
-            reminderPush({ notifiedAt: at, occurrences }, ann, household, at),
-          )
-          .filter(({ occurrences }) => occurrences.length > 0)
-          .map(({ at }) => at);
-        expect(reminderPushTimes(household, ann, [], base)).toEqual(pushed);
+      fc.property(generated, ({ base, household }) => {
+        const sent = pushes(household, base).filter(({ push }) => push.kind === 'send');
+        expect(reminderPushTimes(household, 'ann', [], base)).toEqual(sent.map(({ at }) => at));
       }),
     );
   });

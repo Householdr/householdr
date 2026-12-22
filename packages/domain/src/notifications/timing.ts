@@ -118,7 +118,8 @@ export function emailTime(
  * it were `sent`: fewer than 5 since the day began in `timeZone`, the zone of the household it
  * comes from, whatever household they came from (ADR-0014 §4–§5, clarifications). One that isn't a
  * fixed-task reminder leaves room for the pushes of `reminders` still to go out that day, given
- * when they do, as `reminderPushTimes` gives them (§4, clarification).
+ * when they do, as `reminderPushTimes` gives them for each of the account's households (§4,
+ * clarification): only reminders that are pushed to it, not those it gets by e-mail or in the app.
  */
 export function underCeiling(
   sent: readonly Temporal.Instant[],

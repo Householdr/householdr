@@ -116,7 +116,7 @@ describe('reminderTime invariants (ADR-0014 §4, clarification)', () => {
 });
 
 describe('underCeiling invariants (ADR-0014 §4, clarification)', () => {
-  it('lets every reminder still to come through after another push it lets through', async () => {
+  it('lets another push through exactly when every reminder to come still fits after it', async () => {
     const hours = fc.integer({ min: 0, max: 23 });
     await fc.assert(
       fc.property(
@@ -124,9 +124,11 @@ describe('underCeiling invariants (ADR-0014 §4, clarification)', () => {
         hours,
         fc.array(hours, { maxLength: 6 }),
         zone,
-        (before, hour, after, timeZone) => {
+        // Both daylight-saving changes, and a day without one.
+        fc.constantFrom('2026-03-29', '2026-10-08', '2026-10-25'),
+        (before, hour, after, timeZone, date) => {
           const on = (h: number) =>
-            Temporal.PlainDate.from('2026-10-08')
+            Temporal.PlainDate.from(date)
               .toZonedDateTime({ timeZone, plainTime: { hour: h } })
               .toInstant();
           const sent = before.filter((h) => h <= hour).map(on);
@@ -134,7 +136,9 @@ describe('underCeiling invariants (ADR-0014 §4, clarification)', () => {
             .filter((h) => h >= hour)
             .toSorted((a, b) => a - b)
             .map(on);
-          if (!underCeiling(sent, on(hour), timeZone, reminders)) return;
+          const allowed = underCeiling(sent, on(hour), timeZone, reminders);
+          expect(allowed).toBe(sent.length + 1 + reminders.length <= 5);
+          if (!allowed) return;
           sent.push(on(hour));
           for (const reminder of reminders) {
             expect(underCeiling(sent, reminder, timeZone)).toBe(true);

@@ -191,6 +191,22 @@ describe('underCeiling (ADR-0014 §4, clarification)', () => {
     expect(underCeiling(sent, now, brussels, [at('2026-10-08T22:00:00Z')])).toBe(true);
   });
 
+  it('leaves room until the day ends, also when clocks change', () => {
+    const four = (day: string) => [6, 7, 8, 9].map((hour) => at(`${day}T0${String(hour)}:00:00Z`));
+    // 23:30 on 25 October 2026 in Brussels, a day of 25 hours.
+    expect(
+      underCeiling(four('2026-10-25'), at('2026-10-25T12:00:00Z'), brussels, [
+        at('2026-10-25T22:30:00Z'),
+      ]),
+    ).toBe(false);
+    // 00:10 on 30 March, after a day of 23 hours: the next day's.
+    expect(
+      underCeiling(four('2026-03-29'), at('2026-03-29T12:00:00Z'), brussels, [
+        at('2026-03-29T22:10:00Z'),
+      ]),
+    ).toBe(true);
+  });
+
   it('counts the calendar day in the zone of the household the push comes from', () => {
     const fifth = [...sent, at('2026-10-08T16:00:00Z')];
     // 22:30 UTC is the 9th in Brussels: a new day.

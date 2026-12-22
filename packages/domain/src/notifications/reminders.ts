@@ -1,5 +1,5 @@
 import { householdDate } from '../households/date';
-import type { AwayPeriod } from '../schedules/since-last-done';
+import { isAway, type AwayPeriod } from '../schedules/since-last-done';
 import type { QuietHours } from './preferences';
 import { isTooLate, pushTime, reminderTime } from './timing';
 
@@ -40,6 +40,10 @@ export interface HouseholdReminders {
   awayPeriods: readonly AwayPeriod[];
   /** Those with an account; a reminder for anyone else never comes. */
   members: readonly RemindedMember[];
+  /**
+   * Those of every published plan whose window hasn't closed, next week's included: quiet hours can
+   * move a reminder up to a day before its window opens, such as Monday's 05:00 to Sunday evening.
+   */
   occurrences: readonly RemindedOccurrence[];
 }
 
@@ -101,13 +105,11 @@ function mayRemind(
   { awayPeriods, timeZone }: HouseholdReminders,
   at: Temporal.Instant,
 ): boolean {
-  const day = householdDate(at, timeZone);
-  const isAway = awayPeriods.some(
-    ({ from, to }) =>
-      Temporal.PlainDate.compare(from, day) <= 0 && Temporal.PlainDate.compare(day, to) <= 0,
-  );
   return (
-    occurrence.isOpen && occurrence.member === member && isAfter(occurrence.end, at) && !isAway
+    occurrence.isOpen &&
+    occurrence.member === member &&
+    isAfter(occurrence.end, at) &&
+    !isAway(householdDate(at, timeZone), awayPeriods)
   );
 }
 
@@ -146,54 +148,80 @@ interface PendingReminder {
   occurrences: readonly string[];
 }
 
-/** When a push may go out, and the occurrences it is still about then. */
-interface ReminderPush {
-  at: Temporal.Instant;
-  occurrences: string[];
-}
+/**
+ * What to do about a push now: send it, about the occurrences it is still about; decide it again at
+ * `until`, or sooner if the member can after all; or never send it.
+ */
+type ReminderPush =
+  | { kind: 'send'; occurrences: string[] }
+  | { kind: 'wait'; until: Temporal.Instant }
+  | { kind: 'drop' };
 
 /**
- * When the push of `reminder`, tried at `now`, may go out, and what it is still about then, as far
- * as is known now (ADR-0014 §4, clarification): once the member can again and outside their quiet
- * hours, for the occurrences they may still be reminded of. Without any, or a day after its
- * notification, it isn't sent. One to go out later is decided again then, or when the member can
- * after all, as either may change what it is about.
+ * When the push of `reminder`, tried at `now`, can go out, as far as is known then, and what it is
+ * still about by that time (ADR-0014 §4, clarification): once the member can again and outside
+ * their quiet hours, for the occurrences they may still be reminded of, in the notification's
+ * order. It is about none a day after its notification.
  */
-export function reminderPush(
+function foreseen(
   reminder: PendingReminder,
   member: RemindedMember,
   household: HouseholdReminders,
   now: Temporal.Instant,
-): ReminderPush {
+): { at: Temporal.Instant; occurrences: string[] } {
   const can = member.cannotUntil ? later(member.cannotUntil, now) : now;
   const at = pushTime(can, member.quiet, household.timeZone);
   if (isTooLate(reminder.notifiedAt, at)) return { at, occurrences: [] };
-  const named = new Set(reminder.occurrences);
   return {
     at,
-    occurrences: household.occurrences
-      .filter(({ id }) => named.has(id))
-      .filter((occurrence) => mayRemind(occurrence, member.id, household, at))
-      .map(({ id }) => id),
+    occurrences: reminder.occurrences.filter((named) =>
+      household.occurrences.some(
+        (occurrence) => occurrence.id === named && mayRemind(occurrence, member.id, household, at),
+      ),
+    ),
   };
 }
 
 /**
- * When each push of reminders still to come to `member` from the household goes out, as far as is
- * known at `now`: those of the `pending` notifications, and those of reminders not yet due. The
- * day's other pushes leave room for them, as `underCeiling` decides (ADR-0014 §4, clarification).
+ * What to do at `now` about the push of `reminder` to the member with ID `member` (ADR-0014 §4,
+ * clarification). It waits while they can't and in their quiet hours, even if it would have nothing
+ * left to say by then, as "I can after all" may come first. It is dropped once it has nothing left
+ * to say, a day after its notification, or when they no longer have an account in the household.
+ * The daily ceiling is `underCeiling`'s.
+ */
+export function reminderPush(
+  reminder: PendingReminder,
+  member: string,
+  household: HouseholdReminders,
+  now: Temporal.Instant,
+): ReminderPush {
+  const reminded = household.members.find(({ id }) => id === member);
+  if (!reminded) return { kind: 'drop' };
+  const { at, occurrences } = foreseen(reminder, reminded, household, now);
+  if (isAfter(at, now)) return { kind: 'wait', until: at };
+  return occurrences.length > 0 ? { kind: 'send', occurrences } : { kind: 'drop' };
+}
+
+/**
+ * When each push of reminders still to come from the household to the member with ID `member` goes
+ * out, as far as is known at `now`: those of their `pending` notifications, and those of reminders
+ * not yet due. `underCeiling` keeps room for them among the day's other pushes (ADR-0014 §4,
+ * clarification), so the caller joins those of each of the account's households, and asks only
+ * for a member whose reminders are pushed: one who gets them by e-mail or in the app has none.
  */
 export function reminderPushTimes(
   household: HouseholdReminders,
-  member: RemindedMember,
+  member: string,
   pending: readonly PendingReminder[],
   now: Temporal.Instant,
 ): Temporal.Instant[] {
+  const reminded = household.members.find(({ id }) => id === member);
+  if (!reminded) return [];
   const planned: { notifiedAt: Temporal.Instant; occurrences: string[] }[] = [];
   const reminders = household.occurrences
     .flatMap((occurrence) => upcoming(occurrence, household))
     .map(({ occurrence, at }) => ({ occurrence, at: later(at, now) }))
-    .filter(({ occurrence, at }) => mayRemind(occurrence, member.id, household, at))
+    .filter(({ occurrence, at }) => mayRemind(occurrence, member, household, at))
     .toSorted((a, b) => Temporal.Instant.compare(a.at, b.at));
   for (const { occurrence, at } of reminders) {
     const last = planned.at(-1);
@@ -201,7 +229,7 @@ export function reminderPushTimes(
     else planned.push({ notifiedAt: at, occurrences: [occurrence.id] });
   }
   return [...pending, ...planned]
-    .map((reminder) => reminderPush(reminder, member, household, later(reminder.notifiedAt, now)))
+    .map((reminder) => foreseen(reminder, reminded, household, later(reminder.notifiedAt, now)))
     .filter(({ occurrences }) => occurrences.length > 0)
     .map(({ at }) => at);
 }

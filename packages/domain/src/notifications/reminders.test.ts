@@ -95,6 +95,19 @@ describe('dueReminders (ADR-0014 §4, clarification)', () => {
     });
   });
 
+  it('comes the evening before a morning clocks change, either way', () => {
+    for (const [evening, morning] of [
+      ['2026-03-28', '2026-03-29'],
+      ['2026-10-24', '2026-10-25'],
+    ] as const) {
+      const early = household([occurrence('early', `${morning}T05:00`, `${morning}T07:00`)]);
+      expect(dueReminders(early, local(`${evening}T21:28`))).toEqual(none);
+      expect(dueReminders(early, local(`${evening}T21:29`)).notifications).toEqual([
+        { member: 'ann', occurrences: ['early'] },
+      ]);
+    }
+  });
+
   it("takes along a member's reminders due within 5 minutes, and nobody else's", () => {
     const at = (id: string, start: string, member = 'ann') =>
       occurrence(id, start, '2026-10-12T18:00', { member });
@@ -159,18 +172,27 @@ describe('dueReminders (ADR-0014 §4, clarification)', () => {
 describe('reminderPush (ADR-0014 §4, clarification)', () => {
   const now = local('2026-10-12T14:00');
   const reminder = { notifiedAt: now, occurrences: ['bin'] };
+  const drop = { kind: 'drop' };
+  const annCannot = (until: string) => ({ members: [{ ...ann, cannotUntil: local(until) }, bob] });
 
-  it('goes out at once, about what may still be reminded of', () => {
-    expect(reminderPush(reminder, ann, household([bin]), now)).toEqual({
-      at: now,
+  it("goes out at once, about what may still be reminded of, in the notification's order", () => {
+    expect(reminderPush(reminder, 'ann', household([bin]), now)).toEqual({
+      kind: 'send',
       occurrences: ['bin'],
     });
-    const other = occurrence('other', '2026-10-12T14:00', '2026-10-12T18:00', { isOpen: false });
-    const both = { ...reminder, occurrences: ['bin', 'other'] };
-    expect(reminderPush(both, ann, household([bin, other]), now).occurrences).toEqual(['bin']);
+    const other = { ...bin, id: 'other' };
+    const both = { ...reminder, occurrences: ['other', 'bin'] };
+    expect(reminderPush(both, 'ann', household([bin, other]), now)).toEqual({
+      kind: 'send',
+      occurrences: ['other', 'bin'],
+    });
+    expect(reminderPush(both, 'ann', household([bin, { ...other, isOpen: false }]), now)).toEqual({
+      kind: 'send',
+      occurrences: ['bin'],
+    });
   });
 
-  it('is about nothing once done, no longer theirs, gone, closed, or the household is away', () => {
+  it('is dropped once done, no longer theirs, gone, closed, or the household is away', () => {
     const awayPeriods = [{ from: day('2026-10-12'), to: day('2026-10-12') }];
     for (const changed of [
       household([{ ...bin, isOpen: false }]),
@@ -178,31 +200,39 @@ describe('reminderPush (ADR-0014 §4, clarification)', () => {
       household([]),
       household([{ ...bin, end: now }]),
       household([bin], { awayPeriods }),
+      // They left.
+      household([bin], { members: [bob] }),
     ]) {
-      expect(reminderPush(reminder, ann, changed, now)).toEqual({ at: now, occurrences: [] });
+      expect(reminderPush(reminder, 'ann', changed, now)).toEqual(drop);
     }
   });
 
   it("waits until the member can again, then until quiet hours end (ADR-0005 §3, 'I can't')", () => {
     const long = occurrence('bin', '2026-10-12T14:00', '2026-10-13T12:00');
+    const send = { kind: 'send', occurrences: ['bin'] };
     // Until midnight, in quiet hours that end at 07:30.
-    const cannot = { ...ann, cannotUntil: local('2026-10-13T00:00') };
-    const held = { at: local('2026-10-13T07:30'), occurrences: ['bin'] };
-    expect(reminderPush(reminder, cannot, household([long]), now)).toEqual(held);
+    const cannot = household([long], annCannot('2026-10-13T00:00'));
+    const until = local('2026-10-13T07:30');
+    expect(reminderPush(reminder, 'ann', cannot, now)).toEqual({ kind: 'wait', until });
+    expect(reminderPush(reminder, 'ann', cannot, until)).toEqual(send);
     // "I can after all".
-    expect(reminderPush(reminder, ann, household([long]), now).at).toEqual(now);
+    expect(reminderPush(reminder, 'ann', household([long]), now)).toEqual(send);
     // One that ended since holds nothing.
-    expect(reminderPush(reminder, { ...ann, cannotUntil: now }, household([long]), now).at).toEqual(
-      now,
-    );
+    const ended = household([long], annCannot('2026-10-12T14:00'));
+    expect(reminderPush(reminder, 'ann', ended, now)).toEqual(send);
   });
 
-  it('has nothing left to say then if the window closes first, or a day has passed', () => {
-    const cannot = { ...ann, cannotUntil: local('2026-10-13T00:00') };
-    expect(reminderPush(reminder, cannot, household([bin]), now).occurrences).toEqual([]);
-    const long = occurrence('bin', '2026-10-12T14:00', '2026-10-15T12:00');
-    const longer = { ...ann, cannotUntil: local('2026-10-13T14:00') };
-    expect(reminderPush(reminder, longer, household([long]), now).occurrences).toEqual([]);
+  it('still waits if the window closes first, as they may be able after all, and drops then', () => {
+    const cannot = household([bin], annCannot('2026-10-13T00:00'));
+    const until = local('2026-10-13T07:30');
+    expect(reminderPush(reminder, 'ann', cannot, now)).toEqual({ kind: 'wait', until });
+    expect(reminderPush(reminder, 'ann', cannot, until)).toEqual(drop);
+  });
+
+  it('is dropped a day after its notification', () => {
+    const long = household([occurrence('bin', '2026-10-12T14:00', '2026-10-15T12:00')]);
+    expect(reminderPush(reminder, 'ann', long, local('2026-10-13T13:59')).kind).toBe('send');
+    expect(reminderPush(reminder, 'ann', long, local('2026-10-13T14:00'))).toEqual(drop);
   });
 });
 
@@ -215,8 +245,8 @@ describe('reminderPushTimes (ADR-0014 §4, clarification)', () => {
     const held = occurrence('held', '2026-10-12T08:00', '2026-10-12T13:00', {
       settled: ['start', 'nudge'],
     });
-    const pending = [{ notifiedAt: local('2026-10-12T12:00'), occurrences: ['held'] }];
-    expect(reminderPushTimes(household([bin, soon, his, held]), ann, pending, now)).toEqual([
+    const pending = [{ notifiedAt: now, occurrences: ['held'] }];
+    expect(reminderPushTimes(household([bin, soon, his, held]), 'ann', pending, now)).toEqual([
       now,
       local('2026-10-12T14:00'),
       local('2026-10-12T17:00'),
@@ -224,9 +254,13 @@ describe('reminderPushTimes (ADR-0014 §4, clarification)', () => {
   });
 
   it("leaves out those whose window closes while the member can't, or that fall while away", () => {
-    const cannot = { ...ann, cannotUntil: local('2026-10-13T00:00') };
-    expect(reminderPushTimes(household([bin]), cannot, [], now)).toEqual([]);
+    const members = [{ ...ann, cannotUntil: local('2026-10-13T00:00') }];
+    expect(reminderPushTimes(household([bin], { members }), 'ann', [], now)).toEqual([]);
     const awayPeriods = [{ from: day('2026-10-12'), to: day('2026-10-12') }];
-    expect(reminderPushTimes(household([bin], { awayPeriods }), ann, [], now)).toEqual([]);
+    expect(reminderPushTimes(household([bin], { awayPeriods }), 'ann', [], now)).toEqual([]);
+  });
+
+  it('gives none for someone without an account in the household', () => {
+    expect(reminderPushTimes(household([bin], { members: [bob] }), 'ann', [], now)).toEqual([]);
   });
 });
