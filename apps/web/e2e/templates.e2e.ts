@@ -235,8 +235,14 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         'Put out the recycling: which days is it collected?',
       );
+      // As it is now, with the first date it has, above the form.
+      const now = page.getByRole('region', { name: 'The task now' });
+      await expect(now).toContainText(/How often\s*Every two weeks/);
+      await expect(now.locator('time')).toHaveAttribute('datetime', today().toString());
       await expect(
-        page.getByText('From the day before at 18:00 to the day itself at 07:00'),
+        page.getByText(
+          'Set times, around each of these days: From the day before at 18:00 to the day itself at 07:00',
+        ),
       ).toBeVisible();
       const first = page.getByRole('group', { name: 'Rule 1' });
       await expect(first.getByLabel('Every how many weeks or months')).toHaveValue('2');

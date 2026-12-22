@@ -40,17 +40,17 @@ describe('the advanced editor’s fields (ADR-0004 §3)', () => {
   });
 
   it('show a simple frequency as a rule for a task on an outside calendar (ADR-0007 §2)', () => {
-    const start = '2026-10-15';
-    const rules = (frequency: Repeat) => calendarValues({ frequency, start }).rules;
-    // Its weekdays, and which weeks or day a rarer one falls on, are the calendar's to say.
-    expect(rules('weekly')).toEqual([newRule(start)]);
+    const rules = (frequency: Repeat) => calendarValues({ frequency }).rules;
+    // Its weekdays and its first date are the calendar's to say, a weekly one's too: made rarer,
+    // the date picks the weeks.
+    expect(rules('weekly')).toEqual([newRule('')]);
     expect(rules('biweekly')).toEqual([{ ...newRule(''), every: '2' }]);
     expect(rules('monthly')).toEqual([{ ...newRule(''), kind: 'months' }]);
     expect(rules('tri-monthly')).toEqual([{ ...newRule(''), kind: 'months', every: '3' }]);
     expect(rules('yearly')).toEqual([{ ...newRule(''), kind: 'year' }]);
     // Once its days are set, those.
     const schedule = { rules: [], extraDates: ['2026-12-24'], exceptionDates: [] };
-    expect(calendarValues({ frequency: 'advanced', start, schedule })).toEqual(schedule);
+    expect(calendarValues({ frequency: 'advanced', schedule })).toEqual(schedule);
   });
 
   it('give the complete rules and filled-in dates so far, for the words', () => {

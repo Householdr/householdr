@@ -135,6 +135,12 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
       household: 'Ash Lane',
       task: {
         name: 'Put out the recycling',
+        duration: 5,
+        frequency: 'biweekly',
+        every: undefined,
+        schedule: undefined,
+        start: '2026-10-08',
+        onMiss: 'lapse',
         window: { from: { dayOffset: -1, time: '18:00' }, to: { dayOffset: 0, time: '07:00' } },
         sharedWith: [],
       },
@@ -159,6 +165,23 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
     );
     expect(await opened(locals, bin)).toMatchObject({
       values: { rules: [{ every: '2', days: ['3'], start: '2026-10-14' }], version: 2 },
+    });
+  });
+
+  it('shows the day of the month it is on, which its form asks for again', async () => {
+    const { membership, bin } = await founded();
+    const locals = { ...on, membership };
+    const monthly: [string, string][] = [
+      ['version', '1'],
+      ['rule-0-kind', 'months'],
+      ['rule-0-every', '1'],
+      ['rule-0-start', '2026-10-15'],
+    ];
+    expect(await sent(locals, bin, monthly)).toContain('?saved=');
+    // Stored as its simple frequency is, so the two can't be told apart (ADR-0004 §3).
+    expect(await opened(locals, bin)).toMatchObject({
+      task: { frequency: 'monthly', start: '2026-10-15' },
+      values: { rules: [{ kind: 'months', every: '1', start: '' }] },
     });
   });
 

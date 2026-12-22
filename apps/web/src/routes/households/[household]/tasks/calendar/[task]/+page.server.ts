@@ -23,8 +23,8 @@ async function householdContext(locals: App.Locals) {
 
 /**
  * One of the tasks that usually follow an outside calendar, for a head to set its days (ADR-0007
- * §2 step 5) from the version it is at now (ADR-0019 §5): its fields in the advanced editor, and
- * the days its pickers offer, as `YYYY-MM-DD`.
+ * §2 step 5) from the version it is at now (ADR-0019 §5): the task as it is, its fields in the
+ * advanced editor, and the days its pickers offer, as `YYYY-MM-DD`.
  */
 export const load = (async ({ locals, params }) => {
   const result = await calendarTasks(await householdContext(locals));
@@ -32,11 +32,12 @@ export const load = (async ({ locals, params }) => {
   const found = result.tasks.find(({ id }) => id === params.task);
   if (!found) error(404);
   const { starts, dates } = found;
-  const { name, version, window, sharedWith, ...task } = shownTask(found);
+  const task = shownTask(found);
+  const { name, duration, frequency, every, schedule, sharedWith, start, onMiss, window } = task;
   return {
     household: result.household,
-    task: { name, window, sharedWith },
-    values: { ...calendarValues(task), ownDates: '', version },
+    task: { name, duration, frequency, every, schedule, sharedWith, start, onMiss, window },
+    values: { ...calendarValues(task), ownDates: '', version: task.version },
     starts: { earliest: starts.earliest.toString(), latest: starts.latest.toString() },
     dates: { earliest: dates.earliest.toString(), latest: dates.latest.toString() },
   };

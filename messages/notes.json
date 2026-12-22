@@ -1431,7 +1431,7 @@
     "needsReview": ["nl"]
   },
   "task.current": {
-    "note": "Heading above the task as it is saved now, shown when it changed since the form was opened, to compare with the form.",
+    "note": "Heading above the task as it is saved now, shown when it changed since the form was opened, to compare with the form, and always above the form of its collection days.",
     "needsReview": ["nl"]
   },
   "task.invalid-start": {
