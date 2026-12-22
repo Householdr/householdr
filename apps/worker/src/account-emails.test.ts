@@ -163,6 +163,48 @@ describe('the two-factor e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
 });
 
 describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
+  /** The context, with a mailer whose every send fails. */
+  const failing = () => ({
+    ...context,
+    mailer: { send: () => Promise.reject(new Error('The SMTP server is away.')) },
+  });
+
+  /** The context, with a mailer that fails its first `failures` sends, as an SMTP server can. */
+  const flaky = (failures: number) => ({
+    ...context,
+    mailer: {
+      send: (mail: Parameters<typeof context.mailer.send>[0]) =>
+        failures-- > 0
+          ? Promise.reject(new Error('The SMTP server is away.'))
+          : context.mailer.send(mail),
+    },
+  });
+
+  /** The context, with a mailer whose server refuses every recipient, as nodemailer reports it. */
+  const refusing = () => ({
+    ...context,
+    mailer: {
+      send: ({ to }: { to: string }) =>
+        Promise.reject(
+          Object.assign(new Error(`Can't send mail - all recipients were rejected: 550 <${to}>`), {
+            code: 'EENVELOPE',
+            responseCode: 550,
+            response: `550 5.1.1 <${to}>: Recipient address rejected`,
+            rejected: [to],
+          }),
+        ),
+    },
+  });
+
+  /** How many account e-mails wait for `accountId`. */
+  const waitingRows = async (accountId: string) =>
+    (
+      await test.context.db.$client.query<{ n: number }>(
+        'select count(*)::int as n from auth.account_emails where account_id = $1',
+        [accountId],
+      )
+    ).rows[0]?.n;
+
   it('sends it with a fresh link and deletes its row', async () => {
     const account = await newAccount();
     const id = await waitingAccountEmail(test.context.db, account.id);
@@ -178,13 +220,79 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
   it('keeps the row when sending fails, for the job to try again', async () => {
     const account = await newAccount();
     const id = await waitingAccountEmail(test.context.db, account.id);
-    const failing = {
-      ...context,
-      mailer: { send: () => Promise.reject(new Error('The SMTP server is away.')) },
-    };
-    await expect(deliverAccountEmail(failing, id)).rejects.toThrow('away');
+    await expect(deliverAccountEmail(failing(), id)).rejects.toThrow('could not be sent');
     await deliverAccountEmail(context, id);
     expect(context.mailer.sent.splice(0).map((mail) => mail.to)).toEqual([account.email]);
+  });
+
+  it('deletes the row when its last try fails, keeping its address no longer (ADR-0012 §5)', async () => {
+    const account = await newAccount();
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    await expect(deliverAccountEmail(failing(), id, { last: true })).rejects.toThrow(
+      'could not be sent',
+    );
+    expect(await waitingRows(account.id)).toBe(0);
+  });
+
+  it('deletes the row when preparing it fails on its last try too', async () => {
+    const account = await newAccount();
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    // A library set up without a base URL, which its type rules out and `origin` refuses.
+    const baseURL = undefined as unknown as string;
+    const unprepared = {
+      ...context,
+      auth: { ...context.auth, options: { ...context.auth.options, baseURL } },
+    };
+    await expect(deliverAccountEmail(unprepared, id)).rejects.toThrow('could not be sent');
+    expect(await waitingRows(account.id)).toBe(1);
+    await expect(deliverAccountEmail(unprepared, id, { last: true })).rejects.toThrow(
+      'could not be sent',
+    );
+    expect(await waitingRows(account.id)).toBe(0);
+  });
+
+  // Draining runs the queue's jobs at once, without waiting out the worker's polls (TEST-2).
+
+  it('gives up on a queued job after its last try, keeping no address in the job', async () => {
+    const account = await newAccount();
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    const queue = await workQueues(refusing());
+    try {
+      // Its only try is its last.
+      const job = await queue.send('account-email', { id }, { retryLimit: 0 });
+      expect(await queue.drain('account-email')).toMatchObject({ processed: 1, failed: 1 });
+      expect(await waitingRows(account.id)).toBe(0);
+      // The failed job keeps its error for a week: what failed, without the address it went to.
+      const [failed] = await queue.findJobs('account-email', { id: job ?? '' });
+      expect(failed?.state).toBe('failed');
+      expect(failed?.output).toMatchObject({
+        message: 'The account e-mail could not be sent.',
+        code: 'EENVELOPE',
+        responseCode: 550,
+      });
+      expect(JSON.stringify(failed?.output)).not.toContain(account.email);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+
+  it('keeps the row through a failed try that is not its last, and sends it on the next', async () => {
+    const account = await newAccount();
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    const queue = await workQueues(flaky(1));
+    try {
+      // A second try, ready at once.
+      await queue.send(
+        'account-email',
+        { id },
+        { retryLimit: 1, retryDelay: 0, retryBackoff: false },
+      );
+      expect(await queue.drain('account-email')).toMatchObject({ processed: 2, failed: 1 });
+      expect(context.mailer.sent.splice(0).map((mail) => mail.to)).toEqual([account.email]);
+      expect(await waitingRows(account.id)).toBe(0);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
   });
 
   it('sends a sign-up’s link to the address typed', async () => {

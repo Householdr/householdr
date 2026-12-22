@@ -1,6 +1,6 @@
 import type { Mail, Mailer } from '@householdr/application';
 import {
-  accountEmailSent,
+  forgetAccountEmail,
   prepareAccountEmail,
   type AccountEmail,
   type AccountEmailContext,
@@ -16,14 +16,41 @@ export interface DeliveryContext extends AccountEmailContext {
 
 /**
  * Sends the account e-mail of the row `id`, with a fresh link, and deletes the row (ADR-0014 §7,
- * clarification). Nothing happens for a row that is gone; one whose sending fails is kept, for the
- * job to try again.
+ * clarification). Nothing happens for a row that is gone. One whose preparing or sending fails is
+ * kept for the job to try again, unless that was its `last` try: then it goes too, since what it
+ * holds is kept only until it is sent (ADR-0012 §5, clarification). Either way it throws an error
+ * without the address, which the job keeps for a week.
  */
-export async function deliverAccountEmail(context: DeliveryContext, id: string) {
-  const email = await prepareAccountEmail(context, id);
-  if (!email) return;
-  await context.mailer.send(written(email));
-  await accountEmailSent(context, id);
+export async function deliverAccountEmail(
+  context: DeliveryContext,
+  id: string,
+  { last = false } = {},
+) {
+  try {
+    const email = await prepareAccountEmail(context, id);
+    if (!email) return;
+    await context.mailer.send(written(email));
+  } catch (error) {
+    if (last) await forgetAccountEmail(context, id);
+    throw withoutAddress(error);
+  }
+  await forgetAccountEmail(context, id);
+}
+
+/** A code such as nodemailer's `EENVELOPE`: one word, so it can't hold an address. */
+const plainWord = /^\w+$/;
+
+/**
+ * An error to throw in place of `error`, which may hold the address: a refused recipient is in
+ * nodemailer's message, `rejected` and `response`. It keeps only nodemailer's code and the server's
+ * response code, for whoever runs the worker (ADR-0012 §5, clarification; SEC-10).
+ */
+function withoutAddress(error: unknown) {
+  const { code, responseCode } = Object(error) as { code?: unknown; responseCode?: unknown };
+  return Object.assign(new Error('The account e-mail could not be sent.'), {
+    ...(typeof code === 'string' && plainWord.test(code) && { code }),
+    ...(typeof responseCode === 'number' && { responseCode }),
+  });
 }
 
 /** What an e-mail says: its subject, and paragraphs, of which one may be a link. */

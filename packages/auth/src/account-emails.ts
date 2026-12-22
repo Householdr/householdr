@@ -157,7 +157,7 @@ async function signUpEmail(
     .from(accounts)
     .where(eq(accounts.email, email));
   if (account) {
-    await accountEmailSent(context, id);
+    await forgetAccountEmail(context, id);
     return null;
   }
   const token = randomBytes(32).toString('base64url');
@@ -192,7 +192,7 @@ async function emailChangeEmail(
     .from(accounts)
     .where(eq(accounts.email, email));
   if (taken) {
-    await accountEmailSent(context, id);
+    await forgetAccountEmail(context, id);
     return null;
   }
   await context.db
@@ -213,8 +213,11 @@ async function emailChangeEmail(
   return { kind: 'email-change', to: email, link: `${origin(context.auth)}/change-email/${token}` };
 }
 
-/** Deletes the row `id` once its e-mail is sent, or has none to send (ADR-0014 §7, clarification). */
-export async function accountEmailSent(context: AccountEmailContext, id: string) {
+/**
+ * Deletes the row `id` once its e-mail is sent, has none to send, or its last try failed: the
+ * address it holds is kept no longer (ADR-0014 §7, ADR-0012 §5, clarifications).
+ */
+export async function forgetAccountEmail(context: AccountEmailContext, id: string) {
   await context.db.delete(accountEmails).where(eq(accountEmails.id, id));
 }
 

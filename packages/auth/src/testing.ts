@@ -35,7 +35,7 @@ import {
 import { testDatabase } from '@householdr/db/testing';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import {
-  accountEmailSent,
+  forgetAccountEmail,
   prepareAccountEmail,
   queueAccountEmail,
   type AccountEmailContext,
@@ -510,7 +510,7 @@ export async function signUpLinkTo(context: AccountEmailContext, email: string) 
   if (!row) throw new Error('No row');
   const prepared = await prepareAccountEmail(context, row.id);
   if (prepared?.kind !== 'sign-up') throw new Error('No link');
-  await accountEmailSent(context, row.id);
+  await forgetAccountEmail(context, row.id);
   return prepared.link.split('/').at(-1) ?? '';
 }
 
