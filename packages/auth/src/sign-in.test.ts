@@ -45,9 +45,9 @@ const later = (seconds: number) => context.clock.now().add({ seconds });
 /**
  * `count` failures from the addresses `from` gives, each under an e-mail address of its own, made
  * all at once: the password checks, slow by design, run side by side rather than one after
- * another, so the test's time doesn't grow with the machine's load. They end as one after another
- * would: each checked and counted, none turned away by a wait another started, and the network's
- * count all of them at the test's instant, which is what its wait follows from.
+ * another, so the test takes a fraction of the time and has room under load. They end as one after
+ * another would: each checked and counted, none turned away by a wait another started, and the
+ * network's count all of them at the test's instant, which is what its wait follows from.
  */
 const failures = async (count: number, from: (i: number) => string = () => '192.0.2.1') => {
   const results = await Promise.all(
