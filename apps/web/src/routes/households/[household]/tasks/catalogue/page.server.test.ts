@@ -143,6 +143,9 @@ describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
     expect(await preselected('?home=')).toEqual(skipped);
     // An address nobody's form made.
     expect(await opened(locals, '?home=pool')).toBe(400);
+    // Whether they were given, which the page's form then sends along.
+    expect((await shown(locals)).answered).toBe(false);
+    expect((await shown(locals, '?home=')).answered).toBe(true);
   });
 
   it('adds the ticked templates, then leads to the task list, which no longer lists them here', async () => {

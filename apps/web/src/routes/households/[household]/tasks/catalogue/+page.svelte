@@ -15,7 +15,7 @@
   const choices = useTemplateChoices(
     () => form ?? undefined,
     () => data.areas,
-    () => data.home,
+    () => (data.answered ? data.home : undefined),
     () => data.locale,
     () => tasks,
   );
@@ -51,8 +51,10 @@
       <HomeQuestions home={data.home} show="#choices" />
     </section>
 
-    <!-- Step 4, where the answers lead: the focus moves to its heading. -->
-    <h2 id="choices" class="scroll-mt-4 text-lg font-semibold">{m['catalogue.choices']()}</h2>
+    <!-- Step 4, where the answers lead: its heading takes the focus. -->
+    <h2 id="choices" tabindex="-1" class="scroll-mt-4 text-lg font-semibold">
+      {m['catalogue.choices']()}
+    </h2>
     <p>{data.choosing ? m['catalogue.intro-choosing']() : m['catalogue.intro']()}</p>
     {#if !data.choosing}
       <p class="text-sm text-muted-foreground">{m['catalogue.left-out']()}</p>

@@ -36,15 +36,16 @@ interface Group {
  * What the catalogue page needs besides its data (CODE-9): what was ticked and typed when the form
  * was refused, so none of it is lost (UI-10); why, in the summary that takes the focus and next to
  * each day after today; which templates are listed, as one ticked or typed next to stays listed
- * whatever the answers about the home; and the button off from sending until the answer is applied, so that it
- * isn't sent twice (ADR-0007 §2, clarification). `areas` are the catalogue's; `home` is what the home
- * has, which the form's address keeps (ADR-0007 §2 step 3); `locale` writes a list of names (ADR-0008 §6); `tasks` is the
- * task list, where templates already added are.
+ * whatever the answers about the home; and the button off from sending until the answer is applied,
+ * so that it isn't sent twice (ADR-0007 §2, clarification). `areas` are the catalogue's; `answers`
+ * are what the home has, once the head answered, which the form's address keeps (ADR-0007 §2 step
+ * 3); `locale` writes a list of names (ADR-0008 §6); `tasks` is the task list, where templates
+ * already added are.
  */
 export function useTemplateChoices<G extends Group>(
   refusal: () => Refusal | undefined,
   areas: () => G[],
-  home: () => readonly HomeFeature[],
+  answers: () => readonly HomeFeature[] | undefined,
   locale: () => string,
   tasks: () => ResolvedPathname,
 ) {
@@ -99,9 +100,10 @@ export function useTemplateChoices<G extends Group>(
     get first() {
       return first;
     },
-    /** Where the form is sent: with the answers about the home, so a refusal shows the same list. */
+    /** Where the form is sent: with the answers about the home, if any, so a refusal keeps them. */
     get action() {
-      return `?/add${['', ...home()].map((has) => `&home=${has}`).join('')}`;
+      const home = answers();
+      return home ? `?/add${['', ...home].map((has) => `&home=${has}`).join('')}` : '?/add';
     },
     get summary() {
       return summary;

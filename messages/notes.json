@@ -3719,11 +3719,11 @@
     "needsReview": ["nl"]
   },
   "home.intro-choosing": {
-    "note": "Under “About your home” while setting up the household. The answers only decide which chores start ticked and aren’t stored (ADR-0007 §2).",
+    "note": "Under “About your home” while setting up the household. The answers only decide which chores start ticked and aren’t stored (ADR-0007 §2). “Showing them” is the button “Show the tasks”.",
     "needsReview": ["nl"]
   },
   "home.intro": {
-    "note": "Under “About your home” when adding chores later. The answers only decide which chores are listed and aren’t stored (ADR-0007 §2).",
+    "note": "Under “About your home” when adding chores later. Until they are given, every chore is listed; they aren’t stored (ADR-0007 §2). “Showing them” is the button “Show the tasks”.",
     "needsReview": ["nl"]
   },
   "home.question": {

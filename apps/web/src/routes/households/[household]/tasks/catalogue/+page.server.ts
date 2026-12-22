@@ -28,6 +28,9 @@ async function householdContext(locals: App.Locals) {
 const answered = ({ searchParams }: URL) =>
   searchParams.has('home') ? searchParams.getAll('home').filter((has) => has !== '') : undefined;
 
+/** The status of each reason there is no catalogue: only an answer can be the address's fault. */
+const statuses = { 'not-allowed': 403, 'unknown-answer': 400, invalid: 500 } as const;
+
 /**
  * The templates a head can add, by area, as step 4 of setting up and later from the task list
  * (ADR-0007 §2): each with its name and description in the reader's language (ADR-0016 §6), and how
@@ -39,13 +42,14 @@ export const load = (async ({ locals, url }) => {
     areaNames: catalogueAreaNames(),
     home: answered(url),
   });
-  if (!result.ok) error(result.error === 'not-allowed' ? 403 : 400);
+  if (!result.ok) error(statuses[result.error]);
   return {
     household: result.household,
     // No template was last done after today in the household's time zone, as `YYYY-MM-DD`.
     today: result.today.toString(),
     choosing: result.choosing,
     home: result.home,
+    answered: url.searchParams.has('home'),
     areas: result.areas.map((group) => ({
       area: group.area,
       name: areaNameText(group.name),

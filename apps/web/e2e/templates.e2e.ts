@@ -3,10 +3,10 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 
 // Steps 3 and 4 of setting up, and adding tasks later: a head says what the home has, which ticks
 // the chores that suit it, or lists only those later (ADR-0007 §2); then ticks chores from the
-// template catalogue, grouped by the area each joins, and adds them; one counted from when it was last done asks when
-// that was (ADR-0004 §8, ADR-0007 §2, §6). A template the household has a copy of isn't offered,
-// nor added, again (ADR-0007 §2, clarification). Behind the templates' flag, with the tasks'
-// (CODE-20).
+// template catalogue, grouped by the area each joins, and adds them; one counted from when it was
+// last done asks when that was (ADR-0004 §8, ADR-0007 §2, §6). A template the household has a copy
+// of isn't offered, nor added, again (ADR-0007 §2, clarification). Behind the templates' flag, with
+// the tasks' (CODE-20).
 
 const flags = { 'sign-in': true, onboarding: true, tasks: true, templates: true };
 
@@ -139,7 +139,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL(
         `/households/${id}/tasks/catalogue?home=&home=garden&home=dishwasher#choices`,
       );
-      await expect(page.getByRole('heading', { name: 'Tasks to add' })).toBeInViewport();
+      await expect(page.getByRole('heading', { name: 'Tasks to add' })).toBeFocused();
       await expect(home(page, 'A garden')).toBeChecked();
       await expect(home(page, 'Pets')).not.toBeChecked();
       await expect(task('Mow the lawn')).toBeChecked();
@@ -163,16 +163,47 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Add the tasks' }).click();
       await expect(page.getByRole('status')).toHaveText('1 task is added from the catalogue.');
 
-      // Asked again when adding tasks later, for no home to begin with: nothing starts ticked.
+      // Asked again when adding tasks later: everything is listed until answered, none ticked.
       await page.getByRole('link', { name: 'Add tasks from the catalogue' }).click();
       await expect(home(page, 'A garden')).not.toBeChecked();
       await expect(task('Cook dinner')).not.toBeChecked();
-      await expect(task('Weed the garden')).toHaveCount(0);
+      await expect(task('Weed the garden')).not.toBeChecked();
+      await expect(task('Feed the pets')).not.toBeChecked();
+      // Refused before any answer, it still lists everything.
+      await page.getByRole('button', { name: 'Add the tasks' }).click();
+      await expect(
+        page.getByRole('region', { name: 'Adding the tasks didn’t work' }),
+      ).toBeFocused();
+      await expect(task('Feed the pets')).not.toBeChecked();
       await home(page, 'A garden').check();
       await showTasks();
       await expect(task('Weed the garden')).not.toBeChecked();
       await expect(task('Feed the pets')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'adding later');
+    });
+
+    test('a head adds every task preselected, and none is left that suits the same answers', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/tasks/catalogue`);
+      await page.getByRole('button', { name: 'Add the tasks' }).click();
+      await expect(page.getByRole('status')).toHaveText(
+        /^\d+ tasks are added from the catalogue\.$/,
+      );
+      const none = page.getByText('No other task in the catalogue suits these answers.');
+      // Not said before there are answers: what the home might have is still listed.
+      await page.goto(`/households/${id}/tasks/catalogue`);
+      await expect(page.getByRole('checkbox', { name: 'Mow the lawn' })).toBeVisible();
+      await expect(none).toHaveCount(0);
+      await page.getByRole('button', { name: 'Show the tasks' }).click();
+      await expect(none).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Add the tasks' })).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(page, 'none left for the home');
     });
 
     test('a head is told what won’t do, and nothing ticked or typed is lost (UI-10)', async ({
@@ -243,11 +274,12 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(other, account, `/households/${id}`);
 
       for (const device of [page, other]) {
-        await device.goto(`/households/${id}/tasks/catalogue`);
+        await device.goto(`/households/${id}/tasks/catalogue?home=`);
         await untickAll(device);
         await device.getByRole('checkbox', { name: 'Clean the shower, bath and sink' }).check();
       }
-      // For a garden this home didn't say it has: still listed once the answers only filter.
+      // For a garden this home doesn't have, as answered: ticked, it is still listed once the
+      // answers only filter.
       await other.getByRole('checkbox', { name: 'Mow the lawn' }).check();
       await page.getByRole('button', { name: 'Add the tasks' }).click();
       await expect(page.getByRole('status')).toHaveText('1 task is added from the catalogue.');

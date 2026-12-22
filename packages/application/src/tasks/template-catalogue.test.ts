@@ -230,12 +230,37 @@ describe('the questions about the home (ADR-0007 §2 step 3)', () => {
     }
   });
 
+  it('list everything when adding later until they are answered, assuming nothing', async () => {
+    const h = await plannedHousehold(db);
+    await h.inIt((tx) =>
+      tx.insert(members).values({
+        householdId: h.householdId,
+        name: 'Kim',
+        role: 'child',
+        birthDate: '2019-05-01',
+      }),
+    );
+    const before = { choosing: false, home: [], preselected: [] };
+    expect(await answered(h)).toEqual({ ...before, listed: [...templateKeys] });
+    // Answered with none of them, only what applies to every such home is left.
+    const none = await answered(h, []);
+    expect(none).toMatchObject(before);
+    expect(none.listed).toContain('wash-up');
+    expect(none.listed).not.toContain('tidy-toys');
+    // Once all of that is added, nothing suits the answers, though the rest is there unanswered.
+    await added(h, ...none.listed);
+    expect((await answered(h, [])).listed).toEqual([]);
+    expect((await answered(h)).listed).toEqual(
+      templateKeys.filter((key) => !none.listed.includes(key)),
+    );
+  });
+
   it('are the five setup asks, and no others', async () => {
     const h = await plannedHousehold(db);
     for (const home of [['pool'], 'garden', [null]]) {
       expect(await templateCatalogue(h.head, { areaNames, home })).toEqual({
         ok: false,
-        error: 'invalid',
+        error: 'unknown-answer',
       });
     }
   });

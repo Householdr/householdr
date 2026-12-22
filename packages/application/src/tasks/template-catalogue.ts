@@ -32,22 +32,25 @@ interface CatalogueTemplate {
   frequency: Frequency | typeof sinceLastDone;
   every?: Interval;
   /**
-   * Whether it is listed for the home as answered: in setup's step 4 every template is, and when
-   * adding tasks later those that apply to the home (ADR-0007 §2).
+   * Whether it is listed: in setup's step 4 every template is, and when adding tasks later every
+   * one until the head answers what the home has, then those that apply to it (ADR-0007 §2).
    */
   listed: boolean;
   /** Whether it starts ticked: in setup's step 4, if it applies to the home (ADR-0007 §2). */
   preselected: boolean;
 }
 
-/** `key`'s template as the catalogue offers it to `home`, in setup's step 4 (`choosing`) or later. */
+/**
+ * `key`'s template as the catalogue offers it to `home`, in setup's step 4 (`choosing`) or later,
+ * where none of them being `answered` lists it too.
+ */
 function catalogueTemplate(
   key: TemplateKey,
   home: readonly HomeFeature[],
-  choosing: boolean,
+  { choosing, answered }: { choosing: boolean; answered: boolean },
 ): CatalogueTemplate {
   const applies = appliesToHome(templates[key], home);
-  const offer = { listed: choosing || applies, preselected: choosing && applies };
+  const offer = { listed: choosing || !answered || applies, preselected: choosing && applies };
   const { duration, schedule } = templates[key];
   return schedule.kind === 'frequency'
     ? { key, duration, frequency: schedule.frequency, ...offer }
@@ -77,7 +80,10 @@ type TemplateCatalogueResult =
        * hasn't added any yet. Afterwards, adding tasks only filters them (ADR-0007 §2).
        */
       choosing: boolean;
-      /** What the home has, as answered, or else children if it has a child (ADR-0007 §2). */
+      /**
+       * What the home has, as answered; until then children in setup's step 4 if the household has a
+       * child, and nothing otherwise (ADR-0007 §2).
+       */
       home: HomeFeature[];
       /** The catalogue's areas with templates left to add, in its order. */
       areas: CatalogueGroup[];
@@ -85,18 +91,16 @@ type TemplateCatalogueResult =
   /** Only heads change tasks, once signed in with two factors (ADR-0001 §2, ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' }
   /**
-   * The catalogue's area names don't name each area in the household's language, or an answer is
-   * about something setup doesn't ask.
+   * The catalogue's area names don't name each area in the household's language.
    */
-  | { ok: false; error: 'invalid' };
+  | { ok: false; error: 'invalid' }
+  /** An answer about the home is to something setup doesn't ask. */
+  | { ok: false; error: 'unknown-answer' };
 
-/** The area names, and what the home has, if the head answered (ADR-0007 §2 step 3). */
-const asked = v.looseObject({
-  areaNames: catalogueAreaNames,
-  home: v.optional(v.array(v.picklist(homeFeatures))),
-});
+/** What the home has, if the head answered (ADR-0007 §2 step 3). */
+const answers = v.looseObject({ home: v.optional(v.array(v.picklist(homeFeatures))) });
 
-/** What the home has until the head answers: children if one is a member, nothing else (§2). */
+/** What the home has if step 3 is skipped: children if one is a member, nothing else (§2). */
 async function assumedHome(tx: Transaction): Promise<HomeFeature[]> {
   const [child] = await tx
     .select({ id: members.id })
@@ -121,8 +125,10 @@ export async function templateCatalogue(
   if (!can(context.member, { action: 'household.tasks' })) {
     return { ok: false, error: 'not-allowed' };
   }
-  const parsed = v.safeParse(asked, input);
+  const parsed = v.safeParse(v.looseObject({ areaNames: catalogueAreaNames }), input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
+  const asked = v.safeParse(answers, input);
+  if (!asked.success) return { ok: false, error: 'unknown-answer' };
   return inHousehold(
     context.db,
     context.householdId,
@@ -140,7 +146,8 @@ export async function templateCatalogue(
       if (!areaNames) return { ok: false, error: 'invalid' };
       const copied = new Set(await copiedTemplates(tx));
       const choosing = household.firstPlanWeek === null && copied.size === 0;
-      const home = parsed.output.home ?? (await assumedHome(tx));
+      const answered = asked.output.home !== undefined;
+      const home = asked.output.home ?? (choosing ? await assumedHome(tx) : []);
       const groups: CatalogueGroup[] = [];
       for (const area of catalogueAreas) {
         const left = templateKeys.filter((key) => templates[key].area === area && !copied.has(key));
@@ -149,7 +156,7 @@ export async function templateCatalogue(
         groups.push({
           area,
           name: joined ? areaNameOf(joined) : { area },
-          templates: left.map((key) => catalogueTemplate(key, home, choosing)),
+          templates: left.map((key) => catalogueTemplate(key, home, { choosing, answered })),
         });
       }
       return {
