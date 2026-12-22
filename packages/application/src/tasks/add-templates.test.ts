@@ -12,7 +12,7 @@ import type { CatalogueArea } from '@householdr/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
-import { settableClock } from '../testing';
+import { settableClock, untilWaitedOn } from '../testing';
 import { addTemplates } from './add-templates';
 import { addArea, renameArea } from './areas';
 import { editTask } from './edit-task';
@@ -216,7 +216,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
       await tx.select({ id: households.id }).from(households).for('update');
       await tx.insert(areas).values({ householdId: dutch.householdId, name: 'Keuken' });
       adding = addTemplates(dutch, { templates: [{ template: 'clean-oven' }], areaNames });
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await untilWaitedOn(tx);
     });
     expect(await adding).toMatchObject({ ok: true });
     const { areas: one, tasks: copies } = await stored(dutch);

@@ -2,7 +2,7 @@ import { areas, households, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { catalogueArea } from '../testing';
+import { catalogueArea, untilWaitedOn } from '../testing';
 import { addTask } from './add-task';
 import { addArea, listAreas, removeArea, renameArea } from './areas';
 import { editTask } from './edit-task';
@@ -53,7 +53,7 @@ describe('areas (ADR-0001 §1, clarification)', () => {
       await tx.select({ id: households.id }).from(households).for('update');
       await tx.insert(areas).values({ householdId: h.householdId, name: 'Keuken' });
       adding = addArea(h.head, { name: 'keuken' });
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await untilWaitedOn(tx);
     });
     expect(await adding).toEqual({ ok: false, error: 'taken' });
   });

@@ -64,13 +64,13 @@ interface Choice {
 
 /**
  * Adds copies of catalogue templates to the household, by a head (ADR-0007 §6): each named by its
- * template until renamed (ADR-0016 §6), with its seed duration and minimum age, and its default
- * schedule from today. One counted from when it was last done is first due an interval after that
- * day, but never before today, and those nobody knows the last time of are spread across their
- * intervals (ADR-0004 §8). Each copy goes into its catalogue area, which becomes one of the
- * household's: the one it already has for that area, else the one whose name is the one the
- * household reads that area by, whatever the case and whoever gave it, else a new one (§6,
- * clarification).
+ * template until renamed (ADR-0016 §6), with its seed duration, minimum age and seed burden as they
+ * are now (§4, ADR-0003 §2), and its default schedule from today. One counted from when it was last
+ * done is first due an interval after that day, even when that has passed, and those nobody knows
+ * the last time of are spread across their intervals (ADR-0004 §8). Each copy goes into its
+ * catalogue area, which becomes one of the household's: the one it already has for that area, else
+ * the one whose name is the one the household reads that area by, whatever the case and whoever
+ * gave it, else a new one (§6, clarification).
  */
 export async function addTemplates(
   context: HouseholdContext,
@@ -87,8 +87,8 @@ export async function addTemplates(
   }));
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AddTemplatesResult> => {
-    // Locked, as adding or renaming an area locks it, so that two adds at once don't both add a
-    // catalogue area, nor one add a "Keuken" another is adding (CODE-3; ADR-0007 §6, clarification).
+    // Locked, as adding an area locks it, so that two adds at once don't both add a catalogue
+    // area, nor one add a "Keuken" another is adding (CODE-3; ADR-0007 §6, clarification).
     const [household] = await tx
       .select({ timeZone: households.timeZone, language: households.language })
       .from(households)
