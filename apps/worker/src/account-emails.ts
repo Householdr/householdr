@@ -9,9 +9,13 @@ import { m } from './lib/paraglide/messages.js';
 import { baseLocale, type Locale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
 
-/** What delivering an account e-mail needs. */
+/**
+ * What delivering an account e-mail needs: with where the instance takes reports, if it says, for
+ * the notice that the e-mail address changed (ADR-0018 §8, clarification; ADR-0028 §2).
+ */
 export interface DeliveryContext extends AccountEmailContext {
   mailer: Mailer;
+  reportContact?: string | null;
 }
 
 /**
@@ -29,7 +33,7 @@ export async function deliverAccountEmail(
   try {
     const email = await prepareAccountEmail(context, id);
     if (!email) return;
-    await context.mailer.send(written(email));
+    await context.mailer.send(written(email, context.reportContact ?? null));
   } catch (error) {
     if (last) await forgetAccountEmail(context, id);
     throw withoutAddress(error);
@@ -53,7 +57,7 @@ function withoutAddress(error: unknown) {
   });
 }
 
-/** What an e-mail says: its subject, and paragraphs, of which one may be a link. */
+/** What an e-mail says: its subject, and paragraphs, of which some may be links. */
 interface Content {
   subject: string;
   paragraphs: (string | { text: string; link: string })[];
@@ -134,8 +138,20 @@ const notices = {
   ],
 } as const;
 
-/** What each account e-mail says, in `locale`. */
-function content(email: AccountEmail, locale: Locale): Content {
+/**
+ * For a head who can't sign in after the address changed: they report it to whoever runs the
+ * instance (ADR-0028 §2), at the `contact` it takes reports at, when it has one (ADR-0018 §8,
+ * clarification).
+ */
+function headsWayBack(contact: string | null, say: { locale: Locale }) {
+  const report = m['email.email-changed.head']({}, say);
+  return contact
+    ? [report, { text: m['email.email-changed.report']({}, say), link: contact }]
+    : [report];
+}
+
+/** What each account e-mail says, in `locale`, with where the instance takes reports, if it says. */
+function content(email: AccountEmail, locale: Locale, contact: string | null): Content {
   const say = { locale };
   if ('link' in email) {
     const [subject, request, action, expiry, notYou] = links[email.kind];
@@ -150,15 +166,23 @@ function content(email: AccountEmail, locale: Locale): Content {
     };
   }
   const [subject, done, notYou] = notices[email.kind];
-  return { subject: subject({}, say), paragraphs: [done({}, say), notYou({}, say)] };
+  return {
+    subject: subject({}, say),
+    paragraphs: [
+      done({}, say),
+      notYou({}, say),
+      ...(email.kind === 'email-changed' ? headsWayBack(contact, say) : []),
+    ],
+  };
 }
 
 /**
- * The e-mail in the recipient's language, as plain text and as accessible HTML (ADR-0014 §6). Until
- * accounts have a culture, everyone reads the base language (ADR-0016 §1).
+ * The e-mail in the recipient's language, as plain text and as accessible HTML (ADR-0014 §6), with
+ * the `contact` the instance takes reports at, if it has one. Until accounts have a culture, everyone reads
+ * the base language (ADR-0016 §1).
  */
-export function written(email: AccountEmail): Mail {
+export function written(email: AccountEmail, contact: string | null = null): Mail {
   const locale = baseLocale;
-  const { subject, paragraphs } = content(email, locale);
+  const { subject, paragraphs } = content(email, locale, contact);
   return mail(email.to, subject, paragraphs, locale);
 }

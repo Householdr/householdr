@@ -11,13 +11,17 @@ export const passkeysSupported = () =>
   typeof PublicKeyCredential.parseRequestOptionsFromJSON === 'function';
 
 /**
- * Adds passkeys and signs in with them, with the browser's own WebAuthn where the browser can
- * (ADR-0010 §2, PRIN-4); elsewhere nothing is offered, and the password stays (PRIN-5).
+ * Adds passkeys, signs in with them and confirms changes with them, with the browser's own WebAuthn
+ * where the browser can (ADR-0010 §2, ADR-0028 §3, PRIN-4); elsewhere nothing is offered, and the
+ * password stays (PRIN-5).
  */
 export function usePasskeys() {
-  let supported = $state(false);
+  /** Null until the page runs in the browser. */
+  let supported = $state<boolean | null>(null);
   let busy = $state(false);
   let outcome = $state<'added' | 'not-added' | 'not-signed' | null>(null);
+  /** The change a passkey last didn't confirm, if it was one (ADR-0028 §3). */
+  let failedChange = $state<string | null>(null);
   // Every failed attempt counts, so its error summary appears, and takes the focus, anew.
   let attempts = $state(0);
 
@@ -70,6 +74,7 @@ export function usePasskeys() {
     if (busy) return false;
     busy = true;
     outcome = null;
+    failedChange = null;
     try {
       const started = await post(`${path}/options`);
       if (!started.ok) throw new Error('No challenge.');
@@ -91,7 +96,48 @@ export function usePasskeys() {
     }
   }
 
+  /**
+   * Confirms `change` with a passkey in place of the password (ADR-0028 §3): has one of the
+   * account's passkeys answer a challenge for that change, and sends `form` with the answer. The
+   * form's own fields must be valid first; its password and code are left out.
+   */
+  async function confirm(form: HTMLFormElement | null, change: string) {
+    if (busy || !form) return;
+    const left = [...form.querySelectorAll<HTMLInputElement>('[data-factor]')];
+    for (const field of left) field.disabled = true;
+    try {
+      if (!form.reportValidity()) return;
+      busy = true;
+      outcome = null;
+      failedChange = null;
+      const started = await post('/security/factor', { change });
+      if (!started.ok) throw new Error('No challenge.');
+      const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(
+        (await started.json()) as PublicKeyCredentialRequestOptionsJSON,
+      );
+      const credential = await navigator.credentials.get({ publicKey });
+      if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey used.');
+      const answer = form.elements.namedItem('factor-passkey');
+      if (!(answer instanceof HTMLInputElement)) throw new Error('Nowhere to send the answer.');
+      answer.value = JSON.stringify(credential.toJSON());
+      // The form's data is read as it is sent, so the answer goes once, and the fields come back.
+      form.requestSubmit();
+      answer.value = '';
+    } catch {
+      // Cancelled, timed out, or refused by the authenticator.
+      outcome = 'not-signed';
+      failedChange = change;
+      attempts += 1;
+    } finally {
+      for (const field of left) field.disabled = false;
+      busy = false;
+    }
+  }
+
   return {
+    get failedChange() {
+      return failedChange;
+    },
     get supported() {
       return supported;
     },
@@ -106,9 +152,11 @@ export function usePasskeys() {
     },
     add,
     sign,
+    confirm,
     /** Forgets the last outcome, once another change has its own to show. */
     clear() {
       outcome = null;
+      failedChange = null;
     },
   };
 }

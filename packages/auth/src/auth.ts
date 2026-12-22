@@ -36,8 +36,9 @@ export interface AuthSettings {
 const day = 24 * 60 * 60;
 
 /**
- * How recent a sign-in must be to change a way of signing in; an older one confirms it is still
- * the same person by signing in again (ADR-0010 §6).
+ * How recent a sign-in must be for what still asks for one: removing a member, and until they ask
+ * for a factor, adding a passkey and turning two-factor on. An older one confirms it is still the
+ * same person by signing in again (ADR-0010 §6, ADR-0028 §3).
  */
 export const recentSignIn = Temporal.Duration.from({ minutes: 10 });
 

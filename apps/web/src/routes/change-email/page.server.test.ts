@@ -6,7 +6,7 @@ import {
   requestEmailChange,
   signInWithPassword,
 } from '@householdr/auth';
-import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import { createTestAccount, testPasswordFactor, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
@@ -55,7 +55,7 @@ type Session = Awaited<ReturnType<typeof signedIn>>['session'];
 const linked = async () => {
   const { id, session } = await signedIn();
   const to = `new-${String(next)}@example.org`;
-  await requestEmailChange(context(), session, { email: to });
+  await requestEmailChange(context(), session, { email: to }, testPasswordFactor(password));
   const { rows } = await test.context.db.$client.query<{ id: string }>(
     "select id from auth.account_emails where account_id = $1 and kind = 'email-change'",
     [id],

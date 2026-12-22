@@ -16,12 +16,12 @@ import {
   signOutOtherDevices,
   startTwoFactor,
   turnOffTwoFactor,
-  type PasskeysContext,
   type Session,
   type TwoFactorSetup,
 } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
 import { passkeysSession } from '#lib/server/passkeys.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -55,30 +55,31 @@ function emailSession(locals: App.Locals): Session {
 }
 
 /**
- * The session that confirms it's you, while a way of signing in that needs it is released: the
- * e-mail address, the password, passkeys or two-factor (ADR-0010 §6).
+ * The session that confirms it's you, for what still asks for a sign-in in the last 10 minutes
+ * (ADR-0010 §6): removing a member, adding a passkey and turning two-factor on.
  */
 function confirmingSession(locals: App.Locals): Session {
-  if (locals.flags['email-change']) return emailSession(locals);
-  if (locals.flags['password-change']) return passwordSession(locals);
-  return locals.flags['two-factor'] ? twoFactorSession(locals) : passkeysSession(locals);
+  if (!locals.flags['sign-in']) error(404);
+  if (!locals.session) error(401);
+  return locals.session;
 }
 
 /** Whole days since `then`, so the page needs no time zone. */
 const daysSince = (now: Temporal.Instant, then: Temporal.Instant) =>
   Math.floor(now.since(then).total('hours') / 24);
 
-/** The account's passkeys, named after their device (ADR-0010 §2). */
-async function passkeysOf(context: PasskeysContext, session: Session) {
-  const now = context.clock.now();
-  return (await accountPasskeys(context, session)).map(({ addedAt, ...passkey }) => ({
+/** The account's passkeys as the page lists them, named after their device (ADR-0010 §2). */
+const listed = (passkeys: Awaited<ReturnType<typeof accountPasskeys>>, now: Temporal.Instant) =>
+  passkeys.map(({ addedAt, ...passkey }) => ({
     ...passkey,
     daysSinceAdded: daysSince(now, addedAt),
   }));
-}
 
 /** An authenticator app's setup as the page shows it: a QR code of its URI, and its key. */
 const shown = ({ uri, key }: TwoFactorSetup) => ({ qr: qrCode(uri), key });
+
+/** The pages that send someone here to confirm it's them, and come back after (ADR-0010 §6). */
+const confirmingFor = ['remove-member'] as const;
 
 export const load = (async ({ locals, url }) => {
   const session = signedIn(locals);
@@ -86,7 +87,15 @@ export const load = (async ({ locals, url }) => {
   const now = context.clock.now();
   const devices = await signedInDevices(context, session);
   const twoFactor = await accountTwoFactor(context, session);
-  const passkeys = locals.flags.passkeys ? await passkeysOf(context, session) : null;
+  const owned = await accountPasskeys(context, session);
+  const passkeys = locals.flags.passkeys ? listed(owned, now) : null;
+  const changeable = await signedInRecently(context, session);
+  // Adding a passkey and turning two-factor on ask for a sign-in in the last 10 minutes, until
+  // they ask for a factor too (ADR-0010 §6, ADR-0028 §3).
+  const recentForAdding =
+    passkeys !== null || (locals.flags['two-factor'] && twoFactor !== null && !twoFactor.on);
+  const asked = url.searchParams.get('confirm');
+  const confirmFor = confirmingFor.find((page) => page === asked) ?? null;
   // The address the account signs in with and gets its e-mails at (ADR-0010 §1, §2).
   const address =
     locals.flags['email-change'] || locals.flags['password-change']
@@ -109,9 +118,19 @@ export const load = (async ({ locals, url }) => {
       : null,
     // Nothing about it for an account without a password, whose passkeys are two factors.
     twoFactor: locals.flags['two-factor'] ? twoFactor : null,
-    // Changing a way of signing in needs a recent sign-in; an older one confirms it's you first,
-    // with a code too while two-factor is on (ADR-0010 §6).
-    changeable: await signedInRecently(context, session),
+    // What the account can confirm a change with (ADR-0028 §3): its password, with a code while
+    // two-factor is on, or one of its passkeys.
+    factor: {
+      password: twoFactor !== null,
+      code: twoFactor?.on ?? false,
+      passkey: owned.length > 0,
+    },
+    // Whether the sign-in is in the last 10 minutes; an older one confirms it's you first, with a
+    // code too while two-factor is on, where a sign-in that recent is still asked for (ADR-0010 §6):
+    // by the page that sent someone here, or to add a passkey or turn two-factor on.
+    changeable,
+    confirming: !changeable && (confirmFor !== null || recentForAdding),
+    confirmFor,
     confirmWithCode: twoFactor?.on ?? false,
     // After confirming it's you, which starts a new session (ADR-0010 §6).
     confirmed: url.searchParams.has('confirmed'),
@@ -140,10 +159,10 @@ export const actions = {
     await signOutOtherDevices(await authContext(), session);
     return { done: 'signed-out-others' as const };
   },
-  // Confirms it's you with your password, and a code while two-factor is on, before a way of
-  // signing in changes (ADR-0010 §6). Neither ever comes back into the page (ADR-0011 §6,
-  // clarification).
-  confirm: async ({ locals, request, cookies, getClientAddress }) => {
+  // Confirms it's you with your password, and a code while two-factor is on, for what still asks for
+  // a sign-in in the last 10 minutes: removing a member, adding a passkey or turning two-factor on
+  // (ADR-0010 §6, ADR-0028 §3). Neither ever comes back into the page (ADR-0011 §6, clarification).
+  confirm: async ({ locals, request, cookies, getClientAddress, url }) => {
     const session = confirmingSession(locals);
     const context = await authContext();
     const form = await request.formData();
@@ -155,8 +174,12 @@ export const actions = {
     );
     if (result.ok) {
       for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
-      // A new session replaces this one, so the page loads again with it.
-      redirect(303, '/security?confirmed');
+      // A new session replaces this one, so the page loads again with it, saying what for.
+      const confirmFor = confirmingFor.find((page) => page === url.searchParams.get('confirm'));
+      redirect(
+        303,
+        confirmFor ? `/security?confirm=${confirmFor}&confirmed` : '/security?confirmed',
+      );
     }
     if (result.error === 'wait') {
       const seconds = result.until.since(context.clock.now()).total('seconds');
@@ -164,40 +187,58 @@ export const actions = {
     }
     return fail(400, { confirm: result.error });
   },
-  // Sends a link to a new address, which changes the account's once it is confirmed there (ADR-0010
-  // §1, §2). The answer is the same whether or not the address has an account, and so is the limit
-  // (ADR-0017 §5, clarification).
-  email: async ({ locals, request }) => {
+  // Sends a link to a new address, with a factor (ADR-0028 §3), which changes the account's once it
+  // is confirmed there (ADR-0010 §1, §2). The answer is the same whether or not the address has an
+  // account, and so is the limit (ADR-0017 §5, clarification).
+  email: async ({ locals, request, getClientAddress }) => {
     const session = emailSession(locals);
+    const context = await authContext();
     const form = await request.formData();
     const typed = form.get('email');
-    const result = await requestEmailChange(await authContext(), session, { email: typed });
+    const factor = factorOf(form, request, getClientAddress());
+    const result = await requestEmailChange(context, session, { email: typed }, factor);
     if (result.ok) return { email: 'sent' as const, to: result.email };
-    if (result.error === 'confirm') return fail(403, { done: 'confirm' as const });
     const kept = typeof typed === 'string' ? typed : '';
+    if (factorFailed(result)) {
+      const { status, data } = factorProblem('email', result, context.clock.now());
+      return fail(status, { ...data, typed: kept });
+    }
     return fail(result.error === 'later' ? 429 : 400, { email: result.error, typed: kept });
   },
-  // Sets a new password, or a first one (ADR-0010 §2). It never comes back into the page
-  // (ADR-0011 §6, clarification).
-  password: async ({ locals, request }) => {
+  // Sets a new password, or a first one, with a factor (ADR-0010 §2, ADR-0028 §3). It never comes
+  // back into the page (ADR-0011 §6, clarification).
+  password: async ({ locals, request, getClientAddress }) => {
     const session = passwordSession(locals);
+    const context = await authContext();
     const form = await request.formData();
-    const result = await changePassword(await authContext(), session, {
-      password: form.get('password'),
-    });
+    const factor = factorOf(form, request, getClientAddress());
+    const result = await changePassword(
+      context,
+      session,
+      { password: form.get('password') },
+      factor,
+    );
     if (result.ok) return { password: 'saved' as const };
-    if (result.error === 'confirm') return fail(403, { done: 'confirm' as const });
+    if (factorFailed(result)) {
+      const { status, data } = factorProblem('password', result, context.clock.now());
+      return fail(status, data);
+    }
     return fail(400, { password: result.error });
   },
-  removePasskey: async ({ locals, request }) => {
+  // Removes a passkey, with a factor (ADR-0028 §3). Without one, the page asks for it, for this
+  // passkey.
+  removePasskey: async ({ locals, request, getClientAddress }) => {
     const session = passkeysSession(locals);
+    const context = await authContext();
     const form = await request.formData();
-    const result = await removePasskey(await authContext(), session, {
-      passkey: form.get('passkey'),
-    });
+    const passkey = form.get('passkey');
+    const factor = factorOf(form, request, getClientAddress());
+    const result = await removePasskey(context, session, { passkey }, factor);
     if (result.ok) return { done: 'passkey-removed' as const };
-    // Asked to confirm first: the page shows how, once it loads again.
-    if (result.error === 'confirm') return fail(403, { done: 'confirm' as const });
+    if (factorFailed(result)) {
+      const { status, data } = factorProblem('remove-passkey', result, context.clock.now());
+      return fail(status, { ...data, passkey: typeof passkey === 'string' ? passkey : '' });
+    }
     // A head's last two factors, with the reason (ADR-0010 §3).
     if (result.error === 'head') return fail(403, { passkeys: result.error });
     return fail(404, { done: 'passkey-not-found' as const });
@@ -230,19 +271,31 @@ export const actions = {
     }
     return fail(409, { twoFactor: result.error });
   },
-  turnOffTwoFactor: async ({ locals }) => {
+  // Turns two-factor off, with a factor (ADR-0028 §3); without one, the page asks for it.
+  turnOffTwoFactor: async ({ locals, request, getClientAddress }) => {
     const session = twoFactorSession(locals);
-    const result = await turnOffTwoFactor(await authContext(), session);
+    const context = await authContext();
+    const factor = factorOf(await request.formData(), request, getClientAddress());
+    const result = await turnOffTwoFactor(context, session, factor);
     if (result.ok) return { twoFactor: 'off' as const };
-    if (result.error === 'confirm') return fail(403, { done: 'confirm' as const });
+    if (factorFailed(result)) {
+      const { status, data } = factorProblem('two-factor-off', result, context.clock.now());
+      return fail(status, data);
+    }
     // A head without a passkey, with the reason (ADR-0010 §3).
     return fail(403, { twoFactor: result.error });
   },
-  newRecoveryCodes: async ({ locals }) => {
+  // Makes new recovery codes, with a factor (ADR-0028 §3); without one, the page asks for it.
+  newRecoveryCodes: async ({ locals, request, getClientAddress }) => {
     const session = twoFactorSession(locals);
-    const result = await replaceRecoveryCodes(await authContext(), session);
+    const context = await authContext();
+    const factor = factorOf(await request.formData(), request, getClientAddress());
+    const result = await replaceRecoveryCodes(context, session, factor);
     if (result.ok) return { twoFactor: 'new-codes' as const, recoveryCodes: result.recoveryCodes };
-    if (result.error === 'confirm') return fail(403, { done: 'confirm' as const });
+    if (factorFailed(result)) {
+      const { status, data } = factorProblem('recovery-codes', result, context.clock.now());
+      return fail(status, data);
+    }
     return fail(409, { twoFactor: result.error });
   },
 } satisfies Actions;

@@ -11,8 +11,8 @@ import {
 import { forgetMail, mailTo, resetLink } from './mail';
 
 // Two-factor codes from an authenticator app: turning them on and off on the security page,
-// signing in with them or a recovery code, confirming it's you with one, and choosing a new
-// password with one (ADR-0010 §2, §3, §6, §8), behind their release flag (CODE-20). The tests compute the app's codes from the key the page
+// signing in with them or a recovery code, confirming a change with one, and choosing a new
+// password with one (ADR-0010 §2, §3, §8, ADR-0028 §3), behind their release flag (CODE-20). The tests compute the app's codes from the key the page
 // shows, as an app would. Axe needs JavaScript in the page, so it checks the pages with it.
 
 const flags = { 'sign-in': true, 'two-factor': true };
@@ -269,7 +269,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/security');
     });
 
-    test('asks for a code too to confirm it’s you, and turns two-factor off', async ({
+    test('asks for the password and a code to turn it off, however old the sign-in (ADR-0028 §3)', async ({
       page,
       accounts,
       account,
@@ -278,28 +278,31 @@ for (const javaScriptEnabled of [true, false]) {
       const { key } = await turnOn(page);
       await accounts.signedInLongAgo(account.email);
       await page.goto('/security');
-      const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
-      await expect(
-        section(page).getByRole('button', { name: 'Turn off two-factor authentication' }),
-      ).toHaveCount(0);
-      await confirm.getByLabel('Password').fill(account.password);
-      const code = confirm.getByLabel('Code from your authenticator app');
-      await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
-      await code.fill(wrongCode(key));
-      await confirm.getByRole('button', { name: 'Confirm' }).click();
-      await expect(page.getByRole('region', { name: 'Confirming didn’t work' })).toContainText(
-        'The code from your authenticator app is incorrect.',
-      );
-      if (javaScriptEnabled) await expectAccessible(page, 'confirming with a code');
-
-      await forgetMail(account.email);
-      await confirm.getByLabel('Password').fill(account.password);
-      await confirm.getByLabel('Code from your authenticator app').fill(totpCode(key));
-      await confirm.getByRole('button', { name: 'Confirm' }).click();
-      await expect(page).toHaveURL('/security?confirmed');
+      // No step comes first any more.
+      await expect(page.getByRole('region', { name: 'Confirm it’s you' })).toHaveCount(0);
       await section(page)
         .getByRole('button', { name: 'Turn off two-factor authentication' })
         .click();
+      const form = section(page).getByRole('form', { name: 'Turn off two-factor authentication' });
+      if (javaScriptEnabled) await expect(form.getByRole('heading')).toBeFocused();
+      await form.getByLabel('Your current password').fill(account.password);
+      const code = form.getByLabel('Code from your authenticator app, or a recovery code');
+      await expect(code).toHaveAttribute('autocomplete', 'one-time-code');
+      await code.fill(wrongCode(key));
+      await form.getByRole('button', { name: 'Turn off two-factor authentication' }).click();
+      const summary = page.getByRole('region', { name: 'Two-factor authentication didn’t change' });
+      await expect(summary).toContainText('The code is incorrect.');
+      await expect(summary).toBeFocused();
+      await expect(summary.getByRole('link')).toHaveAttribute('href', '#turn-off-factor-code');
+      await expect(code).toHaveAttribute('aria-invalid', 'true');
+      if (javaScriptEnabled) await expectAccessible(page, 'turning off with a wrong code');
+
+      await forgetMail(account.email);
+      await form.getByLabel('Your current password').fill(account.password);
+      await form
+        .getByLabel('Code from your authenticator app, or a recovery code')
+        .fill(totpCode(key));
+      await form.getByRole('button', { name: 'Turn off two-factor authentication' }).click();
       await expect(section(page).getByRole('status')).toHaveText(
         'Two-factor authentication is off.',
       );
@@ -326,6 +329,14 @@ test('makes new recovery codes, and the old ones stop working', async ({
   await section(page).getByRole('link', { name: 'Done' }).click();
   await forgetMail(account.email);
   await section(page).getByRole('button', { name: 'Make new recovery codes' }).click();
+  // With the password and one of the codes (ADR-0028 §3).
+  const form = section(page).getByRole('form', { name: 'Make new recovery codes' });
+  await expect(form.getByRole('heading')).toBeFocused();
+  await form.getByLabel('Your current password').fill(account.password);
+  await form
+    .getByLabel('Code from your authenticator app, or a recovery code')
+    .fill(recoveryCodes[1] ?? '');
+  await form.getByRole('button', { name: 'Make new recovery codes' }).click();
   await expect(section(page).getByRole('status')).toHaveText(
     'New recovery codes are made. The old ones no longer work.',
   );
@@ -352,10 +363,14 @@ test('keeps it on for a head without a passkey, and says why (ADR-0010 §3)', as
 }) => {
   await forceFlags(context, baseURL, flags);
   await signInWithForm(page, account);
-  await turnOn(page);
+  const { key } = await turnOn(page);
   await accounts.addHousehold(account.email, 'Ash Lane');
   await section(page).getByRole('link', { name: 'Done' }).click();
   await section(page).getByRole('button', { name: 'Turn off two-factor authentication' }).click();
+  const form = section(page).getByRole('form', { name: 'Turn off two-factor authentication' });
+  await form.getByLabel('Your current password').fill(account.password);
+  await form.getByLabel('Code from your authenticator app, or a recovery code').fill(totpCode(key));
+  await form.getByRole('button', { name: 'Turn off two-factor authentication' }).click();
   const summary = page.getByRole('region', { name: 'Two-factor authentication didn’t change' });
   await expect(summary).toContainText('As a head of a household, you need two factors to sign in.');
   await expect(summary).toBeFocused();

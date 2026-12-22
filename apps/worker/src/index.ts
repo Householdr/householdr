@@ -7,7 +7,13 @@ import {
   webPush,
   type VapidSettings,
 } from '@householdr/adapters';
-import { connect, deleteExpiredNotifications, jobQueue, type Jobs } from '@householdr/application';
+import {
+  connect,
+  deleteExpiredNotifications,
+  jobQueue,
+  type Jobs,
+  type Logger,
+} from '@householdr/application';
 import { createAuth, deleteExpiredLinks, deleteOldAccountEmails } from '@householdr/auth';
 import { deliverAccountEmail, type DeliveryContext } from './account-emails';
 import { serveHealth } from './health';
@@ -47,6 +53,48 @@ function vapidOf(env: Environment): VapidSettings | null {
   return { publicKey, privateKey, subject };
 }
 
+/** One address of a `mailto:` URI: something, an @, and something, without spaces. */
+const mailAddress = /^[^\s@]+@[^\s@]+$/;
+
+/**
+ * Whether `contact` is something a link in an e-mail can open: a `mailto:` URI with an address, or
+ * an `https:` URL with a host. A bare address or a `tel:` URI, which security.txt allows, isn't.
+ */
+function linkable(contact: string) {
+  try {
+    const url = new URL(contact);
+    if (url.protocol === 'https:') return url.hostname !== '';
+    if (url.protocol !== 'mailto:') return false;
+    // Throws on a % that encodes nothing, which a URL may hold.
+    const addresses = decodeURIComponent(url.pathname).split(',');
+    return addresses.every((address) => mailAddress.test(address.trim()));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Where the instance takes reports of a taken account (ADR-0018 §8, clarification), for the
+ * e-mails to link (.env.example): its abuse contact, which must be a link, so a wrong one stops the
+ * worker as it starts; else its security contact, when that is one; else none, and the e-mails say
+ * to contact whoever runs the instance. The security contact is security.txt's and may be something
+ * else, which is no reason to stop: that is logged once.
+ */
+export function reportContactOf(env: Environment, logger: Pick<Logger, 'warn'>): string | null {
+  const abuse = env.ABUSE_CONTACT;
+  if (abuse) {
+    if (linkable(abuse)) return abuse;
+    throw new Error(
+      'Set ABUSE_CONTACT to a mailto: URI with an address, or an https: URL (.env.example).',
+    );
+  }
+  const security = env.SECURITY_CONTACT;
+  if (!security) return null;
+  if (linkable(security)) return security;
+  logger.warn('worker.security-contact-not-a-link');
+  return null;
+}
+
 /** Starts working the queues, with the instance's settings (ADR-0008 §13, .env.example). */
 export async function startWorker(env: Environment = process.env) {
   const setting = (name: string) => {
@@ -68,6 +116,8 @@ export async function startWorker(env: Environment = process.env) {
     },
   };
   const vapid = vapidOf(env);
+  const logger = stdoutLogger();
+  const reportContact = reportContactOf(env, logger);
   const { db, close } = await connect(settings.database);
   const queue = await workQueues({
     auth: createAuth({ db, baseUrl: settings.origin, secret: settings.secret }),
@@ -75,11 +125,12 @@ export async function startWorker(env: Environment = process.env) {
     mailer: smtpMailer(settings.smtp),
     push: vapid && webPush(vapid, systemClock),
     origin: settings.origin,
+    reportContact,
     clock: systemClock,
     flags: flagSource(env),
   });
   const health = await serveHealth(settings.healthPort);
-  stdoutLogger().info('worker.started');
+  logger.info('worker.started');
   // Unhealthy first, so nothing counts on a worker that is stopping (ADR-0008 §13).
   return async () => {
     await health.close();

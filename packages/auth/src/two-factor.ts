@@ -8,13 +8,14 @@ import { accountHasPassword } from './account';
 import { queueAccountEmail } from './account-emails';
 import type { Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
+import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { holdAccount, signedInRecently, type PasskeysContext } from './passkeys';
 import { currentSession, type Session } from './sessions';
 import { appCode } from './two-factor-sign-in';
 
 /**
  * What turning two-factor on and off needs from the app: the same as changing passkeys, which
- * need a recent sign-in too (ADR-0010 §6).
+ * check a factor or a recent sign-in too (ADR-0010 §6, ADR-0028 §3).
  */
 export type TwoFactorContext = PasskeysContext;
 
@@ -205,21 +206,23 @@ export async function finishTwoFactor(
 
 type TurnOffResult =
   | { ok: true }
-  /** The sign-in isn't recent: the person confirms it is them first (ADR-0010 §6). */
-  | { ok: false; error: 'confirm' }
+  | FactorFailure
   /** A head without a passkey keeps it on, to keep two factors (ADR-0010 §3). */
   | { ok: false; error: 'head' };
 
 /**
- * Turns two-factor off: a password signs in on its own again, the secret and recovery codes are
- * deleted, and the member is e-mailed, in one change (ADR-0010 §2, ADR-0014 §2, §7). A head
- * without a passkey is refused, since their account must keep two factors (§3).
+ * Turns two-factor off, with one of the account's factors (ADR-0028 §3): a password signs in on its
+ * own again, the secret and recovery codes are deleted, and the member is e-mailed, in one change
+ * (ADR-0010 §2, ADR-0014 §2, §7). A head without a passkey is refused, since their account must keep
+ * two factors (§3).
  */
 export async function turnOffTwoFactor(
   context: TwoFactorContext,
   session: Session,
+  factor: Factor,
 ): Promise<TurnOffResult> {
-  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
+  const checked = await checkFactor(context, session, 'two-factor-off', factor);
+  if (!checked.ok) return checked;
   return context.db.transaction(async (tx) => {
     const { totp } = await holdAccount(tx, session.accountId);
     // Already off: nothing changes, and nobody is e-mailed again.
@@ -240,20 +243,22 @@ export async function turnOffTwoFactor(
 type RecoveryCodesResult =
   /** The new codes, shown this once; the old ones no longer work. */
   | { ok: true; recoveryCodes: string[] }
-  /** The sign-in isn't recent: the person confirms it is them first (ADR-0010 §6). */
-  | { ok: false; error: 'confirm' }
+  | FactorFailure
   /** Two-factor is off, so there are no recovery codes to replace. */
   | { ok: false; error: 'off' };
 
 /**
- * Replaces the recovery codes with ten new ones, shown this once, and e-mails the member that
- * they changed, in one change (ADR-0010 §2, ADR-0014 §2, §7).
+ * Replaces the recovery codes with ten new ones, with one of the account's factors (ADR-0028 §3),
+ * shown this once, and e-mails the member that they changed, in one change (ADR-0010 §2, ADR-0014
+ * §2, §7). A recovery code given as the factor is used up, and the new ones replace the rest.
  */
 export async function replaceRecoveryCodes(
   context: TwoFactorContext,
   session: Session,
+  factor: Factor,
 ): Promise<RecoveryCodesResult> {
-  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
+  const checked = await checkFactor(context, session, 'recovery-codes', factor);
+  if (!checked.ok) return checked;
   const recoveryCodes = newRecoveryCodes();
   const backupCodes = await encrypt(context.auth, JSON.stringify(recoveryCodes));
   return context.db.transaction(async (tx) => {

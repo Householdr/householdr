@@ -1,9 +1,17 @@
-import { deviceOf, expect, expectAccessible, forceFlags, signInWithForm, test } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  signInWithForm,
+  test,
+  withAuthenticator,
+} from './fixtures';
 import { emailChangeLink, forgetMail, mailTo } from './mail';
 
-// Changing the account's e-mail address on the security page, confirmed by a link to the new one
-// while signed in to the account (ADR-0010 §1, §2, §6, ADR-0017 §2), and the e-mail that tells the
-// previous one (ADR-0014 §2). Behind its release flag (CODE-20).
+// Changing the account's e-mail address on the security page, with the current password (ADR-0028
+// §3), confirmed by a link to the new one while signed in to the account (ADR-0010 §1, §2, ADR-0017
+// §2), and the e-mail that tells the previous one (ADR-0014 §2). Behind its release flag (CODE-20).
 
 const flags = { 'sign-in': true, 'email-change': true };
 
@@ -33,6 +41,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'the e-mail address section');
 
       await field.fill(newAddress);
+      await section.getByLabel('Your current password').fill(account.password);
       await section.getByRole('button', { name: 'Send the link' }).click();
       await expect(section.getByRole('status')).toHaveText(
         `If ${newAddress} can be used, we’ve sent it a link. Your address changes once you confirm it through the link, within 30 minutes; until then it stays as it is.`,
@@ -69,7 +78,9 @@ for (const javaScriptEnabled of [true, false]) {
         account.email,
         'The e-mail address of your Householdr account was changed',
       );
-      expect(notice).toContain('Sign in with a passkey if you have one');
+      expect(notice).toContain('First get in: sign in with a passkey if you still can');
+      // A head reports it to whoever runs the instance (ADR-0028 §2).
+      expect(notice).toContain('report it to whoever runs this Householdr');
       expect(notice).not.toContain(newAddress);
 
       // The new address signs in; this device stayed signed in until now.
@@ -112,6 +123,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signInWithForm(page, account);
       const section = page.getByRole('region', { name: 'E-mail address', exact: true });
       await section.getByLabel('New e-mail address').fill(newAddress);
+      await section.getByLabel('Your current password').fill(account.password);
       await section.getByRole('button', { name: 'Send the link' }).click();
       await expect(section.getByRole('status')).toContainText(newAddress);
       const link = await emailChangeLink(newAddress);
@@ -146,30 +158,40 @@ for (const javaScriptEnabled of [true, false]) {
       );
     });
 
-    test('an older sign-in confirms it’s you first, then can change the address (ADR-0010 §6)', async ({
+    test('the current password confirms the change, however old the sign-in (ADR-0028 §3)', async ({
       page,
       accounts,
       account,
     }) => {
+      const newAddress = `new-${test.info().testId}@example.org`;
+      await forgetMail(newAddress);
       await signInWithForm(page, account);
       await accounts.signedInLongAgo(account.email);
       await page.reload();
+      // No step comes first any more.
+      await expect(page.getByRole('region', { name: 'Confirm it’s you' })).toHaveCount(0);
       const section = page.getByRole('region', { name: 'E-mail address', exact: true });
-      await expect(section.getByLabel('New e-mail address')).toHaveCount(0);
-      // The step that comes first may be scrolled out of view, so the section links to it.
-      const first = section.getByRole('link', { name: 'To change it, first confirm it’s you' });
-      await expect(first).toHaveAttribute('href', '#confirm');
-      if (javaScriptEnabled) await expectAccessible(page, 'the e-mail address before confirming');
-      await first.click();
-      await expect(page).toHaveURL('/security#confirm');
-      const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
-      await confirm.getByLabel('Password').fill(account.password);
-      await confirm.getByRole('button', { name: 'Confirm' }).click();
-      await expect(page).toHaveURL('/security?confirmed');
-      await expect(section.getByLabel('New e-mail address')).toBeVisible();
+      const current = section.getByLabel('Your current password');
+      await expect(current).toHaveAttribute('autocomplete', 'current-password');
+      await section.getByLabel('New e-mail address').fill(newAddress);
+      await current.fill('not the password');
+      await section.getByRole('button', { name: 'Send the link' }).click();
+      const summary = page.getByRole('region', { name: 'No link was sent' });
+      await expect(summary).toContainText('The password is incorrect.');
+      await expect(summary).toBeFocused();
       await expect(
-        section.getByRole('link', { name: 'To change it, first confirm it’s you' }),
-      ).toHaveCount(0);
+        summary.getByRole('link', { name: 'The password is incorrect.' }),
+      ).toHaveAttribute('href', '#email-factor-password');
+      // What was typed stays, but never the password (ADR-0011 §6, clarification).
+      await expect(section.getByLabel('New e-mail address')).toHaveValue(newAddress);
+      if (!javaScriptEnabled) await expect(current).toHaveValue('');
+      await expect(current).toHaveAttribute('aria-invalid', 'true');
+      if (javaScriptEnabled) await expectAccessible(page, 'a wrong current password');
+
+      await current.fill(account.password);
+      await section.getByRole('button', { name: 'Send the link' }).click();
+      await expect(section.getByRole('status')).toContainText(newAddress);
+      await expect(summary).toHaveCount(0);
     });
 
     test('a refused address says why, next to the field, keeping what was typed (UI-10)', async ({
@@ -179,6 +201,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signInWithForm(page, account);
       const section = page.getByRole('region', { name: 'E-mail address', exact: true });
       await section.getByLabel('New e-mail address').fill(account.email);
+      await section.getByLabel('Your current password').fill(account.password);
       await section.getByRole('button', { name: 'Send the link' }).click();
       const summary = page.getByRole('region', { name: 'No link was sent' });
       await expect(summary).toContainText('That is your address already.');
@@ -193,6 +216,30 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
+
+test('a passkey of the account sends the link in place of the password (ADR-0028 §3)', async ({
+  page,
+  context,
+  baseURL,
+  account,
+}) => {
+  const newAddress = `new-${test.info().testId}@example.org`;
+  await forgetMail(newAddress);
+  await forceFlags(context, baseURL, { ...flags, passkeys: true });
+  await withAuthenticator(page);
+  await signInWithForm(page, account);
+  await page.getByRole('button', { name: 'Add a passkey' }).click();
+  await expect(page.getByText('The passkey is added.')).toBeVisible();
+  const section = page.getByRole('region', { name: 'E-mail address', exact: true });
+  // Its fields say what they ask for: what this account can confirm a change with.
+  await expect(section.getByRole('group', { name: 'Your password or a passkey' })).toBeVisible();
+  await section.getByLabel('New e-mail address').fill(newAddress);
+  await section.getByRole('button', { name: 'Use a passkey instead' }).click();
+  await expect(section.getByRole('status')).toHaveText(
+    `If ${newAddress} can be used, we’ve sent it a link. Your address changes once you confirm it through the link, within 30 minutes; until then it stays as it is.`,
+  );
+  await emailChangeLink(newAddress);
+});
 
 test('the account page links to the e-mail address while its flag is on (CODE-20)', async ({
   page,

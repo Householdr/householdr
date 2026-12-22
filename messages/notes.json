@@ -163,11 +163,11 @@
     "needsReview": ["nl"]
   },
   "security.confirm": {
-    "note": "Heading of the step that asks for the password again before passkeys can change (ADR-0010 §6).",
+    "note": "Heading of the step that asks for the password or a passkey again, for what still asks for a sign-in in the last 10 minutes (ADR-0010 §6, ADR-0028 §3).",
     "needsReview": ["nl"]
   },
   "security.confirm-intro": {
-    "note": "Why it's asked again: the sign-in is over 10 minutes old. The person confirms with a passkey, or the password (and a code from their authenticator app when two-factor is on), before passkeys or two-factor change (ADR-0010 §6).",
+    "note": "Why it's asked again: the sign-in is over 10 minutes old, and adding a passkey or turning two-factor on (each a new way of signing in) still asks for a recent one (ADR-0010 §6). The person confirms with a passkey, or the password (and a code from their authenticator app when two-factor is on). Other changes ask for a factor in their own form (ADR-0028 §3).",
     "needsReview": ["nl"]
   },
   "security.confirm-passkey": {
@@ -195,7 +195,11 @@
     "needsReview": ["nl"]
   },
   "security.confirmed": {
-    "note": "Status message after confirming: passkeys and two-factor can change for 10 minutes.",
+    "note": "Status message after confirming it's you to add a passkey or turn two-factor on, which still ask for a sign-in in the last 10 minutes: for the next 10, they don't ask again (ADR-0010 §6). Other changes ask for a factor in their own form every time (ADR-0028 §3), so it promises nothing about them.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-member": {
+    "note": "Status message after confirming it's you for removing a member, when the page for removing them sent the person here: for the next 10 minutes, removing them doesn't ask again (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
   "security.confirm-code": {
@@ -204,6 +208,58 @@
   },
   "security.incorrect-code": {
     "note": "When confirming it's you: the password was right, the code wasn't.",
+    "needsReview": ["nl"]
+  },
+  "security.factor": {
+    "note": "Legend of the fields in each form that changes how the account signs in, for an account with a password and a passkey: the current password, with a code while two-factor is on, or a passkey (ADR-0028 §3). Not the confirm step's words, which is a step of its own.",
+    "needsReview": ["nl"]
+  },
+  "security.factor-legend-password": {
+    "note": "Legend of the fields in each form that changes how the account signs in, for an account with a password and no passkey usable here: the current password, with a code while two-factor is on (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.factor-legend-passkey": {
+    "note": "Legend of the fields in each form that changes how the account signs in, for an account without a password: one of its passkeys confirms the change (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.factor-password": {
+    "note": "Label of the field for the account's current password, in a form that changes how it signs in (ADR-0028 §3). Never the new password.",
+    "needsReview": ["nl"]
+  },
+  "security.factor-code": {
+    "note": "Label of the code field next to the current password, while two-factor is on: a code from the app or an unused recovery code works (ADR-0028 §3). Use the same terms for 'authenticator app' and 'recovery code' as elsewhere.",
+    "needsReview": ["nl"]
+  },
+  "security.factor-passkey": {
+    "note": "Button next to the current password: it confirms the change with one of the account's passkeys instead, and makes it (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.factor-passkey-hint": {
+    "note": "For an account without a password: the button that makes the change asks for one of its passkeys first (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.factor-passkey-unsupported": {
+    "note": "For an account without a password, in place of the fields and the button, in a browser without JavaScript or without passkeys (ADR-0028 §3). Another browser or device can still make the change.",
+    "needsReview": ["nl"]
+  },
+  "security.factor-needed": {
+    "note": "When a change came without the current password or a passkey (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.factor-incorrect-code": {
+    "note": "When the current password was right but the code next to it wasn't: a code from the app, or an unused recovery code, works (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.factor-passkey-failed": {
+    "note": "For an account without a password: its passkey was cancelled or refused, or not accepted for the change (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.remove-passkey-heading": {
+    "note": "Heading of the form that asks for a factor before a passkey is removed (ADR-0028 §3). {device} is its browser and system, as the list names it.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-member": {
+    "note": "Why it's asked, when the page for removing a member sent the person here: that still asks for a sign-in in the last 10 minutes (ADR-0010 §6, ADR-0028 §3).",
     "needsReview": ["nl"]
   },
   "security.two-factor": {
@@ -3403,7 +3459,15 @@
     "needsReview": ["nl"]
   },
   "email.email-changed.not-you": {
-    "note": "What to do if the person didn't change it, in the e-mail to the previous address: change it back from a device still signed in, or be invited to their profile again (ADR-0010 §8). The change is one-way, so there is no link to undo it (ADR-0028). A password no longer helps, since it signs in with the new address.",
+    "note": "What to do if the person didn't change it, in the e-mail to the previous address, in ADR-0028 §2's order: get in with a passkey or a device still signed in; sign out the other devices, change the password, remove passkeys and two-factor they don't recognise (ADR-0018 §8); last, change the address back. Without any way in, a head invites them to their profile again (ADR-0010 §8). The change is one-way, so there is no link to undo it (ADR-0028). A password alone no longer helps, since it signs in with the new address.",
+    "needsReview": ["nl"]
+  },
+  "email.email-changed.head": {
+    "note": "For a head who lost their account through the change, in the e-mail to the previous address: their way back is a report to whoever runs the instance, who suspends the account only on evidence, never on a report alone, so the copy promises no suspension; the role then passes to another adult, who can invite them again, or the household pauses while there is none (ADR-0028 §2, ADR-0018 §8, clarification). The instance's contact for reports is linked after it when it has one (ADR-0018 §8, clarification). Dutch says \"aanmelden\", as the rest of this e-mail does.",
+    "needsReview": ["nl"]
+  },
+  "email.email-changed.report": {
+    "note": "Text of the link to where the instance takes reports, after the paragraph for heads; only when the instance has a contact for them (ABUSE_CONTACT, else SECURITY_CONTACT; ADR-0018 §8, clarification).",
     "needsReview": ["nl"]
   },
   "security.email": {
@@ -3440,10 +3504,6 @@
   },
   "security.email-later": {
     "note": "Over the account's limit on asking for a new address (ADR-0017 §5, clarification): the same words whatever the address, so they never show whether it has an account.",
-    "needsReview": ["nl"]
-  },
-  "security.email-confirm-first": {
-    "note": "Link in the e-mail address section, to the confirm-it's-you step above it, while the sign-in isn't recent (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
   "change-email.page-title": {

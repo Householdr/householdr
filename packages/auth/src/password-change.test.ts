@@ -1,5 +1,12 @@
 import { recordingLogger } from '@householdr/application/testing';
-import { accountEmails, credentials, jobQueue, sessions, type JobQueue } from '@householdr/db';
+import {
+  accountEmails,
+  credentials,
+  jobQueue,
+  rateLimits,
+  sessions,
+  type JobQueue,
+} from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
@@ -8,10 +15,17 @@ import { changePassword } from './password-change';
 import type { PasswordResetContext } from './password-reset';
 import { currentSession, type Session } from './sessions';
 import { signInWithPassword } from './sign-in';
-import { createTestAccount, testSignInContext } from './testing';
+import {
+  addTestPasskey,
+  createTestAccount,
+  testAuthenticator,
+  testPasskeyFactor,
+  testPasswordFactor,
+  testSignInContext,
+} from './testing';
 
-// Setting or changing the password from the security page (ADR-0010 §2, §6, ADR-0018 §2), on a
-// real database (TEST-11). Invented accounts (TEST-8).
+// Setting or changing the password from the security page (ADR-0010 §2, ADR-0018 §2, ADR-0028 §3),
+// on a real database (TEST-11). Invented accounts (TEST-8).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 let queue: JobQueue;
@@ -32,43 +46,58 @@ afterAll(async () => {
   await queue.stop({ graceful: false });
   await test.close();
 });
-beforeEach(() => {
+beforeEach(async () => {
   breach = 'not-breached';
   context.logger.lines.splice(0);
+  await test.context.db.delete(rateLimits);
 });
 
 const password = 'correct horse battery staple';
 const newPassword = 'a kettle of tea on a quiet morning';
 const client = { address: '192.0.2.1', userAgent: null };
+/** The password the accounts have, as the form sends it to show it's their holder (ADR-0028 §3). */
+const factor = testPasswordFactor(password);
 let next = 0;
 
 const headersWith = (cookie: Cookie) =>
   new Headers({ cookie: `${cookie.name}=${encodeURIComponent(cookie.value)}` });
 
-/** Signs in to `email` with `typed`: the session, or the error. */
-const signIn = async (email: string, typed: string) => {
+/** Signs in to `email` with `typed`: the session and its cookie, or the error. */
+const signInWithCookie = async (email: string, typed: string) => {
   const result = await signInWithPassword(test.context, { email, password: typed }, client);
   if (!result.ok) return result.error;
   const [cookie] = result.cookies;
   if (!cookie) throw new Error('No cookie');
   const { session } = await currentSession(test.context.auth, headersWith(cookie));
   if (!session) throw new Error('No session');
-  return session;
+  return { session, cookie };
+};
+
+/** Signs in to `email` with `typed`: the session, or the error. */
+const signIn = async (email: string, typed: string) => {
+  const result = await signInWithCookie(email, typed);
+  return typeof result === 'string' ? result : result.session;
 };
 
 /** A new account with a password, signed in on two devices: this one and another. */
 const signedIn = async () => {
   const email = `person-${String(++next)}@example.org`;
   await createTestAccount(test.context.auth, { email, password });
-  const [session, other] = [await signIn(email, password), await signIn(email, password)];
-  if (typeof session === 'string' || typeof other === 'string') throw new Error('Not signed in');
-  return { session, other, email };
+  const [here, other] = [await signInWithCookie(email, password), await signIn(email, password)];
+  if (typeof here === 'string' || typeof other === 'string') throw new Error('Not signed in');
+  return { ...here, other, email };
 };
 
-/** Makes the session's sign-in 11 minutes old, by the context's clock (ADR-0010 §6). */
-const signedInLongAgo = async (session: Session) => {
-  const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
-  await test.context.db.update(sessions).set({ createdAt: at }).where(eq(sessions.id, session.id));
+/**
+ * Gives the account of `person` a passkey and takes away its password, as an account that signs in
+ * with passkeys only: the authenticator that holds the passkey.
+ */
+const passkeyOnly = async (person: { session: Session; cookie: Cookie }) => {
+  const authenticator = testAuthenticator();
+  const added = await addTestPasskey(context, person.session, person.cookie, client, authenticator);
+  if (!added.ok) throw new Error(`No passkey: ${added.error}`);
+  await test.context.db.delete(credentials).where(eq(credentials.userId, person.session.accountId));
+  return authenticator;
 };
 
 /** The kinds of the account e-mails waiting for `accountId`. */
@@ -103,11 +132,11 @@ const passwordRows = (accountId: string) =>
 const sessionExists = async (session: Session) =>
   (await test.context.db.select().from(sessions).where(eq(sessions.id, session.id))).length > 0;
 
-describe('changePassword (ADR-0010 §2, §6)', () => {
+describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
   it('replaces the password, e-mails the member, and leaves other devices signed in', async () => {
     const { session, other, email } = await signedIn();
     expect(await accountHasPassword(context, session)).toBe(true);
-    expect(await changePassword(context, session, { password: newPassword })).toEqual({
+    expect(await changePassword(context, session, { password: newPassword }, factor)).toEqual({
       ok: true,
     });
     expect(await signIn(email, password)).toBe('incorrect');
@@ -116,21 +145,38 @@ describe('changePassword (ADR-0010 §2, §6)', () => {
     expect(await sessionExists(other)).toBe(true);
   });
 
-  it('adds a first password to an account that signs in with passkeys only', async () => {
-    const { session, email } = await signedIn();
-    await test.context.db.delete(credentials).where(eq(credentials.userId, session.accountId));
+  it('adds a first password to an account that signs in with passkeys only, with a passkey', async () => {
+    const person = await signedIn();
+    const { session, cookie, email } = person;
+    const authenticator = await passkeyOnly(person);
     expect(await accountHasPassword(context, session)).toBe(false);
-    expect(await changePassword(context, session, { password: newPassword })).toEqual({
+    const withPasskey = await testPasskeyFactor(
+      context,
+      session,
+      cookie,
+      'password',
+      authenticator,
+    );
+    expect(await changePassword(context, session, { password: newPassword }, withPasskey)).toEqual({
       ok: true,
     });
     expect(await accountHasPassword(context, session)).toBe(true);
     expect(await signIn(email, newPassword)).toMatchObject({ accountId: session.accountId });
-    expect(await waiting(session.accountId)).toEqual(['password-set']);
+    expect(await waiting(session.accountId)).toEqual(['passkey-added', 'password-set']);
   });
 
   it('waits for a first password a reset adds at the same moment, and replaces it', async () => {
-    const { session, email } = await signedIn();
-    await test.context.db.delete(credentials).where(eq(credentials.userId, session.accountId));
+    const person = await signedIn();
+    const { session, email, cookie } = person;
+    const authenticator = await passkeyOnly(person);
+    // Answered before the reset starts, so the change's first wait is for the reset's row.
+    const withPasskey = await testPasskeyFactor(
+      context,
+      session,
+      cookie,
+      'password',
+      authenticator,
+    );
     const reset = await test.context.db.$client.connect();
     try {
       // As the library adds one when a reset link is used, not yet committed: the change can't
@@ -142,7 +188,7 @@ describe('changePassword (ADR-0010 §2, §6)', () => {
         [session.accountId],
       );
       const resetting = await reset.query<{ pid: number }>('select pg_backend_pid() as pid');
-      const changing = changePassword(context, session, { password: newPassword });
+      const changing = changePassword(context, session, { password: newPassword }, withPasskey);
       await waitingFor(resetting.rows[0]?.pid ?? 0);
       await reset.query('commit');
       expect(await changing).toEqual({ ok: true });
@@ -155,8 +201,17 @@ describe('changePassword (ADR-0010 §2, §6)', () => {
   });
 
   it('replaces a first password a reset is adding while the change runs, never deadlocking', async () => {
-    const { session, email } = await signedIn();
-    await test.context.db.delete(credentials).where(eq(credentials.userId, session.accountId));
+    const person = await signedIn();
+    const { session, email, cookie } = person;
+    const authenticator = await passkeyOnly(person);
+    // Answered before the reset starts, so the change's first wait is for the reset's row.
+    const withPasskey = await testPasskeyFactor(
+      context,
+      session,
+      cookie,
+      'password',
+      authenticator,
+    );
     const pause = await test.context.db.$client.connect();
     const reset = await test.context.db.$client.connect();
     try {
@@ -177,7 +232,7 @@ describe('changePassword (ADR-0010 §2, §6)', () => {
         [session.accountId],
       );
       await waitingFor(pausing?.rows[0]?.pid ?? 0);
-      const changing = changePassword(context, session, { password: newPassword });
+      const changing = changePassword(context, session, { password: newPassword }, withPasskey);
       // The change waits for the reset's row in the index, holding whatever it holds by then.
       await waitingFor(resetting?.rows[0]?.pid ?? 0);
       await pause.query('select pg_advisory_unlock(241)');
@@ -192,11 +247,20 @@ describe('changePassword (ADR-0010 §2, §6)', () => {
   });
 
   it('adds one password row when two first passwords are sent at once', async () => {
-    const { session } = await signedIn();
-    await test.context.db.delete(credentials).where(eq(credentials.userId, session.accountId));
+    const person = await signedIn();
+    const { session, cookie } = person;
+    const authenticator = await passkeyOnly(person);
+    // A passkey each: two answers of one authenticator at once could reach the library in either
+    // order, and it refuses a signature counter lower than the last one it saw.
+    const another = testAuthenticator();
+    expect(await addTestPasskey(context, session, cookie, client, another)).toEqual({ ok: true });
+    const [first, second] = [
+      await testPasskeyFactor(context, session, cookie, 'password', authenticator),
+      await testPasskeyFactor(context, session, cookie, 'password', another),
+    ];
     const results = await Promise.all([
-      changePassword(context, session, { password: newPassword }),
-      changePassword(context, session, { password: 'another long new password' }),
+      changePassword(context, session, { password: newPassword }, first),
+      changePassword(context, session, { password: 'another long new password' }, second),
     ]);
     expect(results).toEqual([{ ok: true }, { ok: true }]);
     const rows = await test.context.db
@@ -206,13 +270,21 @@ describe('changePassword (ADR-0010 §2, §6)', () => {
     expect(rows).toHaveLength(1);
   });
 
-  it('asks to confirm it is them first when the sign-in isn’t recent, changing nothing', async () => {
+  it('asks for the password or a passkey however recent the sign-in, changing nothing', async () => {
     const { session, email } = await signedIn();
-    await signedInLongAgo(session);
-    expect(await changePassword(context, session, { password: newPassword })).toEqual({
+    const none = { headers: new Headers(), client };
+    expect(await changePassword(context, session, { password: newPassword }, none)).toEqual({
       ok: false,
-      error: 'confirm',
+      error: 'factor',
     });
+    expect(
+      await changePassword(
+        context,
+        session,
+        { password: newPassword },
+        testPasswordFactor('not the password'),
+      ),
+    ).toEqual({ ok: false, error: 'incorrect' });
     expect(await signIn(email, password)).toMatchObject({ accountId: session.accountId });
     expect(await waiting(session.accountId)).toEqual([]);
   });
@@ -223,7 +295,7 @@ describe('changePassword (ADR-0010 §2, §6)', () => {
     ['too-short', undefined],
   ])('refuses a password that is %s, changing nothing', async (error, typed) => {
     const { session, email } = await signedIn();
-    expect(await changePassword(context, session, { password: typed })).toEqual({
+    expect(await changePassword(context, session, { password: typed }, factor)).toEqual({
       ok: false,
       error,
     });
@@ -234,13 +306,13 @@ describe('changePassword (ADR-0010 §2, §6)', () => {
   it('refuses a breached password, and accepts one it couldn’t check, logging only that', async () => {
     const { session, email } = await signedIn();
     breach = 'breached';
-    expect(await changePassword(context, session, { password: newPassword })).toEqual({
+    expect(await changePassword(context, session, { password: newPassword }, factor)).toEqual({
       ok: false,
       error: 'breached',
     });
     expect(await signIn(email, password)).toMatchObject({ accountId: session.accountId });
     breach = 'unknown';
-    expect(await changePassword(context, session, { password: newPassword })).toEqual({
+    expect(await changePassword(context, session, { password: newPassword }, factor)).toEqual({
       ok: true,
     });
     expect(context.logger.lines).toEqual([
@@ -250,7 +322,7 @@ describe('changePassword (ADR-0010 §2, §6)', () => {
 
   it('changes only the account signed in', async () => {
     const [robin, sam] = [await signedIn(), await signedIn()];
-    await changePassword(context, robin.session, { password: newPassword });
+    await changePassword(context, robin.session, { password: newPassword }, factor);
     expect(await signIn(sam.email, password)).toMatchObject({ accountId: sam.session.accountId });
     expect(await waiting(sam.session.accountId)).toEqual([]);
   });
