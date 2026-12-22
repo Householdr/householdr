@@ -1,8 +1,7 @@
-import type { Browser, TestInfo } from '@playwright/test';
+import type { TestInfo } from '@playwright/test';
 import type { TestAccount } from '@householdr/auth/testing';
 import { calendarDays } from '../src/lib/intl';
-import { expect, expectAccessible, forceFlags, signIn, test, waitsForHydration } from './fixtures';
-import { ownNetwork } from './proxy';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Every member's balance and what each settled week changed it by, which every member sees
 // (ADR-0002 §6), once a week is over and settled (§1, §7). Behind its release flag (CODE-20). The
@@ -13,31 +12,6 @@ const flags = { 'sign-in': true, onboarding: true, balances: true };
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
 });
-
-/** Another person's device, as the test's project sets devices up, from a network of its own. */
-const deviceOf = async (
-  browser: Browser,
-  testInfo: TestInfo,
-  who: string,
-  javaScriptEnabled: boolean,
-) => {
-  const { viewport, colorScheme, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL } =
-    testInfo.project.use;
-  const context = await browser.newContext({
-    baseURL,
-    extraHTTPHeaders: ownNetwork(`${testInfo.testId}-${who}`),
-    javaScriptEnabled,
-    viewport,
-    colorScheme,
-    deviceScaleFactor,
-    isMobile,
-    hasTouch,
-    userAgent,
-  });
-  if (javaScriptEnabled) waitsForHydration(context);
-  await forceFlags(context, baseURL, flags);
-  return context;
-};
 
 /**
  * Ash Lane, whose head Robin is the test's account, with Alex, an adult with an account. Last
@@ -111,7 +85,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'balances, as a head sees them');
 
       // Alex sees the same, with "you" for themselves (ADR-0012 §3).
-      const device = await deviceOf(browser, testInfo, 'alex', javaScriptEnabled);
+      const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
       try {
         const other = await device.newPage();
         await signIn(other, alex, `/households/${id}`);

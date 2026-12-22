@@ -1,15 +1,14 @@
 import type { Page } from '@playwright/test';
 import {
+  deviceOf,
   expect,
   expectAccessible,
   forceFlags,
   signInWithForm,
   test,
-  waitsForHydration,
   withAuthenticator,
 } from './fixtures';
 import { forgetMail, mailTo } from './mail';
-import { proxyHeaders } from './proxy';
 
 // Adding and removing passkeys on the security page, signing in with them, and confirming it's you
 // with them (ADR-0010 §2, §6), behind their release flag (CODE-20).
@@ -164,18 +163,10 @@ for (const javaScriptEnabled of [true, false]) {
     test('removes a passkey added on another device, and e-mails the member', async ({
       page,
       browser,
-      baseURL,
       account,
     }) => {
       // Only a browser with JavaScript can add one: a laptop, with Firefox on Linux.
-      const laptop = await browser.newContext({
-        baseURL,
-        userAgent: firefoxOnLinux,
-        extraHTTPHeaders: proxyHeaders,
-        javaScriptEnabled: true,
-      });
-      waitsForHydration(laptop);
-      await forceFlags(laptop, baseURL, flags);
+      const laptop = await deviceOf(browser, 'laptop', flags, { userAgent: firefoxOnLinux });
       const there = await laptop.newPage();
       await withAuthenticator(there);
       await signInWithForm(there, account);

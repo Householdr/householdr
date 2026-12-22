@@ -1,13 +1,14 @@
 import type { Page } from '@playwright/test';
-import { expect, forceFlags, otherDevice, test } from './fixtures';
+import { deviceOf, expect, forceFlags, test } from './fixtures';
 
 // A page a test opens runs its scripts before the test acts on it (TEST-7). A test that selected a
 // field's text while Svelte was still taking over the page lost the selection, and typed after
 // the text instead of over it: a task renamed "Hoover" was saved as "VacuumHoover".
 
 /**
- * Holds the app's start script back on `page` for a second, as on a slow phone, and returns how
- * many times it was held back: none would mean the test no longer tests the wait.
+ * Holds the app's start script back on `page` for a second, as on a slow phone, and counts how
+ * often it did: a load that held none back would no longer test the wait. It counts rather than
+ * expects one per load, as SvelteKit could fetch the script more than once and the wait still work.
  */
 async function slowScripts(page: Page) {
   const held = { count: 0 };
@@ -31,25 +32,37 @@ test('a page a test opens or reloads runs its scripts before the test goes on', 
   const held = await slowScripts(page);
   await page.goto('/sign-in');
   expect(await marked(page)).toBe('');
-  expect(held.count).toBe(1);
+  const opened = held.count;
+  expect(opened).toBeGreaterThan(0);
 
   await page.reload();
   expect(await marked(page)).toBe('');
-  expect(held.count).toBe(2);
+  expect(held.count).toBeGreaterThan(opened);
 });
 
 test('a page on another device a test sets up runs its scripts before the test goes on', async ({
   browser,
-  baseURL,
 }) => {
-  const device = await otherDevice(browser, baseURL, 'Another device', { 'sign-in': true });
+  const device = await deviceOf(browser, 'other', { 'sign-in': true });
   try {
     const page = await device.newPage();
     const held = await slowScripts(page);
     await page.goto('/sign-in');
     expect(await marked(page)).toBe('');
-    expect(held.count).toBe(1);
+    expect(held.count).toBeGreaterThan(0);
   } finally {
     await device.close();
   }
+});
+
+test('a page whose scripts never run fails the test, saying so', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await forceFlags(context, baseURL, { 'sign-in': true });
+  await page.route(/\/_app\/immutable\/entry\/start\./, (route) => route.abort());
+  await expect(page.goto('/sign-in')).rejects.toThrow(
+    /\/sign-in wasn't marked data-hydrated \(useHydrationMark\) within 10 s/,
+  );
 });

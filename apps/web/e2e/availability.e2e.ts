@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { calendarDay } from '../src/lib/intl';
-import { expect, expectAccessible, forceFlags, signIn, test, waitsForHydration } from './fixtures';
-import { ownNetwork } from './proxy';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Who is away when: members plan their days away, heads plan them for profiles without an
 // account, and everyone else sees only the dates (ADR-0005 §2, ADR-0018 §3–§4). Behind its
@@ -173,22 +172,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(household.getByRole('status')).toHaveText('The days away are added.');
 
       // Alex, on a device of their own, sees that Sam is away, and when: nothing more.
-      const { viewport, colorScheme, deviceScaleFactor, isMobile, hasTouch, userAgent } =
-        testInfo.project.use;
-      const theirs = await browser.newContext({
-        baseURL: testInfo.project.use.baseURL,
-        extraHTTPHeaders: ownNetwork(`${testInfo.testId}-alex`),
-        javaScriptEnabled,
-        viewport,
-        colorScheme,
-        deviceScaleFactor,
-        isMobile,
-        hasTouch,
-        userAgent,
-      });
-      if (javaScriptEnabled) waitsForHydration(theirs);
+      const theirs = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
       try {
-        await forceFlags(theirs, testInfo.project.use.baseURL, flags);
         const other = await theirs.newPage();
         await signIn(other, alex, `/households/${id}`);
         await openAvailability(other, id);

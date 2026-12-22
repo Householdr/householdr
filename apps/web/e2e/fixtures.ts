@@ -10,7 +10,7 @@ import {
   type Response,
 } from '@playwright/test';
 import { testFlagsCookie } from '../src/lib/server/forced-flags';
-import { ownNetwork, proxyHeaders } from './proxy';
+import { ownNetwork } from './proxy';
 
 /** WCAG 2.2 AA, which is the target (ADR-0011 §1). */
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -76,11 +76,10 @@ export { expect };
  * until the app runs its scripts on it (`useHydrationMark`), as a person would see it working.
  * Until then, Svelte taking over a field the server rendered drops the text a test just selected in
  * it, and `fill` adds to the field's text instead of replacing it (TEST-7). For the test's own
- * context and for every context with JavaScript that a test sets up itself. Only for a context with
- * JavaScript, or it waits forever: one made with `browser.newContext()` takes the test's
- * `javaScriptEnabled` unless it sets its own, so it sets its own wherever this is called.
+ * context and every device a test sets up (`deviceOf`), and only for a context with JavaScript:
+ * without it, every page would fail its wait.
  */
-export function waitsForHydration(context: BrowserContext) {
+function waitsForHydration(context: BrowserContext) {
   const hydrating = (page: Page) => {
     const goto = page.goto.bind(page);
     const reload = page.reload.bind(page);
@@ -92,31 +91,57 @@ export function waitsForHydration(context: BrowserContext) {
 }
 
 /**
+ * How long a page may take to run its scripts once it has loaded: a tenth of a second on a quiet
+ * machine, so this leaves a loaded test runner room while failing well before the test's timeout.
+ */
+const hydrationLimit = 10_000;
+
+/**
  * Waits until the app runs its scripts on the page `response` loaded, if it loaded one of the app's
  * pages as HTML. It doesn't wait after any error response, since some of them run no scripts: an
  * error that `handle` answers, such as a household's page for anyone outside it, is SvelteKit's
  * static error page. The wait ends as soon as the mark is set, where a locator would look again
- * only every half second after its first few tries, on every page every test opens.
+ * only every half second after its first few tries, on every page every test opens. A page that
+ * isn't marked within `hydrationLimit` fails the test, saying so. That limit is kept here, outside
+ * the page, as the page's own timers don't run without JavaScript.
  */
 async function hydrated(page: Page, response: Response | null) {
   if (response?.ok() && response.headers()['content-type']?.startsWith('text/html')) {
-    await page.evaluate(
+    const marked = page.evaluate(
       () =>
         new Promise<void>((resolve) => {
           const root = document.documentElement;
-          const marked = () => root.hasAttribute('data-hydrated');
-          if (marked()) {
+          const isMarked = () => root.hasAttribute('data-hydrated');
+          if (isMarked()) {
             resolve();
             return;
           }
           const observer = new MutationObserver(() => {
-            if (!marked()) return;
+            if (!isMarked()) return;
             observer.disconnect();
             resolve();
           });
           observer.observe(root, { attributeFilter: ['data-hydrated'] });
         }),
     );
+    // Once the limit has passed, the page may still close or move on while the wait is pending.
+    marked.catch(() => undefined);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(
+          new Error(
+            `${page.url()} wasn't marked data-hydrated (useHydrationMark) within ` +
+              `${String(hydrationLimit / 1000)} s: did the app's scripts run on it?`,
+          ),
+        );
+      }, hydrationLimit);
+    });
+    try {
+      await Promise.race([marked, limit]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
   return response;
 }
@@ -203,24 +228,30 @@ export async function signInWithForm(
 }
 
 /**
- * Another device: a browser context of its own, as `userAgent`, with `flags` forced, and with
- * JavaScript unless `javaScriptEnabled` is false.
+ * `who`'s device, another person's or another of the account's own: a browser context of its own,
+ * set up as the test sets devices up, from a network of its own (`ownNetwork`), with `flags` forced.
+ * It runs JavaScript unless `javaScriptEnabled` is false, and then waits for the app's scripts on
+ * every page it opens. `userAgent` makes it another browser.
+ *
+ * Playwright gives a context a test makes every option of the test's own that it doesn't set, such
+ * as the project's viewport and `javaScriptEnabled`, so this always sets `javaScriptEnabled` and
+ * the wait goes with it.
  */
-export async function otherDevice(
+export async function deviceOf(
   browser: Browser,
-  url: string | undefined,
-  userAgent: string,
+  who: string,
   flags: Partial<Record<FlagKey, boolean>>,
-  javaScriptEnabled = true,
+  { javaScriptEnabled = true, userAgent }: { javaScriptEnabled?: boolean; userAgent?: string } = {},
 ) {
+  const { testId, project } = test.info();
   const context = await browser.newContext({
-    baseURL: url,
-    userAgent,
-    extraHTTPHeaders: proxyHeaders,
+    extraHTTPHeaders: ownNetwork(`${testId}-${who}`),
     javaScriptEnabled,
+    // Left out rather than undefined: Playwright fills in only the options a context doesn't name.
+    ...(userAgent === undefined ? {} : { userAgent }),
   });
   if (javaScriptEnabled) waitsForHydration(context);
-  await forceFlags(context, url, flags);
+  await forceFlags(context, project.use.baseURL, flags);
   return context;
 }
 

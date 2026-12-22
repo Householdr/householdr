@@ -1,7 +1,5 @@
-import type { Browser, TestInfo } from '@playwright/test';
 import { calendarDays } from '../src/lib/intl';
-import { expect, expectAccessible, forceFlags, signIn, test, waitsForHydration } from './fixtures';
-import { ownNetwork } from './proxy';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // A member's own notifications from a household, newest first, each a link to the plan it is
 // about, which nobody else sees (ADR-0014 §7, clarification): heads hear that a draft is ready,
@@ -12,26 +10,6 @@ const flags = { 'sign-in': true, onboarding: true, plans: true, notifications: t
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
 });
-
-/** Another person's device, as the test's project sets devices up, from a network of its own. */
-const deviceOf = async (browser: Browser, testInfo: TestInfo, who: string) => {
-  const { viewport, colorScheme, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL } =
-    testInfo.project.use;
-  const context = await browser.newContext({
-    javaScriptEnabled: true,
-    baseURL,
-    extraHTTPHeaders: ownNetwork(`${testInfo.testId}-${who}`),
-    viewport,
-    colorScheme,
-    deviceScaleFactor,
-    isMobile,
-    hasTouch,
-    userAgent,
-  });
-  waitsForHydration(context);
-  await forceFlags(context, baseURL, flags);
-  return context;
-};
 
 /**
  * The days of the week starting on `start`, as the page writes them: in English with the test
@@ -82,7 +60,7 @@ test('a head hears that a draft is ready, a member that their plan is published,
   await expect(page).toHaveURL(`/households/${id}/plan`);
 
   // Alex sees their own published plan, and nothing of the draft, which only heads see.
-  const device = await deviceOf(browser, testInfo, 'alex');
+  const device = await deviceOf(browser, 'alex', flags);
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
