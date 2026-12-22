@@ -1,6 +1,7 @@
 import { recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
+  credentials,
   jobQueue,
   rateLimits,
   sessions,
@@ -80,6 +81,19 @@ const linkFor = async (accountId: string, email: string) => {
   return prepared.link.split('/').at(-1) ?? '';
 };
 
+/** Waits until a query waits for the transaction of connection `pid`. */
+const waitingFor = async (pid: number) => {
+  for (let tries = 0; tries < 200; tries++) {
+    const { rows } = await test.context.db.$client.query<{ waiting: number }>(
+      'select count(*)::int as waiting from pg_stat_activity where $1 = any(pg_blocking_pids(pid))',
+      [pid],
+    );
+    if (rows[0]?.waiting) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('Nothing waited for the other transaction.');
+};
+
 const signIn = (email: string, typed: string) =>
   signInWithPassword(
     context,
@@ -148,6 +162,36 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
     const token = await linkFor(account.id, account.email);
     await setNewPassword(context, { token, password: newPassword });
     expect(await signIn(account.email, newPassword)).toMatchObject({ ok: true });
+  });
+
+  it('lets one of two resets at once set a first password, and finds the other’s link used', async () => {
+    const account = await newAccount();
+    // Passkeys only, without a password yet.
+    await test.context.db.delete(credentials).where(eq(credentials.userId, account.id));
+    const token = await linkFor(account.id, account.email);
+    // The other reset has added its password and not yet committed when this one looks for one.
+    const other = await test.context.db.$client.connect();
+    try {
+      await other.query('begin');
+      await other.query(
+        `insert into auth.credentials (account_id, provider_id, user_id, password)
+          values ($1, 'credential', $2, 'a slow hash')`,
+        [account.id, account.id],
+      );
+      const { rows } = await other.query<{ pid: number }>('select pg_backend_pid() as pid');
+      const reset = setNewPassword(context, { token, password: newPassword });
+      await waitingFor(rows[0]?.pid ?? 0);
+      await other.query('commit');
+      expect(await reset).toEqual({ ok: false, error: 'expired' });
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      other.release(true);
+    }
+    const left = await test.context.db
+      .select({ password: credentials.password })
+      .from(credentials)
+      .where(eq(credentials.userId, account.id));
+    expect(left).toEqual([{ password: 'a slow hash' }]);
   });
 
   it('works once', async () => {

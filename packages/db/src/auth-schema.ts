@@ -10,6 +10,7 @@ import {
   text,
   time,
   timestamp,
+  uniqueIndex,
   uuid,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
@@ -88,7 +89,14 @@ export const credentials = auth.table(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index('credentials_user').on(t.userId)],
+  (t) => [
+    index('credentials_user').on(t.userId),
+    // One password per account (ADR-0010 §2). The library looks for one and adds it if there is
+    // none, so two resets at once could otherwise add two, and sign-in would use either.
+    uniqueIndex('credentials_one_password')
+      .on(t.userId)
+      .where(sql`${t.providerId} = 'credential'`),
+  ],
 );
 
 /** A signed-in device (ADR-0010 §6). */

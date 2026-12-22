@@ -154,7 +154,10 @@ export async function setNewPassword(
       context.auth.api.resetPassword({ body: { token, newPassword: password } }),
     );
   } catch (error) {
-    if (isAPIError(error) && ['INVALID_TOKEN', 'USER_NOT_FOUND'].includes(error.body?.code ?? '')) {
+    const gone =
+      isAPIError(error) && ['INVALID_TOKEN', 'USER_NOT_FOUND'].includes(error.body?.code ?? '');
+    // Another reset of an account without a password set one first, and used this link up.
+    if (gone || refusedBy(error, 'credentials_one_password')) {
       // The link went in the meantime, after a right code: that was no failure.
       if (counted) await withdrawAttempt(context.db, counted.attempt, counted.key);
       return { ok: false, error: 'expired' };
@@ -169,4 +172,14 @@ export async function setNewPassword(
     queueAccountEmail(tx, context.queue, account.id, 'password-changed'),
   );
   return { ok: true };
+}
+
+/** Whether `error`, or what caused it, is the database refusing a row for `constraint`. */
+function refusedBy(error: unknown, constraint: string): boolean {
+  let at = error;
+  while (typeof at === 'object' && at !== null) {
+    if ('constraint' in at && at.constraint === constraint) return true;
+    at = 'cause' in at ? at.cause : undefined;
+  }
+  return false;
 }
