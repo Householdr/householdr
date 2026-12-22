@@ -3,6 +3,7 @@ import { accounts, passkeys, sessions, type Transaction } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { accountAddress } from './account';
 import { queueAccountEmail } from './account-emails';
 import { recentSignIn } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
@@ -79,16 +80,6 @@ export async function signedInRecently(
   return Temporal.Duration.compare(context.clock.now().since(signedInAt), recentSignIn) < 0;
 }
 
-/** The e-mail address of the session's account. */
-async function emailOf(context: Pick<PasskeysContext, 'db'>, session: Session) {
-  const [account] = await context.db
-    .select({ email: accounts.email })
-    .from(accounts)
-    .where(eq(accounts.id, session.accountId));
-  if (!account) throw new Error('A session without an account.');
-  return account.email;
-}
-
 type ConfirmResult =
   /** Confirmed: the cookie of the new session that replaced this one. */
   | { ok: true; cookies: Cookie[] }
@@ -112,7 +103,7 @@ export async function confirmWithPassword(
   const withCode = await twoFactorOn(context, session.accountId);
   // Nothing is checked without a code that could be one.
   if (withCode && !v.is(appCode, input.code)) return { ok: false, error: 'incorrect-code' };
-  const email = await emailOf(context, session);
+  const email = await accountAddress(context, session);
   const result = await signInWithPassword(context, { email, password: input.password }, client);
   let cookies: Cookie[];
   if (result.ok) {
@@ -152,7 +143,7 @@ export async function passkeyOptions(
   headers: Headers,
 ): Promise<PasskeyOptionsResult> {
   if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
-  const email = await emailOf(context, session);
+  const email = await accountAddress(context, session);
   const { headers: set, response } = await context.auth.api.generatePasskeyRegistrationOptions({
     headers,
     query: { name: email },

@@ -13,6 +13,7 @@ import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { emailAllowances, queueAccountEmail } from './account-emails';
 import { passwordResetInTheMaking } from './links';
+import { passwordBreached, passwordLengthProblem } from './new-password';
 import type { SignInContext } from './sign-in';
 import { checkOwnCode } from './two-factor-codes';
 import { countCodeAttempt, eitherCode, twoFactorOn } from './two-factor-sign-in';
@@ -116,9 +117,8 @@ export async function setNewPassword(
   const token = typeof input.token === 'string' ? input.token : '';
   const password = typeof input.password === 'string' ? input.password : '';
   if (token.length === 0 || token.length > 256) return { ok: false, error: 'expired' };
-  // In UTF-16 units, as the form's limits, sign-in and the library count, so they all agree.
-  if (password.length < 12) return { ok: false, error: 'too-short' };
-  if (password.length > 128) return { ok: false, error: 'too-long' };
+  const length = passwordLengthProblem(password);
+  if (length) return { ok: false, error: length };
   const accountId = await linkAccount(context, token);
   if (!accountId) return { ok: false, error: 'expired' };
   // Asked for only once the link is known to work, so it shows nothing to anyone else.
@@ -132,13 +132,7 @@ export async function setNewPassword(
     if (!parsed.success) return { ok: false, error: 'incorrect-code' };
     code = parsed.output;
   }
-  if (context.checkBreach) {
-    const breach = await context.checkBreach(password);
-    if (breach === 'breached') return { ok: false, error: 'breached' };
-    // Unchecked, a password is accepted; the miss is logged with nothing about whose it is
-    // (ADR-0010 §2, clarification).
-    if (breach === 'unknown') context.logger.warn('password.breach-check-missed');
-  }
+  if (await passwordBreached(context, password)) return { ok: false, error: 'breached' };
   let counted: { key: string; attempt: CountedAttempt } | undefined;
   if (code) {
     const { key, attempt } = await countCodeAttempt(context, accountId);

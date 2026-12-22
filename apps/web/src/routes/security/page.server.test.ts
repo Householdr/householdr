@@ -90,6 +90,7 @@ const on = {
   'security-txt': false,
   swaps: false,
   'account-page': false,
+  'password-change': false,
 };
 type Locals = App.Locals;
 const loadFor = (locals: Partial<Locals>, address = 'https://householdr.example.org/security') =>
@@ -522,5 +523,93 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     expect((await loadFor({ session: on.session, flags: withTwoFactor })).twoFactor).toEqual({
       on: true,
     });
+  });
+});
+
+describe('the security page’s password (ADR-0010 §2, §6)', () => {
+  const withPassword = { ...on, 'password-change': true };
+  const newPassword = 'a kettle of tea on a quiet morning';
+
+  /** Makes the session's sign-in older than 10 minutes, by the context's clock. */
+  const signedInLongAgo = async (sessionId: string) => {
+    const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
+    await test.context.db.$client.query('update auth.sessions set created_at = $1 where id = $2', [
+      at,
+      sessionId,
+    ]);
+  };
+
+  /** Whether `typed` signs in to the account of `session`. */
+  const signsIn = async (session: NonNullable<Locals['session']>, typed: string) => {
+    const [row] = (
+      await test.context.db.$client.query<{ email: string }>(
+        'select email from auth.accounts where id = $1',
+        [session.accountId],
+      )
+    ).rows;
+    if (!row) throw new Error('No account');
+    const result = await signInWithPassword(
+      test.context,
+      { email: row.email, password: typed },
+      { address: '192.0.2.1', userAgent: firefox },
+    );
+    return result.ok;
+  };
+
+  it('shows whether the account has a password, while its flag is on', async () => {
+    const session = await signedIn();
+    const { set, address } = (await loadFor({ session, flags: withPassword })).password ?? {};
+    expect(set).toBe(true);
+    expect(address).toMatch(/^person-\d+@example\.org$/);
+    expect((await loadFor({ session })).password).toBeNull();
+  });
+
+  it('sets the new password, which then signs in', async () => {
+    const session = await signedIn();
+    const { returned } = await submit('password', session, { password: newPassword }, withPassword);
+    expect(returned).toEqual({ password: 'saved' });
+    expect(await signsIn(session, newPassword)).toBe(true);
+  });
+
+  it('gives the reason a password is refused', async () => {
+    const session = await signedIn();
+    const { returned } = await submit('password', session, { password: 'too short' }, withPassword);
+    expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
+      400,
+      { password: 'too-short' },
+    ]);
+    expect(await signsIn(session, password)).toBe(true);
+  });
+
+  it('asks to confirm it’s you first when the sign-in isn’t recent (ADR-0010 §6)', async () => {
+    const session = await signedIn();
+    await signedInLongAgo(session.id);
+    const { returned } = await submit('password', session, { password: newPassword }, withPassword);
+    expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
+      403,
+      { done: 'confirm' },
+    ]);
+    expect(await signsIn(session, password)).toBe(true);
+  });
+
+  it('confirms it’s you while only setting a password is released', async () => {
+    const session = await signedIn();
+    await signedInLongAgo(session.id);
+    const { thrown } = await submit('confirm', session, { password }, withPassword);
+    expect(isRedirect(thrown) && thrown).toMatchObject({
+      status: 303,
+      location: '/security?confirmed',
+    });
+  });
+
+  it('refuses a request without a session', async () => {
+    const { thrown } = await submit('password', null, { password: newPassword }, withPassword);
+    expect(isHttpError(thrown) && thrown.status).toBe(401);
+  });
+
+  it('isn’t there while its flag is off (CODE-20)', async () => {
+    const session = await signedIn();
+    const { thrown } = await submit('password', session, { password: newPassword });
+    expect(isHttpError(thrown) && thrown.status).toBe(404);
   });
 });

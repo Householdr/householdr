@@ -407,6 +407,13 @@
       "when": 1797926143242,
       "tag": "0057_account-version",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797927645781,
+      "tag": "0058_password-set-email",
+      "breakpoints": true
     }
   ]
 }

@@ -127,6 +127,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'security-txt': false,
       swaps: false,
       'account-page': false,
+      'password-change': false,
     });
   });
 
@@ -160,6 +161,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'security-txt': false,
       swaps: false,
       'account-page': false,
+      'password-change': false,
     });
   });
 });

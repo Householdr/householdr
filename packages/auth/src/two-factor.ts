@@ -1,9 +1,10 @@
 import { mayTurnOffTwoFactor } from '@householdr/application';
-import { accounts, credentials, twoFactors } from '@householdr/db';
+import { accounts, twoFactors } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { generateRandomString, symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { accountHasPassword } from './account';
 import { queueAccountEmail } from './account-emails';
 import type { Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
@@ -81,12 +82,7 @@ async function accountOf(context: Pick<TwoFactorContext, 'db'>, session: Session
     .from(accounts)
     .where(eq(accounts.id, session.accountId));
   if (!account) throw new Error('A session without an account.');
-  const [password] = await context.db
-    .select({ id: credentials.id })
-    .from(credentials)
-    .where(and(eq(credentials.userId, session.accountId), isNotNull(credentials.password)))
-    .limit(1);
-  return { ...account, password: password !== undefined };
+  return { ...account, password: await accountHasPassword(context, session) };
 }
 
 /**

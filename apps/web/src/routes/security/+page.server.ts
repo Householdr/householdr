@@ -1,6 +1,9 @@
 import {
+  accountAddress,
+  accountHasPassword,
   accountPasskeys,
   accountTwoFactor,
+  changePassword,
   confirmWithPassword,
   finishTwoFactor,
   removePasskey,
@@ -36,11 +39,19 @@ function twoFactorSession(locals: App.Locals): Session {
   return locals.session;
 }
 
+/** Setting a password exists while signing in and setting it here are released (CODE-20). */
+function passwordSession(locals: App.Locals): Session {
+  if (!locals.flags['sign-in'] || !locals.flags['password-change']) error(404);
+  if (!locals.session) error(401);
+  return locals.session;
+}
+
 /**
- * The session that confirms it's you, while a way of signing in that needs it is released: passkeys
- * or two-factor (ADR-0010 §6).
+ * The session that confirms it's you, while a way of signing in that needs it is released: the
+ * password, passkeys or two-factor (ADR-0010 §6).
  */
 function confirmingSession(locals: App.Locals): Session {
+  if (locals.flags['password-change']) return passwordSession(locals);
   return locals.flags['two-factor'] ? twoFactorSession(locals) : passkeysSession(locals);
 }
 
@@ -73,6 +84,14 @@ export const load = (async ({ locals, url }) => {
       daysSinceUse: daysSince(now, lastUsed),
     })),
     passkeys,
+    // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
+    // it signs in with, for password managers to save it under (UI-14).
+    password: locals.flags['password-change']
+      ? {
+          set: await accountHasPassword(context, session),
+          address: await accountAddress(context, session),
+        }
+      : null,
     // Nothing about it for an account without a password, whose passkeys are two factors.
     twoFactor: locals.flags['two-factor'] ? twoFactor : null,
     // Changing a way of signing in needs a recent sign-in; an older one confirms it's you first,
@@ -129,6 +148,18 @@ export const actions = {
       return fail(429, { confirm: result.error, seconds: Math.ceil(seconds) });
     }
     return fail(400, { confirm: result.error });
+  },
+  // Sets a new password, or a first one (ADR-0010 §2). It never comes back into the page
+  // (ADR-0011 §6, clarification).
+  password: async ({ locals, request }) => {
+    const session = passwordSession(locals);
+    const form = await request.formData();
+    const result = await changePassword(await authContext(), session, {
+      password: form.get('password'),
+    });
+    if (result.ok) return { password: 'saved' as const };
+    if (result.error === 'confirm') return fail(403, { done: 'confirm' as const });
+    return fail(400, { password: result.error });
   },
   removePasskey: async ({ locals, request }) => {
     const session = passkeysSession(locals);

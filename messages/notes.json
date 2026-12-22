@@ -3329,5 +3329,49 @@
   "account.email": {
     "note": "Label of the account's e-mail address on its page.",
     "needsReview": ["nl"]
+  },
+  "email.password-set.subject": {
+    "note": "Subject of the security e-mail after the password was set or changed on the security page (ADR-0010 §2, ADR-0014 §2). Unlike after a reset, no device was signed out.",
+    "needsReview": ["nl"]
+  },
+  "email.password-set.done": {
+    "note": "What happened, in the password-set e-mail. Covers both changing a password and adding a first one to a passkey-only account.",
+    "needsReview": ["nl"]
+  },
+  "email.password-set.not-you": {
+    "note": "What to do if the person didn't set it, in the password-set e-mail, as in the passkey e-mails.",
+    "needsReview": ["nl"]
+  },
+  "security.password": {
+    "note": "Heading of the security page's password section (ADR-0010 §2).",
+    "needsReview": ["nl"]
+  },
+  "security.password-intro": {
+    "note": "Under the password heading, for an account that has a password.",
+    "needsReview": ["nl"]
+  },
+  "security.no-password": {
+    "note": "Under the password heading, for an account that signs in with passkeys only (ADR-0010 §2).",
+    "needsReview": ["nl"]
+  },
+  "security.new-password": {
+    "note": "Label of the field for the new password on the security page.",
+    "needsReview": ["nl"]
+  },
+  "security.change-password": {
+    "note": "Button that saves a new password in place of the one the account has.",
+    "needsReview": ["nl"]
+  },
+  "security.add-password": {
+    "note": "Button that adds a first password to an account that signs in with passkeys only.",
+    "needsReview": ["nl"]
+  },
+  "security.password-saved": {
+    "note": "Status message after setting a password on the security page. Says other devices stay signed in, since the person may expect otherwise; the devices list above can sign them out.",
+    "needsReview": ["nl"]
+  },
+  "security.password-failed": {
+    "note": "Heading of the box that says why the new password wasn't saved.",
+    "needsReview": ["nl"]
   }
 }

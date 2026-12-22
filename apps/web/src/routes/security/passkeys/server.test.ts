@@ -60,6 +60,7 @@ const on = {
   'security-txt': false,
   swaps: false,
   'account-page': false,
+  'password-change': false,
 };
 let next = 0;
 

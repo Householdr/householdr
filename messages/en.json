@@ -1224,5 +1224,16 @@
   "account.failed": "Your name wasn’t saved",
   "account.conflict": "Your name was changed on another device a moment ago, so this one wasn’t saved. It is still in the form: compare it with your name now, then save again.",
   "account.name-now": "Your name now: {name}",
-  "account.email": "E-mail address"
+  "account.email": "E-mail address",
+  "email.password-set.subject": "A new password was set for your Householdr account",
+  "email.password-set.done": "A new password was just set for your Householdr account, on its security page. It signs in to your account with your e-mail address.",
+  "email.password-set.not-you": "Wasn’t it you? Then someone else is signed in to your account. On the security page, sign out all other devices, then choose a new password with “Forgot your password?” on the sign-in page.",
+  "security.password": "Password",
+  "security.password-intro": "Your password signs in with your e-mail address.",
+  "security.no-password": "Your account has no password: you sign in with your passkeys. A password lets you sign in on a device without one of them.",
+  "security.new-password": "New password",
+  "security.change-password": "Change the password",
+  "security.add-password": "Add a password",
+  "security.password-saved": "The new password is saved. Your other devices stay signed in.",
+  "security.password-failed": "The password wasn’t saved"
 }

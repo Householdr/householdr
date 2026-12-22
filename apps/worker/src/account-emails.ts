@@ -63,6 +63,11 @@ const notices = {
     m['email.password-changed.done'],
     m['email.password-changed.not-you'],
   ],
+  'password-set': [
+    m['email.password-set.subject'],
+    m['email.password-set.done'],
+    m['email.password-set.not-you'],
+  ],
   'passkey-added': [
     m['email.passkey-added.subject'],
     m['email.passkey-added.done'],

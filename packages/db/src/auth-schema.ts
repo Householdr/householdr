@@ -216,6 +216,7 @@ export type AccountEmailKind =
   | 'sign-up'
   | 'password-reset'
   | 'password-changed'
+  | 'password-set'
   | 'passkey-added'
   | 'passkey-removed'
   | 'two-factor-on'
@@ -242,7 +243,7 @@ export const accountEmails = auth.table(
   (t) => [
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')`,
     ),
     // A sign-up's goes to an address, every other one to an account. Both sides are true or false,
     // never null, which a check would let through.
