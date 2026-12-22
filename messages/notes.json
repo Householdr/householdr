@@ -3713,5 +3713,57 @@
   "household.tasks-link": {
     "note": "Link in the setup box on the household's page to the template catalogue.",
     "needsReview": ["nl"]
+  },
+  "home.title": {
+    "note": "Heading of the questions about the home (setup step 3, ADR-0007 §2), above the catalogue of chores.",
+    "needsReview": ["nl"]
+  },
+  "home.intro-choosing": {
+    "note": "Under “About your home” while setting up the household. The answers only decide which chores start ticked and aren’t stored (ADR-0007 §2). “Showing them” is the button “Show the tasks”.",
+    "needsReview": ["nl"]
+  },
+  "home.intro": {
+    "note": "Under “About your home” when adding chores later. Until they are given, every chore is listed; they aren’t stored (ADR-0007 §2). “Showing them” is the button “Show the tasks”.",
+    "needsReview": ["nl"]
+  },
+  "home.question": {
+    "note": "Question above the checkboxes “A garden”, “Pets”, “A car”, “Children” and “A dishwasher”; one not ticked means no.",
+    "needsReview": ["nl"]
+  },
+  "home.garden": {
+    "note": "Checkbox under “What does your home have?”.",
+    "needsReview": ["nl"]
+  },
+  "home.pets": {
+    "note": "Checkbox under “What does your home have?”.",
+    "needsReview": ["nl"]
+  },
+  "home.car": {
+    "note": "Checkbox under “What does your home have?”.",
+    "needsReview": ["nl"]
+  },
+  "home.children": {
+    "note": "Checkbox under “What does your home have?”. Ticked to begin with when the household has a child.",
+    "needsReview": ["nl"]
+  },
+  "home.dishwasher": {
+    "note": "Checkbox under “What does your home have?”.",
+    "needsReview": ["nl"]
+  },
+  "home.show": {
+    "note": "Button under the questions about the home: shows the chores that suit the answers, further down the page.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.choices": {
+    "note": "Heading above the catalogue’s chores, after the questions about the home.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.intro-choosing": {
+    "note": "Introduction to the catalogue’s chores while setting up the household, when those that suit the answers about the home start ticked. Like catalogue.intro, which shows later, when none are.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.none-fit": {
+    "note": "Shown instead of the list when the household can still add chores from the catalogue, but none that suit the answers about the home.",
+    "needsReview": ["nl"]
   }
 }

@@ -1347,5 +1347,18 @@
   ],
   "household.tasks-title": "Kies de taken",
   "household.tasks-intro": "Kies de taken die jullie huishouden doet uit een lijst van veelvoorkomende. In de takenlijst pas je ze aan of voeg je je eigen taken toe.",
-  "household.tasks-link": "Taken kiezen uit de catalogus"
+  "household.tasks-link": "Taken kiezen uit de catalogus",
+  "home.title": "Over je huis",
+  "home.intro-choosing": "Vink aan wat jullie in huis hebben, dan zijn de taken die daarbij passen al voor je aangevinkt. Als je de taken opnieuw toont, verdwijnt wat je hieronder hebt aangevinkt en ingevuld. We bewaren je antwoorden niet.",
+  "home.intro": "Vink aan wat jullie in huis hebben om alleen de taken te zien die daarbij passen. Als je de taken opnieuw toont, verdwijnt wat je hieronder hebt aangevinkt en ingevuld. We bewaren je antwoorden niet.",
+  "home.question": "Wat hebben jullie in huis?",
+  "home.garden": "Een tuin",
+  "home.pets": "Huisdieren",
+  "home.car": "Een auto",
+  "home.children": "Kinderen",
+  "home.dishwasher": "Een vaatwasser",
+  "home.show": "Taken tonen",
+  "catalogue.choices": "Taken om toe te voegen",
+  "catalogue.intro-choosing": "De taken die bij jullie huis passen, zijn al aangevinkt: vink uit wat jullie huishouden niet doet en vink aan wat ontbreekt. Zodra ze toegevoegd zijn, pas je op de pagina van elke taak aan hoe vaak en hoe lang die duurt.",
+  "catalogue.none-fit": "Geen andere taak in de catalogus past bij deze antwoorden."
 }

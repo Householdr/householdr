@@ -1,6 +1,16 @@
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { isFixedWindow, isTaskDuration, isTaskInterval } from '../tasks/task';
-import { catalogueAreas, isTemplateKey, templateKeys, templates } from './catalogue';
+import {
+  appliesToHome,
+  catalogueAreas,
+  homeFeatures,
+  isTemplateKey,
+  templateKeys,
+  templates,
+  type HomeFeature,
+  type TaskTemplate,
+} from './catalogue';
 
 // Every slug the catalogue has ever had. A household's copy takes its name from its template's
 // slug (ADR-0016 §6), so a slug is never removed or reused: add new ones here, never delete one.
@@ -84,5 +94,48 @@ describe('the template catalogue', () => {
     expect(isTemplateKey('clean-oven')).toBe(true);
     expect(isTemplateKey('nope')).toBe(false);
     expect(isTemplateKey('toString')).toBe(false);
+  });
+});
+
+describe('the templates that apply to a home (ADR-0007 §2 step 3, §6)', () => {
+  const applying = (...home: HomeFeature[]) =>
+    templateKeys.filter((key) => appliesToHome(templates[key], home));
+
+  it('are those of every home, and those that need the answers given', () => {
+    const none = applying();
+    expect(none).toContain('cook-dinner');
+    expect(none).toContain('wash-up');
+    for (const key of ['load-dishwasher', 'mow-lawn', 'wash-car', 'feed-pets', 'tidy-toys']) {
+      expect(none).not.toContain(key);
+    }
+    expect(applying('garden')).toEqual(expect.arrayContaining([...none, 'mow-lawn']));
+    // Nobody washes up by hand every day with a dishwasher.
+    const dishwasher = applying('dishwasher');
+    expect(dishwasher).toContain('load-dishwasher');
+    expect(dishwasher).not.toContain('wash-up');
+  });
+
+  it('are asked about nothing no template needs', () => {
+    const needed = new Set(
+      templateKeys.flatMap((key) => Object.keys((templates[key] as TaskTemplate).appliesTo)),
+    );
+    expect([...needed].toSorted()).toEqual([...homeFeatures].toSorted());
+  });
+
+  it('depend only on the answers each needs (TEST-1)', async () => {
+    const home = fc.subarray([...homeFeatures]);
+    await fc.assert(
+      fc.property(fc.constantFrom(...templateKeys), home, home, (key, one, other) => {
+        const template: TaskTemplate = templates[key];
+        const same = homeFeatures.every(
+          (f) => template.appliesTo[f] === undefined || one.includes(f) === other.includes(f),
+        );
+        if (same) expect(appliesToHome(template, one)).toBe(appliesToHome(template, other));
+        const needs = homeFeatures.filter((f) => template.appliesTo[f]);
+        const without = homeFeatures.filter((f) => template.appliesTo[f] === false);
+        const met = [...one.filter((f) => !without.includes(f)), ...needs];
+        expect(appliesToHome(template, met)).toBe(true);
+      }),
+    );
   });
 });
