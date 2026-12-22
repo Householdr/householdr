@@ -69,6 +69,8 @@
         <li class="flex flex-col gap-3 p-4">
           <form method="POST" action="?/rename" use:enhance class="flex flex-col gap-2">
             <input type="hidden" name="areaId" value={area.id} />
+            <!-- The name as shown, so saving it unchanged keeps a catalogue area following it. -->
+            <input type="hidden" name="shown-name" value={area.name} />
             <Label for={id} class="wrap-break-word">{area.name}</Label>
             <Input
               {id}

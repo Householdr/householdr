@@ -10,6 +10,7 @@ import {
 } from '#lib/task-schedule.js';
 import { rulesInput, rulesValues, sentRules } from '#lib/task-rules.js';
 import { windowData, windowInput, windowValues } from '#lib/task-window.js';
+import { areaNameText, byName, nameOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -30,12 +31,14 @@ async function householdContext(locals: App.Locals) {
  */
 const shown = (task: EditableTask) => ({
   ...task,
+  // In the reader's language until a head names it (ADR-0016 §6).
+  name: nameOf(task),
   start: task.start.toString(),
   everyCount: task.every ? String(task.every.count) : '',
   everyUnit: task.every?.unit ?? 'weeks',
   window: task.window && windowData(task.window),
   schedule: task.schedule && scheduleData(task.schedule),
-  sharedWith: task.sharedWith.map(({ name }) => name),
+  sharedWith: task.sharedWith.map(nameOf),
   // Its link is the form's to show, by the task's id.
   linkedTo: undefined,
   ...windowValues(task.window),
@@ -55,10 +58,10 @@ export const load = (async ({ locals, params }) => {
     starts: { earliest: earliest.toString(), latest: latest.toString() },
     dates: { earliest: result.dates.earliest.toString(), latest: result.dates.latest.toString() },
     today,
-    shareable: result.shareable,
+    shareable: byName(result.shareable.map((task) => ({ id: task.id, name: nameOf(task) }))),
     members: result.members,
-    linkable: result.linkable,
-    areas: result.areas,
+    linkable: byName(result.linkable.map((task) => ({ id: task.id, name: nameOf(task) }))),
+    areas: byName(result.areas.map((area) => ({ id: area.id, name: areaNameText(area) }))),
     // Who does it, as its form's fields have it (ADR-0001 §3).
     who: rulesValues(result.task),
   };
@@ -68,6 +71,15 @@ export const load = (async ({ locals, params }) => {
 const text = (form: FormData, field: string) => {
   const value = form.get(field);
   return typeof value === 'string' ? value : '';
+};
+
+/**
+ * The name typed in `form`, unless it is the one the form showed (ADR-0016 §6). A form that shows
+ * none sends any name it has, so an emptied one is refused.
+ */
+const changedName = (form: FormData, name: string) => {
+  const shown = text(form, 'shown-name');
+  return shown !== '' && name.trim() === shown ? undefined : name;
 };
 
 export const actions = {
@@ -101,6 +113,9 @@ export const actions = {
     if (changed) return { values: { ...values, ...changed } };
     const result = await editTask(context, {
       ...values,
+      // The name it showed, sent back unchanged, keeps a template's copy following its template in
+      // every language; any change makes it the household's own (ADR-0016 §6).
+      name: changedName(form, values.name),
       taskId: params.task,
       duration: Number(values.duration),
       // Only the fields that were sent: a form without scripts sends both kinds (ADR-0004 §8).

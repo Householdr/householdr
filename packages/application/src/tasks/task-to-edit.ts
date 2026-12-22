@@ -93,11 +93,11 @@ type TaskToEditResult =
       /** Today in the household's time zone: the first time a rule added to it starts with. */
       today: Temporal.PlainDate;
       /** The tasks on another calendar schedule, whose dates it can share (ADR-0004 §1). */
-      shareable: TaskName[];
+      shareable: NamedTask[];
       /** The household's members, by name, for its constraints (ADR-0001 §3, clarification). */
       members: ConstrainedMember[];
       /** The tasks it can be linked to, by name (ADR-0001 §7, clarification). */
-      linkable: TaskName[];
+      linkable: NamedTask[];
       /** The household's areas, by name (ADR-0001 §1). */
       areas: Area[];
     }

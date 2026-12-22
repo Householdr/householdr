@@ -1,7 +1,9 @@
 import { createHousehold, membership } from '@householdr/application';
+import { catalogueArea } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // A household's areas page maps what its members see to the page, or to a status, and its forms to
@@ -100,6 +102,34 @@ describe('a household’s areas page (ADR-0001 §1, clarification)', () => {
     });
     const empty = await sent('add', locals, { name: ' ' });
     expect(isActionFailure(empty) && empty.data).toMatchObject({ problem: 'invalid' });
+    const page = await opened(locals);
+    const kitchen = typeof page === 'number' ? undefined : page.areas[0];
+    if (!kitchen) throw new Error('No area');
+    // A name emptied is refused, from a form that sends the name it showed or not.
+    const forms: Record<string, string>[] = [{}, { 'shown-name': 'Kitchen' }];
+    for (const shown of forms) {
+      const emptied = await sent('rename', locals, { areaId: kitchen.id, name: ' ', ...shown });
+      expect(isActionFailure(emptied) && emptied.data).toMatchObject({ problem: 'invalid' });
+    }
+  });
+
+  it('keeps a catalogue area following the reader until it is renamed (ADR-0007 §6)', async () => {
+    const membership = await founded();
+    const locals = { ...on, membership };
+    const areaId = await catalogueArea({ db: test.context.db, ...membership }, 'kitchen');
+    const nameIn = async (locale: 'en' | 'nl') => {
+      const shown = await inLanguage(locale, () => opened(locals));
+      return typeof shown === 'number' ? shown : shown.areas.map(({ name }) => name);
+    };
+    expect(await nameIn('nl')).toEqual(['Keuken']);
+    const asShown = { areaId, name: 'Kitchen', 'shown-name': 'Kitchen' };
+    expect(await inLanguage('en', () => sent('rename', locals, asShown))).toEqual({
+      renamed: 'Kitchen',
+    });
+    expect(await nameIn('nl')).toEqual(['Keuken']);
+    const renamed = { ...asShown, name: 'Kookhoek' };
+    expect(await sent('rename', locals, renamed)).toEqual({ renamed: 'Kookhoek' });
+    expect(await nameIn('en')).toEqual(['Kookhoek']);
   });
 
   it('shows other members the areas but changes none of theirs, and is there only with its flag', async () => {

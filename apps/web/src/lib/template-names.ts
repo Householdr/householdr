@@ -1,6 +1,7 @@
+import type { AreaName, TaskName } from '@householdr/application';
 import type { CatalogueArea, TemplateKey } from '@householdr/domain';
 import { m } from '#lib/paraglide/messages.js';
-import type { Locale } from '#lib/paraglide/runtime.js';
+import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
 
 /** The language to say it in: the reader’s, unless given. */
 interface Options {
@@ -117,4 +118,25 @@ export function templateDescription(key: TemplateKey, options?: Options): string
 /** A catalogue area’s name, which a household’s area shows until renamed (ADR-0007 §6). */
 export function catalogueAreaName(area: CatalogueArea, options?: Options): string {
   return areaNames[area]({}, options);
+}
+
+/** A task’s name as the reader reads it: its own, or its template’s in their language. */
+export function nameOf(name: TaskName): string {
+  return name.name ?? templateName(name.template);
+}
+
+/** An area’s name as the reader reads it: its own, or its catalogue area’s in their language. */
+export function areaNameText(name: AreaName): string {
+  return name.name ?? catalogueAreaName(name.area);
+}
+
+/**
+ * The list sorted by the names the reader reads, in their language’s order, then by id, so the
+ * order never depends on the words it was translated from.
+ */
+export function byName<T extends { name: string; id?: string }>(list: readonly T[]): T[] {
+  const locale = getLocale();
+  return list.toSorted(
+    (a, b) => a.name.localeCompare(b.name, locale) || (a.id ?? '').localeCompare(b.id ?? ''),
+  );
 }
