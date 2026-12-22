@@ -113,7 +113,9 @@ type ProposeSwapResult =
  * Proposes a swap (ADR-0002 §5): an open occurrence of member `from`'s, in a published plan whose
  * week isn't over, to member `to`, for an open occurrence of theirs in the same plan (a trade) or
  * nothing (a hand-off). `to` accepts or declines it. A head proposing for a profile without an
- * account is logged (ADR-0018 §5).
+ * account is logged (ADR-0018 §5). It holds the household's planning lock, as leaving does, so
+ * that a member leaving at the same moment leaves first and isn't offered a swap that would wait
+ * for them (ADR-0019 §6).
  */
 export async function proposeSwap(
   context: HouseholdContext,
@@ -124,13 +126,14 @@ export async function proposeSwap(
   const { from, give, to, take } = parsed.output;
   if (from === to) return { ok: false, error: 'invalid' };
   return inHousehold(context.db, context.householdId, async (tx): Promise<ProposeSwapResult> => {
+    // Before reading who is still a member: a leave in progress ends first (`endMembership`).
+    const { calendar } = await planningOf(tx, { lock: true });
     const proposer = await memberOf(tx, from);
     const other = await memberOf(tx, to);
     if (!proposer || !other) return { ok: false, error: 'not-found' };
     if (!can(context.member, { action: 'swaps.act', member: proposer })) {
       return { ok: false, error: 'not-allowed' };
     }
-    const { calendar } = await planningOf(tx);
     const today = householdDate(context.clock.now(), calendar.timeZone);
     const found = await swappable(tx, take ? [give, take] : [give], today);
     const given = found.get(give);

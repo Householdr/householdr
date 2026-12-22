@@ -254,7 +254,7 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     expect(await membership({ db }, accountId, other.householdId)).not.toBeNull();
   });
 
-  it('closes their pending swaps, those they proposed and those proposed to them (ADR-0002 §5)', async () => {
+  it('closes their pending swaps, those they proposed and those proposed to them (ADR-0019 §6)', async () => {
     const h = await published();
     const [, , saturday, sunday] = await assignmentsOf(h);
     if (!saturday || !sunday) throw new Error('No dishes');

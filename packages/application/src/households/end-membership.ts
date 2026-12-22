@@ -33,7 +33,7 @@ interface Ending {
  * `showsName`. They leave every plan of a week not yet over: their open occurrences in a published
  * one go to others, or are left unassigned, and a draft is drafted again without them. Every swap
  * waiting for an answer that they proposed, or that was proposed to them, is void: it can no
- * longer go through, and nobody is asked to answer for someone who left (ADR-0002 §5). Their fair
+ * longer go through, and nobody is asked to answer for someone who left (ADR-0019 §6). Their fair
  * portion of this week counts up to now. Their comparison answers and invitation link go, and their
  * absences, times they couldn't and temporary shares that start after now; the others go once this
  * week is settled, which counts them. A profile with nothing to keep is deleted instead. Its caller

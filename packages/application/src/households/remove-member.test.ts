@@ -93,7 +93,7 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
     ]);
   });
 
-  it('closes the pending swaps of the member removed, as leaving does (ADR-0002 §5)', async () => {
+  it('closes the pending swaps of the member removed, as leaving does (ADR-0019 §6)', async () => {
     const h = await started();
     const [sunday] = await h.inIt((tx) =>
       tx.select({ id: assignments.id }).from(assignments).orderBy(desc(assignments.windowStart)),
