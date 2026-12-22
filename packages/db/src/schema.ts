@@ -347,7 +347,8 @@ export const temporaryShares = pgTable(
  * The share a member had from a plan week on (ADR-0001 §4): a change applies from the next
  * unpublished plan, and settling a week uses the share of that week (ADR-0002 §1, clarification).
  * Kept once the household has started: the first change also keeps the share before it, from the
- * household's first plan week. `members.share_percent` stays the share set now.
+ * household's first plan week. The share a head had set is kept too when a membership ends, which
+ * clears it on the member (ADR-0005 §4). `members.share_percent` stays the share set now.
  */
 export const shareChanges = pgTable(
   'share_changes',
