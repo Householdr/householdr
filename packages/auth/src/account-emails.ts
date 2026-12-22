@@ -213,7 +213,10 @@ async function emailChangeEmail(
   return { kind: 'email-change', to: email, link: `${origin(context.auth)}/change-email/${token}` };
 }
 
-/** Deletes the row `id` once its e-mail is sent, or has none to send (ADR-0014 §7, clarification). */
+/**
+ * Deletes the row `id` once its e-mail is sent, has none to send, or failed its last try: the
+ * address it holds is kept no longer (ADR-0014 §7, ADR-0012 §5, clarifications).
+ */
 export async function accountEmailSent(context: AccountEmailContext, id: string) {
   await context.db.delete(accountEmails).where(eq(accountEmails.id, id));
 }

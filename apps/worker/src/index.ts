@@ -89,9 +89,17 @@ export async function startWorker(env: Environment = process.env) {
  */
 export async function workQueues(context: WorkerContext) {
   const queue = await jobQueue(context.db, { worker: true }).start();
-  await queue.work<Jobs['account-email']>('account-email', async (jobs) => {
-    for (const job of jobs) await deliverAccountEmail(context, job.data.id);
-  });
+  // With each job's tries, so the last one can give up (ADR-0012 §5, clarification).
+  await queue.work<Jobs['account-email'], unknown, { includeMetadata: true }>(
+    'account-email',
+    { includeMetadata: true },
+    async (jobs) => {
+      for (const job of jobs) {
+        const last = job.retryCount >= job.retryLimit;
+        await deliverAccountEmail(context, job.data.id, { last });
+      }
+    },
+  );
   await queue.work<Jobs['expired-sign-up-links']>('expired-sign-up-links', () =>
     deleteExpiredLinks(context),
   );

@@ -163,6 +163,21 @@ describe('the two-factor e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
 });
 
 describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
+  /** The context, with a mailer whose every send fails. */
+  const failing = () => ({
+    ...context,
+    mailer: { send: () => Promise.reject(new Error('The SMTP server is away.')) },
+  });
+
+  /** How many account e-mails wait for `accountId`. */
+  const waitingRows = async (accountId: string) =>
+    (
+      await test.context.db.$client.query<{ n: number }>(
+        'select count(*)::int as n from auth.account_emails where account_id = $1',
+        [accountId],
+      )
+    ).rows[0]?.n;
+
   it('sends it with a fresh link and deletes its row', async () => {
     const account = await newAccount();
     const id = await waitingAccountEmail(test.context.db, account.id);
@@ -178,14 +193,30 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
   it('keeps the row when sending fails, for the job to try again', async () => {
     const account = await newAccount();
     const id = await waitingAccountEmail(test.context.db, account.id);
-    const failing = {
-      ...context,
-      mailer: { send: () => Promise.reject(new Error('The SMTP server is away.')) },
-    };
-    await expect(deliverAccountEmail(failing, id)).rejects.toThrow('away');
+    await expect(deliverAccountEmail(failing(), id)).rejects.toThrow('away');
     await deliverAccountEmail(context, id);
     expect(context.mailer.sent.splice(0).map((mail) => mail.to)).toEqual([account.email]);
   });
+
+  it('deletes the row when its last try fails, keeping its address no longer (ADR-0012 §5)', async () => {
+    const account = await newAccount();
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    await expect(deliverAccountEmail(failing(), id, { last: true })).rejects.toThrow('away');
+    expect(await waitingRows(account.id)).toBe(0);
+  });
+
+  it('gives up on a queued job after its last try', async () => {
+    const account = await newAccount();
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    const queue = await workQueues(failing());
+    try {
+      // Its only try is its last.
+      await queue.send('account-email', { id }, { retryLimit: 0 });
+      await expect.poll(() => waitingRows(account.id), { timeout: 10_000 }).toBe(0);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  }, 30_000);
 
   it('sends a sign-up’s link to the address typed', async () => {
     const email = `new-${String(++next)}@example.org`;
