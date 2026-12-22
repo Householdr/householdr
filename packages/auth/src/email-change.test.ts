@@ -255,13 +255,9 @@ describe('requestEmailChange (ADR-0010 §1, §2, ADR-0028 §3)', () => {
     const added = await addTestPasskey(context, session, cookie, client, factor, authenticator);
     if (!added.ok) throw new Error(`No passkey: ${added.error}`);
     const start = context.clock.now();
-    /** Asks for a new address `hours` after the start, just signed in then (ADR-0010 §6). */
+    /** Asks for a new address `hours` after the start. */
     const askAfter = async (hours: number, seconds = 0) => {
       const then = start.add({ hours, seconds });
-      await test.context.db
-        .update(sessions)
-        .set({ createdAt: new Date(then.epochMilliseconds) })
-        .where(eq(sessions.id, session.id));
       const passkey = await testPasskeyFactor(context, session, cookie, 'email', authenticator);
       return requestEmailChange(at(then), session, { email: newAddress() }, passkey);
     };
