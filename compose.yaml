@@ -2,35 +2,34 @@
 # and a .env made from .env.example in one folder, then run `docker compose up -d`.
 #
 # Each service gets only the settings it reads. The web app and the worker never see the password of
-# the role that owns the tables, which row-level security doesn't bind (ADR-0008 §9).
+# the role that owns the tables, which row-level security doesn't bind (ADR-0008 §9). Neither gets
+# Flipt's settings: a self-hosted instance runs on the flag registry's defaults (ADR-0015 §4), so it
+# has exactly the features a release has released.
 name: householdr
 
 x-database-url: &database-url postgres://householdr_app:${APP_DATABASE_PASSWORD:?Set APP_DATABASE_PASSWORD in .env}@postgres:5432/householdr
 
-x-flags: &flags
-  FLIPT_URL: ${FLIPT_URL:-}
-  FLIPT_CLIENT_TOKEN: ${FLIPT_CLIENT_TOKEN:-}
-  FLIPT_ENVIRONMENT: ${FLIPT_ENVIRONMENT:-}
-  PRODUCT_EVENTS: ${PRODUCT_EVENTS:-false}
-
 services:
   # Upstream PostgreSQL (ADR-0008 §13). Its first start creates the database, the role that owns the
-  # tables and the role the app connects as.
+  # tables and the role the app connects as, neither a superuser (ADR-0008 §9, clarification). The
+  # superuser, postgres, is only for administration from inside the container.
   postgres:
     image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336 # 18
     restart: unless-stopped
     environment:
       POSTGRES_DB: householdr
-      POSTGRES_USER: householdr
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      MIGRATION_DATABASE_PASSWORD: ${MIGRATION_DATABASE_PASSWORD:?Set MIGRATION_DATABASE_PASSWORD in .env}
       APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?Set APP_DATABASE_PASSWORD in .env}
     configs:
-      - source: app-role
-        target: /docker-entrypoint-initdb.d/app-role.sh
+      - source: roles
+        target: /docker-entrypoint-initdb.d/roles.sh
     volumes:
       - postgres:/var/lib/postgresql
+    # Over TCP: while the first start creates the database and the roles, PostgreSQL listens on its
+    # socket only, so `migrate` waits until that is done.
     healthcheck:
-      test: ['CMD', 'pg_isready', '--username', 'householdr', '--dbname', 'householdr']
+      test: pg_isready --host 127.0.0.1 --username postgres --dbname householdr
       interval: 5s
       timeout: 5s
       retries: 20
@@ -39,7 +38,7 @@ services:
   migrate:
     image: ghcr.io/householdr/householdr-migrate:${HOUSEHOLDR_VERSION:?Set HOUSEHOLDR_VERSION in .env}
     environment:
-      MIGRATION_DATABASE_URL: postgres://householdr:${POSTGRES_PASSWORD}@postgres:5432/householdr
+      MIGRATION_DATABASE_URL: postgres://householdr:${MIGRATION_DATABASE_PASSWORD}@postgres:5432/householdr
       DATABASE_URL: *database-url
     depends_on:
       postgres:
@@ -52,7 +51,6 @@ services:
     ports:
       - 127.0.0.1:3000:3000
     environment:
-      <<: *flags
       ORIGIN: ${ORIGIN:?Set ORIGIN in .env}
       ADDRESS_HEADER: ${ADDRESS_HEADER-X-Forwarded-For}
       XFF_DEPTH: ${XFF_DEPTH-1}
@@ -77,7 +75,6 @@ services:
     # Running jobs get up to 30 seconds to finish when the worker stops.
     stop_grace_period: 40s
     environment:
-      <<: *flags
       ORIGIN: ${ORIGIN}
       DATABASE_URL: *database-url
       SESSION_SECRET: ${SESSION_SECRET}
@@ -95,14 +92,18 @@ services:
         condition: service_completed_successfully
 
 configs:
-  # The role the web app and the worker connect as: it only reads and writes data, as the migrations
-  # grant it (ADR-0008 §9, clarification). Runs on the database's first start only.
-  app-role:
+  # The owner, which runs the migrations, and the role the web app and the worker connect as, which
+  # only reads and writes data as the migrations grant it (ADR-0008 §9, clarification). Runs on the
+  # database's first start only. The owner of the database owns its public schema too.
+  roles:
     content: |
       set -e
       psql -v ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname "$$POSTGRES_DB" \
-        --set password="$$APP_DATABASE_PASSWORD" <<'SQL'
-      create role householdr_app login password :'password';
+        --set owner_password="$$MIGRATION_DATABASE_PASSWORD" \
+        --set app_password="$$APP_DATABASE_PASSWORD" <<'SQL'
+      create role householdr login password :'owner_password';
+      create role householdr_app login password :'app_password';
+      alter database householdr owner to householdr;
       SQL
 
 volumes:

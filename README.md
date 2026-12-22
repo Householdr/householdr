@@ -25,7 +25,7 @@ is built: signing up, households and invitations, tasks and how heavy each is fo
 plan, balances, absences and notifications. Every feature sits behind a release flag until it is
 released ([ADR-0015](docs/adr/0015-feature-flags-and-experiments.md)), and every flag is still off.
 So a release installs and runs, as [self-hosting](#self-hosting) describes, but offers no sign-up
-yet: features reach a release as their flags turn on.
+yet: a feature reaches a release once its flag is removed or defaults to on.
 
 | Package | Holds |
 |---|---|
