@@ -3,7 +3,8 @@ import { accountEmails, credentials, jobQueue, sessions, type JobQueue } from '@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
-import { accountHasPassword, changePassword } from './password-change';
+import { accountHasPassword } from './account';
+import { changePassword } from './password-change';
 import type { PasswordResetContext } from './password-reset';
 import { currentSession, type Session } from './sessions';
 import { signInWithPassword } from './sign-in';
@@ -105,6 +106,21 @@ describe('changePassword (ADR-0010 §2, §6)', () => {
     expect(await accountHasPassword(context, session)).toBe(true);
     expect(await signIn(email, newPassword)).toMatchObject({ accountId: session.accountId });
     expect(await waiting(session.accountId)).toEqual(['password-set']);
+  });
+
+  it('adds one password row when two first passwords are sent at once', async () => {
+    const { session } = await signedIn();
+    await test.context.db.delete(credentials).where(eq(credentials.userId, session.accountId));
+    const results = await Promise.all([
+      changePassword(context, session, { password: newPassword }),
+      changePassword(context, session, { password: 'another long new password' }),
+    ]);
+    expect(results).toEqual([{ ok: true }, { ok: true }]);
+    const rows = await test.context.db
+      .select({ id: credentials.id })
+      .from(credentials)
+      .where(eq(credentials.userId, session.accountId));
+    expect(rows).toHaveLength(1);
   });
 
   it('asks to confirm it is them first when the sign-in isn’t recent, changing nothing', async () => {

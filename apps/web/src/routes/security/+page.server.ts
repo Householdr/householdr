@@ -1,4 +1,5 @@
 import {
+  accountAddress,
   accountHasPassword,
   accountPasskeys,
   accountTwoFactor,
@@ -83,9 +84,13 @@ export const load = (async ({ locals, url }) => {
       daysSinceUse: daysSince(now, lastUsed),
     })),
     passkeys,
-    // Whether the account has a password to change, or can add one (ADR-0010 §2).
+    // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
+    // it signs in with, for password managers to save it under (UI-14).
     password: locals.flags['password-change']
-      ? { set: await accountHasPassword(context, session) }
+      ? {
+          set: await accountHasPassword(context, session),
+          address: await accountAddress(context, session),
+        }
       : null,
     // Nothing about it for an account without a password, whose passkeys are two factors.
     twoFactor: locals.flags['two-factor'] ? twoFactor : null,

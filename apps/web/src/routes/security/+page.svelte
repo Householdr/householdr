@@ -294,6 +294,8 @@
           use:enhance={focusOnSuccess(() => passwordHeading)}
           class="flex flex-col gap-4"
         >
+          <!-- What password managers save the new password under; never shown or focused (UI-14). -->
+          <input hidden type="email" autocomplete="username" value={data.password.address} />
           <div class="flex flex-col gap-2">
             <Label for="new-password">{m['security.new-password']()}</Label>
             <Input

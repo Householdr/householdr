@@ -558,7 +558,9 @@ describe('the security page’s password (ADR-0010 §2, §6)', () => {
 
   it('shows whether the account has a password, while its flag is on', async () => {
     const session = await signedIn();
-    expect((await loadFor({ session, flags: withPassword })).password).toEqual({ set: true });
+    const { set, address } = (await loadFor({ session, flags: withPassword })).password ?? {};
+    expect(set).toBe(true);
+    expect(address).toMatch(/^person-\d+@example\.org$/);
     expect((await loadFor({ session })).password).toBeNull();
   });
 
@@ -588,6 +590,16 @@ describe('the security page’s password (ADR-0010 §2, §6)', () => {
       { done: 'confirm' },
     ]);
     expect(await signsIn(session, password)).toBe(true);
+  });
+
+  it('confirms it’s you while only setting a password is released', async () => {
+    const session = await signedIn();
+    await signedInLongAgo(session.id);
+    const { thrown } = await submit('confirm', session, { password }, withPassword);
+    expect(isRedirect(thrown) && thrown).toMatchObject({
+      status: 303,
+      location: '/security?confirmed',
+    });
   });
 
   it('isn’t there while its flag is off (CODE-20)', async () => {

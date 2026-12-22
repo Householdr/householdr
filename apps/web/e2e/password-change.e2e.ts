@@ -1,5 +1,13 @@
-import { expect, expectAccessible, forceFlags, signInWithForm, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  forceFlags,
+  signInWithForm,
+  test,
+  withAuthenticator,
+} from './fixtures';
 import { forgetMail, mailTo } from './mail';
+import { create, fillIn, household, openSignUpLink } from './sign-up';
 
 // Setting a new password on the security page (ADR-0010 §2, §6, ADR-0018 §2), and the e-mail that
 // says so (ADR-0014 §2). Behind its release flag (CODE-20).
@@ -35,7 +43,11 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(section.getByRole('status')).toHaveText(
         'The new password is saved. Your other devices stay signed in.',
       );
-      if (javaScriptEnabled) await expectAccessible(page, 'the password saved');
+      // Focus goes back to the section, where what happened is said (UI-10).
+      if (javaScriptEnabled) {
+        await expect(section.getByRole('heading', { name: 'Password' })).toBeFocused();
+        await expectAccessible(page, 'the password saved');
+      }
       const mail = await mailTo(
         account.email,
         'A new password was set for your Householdr account',
@@ -47,8 +59,72 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/sign-in');
       await signInWithForm(page, { ...account, password: newPassword });
     });
+
+    test('says why a new password is refused', async ({ page, account }) => {
+      await signInWithForm(page, account);
+      const section = page.getByRole('region', { name: 'Password', exact: true });
+      // The browser's own check comes first (UI-2); the server's is what a browser without one sees.
+      const field = section.getByLabel('New password');
+      await expect(field).toHaveAttribute('minlength', '12');
+      await section.locator('form').evaluate((form: HTMLFormElement) => {
+        form.noValidate = true;
+      });
+      await field.fill('too short');
+      await section.getByRole('button', { name: 'Change the password' }).click();
+      const summary = page.getByRole('region', { name: 'The password wasn’t saved' });
+      await expect(summary).toHaveText(/Use at least 12 characters\./);
+      await expect(summary).toBeFocused();
+      await expect(summary.getByRole('link')).toHaveAttribute('href', '#new-password');
+      // The password never comes back from the server (ADR-0011 §6, clarification).
+      await expect(section.getByLabel('New password')).toHaveValue(
+        javaScriptEnabled ? 'too short' : '',
+      );
+      await expect(section.getByLabel('New password')).toHaveAttribute('aria-invalid', 'true');
+      if (javaScriptEnabled) await expectAccessible(page, 'the password refused');
+      // The old password still signs in.
+      await page.getByRole('button', { name: 'Sign out' }).first().click();
+      await expect(page).toHaveURL('/sign-in');
+      await signInWithForm(page, account);
+    });
   });
 }
+
+test.describe('an account with only a passkey', () => {
+  // A browser in Brussels: the household's country is filled in from its time zone.
+  test.use({ timezoneId: 'Europe/Brussels' });
+
+  test('adds a password, which then signs in', async ({ page, context, baseURL }) => {
+    await forceFlags(context, baseURL, { ...flags, onboarding: true, passkeys: true });
+    await withAuthenticator(page);
+    const { email } = await openSignUpLink(page);
+    await fillIn(page);
+    await create(page).click();
+    await expect(page).toHaveURL(household);
+    const home = new URL(page.url()).pathname;
+
+    await page.goto('/security');
+    const section = page.getByRole('region', { name: 'Password', exact: true });
+    await expect(section).toContainText(
+      'Your account has no password: you sign in with your passkeys.',
+    );
+    // Password managers save it under the address it signs in with (UI-14).
+    await expect(section.locator('input[autocomplete="username"]')).toHaveValue(email);
+    const password = 'a first password for this account';
+    await section.getByLabel('New password').fill(password);
+    await section.getByRole('button', { name: 'Add a password' }).click();
+    await expect(section.getByRole('status')).toHaveText(
+      'The new password is saved. Your other devices stay signed in.',
+    );
+    await expect(section).toContainText('Your password signs in with your e-mail address.');
+
+    await page
+      .getByRole('list', { name: 'Signed-in devices' })
+      .getByRole('button', { name: 'Sign out' })
+      .click();
+    await expect(page).toHaveURL('/sign-in');
+    await signInWithForm(page, { email, password }, home);
+  });
+});
 
 test('the password section isn’t there while its flag is off (CODE-20)', async ({
   page,

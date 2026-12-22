@@ -1,28 +1,13 @@
 import { credentials } from '@householdr/db';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { queueAccountEmail } from './account-emails';
-import { signedInRecently } from './passkeys';
+import { passwordBreached, passwordLengthProblem } from './new-password';
+import { holdAccount, signedInRecently } from './passkeys';
 import type { PasswordResetContext } from './password-reset';
 import type { Session } from './sessions';
 
 /** The library's name for a password among an account's ways of signing in. */
 const passwordProvider = 'credential';
-
-/**
- * Whether the session's account has a password, so its security page offers to change it, or to
- * add one next to its passkeys (ADR-0010 §2).
- */
-export async function accountHasPassword(
-  context: Pick<PasswordResetContext, 'db'>,
-  session: Session,
-): Promise<boolean> {
-  const [row] = await context.db
-    .select({ id: credentials.id })
-    .from(credentials)
-    .where(and(eq(credentials.userId, session.accountId), isNotNull(credentials.password)))
-    .limit(1);
-  return row !== undefined;
-}
 
 type ChangePasswordResult =
   | { ok: true }
@@ -39,6 +24,9 @@ type ChangePasswordResult =
  * (§6), and is checked as any new password is: at least 12 characters, and not in a known breach.
  * The member is e-mailed that it was set, in the same transaction (§2, ADR-0014 §2). Other devices
  * stay signed in, as nothing in the ADR ends them here; that e-mail and the security page say how.
+ *
+ * A managed account has no password (ADR-0012 §2, ADR-0010 §7). None exists yet; the work that
+ * adds them makes this refuse them.
  */
 export async function changePassword(
   context: PasswordResetContext,
@@ -46,21 +34,16 @@ export async function changePassword(
   input: { password?: unknown },
 ): Promise<ChangePasswordResult> {
   const password = typeof input.password === 'string' ? input.password : '';
-  // In UTF-16 units, as the form's limits, sign-in and the library count, so they all agree.
-  if (password.length < 12) return { ok: false, error: 'too-short' };
-  if (password.length > 128) return { ok: false, error: 'too-long' };
+  const length = passwordLengthProblem(password);
+  if (length) return { ok: false, error: length };
   if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
-  if (context.checkBreach) {
-    const breach = await context.checkBreach(password);
-    if (breach === 'breached') return { ok: false, error: 'breached' };
-    // Unchecked, a password is accepted; the miss is logged with nothing about whose it is
-    // (ADR-0010 §2, clarification).
-    if (breach === 'unknown') context.logger.warn('password.breach-check-missed');
-  }
+  if (await passwordBreached(context, password)) return { ok: false, error: 'breached' };
   const internal = await context.auth.$context;
   const hash = await internal.password.hash(password);
   const at = new Date(context.clock.now().epochMilliseconds);
   await context.db.transaction(async (tx) => {
+    // Two at once wait for each other, so an account gets one password row, never two.
+    await holdAccount(tx, session.accountId);
     const own = and(
       eq(credentials.userId, session.accountId),
       eq(credentials.providerId, passwordProvider),
