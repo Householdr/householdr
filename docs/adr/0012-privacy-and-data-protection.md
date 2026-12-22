@@ -241,12 +241,12 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > **Clarification (2026-12-22):** *Download my data* holds everything about the account, as
 > above, and any data about the account that is added later (§2). Today that is:
 >
-> - The **account**: its name, e-mail address, culture and terms, when it was created and the day
->   it was last used (§2, clarification), its **sign-in methods** without anything secret (passkey
->   names and dates, and whether two factors are on), its **sessions**, its **guardianships**
->   (which children's profiles or accounts it guards), its **notification preferences**, its **push
->   subscriptions** without their keys, when pushes were sent to it (§2, clarification), and its
->   **in-app notifications**.
+> - The **account**: its name, e-mail address, culture and terms, when it was created and the day it
+>   was last used (§2, clarification), its **sign-in methods** without anything secret (passkey
+>   names and dates, and whether two factors are on), its **sessions** without their tokens, its
+>   **guardianships** (which children's profiles or accounts it guards), its **notification
+>   preferences**, its **push subscriptions** without their keys, when pushes were sent to it (§2,
+>   clarification), and its **in-app notifications**.
 > - For each household it is in, or has left as a former member
 >   ([ADR-0018](0018-household-safety.md) §2, clarification), the person's own:
 >   - profile and role

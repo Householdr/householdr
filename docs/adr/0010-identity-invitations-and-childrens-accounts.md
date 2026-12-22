@@ -361,21 +361,21 @@ A child can take part in three ways, in increasing independence:
 > ([ADR-0012](0012-privacy-and-data-protection.md) §2, §5, clarifications). Each profile keeps the
 > account's birth date, which its heads keep from then on, as for any profile without an account
 > ([ADR-0012](0012-privacy-and-data-protection.md) §6, clarification), so nothing changes for the
-> child's share, minimum ages or 18th birthday. Where none of the guardians belongs to a household, the profile there is
-> left without a guardian, which the delete page warns of without stopping the deletion
-> ([ADR-0018](0018-household-safety.md) §2). The child's **burden evidence** goes with the account
-> ([ADR-0012](0012-privacy-and-data-protection.md) §6), so the profile's estimates start again from
-> the household's baseline, as a member who joins does
+> child's share, minimum ages or 18th birthday. Where none of the guardians belongs to a household,
+> the profile there is left without a guardian, which the delete page warns of without stopping the
+> deletion ([ADR-0018](0018-household-safety.md) §2). The child's **burden evidence** goes with the
+> account ([ADR-0012](0012-privacy-and-data-protection.md) §6), so the profile's estimates start
+> again from the household's baseline, as a member who joins does
 > ([ADR-0005](0005-membership-and-availability.md) §4).
 >
 > The **guardianships** the account holds end with it. The delete page warns when that leaves a
-> child without a guardian, but doesn't stop the deletion
-> ([ADR-0018](0018-household-safety.md) §2). Consents it gave are kept for their year
-> ([ADR-0012](0012-privacy-and-data-protection.md) §5, clarification). Like leaving, deleting an
-> account is not logged, and sends its holder no e-mail ([ADR-0018](0018-household-safety.md) §8).
-> Leaving, and deleting an account, send other members nothing: no e-mail, push or in-app notice.
-> Work that moves to them simply appears in their plans. Heads get only the in-app notice that a
-> member left ([ADR-0014](0014-notifications-and-reminders.md) §2).
+> child without a guardian, but doesn't stop the deletion ([ADR-0018](0018-household-safety.md) §2).
+> Consents it gave are kept for their year ([ADR-0012](0012-privacy-and-data-protection.md) §5,
+> clarification). Like leaving, deleting an account is not logged, and sends its holder no e-mail
+> ([ADR-0018](0018-household-safety.md) §8). Leaving, and deleting an account, send other members
+> nothing: no e-mail, push or in-app notice. Work that moves to them simply appears in their plans.
+> Heads get only the in-app notice that a member left
+> ([ADR-0014](0014-notifications-and-reminders.md) §2).
 
 ## Alternatives considered
 
