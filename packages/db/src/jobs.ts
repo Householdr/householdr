@@ -18,6 +18,11 @@ export interface Jobs {
   'expired-notifications': Record<string, never>;
   /** Forgets when pushes were sent, two days on: carries nothing (ADR-0014 §4, clarification). */
   'expired-pushes': Record<string, never>;
+  /**
+   * Deletes the account e-mails older than 3 days, every hour: carries nothing (ADR-0012 §5,
+   * clarification).
+   */
+  'expired-account-emails': Record<string, never>;
   /** Queues the pushes that are due, household by household: carries nothing (ADR-0014 §7). */
   'push-tick': Record<string, never>;
   /** A notification's push: its household's id, and its own (ADR-0014 §7). */
@@ -62,6 +67,7 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'expired-sign-up-links': { retryLimit: 0 },
   'expired-notifications': { retryLimit: 0 },
   'expired-pushes': { retryLimit: 0 },
+  'expired-account-emails': { retryLimit: 0 },
   // One tick at a time; a failed one waits for the next.
   'push-tick': { policy: 'exclusive', retryLimit: 0 },
   // One job for a notification's push at a time, by its key (ADR-0014 §7); one that fails is
@@ -108,6 +114,8 @@ const schedules: Partial<Record<QueueName, string>> = {
   'expired-notifications': '41 3 * * *',
   // Every hour, off the full hour and the other deletions.
   'expired-pushes': '53 * * * *',
+  // Every hour, off the full hour and the other deletions.
+  'expired-account-emails': '37 * * * *',
   // Every minute, which is as late as a push may come.
   'push-tick': '* * * * *',
   // Every minute, which is as late as a morning e-mail may come.

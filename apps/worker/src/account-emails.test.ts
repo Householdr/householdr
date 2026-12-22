@@ -322,6 +322,37 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
   });
 });
 
+describe('deleting old account e-mails (ADR-0012 §5, clarification)', () => {
+  it('is what the worker does with the scheduled job, for those older than 3 days', async () => {
+    // Sign-up e-mails written a minute either side of 3 days ago, by the test's clock.
+    const now = test.context.clock.now();
+    const written = [
+      ['older@example.org', now.subtract({ hours: 72, minutes: 1 })],
+      ['newer@example.org', now.subtract({ hours: 71, minutes: 59 })],
+    ] as const;
+    for (const [address, at] of written) {
+      await test.context.db.$client.query(
+        "insert into auth.account_emails (kind, email, created_at) values ('sign-up', $1, $2)",
+        [address, at.toString()],
+      );
+    }
+    const waiting = async () =>
+      (
+        await test.context.db.$client.query<{ email: string }>(
+          "select email from auth.account_emails where email in ('older@example.org', 'newer@example.org')",
+        )
+      ).rows.map((row) => row.email);
+    const queue = await workQueues(context);
+    try {
+      await queue.send('expired-account-emails', {});
+      expect(await queue.drain('expired-account-emails')).toMatchObject({ failed: 0 });
+      expect(await waiting()).toEqual(['newer@example.org']);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+});
+
 describe('deleting expired sign-up links (ADR-0012 §5, clarification)', () => {
   it('is what the worker does with the scheduled job', async () => {
     // Links that expired 8 and 6 days ago, by the test's clock.
