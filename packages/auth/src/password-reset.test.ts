@@ -183,6 +183,11 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
       await waitingFor(rows[0]?.pid ?? 0);
       await other.query('commit');
       expect(await reset).toEqual({ ok: false, error: 'expired' });
+      // Its link is used up, so it can't set the password the other just did.
+      expect(await setNewPassword(context, { token, password: 'yet another password' })).toEqual({
+        ok: false,
+        error: 'expired',
+      });
     } finally {
       // Never back into the pool, in case its transaction is still open.
       other.release(true);
