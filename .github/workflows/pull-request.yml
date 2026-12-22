@@ -3,8 +3,11 @@
 # (ADR-0027 §2). `🚦 Pipeline: Result` reports the outcome as one check that always runs, so it can be
 # required whether the pipeline ran or was skipped (ADR-0024 §2). Into any other branch, such as a
 # feature branch, it is `🚦 Pipeline: Result (feature)`, so a pull request retargeted to `main` has no
-# result `main` accepts until a run against `main` reports one. The title has a workflow of its own,
-# so editing it never replaces that result; nor does a change of base, which starts no run.
+# result `main` accepts until a run against `main` reports one. A draft's run reports under a name of
+# its own, ending in `draft)`: marking a draft ready starts a second run on the same commit, whose
+# result exists only once its pipeline is done, and until then the draft's skipped pipeline must not
+# pass in its place. The title has a workflow of its own, so editing it never replaces that result;
+# nor does a change of base, which starts no run.
 name: '🔀 Pull request'
 
 on:
@@ -54,8 +57,13 @@ jobs:
       e2e: ${{ github.base_ref == 'main' }}
 
   # Runs even when the pipeline failed or was cancelled, so a missing result can never count as a pass.
+  # Only a ready pull request's run into `main` reports the check `main` requires.
   result:
-    name: "${{ github.base_ref == 'main' && '🚦 Pipeline: Result' || '🚦 Pipeline: Result (feature)' }}"
+    name: >-
+      ${{ github.base_ref == 'main'
+      && (github.event.pull_request.draft && '🚦 Pipeline: Result (draft)' || '🚦 Pipeline: Result')
+      || (github.event.pull_request.draft && '🚦 Pipeline: Result (feature, draft)'
+      || '🚦 Pipeline: Result (feature)') }}
     needs: [changes, pipeline]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
