@@ -18,13 +18,15 @@ import {
   channelsFor,
   isKnownPushService,
   isTooLate,
+  categoryOf,
   pushTime,
   underCeiling,
-  type NotificationKind,
 } from '@householdr/domain';
 import { and, eq, gt, gte, inArray, isNotNull, lt, lte } from 'drizzle-orm';
 import type { Clock, Flags, PushOutcome, PushTarget } from '../ports';
+import { aboutEach, type NotificationAbout } from './about';
 import { savedOf } from './preferences';
+import { isReleased } from './released';
 
 /**
  * What delivering pushes needs: the database, the time, the flags, and whether the instance offers
@@ -100,9 +102,8 @@ export interface PreparedPush {
   culture: string;
   targets: PushTarget[];
   household: string;
-  kind: NotificationKind;
-  /** The first and last day of the week of the plan it is about. */
-  week: { first: Temporal.PlainDate; last: Temporal.PlainDate };
+  /** What it is about, for its sentence. */
+  about: NotificationAbout;
 }
 
 /** Never again: the notification stays in the list, with no push to come (ADR-0014 §4). */
@@ -111,7 +112,7 @@ const noPush = (tx: Transaction, id: string) =>
 
 /**
  * Decides a notification's push, now that it is due (ADR-0014 §3–§5, §7, clarifications), and
- * returns it to send, or null. None while push isn't offered or released, for a member who chose
+ * returns it to send, or null. None while push or the notification's kind isn't offered or released (CODE-20), for a member who chose
  * no push or has no device with it on, a day after the notification, or over the daily ceiling:
  * the notification stays in the list. One due in quiet hours waits until they end, in the
  * household's time zone. A push to send is taken off the notification first, so a job that runs
@@ -134,6 +135,7 @@ export async function preparePush(
         timeZone: households.timeZone,
         weekStart: plans.weekStart,
         weekEnd: plans.weekEnd,
+        swapId: notifications.swapId,
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
@@ -150,14 +152,18 @@ export async function preparePush(
       .for('update', { of: notifications });
     if (!row?.account) return null;
     const notifiedAt = Temporal.Instant.fromEpochMilliseconds(row.at.getTime());
-    if (!context.pushOffered || !context.flags.isOn('push-notifications')) {
+    if (
+      !context.pushOffered ||
+      !context.flags.isOn('push-notifications') ||
+      !isReleased(row.kind, context.flags)
+    ) {
       await noPush(tx, job.notification);
       return null;
     }
     const preferences = await savedOf(tx, row.account);
     const targets = await workingPush(tx, row.account, now);
     const { push } = channelsFor(row.kind, {
-      choice: preferences.channels[row.kind],
+      choice: preferences.channels[categoryOf(row.kind)],
       child: row.role === 'child',
       hasPush: targets.length > 0,
       emailFallback: preferences.emailFallback,
@@ -186,16 +192,14 @@ export async function preparePush(
     const times = sent.map(({ at }) => Temporal.Instant.fromEpochMilliseconds(at.getTime()));
     await noPush(tx, job.notification);
     if (!underCeiling(times, now, row.timeZone)) return null;
+    const [described] = await aboutEach(tx, [row]);
+    if (!described) throw new Error('A notification without what it is about.');
     return {
       account: row.account,
       culture: row.culture,
       targets,
       household: row.household,
-      kind: row.kind,
-      week: {
-        first: Temporal.PlainDate.from(row.weekStart),
-        last: Temporal.PlainDate.from(row.weekEnd).subtract({ days: 1 }),
-      },
+      about: described.about,
     };
   });
 }

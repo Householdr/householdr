@@ -1,19 +1,17 @@
 import { calendarDays } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import { pastDayWords, type PastDayWords } from '#lib/past-day.js';
-import type { NotificationKind, PastDay } from '@householdr/application';
+import type { NotificationAbout, PastDay } from '@householdr/application';
 
 /**
- * A notification as page data: the day it came and the first and last days of its plan's week,
- * as `YYYY-MM-DD`, and how long ago it came.
+ * A notification as page data: the day it came, how long ago that was, and what it is about, with
+ * days as `YYYY-MM-DD`.
  */
 export interface NotificationData {
   id: string;
-  kind: NotificationKind;
   day: string;
   when: PastDay;
-  first: string;
-  last: string;
+  about: NotificationAbout<string>;
 }
 
 /** A notification in words: what happened, and on which day. */
@@ -26,19 +24,38 @@ export interface ShownNotification {
 /**
  * What the notifications page needs besides its data (CODE-9): each notification written in the
  * reader's language when it is shown, never stored as text (ADR-0014 §6, §7, clarification), with
- * the plan's week as its days, and the day it came said vaguely, never its time (ADR-0008 §6,
- * clarification; ADR-0018 §3).
+ * the plan's week as its days, a former member who didn't choose their name as “A former member”
+ * (ADR-0012 §6), and the day it came said vaguely, never its time (ADR-0008 §6, clarification;
+ * ADR-0018 §3).
  */
 export function useNotifications(
   data: () => { locale: string; notifications: NotificationData[] },
 ) {
-  const said = (notification: NotificationData, locale: string) => {
-    const days = calendarDays(notification.first, notification.last, locale);
-    switch (notification.kind) {
+  const said = (about: NotificationAbout<string>, locale: string) => {
+    switch (about.kind) {
       case 'plan.drafted':
-        return m['notifications.plan-drafted']({ days });
+        return m['notifications.plan-drafted']({
+          days: calendarDays(about.week.first, about.week.last, locale),
+        });
       case 'plan.published':
-        return m['notifications.plan-published']({ days });
+        return m['notifications.plan-published']({
+          days: calendarDays(about.week.first, about.week.last, locale),
+        });
+      case 'swap.proposed':
+      case 'swap.accepted':
+      case 'swap.declined': {
+        const member = about.member ?? m['activity.former-member']();
+        const { give, take } = about;
+        if (about.kind === 'swap.accepted') {
+          return m['notifications.swap-accepted']({ member, give });
+        }
+        if (about.kind === 'swap.declined') {
+          return m['notifications.swap-declined']({ member, give });
+        }
+        return take === null
+          ? m['notifications.swap-hand-off']({ member, give })
+          : m['notifications.swap-trade']({ member, give, take });
+      }
     }
   };
 
@@ -46,7 +63,7 @@ export function useNotifications(
     const { locale, notifications: list } = data();
     return list.map((notification) => ({
       id: notification.id,
-      said: said(notification, locale),
+      said: said(notification.about, locale),
       day: pastDayWords(notification.when, notification.day, locale),
     }));
   });

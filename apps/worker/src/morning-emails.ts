@@ -6,6 +6,7 @@ import {
   type Jobs,
   type Mail,
   type Mailer,
+  type NotificationAbout,
   type PreparedEmail,
 } from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
@@ -28,7 +29,10 @@ export async function tickEmails(context: MorningEmailsContext & { queue: JobQue
   await queueDueEmails({ ...delivery(context), queue: context.queue });
 }
 
-/** How much of a household's name an e-mail shows, which members wrote (ADR-0017 §5, clarification). */
+/**
+ * How much of a name members wrote an e-mail shows: the household's, a task's or a member's
+ * (ADR-0017 §5, clarification; ADR-0014 §5, clarification).
+ */
 const nameLength = 50;
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -40,11 +44,34 @@ function cut(text: string, length: number) {
 }
 
 /**
+ * `about`, with the names of members and tasks in it cut as an e-mail shows them. Each kind is
+ * named, so a new one doesn't compile until it says what of it to cut.
+ */
+function cutNames(about: NotificationAbout): NotificationAbout {
+  switch (about.kind) {
+    case 'plan.drafted':
+    case 'plan.published':
+      return about;
+    case 'swap.proposed':
+    case 'swap.accepted':
+    case 'swap.declined': {
+      const { member, give, take } = about;
+      return {
+        ...about,
+        member: member === null ? null : cut(member, nameLength),
+        give: cut(give, nameLength),
+        take: take === null ? null : cut(take, nameLength),
+      };
+    }
+  }
+}
+
+/**
  * What a morning e-mail says (ADR-0014 §5–§6, clarifications): the household and the day, each
  * notification in the sentence of its list, in the order they came, and a link to that list; then
  * why it came, with a link to choose otherwise, and one to turn its e-mails off at once (§6,
- * clarification). The household's name is plain, escaped text, cut to a fixed length, never a link
- * (ADR-0017 §5, clarification).
+ * clarification). The names of the household, its tasks and its members are plain, escaped text,
+ * cut to a fixed length, never a link (ADR-0017 §5, clarification).
  */
 export function morningEmail(email: PreparedEmail, householdId: string, origin: string): Mail {
   const unsubscribe = `${origin}/unsubscribe/${email.unsubscribe}`;
@@ -59,7 +86,11 @@ export function morningEmail(email: PreparedEmail, householdId: string, origin: 
     m['email.morning.subject']({ household, day }, say),
     [
       m['email.morning.intro']({ household }, say),
-      { list: email.notifications.map((notification) => sentence(notification, email.culture)) },
+      {
+        list: email.notifications.map((notification) =>
+          sentence(cutNames(notification), email.culture),
+        ),
+      },
       {
         text: m['email.morning.list']({}, say),
         link: `${origin}/households/${householdId}/notifications`,

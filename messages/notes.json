@@ -1107,7 +1107,7 @@
     "needsReview": ["nl"]
   },
   "activity.former-member": {
-    "note": "Stands for {actor} in the entries when the person is no longer a member. Starts with a capital, as it begins the sentence.",
+    "note": "Stands for {actor} in the entries when the person is no longer a member, and for {member} in the swap notifications, their pushes and their e-mails (ADR-0012 §6). Starts with a capital, as it begins the sentence.",
     "needsReview": ["nl"]
   },
   "activity.household-name": {
@@ -2190,6 +2190,22 @@
     "note": "A notification for each member with tasks in a week's plan: it is published, so everyone sees it (ADR-0014 §2). {days} is the week's first and last day, such as “12–18 October 2026”. A link to the plan.",
     "needsReview": ["nl"]
   },
+  "notifications.swap-hand-off": {
+    "note": "A notification for the member a swap is offered to, with nothing asked in return (ADR-0014 §2, clarification). {member} is the member who offers it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task's name, as the household wrote it. A link to the plan, where it is answered.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-trade": {
+    "note": "A notification for the member a swap is offered to, for one of their own tasks in return (ADR-0014 §2, clarification). {member} is the member who offers it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered, {take} theirs asked in return, as the household wrote them. A link to the plan, where it is answered.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-accepted": {
+    "note": "A notification for the member who offered a swap: the other accepted it, so the tasks moved (ADR-0014 §2, clarification). {member} is the member who answered, as the household sees them, or “A former member”. {give} is the task offered. A link to the plan.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-declined": {
+    "note": "A notification for the member who offered a swap: the other declined it, so nothing moved (ADR-0014 §2, clarification). {member} is the member who answered, as the household sees them, or “A former member”. {give} is the task offered. A link to the plan.",
+    "needsReview": ["nl"]
+  },
   "email.morning.subject": {
     "note": "Subject of the morning e-mail, once a day for each household, with the member's notifications from it that they get by e-mail (ADR-0014 §5). {household} is the household's name, as its members wrote it; {day} is the day, such as “Friday 9 October 2026”.",
     "needsReview": ["nl"]
@@ -2232,6 +2248,14 @@
   },
   "notification-settings.plan-published-who": {
     "note": "Under “Your week’s plan is published”: who gets it (ADR-0014 §3, clarification).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.swaps": {
+    "note": "A category on the notification settings page: a swap offered to you, or your own offer accepted or declined (ADR-0014 §2, §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.swaps-who": {
+    "note": "Under “Swaps offered to you, and answers to yours”: who gets it (ADR-0014 §3, clarification).",
     "needsReview": ["nl"]
   },
   "notification-settings.plan-drafted": {

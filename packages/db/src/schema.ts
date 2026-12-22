@@ -1123,6 +1123,8 @@ export const swaps = pgTable(
       .on(t.householdId, t.give)
       .where(sql`${t.status} = 'pending'`),
     index('swaps_to_member').on(t.householdId, t.toMember, t.status),
+    // For the notifications about it to name its household too (CODE-17).
+    unique('swaps_household_id').on(t.householdId, t.id),
     check('swaps_status', sql`${t.status} in ('pending', 'accepted', 'declined', 'void')`),
     check('swaps_members', sql`${t.fromMember} <> ${t.toMember}`),
     check('swaps_answered', sql`(${t.status} = 'pending') = (${t.answeredAt} is null)`),
@@ -1284,8 +1286,13 @@ export const notifications = pgTable(
     kind: text().$type<NotificationKind>().notNull(),
     /** When it was created, with the change that caused it. */
     at: timestamp({ withTimezone: true }).notNull(),
-    /** For a plan's notification, the first day of its week: it goes with the plan. */
+    /**
+     * For a notification about a plan, a swap's included, the first day of its week: it goes with
+     * the plan.
+     */
     week: date(),
+    /** For a swap's notification, the swap: it goes with the swap. */
+    swapId: uuid(),
     /**
      * When its push is due, while one may still go out: from when it is made, or until quiet
      * hours end; empty once it went out or won't (ADR-0014 §4, §7, clarifications).
@@ -1311,6 +1318,11 @@ export const notifications = pgTable(
       columns: [t.householdId, t.week],
       foreignColumns: [plans.householdId, plans.weekStart],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'notifications_swap',
+      columns: [t.householdId, t.swapId],
+      foreignColumns: [swaps.householdId, swaps.id],
+    }).onDelete('cascade'),
     // A member's list, newest first.
     index('notifications_member_at').on(t.householdId, t.memberId, t.at),
     // The pushes due, which the worker looks for every minute.
@@ -1321,12 +1333,19 @@ export const notifications = pgTable(
     index('notifications_email_after')
       .on(t.householdId, t.emailAfter)
       .where(sql`${t.emailAfter} is not null`),
-    check('notifications_kind', sql`${t.kind} in ('plan.drafted', 'plan.published')`),
-    // A plan's notifications, and only they, name its week. Both sides are true or false, never
-    // null, which a check would let through.
+    check(
+      'notifications_kind',
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'swap.proposed', 'swap.accepted', 'swap.declined')`,
+    ),
+    // The notifications about a plan, and only they, name its week; a swap's, and only they, name
+    // the swap. Both sides are true or false, never null, which a check would let through.
     check(
       'notifications_week',
-      sql`(${t.kind} in ('plan.drafted', 'plan.published')) = (${t.week} is not null)`,
+      sql`(${t.kind} in ('plan.drafted', 'plan.published', 'swap.proposed', 'swap.accepted', 'swap.declined')) = (${t.week} is not null)`,
+    ),
+    check(
+      'notifications_swap_id',
+      sql`(${t.kind} in ('swap.proposed', 'swap.accepted', 'swap.declined')) = (${t.swapId} is not null)`,
     ),
   ],
 );

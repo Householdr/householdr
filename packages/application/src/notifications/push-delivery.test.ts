@@ -1,5 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
+  assignments,
   households,
   jobQueue,
   members,
@@ -16,6 +17,8 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
+import { publishPlan } from '../plans/publish-plan';
+import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { settableFlags } from '../testing';
 import {
@@ -109,6 +112,16 @@ const choose = (account: string, fields: Partial<typeof notificationPreferences.
     ...fields,
   });
 
+/** Alex's occurrences in the plan, soonest first, to offer Robin. */
+const alexs = (h: PlannedHousehold) =>
+  h.inIt((tx) =>
+    tx
+      .select({ id: assignments.id })
+      .from(assignments)
+      .where(eq(assignments.memberId, h.alex))
+      .orderBy(assignments.windowStart),
+  );
+
 describe('queueDuePushes (ADR-0014 §7)', () => {
   it('queues each notification whose push is due, once, by its key', async () => {
     const { context, job } = await household();
@@ -145,6 +158,37 @@ describe('queueDuePushes (ADR-0014 §7)', () => {
 });
 
 describe('preparePush (ADR-0014 §3–§5, §7)', () => {
+  it('sends none of a kind not yet released, and says who offers what once it is (CODE-20)', async () => {
+    const { h, context } = await household();
+    await publishPlan(h.scheduler, { week });
+    // Monday 12 October, 10:00 in Brussels: Alex offers Robin two of their dishes.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+    const [first, second] = await alexs(h);
+    if (!first || !second) throw new Error('Alex has too little');
+    const jobOf = async (give: string) => {
+      const proposed = await proposeSwap(h.adult, { from: h.alex, give, to: h.robin });
+      if (!proposed.ok) throw new Error(proposed.error);
+      const [row] = await h.inIt((tx) =>
+        tx
+          .select({ id: notifications.id })
+          .from(notifications)
+          .where(eq(notifications.swapId, proposed.swapId)),
+      );
+      if (!row) throw new Error('No notification');
+      return { household: h.householdId, notification: row.id };
+    };
+    const unreleased = await jobOf(first.id);
+    expect(await preparePush(context, unreleased)).toBeNull();
+    expect(await dueAt(h, unreleased.notification)).toBeNull();
+    const released = {
+      ...context,
+      flags: settableFlags({ 'push-notifications': true, 'plan-change-notifications': true }),
+    };
+    expect(await preparePush(released, await jobOf(second.id))).toMatchObject({
+      about: { kind: 'swap.proposed', member: 'Alex', give: 'Dishes', take: null },
+    });
+  });
+
   it('gives the push to send to each of the member’s devices, once', async () => {
     const { h, account, phone, context, job } = await household();
     const laptop = await signedIn(account);
@@ -157,8 +201,10 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
         { endpoint: laptop.endpoint, ...keys },
       ]) as unknown,
       household: 'Ash Lane',
-      kind: 'plan.drafted',
-      week: { first: Temporal.PlainDate.from(week), last: Temporal.PlainDate.from('2026-10-18') },
+      about: {
+        kind: 'plan.drafted',
+        week: { first: Temporal.PlainDate.from(week), last: Temporal.PlainDate.from('2026-10-18') },
+      },
     });
     expect(prepared?.targets).toHaveLength(2);
     // Taken off the notification before it is sent, so it never goes twice.
@@ -198,7 +244,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     h.clock.advance({ minutes: 74 });
     expect(await preparePush(context, job)).toBeNull();
     h.clock.advance({ minutes: 1 });
-    expect(await preparePush(context, job)).toMatchObject({ kind: 'plan.drafted' });
+    expect(await preparePush(context, job)).toMatchObject({ about: { kind: 'plan.drafted' } });
   });
 
   it('drops a push a day after its notification (ADR-0014 §4, clarification)', async () => {
@@ -227,7 +273,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     await db
       .insert(sentPushes)
       .values(times.map((at) => ({ accountId: account, sentAt: new Date(at) })));
-    expect(await preparePush(context, job)).toMatchObject({ kind: 'plan.drafted' });
+    expect(await preparePush(context, job)).toMatchObject({ about: { kind: 'plan.drafted' } });
   });
 
   it('gives none while push isn’t released or offered, and none comes once it is (CODE-20)', async () => {

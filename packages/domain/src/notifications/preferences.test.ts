@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { areQuietHours, channelsWith, defaultPreferences, withoutEmail } from './preferences';
+import {
+  areQuietHours,
+  categoryOf,
+  channelsWith,
+  defaultPreferences,
+  notificationCategories,
+  withoutEmail,
+} from './preferences';
 
 // An account's notification preferences (ADR-0014 §3, §4, clarifications).
 
@@ -9,6 +16,7 @@ describe('defaultPreferences (ADR-0014 §2–§5)', () => {
   it('pushes every category, keeps quiet from 21:30 to 07:30, and falls back to e-mail', () => {
     expect(defaultPreferences.channels).toEqual({
       'plan.published': 'push',
+      swaps: 'push',
       'plan.drafted': 'push',
     });
     expect(defaultPreferences.quietHours.start.toString()).toBe('21:30:00');
@@ -17,17 +25,34 @@ describe('defaultPreferences (ADR-0014 §2–§5)', () => {
   });
 });
 
+describe('categoryOf (ADR-0014 §2, §3)', () => {
+  it('chooses each kind by its row of the catalogue, one row for every swap notification', () => {
+    expect(categoryOf('plan.published')).toBe('plan.published');
+    expect(categoryOf('plan.drafted')).toBe('plan.drafted');
+    expect(categoryOf('swap.proposed')).toBe('swaps');
+    expect(categoryOf('swap.accepted')).toBe('swaps');
+    expect(categoryOf('swap.declined')).toBe('swaps');
+  });
+
+  it('lists every category with a default, in the catalogue’s order', () => {
+    expect(notificationCategories).toEqual(['plan.published', 'swaps', 'plan.drafted']);
+    expect(Object.keys(defaultPreferences.channels).sort()).toEqual(
+      notificationCategories.toSorted(),
+    );
+  });
+});
+
 describe('channelsWith (ADR-0014 §3, clarification)', () => {
   it('keeps what the account chose', () => {
-    expect(channelsWith({ 'plan.published': 'email', 'plan.drafted': 'app' })).toEqual({
-      'plan.published': 'email',
-      'plan.drafted': 'app',
-    });
+    expect(
+      channelsWith({ 'plan.published': 'email', swaps: 'push', 'plan.drafted': 'app' }),
+    ).toEqual({ 'plan.published': 'email', swaps: 'push', 'plan.drafted': 'app' });
   });
 
   it('gives a category the account hasn’t chosen for its catalogue default', () => {
     expect(channelsWith({ 'plan.published': 'push-and-email' })).toEqual({
       'plan.published': 'push-and-email',
+      swaps: 'push',
       'plan.drafted': 'push',
     });
     expect(channelsWith({})).toEqual(defaultPreferences.channels);
@@ -50,12 +75,16 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
   it('turns every e-mail choice off, and the fallback, and keeps the rest', () => {
     const before = {
       ...defaultPreferences,
-      channels: { 'plan.published': 'push-and-email', 'plan.drafted': 'email' } as const,
+      channels: {
+        'plan.published': 'push-and-email',
+        swaps: 'push',
+        'plan.drafted': 'email',
+      } as const,
       emailFallback: true,
     };
     expect(withoutEmail(before)).toEqual({
       ...before,
-      channels: { 'plan.published': 'push', 'plan.drafted': 'app' },
+      channels: { 'plan.published': 'push', swaps: 'push', 'plan.drafted': 'app' },
       emailFallback: false,
     });
     expect(withoutEmail(withoutEmail(before))).toEqual(withoutEmail(before));

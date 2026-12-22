@@ -1,10 +1,14 @@
 import { clockTime } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
-import type { ChannelChoice, NotificationKind, PreferencesField } from '@householdr/application';
+import type {
+  ChannelChoice,
+  NotificationCategory,
+  PreferencesField,
+} from '@householdr/application';
 
 /** A category the account chooses a channel for: what it is, and who gets it (ADR-0014 §3). */
 interface Category {
-  field: NotificationKind;
+  field: NotificationCategory;
   name: string;
   who: string;
 }
@@ -21,6 +25,11 @@ export function useNotificationSettings(locale: string) {
       field: 'plan.published',
       name: m['notification-settings.plan-published'](),
       who: m['notification-settings.plan-published-who'](),
+    },
+    {
+      field: 'swaps',
+      name: m['notification-settings.swaps'](),
+      who: m['notification-settings.swaps-who'](),
     },
     {
       field: 'plan.drafted',
@@ -42,6 +51,7 @@ export function useNotificationSettings(locale: string) {
 
   const problems: Record<PreferencesField, () => string> = {
     'plan.published': m['notification-settings.invalid-channel'],
+    swaps: m['notification-settings.invalid-channel'],
     'plan.drafted': m['notification-settings.invalid-channel'],
     quietStart: m['notification-settings.invalid-time'],
     quietEnd: m['notification-settings.invalid-quiet-end'],

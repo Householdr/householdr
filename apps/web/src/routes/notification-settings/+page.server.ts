@@ -1,9 +1,12 @@
 import {
   changeNotificationPreferences,
   devicePushEndpoints,
+  isCategoryReleased,
   notificationPreferencesOf,
+  type FlagKey,
   type SavedPreferences,
 } from '@householdr/application';
+import { notificationCategories } from '@householdr/domain';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { pushPublicKey } from '#lib/server/push.js';
@@ -23,6 +26,7 @@ async function accountContext(locals: App.Locals) {
 /** Preferences as the form shows them: quiet hours as `HH:MM`, as a time field takes them. */
 const formValues = ({ channels, quietHours, emailFallback, version }: SavedPreferences) => ({
   'plan.published': channels['plan.published'],
+  swaps: channels.swaps,
   'plan.drafted': channels['plan.drafted'],
   quietStart: quietHours.start.toString({ smallestUnit: 'minute' }),
   quietEnd: quietHours.end.toString({ smallestUnit: 'minute' }),
@@ -38,8 +42,12 @@ export const load = (async ({ locals }) => {
   // (ADR-0014 §7, clarification). An instance without a key offers none.
   const publicKey = pushPublicKey();
   const device = publicKey ? await devicePushEndpoints(context) : null;
+  // A category is offered once its notifications are released; until then the form keeps its
+  // choice as it is (CODE-20).
+  const flags = { isOn: (flag: FlagKey) => locals.flags[flag] };
   return {
     preferences: formValues(result.preferences),
+    offered: notificationCategories.filter((category) => isCategoryReleased(category, flags)),
     push: publicKey && device?.ok ? { publicKey, endpoints: device.endpoints } : null,
   };
 }) satisfies PageServerLoad;
@@ -53,6 +61,7 @@ export const actions = {
     const form = await request.formData();
     const values = {
       'plan.published': text(form.get('plan.published')),
+      swaps: text(form.get('swaps')),
       'plan.drafted': text(form.get('plan.drafted')),
       quietStart: text(form.get('quietStart')),
       quietEnd: text(form.get('quietEnd')),

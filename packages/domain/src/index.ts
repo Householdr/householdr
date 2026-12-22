@@ -62,10 +62,13 @@ export { isAdultOn } from './members/age';
 export { headCandidates, type HeadCandidate } from './members/succession';
 export {
   areQuietHours,
+  categoryOf,
   channelChoices,
   channelsWith,
   defaultPreferences,
+  notificationCategories,
   type ChannelChoice,
+  type NotificationCategory,
   type NotificationPreferences,
   type QuietHours,
   withoutEmail,

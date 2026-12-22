@@ -129,6 +129,27 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(html).not.toContain('<b>');
   });
 
+  it('writes the names of tasks and members as plain text, cut to 50 characters', () => {
+    const long = (name: string) => `${name} ${'x'.repeat(60)}`;
+    const shown = (name: string) => `${long(name).slice(0, 49)}…`;
+    // Each of these is one character on screen, of several code points.
+    const chef = '👩🏽‍🍳';
+    const zoe = 'Zoe\u0301';
+    const swap = {
+      kind: 'swap.proposed' as const,
+      week: days,
+      member: `${zoe} ${chef.repeat(60)}`,
+      give: long('<i>Dishes</i> & pans'),
+      take: long('Bins'),
+    };
+    const { text, html } = morningEmail({ ...prepared, notifications: [swap] }, 'h-1', origin);
+    expect(text).toContain(
+      `- ${zoe} ${chef.repeat(45)}… offers you ${shown('<i>Dishes</i> & pans')}, for your ${shown('Bins')}.`,
+    );
+    expect(html).toContain('&lt;i&gt;Dishes&lt;/i&gt; &amp; pans');
+    expect(html).not.toContain('<i>');
+  });
+
   it('writes the day with the conventions of the account’s country', () => {
     const { subject } = morningEmail({ ...prepared, culture: 'en-US' }, 'h-1', origin);
     expect(subject).toBe('Ash Lane: your notifications for Friday, October 9, 2026');

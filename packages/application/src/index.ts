@@ -77,10 +77,12 @@ export { householdBalances, type MemberBalance, type SettledWeek } from './ledge
 export { settlePlanWeek } from './ledger/settle-plan-week';
 export { deleteExpiredNotifications } from './notifications/expired';
 export { unsubscribe, unsubscribeLinkWorks } from './notifications/unsubscribe';
+export { type NotificationAbout, type PlanDays } from './notifications/about';
 export {
   householdNotifications,
   type HouseholdNotification,
 } from './notifications/household-notifications';
+export { isCategoryReleased } from './notifications/released';
 export {
   changeNotificationPreferences,
   notificationPreferencesOf,
@@ -147,10 +149,11 @@ export { taskToEdit, type EditableTask } from './tasks/task-to-edit';
 // occurrence went where it did, which the plan's page puts in words; and how fast balances even
 // out, which the balances page does; how long ago a day was, which pages say vaguely; and what a
 // notification says happened, which the notifications page puts in words, and the channels a
-// member chooses from, which their settings page does.
+// member chooses from for each category, which their settings page does.
 export type {
   ChannelChoice,
   Member,
+  NotificationCategory,
   NotificationKind,
   PastDay,
   Reason,

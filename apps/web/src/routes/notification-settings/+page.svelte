@@ -29,6 +29,10 @@
     failed: m['notification-settings.push-failed'],
   };
 
+  /** The categories offered so far; the others keep their choice in the form (CODE-20). */
+  const offered = $derived(settings.categories.filter((c) => data.offered.includes(c.field)));
+  const kept = $derived(settings.categories.filter((c) => !data.offered.includes(c.field)));
+
   /** A field's id on the page, which a summary's link points to. */
   const idOf = (field: PreferencesField) => field.replace('.', '-');
   const invalid = $derived(form?.invalid ?? []);
@@ -68,7 +72,7 @@
       <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg border p-4">
         <h2 id="current" class="font-semibold">{m['settings.current']()}</h2>
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          {#each settings.categories as category (category.field)}
+          {#each offered as category (category.field)}
             <dt>{category.name}</dt>
             <dd>{settings.channelName(current[category.field])}</dd>
           {/each}
@@ -100,10 +104,13 @@
 
   <form method="POST" action="?/save" use:enhance class="flex flex-col gap-6">
     <input type="hidden" name="version" value={values.version} />
+    {#each kept as category (category.field)}
+      <input type="hidden" name={category.field} value={values[category.field]} />
+    {/each}
 
     <fieldset class="flex flex-col gap-4">
       <legend class="mb-2 text-lg font-semibold">{m['notification-settings.channels']()}</legend>
-      {#each settings.categories as category (category.field)}
+      {#each offered as category (category.field)}
         <div class="flex flex-col gap-2">
           <Label for={idOf(category.field)}>{category.name}</Label>
           <p id="{idOf(category.field)}-who" class="text-sm text-muted-foreground">
