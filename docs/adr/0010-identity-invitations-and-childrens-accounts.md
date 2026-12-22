@@ -352,11 +352,16 @@ A child can take part in three ways, in increasing independence:
 > leaves that household first. Where no other adult with an account is left, the household closes
 > as when they leave, which the delete page warns of.
 >
-> A **child** who deletes their own account doesn't leave, since a child can't: their profile stays
-> a member of each household, without an account, and heads act for it as for any profile. Its
-> guardians keep guarding that profile in the households they belong to (§9, clarification). Where
-> none of them belongs to a household, the profile there is left without a guardian, which the
-> delete page warns of without stopping the deletion ([ADR-0018](0018-household-safety.md) §2).
+> A **child's** account, deleted by the child or, for a managed account, by a guardian, doesn't
+> leave, since a child can't: the child's profile stays a member of each household, without an
+> account, and heads act for it as for any profile. The account's guardians keep guarding that
+> profile in the households they belong to, and its consent record goes back to the profile it came
+> from (§9, clarification). Where none of the guardians belongs to a household, the profile there is
+> left without a guardian, which the delete page warns of without stopping the deletion
+> ([ADR-0018](0018-household-safety.md) §2). The child's **burden evidence** goes with the account
+> ([ADR-0012](0012-privacy-and-data-protection.md) §6), so the profile's estimates start again from
+> the household's baseline, as a member who joins does
+> ([ADR-0005](0005-membership-and-availability.md) §4).
 >
 > The **guardianships** the account holds end with it. The delete page warns when that leaves a
 > child without a guardian, but doesn't stop the deletion
