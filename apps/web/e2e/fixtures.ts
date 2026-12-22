@@ -124,8 +124,6 @@ async function hydrated(page: Page, response: Response | null) {
           observer.observe(root, { attributeFilter: ['data-hydrated'] });
         }),
     );
-    // Once the limit has passed, the page may still close or move on while the wait is pending.
-    marked.catch(() => undefined);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const limit = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
@@ -230,8 +228,9 @@ export async function signInWithForm(
 /**
  * `who`'s device, another person's or another of the account's own: a browser context of its own,
  * set up as the test sets devices up, from a network of its own (`ownNetwork`), with `flags` forced.
- * It runs JavaScript unless `javaScriptEnabled` is false, and then waits for the app's scripts on
- * every page it opens. `userAgent` makes it another browser.
+ * It runs JavaScript unless `javaScriptEnabled` is false. With JavaScript, `goto` and `reload` on
+ * its pages wait until the app has run its scripts on the page (`waitsForHydration`). `userAgent`
+ * makes it another browser.
  *
  * Playwright gives a context a test makes every option of the test's own that it doesn't set, such
  * as the project's viewport and `javaScriptEnabled`, so this always sets `javaScriptEnabled` and
