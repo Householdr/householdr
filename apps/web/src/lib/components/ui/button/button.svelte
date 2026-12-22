@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import type { ResolvedPathname } from '$app/types';
   import { type VariantProps, tv } from 'tailwind-variants';
   import { cn, type WithElementRef } from '#lib/utils.js';
   import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
@@ -36,7 +37,9 @@
   export type ButtonSize = VariantProps<typeof buttonVariants>['size'];
 
   export type ButtonProps = WithElementRef<HTMLButtonAttributes> &
-    WithElementRef<HTMLAnchorAttributes> & {
+    WithElementRef<Omit<HTMLAnchorAttributes, 'href'>> & {
+      /** Makes it a link, to a page of the app, as `resolve()` gives its address. */
+      href?: ResolvedPathname;
       variant?: ButtonVariant;
       size?: ButtonSize;
     };

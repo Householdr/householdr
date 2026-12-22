@@ -33,7 +33,7 @@ import {
   type JobQueue,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import {
   accountEmailSent,
   prepareAccountEmail,
@@ -202,7 +202,10 @@ export async function testAccounts(url: string) {
       task: { name: string; duration: number; frequency: string; onMiss?: string },
     ) => {
       const [found] = await inHousehold(db, householdId, (tx) =>
-        tx.select({ id: members.id }).from(members).where(eq(members.role, 'head')),
+        tx
+          .select({ id: members.id })
+          .from(members)
+          .where(and(eq(members.role, 'head'), isNull(members.leftAt))),
       );
       if (!found) throw new Error('No head');
       const head = { id: found.id, role: 'head' as const, hasAccount: true, twoFactor: true };

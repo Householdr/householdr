@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -53,7 +54,7 @@
 {#if join.outcome === 'expired'}
   <!-- The sign-up link stopped working while the form was filled in: a new one starts again. -->
   <ErrorSummary heading={m['invitation.failed']()} message={m['invitation.sign-up-expired']()} />
-  <p><a href="/sign-up" class="underline">{m['invitation.ask-again']()}</a></p>
+  <p><a href={resolve('/sign-up')} class="underline">{m['invitation.ask-again']()}</a></p>
 {:else if join.outcome === 'invitation'}
   <ErrorSummary heading={m['invitation.failed']()} message={m['invitation.expired']()} />
 {:else}
@@ -117,7 +118,7 @@
           />
           {m['household-setup.terms']()}
         </label>
-        <a href={terms} target="_blank" rel="noopener noreferrer" class="underline">
+        <a href={terms} target="_blank" rel="external noopener noreferrer" class="underline">
           {m['household-setup.read-terms']()}
         </a>
         <FieldProblem id="terms-problem" problem={problemOf('terms')} />

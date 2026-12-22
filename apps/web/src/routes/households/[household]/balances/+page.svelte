@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import MemberBalance from '#lib/components/MemberBalance.svelte';
   import { useBalances } from '#lib/hooks/use-balances.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, params }: PageProps = $props();
   const balances = useBalances(() => data);
 </script>
 
@@ -39,7 +39,7 @@
   {/if}
 
   <a
-    href="/households/{page.params.household}"
+    href={resolve('/households/[household]', params)}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['settings.back']()}

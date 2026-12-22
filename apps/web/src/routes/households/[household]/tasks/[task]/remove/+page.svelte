@@ -1,13 +1,13 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import TaskDetails from '#lib/components/TaskDetails.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
 
   /** The task to confirm: as it is now, after it changed since the page was loaded (ADR-0019 §5). */
   const task = $derived(form?.conflict.current ?? data.task);
@@ -43,7 +43,10 @@
   </form>
 
   <a
-    href="/households/{page.params.household}/tasks/{task.id}"
+    href={resolve('/households/[household]/tasks/[task]', {
+      household: params.household,
+      task: task.id,
+    })}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['task.keep']()}

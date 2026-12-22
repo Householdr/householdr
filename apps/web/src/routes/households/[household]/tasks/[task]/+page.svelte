@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import TaskDetails from '#lib/components/TaskDetails.svelte';
   import TaskFields from '#lib/components/TaskFields.svelte';
@@ -11,7 +11,7 @@
   import { taskProblems } from '#lib/task-words.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
 
   /** A task that has started may keep its first time, which has passed (ADR-0004 §3). */
   const problems = { ...taskProblems, start: m['task.invalid-start'] };
@@ -89,7 +89,10 @@
   </form>
 
   <Button
-    href="/households/{page.params.household}/tasks/{data.task.id}/remove"
+    href={resolve('/households/[household]/tasks/[task]/remove', {
+      household: params.household,
+      task: data.task.id,
+    })}
     variant="outline"
     class="self-start"
   >
@@ -97,7 +100,7 @@
   </Button>
 
   <a
-    href="/households/{page.params.household}/tasks"
+    href={resolve('/households/[household]/tasks', params)}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['task.back']()}

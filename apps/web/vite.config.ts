@@ -23,6 +23,9 @@ export default defineConfig(({ mode }) => {
         project: production ? '../../project.inlang' : writePseudoProject('../..', '.pseudo'),
         outdir: './src/lib/paraglide',
         strategy: production ? ['baseLocale'] : ['cookie', 'baseLocale'],
+        // Real files, as the CLI writes, rather than Paraglide 3's virtual modules for Vite: the
+        // end-to-end tests import formatting helpers that use messages, outside Vite.
+        outputStructure: 'message-modules',
       }),
       sveltekit({
         // Runes only, everywhere except in dependencies (CODE-7).
@@ -33,6 +36,10 @@ export default defineConfig(({ mode }) => {
         // A plain Node server keeps the container simple (ADR-0008 §4, §13). The test build goes
         // elsewhere, so it never takes the production build's place.
         adapter: adapter({ out: mode === 'test' ? 'build-test' : 'build' }),
+        // Root-relative addresses, as the app is served from the root of its origin: resolve() gives
+        // /security rather than ../security on a household's page, and asset URLs, the build's
+        // scripts and styles included, start with / as well.
+        paths: { relative: false },
         // A nonce per request for SvelteKit's own scripts (ADR-0017 §4).
         csp: { mode: 'nonce', directives: contentSecurityPolicy },
         // Our service worker is registered only when someone turns push on for a device (ADR-0014
