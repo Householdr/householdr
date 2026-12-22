@@ -13,9 +13,16 @@
 
   /** The id of the name field a refusal is about: an area's, or the new one's. */
   const refusedId = $derived(form?.problem ? (form.areaId ? `area-${form.areaId}` : 'name') : '');
-  const problem = $derived(
-    form?.problem === 'taken' ? m['areas.taken']() : form?.problem ? m['areas.invalid']() : '',
-  );
+  /**
+   * Why the name won't do: for one taken, the area that has it as the reader reads it, which may
+   * not be how the household reads it (ADR-0007 §6, clarification); the list may lack it if it is
+   * that new.
+   */
+  const problem = $derived.by(() => {
+    if (form?.problem !== 'taken') return form?.problem ? m['areas.invalid']() : '';
+    const area = data.areas.find(({ id }) => id === form.takenBy);
+    return area ? m['areas.taken-by']({ area: area.name }) : m['areas.taken']();
+  });
 
   /** What the status says after a change. */
   const status = $derived(

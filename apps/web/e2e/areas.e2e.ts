@@ -37,7 +37,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText('The area is now called Kitchen.');
       await add.getByLabel('Name').fill('kitchen');
       await add.getByRole('button', { name: 'Add an area' }).click();
-      await expect(add.getByText('Another area already has that name.')).toBeVisible();
+      await expect(add.getByText('That name is taken by Kitchen.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'areas');
 
       await page.getByRole('link', { name: 'Back to the tasks' }).click();

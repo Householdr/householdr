@@ -2994,6 +2994,10 @@
     "note": "A household's areas, rooms or parts of the home that group its tasks (ADR-0001 §1). Why an area's name was refused: another area has it, whatever the case.",
     "needsReview": ["nl"]
   },
+  "areas.taken-by": {
+    "note": "Next to an area's name when another area has it, whatever the case. {area} is that other area's name as the reader reads it. A household's areas from the catalogue count by their names in the household's language, which may not be the reader's, so a Dutch reader of an English household who types “kitchen” is told “Keuken” has it (ADR-0007 §6, clarification).",
+    "needsReview": ["nl"]
+  },
   "areas.failed": {
     "note": "A household's areas (ADR-0001 §1). Heading of the summary when adding, renaming or removing an area didn't work.",
     "needsReview": ["nl"]

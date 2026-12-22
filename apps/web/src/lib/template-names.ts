@@ -1,5 +1,5 @@
 import type { AreaName, TaskName } from '@householdr/application';
-import type { CatalogueArea, TemplateKey } from '@householdr/domain';
+import { catalogueAreas, type CatalogueArea, type TemplateKey } from '@householdr/domain';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
 
@@ -118,6 +118,21 @@ export function templateDescription(key: TemplateKey, options?: Options): string
 /** A catalogue area’s name, which a household’s area shows until renamed (ADR-0007 §6). */
 export function catalogueAreaName(area: CatalogueArea, options?: Options): string {
   return areaNames[area]({}, options);
+}
+
+/** The catalogue’s area names in `locale`. */
+const areaNamesIn = (locale: Locale) =>
+  Object.fromEntries(
+    catalogueAreas.map((area) => [area, catalogueAreaName(area, { locale })]),
+  ) as Record<CatalogueArea, string>;
+
+/**
+ * The catalogue’s area names in every maintained language, for the use cases that compare a
+ * household’s area names with them: the household’s language picks, which the page doesn’t know
+ * (ADR-0007 §6, clarification). A language added is a type error here until it is named.
+ */
+export function catalogueAreaNames(): Record<Locale, Record<CatalogueArea, string>> {
+  return { en: areaNamesIn('en'), nl: areaNamesIn('nl') };
 }
 
 /** A task’s name as the reader reads it: its own, or its template’s in their language. */

@@ -73,6 +73,14 @@ const sent = async (
   }
 };
 
+/** The area the page shows as `name`. */
+const areaOf = async (locals: object, name: string) => {
+  const page = await opened(locals);
+  const area = typeof page === 'number' ? undefined : page.areas.find((a) => a.name === name);
+  if (!area) throw new Error(`No area ${name}`);
+  return area;
+};
+
 describe('a household’s areas page (ADR-0001 §1, clarification)', () => {
   it('adds, renames and removes areas, and shows them', async () => {
     const membership = await founded();
@@ -94,17 +102,19 @@ describe('a household’s areas page (ADR-0001 §1, clarification)', () => {
     const membership = await founded();
     const locals = { ...on, membership };
     await sent('add', locals, { name: 'Kitchen' });
+    const kitchen = await areaOf(locals, 'Kitchen');
     const taken = await sent('add', locals, { name: 'kitchen' });
     expect(isActionFailure(taken) && taken.data).toEqual({
       problem: 'taken',
       areaId: undefined,
       name: 'kitchen',
+      takenBy: kitchen.id,
     });
     const empty = await sent('add', locals, { name: ' ' });
-    expect(isActionFailure(empty) && empty.data).toMatchObject({ problem: 'invalid' });
-    const page = await opened(locals);
-    const kitchen = typeof page === 'number' ? undefined : page.areas[0];
-    if (!kitchen) throw new Error('No area');
+    expect(isActionFailure(empty) && empty.data).toMatchObject({
+      problem: 'invalid',
+      takenBy: undefined,
+    });
     // A name emptied is refused, from a form that sends the name it showed or not.
     const forms: Record<string, string>[] = [{}, { 'shown-name': 'Kitchen' }];
     for (const shown of forms) {
@@ -130,6 +140,29 @@ describe('a household’s areas page (ADR-0001 §1, clarification)', () => {
     const renamed = { ...asShown, name: 'Kookhoek' };
     expect(await sent('rename', locals, renamed)).toEqual({ renamed: 'Kookhoek' });
     expect(await nameIn('en')).toEqual(['Kookhoek']);
+  });
+
+  it('keeps names apart from the catalogue areas as the household reads them, not the head (ADR-0007 §6, clarification)', async () => {
+    const membership = await founded();
+    const locals = { ...on, membership };
+    const kitchen = await catalogueArea({ db: test.context.db, ...membership }, 'kitchen');
+    // A head reading in Dutch, in a household in English, who reads that area as "Keuken".
+    const taken = await inLanguage('nl', () => sent('add', locals, { name: 'kitchen' }));
+    expect(isActionFailure(taken) && taken.data).toMatchObject({
+      problem: 'taken',
+      takenBy: kitchen,
+    });
+    expect(await inLanguage('nl', () => sent('add', locals, { name: 'Keuken' }))).toEqual({
+      added: 'Keuken',
+    });
+    const page = await opened(locals);
+    const keuken =
+      typeof page === 'number' ? undefined : page.areas.find((a) => a.name === 'Keuken');
+    if (!keuken) throw new Error('No area');
+    const renamed = await inLanguage('nl', () =>
+      sent('rename', locals, { areaId: keuken.id, name: 'KITCHEN', 'shown-name': 'Keuken' }),
+    );
+    expect(isActionFailure(renamed) && renamed.data).toMatchObject({ problem: 'taken' });
   });
 
   it('shows other members the areas but changes none of theirs, and is there only with its flag', async () => {

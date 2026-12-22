@@ -1,6 +1,6 @@
 import { areas, households, inHousehold, tasks, type Transaction } from '@householdr/db';
-import { can } from '@householdr/domain';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { can, catalogueAreas, type CatalogueArea } from '@householdr/domain';
+import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
 import { areaNameOf, byName, type AreaName } from './task-name';
@@ -12,7 +12,31 @@ import { areaNameOf, byName, type AreaName } from './task-name';
 export type Area = { id: string } & AreaName;
 
 /** An area's name: plain text of 1 to 50 characters (ADR-0001 §1, clarification). */
-export const areaName = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(50));
+const areaName = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(50));
+
+/** A name for each of the catalogue's areas, in one language. */
+const namesInOneLanguage = v.pipe(
+  v.record(v.picklist(catalogueAreas), areaName),
+  v.check((names) => catalogueAreas.every((area) => names[area] !== undefined)),
+  // Checked to name every area.
+  v.transform((names) => names as Record<CatalogueArea, string>),
+);
+
+/**
+ * The catalogue's area names in every maintained language, by language: the messages hold those
+ * words, so the caller passes them in, knowing nothing of the household (CODE-10, CODE-26). The
+ * household's own language picks the names it reads its catalogue areas by (ADR-0007 §6,
+ * clarification).
+ */
+export const catalogueAreaNames = v.record(v.string(), namesInOneLanguage);
+
+/** The names in `language`, the household's, if `names` has them. */
+export function namesIn(
+  names: v.InferOutput<typeof catalogueAreaNames>,
+  language: string,
+): Record<CatalogueArea, string> | undefined {
+  return Object.hasOwn(names, language) ? names[language] : undefined;
+}
 
 /** Which area a change is for: an id the household's areas could have, or none of them. */
 const areaReference = v.looseObject({ areaId: v.pipe(v.string(), v.uuid()) });
@@ -25,19 +49,48 @@ export async function areasOf(tx: Transaction): Promise<Area[]> {
   return rows.map((row): Area => ({ id: row.id, ...areaNameOf(row) })).toSorted(byName);
 }
 
-/** Whether the household has an area called `name`, whatever the case, other than `except`. */
-async function nameTaken(tx: Transaction, name: string, except?: string) {
-  const [taken] = await tx
-    .select({ id: areas.id })
+/**
+ * The household's area called `name`, whatever the case, other than `except`, if it has one: by its
+ * own name, or by its catalogue area's name in `catalogue`, the household's language, while it
+ * follows the reader (ADR-0001 §1, clarification; ADR-0007 §6, clarification).
+ */
+async function areaNamed(
+  tx: Transaction,
+  name: string,
+  catalogue: Record<CatalogueArea, string>,
+  except?: string,
+): Promise<string | undefined> {
+  const lower = name.toLowerCase();
+  const found = await tx
+    .select({ id: areas.id, name: areas.name, template: areas.template })
     .from(areas)
     .where(
       and(
-        eq(sql`lower(${areas.name})`, name.toLowerCase()),
+        or(eq(sql`lower(${areas.name})`, lower), isNull(areas.name)),
         except === undefined ? undefined : ne(areas.id, except),
       ),
-    )
-    .limit(1);
-  return taken !== undefined;
+    );
+  const named = found.find(
+    (area) =>
+      // An area with a name of its own is here only because that name matched.
+      area.name !== null ||
+      (area.template !== null && catalogue[area.template].toLowerCase() === lower),
+  );
+  return named?.id;
+}
+
+/**
+ * Takes the household's lock, as adding a template's copy does, so that a name is still free when
+ * it is given (CODE-3; ADR-0007 §6, clarification), and gives the catalogue's area names in the
+ * household's language, if `names` has them.
+ */
+async function lockedNames(tx: Transaction, names: v.InferOutput<typeof catalogueAreaNames>) {
+  const [household] = await tx
+    .select({ language: households.language })
+    .from(households)
+    .for('update');
+  if (!household) throw new Error('The household of a member is gone.');
+  return namesIn(names, household.language);
 }
 
 type ListAreasResult =
@@ -74,12 +127,21 @@ type ChangeAreaResult =
   | { ok: false; error: 'not-allowed' }
   /** The household has no such area, or no longer. */
   | { ok: false; error: 'not-found' }
-  /** The name is empty or longer than 50 characters. */
+  /**
+   * The name is empty or longer than 50 characters, or the catalogue's area names don't name each
+   * area in the household's language.
+   */
   | { ok: false; error: 'invalid' }
-  /** Another of the household's areas has that name, whatever the case. */
-  | { ok: false; error: 'taken' };
+  /**
+   * Another of the household's areas, `areaId`, has that name, whatever the case, or reads so to
+   * the household as a catalogue area.
+   */
+  | { ok: false; error: 'taken'; areaId: string };
 
-/** Adds an area with the name given, by a head (ADR-0001 §1, clarification). */
+/**
+ * Adds an area with the name given, by a head (ADR-0001 §1, clarification), unless another area has
+ * it or reads so to the household (ADR-0007 §6, clarification).
+ */
 export async function addArea(
   context: HouseholdContext,
   input: unknown,
@@ -87,23 +149,27 @@ export async function addArea(
   if (!can(context.member, { action: 'household.tasks' })) {
     return { ok: false, error: 'not-allowed' };
   }
-  const parsed = v.safeParse(v.looseObject({ name: areaName }), input);
+  const parsed = v.safeParse(
+    v.looseObject({ name: areaName, areaNames: catalogueAreaNames }),
+    input,
+  );
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  const { name } = parsed.output;
+  const { name, areaNames } = parsed.output;
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<ChangeAreaResult> => {
-    // Locked, as adding a template's copy locks it, so the name is still free when it is added
-    // (CODE-3; ADR-0007 §6, clarification).
-    await tx.select({ id: households.id }).from(households).for('update');
-    if (await nameTaken(tx, name)) return { ok: false, error: 'taken' };
+    const catalogue = await lockedNames(tx, areaNames);
+    if (!catalogue) return { ok: false, error: 'invalid' };
+    const taken = await areaNamed(tx, name, catalogue);
+    if (taken) return { ok: false, error: 'taken', areaId: taken };
     await tx.insert(areas).values({ householdId, name });
     return { ok: true, name };
   });
 }
 
 /**
- * Renames one of the household's areas, by a head (ADR-0001 §1, clarification). Without a name,
- * it keeps the one it has, so a catalogue area keeps following the reader (ADR-0007 §6).
+ * Renames one of the household's areas, by a head (ADR-0001 §1, clarification), unless another area
+ * has the name or reads so to the household (ADR-0007 §6, clarification). Without a name, it keeps
+ * the one it has, so a catalogue area keeps following the reader (§6).
  */
 export async function renameArea(
   context: HouseholdContext,
@@ -114,10 +180,13 @@ export async function renameArea(
   }
   const target = v.safeParse(areaReference, input);
   if (!target.success) return { ok: false, error: 'not-found' };
-  const parsed = v.safeParse(v.looseObject({ name: v.optional(areaName) }), input);
+  const parsed = v.safeParse(
+    v.looseObject({ name: v.optional(areaName), areaNames: catalogueAreaNames }),
+    input,
+  );
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { areaId } = target.output;
-  const { name } = parsed.output;
+  const { name, areaNames } = parsed.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<ChangeAreaResult> => {
     if (name === undefined) {
       const [kept] = await tx
@@ -126,7 +195,10 @@ export async function renameArea(
         .where(eq(areas.id, areaId));
       return kept ? { ok: true, ...areaNameOf(kept) } : { ok: false, error: 'not-found' };
     }
-    if (await nameTaken(tx, name, areaId)) return { ok: false, error: 'taken' };
+    const catalogue = await lockedNames(tx, areaNames);
+    if (!catalogue) return { ok: false, error: 'invalid' };
+    const taken = await areaNamed(tx, name, catalogue, areaId);
+    if (taken) return { ok: false, error: 'taken', areaId: taken };
     const [renamed] = await tx
       .update(areas)
       .set({ name })

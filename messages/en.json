@@ -1085,6 +1085,7 @@
   "areas.removed": "{name} is removed. Its tasks have no area now.",
   "areas.invalid": "Give a name of 1 to 50 characters.",
   "areas.taken": "Another area already has that name.",
+  "areas.taken-by": "That name is taken by {area}.",
   "areas.failed": "Saving the area didn’t work",
   "areas.back": "Back to the tasks",
   "tasks.areas": "Areas",

@@ -1085,6 +1085,7 @@
   "areas.removed": "{name} is verwijderd. Zijn taken hebben nu geen ruimte.",
   "areas.invalid": "Geef een naam van 1 tot 50 tekens.",
   "areas.taken": "Een andere ruimte heeft die naam al.",
+  "areas.taken-by": "Die naam is al in gebruik door {area}.",
   "areas.failed": "De ruimte opslaan lukte niet",
   "areas.back": "Terug naar de taken",
   "tasks.areas": "Ruimtes",

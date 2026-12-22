@@ -1,7 +1,6 @@
 import { areas, households, inHousehold, schedules, tasks, type Transaction } from '@householdr/db';
 import {
   can,
-  catalogueAreas,
   firstDueDate,
   isTemplateKey,
   spreadFirstDueDates,
@@ -14,7 +13,7 @@ import {
 import { eq, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
-import { areaName } from './areas';
+import { catalogueAreaNames, namesIn } from './areas';
 import { storedSchedule } from './stored-schedule';
 import { written } from './stored-task';
 import { day, sinceLastDone, type TaskRepeatInput } from './task-fields';
@@ -25,14 +24,6 @@ type AddTemplatesResult =
   | { ok: false; error: 'not-allowed' }
   | { ok: false; error: 'invalid' };
 
-/** A name for each of the catalogue's areas, in one language. */
-const namesInOneLanguage = v.pipe(
-  v.record(v.picklist(catalogueAreas), areaName),
-  v.check((names) => catalogueAreas.every((area) => names[area] !== undefined)),
-  // Checked to name every area.
-  v.transform((names) => names as Record<CatalogueArea, string>),
-);
-
 /**
  * What a head chose from the catalogue: at least one template, each once, and for one counted from
  * when it was last done, that day or `unknown` (ADR-0004 §8); and the catalogue's area names in
@@ -41,7 +32,7 @@ const namesInOneLanguage = v.pipe(
  * knowing nothing of the household (CODE-10, CODE-26).
  */
 const chosen = v.looseObject({
-  areaNames: v.record(v.string(), namesInOneLanguage),
+  areaNames: catalogueAreaNames,
   templates: v.pipe(
     v.array(
       v.looseObject({
@@ -95,7 +86,7 @@ export async function addTemplates(
       .for('update');
     if (!household) throw new Error('The household of a member is gone.');
     // The names the household reads the catalogue's areas by, in its language now.
-    const areaNames = parsed.output.areaNames[household.language];
+    const areaNames = namesIn(parsed.output.areaNames, household.language);
     if (!areaNames) return { ok: false, error: 'invalid' };
     const today = context.clock.now().toZonedDateTimeISO(household.timeZone).toPlainDate();
     // A last time only for a template counted from it, and never after today.
