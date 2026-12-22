@@ -10,16 +10,19 @@ import {
   type Database,
   households,
   startedHouseholds,
+  swaps,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
+import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { viewPlan } from '../plans/view-plan';
 import { householdActivity } from './activity';
 import { leaveHousehold, leaveOptions } from './leave';
 import { membership, viewHousehold, type HouseholdContext } from './membership';
@@ -66,6 +69,16 @@ const alexRow = async (h: PlannedHousehold) => {
 
 const leave = (context: HouseholdContext, shownAs = 'former member') =>
   leaveHousehold(context, { shownAs });
+
+/** The assignments of household `h`, earliest first. */
+const assignmentsOf = (h: PlannedHousehold) =>
+  h.inIt((tx) =>
+    tx.select({ id: assignments.id }).from(assignments).orderBy(asc(assignments.windowStart)),
+  );
+
+/** Where household `h`'s swaps stand. */
+const swapsOf = (h: PlannedHousehold) =>
+  h.inIt((tx) => tx.select({ status: swaps.status, answeredAt: swaps.answeredAt }).from(swaps));
 
 describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
   it('makes the member a former member at once, without an account or share', async () => {
@@ -239,6 +252,53 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     );
     expect(await leave(h.adult)).toEqual({ ok: true });
     expect(await membership({ db }, accountId, other.householdId)).not.toBeNull();
+  });
+
+  it('closes their pending swaps, those they proposed and those proposed to them (ADR-0019 §6)', async () => {
+    const h = await published();
+    const [, , saturday, sunday] = await assignmentsOf(h);
+    if (!saturday || !sunday) throw new Error('No dishes');
+    await h.inIt((tx) =>
+      tx.update(assignments).set({ memberId: h.robin }).where(eq(assignments.id, sunday.id)),
+    );
+    // Alex offers Robin Saturday's dishes, and Robin offers Alex Sunday's.
+    const offered = await proposeSwap(h.adult, { from: h.alex, give: saturday.id, to: h.robin });
+    const asked = await proposeSwap(h.head, { from: h.robin, give: sunday.id, to: h.alex });
+    if (!offered.ok || !asked.ok) throw new Error('Not proposed');
+    const before = await viewPlan(h.head);
+    expect(before.ok && before.swaps.map((swap) => swap.id)).toHaveLength(2);
+
+    expect(await leave(h.adult)).toEqual({ ok: true });
+    const leftAt = new Date('2026-10-08T09:00:00Z');
+    expect(await swapsOf(h)).toEqual([
+      { status: 'void', answeredAt: leftAt },
+      { status: 'void', answeredAt: leftAt },
+    ]);
+    // Nobody is asked to answer one from someone who left, nor shown that they did.
+    const after = await viewPlan(h.head);
+    expect(after.ok && after.swaps).toEqual([]);
+  });
+
+  it('leaves the pending swaps of their membership of another household alone', async () => {
+    const h = await published();
+    const accountId = (await alexRow(h))?.accountId;
+    if (!accountId) throw new Error('No account');
+    // Alex is in another household too, with a swap there waiting for an answer.
+    const other = await published();
+    await other.inIt((tx) =>
+      tx.update(members).set({ accountId }).where(eq(members.id, other.alex)),
+    );
+    const [give] = (await assignmentsOf(other)).toReversed();
+    if (!give) throw new Error('No dishes');
+    const proposed = await proposeSwap(other.adult, {
+      from: other.alex,
+      give: give.id,
+      to: other.robin,
+    });
+    if (!proposed.ok) throw new Error('Not proposed');
+
+    expect(await leave(h.adult)).toEqual({ ok: true });
+    expect(await swapsOf(other)).toEqual([{ status: 'pending', answeredAt: null }]);
   });
 
   it('is for the member themselves, never a child', async () => {
