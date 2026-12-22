@@ -324,29 +324,37 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
 
 describe('deleting old account e-mails (ADR-0012 §5, clarification)', () => {
   it('is what the worker does with the scheduled job, for those older than 3 days', async () => {
-    // Sign-up e-mails written a minute either side of 3 days ago, by the test's clock.
+    // Account e-mails written a minute either side of 3 days ago, by the test's clock: one to an
+    // address and one to an account only, older, and one newer.
     const now = test.context.clock.now();
-    const written = [
-      ['older@example.org', now.subtract({ hours: 72, minutes: 1 })],
-      ['newer@example.org', now.subtract({ hours: 71, minutes: 59 })],
+    const older = now.subtract({ hours: 72, minutes: 1 }).toString();
+    const newer = now.subtract({ hours: 71, minutes: 59 }).toString();
+    const account = await newAccount();
+    const rows = [
+      ['sign-up', null, 'older@example.org', older],
+      ['password-changed', account.id, null, older],
+      ['sign-up', null, 'newer@example.org', newer],
     ] as const;
-    for (const [address, at] of written) {
-      await test.context.db.$client.query(
-        "insert into auth.account_emails (kind, email, created_at) values ('sign-up', $1, $2)",
-        [address, at.toString()],
+    const ids: string[] = [];
+    for (const row of rows) {
+      const { rows: inserted } = await test.context.db.$client.query<{ id: string }>(
+        'insert into auth.account_emails (kind, account_id, email, created_at) values ($1, $2, $3, $4) returning id',
+        [...row],
       );
+      ids.push(inserted[0]?.id ?? '');
     }
     const waiting = async () =>
       (
-        await test.context.db.$client.query<{ email: string }>(
-          "select email from auth.account_emails where email in ('older@example.org', 'newer@example.org')",
+        await test.context.db.$client.query<{ id: string }>(
+          'select id from auth.account_emails where id = any($1)',
+          [ids],
         )
-      ).rows.map((row) => row.email);
+      ).rows.map((row) => row.id);
     const queue = await workQueues(context);
     try {
       await queue.send('expired-account-emails', {});
       expect(await queue.drain('expired-account-emails')).toMatchObject({ failed: 0 });
-      expect(await waiting()).toEqual(['newer@example.org']);
+      expect(await waiting()).toEqual([ids[2]]);
     } finally {
       await queue.stop({ graceful: false });
     }
