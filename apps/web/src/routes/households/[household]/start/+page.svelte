@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { useStart } from '#lib/hooks/use-start.svelte.js';
@@ -8,7 +8,7 @@
   import { defaultStart } from '@householdr/domain';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
   const start = useStart(
     () => data.options,
     () => data.locale,
@@ -66,7 +66,7 @@
   {/if}
 
   <a
-    href="/households/{page.params.household}"
+    href={resolve('/households/[household]', params)}
     class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
   >
     {m['settings.back']()}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -49,7 +50,7 @@
   {/key}
 
   {#if form?.error === 'expired'}
-    <p><a href="/sign-in" class="underline">{m['sign-in-code.start-again']()}</a></p>
+    <p><a href={resolve('/sign-in')} class="underline">{m['sign-in-code.start-again']()}</a></p>
   {:else}
     <p id="code-intro">{m['sign-in-code.intro']()}</p>
     <form method="POST" action="?/code" use:enhance class="flex flex-col gap-4">
@@ -103,6 +104,6 @@
       </form>
     </details>
 
-    <p><a href="/sign-in" class="underline">{m['sign-in-code.start-again']()}</a></p>
+    <p><a href={resolve('/sign-in')} class="underline">{m['sign-in-code.start-again']()}</a></p>
   {/if}
 </main>

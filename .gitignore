@@ -9,6 +9,8 @@ build/
 # Compiled from messages/ by Paraglide (ADR-0008 §6).
 apps/web/src/lib/paraglide/
 apps/worker/src/lib/paraglide/
+# Paraglide's build cache.
+project.inlang/cache/
 # The test build, and the inlang project with the pseudo-locale it and the dev server use.
 apps/web/build-test/
 apps/web/.pseudo/

@@ -40,7 +40,7 @@ export interface Network {
 }
 
 const internet: Network = {
-  resolve: (host) => lookup(host, { all: true, verbatim: true }),
+  resolve: (host) => lookup(host, { all: true, order: 'verbatim' }),
   isAllowed: isPublicAddress,
   request: httpsRequest,
   timeoutMs: 10_000,

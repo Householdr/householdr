@@ -1,4 +1,5 @@
 import { goto } from '$app/navigation';
+import { resolve } from '$app/paths';
 import { countries, countryOfTimeZone, isCountry, timeZonesOf } from '@householdr/domain';
 import { onMount } from 'svelte';
 import { countryName, languageName, timeZoneName, weekdayName } from '#lib/intl.js';
@@ -148,7 +149,7 @@ export function useHouseholdSetup(languages: readonly string[]) {
       }
       // The new household (ADR-0005 §1). Signed in now, every page's data loads anew, such as the
       // locale the root layout writes values in for the account (ADR-0008 §6).
-      await goto('/', { invalidateAll: true });
+      await goto(resolve('/'), { refreshAll: true });
     } catch {
       // Cancelled, timed out, or refused by the browser or the authenticator.
       outcome = 'not-created';

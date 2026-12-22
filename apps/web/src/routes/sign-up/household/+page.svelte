@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -56,14 +57,14 @@
 
   {#if !data.email}
     <p>{m['household-setup.expired']()}</p>
-    <p><a href="/sign-up" class="underline">{m['household-setup.ask-again']()}</a></p>
+    <p><a href={resolve('/sign-up')} class="underline">{m['household-setup.ask-again']()}</a></p>
   {:else if setup.outcome === 'expired'}
     <!-- The link stopped working while the form was filled in: a new one starts again. -->
     <ErrorSummary
       heading={m['household-setup.failed']()}
       message={m['household-setup.expired']()}
     />
-    <p><a href="/sign-up" class="underline">{m['household-setup.ask-again']()}</a></p>
+    <p><a href={resolve('/sign-up')} class="underline">{m['household-setup.ask-again']()}</a></p>
   {:else}
     <p class="wrap-break-word">{m['household-setup.confirmed']({ email: data.email })}</p>
     <p>{m['household-setup.intro']()}</p>
@@ -108,8 +109,9 @@
             bind:value={() => fields.country, setup.chooseCountry}
             {...problemAttributes('country')}
           >
-            <NativeSelectOption value="">{m['household-setup.choose-country']()}</NativeSelectOption
-            >
+            <NativeSelectOption value="">
+              {m['household-setup.choose-country']()}
+            </NativeSelectOption>
             {#each setup.countryOptions as country (country.code)}
               <NativeSelectOption value={country.code}>{country.name}</NativeSelectOption>
             {/each}
@@ -228,7 +230,12 @@
               />
               {m['household-setup.terms']()}
             </label>
-            <a href={data.terms} target="_blank" rel="noopener noreferrer" class="underline">
+            <a
+              href={data.terms}
+              target="_blank"
+              rel="external noopener noreferrer"
+              class="underline"
+            >
               {m['household-setup.read-terms']()}
             </a>
             <FieldProblem id="terms-problem" problem={problemOf('terms')} />
