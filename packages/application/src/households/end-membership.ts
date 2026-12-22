@@ -30,7 +30,7 @@ interface Ending {
 /**
  * Ends member `memberId`'s membership at `now`, at once (ADR-0005 §4, clarifications): they become
  * a former member, without an account or a share of their own, shown as "Former member" unless
- * `showsName`. They leave every plan of a week not yet over: their open occurrences in a published
+ * `showsName`; which account it was is kept for that account alone (ADR-0018 §2, clarification). They leave every plan of a week not yet over: their open occurrences in a published
  * one go to others, or are left unassigned, and a draft is drafted again without them. Every swap
  * waiting for an answer that they proposed, or that was proposed to them, is void: it can no
  * longer go through, and nobody is asked to answer for someone who left (ADR-0019 §6). Their fair
@@ -52,6 +52,8 @@ export async function endMembership(
     .set({
       leftAt,
       accountId: null,
+      // Which account it was, for that account's own pages (ADR-0018 §2, clarification).
+      formerAccountId: members.accountId,
       sharePercent: null,
       showsName,
       namedHead: false,

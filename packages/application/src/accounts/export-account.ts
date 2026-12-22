@@ -1,0 +1,144 @@
+import {
+  accountDataHouseholds,
+  accounts,
+  credentials,
+  inHousehold,
+  passkeys,
+  pushSubscriptions,
+  sentPushes,
+  sessions,
+  unsubscribeTokens,
+  verifications,
+  type Database,
+} from '@householdr/db';
+import { and, asc, eq, gt, isNotNull, like } from 'drizzle-orm';
+import { savedOf } from '../notifications/preferences';
+import type { Clock } from '../ports';
+import { householdExport } from './export-household';
+
+/** What building an export needs. */
+export interface ExportContext {
+  db: Database;
+  clock: Clock;
+}
+
+/**
+ * Everything about account `account` across its households, as *Download my data* holds it (ADR-0012
+ * §6, clarification), or null if the account is gone. It covers every household it is in or has
+ * left, and one closed for deletion until it is deleted, so it never depends on anyone else
+ * (ADR-0018 §2). It holds nothing secret, no ids, which mean nothing outside the database, and of
+ * other people only the name their household shows. A table or column added since is in it, or in
+ * the list its test keeps of what is left out and why (SEC-12).
+ */
+export async function accountExport({ db, clock }: ExportContext, account: string) {
+  const now = clock.now();
+  const about = await aboutAccount(db, account, new Date(now.epochMilliseconds));
+  if (!about) return null;
+  const households = [];
+  for (const id of await accountDataHouseholds(db, account)) {
+    const household = await inHousehold(db, id, (tx) => householdExport(tx, account, now));
+    // Deleted since it was found.
+    if (household) households.push(household);
+  }
+  return {
+    madeAt: now.toString(),
+    ...about,
+    households: households.sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+/** What belongs to the account itself, apart from any household. */
+async function aboutAccount(db: Database, account: string, now: Date) {
+  const [row] = await db.select().from(accounts).where(eq(accounts.id, account));
+  if (!row) return null;
+  const [password] = await db
+    .select({ id: credentials.id })
+    .from(credentials)
+    .where(and(eq(credentials.userId, account), isNotNull(credentials.password)));
+  const preferences = await savedOf(db, account);
+  // Only the push service's name: the address is as good as a key to send to the device with.
+  const subscriptions = await db
+    .select({
+      endpoint: pushSubscriptions.endpoint,
+      browser: sessions.browser,
+      system: sessions.system,
+      addedAt: pushSubscriptions.createdAt,
+    })
+    .from(pushSubscriptions)
+    .innerJoin(sessions, eq(sessions.id, pushSubscriptions.sessionId))
+    .where(eq(pushSubscriptions.accountId, account))
+    .orderBy(asc(pushSubscriptions.createdAt));
+  const pushes = await db
+    .select({ at: sentPushes.sentAt })
+    .from(sentPushes)
+    .where(eq(sentPushes.accountId, account))
+    .orderBy(asc(sentPushes.sentAt));
+  const unsubscribeLinks = await db
+    .select({ until: unsubscribeTokens.expiresAt })
+    .from(unsubscribeTokens)
+    .where(eq(unsubscribeTokens.accountId, account))
+    .orderBy(asc(unsubscribeTokens.expiresAt));
+  return {
+    account: {
+      name: row.name,
+      email: row.email,
+      emailConfirmed: row.emailVerified,
+      culture: row.culture,
+      terms:
+        row.termsVersion === null
+          ? null
+          : { version: row.termsVersion, acceptedAt: row.termsAcceptedAt },
+      createdAt: row.createdAt,
+    },
+    newEmailToConfirm: await newAddress(db, account, now),
+    signIn: {
+      password: password !== undefined,
+      twoFactor: row.twoFactorEnabled,
+      passkeys: await db
+        .select({ browser: passkeys.browser, system: passkeys.system, addedAt: passkeys.createdAt })
+        .from(passkeys)
+        .where(eq(passkeys.userId, account))
+        .orderBy(asc(passkeys.createdAt)),
+    },
+    sessions: await db
+      .select({
+        browser: sessions.browser,
+        system: sessions.system,
+        startedAt: sessions.createdAt,
+        lastUsedAt: sessions.updatedAt,
+        until: sessions.expiresAt,
+      })
+      .from(sessions)
+      .where(eq(sessions.userId, account))
+      .orderBy(asc(sessions.createdAt)),
+    notificationPreferences: {
+      channels: preferences.channels,
+      quietHours: preferences.quietHours,
+      emailFallback: preferences.emailFallback,
+    },
+    pushSubscriptions: subscriptions.map(({ endpoint, ...device }) => ({
+      ...device,
+      service: new URL(endpoint).hostname,
+    })),
+    pushesSentAt: pushes.map(({ at }) => at),
+    unsubscribeLinksUntil: unsubscribeLinks.map(({ until }) => until),
+  };
+}
+
+/**
+ * The new address a link that still works would confirm, without its token (ADR-0012 §5,
+ * clarification): `auth` keeps the account's id in front of it, apart by a space.
+ */
+async function newAddress(db: Database, account: string, now: Date) {
+  const [link] = await db
+    .select({ value: verifications.value, until: verifications.expiresAt })
+    .from(verifications)
+    .where(
+      and(
+        eq(verifications.purpose, 'email-change'),
+        like(verifications.value, `${account} %`),
+        gt(verifications.expiresAt, now),
+      ),
+    );
+  return link ? { email: link.value.slice(account.length + 1), until: link.until } : null;
+}

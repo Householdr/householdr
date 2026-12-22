@@ -89,6 +89,8 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     expect(await alexRow(h)).toMatchObject({
       leftAt: new Date('2026-10-08T09:00:00Z'),
       accountId: null,
+      // Kept for that account's own pages alone (ADR-0018 §2, clarification).
+      formerAccountId: accountId,
       sharePercent: null,
       showsName: false,
     });

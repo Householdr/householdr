@@ -1,9 +1,14 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { accounts } from './auth-schema';
 import { inHousehold, type Database } from './connection';
-import { accountHouseholds, invitationHousehold, startedHouseholds } from './lookups';
-import { households, invitations, members } from './schema';
+import {
+  accountDataHouseholds,
+  accountHouseholds,
+  invitationHousehold,
+  startedHouseholds,
+} from './lookups';
+import { households, invitations, members, parentalConsents, profileGuardians } from './schema';
 import { testDatabase } from './testing';
 
 // The lookups that find households before one is set (ADR-0008 §9, clarifications), as the app's
@@ -69,6 +74,52 @@ describe('accountHouseholds (ADR-0008 §9, clarification)', () => {
   });
 });
 
+describe('accountDataHouseholds (ADR-0012 §6, ADR-0008 §9, clarifications)', () => {
+  it('finds those it is in or left, closed ones too, and those of children it answers for', async () => {
+    const robin = await newAccount();
+    const member = await newHousehold(robin);
+    const closed = await newHousehold(robin);
+    await inHousehold(db, closed, (tx) => tx.update(households).set({ closedAt: new Date() }));
+    const left = await newHousehold(robin);
+    await inHousehold(db, left, (tx) =>
+      tx
+        .update(members)
+        .set({ accountId: null, formerAccountId: robin, leftAt: new Date() })
+        .where(eq(members.accountId, robin)),
+    );
+    const guards = await newHousehold();
+    const consented = await newHousehold();
+    const child = async (householdId: string) => {
+      const [kim] = await inHousehold(db, householdId, (tx) =>
+        tx.select({ id: members.id }).from(members),
+      );
+      if (!kim) throw new Error('No profile');
+      return { householdId, memberId: kim.id };
+    };
+    const guarded = await child(guards);
+    await inHousehold(db, guards, (tx) =>
+      tx.insert(profileGuardians).values({ ...guarded, accountId: robin }),
+    );
+    const agreed = await child(consented);
+    await inHousehold(db, consented, (tx) =>
+      tx.insert(parentalConsents).values({
+        ...agreed,
+        givenBy: robin,
+        givenAt: new Date(),
+        text: 'I agree.',
+        language: 'en',
+      }),
+    );
+    await newHousehold(await newAccount());
+    expect((await accountDataHouseholds(db, robin)).sort()).toEqual(
+      [member, closed, left, guards, consented].sort(),
+    );
+    // The link of a household it left makes it no member there (ADR-0018 §2, clarification).
+    expect((await accountHouseholds(db, robin)).sort()).toEqual([member]);
+    expect(await accountDataHouseholds(db, await newAccount())).toEqual([]);
+  });
+});
+
 describe('invitationHousehold (ADR-0010 §5)', () => {
   /** An invitation to the profile without an account of a new household, by `tokenHash`. */
   const invited = async (tokenHash: string) => {
@@ -122,6 +173,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
       where n.nspname in ('public', 'auth') and p.prosecdef
       order by name`);
     expect(rows.map((row) => row.name)).toEqual([
+      'account_data_households',
       'account_households',
       'invitation_household',
       'started_households',
@@ -134,6 +186,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.prosecdef`);
     expect(rows.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+      { name: 'account_data_households', result: 'SETOF uuid' },
       { name: 'account_households', result: 'SETOF uuid' },
       { name: 'invitation_household', result: 'SETOF uuid' },
       { name: 'started_households', result: 'SETOF uuid' },
