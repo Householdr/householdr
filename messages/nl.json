@@ -594,7 +594,7 @@
   "activity.set-before-start": "Ingesteld vóór de start: aandelen voor {shares}; dagen weg voor {daysAway}.",
   "activity.set-before-start-shares": "Ingesteld vóór de start: aandelen voor {shares}.",
   "activity.set-before-start-days-away": "Ingesteld vóór de start: dagen weg voor {daysAway}.",
-  "activity.corrected-before-start": "Vóór de start verbeterde profielen: die van {profiles}.",
+  "activity.corrected-before-start": "Vóór de start zijn profielen verbeterd voor {profiles}.",
   "activity.a-former-member": "een voormalig lid",
   "activity.you": "jou",
   "plan.draft-heads-publish": "Dit is een ontwerp. Alleen hoofden zien het tot een van hen het publiceert.",

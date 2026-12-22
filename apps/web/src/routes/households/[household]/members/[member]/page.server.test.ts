@@ -83,7 +83,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
     expect(await opened(locals, robin)).toEqual({
       household: 'Ash Lane',
       profile: { name: 'Robin', role: 'head', birthDate: null, version: 1 },
-      may: { name: true, details: false },
+      details: false,
       own: true,
     });
     expect(await sent(locals, robin, { name: 'Rob', version: '1' })).toEqual({ saved: true });
@@ -98,7 +98,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
     });
     expect(await opened(locals, sam)).toMatchObject({
       profile: { role: 'child', birthDate: '2016-03-01' },
-      may: { name: true, details: true },
+      details: true,
       own: false,
     });
     expect(await keptConsents(test.context.db, householdId)).toMatchObject([

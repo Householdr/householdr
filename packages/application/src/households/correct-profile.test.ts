@@ -163,7 +163,7 @@ describe('correcting your own name (ADR-0012 §6)', () => {
       ok: true,
       household: 'Ash Lane',
       profile: { name: 'Alex', role: 'child', birthDate: null, version: 1 },
-      may: { name: true, details: false },
+      details: false,
       own: true,
     });
     expect(
@@ -181,7 +181,7 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
       ok: true,
       household: 'Ash Lane',
       profile: { name: 'Kim', role: 'child', birthDate: '2016-03-01', version: 1 },
-      may: { name: true, details: true },
+      details: true,
       own: false,
     });
     expect(

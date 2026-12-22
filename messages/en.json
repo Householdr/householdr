@@ -594,7 +594,7 @@
   "activity.set-before-start": "Set before the start: shares for {shares}; days away for {daysAway}.",
   "activity.set-before-start-shares": "Set before the start: shares for {shares}.",
   "activity.set-before-start-days-away": "Set before the start: days away for {daysAway}.",
-  "activity.corrected-before-start": "Profiles corrected before the start: {profiles}.",
+  "activity.corrected-before-start": "Before the start, profiles were corrected for {profiles}.",
   "activity.a-former-member": "a former member",
   "activity.you": "you",
   "plan.draft-heads-publish": "This is a draft. Only heads see it until one of them publishes it.",

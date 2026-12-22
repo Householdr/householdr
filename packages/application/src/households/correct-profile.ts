@@ -74,7 +74,8 @@ type ProfileToCorrectResult =
       ok: true;
       household: string;
       profile: ProfileDetails;
-      may: Correctable;
+      /** Whether they may correct its role and birth date too, not only its name. */
+      details: boolean;
       /** Whether it is the profile of the member acting. */
       own: boolean;
     }
@@ -101,7 +102,7 @@ export async function profileToCorrect(
       ok: true as const,
       household: household.name,
       profile: detailsOf(row, may),
-      may,
+      details: may.details,
       own: row.id === context.member.id,
     };
   });

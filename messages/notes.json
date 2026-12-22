@@ -3563,7 +3563,7 @@
     "needsReview": ["nl"]
   },
   "profile.title": {
-    "note": "Heading of the page where a head corrects the profile of {name}: a member without an account, or a child.",
+    "note": "Heading of the page where a head corrects the profile of {name}, a member without an account.",
     "needsReview": ["nl"]
   },
   "profile.own-title": {
@@ -3623,7 +3623,7 @@
     "needsReview": ["nl"]
   },
   "activity.profile-corrected": {
-    "note": "Activity log entry, after the household started: a head corrected the name, role or birth date on the profile of {subject}, a member without an account or a child (ADR-0012 §6, ADR-0018 §5). Never which, or to what. {actor} and {subject} are names, or “a former member”. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, '*' otherwise (ADR-0018 §5, clarification).",
+    "note": "Activity log entry, after the household started: a head corrected the name, role or birth date on the profile of {subject}, a member without an account (ADR-0012 §6, ADR-0018 §5). Never which, or to what. {actor} and {subject} are names, or “a former member”. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, '*' otherwise (ADR-0018 §5, clarification).",
     "needsReview": ["nl"]
   }
 }
