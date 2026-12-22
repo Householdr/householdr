@@ -263,9 +263,8 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
         invitationExpiresAt:
           expiresAt && Temporal.Instant.compare(expiresAt, now) > 0 ? expiresAt : null,
         removable: can(context.member, { action: 'member.remove', member: seen }),
-        correctable:
-          can(context.member, { action: 'profile.name', member: seen }) ||
-          can(context.member, { action: 'profile.details', member: seen }),
+        // Whoever may correct anything may correct the name.
+        correctable: can(context.member, { action: 'profile.name', member: seen }),
       };
     });
     list.sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.name.localeCompare(b.name));

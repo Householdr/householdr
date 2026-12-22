@@ -34,26 +34,26 @@ interface ProfileDetails {
 interface Correctable {
   /** Their own name, or a head the name of a profile without an account. */
   name: boolean;
-  /** A head the role, never of an adult with an account. */
-  role: boolean;
-  /** A head a child's birth date; with an account, it is their guardians' (§6, clarification). */
-  birthDate: boolean;
+  /**
+   * A head the role and birth date of a profile without an account. A child's with an account wait
+   * for managed accounts: its birth date is its guardians' (§6, clarification), which a head
+   * changing the role would erase.
+   */
+  details: boolean;
 }
 
 function correctable(actor: Member, row: ShareRow): Correctable {
   const member = seen(row);
-  const role = can(actor, { action: 'profile.details', member });
   return {
     name: can(actor, { action: 'profile.name', member }),
-    role,
-    birthDate: role && !member.hasAccount,
+    details: !member.hasAccount && can(actor, { action: 'profile.details', member }),
   };
 }
 
 const detailsOf = (row: ShareRow, may: Correctable): ProfileDetails => ({
   name: row.name,
   role: row.role,
-  birthDate: may.birthDate ? row.birthDate : null,
+  birthDate: may.details ? row.birthDate : null,
   version: row.version,
 });
 
@@ -94,7 +94,7 @@ export async function profileToCorrect(
     const row = await current(tx, id);
     if (!row) return { ok: false as const, error: 'not-found' as const };
     const may = correctable(context.member, row);
-    if (!may.name && !may.role) return { ok: false as const, error: 'not-allowed' as const };
+    if (!may.name) return { ok: false as const, error: 'not-allowed' as const };
     const [household] = await tx.select({ name: households.name }).from(households);
     if (!household) throw new Error('The household of a member is gone.');
     return {
@@ -128,11 +128,12 @@ const problemOrder = ['name', 'role', 'birthDate', 'adult', 'consent'] as const;
 const correction = (row: ShareRow, may: Correctable, child: boolean, today: Temporal.PlainDate) =>
   v.object({
     name,
-    role: v.picklist(may.role ? (['adult', 'child'] as const) : [row.role]),
-    birthDate: child && may.birthDate ? childBirthDate(today) : v.unknown(),
+    role: v.picklist(may.details ? (['adult', 'child'] as const) : [row.role]),
+    birthDate: child && may.details ? childBirthDate(today) : v.unknown(),
     consent: child && row.role !== 'child' ? v.literal(true) : v.unknown(),
-    version: v.pipe(v.number(), v.integer(), v.minValue(1)),
   });
+
+const loadedVersion = v.pipe(v.number(), v.integer(), v.minValue(1));
 
 type CorrectProfileResult =
   | { ok: true }
@@ -146,8 +147,8 @@ type CorrectProfileResult =
 /**
  * Corrects a profile from the version its form was loaded with (ADR-0012 §6, ADR-0019 §5): a member
  * their own name in the household, or a head the name, role and birth date of a profile without an
- * account, and the role of a child with one. What isn't theirs to correct stays as it is, whatever
- * is sent.
+ * account. What isn't theirs to correct stays as it is, whatever is sent. The version comes first:
+ * what is sent is only checked against the profile it was made from.
  *
  * An adult has no birth date (§2). A profile made a child's needs one, with the head's consent as
  * when adding a child (ADR-0010 §9), and its invitation link goes, which only adults have (§5). One
@@ -156,7 +157,8 @@ type CorrectProfileResult =
  * share the role and age give changes from the next unpublished plan (ADR-0001 §4).
  *
  * Once the household has started, a head's correction is in the activity log, without what it
- * changed (ADR-0018 §5). A member's own isn't: it affects nobody else.
+ * changed (ADR-0018 §5); before, the start entry lists whose profile was corrected (§5,
+ * clarification). A member's own isn't in either: it affects nobody else.
  */
 export async function correctProfile(
   context: ConsentingContext,
@@ -171,14 +173,18 @@ export async function correctProfile(
     const row = await current(tx, id);
     if (!row) return { ok: false, error: 'not-found' };
     const may = correctable(context.member, row);
-    if (!may.name && !may.role) return { ok: false, error: 'not-allowed' };
+    if (!may.name) return { ok: false, error: 'not-allowed' };
+    const version = v.safeParse(loadedVersion, input.version);
+    if (!version.success) return { ok: false, error: 'invalid', problems: [] };
+    if (row.version !== version.output) {
+      return { ok: false, error: 'conflict', current: detailsOf(row, may) };
+    }
 
     const planning = await planningOf(tx);
     const now = context.clock.now();
     const sent = {
       ...input,
-      name: may.name ? input.name : row.name,
-      role: may.role ? input.role : row.role,
+      role: may.details ? input.role : row.role,
     };
     const child = sent.role === 'child';
     const today = householdDate(now, planning.calendar.timeZone);
@@ -186,16 +192,14 @@ export async function correctProfile(
     if (!parsed.success) {
       return { ok: false, error: 'invalid', problems: problemsOf(parsed.issues, problemOrder) };
     }
-    const { name, role, version } = parsed.output;
-    if (row.version !== version) {
-      return { ok: false, error: 'conflict', current: detailsOf(row, may) };
-    }
+    const { name, role } = parsed.output;
     const born = parsed.output.birthDate;
     const birthDate = !child
       ? null
       : born instanceof Temporal.PlainDate
         ? born.toString()
         : row.birthDate;
+    const forAnother = id !== context.member.id;
     const newBasis = role !== row.role || birthDate !== row.birthDate;
     if (name === row.name && !newBasis) return { ok: true };
 
@@ -209,13 +213,20 @@ export async function correctProfile(
     }
     await tx
       .update(members)
-      .set({ name, role, birthDate, version: nextVersion(members) })
-      .where(atVersion(members, id, version));
+      .set({
+        name,
+        role,
+        birthDate,
+        version: nextVersion(members),
+        // Listed in the start entry, as nothing is logged yet.
+        ...(forAnother && !planning.firstWeek && { correctedBeforeStart: true }),
+      })
+      .where(atVersion(members, id, row.version));
     if (child && row.role !== 'child') {
       await keepConsent(tx, context, id);
       await tx.delete(invitations).where(eq(invitations.memberId, id));
     }
-    if (id !== context.member.id) await log('profile.corrected', id);
+    if (forAnother) await log('profile.corrected', id);
     return { ok: true };
   });
 }
