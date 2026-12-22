@@ -2,6 +2,7 @@ import { calendarDays } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import { pastDayWords, type PastDayWords } from '#lib/past-day.js';
 import type { NotificationAbout, PastDay } from '@householdr/application';
+import { leadsTo, type NotificationPage } from '@householdr/domain';
 
 /**
  * A notification as page data: the day it came, how long ago that was, and what it is about, with
@@ -16,14 +17,13 @@ export interface NotificationData {
 
 /**
  * A notification in words: what happened, on which day, and the page it leads to, where it can be
- * acted on: the plan, or the household's page for one about its membership or its heads, where
- * its members are, and a named head is asked whether they take it on.
+ * acted on, as its push does (`leadsTo`).
  */
 export interface ShownNotification {
   id: string;
   said: string;
   day: PastDayWords;
-  leadsTo: 'plan' | 'household';
+  leadsTo: NotificationPage;
 }
 
 /**
@@ -85,9 +85,7 @@ export function useNotifications(
       id: notification.id,
       said: said(notification.about, locale),
       day: pastDayWords(notification.when, notification.day, locale),
-      leadsTo: ['membership.ended', 'head.named'].includes(notification.about.kind)
-        ? 'household'
-        : 'plan',
+      leadsTo: leadsTo(notification.about.kind),
     }));
   });
 

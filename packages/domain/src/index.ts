@@ -88,6 +88,7 @@ export {
   underCeiling,
   type Reach,
 } from './notifications/timing';
+export { leadsTo, type NotificationPage } from './notifications/leads-to';
 export {
   recipients,
   type Notifiable,
