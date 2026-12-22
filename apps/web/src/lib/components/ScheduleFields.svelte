@@ -177,8 +177,9 @@
           <Label for={ruleField(i, 'day')}>{m['schedule.weekday']()}</Label>
           <NativeSelect id={ruleField(i, 'day')} name={ruleField(i, 'day')} value={rule.day}>
             {#each weekdays as day (day)}
-              <NativeSelectOption value={String(day)}>{weekdayName(day, locale)}</NativeSelectOption
-              >
+              <NativeSelectOption value={String(day)}>
+                {weekdayName(day, locale)}
+              </NativeSelectOption>
             {/each}
           </NativeSelect>
         </div>
