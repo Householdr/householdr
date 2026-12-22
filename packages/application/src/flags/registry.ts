@@ -178,7 +178,7 @@ export const flags = {
   'plan-change-notifications': {
     kind: 'release',
     description:
-      'Notifications of changes to a member’s own plan: a swap proposed to them, or theirs accepted or declined (ADR-0014 §2, ADR-0006 §5, clarifications), in the list, by push and by e-mail, and their category on the settings page. They are written all the same while it is off.',
+      'Notifications of changes to a member’s own plan: a task given to them by re-allocation, or moved to or from them by a head, after publishing, and a swap proposed to them, or theirs accepted or declined (ADR-0014 §2, §4, ADR-0006 §5, clarifications), in the list, by push and by e-mail, and their categories on the settings page. They are written all the same while it is off.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

@@ -1,4 +1,5 @@
 import {
+  accounts,
   assignments,
   members,
   notifications,
@@ -7,11 +8,16 @@ import {
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, gte } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { reportUnavailable } from '../availability/unavailability';
+import { leaveHousehold } from '../households/leave';
+import { removeMember } from '../households/remove-member';
 import { startHousehold } from '../households/start-household';
 import { draftPlan } from '../plans/draft-plan';
+import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
+import { addOneOff } from '../tasks/add-one-off';
 import { answerSwap, proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import type { HouseholdContext } from '../households/context';
@@ -195,7 +201,15 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     ]);
     expect(await listed(h.head, released)).toMatchObject({
       notifications: [
-        { about: { kind: 'swap.proposed', member: 'Alex', give: give.task, take: take.task } },
+        {
+          about: {
+            kind: 'swap.proposed',
+            member: 'Alex',
+            give: give.task,
+            take: take.task,
+            applies: true,
+          },
+        },
         {},
         {},
       ],
@@ -245,18 +259,78 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     ]);
   });
 
-  it('tells nobody when it turns out void', async () => {
+  it('tells its proposer, never why, when it no longer applies as it is accepted (ADR-0019 §6)', async () => {
     const { h, give } = await swapping();
     const proposed = await proposeSwap(h.adult, { from: h.alex, give: give.id, to: h.robin });
     if (!proposed.ok) throw new Error(proposed.error);
     await h.inIt((tx) =>
       tx.update(assignments).set({ memberId: h.robin }).where(eq(assignments.id, give.id)),
     );
+    h.clock.advance({ minutes: 1 });
     expect(await answerSwap(h.head, { swap: proposed.swapId, accept: true })).toEqual({
       ok: false,
       error: 'gone',
     });
-    expect((await swaps(h)).map(({ kind }) => kind)).toEqual(['swap.proposed']);
+    expect((await swaps(h)).map(({ to, kind }) => ({ to, kind }))).toEqual([
+      { to: 'Robin', kind: 'swap.proposed' },
+      { to: 'Alex', kind: 'swap.closed' },
+    ]);
+    expect(await listed(h.adult, released)).toMatchObject({
+      notifications: [{ about: { kind: 'swap.closed', give: give.task } }, {}],
+    });
+    // Robin's offer says it no longer applies, never why (ADR-0014 §2, clarification).
+    expect(await listed(h.head, released)).toMatchObject({
+      notifications: [{ about: { kind: 'swap.proposed', applies: false } }, {}, {}],
+    });
+  });
+
+  it('tells the proposer of a swap that accepting another one closes, but who accepted', async () => {
+    const { h, give } = await swapping();
+    const robins = await h.inIt((tx) =>
+      tx
+        .select({ id: assignments.id })
+        .from(assignments)
+        .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+        .where(and(eq(assignments.memberId, h.robin), gte(occurrences.date, '2026-10-15'))),
+    );
+    const [first, second] = robins;
+    if (!first || !second) throw new Error('Robin has too little left');
+    // Alex offers Robin a task; Robin asks Alex twice for that same task, in two trades.
+    const propose = async (
+      context: HouseholdContext,
+      input: { from: string; give: string; to: string; take?: string },
+    ) => {
+      const proposed = await proposeSwap(context, input);
+      if (!proposed.ok) throw new Error(proposed.error);
+      h.clock.advance({ minutes: 1 });
+      return proposed.swapId;
+    };
+    await propose(h.adult, { from: h.alex, give: give.id, to: h.robin });
+    await propose(h.head, { from: h.robin, give: first.id, to: h.alex, take: give.id });
+    const accepted = await propose(h.head, {
+      from: h.robin,
+      give: second.id,
+      to: h.alex,
+      take: give.id,
+    });
+    expect(await answerSwap(h.adult, { swap: accepted, accept: true })).toEqual({ ok: true });
+    // Robin's other trade no longer applies, which Robin is told. Alex's own offer closed by their
+    // own answer, which tells nobody.
+    const answers = (await swaps(h)).filter((n) => n.at === '2026-10-14T08:03:00.000Z');
+    expect(answers.map(({ to, kind }) => `${to} ${kind}`).sort()).toEqual([
+      'Robin swap.accepted',
+      'Robin swap.closed',
+    ]);
+    // Each member a closed swap was proposed to is told nothing new, but its entry says so.
+    const offered = async (context: HouseholdContext) => {
+      const list = await listed(context, released);
+      if (!list.ok) throw new Error(list.error);
+      return list.notifications.flatMap(({ about }) =>
+        about.kind === 'swap.proposed' ? [about.applies] : [],
+      );
+    };
+    expect(await offered(h.head)).toEqual([false]);
+    expect(await offered(h.adult)).toEqual([true, false]);
   });
 
   it('names a member who has since left as the household’s history does (ADR-0012 §6)', async () => {
@@ -271,6 +345,257 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     expect(await listed(h.head, released)).toMatchObject({
       notifications: [{ about: { kind: 'swap.proposed', member: null } }, {}, {}],
     });
+  });
+});
+
+describe('a changed plan (ADR-0014 §2, §4, ADR-0006 §5, clarifications)', () => {
+  const released = settableFlags({ 'plan-change-notifications': true });
+
+  /** Kim, an adult with an account, who joined before any plan, as Robin and Alex did. */
+  const withKim = async (h: PlannedHousehold) => {
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'kim', email: `kim-${crypto.randomUUID()}@example.org`, culture: 'en-BE' })
+      .returning({ id: accounts.id });
+    if (!account) throw new Error('No account');
+    const [kim] = await h.inIt((tx) =>
+      tx
+        .insert(members)
+        .values({
+          householdId: h.householdId,
+          name: 'Kim',
+          role: 'adult',
+          accountId: account.id,
+          joinedAt: new Date('2026-10-01T00:00:00Z'),
+        })
+        .returning({ id: members.id }),
+    );
+    if (!kim) throw new Error('No member');
+    return kim.id;
+  };
+
+  /** The plan for `week` published, on its Wednesday, 10:00 in Brussels. */
+  const underWay = async (h: PlannedHousehold) => {
+    await draftPlan(h.scheduler, { week });
+    await publishPlan(h.scheduler, { week });
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-14T08:00:00Z')));
+  };
+
+  /** `memberId`'s open assignments from Wednesday on, soonest first. */
+  const openOf = (h: PlannedHousehold, memberId: string) =>
+    h.inIt((tx) =>
+      tx
+        .select({ id: assignments.id, version: assignments.version })
+        .from(assignments)
+        .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+        .where(
+          and(
+            eq(assignments.memberId, memberId),
+            eq(occurrences.status, 'open'),
+            gte(occurrences.date, '2026-10-14'),
+          ),
+        )
+        .orderBy(asc(occurrences.date)),
+    );
+
+  /** A head moves assignment `row` to `memberId`. */
+  const move = async (
+    h: PlannedHousehold,
+    row: { id: string; version: number },
+    memberId: string,
+  ) => {
+    const [current] = await h.inIt((tx) =>
+      tx
+        .select({ version: assignments.version })
+        .from(assignments)
+        .where(eq(assignments.id, row.id)),
+    );
+    const result = await moveAssignment(h.head, {
+      assignment: row.id,
+      version: current?.version ?? row.version,
+      member: memberId,
+    });
+    expect(result).toEqual({ ok: true });
+  };
+
+  /** The household's plan changes: for whom, when, when they push, and how many tasks. */
+  const changes = (h: PlannedHousehold) =>
+    h.inIt(async (tx) => {
+      const rows = await tx
+        .select({
+          to: members.name,
+          at: notifications.at,
+          pushAfter: notifications.pushAfter,
+          emailAfter: notifications.emailAfter,
+          changed: notifications.changed,
+        })
+        .from(notifications)
+        .innerJoin(members, eq(members.id, notifications.memberId))
+        .where(eq(notifications.kind, 'plan.changed'))
+        .orderBy(asc(notifications.at), asc(members.name));
+      return rows.map(({ to, at, pushAfter, emailAfter, changed }) => ({
+        to,
+        at: at.toISOString(),
+        pushAfter: pushAfter?.toISOString(),
+        emailAfter: emailAfter?.toISOString(),
+        count: changed?.length,
+      }));
+    });
+
+  it('tells both members of a head’s move, never the head, once it is released', async () => {
+    const h = await household();
+    const kim = await withKim(h);
+    await underWay(h);
+    const [dishes] = await openOf(h, h.alex);
+    if (!dishes) throw new Error('Alex has nothing left');
+    await move(h, dishes, kim);
+    // In the list at once; pushed, or e-mailed, once the 5 minutes are over.
+    const at = '2026-10-14T08:00:00.000Z';
+    const due = '2026-10-14T08:05:00.000Z';
+    expect(await changes(h)).toEqual([
+      { to: 'Alex', at, pushAfter: due, emailAfter: due, count: 1 },
+      { to: 'Kim', at, pushAfter: due, emailAfter: due, count: 1 },
+    ]);
+    expect(await listed(h.adult, released)).toMatchObject({
+      notifications: [
+        {
+          about: {
+            kind: 'plan.changed',
+            count: 1,
+            week: {
+              first: Temporal.PlainDate.from(week),
+              last: Temporal.PlainDate.from('2026-10-18'),
+            },
+          },
+        },
+        {},
+      ],
+    });
+    // Written all the same, and unseen until it is released (CODE-20).
+    const unreleased = await listed(h.adult);
+    if (!unreleased.ok) throw new Error(unreleased.error);
+    expect(unreleased.notifications.map(({ about }) => about.kind)).toEqual(['plan.published']);
+  });
+
+  it('tells nobody of a move in a draft, which only heads see (ADR-0006 §2)', async () => {
+    const h = await household();
+    await draftPlan(h.scheduler, { week });
+    const plan = await h.plan(week);
+    const row = plan?.rows.find((r) => r.member === 'Alex');
+    const [stored] = await h.inIt((tx) =>
+      tx
+        .select({ id: assignments.id, version: assignments.version })
+        .from(assignments)
+        .where(eq(assignments.occurrenceId, row?.occurrence ?? '')),
+    );
+    if (!stored) throw new Error('Alex has nothing');
+    await move(h, stored, h.robin);
+    expect(await changes(h)).toEqual([]);
+  });
+
+  it('gathers the changes of 5 minutes into one, counting the net change (clarification)', async () => {
+    const h = await household();
+    await h.task('Vacuum', 30, 'daily', '2026-10-08');
+    const kim = await withKim(h);
+    await underWay(h);
+    const [first, second] = await openOf(h, h.alex);
+    if (!first || !second) throw new Error('Alex has too little left');
+    const at = '2026-10-14T08:00:00.000Z';
+    const due = '2026-10-14T08:05:00.000Z';
+    await move(h, first, kim);
+    h.clock.advance({ minutes: 2 });
+    await move(h, second, kim);
+    expect(await changes(h)).toEqual([
+      { to: 'Alex', at, pushAfter: due, emailAfter: due, count: 2 },
+      { to: 'Kim', at, pushAfter: due, emailAfter: due, count: 2 },
+    ]);
+    // Given back within them, it comes to nothing, and so does a notification of nothing.
+    h.clock.advance({ minutes: 1 });
+    await move(h, first, h.alex);
+    expect((await changes(h)).map(({ count }) => count)).toEqual([1, 1]);
+    h.clock.advance({ minutes: 1 });
+    await move(h, second, h.alex);
+    expect(await changes(h)).toEqual([]);
+    // A change after them starts a notification of its own.
+    h.clock.advance({ minutes: 2 });
+    await move(h, first, kim);
+    const later = '2026-10-14T08:06:00.000Z';
+    const laterDue = '2026-10-14T08:11:00.000Z';
+    expect(await changes(h)).toEqual([
+      { to: 'Alex', at: later, pushAfter: laterDue, emailAfter: laterDue, count: 1 },
+      { to: 'Kim', at: later, pushAfter: laterDue, emailAfter: laterDue, count: 1 },
+    ]);
+  });
+
+  it('lets a head’s own move undo a change they were told of, but never be news', async () => {
+    const h = await household();
+    await underWay(h);
+    const [own] = await openOf(h, h.robin);
+    const [given] = await openOf(h, h.alex);
+    if (!own || !given) throw new Error('Not both have a task left');
+    // Alex can't for the rest of the week, so Robin gets their tasks.
+    await reportUnavailable(h.adult, { member: h.alex, lastDay: '2026-10-18' });
+    const [told] = await changes(h);
+    if (!told?.count) throw new Error('Robin isn’t told');
+    // Robin passes one of those on, then one of their own: only the first counts for them.
+    h.clock.advance({ minutes: 1 });
+    await move(h, given, h.alex);
+    await move(h, own, h.alex);
+    expect((await changes(h)).map(({ to, count }) => ({ to, count }))).toEqual([
+      ...(told.count > 1 ? [{ to: 'Robin', count: told.count - 1 }] : []),
+      { to: 'Alex', count: 2 },
+    ]);
+  });
+
+  it('tells whoever gets a task when someone can’t today, never who said so (ADR-0005 §3)', async () => {
+    const h = await household();
+    await underWay(h);
+    // Alex can't for the rest of the week, when any task on a simple frequency may still be done.
+    const plan = await h.plan(week);
+    const left = plan?.rows.filter((r) => r.member === 'Alex' && r.status === 'open') ?? [];
+    expect(await reportUnavailable(h.adult, { member: h.alex, lastDay: '2026-10-18' })).toEqual({
+      ok: true,
+    });
+    expect((await changes(h)).map(({ to, count }) => ({ to, count }))).toEqual([
+      { to: 'Robin', count: left.length },
+    ]);
+  });
+
+  it('tells nobody when a member leaves, not even whoever gets their tasks (ADR-0018 §8)', async () => {
+    const h = await household();
+    await underWay(h);
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    const plan = await h.plan(week);
+    expect(plan?.rows.filter((r) => r.date === '2026-10-14').map((r) => r.member)).toEqual([
+      'Robin',
+    ]);
+    expect(await changes(h)).toEqual([]);
+  });
+
+  it('tells whoever gets a task when a head removes a member, but the head (ADR-0005 §4)', async () => {
+    const h = await household();
+    await withKim(h);
+    await h.share(h.robin, 0);
+    await underWay(h);
+    const removing = { ...h.head, recentSignIn: true };
+    expect(await removeMember(removing, { member: h.alex })).toEqual({ ok: true });
+    const told = await changes(h);
+    expect(told.map(({ to }) => to)).toEqual(['Kim']);
+  });
+
+  it('tells whoever a one-off added after publishing goes to, but who added it (ADR-0006 §3)', async () => {
+    const h = await household();
+    await h.share(h.robin, 0);
+    await underWay(h);
+    const shelf = { name: 'Fix the shelf', duration: 30, date: '2026-10-15', onMiss: 'roll over' };
+    expect(await addOneOff(h.adult, shelf)).toMatchObject({ ok: true });
+    expect(await changes(h)).toEqual([]);
+    expect(await addOneOff(h.head, { ...shelf, name: 'Oil the hinge' })).toMatchObject({
+      ok: true,
+    });
+    expect((await changes(h)).map(({ to, count }) => ({ to, count }))).toEqual([
+      { to: 'Alex', count: 1 },
+    ]);
   });
 });
 

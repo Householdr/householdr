@@ -136,6 +136,7 @@ export async function preparePush(
         weekStart: plans.weekStart,
         weekEnd: plans.weekEnd,
         swapId: notifications.swapId,
+        changed: notifications.changed,
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))

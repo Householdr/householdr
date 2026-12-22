@@ -16,6 +16,7 @@ import {
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { reportUnavailable } from '../availability/unavailability';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
@@ -187,6 +188,33 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     expect(await preparePush(released, await jobOf(second.id))).toMatchObject({
       about: { kind: 'swap.proposed', member: 'Alex', give: 'Dishes', take: null },
     });
+  });
+
+  it('pushes a changed plan once its 5 minutes are over, saying how many tasks (clarification)', async () => {
+    const { h, context } = await household();
+    await publishPlan(h.scheduler, { week });
+    // Monday 12 October, 10:00 in Brussels: Alex can't this week, so Robin gets their dishes.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+    const left = (await alexs(h)).length;
+    expect(await reportUnavailable(h.adult, { member: h.alex, lastDay: '2026-10-18' })).toEqual({
+      ok: true,
+    });
+    const [changed] = await h.inIt((tx) =>
+      tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(eq(notifications.kind, 'plan.changed')),
+    );
+    if (!changed) throw new Error('No notification');
+    expect(await dueAt(h, changed.id)).toBe('2026-10-12T08:05:00.000Z');
+    const released = {
+      ...context,
+      flags: settableFlags({ 'push-notifications': true, 'plan-change-notifications': true }),
+    };
+    h.clock.advance({ minutes: 5 });
+    expect(
+      await preparePush(released, { household: h.householdId, notification: changed.id }),
+    ).toMatchObject({ about: { kind: 'plan.changed', count: left } });
   });
 
   it('gives the push to send to each of the member’s devices, once', async () => {

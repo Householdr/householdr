@@ -41,17 +41,27 @@ export function useNotifications(
         return m['notifications.plan-published']({
           days: calendarDays(about.week.first, about.week.last, locale),
         });
-      case 'swap.proposed':
+      case 'plan.changed':
+        return m['notifications.plan-changed']({
+          days: calendarDays(about.week.first, about.week.last, locale),
+          count: about.count,
+        });
+      case 'swap.closed':
+        // Never why, nor who (ADR-0018 §8).
+        return m['notifications.swap-closed']({ give: about.give });
       case 'swap.accepted':
       case 'swap.declined': {
         const member = about.member ?? m['activity.former-member']();
+        const { give } = about;
+        return about.kind === 'swap.accepted'
+          ? m['notifications.swap-accepted']({ member, give })
+          : m['notifications.swap-declined']({ member, give });
+      }
+      case 'swap.proposed': {
+        const member = about.member ?? m['activity.former-member']();
         const { give, take } = about;
-        if (about.kind === 'swap.accepted') {
-          return m['notifications.swap-accepted']({ member, give });
-        }
-        if (about.kind === 'swap.declined') {
-          return m['notifications.swap-declined']({ member, give });
-        }
+        // A closed one says so, never why (ADR-0019 §6).
+        if (!about.applies) return m['notifications.swap-proposed-void']({ member, give });
         return take === null
           ? m['notifications.swap-hand-off']({ member, give })
           : m['notifications.swap-trade']({ member, give, take });

@@ -73,7 +73,7 @@ export async function addOneOff(
     if (plan && withinWeek) {
       await allocateInto(
         tx,
-        { householdId, planning, plan, now },
+        { householdId, planning, plan, now, actor: context.member.id },
         { id: occurrenceId(task.id, date), task: task.id, date, window: own.window },
         { id: task.id, duration },
       );

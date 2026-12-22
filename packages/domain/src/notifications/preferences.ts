@@ -11,17 +11,24 @@ export type ChannelChoice = (typeof channelChoices)[number];
  * The categories a member chooses a channel for, one for each row of the catalogue the app sends so
  * far, in its order (ADR-0014 §2, §3, clarifications).
  */
-export const notificationCategories = ['plan.published', 'swaps', 'plan.drafted'] as const;
+export const notificationCategories = [
+  'plan.published',
+  'plan.changed',
+  'swaps',
+  'plan.drafted',
+] as const;
 export type NotificationCategory = (typeof notificationCategories)[number];
 
 /** The category of each kind of notification: its row of the catalogue (ADR-0014 §2). */
 const categories: Readonly<Record<NotificationKind, NotificationCategory>> = {
   'plan.published': 'plan.published',
   'plan.drafted': 'plan.drafted',
+  'plan.changed': 'plan.changed',
   // One row: a swap proposed to you, or your swap answered.
   'swap.proposed': 'swaps',
   'swap.accepted': 'swaps',
   'swap.declined': 'swaps',
+  'swap.closed': 'swaps',
 };
 
 /** The category a notification of `kind` is chosen by. */
@@ -30,6 +37,7 @@ export const categoryOf = (kind: NotificationKind): NotificationCategory => cate
 /** The catalogue's channels, the defaults until a member chooses (ADR-0014 §2, §3): all pushed. */
 const defaultChannels: Readonly<Record<NotificationCategory, ChannelChoice>> = {
   'plan.published': 'push',
+  'plan.changed': 'push',
   swaps: 'push',
   'plan.drafted': 'push',
 };

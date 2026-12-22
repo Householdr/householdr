@@ -803,10 +803,22 @@
   "notifications.settings": "Kies hoe je meldingen krijgt",
   "notifications.plan-drafted": "Het ontwerp van de planning voor {days} staat klaar om na te kijken.",
   "notifications.plan-published": "Je planning voor {days} is gepubliceerd.",
+  "notifications.plan-changed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} taak in je planning voor {days} is gewijzigd.",
+        "countPlural=other": "{count} taken in je planning voor {days} zijn gewijzigd."
+      }
+    }
+  ],
   "notifications.swap-hand-off": "{member} biedt je {give} aan, zonder iets terug.",
   "notifications.swap-trade": "{member} biedt je {give} aan, voor jouw {take}.",
+  "notifications.swap-proposed-void": "{member} bood je {give} aan, maar het aanbod geldt niet meer.",
   "notifications.swap-accepted": "{member} heeft je aanbod van {give} aanvaard.",
   "notifications.swap-declined": "{member} heeft je aanbod van {give} geweigerd.",
+  "notifications.swap-closed": "Je aanbod van {give} geldt niet meer: een van de taken erin is gewijzigd.",
   "email.morning.subject": "{household}: je meldingen van {day}",
   "email.morning.intro": "Nieuw voor jou in {household}:",
   "email.morning.list": "Bekijk al je meldingen van dit huishouden",
@@ -818,6 +830,8 @@
   "notification-settings.channels": "Hoe je ze krijgt",
   "notification-settings.plan-published": "Je planning voor de week is gepubliceerd",
   "notification-settings.plan-published-who": "Voor iedereen met taken erin.",
+  "notification-settings.plan-changed": "Je planning verandert",
+  "notification-settings.plan-changed-who": "Voor iedereen die een taak krijgt, of van wie een hoofd een taak aan iemand anders geeft, als de planning gepubliceerd is.",
   "notification-settings.swaps": "Ruilen die je aangeboden krijgt, en antwoorden op de jouwe",
   "notification-settings.swaps-who": "Voor iedereen die een ruil aanbiedt of aangeboden krijgt.",
   "notification-settings.plan-drafted": "Een ontwerp van de planning staat klaar om na te kijken",

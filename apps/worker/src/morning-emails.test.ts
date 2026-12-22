@@ -141,6 +141,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
       member: `${zoe} ${chef.repeat(60)}`,
       give: long('<i>Dishes</i> & pans'),
       take: long('Bins'),
+      applies: true,
     };
     const { text, html } = morningEmail({ ...prepared, notifications: [swap] }, 'h-1', origin);
     expect(text).toContain(

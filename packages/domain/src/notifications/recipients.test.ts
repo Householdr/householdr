@@ -24,9 +24,21 @@ describe('recipients (ADR-0014 §2)', () => {
     ]);
   });
 
+  it('tells each member whose plan changed', () => {
+    const changed = new Set(['alex', 'kim', 'jo']);
+    expect(recipients({ kind: 'plan.changed', changed }, household, 'robin')).toEqual([
+      'alex',
+      'kim',
+    ]);
+    // A head who moves a task of theirs to someone else isn't told of their own move.
+    expect(
+      recipients({ kind: 'plan.changed', changed: new Set(['robin', 'alex']) }, household, 'robin'),
+    ).toEqual(['alex']);
+  });
+
   it('tells the member a swap is proposed to, and its proposer once it is answered', () => {
     expect(recipients({ kind: 'swap.proposed', to: 'alex' }, household, 'robin')).toEqual(['alex']);
-    for (const kind of ['swap.accepted', 'swap.declined'] as const) {
+    for (const kind of ['swap.accepted', 'swap.declined', 'swap.closed'] as const) {
       expect(recipients({ kind, from: 'robin' }, household, 'alex')).toEqual(['robin']);
     }
   });

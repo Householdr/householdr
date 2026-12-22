@@ -16,9 +16,16 @@ const event: fc.Arbitrary<NotificationEvent> = fc.oneof(
   fc
     .subarray(['a', 'b', 'c', 'd', 'e', 'f'])
     .map((ids) => ({ kind: 'plan.published' as const, assigned: new Set(ids) })),
+  fc
+    .subarray(['a', 'b', 'c', 'd', 'e', 'f'])
+    .map((ids) => ({ kind: 'plan.changed' as const, changed: new Set(ids) })),
   id.map((to) => ({ kind: 'swap.proposed' as const, to })),
   fc.record({
-    kind: fc.constantFrom('swap.accepted' as const, 'swap.declined' as const),
+    kind: fc.constantFrom(
+      'swap.accepted' as const,
+      'swap.declined' as const,
+      'swap.closed' as const,
+    ),
     from: id,
   }),
 );
@@ -38,14 +45,19 @@ describe('recipients invariants (ADR-0014 §2, clarification)', () => {
     );
   });
 
+  it('tells of a changed plan only members whose own plan changed (ADR-0006 §5)', () => {
+    fc.assert(
+      fc.property(event, household, actor, (e, members, by) => {
+        if (e.kind !== 'plan.changed') return;
+        for (const told of recipients(e, members, by)) expect(e.changed.has(told)).toBe(true);
+      }),
+    );
+  });
+
   it('tells about a swap only the one member on the other side of it (ADR-0006 §5)', () => {
     fc.assert(
       fc.property(event, household, actor, (e, members, by) => {
-        if (
-          e.kind !== 'swap.proposed' &&
-          e.kind !== 'swap.accepted' &&
-          e.kind !== 'swap.declined'
-        ) {
+        if (e.kind === 'plan.drafted' || e.kind === 'plan.published' || e.kind === 'plan.changed') {
           return;
         }
         const other = e.kind === 'swap.proposed' ? e.to : e.from;

@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { emailTime, pushTime } from './timing';
+import { emailTime, gatheredAt, joinsChanges, netChanges, pushTime } from './timing';
 
 // Invariants of when a push goes out, over generated moments, quiet hours and zones (TEST-1,
 // ADR-0014 §4, clarification).
@@ -42,6 +42,47 @@ describe('emailTime invariants (ADR-0014 §5, clarification)', () => {
         expect(sent.since(at).total('hours')).toBeLessThan(25);
         // What is made as it comes goes in it.
         expect(emailTime(sent, hours, timeZone)).toEqual(sent);
+      }),
+    );
+  });
+});
+
+describe('coalescing invariants (ADR-0014 §4, clarification)', () => {
+  it('gathers changes for 5 minutes from the first, never before it', () => {
+    const offset = fc.integer({ min: -10 * 60_000, max: 10 * 60_000 });
+    fc.assert(
+      fc.property(moment, offset, (first, ms) => {
+        const at = first.add({ milliseconds: ms });
+        expect(joinsChanges(first, at)).toBe(ms >= 0 && ms < 5 * 60_000);
+        expect(gatheredAt(first).since(first).total('minutes')).toBe(5);
+        // A change that doesn't join starts a notification of its own, which it joins.
+        expect(joinsChanges(at, at)).toBe(true);
+      }),
+    );
+  });
+});
+
+describe('net changes invariants (ADR-0014 §4, clarification)', () => {
+  const ids = fc.uniqueArray(fc.constantFrom('a', 'b', 'c', 'd', 'e'));
+  const sorted = (list: string[]) => list.toSorted();
+
+  it('undoes a change made twice, so taken and given back comes to nothing', () => {
+    fc.assert(
+      fc.property(ids, ids, (gathered, changed) => {
+        expect(sorted(netChanges(netChanges(gathered, changed), changed))).toEqual(
+          sorted(gathered),
+        );
+        expect(netChanges(changed, changed)).toEqual([]);
+      }),
+    );
+  });
+
+  it('counts each assignment once, whatever order the changes come in', () => {
+    fc.assert(
+      fc.property(ids, ids, ids, (gathered, first, second) => {
+        const net = netChanges(netChanges(gathered, first), second);
+        expect(new Set(net).size).toBe(net.length);
+        expect(sorted(net)).toEqual(sorted(netChanges(netChanges(gathered, second), first)));
       }),
     );
   });

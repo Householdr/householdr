@@ -129,6 +129,7 @@ export async function prepareMorningEmail(
         weekStart: plans.weekStart,
         weekEnd: plans.weekEnd,
         swapId: notifications.swapId,
+        changed: notifications.changed,
       })
       .from(notifications)
       // Every notification so far is about a plan, which it goes with (`notifications_plan`).

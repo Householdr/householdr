@@ -53,6 +53,7 @@ const saved = (locals: object, fields: Record<string, string>) => {
 /** What the form sends, at version `version`. */
 const form = (version: string) => ({
   'plan.published': 'email',
+  'plan.changed': 'app',
   swaps: 'push-and-email',
   'plan.drafted': 'app',
   quietStart: '22:00',
@@ -67,6 +68,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     expect(await opened(locals)).toEqual({
       preferences: {
         'plan.published': 'push',
+        'plan.changed': 'push',
         swaps: 'push',
         'plan.drafted': 'push',
         quietStart: '21:30',
@@ -74,7 +76,8 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         emailFallback: true,
         version: 0,
       },
-      // The swaps' category waits for its notifications' release (CODE-20).
+      // The categories of changes to a member's plan wait for their notifications' release
+      // (CODE-20).
       offered: ['plan.published', 'plan.drafted'],
       // No push on an instance without a VAPID key (ADR-0014 §7, clarification).
       push: null,
@@ -86,6 +89,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     expect(await opened(locals)).toEqual({
       preferences: {
         'plan.published': 'email',
+        'plan.changed': 'app',
         swaps: 'push-and-email',
         'plan.drafted': 'app',
         quietStart: '22:00',
@@ -98,13 +102,13 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     });
   });
 
-  it('offers the swaps’ category once their notifications are released (CODE-20)', async () => {
+  it('offers the categories of plan changes once their notifications are released (CODE-20)', async () => {
     const locals = {
       flags: { ...on, 'plan-change-notifications': true },
       session: await signedIn(),
     };
     expect(await opened(locals)).toMatchObject({
-      offered: ['plan.published', 'swaps', 'plan.drafted'],
+      offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted'],
     });
   });
 

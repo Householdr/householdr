@@ -40,7 +40,8 @@ type LeaveHouseholdResult =
  * longest in the household. With no other adult with an account to become head, leaving closes
  * the household at that moment: nobody can open it any more, and nothing is planned or sent for it
  * (ADR-0018 §2, clarification). The household sees only that they are no longer in it, and who its
- * heads are: nothing is logged and nobody is told (ADR-0018 §7–§8).
+ * heads are: nothing is logged and nobody is told, not even whoever gets a task of theirs (ADR-0018
+ * §7–§8).
  */
 export async function leaveHousehold(
   context: HouseholdContext,

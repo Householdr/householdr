@@ -180,7 +180,14 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
       }),
     };
     expect((await prepareMorningEmail(released, job))?.notifications).toEqual([
-      { kind: 'swap.proposed', week: days, member: 'Alex', give: 'Dishes', take: null },
+      {
+        kind: 'swap.proposed',
+        week: days,
+        member: 'Alex',
+        give: 'Dishes',
+        take: null,
+        applies: true,
+      },
     ]);
   });
 
@@ -337,6 +344,7 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
     expect(saved.channels).toEqual({
       'plan.drafted': 'app',
       'plan.published': 'push',
+      'plan.changed': 'push',
       swaps: 'push',
     });
     expect(saved.emailFallback).toBe(false);

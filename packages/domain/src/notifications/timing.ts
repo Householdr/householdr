@@ -12,12 +12,16 @@ const dailyPushes = 5;
 /** How long after its notification a push may still go out (ADR-0014 §4, clarification). */
 const pushWindow = Temporal.Duration.from({ hours: 24 });
 
+/** How long changes to a member's plan gather into one notification (ADR-0014 §4, clarification). */
+const coalescing = Temporal.Duration.from({ minutes: 5 });
+
 /**
  * The categories whose pushes are e-mailed instead to a member without push, the rows marked
  * *Fallback* in the catalogue (ADR-0014 §2, §5).
  */
 const fallsBack: Readonly<Record<NotificationCategory, boolean>> = {
   'plan.published': true,
+  'plan.changed': true,
   swaps: true,
   'plan.drafted': false,
 };
@@ -105,6 +109,35 @@ export function underCeiling(
  */
 export function isTooLate(notifiedAt: Temporal.Instant, at: Temporal.Instant): boolean {
   return Temporal.Instant.compare(at, notifiedAt.add(pushWindow)) >= 0;
+}
+
+/**
+ * When a notification of changes to a member's plan, first made at `first`, stops gathering more
+ * (ADR-0014 §4, clarification): 5 minutes on, when its push and e-mail are due.
+ */
+export function gatheredAt(first: Temporal.Instant): Temporal.Instant {
+  return first.add(coalescing);
+}
+
+/** Whether a change at `at` joins the notification of changes first made at `first`. */
+export function joinsChanges(first: Temporal.Instant, at: Temporal.Instant): boolean {
+  return (
+    Temporal.Instant.compare(at, first) >= 0 && Temporal.Instant.compare(at, gatheredAt(first)) < 0
+  );
+}
+
+/**
+ * The assignments that changed for a member once those of `changed` change for them too, after
+ * the `gathered` ones (ADR-0014 §4, clarification). Each change gives a member an assignment or
+ * takes it off them, so a second change to one undoes the first: taken and given back, it comes to
+ * nothing. An empty answer is a notification that comes to nothing.
+ */
+export function netChanges(gathered: Iterable<string>, changed: Iterable<string>): string[] {
+  const net = new Set(gathered);
+  for (const assignment of new Set(changed)) {
+    if (!net.delete(assignment)) net.add(assignment);
+  }
+  return [...net];
 }
 
 /** What decides how a member gets a notification. */
