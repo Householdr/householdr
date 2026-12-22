@@ -89,11 +89,12 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > Leaving, and deleting an account, send other members nothing: no e-mail, push or in-app notice.
 > Work that moves to them simply appears in their plans. Heads get only the in-app notice that a
 > member left (ADR-0014 §2). This is ADR-0018 §8, "Leaving sends nothing to the household beyond
-> the membership change heads need", and deleting an account ends its memberships
-> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10). A head removing a member
-> isn't leaving, so whoever gets their work is told. Such work's reminders come as for any other:
-> for a member who gets reminders by e-mail, a fixed task due that day that a leave gives them
-> reaches them in the app only, which follows from ADR-0018 §8, and no e-mail is added for it.
+> the membership change heads need", and deleting an account ends each of its adult memberships
+> the way leaving does ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10,
+> clarification). Work a leave moves keeps its reminders as for any other: for a member who gets
+> reminders by e-mail, a fixed task due that day that a leave gives them isn't e-mailed to them
+> that day, which follows from ADR-0018 §8, and no e-mail is added for it. A head removing a member
+> isn't leaving, so whoever gets their work is told.
 >
 > A head moving an occurrence in a draft tells nobody, as only heads see a draft
 > ([ADR-0006](0006-plan-lifecycle-and-completion.md) §2, clarification). *Swap proposed to you* goes
@@ -211,9 +212,10 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > - its window has closed, so a worker that was down catches up only on reminders still worth
 >   sending.
 >
-> The push of a reminder that falls due while its member **can't** ("I can't today", ADR-0005 §3)
-> waits: it goes out the moment that ends, at its end or by "I can after all", if its window is
-> still open then, held in quiet hours and counted in the ceiling as usual, much as a push due in
+> The push of a reminder that would go out while its member **can't** ("I can't today", ADR-0005
+> §3) waits: it goes out the moment that ends, at its end or by "I can after all", if its window is
+> still open then and, like any push, not more than a day after its notification (§4,
+> clarification), held in quiet hours and counted in the ceiling as usual, much as a push due in
 > quiet hours waits for their end. If the window has closed by then, it isn't sent; that covers an
 > occurrence that stays theirs only because nobody else can do it, which follows its on-miss
 > policy. Its notification is in the list either way.
@@ -229,8 +231,8 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > answers something of its own.
 >
 > **Priority within the ceiling:** a push that isn't a fixed-task reminder goes out only if enough
-> of the day's 5 are left after it for the account's fixed-task reminders still to come that day,
-> from any of its households; otherwise it stays in the list only.
+> of the day's 5 are left after it for the fixed-task reminders still to be pushed to the account
+> that day, from any of its households; otherwise it stays in the list only.
 
 ### 5. Members without push
 
@@ -261,7 +263,9 @@ home screen) at the moments it would have helped, at most once a week.
 > of theirs whose first reminder is due before the next morning e-mail from that household. The
 > reminders themselves aren't e-mailed again; they are pushed if the member chose push too, and
 > are in the list either way. A daily overview chosen by e-mail is part of the same e-mail (§2,
-> clarification).
+> clarification). An e-mail to a household's own members may name another member as the household
+> shows them, "A former member" where that applies, as the list's sentence does, cut to a fixed
+> length like a task's name (§6; [ADR-0017](0017-security-baseline.md) §5).
 >
 > Two kinds of notification **need the same day**, so each comes at once in an e-mail of its own to
 > a member who gets it by e-mail: a **swap proposed** to them when an occurrence in it closes
