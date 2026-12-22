@@ -102,7 +102,14 @@
 
   <p role="status" class="empty:hidden">{form?.saved ? m['profile.saved']() : ''}</p>
 
-  <form method="POST" use:enhance class="group flex flex-col gap-4">
+  <!-- What was saved stays in the form: resetting it would show the role from before. -->
+  <form
+    method="POST"
+    use:enhance={() =>
+      ({ update }) =>
+        update({ reset: false })}
+    class="group flex flex-col gap-4"
+  >
     <input type="hidden" name="version" value={values.version} />
     {#if data.may.name}
       <div class="flex flex-col gap-2">

@@ -120,6 +120,8 @@ test('a profile corrected on another device since is never overwritten (ADR-0019
     const other = await device.newPage();
     await signIn(other, account, `/households/${id}`);
     await other.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+    // The household's page has names to fill in too.
+    await expect(other).toHaveTitle('Correct Sam · Ash Lane · Householdr');
     await other.getByRole('textbox', { name: 'Name' }).fill('Samuel');
     await other.getByRole('button', { name: 'Save' }).click();
     await saved(other);
