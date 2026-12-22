@@ -5,7 +5,7 @@ import {
   unsubscribeTokens,
   verifications,
 } from '@householdr/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import * as v from 'valibot';
 import { emailAllowances, queueAddressChangeEmail } from './account-emails';
 import type { CounterKey } from './counter-keys';
@@ -167,23 +167,27 @@ function confirmed(
   at: Date,
 ): Promise<EmailChangeResult> {
   return context.db.transaction(async (tx) => {
+    // Held from here on: a second confirmation of the link, which read it before this one used it
+    // up, waits for this one and then finds it gone.
+    const [held] = await tx
+      .select({ id: verifications.id })
+      .from(verifications)
+      .where(eq(verifications.id, link.id))
+      .for('update');
+    if (!held) return { ok: false, error: 'expired' } as const;
     // Taken by another account meanwhile: the link is kept, and gives the same answer again.
     const [taken] = await tx
       .select({ id: accounts.id })
       .from(accounts)
-      .where(eq(accounts.email, link.email));
+      .where(and(eq(accounts.email, link.email), ne(accounts.id, link.accountId)));
     if (taken) return { ok: false, error: 'taken' } as const;
-    // Used up here, so a second use finds nothing.
-    const used = await tx
-      .delete(verifications)
-      .where(eq(verifications.id, link.id))
-      .returning({ id: verifications.id });
-    if (used.length === 0) return { ok: false, error: 'expired' } as const;
     const [account] = await tx
       .select({ email: accounts.email })
       .from(accounts)
       .where(eq(accounts.id, link.accountId));
     if (!account) return { ok: false, error: 'expired' } as const;
+    // Used up here.
+    await tx.delete(verifications).where(eq(verifications.id, link.id));
     await tx
       .update(accounts)
       .set({ email: link.email, emailVerified: true, updatedAt: at })

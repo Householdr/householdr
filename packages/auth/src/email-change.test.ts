@@ -123,6 +123,24 @@ const waitingFor = async (pid: number) => {
   throw new Error('Nothing waited for the other transaction.');
 };
 
+/**
+ * The context of a confirmation that stops after reading its link, before its transaction, until
+ * `go()`: `paused` settles once it is there.
+ */
+const pausedBeforeChanging = () => {
+  let go = () => {};
+  const gate = new Promise<void>((resolve) => (go = resolve));
+  let reached = () => {};
+  const paused = new Promise<void>((resolve) => (reached = resolve));
+  const db = Object.create(context.db) as PasswordResetContext['db'];
+  db.transaction = (async (...args: Parameters<typeof context.db.transaction>) => {
+    reached();
+    await gate;
+    return context.db.transaction(...args);
+  }) as typeof context.db.transaction;
+  return { context: { ...context, db }, paused, go };
+};
+
 /** Makes the session's sign-in 11 minutes old, by the context's clock (ADR-0010 §6). */
 const signedInLongAgo = async (session: Session) => {
   const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
@@ -324,17 +342,20 @@ describe('confirmEmailChange (ADR-0010 §1, §2, ADR-0014 §2)', () => {
     expect(await confirmEmailChange(context, session, token)).toEqual({ ok: true, email: to });
   });
 
-  it('lets one of two confirmations at once make the change', async () => {
+  it('lets one of two confirmations at once make the change, and the other find the link used', async () => {
     const { session } = await signedIn();
     const to = newAddress();
     await requestEmailChange(context, session, { email: to });
     const { token } = await linkFor(session.accountId);
-    const results = await Promise.all([
-      confirmEmailChange(context, session, token),
-      confirmEmailChange(context, session, token),
-    ]);
-    expect(results).toContainEqual({ ok: true, email: to });
-    expect(results).toContainEqual({ ok: false, error: 'expired' });
+    // The second read the link before the first used it up, and goes on once the first is done,
+    // when the address is its own account's already.
+    const second = pausedBeforeChanging();
+    const confirming = confirmEmailChange(second.context, session, token);
+    await second.paused;
+    expect(await confirmEmailChange(context, session, token)).toEqual({ ok: true, email: to });
+    second.go();
+    expect(await confirming).toEqual({ ok: false, error: 'expired' });
+    expect(await addressOf(session.accountId)).toBe(to);
     expect(await waiting(session.accountId)).toHaveLength(1);
   });
 
