@@ -95,7 +95,11 @@ export async function deliverSameDayEmail(
   try {
     await context.mailer.send(sameDayEmail(prepared, job.household, context.origin));
   } catch (error) {
-    await sameDayEmailFailed(delivery(context), { ...job, account: prepared.account });
+    await sameDayEmailFailed(delivery(context), {
+      ...job,
+      account: prepared.account,
+      place: prepared.place,
+    });
     throw error;
   }
 }

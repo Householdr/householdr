@@ -62,5 +62,10 @@ export async function deliverPush(context: PushesContext, job: Jobs['notificatio
       outcome: await push.send(target, content),
     })),
   );
-  await pushSent(delivery(context), { ...job, account: prepared.account, outcomes });
+  await pushSent(delivery(context), {
+    ...job,
+    account: prepared.account,
+    place: prepared.place,
+    outcomes,
+  });
 }

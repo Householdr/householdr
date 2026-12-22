@@ -24,6 +24,7 @@ import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { settableFlags } from '../testing';
+import { placeOf } from './testing';
 import {
   deleteExpiredPushes,
   preparePush,
@@ -316,6 +317,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     const prepared = await preparePush(context, job);
     expect(prepared).toEqual({
       account,
+      place: { id: expect.any(String) as unknown },
       culture: 'en-BE',
       targets: expect.arrayContaining([
         { endpoint: phone.endpoint, ...keys },
@@ -419,10 +421,11 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
 describe('pushSent (ADR-0014 §4, §7)', () => {
   it('keeps when a push was sent, for the ceiling, and nothing else', async () => {
     const { account, phone, context, job } = await household();
-    await preparePush(context, job);
+    const prepared = await preparePush(context, job);
     await pushSent(context, {
       ...job,
       account,
+      place: placeOf(prepared),
       outcomes: [{ endpoint: phone.endpoint, outcome: 'sent' }],
     });
     const kept = await db.select().from(sentPushes).where(eq(sentPushes.accountId, account));
@@ -432,10 +435,11 @@ describe('pushSent (ADR-0014 §4, §7)', () => {
   it('deletes a subscription the push service no longer knows', async () => {
     const { account, phone, context, job } = await household();
     const laptop = await signedIn(account);
-    await preparePush(context, job);
+    const prepared = await preparePush(context, job);
     await pushSent(context, {
       ...job,
       account,
+      place: placeOf(prepared),
       outcomes: [
         { endpoint: phone.endpoint, outcome: 'gone' },
         { endpoint: laptop.endpoint, outcome: 'sent' },
@@ -450,10 +454,11 @@ describe('pushSent (ADR-0014 §4, §7)', () => {
 
   it('tries again in 5 minutes when no device took it', async () => {
     const { h, account, phone, context, job } = await household();
-    await preparePush(context, job);
+    const prepared = await preparePush(context, job);
     await pushSent(context, {
       ...job,
       account,
+      place: placeOf(prepared),
       outcomes: [{ endpoint: phone.endpoint, outcome: 'failed' }],
     });
     expect(await dueAt(h, job.notification)).toBe('2026-10-08T08:05:00.000Z');

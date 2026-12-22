@@ -28,7 +28,7 @@ import {
 import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { aboutEach, closedQuestions, type NotificationAbout } from './about';
 import { awayIn } from '../plans/planning';
-import { giveBackPlace, takePlace } from './daily-ceiling';
+import { giveBackPlace, takePlace, type Place } from './daily-ceiling';
 import type { MorningEmailContext } from './morning-email';
 import { savedOf } from './preferences';
 import { workingPush } from './push-delivery';
@@ -78,6 +78,8 @@ export async function queueDueSameDayEmails(context: MorningEmailContext & { que
 /** A same-day e-mail to send now: to whom, and what it says, for the worker to write. */
 export interface PreparedSameDayEmail {
   account: string;
+  /** Its place in the account's daily ceiling (ADR-0014 §5, clarification). */
+  place: Place;
   /** The address the account signs in with (ADR-0014 §5, clarification). */
   to: string;
   /** The account's culture, such as `nl-BE`, to write it in (ADR-0014 §6). */
@@ -186,8 +188,8 @@ export async function prepareSameDayEmail(
         memberId: notifications.memberId,
         emailAfter: notifications.emailAfter,
         given: notifications.given,
-        pushCountedAt: notifications.pushCountedAt,
-        emailCountedAt: notifications.emailCountedAt,
+        pushCounted: notifications.pushCounted,
+        emailCounted: notifications.emailCounted,
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
@@ -237,12 +239,14 @@ export async function prepareSameDayEmail(
       }),
     });
     if (urgent.length === 0) return null;
-    if (!(await takePlace(tx, 'email', { ...row, account }, now))) return null;
+    const place = await takePlace(tx, 'email', { ...row, account }, now);
+    if (!place) return null;
     await tx.update(notifications).set({ emailAfter: null }).where(eq(notifications.id, row.id));
     const [described] = await aboutEach(tx, [row]);
     if (!described) throw new Error('A notification without what it is about.');
     return {
       account,
+      place,
       to: row.to,
       culture: row.culture,
       household: row.household,
@@ -261,11 +265,16 @@ export async function prepareSameDayEmail(
  */
 export async function sameDayEmailFailed(
   context: MorningEmailContext,
-  { household, notification: id, account }: SameDayEmailJob & { account: string },
+  {
+    household,
+    notification: id,
+    account,
+    place,
+  }: SameDayEmailJob & { account: string; place: Place },
 ) {
   const now = context.clock.now();
   await inHousehold(context.db, household, async (tx) => {
-    await giveBackPlace(tx, 'email', { id, account });
+    await giveBackPlace(tx, 'email', { id, account, place });
     await tx
       .update(notifications)
       .set({ emailAfter: asDate(now), sameDayAfter: asDate(now.add(retryAfter)) })

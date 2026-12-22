@@ -33,6 +33,7 @@ const bins = {
 };
 const prepared: PreparedSameDayEmail = {
   account: 'a-1',
+  place: { id: null },
   to: 'robin@example.org',
   culture: 'en-BE',
   household: 'Ash Lane',

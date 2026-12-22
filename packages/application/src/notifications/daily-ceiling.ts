@@ -1,25 +1,35 @@
 import { accounts, notifications, sentPushes, type Transaction } from '@householdr/db';
 import { underCeiling } from '@householdr/domain';
-import { and, eq, gte, inArray } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 
 /** The two ways a notification counts toward its account's daily ceiling (ADR-0014 §4–§5). */
 type Counted = 'push' | 'email';
 
-/** Which column holds when the notification took its place in the ceiling, by how it goes. */
-const columns = { push: 'pushCountedAt', email: 'emailCountedAt' } as const;
+/** Which column says that the notification has its place in the ceiling, by how it goes. */
+const columns = { push: 'pushCounted', email: 'emailCounted' } as const;
 
-/** A notification about to go out, with the places it has already. */
+/** A notification about to go out, and how it counts already. */
 interface Going {
   id: string;
   account: string;
   timeZone: string;
-  pushCountedAt: Date | null;
-  emailCountedAt: Date | null;
+  pushCounted: boolean;
+  emailCounted: boolean;
+}
+
+/**
+ * A place in the ceiling as its sender holds it, to give it back: its id, or null if the
+ * notification had one already. The notification itself keeps only that it counts, never which
+ * place or when, since when an account was sent to is kept apart from what, for two days
+ * (ADR-0012 §2, clarifications).
+ */
+export interface Place {
+  id: string | null;
 }
 
 /**
  * Takes a place in the account's daily ceiling for a notification about to be pushed, or e-mailed
- * the same day, at `now`; false if none is left (ADR-0014 §4–§5, clarifications). It is taken
+ * the same day, at `now`; null if none is left (ADR-0014 §4–§5, clarifications). It is taken
  * before sending, under a lock on the account, so two notifications decided at the same moment
  * never both take the last one. A notification has one place, which its push and its e-mail share.
  * Its caller has the notification locked, and commits before it sends.
@@ -27,12 +37,11 @@ interface Going {
 export async function takePlace(
   tx: Transaction,
   as: Counted,
-  going: Going,
+  { id, account, timeZone, pushCounted, emailCounted }: Going,
   now: Temporal.Instant,
-): Promise<boolean> {
-  const { id, account, timeZone } = going;
-  let place = going.pushCountedAt ?? going.emailCountedAt;
-  if (place === null) {
+): Promise<Place | null> {
+  let place: Place = { id: null };
+  if (!pushCounted && !emailCounted) {
     await tx
       .select({ id: accounts.id })
       .from(accounts)
@@ -47,15 +56,19 @@ export async function takePlace(
     const times = sent.map(({ at }) =>
       Temporal.Instant.fromEpochMilliseconds(Math.min(at.getTime(), now.epochMilliseconds)),
     );
-    if (!underCeiling(times, now, timeZone)) return false;
-    place = new Date(now.epochMilliseconds);
-    await tx.insert(sentPushes).values({ accountId: account, sentAt: place });
+    if (!underCeiling(times, now, timeZone)) return null;
+    const [taken] = await tx
+      .insert(sentPushes)
+      .values({ accountId: account, sentAt: new Date(now.epochMilliseconds) })
+      .returning({ id: sentPushes.id });
+    if (!taken) throw new Error('A place in the ceiling was not kept.');
+    place = taken;
   }
   await tx
     .update(notifications)
-    .set({ [columns[as]]: place })
+    .set({ [columns[as]]: true })
     .where(eq(notifications.id, id));
-  return true;
+  return place;
 }
 
 /**
@@ -66,28 +79,29 @@ export async function takePlace(
 export async function giveBackPlace(
   tx: Transaction,
   as: Counted,
-  { id, account }: { id: string; account: string },
+  { id, account, place }: { id: string; account: string; place: Place },
 ) {
   const [row] = await tx
-    .select({
-      pushCountedAt: notifications.pushCountedAt,
-      emailCountedAt: notifications.emailCountedAt,
-    })
+    .select({ pushCounted: notifications.pushCounted, emailCounted: notifications.emailCounted })
     .from(notifications)
     .where(eq(notifications.id, id))
     .for('update');
-  const place = row?.[columns[as]];
-  if (!place) return;
+  if (!row?.[columns[as]]) return;
   await tx
     .update(notifications)
-    .set({ [columns[as]]: null })
+    .set({ [columns[as]]: false })
     .where(eq(notifications.id, id));
-  if (row[columns[as === 'push' ? 'email' : 'push']] !== null) return;
-  // Places taken at the same moment are alike: any one of them goes.
-  const one = tx
-    .select({ id: sentPushes.id })
-    .from(sentPushes)
-    .where(and(eq(sentPushes.accountId, account), eq(sentPushes.sentAt, place)))
-    .limit(1);
+  if (row[columns[as === 'push' ? 'email' : 'push']]) return;
+  // Without its id, both ways were being sent at once and neither went: the account's last place
+  // is as old as theirs, give or take that sending.
+  const one =
+    place.id === null
+      ? tx
+          .select({ id: sentPushes.id })
+          .from(sentPushes)
+          .where(eq(sentPushes.accountId, account))
+          .orderBy(desc(sentPushes.sentAt))
+          .limit(1)
+      : [place.id];
   await tx.delete(sentPushes).where(inArray(sentPushes.id, one));
 }

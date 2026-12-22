@@ -1328,12 +1328,12 @@ export const notifications = pgTable(
      */
     given: jsonb().$type<Record<string, number>>(),
     /**
-     * When it took its place in its account's daily ceiling, to be pushed and to be e-mailed the
-     * same day: the same moment if both, as it counts once (ADR-0014 §5, clarification). Empty
-     * for what didn't go out.
+     * Whether it has a place in its account's daily ceiling, to be pushed and to be e-mailed the
+     * same day: one, if both (ADR-0014 §5, clarification). Never when, which is kept apart from
+     * what was sent, for two days (ADR-0012 §2, clarifications).
      */
-    pushCountedAt: timestamp({ withTimezone: true }),
-    emailCountedAt: timestamp({ withTimezone: true }),
+    pushCounted: boolean().notNull().default(false),
+    emailCounted: boolean().notNull().default(false),
   },
   (t) => [
     householdOnly(t.householdId),

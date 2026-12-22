@@ -99,6 +99,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       account: 'a',
       culture: 'nl-BE',
       targets: [],
+      place: { id: null },
       household: 'Ash Lane',
     };
     const week = {
@@ -117,7 +118,13 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   });
 
   it('says who offers which task, or answered, naming a former member as the household does', () => {
-    const push = { account: 'a', culture: 'nl-BE', targets: [], household: 'Ash Lane' };
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
     const week = {
       first: Temporal.PlainDate.from('2026-10-12'),
       last: Temporal.PlainDate.from('2026-10-18'),
@@ -143,7 +150,13 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   });
 
   it('says a member is no longer in the household as the list does, though it is never pushed', () => {
-    const push = { account: 'a', culture: 'nl-BE', targets: [], household: 'Ash Lane' };
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
     const said = (member: string | null) =>
       pushContent({ ...push, about: { kind: 'membership.ended', member } }, 'h-1').body;
     expect(said('Alex')).toBe('Alex is no longer in the household.');
@@ -151,7 +164,13 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   });
 
   it('tells an adult named head so, leading to the household’s page, where they are asked', () => {
-    const push = { account: 'a', culture: 'nl-BE', targets: [], household: 'Ash Lane' };
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
     expect(pushContent({ ...push, about: { kind: 'head.named' } }, 'h-1')).toEqual({
       title: 'Ash Lane',
       body: 'You’re head now: the household’s last head named you when they left.',
@@ -160,7 +179,13 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   });
 
   it('says how many of the member’s tasks changed, never why', () => {
-    const push = { account: 'a', culture: 'nl-BE', targets: [], household: 'Ash Lane' };
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
     const week = {
       first: Temporal.PlainDate.from('2026-10-12'),
       last: Temporal.PlainDate.from('2026-10-18'),

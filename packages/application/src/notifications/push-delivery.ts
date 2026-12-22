@@ -25,7 +25,7 @@ import {
 import { and, eq, gt, inArray, isNotNull, lt, lte } from 'drizzle-orm';
 import type { Clock, Flags, PushOutcome, PushTarget } from '../ports';
 import { aboutEach, closedQuestions, type NotificationAbout } from './about';
-import { giveBackPlace, takePlace } from './daily-ceiling';
+import { giveBackPlace, takePlace, type Place } from './daily-ceiling';
 import { savedOf } from './preferences';
 import { isReleased } from './released';
 
@@ -99,6 +99,8 @@ export async function queueDuePushes(context: PushDeliveryContext & { queue: Job
 /** A push to send now: to whom, where, and what it says, for the worker to write. */
 export interface PreparedPush {
   account: string;
+  /** Its place in the account's daily ceiling (ADR-0014 §4). */
+  place: Place;
   /** The account's culture, such as `nl-BE`, to write it in (ADR-0014 §6). */
   culture: string;
   targets: PushTarget[];
@@ -141,8 +143,8 @@ export async function preparePush(
         changed: notifications.changed,
         subjectId: notifications.subjectId,
         memberId: notifications.memberId,
-        pushCountedAt: notifications.pushCountedAt,
-        emailCountedAt: notifications.emailCountedAt,
+        pushCounted: notifications.pushCounted,
+        emailCounted: notifications.emailCounted,
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
@@ -192,11 +194,13 @@ export async function preparePush(
       return null;
     }
     await noPush(tx, job.notification);
-    if (!(await takePlace(tx, 'push', { ...asked, account: row.account }, now))) return null;
+    const place = await takePlace(tx, 'push', { ...asked, account: row.account }, now);
+    if (!place) return null;
     const [described] = await aboutEach(tx, [row]);
     if (!described) throw new Error('A notification without what it is about.');
     return {
       account: row.account,
+      place,
       culture: row.culture,
       targets,
       household: row.household,
@@ -214,7 +218,11 @@ export async function preparePush(
  */
 export async function pushSent(
   context: PushDeliveryContext,
-  job: PushJob & { account: string; outcomes: { endpoint: string; outcome: PushOutcome }[] },
+  job: PushJob & {
+    account: string;
+    place: Place;
+    outcomes: { endpoint: string; outcome: PushOutcome }[];
+  },
 ) {
   const now = context.clock.now();
   const of = (outcome: PushOutcome) =>
@@ -233,7 +241,7 @@ export async function pushSent(
   if (of('sent').length > 0) return;
   await inHousehold(context.db, job.household, async (tx) => {
     const id = job.notification;
-    await giveBackPlace(tx, 'push', { id, account: job.account });
+    await giveBackPlace(tx, 'push', { id, account: job.account, place: job.place });
     if (of('failed').length > 0) {
       await tx
         .update(notifications)

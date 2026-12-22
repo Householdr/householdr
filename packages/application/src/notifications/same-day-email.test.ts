@@ -29,6 +29,8 @@ import { answerSwap, proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
 import { settableFlags } from '../testing';
+import type { Place } from './daily-ceiling';
+import { placeOf } from './testing';
 import { prepareMorningEmail, type MorningEmailContext } from './morning-email';
 import { preparePush, pushSent } from './push-delivery';
 import { prepareSameDayEmail, queueDueSameDayEmails, sameDayEmailFailed } from './same-day-email';
@@ -218,6 +220,7 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
     h.clock.advance({ minutes: 1 });
     expect(await prepareSameDayEmail(context, job)).toEqual({
       account: alex.id,
+      place: { id: expect.any(String) as unknown },
       to: alex.email,
       culture: 'en-BE',
       household: 'Ash Lane',
@@ -348,8 +351,9 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
 
   it('never lists, in a later try, a task that a leave has moved back since (ADR-0018 §8)', async () => {
     const { h, context, alex, job } = await given();
-    expect(await prepareSameDayEmail(context, job)).toMatchObject({ tasks: [cookOn(monday)] });
-    await sameDayEmailFailed(context, { ...job, account: alex.id });
+    const prepared = await prepareSameDayEmail(context, job);
+    expect(prepared).toMatchObject({ tasks: [cookOn(monday)] });
+    await sameDayEmailFailed(context, { ...job, account: alex.id, place: placeOf(prepared) });
     // It gave Alex the cooking, which Robin takes back and leaves behind.
     h.clock.advance({ minutes: 2 });
     await give(h, h.robin, 'Cook', monday);
@@ -515,10 +519,11 @@ describe('who gets a same-day e-mail (ADR-0014 §3, §5)', () => {
     const { h, context, alex, job } = await given();
     const endpoint = await withPush(alex.id);
     expect(await prepareSameDayEmail(context, job)).toBeNull();
-    expect(await preparePush(context, job)).not.toBeNull();
+    const pushed = await preparePush(context, job);
     await pushSent(context, {
       ...job,
       account: alex.id,
+      place: placeOf(pushed),
       outcomes: [{ endpoint, outcome: 'gone' }],
     });
     expect(await prepareSameDayEmail(context, job)).toMatchObject({ tasks: [cookOn(monday)] });
@@ -550,10 +555,11 @@ describe('the daily ceiling (ADR-0014 §4–§5, clarifications)', () => {
     // Its e-mail is the fifth, and its push, the same notification, no sixth.
     expect(await prepareSameDayEmail(context, job)).not.toBeNull();
     expect(await sentTo(alex.id)).toBe(5);
-    expect(await preparePush(context, job)).not.toBeNull();
+    const pushed = await preparePush(context, job);
     await pushSent(context, {
       ...job,
       account: alex.id,
+      place: placeOf(pushed),
       outcomes: [{ endpoint, outcome: 'sent' }],
     });
     expect(await sentTo(alex.id)).toBe(5);
@@ -598,24 +604,35 @@ describe('a place in the daily ceiling (ADR-0014 §4–§5, clarifications)', ()
     const { h, context, alex, job } = await given();
     const endpoint = await withPush(alex.id);
     await choose(alex.id, { channels: { 'plan.changed': 'push-and-email' } });
-    const pushFailed = () =>
+    const pushFailed = (place: Place) =>
       pushSent(context, {
         ...job,
         account: alex.id,
+        place,
         outcomes: [{ endpoint, outcome: 'failed' }],
       });
-    await prepareSameDayEmail(context, job);
-    await preparePush(context, job);
+    const email = placeOf(await prepareSameDayEmail(context, job));
+    const push = placeOf(await preparePush(context, job));
     expect(await sentTo(alex.id)).toBe(1);
     // The e-mail went, so the notification keeps its place without its push.
-    await pushFailed();
+    await pushFailed(push);
     expect(await sentTo(alex.id)).toBe(1);
     h.clock.advance({ minutes: 5 });
-    await preparePush(context, job);
-    await sameDayEmailFailed(context, { ...job, account: alex.id });
+    const again = placeOf(await preparePush(context, job));
+    await sameDayEmailFailed(context, { ...job, account: alex.id, place: email });
     expect(await sentTo(alex.id)).toBe(1);
-    await pushFailed();
+    await pushFailed(again);
     expect(await sentTo(alex.id)).toBe(0);
+  });
+
+  it('is its own, not one that another notification took since', async () => {
+    const { context, alex, job } = await given();
+    const place = placeOf(await prepareSameDayEmail(context, job));
+    const later = new Date('2026-10-12T15:59:00Z');
+    await db.insert(sentPushes).values({ accountId: alex.id, sentAt: later });
+    await sameDayEmailFailed(context, { ...job, account: alex.id, place });
+    const kept = await db.select().from(sentPushes).where(eq(sentPushes.accountId, alex.id));
+    expect(kept.map((row) => row.sentAt)).toEqual([later]);
   });
 });
 
@@ -650,13 +667,13 @@ describe('the jobs of same-day e-mails (ADR-0014 §7)', () => {
 
   it('try a failed one again in 5 minutes, or leave it to a morning e-mail that comes first', async () => {
     const { h, context, alex, job } = await given();
-    expect(await prepareSameDayEmail(context, job)).not.toBeNull();
-    await sameDayEmailFailed(context, { ...job, account: alex.id });
+    const first = await prepareSameDayEmail(context, job);
+    await sameDayEmailFailed(context, { ...job, account: alex.id, place: placeOf(first) });
     h.clock.advance({ minutes: 4 });
     expect(await prepareSameDayEmail(context, job)).toBeNull();
     h.clock.advance({ minutes: 1 });
-    expect(await prepareSameDayEmail(context, job)).not.toBeNull();
-    await sameDayEmailFailed(context, { ...job, account: alex.id });
+    const second = await prepareSameDayEmail(context, job);
+    await sameDayEmailFailed(context, { ...job, account: alex.id, place: placeOf(second) });
     h.clock.advance(h.clock.now().until(tuesdayMorning));
     expect(await prepareSameDayEmail(context, job)).toBeNull();
     expect(await nextMorning(h, context, h.alex)).toEqual(['plan.changed']);
