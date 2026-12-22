@@ -65,8 +65,8 @@ export async function accountPasskeys(
 }
 
 /**
- * Whether the session was signed in to recently enough to change a way of signing in; if not, the
- * person confirms it is them first (ADR-0010 §6).
+ * Whether the session was signed in to recently enough to remove a member, add a passkey or turn
+ * two-factor on; if not, the person confirms it is them first (ADR-0010 §6).
  */
 export async function signedInRecently(
   context: Pick<PasskeysContext, 'db' | 'clock'>,
