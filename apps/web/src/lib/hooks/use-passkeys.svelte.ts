@@ -16,7 +16,8 @@ export const passkeysSupported = () =>
  * password stays (PRIN-5).
  */
 export function usePasskeys() {
-  let supported = $state(false);
+  /** Null until the page runs in the browser. */
+  let supported = $state<boolean | null>(null);
   let busy = $state(false);
   let outcome = $state<'added' | 'not-added' | 'not-signed' | null>(null);
   /** The change a passkey last didn't confirm, if it was one (ADR-0028 §3). */

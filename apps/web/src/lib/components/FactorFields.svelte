@@ -10,7 +10,9 @@
    * the current password, with a code while two-factor is on, or one of the account's passkeys.
    * It ends with the button that sends the change, labelled `submit`. With `passkey`, a button asks
    * for a passkey and hands the form to `onpasskey`, to send it with the passkey's answer; for an
-   * account without a password, that is the button that sends the change. `problem` is why the
+   * account without a password, that is the button that sends the change. Where the browser can't
+   * use passkeys, or runs no JavaScript, such an account is told so in place of the fields (UI-10);
+   * `passkey` is null until the browser has said. `problem` is why the
    * last factor wasn't taken, next to the field it is about, `field`.
    */
   let {
@@ -26,7 +28,7 @@
     id: string;
     password: boolean;
     code: boolean;
-    passkey: boolean;
+    passkey: boolean | null;
     submit: string;
     onpasskey: (form: HTMLFormElement | null) => void;
     problem?: string;
@@ -83,6 +85,11 @@
     {/if}
   {:else if passkey}
     <p>{m['security.factor-passkey-hint']()}</p>
+  {:else if passkey === false}
+    <p>{m['security.factor-passkey-unsupported']()}</p>
+  {/if}
+  {#if !password}
+    <noscript><p>{m['security.factor-passkey-unsupported']()}</p></noscript>
   {/if}
   <input type="hidden" name="factor-passkey" value="" />
 </fieldset>

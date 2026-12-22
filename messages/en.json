@@ -96,6 +96,7 @@
   "security.factor-code": "Code from your authenticator app, or a recovery code",
   "security.factor-passkey": "Use a passkey instead",
   "security.factor-passkey-hint": "Your browser asks for one of your passkeys when you continue.",
+  "security.factor-passkey-unsupported": "Confirming this needs one of your passkeys, which this browser can’t use. Try another browser or device, with JavaScript on.",
   "security.factor-needed": "Confirm it’s you to make this change.",
   "security.factor-incorrect-code": "The code is incorrect. Enter the newest one your authenticator app shows, or a recovery code you haven’t used yet.",
   "security.factor-passkey-failed": "Confirming with a passkey didn’t work. Try again.",

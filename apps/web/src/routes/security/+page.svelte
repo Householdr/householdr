@@ -57,7 +57,10 @@
     afterChange,
   } = useFactor(() => ({ form, password: data.factor.password }), passkeys);
 
-  /** Whether a passkey can confirm a change here: the account has one, and the browser can. */
+  /**
+   * Whether a passkey can confirm a change here: the account has one, and the browser can. Null
+   * until the browser has said.
+   */
   const withPasskey = $derived(data.factor.passkey && passkeys.supported);
 
   /** What the last change to the passkeys did, for their status message (UI-12). */

@@ -238,6 +238,10 @@
     "note": "For an account without a password: the button that makes the change asks for one of its passkeys first (ADR-0028 §3).",
     "needsReview": ["nl"]
   },
+  "security.factor-passkey-unsupported": {
+    "note": "For an account without a password, in place of the fields and the button, in a browser without JavaScript or without passkeys (ADR-0028 §3). Another browser or device can still make the change.",
+    "needsReview": ["nl"]
+  },
   "security.factor-needed": {
     "note": "When a change came without the current password or a passkey (ADR-0028 §3).",
     "needsReview": ["nl"]

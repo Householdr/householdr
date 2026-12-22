@@ -96,6 +96,7 @@
   "security.factor-code": "Code uit je authenticator-app, of een herstelcode",
   "security.factor-passkey": "Gebruik liever een passkey",
   "security.factor-passkey-hint": "Je browser vraagt om een van je passkeys als je verdergaat.",
+  "security.factor-passkey-unsupported": "Dit bevestigen vraagt een van je passkeys, en die kan deze browser niet gebruiken. Probeer een andere browser of een ander apparaat, met JavaScript aan.",
   "security.factor-needed": "Bevestig dat jij het bent om dit te wijzigen.",
   "security.factor-incorrect-code": "De code klopt niet. Vul de nieuwste in die je authenticator-app toont, of een herstelcode die je nog niet hebt gebruikt.",
   "security.factor-passkey-failed": "Bevestigen met een passkey is niet gelukt. Probeer het opnieuw.",
