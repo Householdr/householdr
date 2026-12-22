@@ -9,10 +9,11 @@
 FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661 AS runtime
 LABEL org.opencontainers.image.source=https://github.com/Householdr/householdr \
       org.opencontainers.image.licenses=FSL-1.1-ALv2
-WORKDIR /app
 ENV NODE_ENV=production
-# The files copied in belong to root, so a service can't change its own code.
-USER nonroot
+# /app and the files copied into it belong to root, so a service can't change its own code. Each
+# service switches back to the user without rights once its files are in.
+USER root
+WORKDIR /app
 
 # The SvelteKit server: stateless, any number of replicas behind a reverse proxy.
 FROM runtime AS web
@@ -23,6 +24,7 @@ ENV PORT=3000
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
   CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+USER nonroot
 CMD ["build"]
 
 # The background jobs, bundled with everything they use; any number of replicas.
@@ -32,6 +34,7 @@ COPY apps/worker/build ./build
 ENV WORKER_HEALTH_PORT=3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
   CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:' + process.env.WORKER_HEALTH_PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+USER nonroot
 CMD ["build/index.js"]
 
 # The migrations, run to completion before each release's web app and worker start. The bundle
@@ -40,4 +43,5 @@ FROM runtime AS migrate
 COPY packages/db/package.json ./
 COPY packages/db/migrations ./migrations
 COPY packages/db/build ./build
+USER nonroot
 CMD ["build/migrate-database.js"]
