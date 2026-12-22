@@ -185,6 +185,78 @@ describe('tasks that share a schedule (ADR-0004 §1, clarification)', () => {
     expect(await schedulesOf(h)).toBe(2);
   });
 
+  it('refuse a form of one loaded before their dates changed through the other (ADR-0019 §5)', async () => {
+    const h = await plannedHousehold(db);
+    const outId = await added(h, out);
+    const backId = await added(h, back(outId));
+    const loaded = await versionOf(h, backId);
+    const thursdays = { ...out, start: '2026-10-15', taskId: outId };
+    expect(await editTask(h.head, { ...thursdays, version: await versionOf(h, outId) })).toEqual({
+      ok: true,
+    });
+    // It showed Wednesdays, and sends them back with another name.
+    const renamed = {
+      ...{ ...back(outId), frequency: 'weekly', start: '2026-10-14' },
+      ...{ name: 'Fetch the bins', taskId: backId },
+    };
+    const late = await editTask(h.head, { ...renamed, version: loaded });
+    expect(late).toMatchObject({
+      ok: false,
+      error: 'conflict',
+      current: { name: 'Bring the bins in', start: Temporal.PlainDate.from('2026-10-15') },
+    });
+    expect(await storedOf(h, outId)).toMatchObject({ rules: [{ start: '2026-10-15' }] });
+    // From the version they have now, the head has seen the change, and may undo it.
+    const version = late.ok || late.error !== 'conflict' ? 0 : late.current.version;
+    expect(await editTask(h.head, { ...renamed, version })).toEqual({ ok: true });
+    expect(await storedOf(h, outId)).toMatchObject({ rules: [{ start: '2026-10-14' }] });
+  });
+
+  it('don’t get in each other’s way while the dates they share stay (ADR-0019 §5)', async () => {
+    const h = await plannedHousehold(db);
+    const outId = await added(h, out);
+    const backId = await added(h, back(outId));
+    const other = await added(h, { ...out, name: 'Put the paper out' });
+    const loaded = await versionOf(h, backId);
+    // Another name for one, dates of its own for a task not on the schedule.
+    const version = await versionOf(h, outId);
+    const renamed = { ...out, name: 'Take the bins out', taskId: outId, version };
+    expect(await editTask(h.head, renamed)).toEqual({ ok: true });
+    const moved = {
+      ...out,
+      start: '2026-10-16',
+      taskId: other,
+      version: await versionOf(h, other),
+    };
+    expect(await editTask(h.head, moved)).toEqual({ ok: true });
+    const longer = { ...back(outId), frequency: 'weekly', start: '2026-10-14', duration: 10 };
+    expect(await editTask(h.head, { ...longer, taskId: backId, version: loaded })).toEqual({
+      ok: true,
+    });
+  });
+
+  it('take new dates from one of two forms sent at once, and tell the other (TEST-10)', async () => {
+    const h = await plannedHousehold(db);
+    const outId = await added(h, out);
+    const backId = await added(h, back(outId));
+    // Whichever comes first, and however they overlap.
+    for (const day of ['15', '16', '17', '18', '19', '20', '21', '22']) {
+      const start = `2026-10-${day}`;
+      const forms = [
+        { ...out, start, taskId: outId, version: await versionOf(h, outId) },
+        {
+          ...{ ...back(outId), frequency: 'weekly', start: `2026-11-${day}` },
+          ...{ taskId: backId, version: await versionOf(h, backId) },
+        },
+      ];
+      const results = await Promise.all(forms.map((form) => editTask(h.head, form)));
+      expect(results.map((result) => (result.ok ? 'saved' : result.error)).toSorted()).toEqual([
+        'conflict',
+        'saved',
+      ]);
+    }
+  });
+
   it('join another task’s schedule, leaving their own to go', async () => {
     const h = await plannedHousehold(db);
     const outId = await added(h, out);
