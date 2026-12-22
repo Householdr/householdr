@@ -22,7 +22,10 @@ type AddTemplatesResult =
   | { ok: true; taskIds: string[] }
   /** Only heads change tasks, once signed in with two factors (ADR-0001 §2, ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' }
-  /** Input no form sends: an unknown or repeated template, a malformed day, missing names. */
+  /**
+   * Input no form sends: an unknown or repeated template, a malformed day, a last time for a
+   * template that isn't counted from one, missing names.
+   */
   | { ok: false; error: 'invalid' }
   /** No template was chosen. */
   | { ok: false; error: 'none' }

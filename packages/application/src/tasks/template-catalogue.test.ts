@@ -73,6 +73,17 @@ describe('templateCatalogue (ADR-0007 §2 step 4, §6)', () => {
     expect((await group(h, 'kitchen'))?.templates).toContain('clean-oven');
   });
 
+  it('reads the household’s own copies and areas only (TEST-4)', async () => {
+    const neighbour = await plannedHousehold(db);
+    await neighbour.inIt((tx) => tx.update(households).set({ language: 'nl' }));
+    await added(neighbour, 'clean-oven');
+    await addArea(neighbour.head, { name: 'badkamer', areaNames });
+    const h = await plannedHousehold(db);
+    await h.inIt((tx) => tx.update(households).set({ language: 'nl' }));
+    expect((await group(h, 'kitchen'))?.templates).toContain('clean-oven');
+    expect((await group(h, 'bathroom'))?.name).toEqual({ area: 'bathroom' });
+  });
+
   it('leaves out an area once every template of it is added', async () => {
     const h = await plannedHousehold(db);
     await added(h, 'feed-pets', 'walk-dog', 'clean-litter');
@@ -106,11 +117,17 @@ describe('templateCatalogue (ADR-0007 §2 step 4, §6)', () => {
       ok: false,
       error: 'not-allowed',
     });
-    const withoutTwoFactors = { ...h.head, member: { ...h.head.member, twoFactor: false } };
-    expect(await templateCatalogue(withoutTwoFactors, { areaNames })).toEqual({
-      ok: false,
-      error: 'not-allowed',
-    });
+    for (const member of [
+      { ...h.head.member, twoFactor: false },
+      { ...h.head.member, role: 'child' as const },
+      // A profile without an account never acts for itself (ADR-0018 §4).
+      { ...h.head.member, hasAccount: false },
+    ]) {
+      expect(await templateCatalogue({ ...h.head, member }, { areaNames })).toEqual({
+        ok: false,
+        error: 'not-allowed',
+      });
+    }
     for (const names of [undefined, { nl: areaNames.nl }]) {
       expect(await templateCatalogue(h.head, { areaNames: names })).toEqual({
         ok: false,

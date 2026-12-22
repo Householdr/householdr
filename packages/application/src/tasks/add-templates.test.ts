@@ -376,7 +376,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
     const head = await founded();
     const [oven] = await added(head, 'clean-oven', 'mop');
     const copy = await shown(head, oven ?? '');
-    await editTask(head, {
+    const renamed = await editTask(head, {
       taskId: oven,
       version: copy.version,
       name: 'Oven',
@@ -388,12 +388,22 @@ describe('addTemplates (ADR-0007 §6)', () => {
       onMiss: 'roll over',
       areaId: copy.areaId,
     });
+    expect(renamed).toEqual({ ok: true });
     const result = await addTemplates(head, {
       templates: [{ template: 'dust' }, { template: 'mop' }, { template: 'clean-oven' }],
       areaNames,
     });
     expect(result).toEqual({ ok: false, error: 'added', templates: ['mop', 'clean-oven'] });
     expect((await stored(head)).tasks).toHaveLength(2);
+  });
+
+  it('counts the copies in its own household only (ADR-0007 §2, clarification)', async () => {
+    const neighbour = await founded();
+    await added(neighbour, 'clean-oven');
+    const head = await founded();
+    expect(
+      await addTemplates(head, { templates: [{ template: 'clean-oven' }], areaNames }),
+    ).toMatchObject({ ok: true });
   });
 
   it('adds a template again once its copy is removed (ADR-0001 §1, clarification)', async () => {
