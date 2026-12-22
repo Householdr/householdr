@@ -219,7 +219,8 @@ by the fewest people possible, and every such access is logged with its reason.
 > expires, as a pending e-mail verification of a sign-up is. The **account e-mails** about a change
 > hold the address they go to until they are sent
 > ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification): the new address for the
-> link, the previous one for the notice that it changed.
+> link, the previous one for the notice that it changed. While the link works, the new address it
+> confirms is in the account's export, without the token (§6, clarification).
 
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
