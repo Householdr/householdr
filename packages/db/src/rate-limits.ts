@@ -19,6 +19,21 @@ const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.ge
 const isAfter = (a: Temporal.Instant, b: Temporal.Instant) => Temporal.Instant.compare(a, b) > 0;
 
 /**
+ * The counts under `keys`, each locked until `tx` ends, with a forgotten one for a key never
+ * counted. One statement adds and locks: a count deleted between two would be left unlocked, and
+ * what came next uncounted. `keys` are sorted, so two transactions can't each hold a count the
+ * other one waits for.
+ */
+function lockCounts(tx: Transaction, keys: readonly string[], now: Temporal.Instant) {
+  const forgotten = { count: 0, changedAt: asDate(now), expiresAt: asDate(now) };
+  return tx
+    .insert(rateLimits)
+    .values(keys.map((key) => ({ key, ...forgotten })))
+    .onConflictDoUpdate({ target: rateLimits.key, set: { key: sql`excluded.key` } })
+    .returning();
+}
+
+/**
  * Counts an attempt at `now` under every limit, as a failure until it turns out not to be one
  * (`withdrawAttempt`), unless a limit still makes it wait: then nothing is counted and the answer
  * is until when (ADR-0010 §2, clarification). Concurrent attempts queue on the counts' rows, so a
@@ -34,19 +49,7 @@ export async function countAttempt(
   await deleteForgotten(db, now);
   const keys = [...new Set(limits.map((limit) => limit.key))].sort();
   return db.transaction(async (tx) => {
-    // A forgotten count to lock, for a key never counted. Keys go in one order, so two attempts
-    // can't each hold a count the other one waits for.
-    const forgotten = { count: 0, changedAt: asDate(now), expiresAt: asDate(now) };
-    await tx
-      .insert(rateLimits)
-      .values(keys.map((key) => ({ key, ...forgotten })))
-      .onConflictDoNothing();
-    const rows = await tx
-      .select()
-      .from(rateLimits)
-      .where(inArray(rateLimits.key, keys))
-      .orderBy(rateLimits.key)
-      .for('update');
+    const rows = await lockCounts(tx, keys, now);
     const counts = new Map(
       rows
         .filter((row) => isAfter(asInstant(row.expiresAt), now))
@@ -147,17 +150,7 @@ export async function countAllowed(
   now: Temporal.Instant,
 ): Promise<boolean> {
   const keys = [...new Set(allowances.map((allowance) => allowance.key))].sort();
-  const ended = { count: 0, changedAt: asDate(now), expiresAt: asDate(now) };
-  await tx
-    .insert(rateLimits)
-    .values(keys.map((key) => ({ key, ...ended })))
-    .onConflictDoNothing();
-  const rows = await tx
-    .select()
-    .from(rateLimits)
-    .where(inArray(rateLimits.key, keys))
-    .orderBy(rateLimits.key)
-    .for('update');
+  const rows = await lockCounts(tx, keys, now);
   const open = new Map(
     rows.filter((row) => isAfter(asInstant(row.expiresAt), now)).map((row) => [row.key, row]),
   );
