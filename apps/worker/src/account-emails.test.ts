@@ -169,9 +169,8 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     const queue = await workQueues(context);
     try {
       await waitingAccountEmail(test.context.db, account.id, queue);
-      // The worker sends it as soon as it is queued: draining doesn't wait out its polls, two
-      // seconds apart, and ends once the queue is empty.
-      await queue.drain('account-email');
+      // Draining runs the queue's jobs at once, without waiting out the worker's polls (TEST-2).
+      expect(await queue.drain('account-email')).toMatchObject({ processed: 1, failed: 0 });
       expect(context.mailer.sent.map((mail) => mail.to)).toEqual([account.email]);
     } finally {
       await queue.stop({ graceful: false });
@@ -199,8 +198,7 @@ describe('deleting expired sign-up links (ADR-0012 §5, clarification)', () => {
     const queue = await workQueues(context);
     try {
       await queue.send('expired-sign-up-links', {});
-      // Run as soon as it is queued, without waiting out the worker's polls.
-      await queue.drain('expired-sign-up-links');
+      expect(await queue.drain('expired-sign-up-links')).toMatchObject({ failed: 0 });
       expect(await links()).toEqual(['expired-6@example.org']);
     } finally {
       await queue.stop({ graceful: false });

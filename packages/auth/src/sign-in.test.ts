@@ -5,7 +5,7 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAuth } from './auth';
-import { counterKeys } from './counter-keys';
+import { addressPrefix, counterKeys } from './counter-keys';
 import { signInWithPassword, type SignInContext } from './sign-in';
 import { createTestAccount } from './testing';
 
@@ -44,16 +44,25 @@ const signIn = (email: string, typed: string, address = '192.0.2.1') =>
 const later = (seconds: number) => context.clock.now().add({ seconds });
 /**
  * `count` failures from the addresses `from` gives, each under an e-mail address of its own, made
- * all at once. Their counts don't depend on their order (as "let no burst of attempts past the
- * count" shows), and the password checks, which are slow by design, run side by side rather than
- * one after another, so the test's time doesn't grow with the machine's load.
+ * all at once: the password checks, slow by design, run side by side rather than one after
+ * another, so the test's time doesn't grow with the machine's load. They end as one after another
+ * would: each checked and counted, none turned away by a wait another started, and the network's
+ * count all of them at the test's instant, which is what its wait follows from.
  */
-const failures = (count: number, from: (i: number) => string = () => '192.0.2.1') =>
-  Promise.all(
+const failures = async (count: number, from: (i: number) => string = () => '192.0.2.1') => {
+  const results = await Promise.all(
     Array.from({ length: count }, (_, i) =>
       signIn(`guess-${String(i)}@example.org`, 'wrong', from(i)),
     ),
   );
+  for (const result of results) expect(result).toMatchObject({ error: 'incorrect' });
+  const network = context.counterKey('sign-in:address', addressPrefix(from(0)));
+  const stored = await db
+    .select({ count: rateLimits.count, changedAt: rateLimits.changedAt })
+    .from(rateLimits)
+    .where(eq(rateLimits.key, network));
+  expect(stored).toEqual([{ count, changedAt: new Date(context.clock.now().epochMilliseconds) }]);
+};
 
 describe('signing in with a password (ADR-0010 §2)', () => {
   it('starts a session in a __Host- cookie (ADR-0017 §4)', async () => {
@@ -153,7 +162,7 @@ describe('the waits after failures (ADR-0010 §2, clarification)', () => {
   });
 
   it('start after 20 failures from an IP address, across e-mail addresses', async () => {
-    for (const result of await failures(21)) expect(result).toMatchObject({ error: 'incorrect' });
+    await failures(21);
     expect(await signIn('another@example.org', 'wrong')).toEqual({
       ok: false,
       error: 'wait',
