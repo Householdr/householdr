@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -67,7 +68,7 @@
   </dl>
   {#if data.flags['email-change']}
     <a
-      href="/security#email"
+      href={resolve('/security#email')}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['account.change-email']()}

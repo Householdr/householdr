@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance, type SubmitFunction } from '$app/forms';
+  import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -59,13 +60,16 @@
   {#if outcome === 'expired' || outcome === 'taken'}
     <!-- The address stays as it was: where to ask for a new link, or choose another address. -->
     <a
-      href="/security#email"
+      href={resolve('/security#email')}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['change-email.settings']()}
     </a>
   {:else if outcome}
-    <a href="/" class="flex min-h-11 items-center self-start underline underline-offset-4">
+    <a
+      href={resolve('/')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
       {m['change-email.continue']()}
     </a>
   {:else}
