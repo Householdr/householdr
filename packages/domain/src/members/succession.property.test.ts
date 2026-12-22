@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { headCandidates, type HeadCandidate } from './succession';
 
@@ -15,8 +15,8 @@ const candidate: fc.Arbitrary<HeadCandidate> = fc.record({
 const household = fc.uniqueArray(candidate, { selector: ({ id }) => id, maxLength: 8 });
 
 describe('headCandidates, for any household (ADR-0018 §2)', () => {
-  it('gives the same order whatever order the members come in', () => {
-    fc.assert(
+  it('gives the same order whatever order the members come in', async () => {
+    await fc.assert(
       fc.property(
         household.chain((members) =>
           fc.tuple(
@@ -31,8 +31,8 @@ describe('headCandidates, for any household (ADR-0018 §2)', () => {
     );
   });
 
-  it('lists exactly the adults with an account, the longest in the household first', () => {
-    fc.assert(
+  it('lists exactly the adults with an account, the longest in the household first', async () => {
+    await fc.assert(
       fc.property(household, (members) => {
         const listed = headCandidates(members);
         expect(new Set(listed)).toEqual(

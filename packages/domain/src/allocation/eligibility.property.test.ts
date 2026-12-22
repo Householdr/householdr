@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { HouseholdCalendar } from '../schedules/week';
 import { isEligible, type Candidate, type Constraint } from './eligibility';
@@ -48,8 +48,8 @@ const eligible = (
   );
 
 describe('eligibility invariants (ADR-0001 §7)', () => {
-  it('never gives an excluded task, or anything to a member without a fair portion', () => {
-    fc.assert(
+  it('never gives an excluded task, or anything to a member without a fair portion', async () => {
+    await fc.assert(
       fc.property(candidate, minimumAge, window, (m, age, w) => {
         expect(eligible(m, age, 'excluded', w)).toBe(false);
         for (const c of [undefined, 'allowed', 'bound'] as const) {
@@ -59,8 +59,8 @@ describe('eligibility invariants (ADR-0001 §7)', () => {
     );
   });
 
-  it('only widens when a head allows or binds', () => {
-    fc.assert(
+  it('only widens when a head allows or binds', async () => {
+    await fc.assert(
       fc.property(candidate, minimumAge, window, (m, age, w) => {
         if (eligible(m, age, undefined, w)) {
           expect(eligible(m, age, 'allowed', w)).toBe(true);
@@ -71,8 +71,8 @@ describe('eligibility invariants (ADR-0001 §7)', () => {
     );
   });
 
-  it('never grows with another absence', () => {
-    fc.assert(
+  it('never grows with another absence', async () => {
+    await fc.assert(
       fc.property(candidate, minimumAge, window, absence, (m, age, w, extra) => {
         const away = {
           ...m,

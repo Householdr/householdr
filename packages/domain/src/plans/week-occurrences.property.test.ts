@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { occurrences, type Timing } from '../schedules/occurrence';
 import type { AwayPeriod } from '../schedules/since-last-done';
@@ -106,8 +106,8 @@ const days = (from: Temporal.PlainDate, count: number) =>
   Array.from({ length: count }, (_, i) => from.add({ days: i }));
 
 describe('plan generation invariants (ADR-0001 §7, ADR-0004 §4, ADR-0005 §5)', () => {
-  it('plans every week at home, never inside an away period, and places each floating occurrence once', () => {
-    fc.assert(
+  it('plans every week at home, never inside an away period, and places each floating occurrence once', async () => {
+    await fc.assert(
       fc.property(household, ({ calendar, tasks, away }) => {
         const placedIn = new Map<string, Temporal.PlainDate>();
         const plannedWeeks: Temporal.PlainDate[] = [];
@@ -171,8 +171,8 @@ describe('plan generation invariants (ADR-0001 §7, ADR-0004 §4, ADR-0005 §5)'
     );
   }, 60_000);
 
-  it('plans none of a schedule’s dates already gone in a week begun (ADR-0007 §3)', () => {
-    fc.assert(
+  it('plans none of a schedule’s dates already gone in a week begun (ADR-0007 §3)', async () => {
+    await fc.assert(
       fc.property(
         household,
         fc.integer({ min: 0, max: weeks - 1 }),
@@ -199,8 +199,8 @@ describe('plan generation invariants (ADR-0001 §7, ADR-0004 §4, ADR-0005 §5)'
     );
   }, 30_000);
 
-  it('does not depend on the order of the tasks', () => {
-    fc.assert(
+  it('does not depend on the order of the tasks', async () => {
+    await fc.assert(
       fc.property(
         household.chain((h) =>
           fc.tuple(fc.constant(h), fc.shuffledSubarray(h.tasks, { minLength: h.tasks.length })),
