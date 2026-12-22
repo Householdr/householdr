@@ -2,7 +2,6 @@ import { comparisons, schedules, tasks, type Transaction } from '@householdr/db'
 import {
   estimateBurdens,
   intervalTimesPerYear,
-  templates,
   timesPerYear,
   type BurdenEstimate,
   type Evidence,
@@ -13,10 +12,10 @@ import { taskNameOf } from '../tasks/task-name';
 
 /**
  * The household's tasks as burden estimates see them (ADR-0003 §1–§2): every recurring task still
- * in it, by name, starting at its template's seed burden if it is a template's copy, or at 1.0 if
- * it is the household's own (§2, clarification; ADR-0007 §4), weighted by how often it occurs in
- * the next 12 months from `today` (ADR-0004 §7). One-off tasks come and go and aren't compared, so
- * their burden stays 1.0 (ADR-0003 §3a, clarification).
+ * in it, by name, starting at its stored prior (its template's seed burden when it was added if it
+ * is a template's copy, or 1.0 if it is the household's own; §2, clarification; ADR-0007 §4, §6),
+ * weighted by how often it occurs in the next 12 months from `today` (ADR-0004 §7). One-off tasks
+ * come and go and aren't compared, so their burden stays 1.0 (ADR-0003 §3a, clarification).
  */
 export async function burdenTasks(tx: Transaction, today: Temporal.PlainDate) {
   const rows = await tx
@@ -24,6 +23,7 @@ export async function burdenTasks(tx: Transaction, today: Temporal.PlainDate) {
       id: tasks.id,
       name: tasks.name,
       template: tasks.template,
+      prior: tasks.prior,
       everyCount: tasks.everyCount,
       everyUnit: tasks.everyUnit,
       rules: schedules.rules,
@@ -48,7 +48,7 @@ export async function burdenTasks(tx: Transaction, today: Temporal.PlainDate) {
   return rows.map((row) => ({
     id: row.id,
     ...taskNameOf(row),
-    prior: row.template === null ? 1 : templates[row.template].burden,
+    prior: row.prior,
     weight: weightOf(row),
   }));
 }

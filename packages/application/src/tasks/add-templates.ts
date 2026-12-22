@@ -132,6 +132,8 @@ export async function addTemplates(
           template,
           duration: seed.duration,
           minimumAge: seed.minimumAge,
+          // Its seed as it is now, which a later catalogue change leaves alone (ADR-0007 §6).
+          prior: seed.burden,
           areaId: areaIds.get(seed.area) ?? null,
           scheduleId,
           ...columns,

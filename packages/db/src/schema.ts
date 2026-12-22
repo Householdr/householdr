@@ -686,6 +686,12 @@ export const tasks = pgTable(
     /** In whole years, if it has one (ADR-0001 §3, clarification). */
     minimumAge: smallint(),
     /**
+     * The burden every member's estimate of it starts from (ADR-0003 §2): a template's copy its
+     * seed burden as it was when the copy was added, which later catalogue changes leave alone
+     * (ADR-0007 §4, §6); any other task the neutral 1.0.
+     */
+    prior: doublePrecision().notNull().default(1),
+    /**
      * The task whose next occurrence goes to whoever does this one, if any (ADR-0001 §7,
      * clarification). Removing that task clears it.
      */
@@ -723,6 +729,7 @@ export const tasks = pgTable(
     ),
     check('tasks_on_miss', sql`${t.onMiss} in ('roll over', 'lapse')`),
     check('tasks_minimum_age', sql`${t.minimumAge} is null or ${t.minimumAge} between 1 and 17`),
+    check('tasks_prior', sql`${t.prior} > 0`),
     // Another task of its own household, never itself.
     foreignKey({
       name: 'tasks_linked_to',
