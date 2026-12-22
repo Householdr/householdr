@@ -1,0 +1,1 @@
+A file that counts as code, to reproduce #197 on main's pull-request workflow. Never merged.
