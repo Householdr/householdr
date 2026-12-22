@@ -89,6 +89,15 @@ will then be closed.
 > Children's accounts and guardianships stay as they are; the household no longer appears among
 > their households.
 
+> **Clarification (2026-12-22):** for the choice to stay theirs, a former member's record keeps
+> **which account it was**. That gives the account no access to the household and no membership of
+> it. It only lets the account's own pages list the households it has left, change how each one
+> shows the person, and include them in *Download my data*
+> ([ADR-0012](0012-privacy-and-data-protection.md) §6). The link is removed when the account is
+> deleted, which fixes the choice as it then is
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10, clarification), and goes
+> with the household when it is deleted.
+
 ### 3. Whereabouts: no more than the plan needs
 
 | Information | What others in the household see |
@@ -118,6 +127,15 @@ Heads run the household; they don't run other adults.
   which already take shares into account, but not the share values, which could reveal illness or
   disability. Any head can change a share, their own included; the activity log shows that it
   changed (§5).
+
+> **Clarification (2026-12-22):** a head **steps down** on the household's page. While another head
+> remains, they become an adult member at once. As the household's **last** head, the role passes
+> as when they leave (§2, clarification): to an adult member with an account they name, who can
+> decline it, or otherwise by the rule. When no adult with an account could take it, they can't step
+> down, and can still leave, which closes the household. Stepping down asks them to confirm it is
+> them if their sign-in isn't recent, as handing over the head role does
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6). Like the role passing when
+> a head leaves, it isn't logged; everyone sees who the heads are (§7).
 
 ### 5. Power is visible
 

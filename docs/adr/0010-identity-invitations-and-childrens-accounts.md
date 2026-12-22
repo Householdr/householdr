@@ -337,6 +337,31 @@ A child can take part in three ways, in increasing independence:
   their name as a profile without an account. A guardian can delete a managed account. How long
   anything is kept afterwards belongs to the privacy ADR.
 
+> **Clarification (2026-12-22):** deleting an account ends each of its **adult** memberships the
+> way **leaving** does ([ADR-0005](0005-membership-and-availability.md) §4, clarifications): the
+> person becomes a former member of each household, shown as "Former member" or under their name
+> ([ADR-0012](0012-privacy-and-data-protection.md) §6). That is what "under their name as a profile
+> without an account" above comes to. They choose once, on the delete page, for all those
+> households, and "Former member" is chosen until they pick their name. Households they had already
+> left keep the choice made for each, which the delete page links to so it can be changed first
+> ([ADR-0018](0018-household-safety.md) §2, clarification).
+>
+> Where they are the household's **last head**, the role passes by the rule, to the adult with an
+> account longest in the household ([ADR-0018](0018-household-safety.md) §2, clarification), and
+> the delete page names who that gives each household to; someone who wants to name a successor
+> leaves that household first. Where no other adult with an account is left, the household closes
+> as when they leave, which the delete page warns of.
+>
+> A **child** who deletes their own account doesn't leave, since a child can't: their profile stays
+> a member of each household, without an account, and heads act for it as for any profile. Its
+> guardians keep guarding that profile in the households they belong to (§9, clarification).
+>
+> The **guardianships** the account holds end with it. The delete page warns when that leaves a
+> child without a guardian, but doesn't stop the deletion
+> ([ADR-0018](0018-household-safety.md) §2). Consents it gave are kept for their year
+> ([ADR-0012](0012-privacy-and-data-protection.md) §5, clarification). Deleting an account is not
+> logged, as leaving isn't ([ADR-0018](0018-household-safety.md) §8), and sends no e-mail.
+
 ## Alternatives considered
 
 - **Magic links or e-mail codes as a sign-in method.** Convenient, but they make the mailbox the only
