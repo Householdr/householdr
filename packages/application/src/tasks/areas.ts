@@ -12,7 +12,7 @@ import { areaNameOf, byName, type AreaName } from './task-name';
 export type Area = { id: string } & AreaName;
 
 /** An area's name: plain text of 1 to 50 characters (ADR-0001 §1, clarification). */
-const areaName = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(50));
+export const areaName = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(50));
 
 /** Which area a change is for: an id the household's areas could have, or none of them. */
 const areaReference = v.looseObject({ areaId: v.pipe(v.string(), v.uuid()) });

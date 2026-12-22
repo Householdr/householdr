@@ -1,0 +1,284 @@
+import {
+  accounts,
+  areas,
+  households,
+  inHousehold,
+  passkeys,
+  tasks,
+  type Database,
+} from '@householdr/db';
+import { testDatabase } from '@householdr/db/testing';
+import type { CatalogueArea } from '@householdr/domain';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHousehold } from '../households/create-household';
+import { membership } from '../households/membership';
+import { settableClock } from '../testing';
+import { addTemplates } from './add-templates';
+import { addArea, renameArea } from './areas';
+import { taskToEdit } from './task-to-edit';
+
+let db: Database;
+let close: () => Promise<void>;
+beforeAll(async () => {
+  ({ db, close } = await testDatabase());
+});
+afterAll(() => close());
+
+let next = 0;
+/** Thursday 8 October 2026, 10:00 in Brussels. */
+const morning = Temporal.Instant.from('2026-10-08T08:00:00Z');
+
+/** The catalogue's area names as a household reads them, as the page passes them in. */
+const areaNames: Record<'en' | 'nl', Record<CatalogueArea, string>> = {
+  en: {
+    kitchen: 'Kitchen',
+    bathroom: 'Bathroom',
+    'living-spaces': 'Living spaces',
+    bedrooms: 'Bedrooms',
+    laundry: 'Laundry',
+    waste: 'Waste',
+    outdoor: 'Outdoor',
+    pets: 'Pets',
+    admin: 'Admin',
+  },
+  nl: {
+    kitchen: 'Keuken',
+    bathroom: 'Badkamer',
+    'living-spaces': 'Leefruimtes',
+    bedrooms: 'Slaapkamers',
+    laundry: 'Was en strijk',
+    waste: 'Afval',
+    outdoor: 'Buiten',
+    pets: 'Huisdieren',
+    admin: 'Administratie',
+  },
+};
+
+/**
+ * A household in Brussels in `language`, and its founding head with two factors, as the guard
+ * finds them.
+ */
+const founded = async (language: 'en' | 'nl' = 'en') => {
+  const [account] = await db
+    .insert(accounts)
+    .values({ name: 'Robin', email: `robin-${String(++next)}@example.org`, culture: 'en-BE' })
+    .returning({ id: accounts.id });
+  if (!account) throw new Error('No account');
+  await db.insert(passkeys).values({
+    userId: account.id,
+    publicKey: 'a-key',
+    credentialID: `credential-${String(++next)}`,
+    counter: 0,
+    deviceType: 'singleDevice',
+    backedUp: false,
+  });
+  const result = await createHousehold(
+    {
+      db,
+      actor: { account: account.id, twoFactor: true },
+      account: { id: account.id, managed: false, guardians: [] },
+    },
+    {
+      name: 'Ash Lane',
+      headName: 'Robin',
+      country: 'BE',
+      timeZone: 'Europe/Brussels',
+      language: 'en',
+      weekStartDay: 1,
+      adult: true,
+    },
+  );
+  if (!result.ok) throw new Error(`Not created: ${result.error}`);
+  // In Dutch, as a household can be once Dutch is offered (ADR-0016 §1, §2).
+  await inHousehold(db, result.householdId, (tx) => tx.update(households).set({ language }));
+  const member = await membership({ db }, account.id, result.householdId);
+  if (!member) throw new Error('Not a member');
+  return {
+    db,
+    clock: settableClock(morning),
+    householdId: result.householdId,
+    member,
+    areaNames: areaNames[language],
+  };
+};
+
+type Head = Awaited<ReturnType<typeof founded>>;
+
+/** Adds `templates`, each without saying when it was last done, and gives the copies' ids. */
+const added = async (head: Head, ...templates: string[]) => {
+  const result = await addTemplates(head, {
+    templates: templates.map((template) => ({ template })),
+    areaNames: head.areaNames,
+  });
+  if (!result.ok) throw new Error(`Not added: ${result.error}`);
+  return result.taskIds;
+};
+
+/** The household's tasks and areas as stored. */
+const stored = (head: Head) =>
+  inHousehold(db, head.householdId, async (tx) => ({
+    tasks: await tx
+      .select({
+        id: tasks.id,
+        name: tasks.name,
+        template: tasks.template,
+        areaId: tasks.areaId,
+      })
+      .from(tasks),
+    areas: await tx
+      .select({ id: areas.id, name: areas.name, template: areas.template })
+      .from(areas),
+  }));
+
+/** The task `taskId` as its page shows it. */
+const shown = async (head: Head, taskId: string) => {
+  const result = await taskToEdit(head, { taskId });
+  if (!result.ok) throw new Error(`Not shown: ${result.error}`);
+  return result.task;
+};
+
+describe('addTemplates (ADR-0007 §6)', () => {
+  it('adds a template’s copy, named by its template, with its seeds and schedule', async () => {
+    const head = await founded();
+    const [oven] = await added(head, 'clean-oven');
+    if (!oven) throw new Error('No copy');
+    const { tasks: rows } = await stored(head);
+    expect(rows).toEqual([
+      { id: oven, name: null, template: 'clean-oven', areaId: expect.any(String) as string },
+    ]);
+    expect(await shown(head, oven)).toMatchObject({
+      template: 'clean-oven',
+      duration: 45,
+      minimumAge: 14,
+      frequency: 'since-last-done',
+      every: { count: 3, unit: 'months' },
+      onMiss: 'roll over',
+    });
+  });
+
+  it('puts copies in one area for their catalogue area, which stays theirs once renamed', async () => {
+    const head = await founded();
+    const [dinner, oven] = await added(head, 'cook-dinner', 'clean-oven');
+    const first = await stored(head);
+    expect(first.areas).toEqual([
+      { id: expect.any(String) as string, name: null, template: 'kitchen' },
+    ]);
+    const [kitchen] = first.areas;
+    if (!kitchen) throw new Error('No area');
+    expect(first.tasks.map(({ id, areaId }) => [id, areaId])).toEqual(
+      expect.arrayContaining([
+        [dinner, kitchen.id],
+        [oven, kitchen.id],
+      ]),
+    );
+    await renameArea(head, { areaId: kitchen.id, name: 'Kookhoek' });
+    const [fridge] = await added(head, 'clean-fridge');
+    const second = await stored(head);
+    expect(second.areas).toEqual([{ id: kitchen.id, name: 'Kookhoek', template: 'kitchen' }]);
+    expect(second.tasks.find(({ id }) => id === fridge)?.areaId).toBe(kitchen.id);
+  });
+
+  it('puts a copy in the household’s own area of its area’s name in the household’s language', async () => {
+    const dutch = await founded('nl');
+    await addArea(dutch, { name: 'keuken' });
+    await added(dutch, 'clean-oven');
+    const inOwn = await stored(dutch);
+    expect(inOwn.areas).toEqual([
+      { id: expect.any(String) as string, name: 'keuken', template: null },
+    ]);
+    expect(inOwn.tasks[0]?.areaId).toBe(inOwn.areas[0]?.id);
+
+    // "Kitchen" is the English name, which isn't this household's language.
+    const other = await founded('nl');
+    await addArea(other, { name: 'Kitchen' });
+    await added(other, 'clean-oven');
+    const { areas: both } = await stored(other);
+    expect(both).toEqual(
+      expect.arrayContaining([
+        { id: expect.any(String) as string, name: 'Kitchen', template: null },
+        { id: expect.any(String) as string, name: null, template: 'kitchen' },
+      ]),
+    );
+    expect(both).toHaveLength(2);
+  });
+
+  it('adds the bins weekly, out the evening before until the collection, lapsing (ADR-0004 §4)', async () => {
+    const head = await founded();
+    const [bins] = await added(head, 'bin-general');
+    if (!bins) throw new Error('No copy');
+    expect(await shown(head, bins)).toMatchObject({
+      frequency: 'weekly',
+      start: Temporal.PlainDate.from('2026-10-08'),
+      onMiss: 'lapse',
+      window: {
+        from: { dayOffset: -1, time: Temporal.PlainTime.from('18:00') },
+        to: { dayOffset: 0, time: Temporal.PlainTime.from('07:00') },
+      },
+    });
+  });
+
+  it('spreads the first due dates of those nobody knows the last time of (ADR-0004 §8)', async () => {
+    const head = await founded();
+    const [oven, bedding, fridge] = await added(
+      head,
+      'clean-oven',
+      'change-bedding',
+      'clean-fridge',
+    );
+    const starts = await Promise.all(
+      [bedding, fridge, oven].map(async (id) => (await shown(head, id ?? '')).start.toString()),
+    );
+    // Over 14, 31 and 92 days from today, shortest first.
+    expect(starts).toEqual(['2026-10-08', '2026-10-18', '2026-12-08']);
+  });
+
+  it('is first due an interval after it was last done, but never before today', async () => {
+    const head = await founded();
+    const result = await addTemplates(head, {
+      templates: [
+        { template: 'clean-oven', lastDone: '2026-09-01' },
+        { template: 'clean-fridge', lastDone: '2025-10-08' },
+      ],
+      areaNames: head.areaNames,
+    });
+    if (!result.ok) throw new Error(`Not added: ${result.error}`);
+    const [oven, fridge] = result.taskIds;
+    expect((await shown(head, oven ?? '')).start.toString()).toBe('2026-12-01');
+    expect((await shown(head, fridge ?? '')).start.toString()).toBe('2026-10-08');
+  });
+
+  const oven = [{ template: 'clean-oven' }];
+  it.each([
+    ['an unknown template', { templates: [{ template: 'polish-silver' }] }],
+    ['no templates', { templates: [] }],
+    ['the same template twice', { templates: [{ template: 'mop' }, { template: 'mop' }] }],
+    ['a last time tomorrow', { templates: [{ template: 'clean-oven', lastDone: '2026-10-09' }] }],
+    ['a last time that is no day', { templates: [{ ...oven[0], lastDone: '2026-02-30' }] }],
+    [
+      'a last time for one on a frequency',
+      { templates: [{ template: 'mop', lastDone: '2026-10-01' }] },
+    ],
+    ['no name for its area', { templates: oven, areaNames: { bathroom: 'Badkamer' } }],
+    ['an empty name for its area', { templates: oven, areaNames: { kitchen: ' ' } }],
+    [
+      'a name for no catalogue area',
+      { templates: oven, areaNames: { kitchen: 'Keuken', attic: 'Zolder' } },
+    ],
+  ])('refuses %s, and adds nothing', async (_case, input: object) => {
+    const head = await founded('nl');
+    const sent = { areaNames: head.areaNames, ...input };
+    expect(await addTemplates(head, sent)).toEqual({ ok: false, error: 'invalid' });
+    expect(await stored(head)).toEqual({ tasks: [], areas: [] });
+  });
+
+  it('is only for heads (ADR-0001 §2)', async () => {
+    const head = await founded();
+    const adult = { ...head, member: { ...head.member, role: 'adult' as const } };
+    const input = { templates: [{ template: 'mop' }], areaNames: head.areaNames };
+    expect(await addTemplates(adult, input)).toEqual({
+      ok: false,
+      error: 'not-allowed',
+    });
+    expect(await stored(head)).toEqual({ tasks: [], areas: [] });
+  });
+});

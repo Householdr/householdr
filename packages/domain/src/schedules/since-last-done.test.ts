@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dueDate,
   dueness,
+  firstDueDate,
   isAway,
   sinceLastDoneOccurrence,
   spreadFirstDueDates,
@@ -165,5 +166,23 @@ describe('isAway (ADR-0005 §5)', () => {
     const days = ['2026-10-11', '2026-10-12', '2026-10-14', '2026-10-15', '2026-10-20'];
     expect(days.map((day) => isAway(date(day), periods))).toEqual([false, true, true, false, true]);
     expect(isAway(date('2026-10-12'), [])).toBe(false);
+  });
+});
+
+describe('firstDueDate (ADR-0007 §6)', () => {
+  it('is due an interval after it was last done, a missing day moving to the next month', () => {
+    const monthly = { count: 1, unit: 'months' } as const;
+    expect(firstDueDate(monthly, date('2027-01-31'), date('2027-01-31'))).toEqual(
+      date('2027-03-01'),
+    );
+    expect(
+      firstDueDate({ count: 2, unit: 'weeks' }, date('2027-01-04'), date('2027-01-10')),
+    ).toEqual(date('2027-01-18'));
+  });
+
+  it('is due today, not in the past, when it was last done long ago', () => {
+    expect(
+      firstDueDate({ count: 1, unit: 'months' }, date('2026-01-15'), date('2027-01-10')),
+    ).toEqual(date('2027-01-10'));
   });
 });

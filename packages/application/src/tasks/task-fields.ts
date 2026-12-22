@@ -101,7 +101,10 @@ export type TaskInput = {
   duration: number;
   /** The area it is in, if any: the use cases check it is one of the household's (ADR-0001 §1). */
   areaId?: string;
-} & (
+} & TaskRepeatInput;
+
+/** How often a task is done, and when, as its form or its template has it (ADR-0004). */
+export type TaskRepeatInput =
   | {
       frequency: Frequency;
       start: Temporal.PlainDate;
@@ -130,8 +133,7 @@ export type TaskInput = {
       start: Temporal.PlainDate;
       everyCount: number;
       everyUnit: Interval['unit'];
-    }
-);
+    };
 
 /** What a task being changed has already, which stays allowed even once it has passed. */
 export interface KeptDays {
