@@ -8,11 +8,10 @@ import {
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import type { CatalogueArea } from '@householdr/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
-import { settableClock, untilWaitedOn } from '../testing';
+import { areaNamesByLanguage, settableClock, untilWaitedOn } from '../testing';
 import { addTemplates } from './add-templates';
 import { addArea, renameArea } from './areas';
 import { editTask } from './edit-task';
@@ -29,34 +28,7 @@ let next = 0;
 /** Thursday 8 October 2026, 10:00 in Brussels. */
 const morning = Temporal.Instant.from('2026-10-08T08:00:00Z');
 
-/**
- * The catalogue's area names in every language, as the page passes them in: the household's
- * language picks which it reads its areas by.
- */
-const areaNames: Record<'en' | 'nl', Record<CatalogueArea, string>> = {
-  en: {
-    kitchen: 'Kitchen',
-    bathroom: 'Bathroom',
-    'living-spaces': 'Living spaces',
-    bedrooms: 'Bedrooms',
-    laundry: 'Laundry',
-    waste: 'Waste',
-    outdoor: 'Outdoor',
-    pets: 'Pets',
-    admin: 'Admin',
-  },
-  nl: {
-    kitchen: 'Keuken',
-    bathroom: 'Badkamer',
-    'living-spaces': 'Leefruimtes',
-    bedrooms: 'Slaapkamers',
-    laundry: 'Was en strijk',
-    waste: 'Afval',
-    outdoor: 'Buiten',
-    pets: 'Huisdieren',
-    admin: 'Administratie',
-  },
-};
+const areaNames = areaNamesByLanguage;
 
 /**
  * A household in Brussels in `language`, and its founding head with two factors, as the guard
@@ -175,7 +147,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
         [oven, kitchen.id],
       ]),
     );
-    await renameArea(head, { areaId: kitchen.id, name: 'Kookhoek' });
+    await renameArea(head, { areaId: kitchen.id, name: 'Kookhoek', areaNames });
     const [fridge] = await added(head, 'clean-fridge');
     const second = await stored(head);
     expect(second.areas).toEqual([{ id: kitchen.id, name: 'Kookhoek', template: 'kitchen' }]);
@@ -184,7 +156,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
 
   it('puts a copy in the household’s own area of its area’s name in the household’s language', async () => {
     const dutch = await founded('nl');
-    await addArea(dutch, { name: 'keuken' });
+    await addArea(dutch, { name: 'keuken', areaNames });
     await added(dutch, 'clean-oven');
     const inOwn = await stored(dutch);
     expect(inOwn.areas).toEqual([
@@ -196,7 +168,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
   it('matches by the names in the household’s language, not another it is given', async () => {
     // "Kitchen" is the English name, which isn't this household's language.
     const dutch = await founded('nl');
-    await addArea(dutch, { name: 'Kitchen' });
+    await addArea(dutch, { name: 'Kitchen', areaNames });
     await added(dutch, 'clean-oven');
     const { areas: both } = await stored(dutch);
     expect(both).toEqual(
@@ -234,7 +206,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
 
   it('matches and adds areas in its own household only (ADR-0001 §1)', async () => {
     const neighbour = await founded('nl');
-    await addArea(neighbour, { name: 'Keuken' });
+    await addArea(neighbour, { name: 'Keuken', areaNames });
     const dutch = await founded('nl');
     await added(dutch, 'clean-oven');
     expect((await stored(dutch)).areas).toEqual([
@@ -251,7 +223,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
     await added(dutch, 'change-bedding');
     const [bedrooms] = (await stored(dutch)).areas;
     if (!bedrooms) throw new Error('No area');
-    await renameArea(dutch, { areaId: bedrooms.id, name: 'Keuken' });
+    await renameArea(dutch, { areaId: bedrooms.id, name: 'Keuken', areaNames });
     const [oven] = await added(dutch, 'clean-oven');
     const { areas: one, tasks: copies } = await stored(dutch);
     expect(one).toEqual([{ id: bedrooms.id, name: 'Keuken', template: 'bedrooms' }]);
@@ -265,9 +237,9 @@ describe('addTemplates (ADR-0007 §6)', () => {
     const bedrooms = both.find(({ template }) => template === 'bedrooms');
     const kitchen = both.find(({ template }) => template === 'kitchen');
     if (!bedrooms || !kitchen) throw new Error('No areas');
-    await renameArea(dutch, { areaId: kitchen.id, name: 'Kook' });
-    await renameArea(dutch, { areaId: bedrooms.id, name: 'Keuken' });
-    await renameArea(dutch, { areaId: kitchen.id, name: 'Kookhoek' });
+    await renameArea(dutch, { areaId: kitchen.id, name: 'Kook', areaNames });
+    await renameArea(dutch, { areaId: bedrooms.id, name: 'Keuken', areaNames });
+    await renameArea(dutch, { areaId: kitchen.id, name: 'Kookhoek', areaNames });
     const [fridge] = await added(dutch, 'clean-fridge');
     const { tasks: copies } = await stored(dutch);
     expect(copies.find(({ id }) => id === fridge)?.areaId).toBe(kitchen.id);

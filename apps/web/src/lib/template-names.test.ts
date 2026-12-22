@@ -4,11 +4,13 @@ import {
   areaNameText,
   byName,
   catalogueAreaName,
+  catalogueAreaNames,
   changedName,
   nameOf,
   templateDescription,
   templateName,
 } from './template-names';
+import { locales } from '#lib/paraglide/runtime.js';
 import { inLanguage } from './testing';
 
 // The catalogue's words in every maintained language (ADR-0016 §6): a template's name follows
@@ -28,6 +30,14 @@ describe('the catalogue’s names', () => {
     expect(templateName('clean-oven', { locale: 'en' })).toBe('Clean the oven');
     expect(templateName('clean-oven', { locale: 'nl' })).toBe('De oven poetsen');
     expect(catalogueAreaName('kitchen', { locale: 'nl' })).toBe('Keuken');
+  });
+
+  it('gives every area’s name in every language, whoever reads the page (ADR-0007 §6, clarification)', async () => {
+    const names = await inLanguage('nl', () => Promise.resolve(catalogueAreaNames()));
+    expect(Object.keys(names)).toEqual([...locales]);
+    expect(names.en.kitchen).toBe('Kitchen');
+    expect(names.nl.kitchen).toBe('Keuken');
+    for (const locale of locales) expect(Object.keys(names[locale])).toEqual([...catalogueAreas]);
   });
 
   it('says a task’s or an area’s name in the reader’s language, or as typed', async () => {

@@ -1,7 +1,7 @@
 import { addArea, listAreas, removeArea, renameArea } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { areaNameText, byName, changedName } from '#lib/template-names.js';
+import { areaNameText, byName, catalogueAreaNames, changedName } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -34,11 +34,12 @@ const text = (form: FormData, field: string) => {
 };
 
 export const actions = {
-  // Adds an area, by a head (ADR-0001 §1, clarification).
+  // Adds an area, by a head (ADR-0001 §1, clarification), with the catalogue's area names it
+  // keeps apart from in the household's language (ADR-0007 §6, clarification).
   add: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const name = text(await request.formData(), 'name');
-    const result = await addArea(context, { name });
+    const result = await addArea(context, { name, areaNames: catalogueAreaNames() });
     if (result.ok) return { added: areaNameText(result) };
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'not-found') error(404);
@@ -52,7 +53,11 @@ export const actions = {
     const areaId = text(form, 'areaId');
     const name = text(form, 'name');
     // The name it showed, sent back unchanged, keeps a catalogue area following the reader.
-    const result = await renameArea(context, { areaId, name: changedName(form, name) });
+    const result = await renameArea(context, {
+      areaId,
+      name: changedName(form, name),
+      areaNames: catalogueAreaNames(),
+    });
     if (result.ok) return { renamed: areaNameText(result) };
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'not-found') error(404);

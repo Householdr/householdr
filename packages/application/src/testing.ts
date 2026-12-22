@@ -124,6 +124,36 @@ export async function followTemplate(
   );
 }
 
+/**
+ * The catalogue's area names in every language, as a page passes them in: the household's language
+ * picks the names it reads its areas by (ADR-0007 §6, clarification). Invented for tests, apart
+ * from the messages.
+ */
+export const areaNamesByLanguage: Record<'en' | 'nl', Record<CatalogueArea, string>> = {
+  en: {
+    kitchen: 'Kitchen',
+    bathroom: 'Bathroom',
+    'living-spaces': 'Living spaces',
+    bedrooms: 'Bedrooms',
+    laundry: 'Laundry',
+    waste: 'Waste',
+    outdoor: 'Outdoor',
+    pets: 'Pets',
+    admin: 'Admin',
+  },
+  nl: {
+    kitchen: 'Keuken',
+    bathroom: 'Badkamer',
+    'living-spaces': 'Leefruimtes',
+    bedrooms: 'Slaapkamers',
+    laundry: 'Was en strijk',
+    waste: 'Afval',
+    outdoor: 'Buiten',
+    pets: 'Huisdieren',
+    admin: 'Administratie',
+  },
+};
+
 /** Adds the catalogue's area `area` to the household, following the reader, and gives its id. */
 export async function catalogueArea(context: InHousehold, area: CatalogueArea): Promise<string> {
   const [row] = await inHousehold(context.db, context.householdId, (tx) =>

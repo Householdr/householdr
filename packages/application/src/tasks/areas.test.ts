@@ -2,7 +2,7 @@ import { areas, households, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { catalogueArea, untilWaitedOn } from '../testing';
+import { areaNamesByLanguage as areaNames, catalogueArea, untilWaitedOn } from '../testing';
 import { addTask } from './add-task';
 import { addArea, listAreas, removeArea, renameArea } from './areas';
 import { editTask } from './edit-task';
@@ -27,11 +27,24 @@ const areaId = async (h: PlannedHousehold, name: string) => {
   return area.id;
 };
 
+/** A household that reads its catalogue areas in Dutch, as one can once Dutch is offered. */
+const dutch = async () => {
+  const h = await plannedHousehold(db);
+  await h.inIt((tx) => tx.update(households).set({ language: 'nl' }));
+  return h;
+};
+
 describe('areas (ADR-0001 §1, clarification)', () => {
   it('are added by heads and seen by every member, by name', async () => {
     const h = await plannedHousehold(db);
-    expect(await addArea(h.head, { name: ' Kitchen ' })).toEqual({ ok: true, name: 'Kitchen' });
-    expect(await addArea(h.head, { name: 'Bathroom' })).toEqual({ ok: true, name: 'Bathroom' });
+    expect(await addArea(h.head, { name: ' Kitchen ', areaNames })).toEqual({
+      ok: true,
+      name: 'Kitchen',
+    });
+    expect(await addArea(h.head, { name: 'Bathroom', areaNames })).toEqual({
+      ok: true,
+      name: 'Bathroom',
+    });
     expect(await listAreas(h.adult)).toMatchObject({
       ok: true,
       household: 'Ash Lane',
@@ -39,7 +52,7 @@ describe('areas (ADR-0001 §1, clarification)', () => {
       mayChange: false,
     });
     expect(await listAreas(h.head)).toMatchObject({ mayChange: true });
-    expect(await addArea(h.adult, { name: 'Garden' })).toEqual({
+    expect(await addArea(h.adult, { name: 'Garden', areaNames })).toEqual({
       ok: false,
       error: 'not-allowed',
     });
@@ -52,29 +65,101 @@ describe('areas (ADR-0001 §1, clarification)', () => {
       // As adding a template's copy does: the household's lock, then the area.
       await tx.select({ id: households.id }).from(households).for('update');
       await tx.insert(areas).values({ householdId: h.householdId, name: 'Keuken' });
-      adding = addArea(h.head, { name: 'keuken' });
+      adding = addArea(h.head, { name: 'keuken', areaNames });
       await untilWaitedOn(tx);
     });
     expect(await adding).toEqual({ ok: false, error: 'taken' });
   });
 
+  it('are renamed one at a time, so a name a template’s copy brings at the same moment is taken (CODE-3)', async () => {
+    const h = await dutch();
+    await addArea(h.head, { name: 'Zolder', areaNames });
+    const attic = await areaId(h, 'Zolder');
+    let renaming: ReturnType<typeof renameArea> | undefined;
+    await h.inIt(async (tx) => {
+      // As adding a template's copy does: the household's lock, then its catalogue area.
+      await tx.select({ id: households.id }).from(households).for('update');
+      await tx
+        .insert(areas)
+        .values({ householdId: h.householdId, name: null, template: 'kitchen' });
+      renaming = renameArea(h.head, { areaId: attic, name: 'keuken', areaNames });
+      await untilWaitedOn(tx);
+    });
+    expect(await renaming).toEqual({ ok: false, error: 'taken' });
+  });
+
+  it('keep apart from a catalogue area’s name as the household reads it, while that area follows the reader (ADR-0007 §6, clarification)', async () => {
+    const h = await dutch();
+    const kitchen = await catalogueArea(h.head, 'kitchen');
+    const taken = { ok: false, error: 'taken' };
+    expect(await addArea(h.head, { name: 'keuken', areaNames })).toEqual(taken);
+    await addArea(h.head, { name: 'Zolder', areaNames });
+    const attic = await areaId(h, 'Zolder');
+    expect(await renameArea(h.head, { areaId: attic, name: 'KEUKEN', areaNames })).toEqual(taken);
+    // In the household's language, not the head's: Dutch, whoever adds it.
+    expect(await addArea(h.head, { name: 'Kitchen', areaNames })).toEqual({
+      ok: true,
+      name: 'Kitchen',
+    });
+    // Renamed, the kitchen leaves its catalogue name free.
+    await renameArea(h.head, { areaId: kitchen, name: 'Kookhoek', areaNames });
+    expect(await renameArea(h.head, { areaId: attic, name: 'Keuken', areaNames })).toEqual({
+      ok: true,
+      name: 'Keuken',
+    });
+  });
+
+  it('rename a catalogue area to its own name as the household reads it', async () => {
+    const h = await dutch();
+    const kitchen = await catalogueArea(h.head, 'kitchen');
+    expect(await renameArea(h.head, { areaId: kitchen, name: 'keuken', areaNames })).toEqual({
+      ok: true,
+      name: 'keuken',
+    });
+  });
+
+  it('refuse catalogue area names that leave out the household’s language or an area', async () => {
+    const h = await dutch();
+    await addArea(h.head, { name: 'Zolder', areaNames });
+    const attic = await areaId(h, 'Zolder');
+    const invalid = { ok: false, error: 'invalid' };
+    for (const names of [
+      undefined,
+      { en: areaNames.en },
+      { ...areaNames, nl: { kitchen: 'Keuken' } },
+      { ...areaNames, nl: { ...areaNames.nl, kitchen: ' ' } },
+      { ...areaNames, nl: { ...areaNames.nl, kitchen: 'x'.repeat(51) } },
+    ]) {
+      expect(await addArea(h.head, { name: 'Kelder', areaNames: names })).toEqual(invalid);
+      expect(await renameArea(h.head, { areaId: attic, name: 'Kelder', areaNames: names })).toEqual(
+        invalid,
+      );
+    }
+  });
+
   it('refuse a name that is empty, too long, or another area’s whatever the case', async () => {
     const h = await plannedHousehold(db);
-    await addArea(h.head, { name: 'Kitchen' });
-    expect(await addArea(h.head, { name: '  ' })).toEqual({ ok: false, error: 'invalid' });
-    expect(await addArea(h.head, { name: 'x'.repeat(51) })).toEqual({
+    await addArea(h.head, { name: 'Kitchen', areaNames });
+    expect(await addArea(h.head, { name: '  ', areaNames })).toEqual({
       ok: false,
       error: 'invalid',
     });
-    expect(await addArea(h.head, { name: 'KITCHEN' })).toEqual({ ok: false, error: 'taken' });
-    await addArea(h.head, { name: 'Garden' });
+    expect(await addArea(h.head, { name: 'x'.repeat(51), areaNames })).toEqual({
+      ok: false,
+      error: 'invalid',
+    });
+    expect(await addArea(h.head, { name: 'KITCHEN', areaNames })).toEqual({
+      ok: false,
+      error: 'taken',
+    });
+    await addArea(h.head, { name: 'Garden', areaNames });
     const garden = await areaId(h, 'Garden');
-    expect(await renameArea(h.head, { areaId: garden, name: 'kitchen' })).toEqual({
+    expect(await renameArea(h.head, { areaId: garden, name: 'kitchen', areaNames })).toEqual({
       ok: false,
       error: 'taken',
     });
     // Its own name, in another case, is fine.
-    expect(await renameArea(h.head, { areaId: garden, name: 'GARDEN' })).toEqual({
+    expect(await renameArea(h.head, { areaId: garden, name: 'GARDEN', areaNames })).toEqual({
       ok: true,
       name: 'GARDEN',
     });
@@ -82,7 +167,7 @@ describe('areas (ADR-0001 §1, clarification)', () => {
 
   it('group the tasks given one, and leave them without one once removed', async () => {
     const h = await plannedHousehold(db);
-    await addArea(h.head, { name: 'Kitchen' });
+    await addArea(h.head, { name: 'Kitchen', areaNames });
     const kitchen = await areaId(h, 'Kitchen');
     const dishes = {
       name: 'Do the dishes',
@@ -113,7 +198,7 @@ describe('areas (ADR-0001 §1, clarification)', () => {
   it('are changed on a task, and refused if not the household’s', async () => {
     const h = await plannedHousehold(db);
     const other = await plannedHousehold(db);
-    await addArea(other.head, { name: 'Garden' });
+    await addArea(other.head, { name: 'Garden', areaNames });
     const theirs = await areaId(other, 'Garden');
     const taskId = await h.task('Mow the lawn', 40, 'weekly', '2026-10-12');
     const mow = {
@@ -130,7 +215,7 @@ describe('areas (ADR-0001 §1, clarification)', () => {
       error: 'invalid',
       fields: ['area'],
     });
-    await addArea(h.head, { name: 'Garden' });
+    await addArea(h.head, { name: 'Garden', areaNames });
     const garden = await areaId(h, 'Garden');
     expect(await editTask(h.head, { ...mow, areaId: garden })).toEqual({ ok: true });
     expect(await taskToEdit(h.head, { taskId })).toMatchObject({
@@ -141,9 +226,12 @@ describe('areas (ADR-0001 §1, clarification)', () => {
   it('keep a catalogue area following the reader when saved without a name, and rename it with one (ADR-0007 §6)', async () => {
     const h = await plannedHousehold(db);
     const kitchen = await catalogueArea(h.head, 'kitchen');
-    expect(await renameArea(h.head, { areaId: kitchen })).toEqual({ ok: true, area: 'kitchen' });
+    expect(await renameArea(h.head, { areaId: kitchen, areaNames })).toEqual({
+      ok: true,
+      area: 'kitchen',
+    });
     expect(await listAreas(h.adult)).toMatchObject({ areas: [{ id: kitchen, area: 'kitchen' }] });
-    expect(await renameArea(h.head, { areaId: kitchen, name: 'Kookhoek' })).toEqual({
+    expect(await renameArea(h.head, { areaId: kitchen, name: 'Kookhoek', areaNames })).toEqual({
       ok: true,
       name: 'Kookhoek',
     });
@@ -157,10 +245,16 @@ describe('areas (ADR-0001 §1, clarification)', () => {
     const kitchen = await catalogueArea(h.head, 'kitchen');
     const neighbours = await plannedHousehold(db);
     const theirs = await catalogueArea(neighbours.head, 'kitchen');
-    for (const input of [{ areaId: kitchen }, { areaId: kitchen, name: 'Kookhoek' }]) {
+    for (const input of [
+      { areaId: kitchen, areaNames },
+      { areaId: kitchen, name: 'Kookhoek', areaNames },
+    ]) {
       expect(await renameArea(h.adult, input)).toEqual({ ok: false, error: 'not-allowed' });
     }
-    for (const input of [{ areaId: theirs }, { areaId: theirs, name: 'Kookhoek' }]) {
+    for (const input of [
+      { areaId: theirs, areaNames },
+      { areaId: theirs, name: 'Kookhoek', areaNames },
+    ]) {
       expect(await renameArea(h.head, input)).toEqual({ ok: false, error: 'not-found' });
     }
     expect(await listAreas(h.adult)).toMatchObject({ areas: [{ id: kitchen, area: 'kitchen' }] });
