@@ -2,6 +2,7 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { tick } from 'svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FactorFields from '#lib/components/FactorFields.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -18,6 +19,7 @@
   let heading = $state<HTMLElement>();
   let passkeysHeading = $state<HTMLElement>();
   let removeHeading = $state<HTMLElement>();
+  let addHeading = $state<HTMLElement>();
   let passwordHeading = $state<HTMLElement>();
   let emailHeading = $state<HTMLElement>();
   let twoFactorHeading = $state<HTMLElement>();
@@ -66,7 +68,10 @@
   /** What the last change to the passkeys did, for their status message (UI-12). */
   const passkeysStatus = $derived.by(() => {
     if (passkeys.outcome === 'added') return m['security.passkey-added']();
-    if (passkeys.outcome === 'not-added') return m['security.passkey-failed']();
+    if (passkeys.outcome === 'not-added' || passkeys.outcome === 'refused') {
+      return m['security.passkey-failed']();
+    }
+    if (passkeys.outcome === 'expired') return m['security.passkey-add-expired']();
     if (form?.done === 'passkey-removed') return m['security.passkey-removed']();
     if (form?.done === 'passkey-not-found') return m['security.passkey-not-found']();
     return '';
@@ -84,6 +89,20 @@
       : undefined,
   );
   const removeFactor = $derived(factorProblemOf('remove-passkey'));
+
+  /**
+   * Adding a passkey, in two steps (ADR-0028 §3): a factor confirms it first; then the browser makes
+   * the passkey, on a click of its own, as some browsers make one only right after a click.
+   */
+  const addFactor = $derived(factorProblemOf('add-passkey'));
+  const addConfirmed = $derived(form?.adding === true && !passkeys.confirmationUsed);
+
+  /** Adds the passkey. Its button leaves once that is done or too late, so the focus moves on. */
+  async function addPasskey() {
+    await passkeys.add();
+    await tick();
+    if (!addConfirmed) passkeysHeading?.focus();
+  }
 
   /** Why no link went to the new address, in words (CODE-13). */
   const emailProblem = $derived.by(() => {
@@ -143,8 +162,8 @@
     switch (form?.twoFactor) {
       case 'incorrect':
         return m['security.setup-incorrect']();
-      case 'not-started':
-        return m['security.setup-not-started']();
+      case 'setup-gone':
+        return m['security.setup-gone']();
       case 'unavailable':
         return m['security.two-factor-unavailable']();
       case 'head':
@@ -156,6 +175,7 @@
     }
   });
   const turnOffFactor = $derived(factorProblemOf('two-factor-off'));
+  const finishFactor = $derived(factorProblemOf('two-factor-on', { inline: true }));
   const newCodesFactor = $derived(factorProblemOf('recovery-codes'));
 
   /** Two-factor's state, and what the last change to it did, for its status message (UI-12). */
@@ -180,21 +200,16 @@
   };
 
   /** What confirming it's you is now good for, for the next 10 minutes (ADR-0010 §6, UI-12). */
-  const confirmedStatus = $derived.by(() => {
-    if (!data.confirmed || !data.changeable) return '';
-    return data.confirmFor === 'remove-member'
+  const confirmedStatus = $derived(
+    data.confirmed && data.changeable && data.confirmFor === 'remove-member'
       ? m['security.confirmed-member']()
-      : m['security.confirmed']();
-  });
+      : '',
+  );
 
   /** Confirms it's you with one of the account's passkeys, then shows the page again. */
   async function confirmWithPasskey() {
     if (await passkeys.sign('/security/passkeys/confirm')) {
-      const confirmed =
-        data.confirmFor === 'remove-member'
-          ? resolve('/security?confirm=remove-member&confirmed')
-          : resolve('/security?confirmed');
-      await goto(confirmed, { refreshAll: true });
+      await goto(resolve('/security?confirm=remove-member&confirmed'), { refreshAll: true });
     }
   }
 
@@ -258,14 +273,11 @@
   {/if}
 
   {#if data.confirming}
-    <!-- What still asks for a sign-in in the last 10 minutes (ADR-0010 §6). -->
+    <!-- For the page that sent someone here: it asks for a sign-in in the last 10 minutes (ADR-0010
+         §6). -->
     <section aria-labelledby="confirm" class="flex flex-col gap-4">
       <h2 id="confirm" class="text-lg font-semibold">{m['security.confirm']()}</h2>
-      <p id="confirm-intro">
-        {data.confirmFor === 'remove-member'
-          ? m['security.confirm-intro-member']()
-          : m['security.confirm-intro']()}
-      </p>
+      <p id="confirm-intro">{m['security.confirm-intro-member']()}</p>
       {#key form}
         {#key passkeys.attempts}
           {#if confirmProblem}
@@ -521,8 +533,63 @@
           />
         </form>
       {/if}
-      {#if data.changeable && passkeys.supported}
-        <Button type="button" onclick={passkeys.add}>{m['security.add-passkey']()}</Button>
+      {#if passkeys.supported}
+        {#if addConfirmed}
+          <div class="flex flex-col gap-4">
+            <h3 id="add-passkey" tabindex="-1" bind:this={addHeading} class="font-semibold">
+              {m['security.add-passkey-now']()}
+            </h3>
+            <p id="add-passkey-intro">{m['security.add-passkey-now-intro']()}</p>
+            <Button type="button" onclick={addPasskey} aria-describedby="add-passkey-intro">
+              {m['security.add-passkey-now']()}
+            </Button>
+          </div>
+        {:else if asking('add-passkey')}
+          <form
+            method="POST"
+            action="?/addPasskey"
+            use:enhance={afterChange(() => addHeading)}
+            aria-labelledby="add-passkey"
+            class="flex flex-col gap-4"
+          >
+            <h3 id="add-passkey" tabindex="-1" bind:this={addHeading} class="font-semibold">
+              {m['security.add-passkey']()}
+            </h3>
+            {#key form}
+              {#key passkeys.attempts}
+                {#if addFactor}
+                  <ErrorSummary
+                    heading={m['security.passkey-add-failed']()}
+                    message={addFactor.message}
+                    fields={factorField('add-factor', addFactor)}
+                  />
+                {/if}
+              {/key}
+            {/key}
+            <FactorFields
+              id="add-factor"
+              password={data.factor.password}
+              code={data.factor.code}
+              passkey={withPasskey}
+              submit={m['security.add-passkey-continue']()}
+              onpasskey={confirmWith('add-passkey')}
+              problem={addFactor?.message}
+              field={addFactor?.field}
+            />
+          </form>
+        {:else}
+          <!-- Asks for a factor first, here (ADR-0028 §3). -->
+          <form
+            method="POST"
+            action="?/addPasskey"
+            use:enhance={afterChange(
+              () => addHeading,
+              () => addHeading,
+            )}
+          >
+            <Button type="submit">{m['security.add-passkey']()}</Button>
+          </form>
+        {/if}
       {/if}
       <p role="status">{passkeysStatus}</p>
     </section>
@@ -536,15 +603,23 @@
       <p>{m['security.two-factor-intro']()}</p>
       <p role="status">{twoFactorStatus}</p>
       {#key form}
-        {#if twoFactorProblem}
-          <ErrorSummary
-            heading={m['security.two-factor-failed']()}
-            message={twoFactorProblem}
-            fields={form?.twoFactor === 'incorrect'
-              ? [{ id: 'setup-code', problem: twoFactorProblem }]
-              : []}
-          />
-        {/if}
+        {#key passkeys.attempts}
+          {#if twoFactorProblem}
+            <ErrorSummary
+              heading={m['security.two-factor-failed']()}
+              message={twoFactorProblem}
+              fields={form?.twoFactor === 'incorrect'
+                ? [{ id: 'setup-code', problem: twoFactorProblem }]
+                : []}
+            />
+          {:else if finishFactor}
+            <ErrorSummary
+              heading={m['security.two-factor-failed']()}
+              message={finishFactor.message}
+              fields={factorField('finish-factor', finishFactor)}
+            />
+          {/if}
+        {/key}
       {/key}
       {#if recoveryCodes}
         <h3 id="recovery-codes" tabindex="-1" bind:this={codesHeading} class="font-semibold">
@@ -586,6 +661,8 @@
               use:enhance={afterChange(() => codesHeading)}
               class="flex flex-col gap-4"
             >
+              <!-- Says which setup this is, should another have been started elsewhere since. -->
+              <input type="hidden" name="key" value={setup.key} />
               <div class="flex flex-col gap-2">
                 <Label for="setup-code">{m['security.setup-code']()}</Label>
                 <Input
@@ -607,7 +684,17 @@
                   problem={form?.twoFactor === 'incorrect' ? twoFactorProblem : undefined}
                 />
               </div>
-              <Button type="submit">{m['security.setup-submit']()}</Button>
+              <!-- Turning it on asks for one of the account's factors, with the code (ADR-0028 §3). -->
+              <FactorFields
+                id="finish-factor"
+                password={data.factor.password}
+                code={data.factor.code}
+                passkey={withPasskey}
+                submit={m['security.setup-submit']()}
+                onpasskey={confirmWith('two-factor-on')}
+                problem={finishFactor?.message}
+                field={finishFactor?.field}
+              />
             </form>
           </li>
         </ol>
@@ -704,7 +791,7 @@
             <Button type="submit" variant="outline">{m['security.turn-off']()}</Button>
           </form>
         {/if}
-      {:else if data.changeable}
+      {:else}
         <form method="POST" action="?/startTwoFactor" use:enhance={afterChange(() => setupHeading)}>
           <Button type="submit">{m['security.turn-on']()}</Button>
         </form>

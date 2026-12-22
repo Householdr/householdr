@@ -94,7 +94,14 @@ const signedIn = async () => {
  */
 const passkeyOnly = async (person: { session: Session; cookie: Cookie }) => {
   const authenticator = testAuthenticator();
-  const added = await addTestPasskey(context, person.session, person.cookie, client, authenticator);
+  const added = await addTestPasskey(
+    context,
+    person.session,
+    person.cookie,
+    client,
+    testPasswordFactor(password),
+    authenticator,
+  );
   if (!added.ok) throw new Error(`No passkey: ${added.error}`);
   await test.context.db.delete(credentials).where(eq(credentials.userId, person.session.accountId));
   return authenticator;
@@ -253,7 +260,11 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
     // A passkey each: two answers of one authenticator at once could reach the library in either
     // order, and it refuses a signature counter lower than the last one it saw.
     const another = testAuthenticator();
-    expect(await addTestPasskey(context, session, cookie, client, another)).toEqual({ ok: true });
+    // Its first passkey confirms adding the other, as the account has no password.
+    const adding = await testPasskeyFactor(context, session, cookie, 'add-passkey', authenticator);
+    expect(await addTestPasskey(context, session, cookie, client, adding, another)).toEqual({
+      ok: true,
+    });
     const [first, second] = [
       await testPasskeyFactor(context, session, cookie, 'password', authenticator),
       await testPasskeyFactor(context, session, cookie, 'password', another),

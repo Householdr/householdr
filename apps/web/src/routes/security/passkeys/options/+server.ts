@@ -13,7 +13,8 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies }) =>
   const session = passkeysSession(locals);
   requireSameOrigin(request, url);
   const result = await passkeyOptions(await authContext(), session, request.headers);
-  // The sign-in isn't recent: the page asks to confirm it's you first (ADR-0010 §6).
+  // Adding wasn't confirmed with a factor in this session, or it was over five minutes ago: the page
+  // asks for one (ADR-0028 §3).
   if (!result.ok) return Response.json({ error: result.error }, { status: 403 });
   for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
   return Response.json(result.options);

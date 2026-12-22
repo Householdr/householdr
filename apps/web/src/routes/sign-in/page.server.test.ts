@@ -3,6 +3,7 @@ import { recordingLogger } from '@householdr/application/testing';
 import { currentSession, signInWithPassword } from '@householdr/auth';
 import {
   createTestAccount,
+  testPasswordFactor,
   testSignInContext,
   turnOnTestTwoFactor,
 } from '@householdr/auth/testing';
@@ -139,7 +140,7 @@ describe('the sign-in page with two-factor on (ADR-0010 §2)', () => {
     const { session } = await currentSession(test.context.auth, headers);
     if (!session) throw new Error('No session');
     const context = { ...test.context, queue, logger: recordingLogger() };
-    await turnOnTestTwoFactor(context, session, cookie);
+    await turnOnTestTwoFactor(context, session, cookie, testPasswordFactor(password));
 
     const { thrown, set } = await submit({ email, password });
     expect(isRedirect(thrown) && thrown).toMatchObject({
