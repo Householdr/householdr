@@ -245,21 +245,22 @@ These are excluded on purpose, however often they are requested:
   > becomes an adult member, unless the household is paused (below). Where it was the last head,
   > the role passes by the rule of §2, and the new head acts once their account has two factors
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3). A suspended account can't
-  > name a successor, and never becomes head by that rule, whoever's leaving brings it into play.
+  > name a successor, and that rule passes over it while an adult with an account who isn't
+  > suspended remains, whoever's leaving brings the rule into play.
   > Once the account is an adult member, a head can unlink it from its profile and invite the
   > person to that profile again (ADR-0010 §5, §8), and later propose them as head again
   > (ADR-0010 §3). Where the role passes this way, the activity log (§5) shows that it passed by
   > the rule, naming no one as having done it and saying nothing of the suspension, whose reason
   > stays in the operator's log (§8, above).
   >
-  > With **no other adult with an account who isn't suspended**, the suspended account stays head
-  > and the household is **paused**, not closed: nothing is planned or sent for it. It resumes,
-  > with the account still head, when the suspension is lifted. If the account is closed first,
-  > the household follows §2's rule for its last head leaving, and closes if no adult with an
-  > account remains. The same holds when a last head who isn't suspended leaves and every other
-  > adult with an account is suspended: the household is paused, with no head, until a suspension
-  > is lifted, when §2's rule gives the role to the longest-standing of those no longer suspended,
-  > or until those accounts are all closed, when it closes.
+  > With **no other adult with an account who isn't suspended**, the household is **paused**, not
+  > closed: the suspended account stays head, and nothing is planned or sent for it. The same holds
+  > when a last head who isn't suspended leaves and every other adult with an account is
+  > suspended: the longest-standing of them becomes head by §2's rule, and the household is paused.
+  > A paused household resumes as soon as an adult with an account in it is no longer suspended;
+  > if that isn't the head, the role passes to them by §2's rule, as at a suspension (above). If
+  > the head's account is closed, §2's rule applies again, as for a last head leaving, and the
+  > household closes if no adult with an account remains.
   >
   > **Guardianships** stay with the suspended account, which can't use them while it is
   > suspended, until the account is closed, as when the person is invited again (ADR-0010 §8). They
