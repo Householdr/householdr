@@ -3479,7 +3479,11 @@
     "needsReview": ["nl"]
   },
   "change-email.continue": {
-    "note": "Link after confirming, to the app.",
+    "note": "Link to the app, after the address changed, or when the link is another account's.",
+    "needsReview": ["nl"]
+  },
+  "change-email.settings": {
+    "note": "Link to the e-mail address section of the security page, when the link no longer works or the address got an account: where to ask for a new link. Like the unsubscribe page's link to its settings.",
     "needsReview": ["nl"]
   },
   "account.change-email": {

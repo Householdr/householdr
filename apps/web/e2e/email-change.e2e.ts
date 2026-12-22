@@ -1,4 +1,4 @@
-import { expect, expectAccessible, forceFlags, signInWithForm, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, signInWithForm, test } from './fixtures';
 import { emailChangeLink, forgetMail, mailTo } from './mail';
 
 // Changing the account's e-mail address on the security page, confirmed by a link to the new one
@@ -93,14 +93,132 @@ for (const javaScriptEnabled of [true, false]) {
         'This link no longer works. It works once, within 30 minutes. Ask for a new one on the security page.',
       );
       await expect(page.getByRole('button', { name: 'Use this address' })).toHaveCount(0);
-      await expect(page.getByRole('link', { name: 'Continue to Householdr' })).toHaveAttribute(
+      // Where to ask for a new one.
+      await expect(page.getByRole('link', { name: 'E-mail address settings' })).toHaveAttribute(
         'href',
-        '/',
+        '/security#email',
       );
       if (javaScriptEnabled) await expectAccessible(page, 'a link that no longer works');
     });
+
+    test('another account opening the link changes nothing, and it still works for its own (ADR-0017 §2)', async ({
+      page,
+      browser,
+      accounts,
+      account,
+    }) => {
+      const newAddress = `new-${test.info().testId}@example.org`;
+      await forgetMail(newAddress);
+      await signInWithForm(page, account);
+      const section = page.getByRole('region', { name: 'E-mail address', exact: true });
+      await section.getByLabel('New e-mail address').fill(newAddress);
+      await section.getByRole('button', { name: 'Send the link' }).click();
+      await expect(section.getByRole('status')).toContainText(newAddress);
+      const link = await emailChangeLink(newAddress);
+
+      const other = {
+        email: `other-${test.info().testId}@example.org`,
+        password: account.password,
+      };
+      await accounts.add(other);
+      const otherDevice = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
+      const otherPage = await otherDevice.newPage();
+      await signInWithForm(otherPage, other);
+      await otherPage.goto(link);
+      await expect(otherPage.getByRole('status')).toHaveText(
+        'This link is for another account than the one you’re signed in to, so nothing changed. Sign in to that account, then open the link again.',
+      );
+      await expect(otherPage.getByRole('button', { name: 'Use this address' })).toHaveCount(0);
+      // It names neither account.
+      await expect(otherPage.getByRole('main')).not.toContainText(newAddress);
+      await expect(otherPage.getByRole('main')).not.toContainText(account.email);
+      if (javaScriptEnabled) await expectAccessible(otherPage, 'a link of another account');
+      await otherPage.goto('/security');
+      await expect(
+        otherPage.getByRole('region', { name: 'E-mail address', exact: true }),
+      ).toContainText(`Your account’s address is ${other.email}.`);
+      await otherDevice.close();
+
+      await page.goto(link);
+      await page.getByRole('button', { name: 'Use this address' }).click();
+      await expect(page.getByRole('status')).toHaveText(
+        `Your e-mail address is now ${newAddress}.`,
+      );
+    });
+
+    test('an older sign-in confirms it’s you first, then can change the address (ADR-0010 §6)', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await signInWithForm(page, account);
+      await accounts.signedInLongAgo(account.email);
+      await page.reload();
+      const section = page.getByRole('region', { name: 'E-mail address', exact: true });
+      await expect(section.getByLabel('New e-mail address')).toHaveCount(0);
+      // The step that comes first may be scrolled out of view, so the section links to it.
+      const first = section.getByRole('link', { name: 'To change it, first confirm it’s you' });
+      await expect(first).toHaveAttribute('href', '#confirm');
+      if (javaScriptEnabled) await expectAccessible(page, 'the e-mail address before confirming');
+      await first.click();
+      await expect(page).toHaveURL('/security#confirm');
+      const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
+      await confirm.getByLabel('Password').fill(account.password);
+      await confirm.getByRole('button', { name: 'Confirm' }).click();
+      await expect(page).toHaveURL('/security?confirmed');
+      await expect(section.getByLabel('New e-mail address')).toBeVisible();
+      await expect(
+        section.getByRole('link', { name: 'To change it, first confirm it’s you' }),
+      ).toHaveCount(0);
+    });
+
+    test('a refused address says why, next to the field, keeping what was typed (UI-10)', async ({
+      page,
+      account,
+    }) => {
+      await signInWithForm(page, account);
+      const section = page.getByRole('region', { name: 'E-mail address', exact: true });
+      await section.getByLabel('New e-mail address').fill(account.email);
+      await section.getByRole('button', { name: 'Send the link' }).click();
+      const summary = page.getByRole('region', { name: 'No link was sent' });
+      await expect(summary).toContainText('That is your address already.');
+      await expect(summary).toBeFocused();
+      await expect(
+        summary.getByRole('link', { name: 'That is your address already.' }),
+      ).toHaveAttribute('href', '#new-email');
+      const field = section.getByLabel('New e-mail address');
+      await expect(field).toHaveValue(account.email);
+      await expect(field).toHaveAttribute('aria-invalid', 'true');
+      if (javaScriptEnabled) await expectAccessible(page, 'a refused address');
+    });
   });
 }
+
+test('the account page links to the e-mail address while its flag is on (CODE-20)', async ({
+  page,
+  context,
+  baseURL,
+  account,
+}) => {
+  const withAccountPage = { ...flags, 'account-page': true };
+  await forceFlags(context, baseURL, withAccountPage);
+  await signInWithForm(page, account);
+  await page.goto('/account');
+  const change = page.getByRole('link', { name: 'Change your e-mail address' });
+  await expect(change).toHaveAttribute('href', '/security#email');
+  await change.click();
+  await expect(page).toHaveURL('/security#email');
+  await expect(
+    page
+      .getByRole('region', { name: 'E-mail address', exact: true })
+      .getByLabel('New e-mail address'),
+  ).toBeVisible();
+
+  await forceFlags(context, baseURL, { ...withAccountPage, 'email-change': false });
+  await page.goto('/account');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Change your e-mail address' })).toHaveCount(0);
+});
 
 test('changing the address isn’t there while its flag is off (CODE-20)', async ({
   page,

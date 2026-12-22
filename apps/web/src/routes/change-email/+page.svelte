@@ -9,15 +9,28 @@
 
   let heading: HTMLHeadingElement | undefined = $state();
 
-  /** What became of the link, in words; empty while it can still be used. */
+  /** What became of the link: changed, or why not; nothing while it can still be used. */
+  const outcome = $derived.by(() => {
+    if (form?.changed) return 'changed';
+    if (form?.error) return form.error;
+    if (data.otherAccount) return 'other-account';
+    return data.address ? undefined : 'expired';
+  });
+
+  /** The outcome in words (CODE-13). */
   const status = $derived.by(() => {
-    if (form?.changed) return m['change-email.done']({ email: form.changed });
-    if (form?.error === 'taken') return m['change-email.taken']();
-    if (form?.error === 'other-account' || data.otherAccount) {
-      return m['change-email.other-account']();
+    switch (outcome) {
+      case 'changed':
+        return m['change-email.done']({ email: form?.changed ?? '' });
+      case 'taken':
+        return m['change-email.taken']();
+      case 'other-account':
+        return m['change-email.other-account']();
+      case 'expired':
+        return m['change-email.expired']();
+      default:
+        return '';
     }
-    if (form?.error === 'expired' || !data.address) return m['change-email.expired']();
-    return '';
   });
 
   // The button leaves once it is pressed, so the focus goes to the heading above the outcome
@@ -43,7 +56,15 @@
   <!-- Takes no room while empty, but stays in place to be announced (UI-12). -->
   <p role="status" class="wrap-break-word empty:-mb-6">{status}</p>
 
-  {#if status}
+  {#if outcome === 'expired' || outcome === 'taken'}
+    <!-- The address stays as it was: where to ask for a new link, or choose another address. -->
+    <a
+      href="/security#email"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['change-email.settings']()}
+    </a>
+  {:else if outcome}
     <a href="/" class="flex min-h-11 items-center self-start underline underline-offset-4">
       {m['change-email.continue']()}
     </a>

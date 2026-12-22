@@ -1263,5 +1263,6 @@
   "change-email.taken": "Dit adres heeft intussen een eigen account, dus je adres blijft zoals het was.",
   "change-email.other-account": "Deze link hoort bij een ander account dan dat waarop je bent aangemeld, dus er is niets veranderd. Meld je aan op dat account en open de link dan opnieuw.",
   "change-email.continue": "Verder naar Householdr",
+  "change-email.settings": "Instellingen van je e-mailadres",
   "account.change-email": "Je e-mailadres wijzigen"
 }

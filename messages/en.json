@@ -1263,5 +1263,6 @@
   "change-email.taken": "This address has an account of its own by now, so your address stays as it was.",
   "change-email.other-account": "This link is for another account than the one you’re signed in to, so nothing changed. Sign in to that account, then open the link again.",
   "change-email.continue": "Continue to Householdr",
+  "change-email.settings": "E-mail address settings",
   "account.change-email": "Change your e-mail address"
 }
