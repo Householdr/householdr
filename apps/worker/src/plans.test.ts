@@ -170,9 +170,9 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
         ? result.members.flatMap((m) => m.history.map((w) => w.start.toString()))
         : [];
     };
-    // The worker runs the tick, then the settlement it queues, each as soon as it is queued: draining
-    // skips the polls, two seconds apart, and the settlements the tick queues for other tests'
-    // households with it (TEST-2).
+    // The worker runs the tick, then every settlement it queues, other tests' households' included,
+    // each as soon as it is queued: draining doesn't wait out the worker's polls, two seconds apart,
+    // so this household's settlement isn't held up behind theirs (TEST-2).
     try {
       await queue.send('plan-tick', {});
       await queue.drain('plan-tick');
