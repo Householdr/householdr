@@ -4,7 +4,7 @@
 # Each service gets only the settings it reads. The web app and the worker never see the password of
 # the role that owns the tables, which row-level security doesn't bind (ADR-0008 §9). Neither gets
 # Flipt's settings: a self-hosted instance runs on the flag registry's defaults (ADR-0015 §4), so it
-# has exactly the features a release has released.
+# gets exactly the released features.
 name: householdr
 
 x-database-url: &database-url postgres://householdr_app:${APP_DATABASE_PASSWORD:?Set APP_DATABASE_PASSWORD in .env}@postgres:5432/householdr
@@ -34,7 +34,7 @@ services:
       timeout: 5s
       retries: 20
 
-  # Brings the database up to this release, then exits. The others start only once it succeeded.
+  # Brings the database up to this release, then exits. The others start only once it has succeeded.
   migrate:
     image: ghcr.io/householdr/householdr-migrate:${HOUSEHOLDR_VERSION:?Set HOUSEHOLDR_VERSION in .env}
     environment:

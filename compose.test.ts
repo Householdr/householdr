@@ -61,14 +61,17 @@ describe('compose.yaml', () => {
     for (const name of notPassedOn) expect(compose).not.toContain(name);
   });
 
-  it("gives the owner's password only to postgres, its first-start script and migrate", () => {
+  it("gives the owner's and the superuser's passwords only to the services that need them", () => {
     expect(blocks().get('migrate')).toContain('MIGRATION_DATABASE_URL');
     expect(holders('MIGRATION_DATABASE_PASSWORD')).toEqual(['configs', 'migrate', 'postgres']);
     expect(holders('MIGRATION_DATABASE_URL')).toEqual(['migrate']);
     expect(holders('POSTGRES_PASSWORD')).toEqual(['postgres']);
+    // An anchor in a service could carry a password into another service without naming it there.
+    const anchors = [...blocks()].filter(([, text]) => /[:-]\s+&[\w-]+/.test(text));
+    expect(anchors.map(([name]) => name)).toEqual(['x-database-url']);
   });
 
-  it('starts the web app and the worker only once the migrations succeeded', () => {
+  it('starts the web app and the worker only once the migrations have succeeded', () => {
     for (const name of ['web', 'worker']) {
       expect(blocks().get(name)).toMatch(/migrate:\n\s+condition: service_completed_successfully/);
     }

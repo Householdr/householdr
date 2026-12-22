@@ -97,7 +97,7 @@ docker compose ps
 ```
 
 On the first start, `postgres` creates the database and its two roles, neither a superuser, and
-`migrate` creates the tables, then exits. `web` and `worker` start once it succeeded. `docker compose logs migrate` shows why, if
+`migrate` creates the tables, then exits. `web` and `worker` start once it has succeeded. `docker compose logs migrate` shows why, if
 it didn't. Once `web` is up, it answers on this server:
 
 ```sh
@@ -153,8 +153,8 @@ Compare your `.env` with the new release's `.env.example` too: a new setting is 
 
 `migrate` brings the database up to the new release before the new `web` and `worker` start.
 Migrations only move forward, so going back to an older version means restoring the backup made
-before the upgrade (below), then taking that version's `compose.yaml` and setting it in `.env`
-again before `docker compose up -d`.
+before the upgrade. First take that version's `compose.yaml` and set its version in `.env` again, so
+that the restore below starts the old version.
 
 ## Backups
 
@@ -168,11 +168,15 @@ Keep dumps somewhere other than the server, and as private as the instance: they
 household's data.
 
 Restoring replaces the whole database with the one in the dump, tables a newer release added
-included. Stop the app and the worker first, so nothing is connected to it; the restore stops at
-the first error:
+included. These commands stop the app and the worker first, so nothing is connected to it, and
+start everything again only if the restore succeeded:
 
 ```sh
-docker compose stop web worker
-docker compose exec -T postgres pg_restore --username postgres --dbname postgres --clean --if-exists --create --exit-on-error < householdr.dump
-docker compose up -d
+docker compose stop web worker &&
+  docker compose exec -T postgres pg_restore --username postgres --dbname postgres --clean --if-exists --create --exit-on-error < householdr.dump &&
+  docker compose up -d
 ```
+
+If the restore fails, it stops at the first error and leaves the database half restored, so `web`
+and `worker` stay stopped. Fix the cause, such as a damaged or incomplete dump, and run the same
+commands again: the restore drops the database and creates it anew each time.
