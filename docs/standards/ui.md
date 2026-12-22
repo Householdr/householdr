@@ -40,8 +40,9 @@
 - **UI-16 — From 320 px up**, no horizontal scrolling, working at 200% text and 400% zoom.
 - **UI-17 — `rem` for sizes, container queries for components, logical properties** (`ms-`, `ps-`,
   `margin-inline-start`) instead of left and right ([ADR-0016](../adr/0016-localisation.md) §8).
-- **UI-18 — At most 100 KB of compressed JavaScript per route** on first load; the Bundle job enforces
-  it.
+- **UI-18 — At most 100 KB of compressed JavaScript per route** on first load: 100,000 bytes with
+  brotli in the production build, as browsers download it. The Bundle job enforces it
+  ([ADR-0011](../adr/0011-accessibility-and-responsive-baseline.md) §7, clarification).
 - **UI-19 — Primary actions within thumb reach** on phones; navigation at the bottom.
 
 ## Language ([ADR-0016](../adr/0016-localisation.md))
