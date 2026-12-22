@@ -1,7 +1,7 @@
 import { areas, households, inHousehold, schedules, tasks, type Transaction } from '@householdr/db';
 import {
   can,
-  catalogueAreas as catalogue,
+  catalogueAreas,
   firstDueDate,
   isTemplateKey,
   spreadFirstDueDates,
@@ -27,8 +27,8 @@ type AddTemplatesResult =
 
 /** A name for each of the catalogue's areas, in one language. */
 const namesInOneLanguage = v.pipe(
-  v.record(v.picklist(catalogue), areaName),
-  v.check((names) => catalogue.every((area) => names[area] !== undefined)),
+  v.record(v.picklist(catalogueAreas), areaName),
+  v.check((names) => catalogueAreas.every((area) => names[area] !== undefined)),
   // Checked to name every area.
   v.transform((names) => names as Record<CatalogueArea, string>),
 );
@@ -85,12 +85,14 @@ export async function addTemplates(
     template,
     lastDone,
   }));
-  // A name for the area of every template chosen.
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AddTemplatesResult> => {
+    // Locked, as adding or renaming an area locks it, so that two adds at once don't both add a
+    // catalogue area, nor one add a "Keuken" another is adding (CODE-3; ADR-0007 §6, clarification).
     const [household] = await tx
       .select({ timeZone: households.timeZone, language: households.language })
-      .from(households);
+      .from(households)
+      .for('update');
     if (!household) throw new Error('The household of a member is gone.');
     // The names the household reads the catalogue's areas by, in its language now.
     const areaNames = parsed.output.areaNames[household.language];
@@ -105,7 +107,7 @@ export async function addTemplates(
     );
     if (!valid) return { ok: false, error: 'invalid' };
     const starts = firstDueDates(choices, today);
-    const areaIds = await catalogueAreas(
+    const areaIds = await householdAreas(
       tx,
       householdId,
       choices.map(({ template }) => templates[template].area),
@@ -197,7 +199,7 @@ function repeatOf({ schedule }: TaskTemplate, start: Temporal.PlainDate): TaskRe
  * that name, compared whatever the case as area names are (ADR-0001 §1, clarification); else a new
  * one that follows the reader (ADR-0007 §6, clarification).
  */
-async function catalogueAreas(
+async function householdAreas(
   tx: Transaction,
   householdId: string,
   wanted: readonly CatalogueArea[],

@@ -92,6 +92,9 @@ export async function addArea(
   const { name } = parsed.output;
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<ChangeAreaResult> => {
+    // Locked, as adding a template's copy locks it, so the name is still free when it is added
+    // (CODE-3; ADR-0007 §6, clarification).
+    await tx.select({ id: households.id }).from(households).for('update');
     if (await nameTaken(tx, name)) return { ok: false, error: 'taken' };
     await tx.insert(areas).values({ householdId, name });
     return { ok: true, name };

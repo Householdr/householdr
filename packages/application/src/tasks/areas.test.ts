@@ -1,4 +1,4 @@
-import { type Database } from '@householdr/db';
+import { areas, households, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
@@ -43,6 +43,19 @@ describe('areas (ADR-0001 §1, clarification)', () => {
       ok: false,
       error: 'not-allowed',
     });
+  });
+
+  it('are added one at a time, so a name added at the same moment is taken (CODE-3)', async () => {
+    const h = await plannedHousehold(db);
+    let adding: ReturnType<typeof addArea> | undefined;
+    await h.inIt(async (tx) => {
+      // As adding a template's copy does: the household's lock, then the area.
+      await tx.select({ id: households.id }).from(households).for('update');
+      await tx.insert(areas).values({ householdId: h.householdId, name: 'Keuken' });
+      adding = addArea(h.head, { name: 'keuken' });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(await adding).toEqual({ ok: false, error: 'taken' });
   });
 
   it('refuse a name that is empty, too long, or another area’s whatever the case', async () => {

@@ -207,6 +207,30 @@ describe('addTemplates (ADR-0007 §6)', () => {
     expect(both).toHaveLength(2);
   });
 
+  it('waits for an area added at the same moment, and joins it (CODE-3)', async () => {
+    const dutch = await founded('nl');
+    let adding: ReturnType<typeof addTemplates> | undefined;
+    await inHousehold(db, dutch.householdId, async (tx) => {
+      // As adding an area does: the household's lock, then the area.
+      await tx.select({ id: households.id }).from(households).for('update');
+      await tx.insert(areas).values({ householdId: dutch.householdId, name: 'Keuken' });
+      adding = addTemplates(dutch, { templates: [{ template: 'clean-oven' }], areaNames });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(await adding).toMatchObject({ ok: true });
+    const { areas: one, tasks: copies } = await stored(dutch);
+    expect(one).toEqual([{ id: expect.any(String) as string, name: 'Keuken', template: null }]);
+    expect(copies[0]?.areaId).toBe(one[0]?.id);
+  });
+
+  it('adds one catalogue area for copies added at the same moment (CODE-3)', async () => {
+    const dutch = await founded('nl');
+    await Promise.all([added(dutch, 'clean-oven'), added(dutch, 'clean-fridge')]);
+    const { areas: one, tasks: copies } = await stored(dutch);
+    expect(one).toEqual([{ id: expect.any(String) as string, name: null, template: 'kitchen' }]);
+    expect(copies.map(({ areaId }) => areaId)).toEqual([one[0]?.id, one[0]?.id]);
+  });
+
   it('matches and adds areas in its own household only (ADR-0001 §1)', async () => {
     const neighbour = await founded('nl');
     await addArea(neighbour, { name: 'Keuken' });
