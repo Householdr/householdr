@@ -38,8 +38,6 @@ type MemberRow = typeof members.$inferSelect;
 
 /** What rendering a membership needs of its household. */
 interface Household {
-  /** The members that are the account's: more than one if it left and came back. */
-  own: ReadonlySet<string>;
   person: (memberId: string | null) => Person;
   /** The day of a moment in the household's time zone, for what others did (ADR-0018 §3). */
   day: (at: Date) => string;
@@ -66,9 +64,9 @@ export async function householdExport(tx: Transaction, account: string, now: Tem
       m.name,
     ]),
   );
+  // More than one if it left and came back.
   const own = new Set(memberships.map(({ id }) => id));
   const context: Household = {
-    own,
     person: (id) => {
       if (id !== null && own.has(id)) return { me: true };
       const name = id === null ? null : names.get(id);
