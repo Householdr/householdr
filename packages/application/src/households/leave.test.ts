@@ -23,6 +23,7 @@ import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
+import { changeShare } from '../shares/shares';
 import { householdActivity } from './activity';
 import { leaveHousehold, leaveOptions } from './leave';
 import { membership, viewHousehold, type HouseholdContext } from './membership';
@@ -216,6 +217,20 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
       expect(change.get(h.alex)).toBeCloseTo((-80 * 2.75) / 98.75, 6);
       expect(change.get(h.robin)).toBeCloseTo((-80 * 96) / 98.75, 6);
     }
+  });
+
+  it('settles the week with the share before one changed since it was published', async () => {
+    const h = await published();
+    await h.share(h.alex, 25);
+    // From the next unpublished plan on, so not in this week (ADR-0001 §4).
+    const changed = await changeShare(h.head, { member: h.alex, percent: 80, version: 1 });
+    expect(changed).toMatchObject({ ok: true });
+    expect(await leave(h.adult)).toEqual({ ok: true });
+    h.clock.advance({ hours: 96 });
+    await settlePlanWeek(h.scheduler, { week: thisWeek });
+    const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
+    const change = new Map(entries.map((e) => [e.memberId, e.change]));
+    expect(change.get(h.alex)).toBeCloseTo((-80 * 2.75) / 98.75, 6);
   });
 
   it('removes their answers, and their days away once no settlement needs them', async () => {
