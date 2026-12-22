@@ -93,6 +93,10 @@ touches it, and how people exercise their rights.
 > each category, the quiet hours, whether the e-mail fallback is on) are account data, on the basis
 > of the contract (b), kept while the account exists.
 
+> **Clarification (2026-12-22):** the **daily overview's time**
+> ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification) is one more notification
+> preference, kept the same way.
+
 > **Clarification (2026-10-13):** a **push subscription** is kept with the account and the session
 > of the device it was made on, and deleted when that session ends or the push service says it is
 > gone ([ADR-0014](0014-notifications-and-reminders.md) §7, clarification). **When pushes were

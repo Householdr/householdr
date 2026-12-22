@@ -79,11 +79,17 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > tells nobody, since the heads know about that draft already.
 
 > **Clarification (2026-12-22):** *Your plan changed* goes to each member who is given an
-> occurrence by a **re-allocation**, whether "I can't today", leaving or being removed caused it
-> ([ADR-0005](0005-membership-and-availability.md) §3–§4), and, for a **head's reassignment** in a
-> published plan, to the member it was taken from and to the member it was given to. It never says
-> why the plan changed, so a member leaving shows no more than the plan already does. A head
-> moving an occurrence in a draft tells nobody, as only heads see a draft
+> occurrence in a published plan: by a **re-allocation** after "I can't today" or after a head
+> removes a member ([ADR-0005](0005-membership-and-availability.md) §3–§4), or when a **one-off
+> task** added after publishing is allocated to them
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §3), since their own plan changed (ADR-0006
+> §5); and, for a **head's reassignment** in a published plan, to the member it was taken from and
+> to the member it was given to. It never says why the plan changed. A re-allocation because a
+> member **left**, or because anything else ended a membership the way leaving does, tells no other
+> member: leaving sends nothing to the household beyond the membership change heads need
+> ([ADR-0018](0018-household-safety.md) §8), and a push at that moment would say what its sentence
+> leaves out. The occurrence is simply in their plan, with its reason, and its reminders come as
+> for any other. A head moving an occurrence in a draft tells nobody, as only heads see a draft
 > ([ADR-0006](0006-plan-lifecycle-and-completion.md) §2, clarification). *Swap proposed to you*
 > goes to the member it is proposed to; *your swap answered* goes to the member who proposed it,
 > whether it was accepted or declined. A swap that becomes void tells nobody. *Named as successor*
@@ -91,7 +97,8 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > rule isn't asked ([ADR-0018](0018-household-safety.md) §2, clarification), so isn't told, and
 > promoting a member to head ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3)
 > adds its notification when it is built. *A member left or was removed* goes to the household's
-> heads, never to the head who removed them, and names the member as the household's history does
+> heads, in the app only, as the membership change they need (ADR-0018 §8), never to the head who
+> removed them, and names the member as the household's history does
 > ([ADR-0012](0012-privacy-and-data-protection.md) §6). The **daily overview** starts at *only in
 > the app*: it is in each member's list, and "off by default" means it is neither pushed nor
 > e-mailed until the member chooses so. It counts the member's open occurrences in the published
@@ -170,24 +177,35 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > the window closes if the occurrence is still open then. A window of an hour or less gets only the
 > first. One that falls in the member's quiet hours comes at the last minute before they begin
 > ("bin out tonight"). A member's reminders from one household that are due within 5 minutes of
-> each other come as **one** notification and push at the time of the first, naming each task; so
-> the start and the nudge of a short window that quiet hours move to the same evening come as one.
+> the first of them come as **one** notification and push at the time of that first, naming each
+> task; so the start and the nudge of a short window that quiet hours move to the same evening come
+> as one. Reminders are only for occurrences in a **published** plan, so none shows a draft
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §2, clarification); one that fell due before
+> its plan was published comes when it is, if its window is still open, as after a worker outage.
 > When a reminder is due, it is checked: none comes for an occurrence that is done, skipped or
 > without a member by then, none while the household is away
 > ([ADR-0005](0005-membership-and-availability.md) §5) (the household, not a member's own absence,
-> which allocation already counts), and none once the window has closed, so a worker that was down
-> catches up only on reminders still worth sending. A reminder is a notification like any other,
-> in the member's list (§1).
+> which allocation already counts), none while its member can't ("I can't today") at that time,
+> as it stays theirs only because nobody else can do it and follows its on-miss policy (ADR-0005
+> §3), and none once the window has closed, so a worker that was down catches up only on reminders
+> still worth sending. Its **push checks again** as it goes out, since it can go out later than it
+> was due (held in quiet hours, or tried again, §7): none goes for an occurrence that is done,
+> skipped or no longer theirs by then, or whose window has closed, and the notification stays in
+> the list. A reminder is a notification like any other, in the member's list (§1).
 >
-> **Coalescing** is for *your plan changed*: the first change to a member's plan in a household
-> starts 5 minutes, and each re-allocation or reassignment that reaches them within them joins the
-> same notification, which counts the occurrences given to or taken from them ("your plan changed:
-> 3 tasks"). It is in the list at once; its push and e-mail are due when the 5 minutes are over.
-> Swap notifications are never merged, since each asks or answers something of its own.
+> **Coalescing** is for *your plan changed*, whose bursts come from changes to a published plan,
+> since a head rearranging a draft tells nobody (§2, clarification): the first change to a member's
+> plan in a household starts 5 minutes, and each change that reaches them within them joins the
+> same notification. It counts the occurrences that changed for them over those 5 minutes, each
+> once ("your plan changed: 3 tasks"): one taken from them and given back within them counts as
+> nothing, and a notification that comes to nothing is dropped. It is in the list at once; its push
+> goes out when the 5 minutes are over, and by e-mail it joins the next morning e-mail unless it
+> needs the same day (§5, clarification). Swap notifications are never merged, since each asks or
+> answers something of its own.
 >
 > **Priority within the ceiling:** a push that isn't a fixed-task reminder goes out only if enough
-> of the day's 5 are left after it for the member's fixed-task reminders still to come that day;
-> otherwise it stays in the list only.
+> of the day's 5 are left after it for the account's fixed-task reminders still to come that day,
+> from any of its households; otherwise it stays in the list only.
 
 ### 5. Members without push
 
@@ -217,10 +235,21 @@ home screen) at the moments it would have helped, at most once a week.
 > e-mail lists the **day's reminders** ahead of time: once each, with its window, every fixed task
 > of theirs whose first reminder is due before the next morning e-mail from that household. The
 > reminders themselves then come in the list only. A daily overview chosen by e-mail is part of the
-> same e-mail (§2, clarification). A **swap proposed** to them comes at once, in an e-mail of its
-> own, when an occurrence in it closes before the next morning e-mail would come: it is the only
-> notification so far that needs an answer the same day. Otherwise it waits for the morning e-mail,
-> like *your plan changed*.
+> same e-mail (§2, clarification).
+>
+> Two kinds of notification **need the same day**, so each comes at once in an e-mail of its own to
+> a member who gets it by e-mail: a **swap proposed** to them when an occurrence in it closes
+> before the next morning e-mail from that household would come, which needs an answer; and a
+> **plan change that gives them a fixed task** whose first reminder is due before that e-mail and
+> wasn't in the last one, which needs doing. That is *your week's plan is published* for a plan
+> published after the morning e-mail ([ADR-0004](0004-recurrence-schedules.md) §4), *your plan
+> changed* once its 5 minutes are over (§4, clarification), and *your swap answered* when the trade
+> it accepts gives them one. Such an e-mail says the notification's sentence, and the fixed task
+> with its window. It stands in for a push, so it counts toward the day's 5 like one (§4,
+> clarifications), not toward the limits on e-mails anyone can make us send to an address
+> ([ADR-0017](0017-security-baseline.md) §5), which it can't be: it goes only to a member's own
+> address, about their household. Beyond the 5, it waits for the morning e-mail, as does every
+> other notification.
 
 ### 6. Content
 
