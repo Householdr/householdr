@@ -819,6 +819,7 @@
   "notifications.swap-accepted": "{member} heeft je aanbod van {give} aanvaard.",
   "notifications.swap-declined": "{member} heeft je aanbod van {give} geweigerd.",
   "notifications.swap-closed": "Je aanbod van {give} geldt niet meer: een van de taken erin is gewijzigd.",
+  "notifications.membership-ended": "{member} hoort niet meer bij het huishouden.",
   "email.morning.subject": "{household}: je meldingen van {day}",
   "email.morning.intro": "Nieuw voor jou in {household}:",
   "email.morning.list": "Bekijk al je meldingen van dit huishouden",

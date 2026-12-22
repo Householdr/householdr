@@ -19,8 +19,18 @@ export const notificationCategories = [
 ] as const;
 export type NotificationCategory = (typeof notificationCategories)[number];
 
-/** The category of each kind of notification: its row of the catalogue (ADR-0014 §2). */
-const categories: Readonly<Record<NotificationKind, NotificationCategory>> = {
+/**
+ * A kind of notification whose channels the member chooses (ADR-0014 §2, §3). The others keep the
+ * catalogue's: that a member is no longer in the household is in heads' lists only, never pushed
+ * or e-mailed, so that leaving stays quiet (ADR-0018 §8).
+ */
+export type ChosenKind = Exclude<NotificationKind, 'membership.ended'>;
+
+/** Whether the member chooses how they get notifications of `kind`. */
+export const isChosen = (kind: NotificationKind): kind is ChosenKind => kind !== 'membership.ended';
+
+/** The category of each kind of notification the member chooses for: its row of the catalogue. */
+const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {
   'plan.published': 'plan.published',
   'plan.drafted': 'plan.drafted',
   'plan.changed': 'plan.changed',
@@ -32,7 +42,7 @@ const categories: Readonly<Record<NotificationKind, NotificationCategory>> = {
 };
 
 /** The category a notification of `kind` is chosen by. */
-export const categoryOf = (kind: NotificationKind): NotificationCategory => categories[kind];
+export const categoryOf = (kind: ChosenKind): NotificationCategory => categories[kind];
 
 /** The catalogue's channels, the defaults until a member chooses (ADR-0014 §2, §3): all pushed. */
 const defaultChannels: Readonly<Record<NotificationCategory, ChannelChoice>> = {

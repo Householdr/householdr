@@ -142,6 +142,14 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     );
   });
 
+  it('says a member is no longer in the household as the list does, though it is never pushed', () => {
+    const push = { account: 'a', culture: 'nl-BE', targets: [], household: 'Ash Lane' };
+    const said = (member: string | null) =>
+      pushContent({ ...push, about: { kind: 'membership.ended', member } }, 'h-1').body;
+    expect(said('Alex')).toBe('Alex is no longer in the household.');
+    expect(said(null)).toBe('A former member is no longer in the household.');
+  });
+
   it('says how many of the member’s tasks changed, never why', () => {
     const push = { account: 'a', culture: 'nl-BE', targets: [], household: 'Ash Lane' };
     const week = {

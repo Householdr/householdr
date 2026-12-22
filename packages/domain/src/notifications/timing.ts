@@ -1,6 +1,7 @@
 import {
   categoryOf,
   type ChannelChoice,
+  type ChosenKind,
   type NotificationCategory,
   type QuietHours,
 } from './preferences';
@@ -168,10 +169,7 @@ export interface Reach {
  * it; e-mailed if they chose e-mail, or chose push without having it, for a row that falls back,
  * with the fallback on. Never e-mailed to a child.
  */
-export function channelsFor(
-  kind: NotificationKind,
-  reach: Reach,
-): { push: boolean; email: boolean } {
+export function channelsFor(kind: ChosenKind, reach: Reach): { push: boolean; email: boolean } {
   const wantsPush = reach.choice === 'push' || reach.choice === 'push-and-email';
   const wantsEmail = reach.choice === 'email' || reach.choice === 'push-and-email';
   const fallback =

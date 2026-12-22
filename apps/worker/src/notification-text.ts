@@ -32,12 +32,13 @@ const daysOf = (first: Temporal.PlainDate, last: Temporal.PlainDate, locale: str
  */
 export function sentence(about: NotificationAbout, culture: string) {
   const say = { locale: baseLocale };
-  const days = () => daysOf(about.week.first, about.week.last, localeOf(culture));
+  const days = ({ first, last }: { first: Temporal.PlainDate; last: Temporal.PlainDate }) =>
+    daysOf(first, last, localeOf(culture));
   switch (about.kind) {
     case 'plan.drafted':
-      return m['notifications.plan-drafted']({ days: days() }, say);
+      return m['notifications.plan-drafted']({ days: days(about.week) }, say);
     case 'plan.published':
-      return m['notifications.plan-published']({ days: days() }, say);
+      return m['notifications.plan-published']({ days: days(about.week) }, say);
     case 'plan.changed':
       // It may count tasks of two weeks, so it names neither (§4, clarification).
       return m['notifications.plan-changed']({ count: about.count }, say);
@@ -60,6 +61,11 @@ export function sentence(about: NotificationAbout, culture: string) {
       return take === null
         ? m['notifications.swap-hand-off']({ member, give }, say)
         : m['notifications.swap-trade']({ member, give, take }, say);
+    }
+    case 'membership.ended': {
+      // Only in heads' lists, so never pushed or e-mailed (ADR-0018 §8); said as the list says it.
+      const member = about.member ?? m['activity.former-member']({}, say);
+      return m['notifications.membership-ended']({ member }, say);
     }
   }
 }

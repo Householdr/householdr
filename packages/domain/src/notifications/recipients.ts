@@ -3,7 +3,8 @@ import type { Role } from '../permissions/household';
 /**
  * What a notification says happened, from the rows of the catalogue the app sends so far (ADR-0014
  * §2): a week's draft is ready for the heads to review, a week's plan is published, a member's plan
- * changed, or a swap is proposed, accepted, declined, or closed as it no longer applies.
+ * changed, a swap is proposed, accepted, declined, or closed as it no longer applies, or a member
+ * is no longer in the household, as they left or were removed.
  */
 export type NotificationKind =
   | 'plan.drafted'
@@ -12,7 +13,8 @@ export type NotificationKind =
   | 'swap.proposed'
   | 'swap.accepted'
   | 'swap.declined'
-  | 'swap.closed';
+  | 'swap.closed'
+  | 'membership.ended';
 
 /** A member of the household, as notifications see them. */
 export interface Notifiable {
@@ -43,14 +45,15 @@ export type NotificationEvent =
       kind: 'swap.accepted' | 'swap.declined' | 'swap.closed';
       /** The member who proposed it. */
       from: string;
-    };
+    }
+  | { kind: 'membership.ended' };
 
 /**
  * The members told about `event` (ADR-0014 §2, ADR-0006 §5, clarifications): heads for a draft
  * ready for review, each member with an occurrence in a published plan, each member whose plan
- * changed, the member a swap is proposed to, and the member who proposed it once it is answered or
- * closed. Only members with an account, who can read it, and never `actor`, whose own action it
- * was.
+ * changed, the member a swap is proposed to, the member who proposed it once it is answered or
+ * closed, and heads for a member no longer in the household. Only members with an account, who can
+ * read it, and never `actor`, whose own action it was: a head who removed the member.
  */
 export function recipients(
   event: NotificationEvent,
@@ -60,6 +63,7 @@ export function recipients(
   const isFor = (member: Notifiable) => {
     switch (event.kind) {
       case 'plan.drafted':
+      case 'membership.ended':
         return member.role === 'head';
       case 'plan.published':
         return event.assigned.has(member.id);

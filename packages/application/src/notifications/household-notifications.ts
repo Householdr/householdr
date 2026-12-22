@@ -48,10 +48,11 @@ export async function householdNotifications(
         weekEnd: plans.weekEnd,
         swapId: notifications.swapId,
         changed: notifications.changed,
+        subjectId: notifications.subjectId,
       })
       .from(notifications)
-      // Every notification so far is about a plan, which it goes with (`notifications_plan`).
-      .innerJoin(
+      // One about a plan goes with it (`notifications_plan`); one about the membership has none.
+      .leftJoin(
         plans,
         and(
           eq(plans.householdId, notifications.householdId),

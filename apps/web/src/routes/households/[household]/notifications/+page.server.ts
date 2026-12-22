@@ -21,10 +21,13 @@ export const load = (async ({ locals }) => {
       id,
       day: day.toString(),
       when,
-      about: {
-        ...about,
-        week: { first: about.week.first.toString(), last: about.week.last.toString() },
-      },
+      about:
+        about.kind === 'membership.ended'
+          ? about
+          : {
+              ...about,
+              week: { first: about.week.first.toString(), last: about.week.last.toString() },
+            },
     })),
   };
 }) satisfies PageServerLoad;

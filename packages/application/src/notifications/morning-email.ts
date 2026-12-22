@@ -9,7 +9,14 @@ import {
   startedHouseholds,
   type JobQueue,
 } from '@householdr/db';
-import { categoryOf, channelsFor, emailTime, isTooLate, readyAt } from '@householdr/domain';
+import {
+  categoryOf,
+  channelsFor,
+  emailTime,
+  isChosen,
+  isTooLate,
+  readyAt,
+} from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { aboutEach, closedOffers, type NotificationAbout } from './about';
 import { savedOf, type SavedPreferences } from './preferences';
@@ -131,6 +138,7 @@ export async function prepareMorningEmail(
         weekEnd: plans.weekEnd,
         swapId: notifications.swapId,
         changed: notifications.changed,
+        subjectId: notifications.subjectId,
       })
       .from(notifications)
       // Every notification so far is about a plan, which it goes with (`notifications_plan`).
@@ -176,6 +184,8 @@ export async function prepareMorningEmail(
         !closed.has(id) &&
         !isTooLate(readyAt(kind, asInstant(at)), now) &&
         isReleased(kind, context.flags) &&
+        // One the catalogue keeps in the app is never e-mailed (ADR-0018 §8).
+        isChosen(kind) &&
         channelsFor(kind, {
           choice: preferences.channels[categoryOf(kind)],
           child: member.role === 'child',

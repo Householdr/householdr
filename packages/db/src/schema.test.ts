@@ -1114,6 +1114,36 @@ describe('notifications (ADR-0014 §7)', () => {
     );
   });
 
+  it('names the member of a notice that one is no longer in the household, kept in the app', async () => {
+    const n = await notified();
+    const ended = { kind: 'membership.ended' as const, week: null, subjectId: n.member.id };
+    expect(await refusal(add(n, ended))).toBeUndefined();
+    expect(await refusal(add(n, { ...ended, subjectId: null }))).toBeUndefined();
+    expect(await refusal(add(n, { subjectId: n.member.id }))).toBe('notifications_subject_id');
+    expect(await refusal(add(n, { ...ended, week: '2026-10-12' }))).toBe('notifications_week');
+    // Never pushed or e-mailed, so that leaving stays quiet (ADR-0018 §8).
+    expect(await refusal(add(n, { ...ended, pushAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
+    expect(await refusal(add(n, { ...ended, emailAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
+  });
+
+  it('keeps a notice whose member’s profile goes, naming nobody then', async () => {
+    const n = await notified();
+    const [other] = await inHousehold(db, n.id, (tx) =>
+      tx.insert(members).values({ householdId: n.id, name: 'Alex', role: 'adult' }).returning(),
+    );
+    if (!other) throw new Error('No member');
+    await add(n, { kind: 'membership.ended', week: null, subjectId: other.id });
+    const left = await inHousehold(db, n.id, async (tx) => {
+      await tx.delete(members).where(eq(members.id, other.id));
+      return tx.select({ subjectId: notifications.subjectId }).from(notifications);
+    });
+    expect(left).toEqual([{ subjectId: null }]);
+  });
+
   it('go with their plan, their member’s profile and their household', async () => {
     for (const gone of [plans, members, households]) {
       const n = await notified();

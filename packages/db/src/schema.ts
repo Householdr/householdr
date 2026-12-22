@@ -1299,6 +1299,12 @@ export const notifications = pgTable(
      */
     changed: uuid().array(),
     /**
+     * For a notice that a member is no longer in the household, that member, whom it names as the
+     * household's history does when it is read; none once their profile is deleted, when it says
+     * "a former member" (ADR-0014 §2, ADR-0012 §6, clarifications).
+     */
+    subjectId: uuid().references(() => members.id, { onDelete: 'set null' }),
+    /**
      * When its push is due, while one may still go out: from when it is made, or until quiet
      * hours end; empty once it went out or won't (ADR-0014 §4, §7, clarifications).
      */
@@ -1340,7 +1346,7 @@ export const notifications = pgTable(
       .where(sql`${t.emailAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
     // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,
@@ -1354,5 +1360,15 @@ export const notifications = pgTable(
       sql`(${t.kind} in ('swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (${t.swapId} is not null)`,
     ),
     check('notifications_changed', sql`(${t.kind} = 'plan.changed') = (${t.changed} is not null)`),
+    // Only a notice that a member is no longer in the household names one, and it is in the list
+    // alone: never pushed or e-mailed, so that leaving stays quiet (ADR-0018 §8).
+    check(
+      'notifications_subject_id',
+      sql`${t.kind} = 'membership.ended' or ${t.subjectId} is null`,
+    ),
+    check(
+      'notifications_in_app_only',
+      sql`${t.kind} <> 'membership.ended' or (${t.pushAfter} is null and ${t.emailAfter} is null)`,
+    ),
   ],
 );

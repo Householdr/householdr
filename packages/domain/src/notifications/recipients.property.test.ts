@@ -28,6 +28,7 @@ const event: fc.Arbitrary<NotificationEvent> = fc.oneof(
     ),
     from: id,
   }),
+  fc.constant({ kind: 'membership.ended' as const }),
 );
 const actor = fc.option(id, { nil: undefined });
 
@@ -57,10 +58,13 @@ describe('recipients invariants (ADR-0014 §2, clarification)', () => {
   it('tells about a swap only the one member on the other side of it (ADR-0006 §5)', async () => {
     await fc.assert(
       fc.property(event, household, actor, (e, members, by) => {
-        if (e.kind === 'plan.drafted' || e.kind === 'plan.published' || e.kind === 'plan.changed') {
-          return;
-        }
-        const other = e.kind === 'swap.proposed' ? e.to : e.from;
+        const other =
+          e.kind === 'swap.proposed'
+            ? e.to
+            : e.kind === 'swap.accepted' || e.kind === 'swap.declined' || e.kind === 'swap.closed'
+              ? e.from
+              : undefined;
+        if (other === undefined) return;
         for (const told of recipients(e, members, by)) expect(told).toBe(other);
       }),
     );
@@ -70,6 +74,16 @@ describe('recipients invariants (ADR-0014 §2, clarification)', () => {
     await fc.assert(
       fc.property(household, actor, (members, by) => {
         for (const id of recipients({ kind: 'plan.drafted' }, members, by)) {
+          expect(members.find((m) => m.id === id)?.role).toBe('head');
+        }
+      }),
+    );
+  });
+
+  it('tells that a member is no longer in the household only heads (ADR-0018 §8)', async () => {
+    await fc.assert(
+      fc.property(household, actor, (members, by) => {
+        for (const id of recipients({ kind: 'membership.ended' }, members, by)) {
           expect(members.find((m) => m.id === id)?.role).toBe('head');
         }
       }),

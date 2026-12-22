@@ -819,6 +819,7 @@
   "notifications.swap-accepted": "{member} accepted your offer of {give}.",
   "notifications.swap-declined": "{member} declined your offer of {give}.",
   "notifications.swap-closed": "Your offer of {give} no longer applies: one of its tasks changed.",
+  "notifications.membership-ended": "{member} is no longer in the household.",
   "email.morning.subject": "{household}: your notifications for {day}",
   "email.morning.intro": "New for you in {household}:",
   "email.morning.list": "See all your notifications from this household",

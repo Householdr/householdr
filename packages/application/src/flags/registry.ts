@@ -182,6 +182,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'membership-notifications': {
+    kind: 'release',
+    description:
+      'Notifications of changes to the household’s membership (ADR-0014 §2, ADR-0018 §8, clarifications): heads see in their list that a member is no longer in the household, as they left or were removed. They are written all the same while it is off.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;
