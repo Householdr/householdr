@@ -112,6 +112,18 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     });
   });
 
+  it('shows that a member left, on and locked, once its notices are released (CODE-20)', async () => {
+    const session = await signedIn();
+    const off = { flags: { ...on, 'membership-notifications': false }, session };
+    expect(await opened(off)).toMatchObject({ membershipEnded: false });
+    const released = { flags: { ...on, 'membership-notifications': true }, session };
+    // A fixed row, never a category to choose (ADR-0014 §2, §3).
+    expect(await opened(released)).toMatchObject({
+      offered: ['plan.published', 'plan.drafted'],
+      membershipEnded: true,
+    });
+  });
+
   it('keeps what was entered with the fields that need changing', async () => {
     const locals = { flags: on, session: await signedIn() };
     const result = await saved(locals, { ...form('0'), quietEnd: '22:00' });

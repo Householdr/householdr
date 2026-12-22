@@ -14,11 +14,15 @@ export interface NotificationData {
   about: NotificationAbout<string>;
 }
 
-/** A notification in words: what happened, and on which day. */
+/**
+ * A notification in words: what happened, on which day, and the page it leads to, where it can be
+ * acted on: the plan, or the household's page, with its members, for one about its membership.
+ */
 export interface ShownNotification {
   id: string;
   said: string;
   day: PastDayWords;
+  leadsTo: 'plan' | 'household';
 }
 
 /**
@@ -64,6 +68,11 @@ export function useNotifications(
           ? m['notifications.swap-hand-off']({ member, give })
           : m['notifications.swap-trade']({ member, give, take });
       }
+      case 'membership.ended':
+        // Only that the membership ended, never how (ADR-0018 §2).
+        return m['notifications.membership-ended']({
+          member: about.member ?? m['activity.former-member'](),
+        });
     }
   };
 
@@ -73,6 +82,7 @@ export function useNotifications(
       id: notification.id,
       said: said(notification.about, locale),
       day: pastDayWords(notification.when, notification.day, locale),
+      leadsTo: notification.about.kind === 'membership.ended' ? 'household' : 'plan',
     }));
   });
 

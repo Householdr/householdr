@@ -43,6 +43,12 @@ describe('recipients (ADR-0014 §2)', () => {
     }
   });
 
+  it('tells every head that a member is no longer in the household, but the one who removed them', () => {
+    const ended = { kind: 'membership.ended' } as const;
+    expect(recipients(ended, household, undefined)).toEqual(['robin', 'sam']);
+    expect(recipients(ended, household, 'robin')).toEqual(['sam']);
+  });
+
   it('never tells the member whose own action it was', () => {
     expect(recipients({ kind: 'plan.drafted' }, household, 'robin')).toEqual(['sam']);
     const assigned = new Set(['robin', 'alex']);

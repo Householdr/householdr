@@ -1,6 +1,7 @@
 import {
   accounts,
   assignments,
+  households,
   members,
   notifications,
   occurrences,
@@ -213,9 +214,7 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     return { h, give, take };
   };
   const swaps = (h: PlannedHousehold) =>
-    kept(h).then((rows) =>
-      rows.filter((n) => n.kind !== 'plan.drafted' && n.kind !== 'plan.published'),
-    );
+    kept(h).then((rows) => rows.filter((n) => n.kind.startsWith('swap.')));
 
   it('tells the member it is proposed to, who sees who offers what, once it is released', async () => {
     const { h, give, take } = await swapping();
@@ -757,6 +756,110 @@ describe('a changed plan (ADR-0014 §2, §4, ADR-0006 §5, clarifications)', () 
   });
 });
 
+describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clarifications)', () => {
+  const released = settableFlags({ 'membership-notifications': true });
+
+  /** The plan for `week` published, on its Wednesday, so that its members have history. */
+  const underWay = async (h: PlannedHousehold) => {
+    await draftPlan(h.scheduler, { week });
+    await publishPlan(h.scheduler, { week });
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-14T08:00:00Z')));
+  };
+
+  /** The household's notices that a member is no longer in it, with their push and e-mail. */
+  const ended = (h: PlannedHousehold) =>
+    h.inIt((tx) =>
+      tx
+        .select({
+          to: members.name,
+          push: notifications.pushAfter,
+          email: notifications.emailAfter,
+        })
+        .from(notifications)
+        .innerJoin(members, eq(members.id, notifications.memberId))
+        .where(eq(notifications.kind, 'membership.ended'))
+        .orderBy(asc(members.name)),
+    );
+
+  it('tells the heads, in their lists only, naming the member as they chose, once it is released', async () => {
+    const h = await household();
+    await underWay(h);
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    // Never pushed or e-mailed, so that leaving stays quiet.
+    expect(await ended(h)).toEqual([{ to: 'Robin', push: null, email: null }]);
+    const unreleased = await listed(h.head);
+    if (!unreleased.ok) throw new Error(unreleased.error);
+    // Drafted and published at the same moment, in either order.
+    expect(new Set(unreleased.notifications.map(({ about }) => about.kind))).toEqual(
+      new Set(['plan.drafted', 'plan.published']),
+    );
+    expect(unreleased.notifications).toHaveLength(2);
+    expect(await listed(h.head, released)).toMatchObject({
+      notifications: [{ about: { kind: 'membership.ended', member: 'Alex' } }, {}, {}],
+    });
+  });
+
+  it('names a member who left as "a former member", or whose profile went with nothing to keep', async () => {
+    const shownAsFormer = await household();
+    await underWay(shownAsFormer);
+    await leaveHousehold(shownAsFormer.adult, { shownAs: 'former member' });
+    expect(await listed(shownAsFormer.head, released)).toMatchObject({
+      notifications: [{ about: { kind: 'membership.ended', member: null } }, {}, {}],
+    });
+    // Before any plan, Alex has no history, so their profile goes as they leave.
+    const gone = await household();
+    await leaveHousehold(gone.adult, { shownAs: 'name' });
+    expect(await listed(gone.head, released)).toMatchObject({
+      notifications: [{ about: { kind: 'membership.ended', member: null } }],
+    });
+  });
+
+  it('tells whoever takes the role as the last head leaves, named or by the rule', async () => {
+    for (const successor of ['alex', '']) {
+      const h = await household();
+      await underWay(h);
+      const leaving = { shownAs: 'name', successor: successor && h.alex };
+      expect(await leaveHousehold(h.head, leaving)).toEqual({ ok: true });
+      expect(await ended(h)).toEqual([{ to: 'Alex', push: null, email: null }]);
+    }
+  });
+
+  it('tells nobody when leaving closes the household', async () => {
+    const h = await household();
+    await h.inIt((tx) => tx.update(members).set({ accountId: null }).where(eq(members.id, h.alex)));
+    expect(await leaveHousehold(h.head, { shownAs: 'name' })).toEqual({ ok: true, closed: true });
+    expect(await ended(h)).toEqual([]);
+  });
+
+  it('tells nobody when the household’s only head removes a member', async () => {
+    const h = await household();
+    const kim = await withKim(h);
+    await underWay(h);
+    const removing = { ...h.head, recentSignIn: true };
+    expect(await removeMember(removing, { member: kim })).toEqual({ ok: true });
+    expect(await ended(h)).toEqual([]);
+  });
+
+  it('tells the other heads of a member a head removes, but that head, never how it ended', async () => {
+    const h = await household();
+    const kim = await withKim(h);
+    await makeHead(h, h.alex);
+    await underWay(h);
+    const removing = { ...h.head, recentSignIn: true };
+    expect(await removeMember(removing, { member: kim })).toEqual({ ok: true });
+    expect(await ended(h)).toEqual([{ to: 'Alex', push: null, email: null }]);
+    const alexs = { ...h.adult, member: { ...h.adult.member, role: 'head' as const } };
+    // Shown as "Former member" until Kim chooses otherwise, which applies to what was said.
+    expect(await listed(alexs, released)).toMatchObject({
+      notifications: [{ about: { kind: 'membership.ended', member: null } }, {}, {}],
+    });
+    await h.inIt((tx) => tx.update(members).set({ showsName: true }).where(eq(members.id, kim)));
+    expect(await listed(alexs, released)).toMatchObject({
+      notifications: [{ about: { kind: 'membership.ended', member: 'Kim' } }, {}, {}],
+    });
+  });
+});
+
 describe('deleteExpiredNotifications (ADR-0014 §7, ADR-0012 §5)', () => {
   it('deletes those older than 90 days, in every household, and keeps the rest', async () => {
     const [h, other] = [await household(), await household()];
@@ -775,6 +878,20 @@ describe('deleteExpiredNotifications (ADR-0014 §7, ADR-0012 §5)', () => {
     expect((await kept(h)).map((n) => n.kind)).toEqual(['plan.published', 'plan.published']);
     expect(await kept(other)).toEqual([]);
     await deleteExpiredNotifications(at(91.5));
+    expect(await kept(h)).toEqual([]);
+  });
+
+  it('deletes them in a household still in setup too, where a member may leave', async () => {
+    const h = await household();
+    await h.inIt((tx) => tx.update(households).set({ firstPlanWeek: null }));
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    const at = (days: number) => ({
+      db,
+      clock: { now: () => Temporal.Instant.from(now).add({ hours: days * 24 }) },
+    });
+    await deleteExpiredNotifications(at(89.5));
+    expect((await kept(h)).map((n) => n.kind)).toEqual(['membership.ended']);
+    await deleteExpiredNotifications(at(90.5));
     expect(await kept(h)).toEqual([]);
   });
 });

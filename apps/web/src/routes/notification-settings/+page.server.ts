@@ -2,6 +2,7 @@ import {
   changeNotificationPreferences,
   devicePushEndpoints,
   isCategoryReleased,
+  isReleased,
   notificationPreferencesOf,
   type FlagKey,
   type SavedPreferences,
@@ -49,6 +50,9 @@ export const load = (async ({ locals }) => {
   return {
     preferences: formValues(result.preferences),
     offered: notificationCategories.filter((category) => isCategoryReleased(category, flags)),
+    // A fixed row of the catalogue is shown, on and locked, once its notifications are released
+    // (ADR-0014 §3, clarification): that a member is no longer in the household.
+    membershipEnded: isReleased('membership.ended', flags),
     push: publicKey && device?.ok ? { publicKey, endpoints: device.endpoints } : null,
   };
 }) satisfies PageServerLoad;

@@ -26,14 +26,16 @@ export interface PlanDays<Day = Temporal.PlainDate> {
  * for a trade, taken in return. A swap proposed to the reader that no longer applies says so when
  * they open it (ADR-0019 §6; ADR-0014 §2, clarification). One of the reader's that closed names
  * only the task they offered: never who was on the other side, so never that they left, nor why
- * (ADR-0018 §8).
+ * (ADR-0018 §8). That a member is no longer in the household names them as the household's history
+ * does, none for a former member who didn't choose their name (ADR-0014 §2, clarification).
  */
 export type NotificationAbout<Day = Temporal.PlainDate> =
   | { kind: 'plan.drafted' | 'plan.published'; week: PlanDays<Day> }
   | { kind: 'plan.changed'; week: PlanDays<Day>; count: number }
   | (SwapAbout<Day> & { kind: 'swap.proposed'; applies: boolean })
   | (SwapAbout<Day> & { kind: 'swap.accepted' | 'swap.declined' })
-  | { kind: 'swap.closed'; week: PlanDays<Day>; give: string };
+  | { kind: 'swap.closed'; week: PlanDays<Day>; give: string }
+  | { kind: 'membership.ended'; member: string | null };
 
 /** What a swap's notification is about. */
 interface SwapAbout<Day> {
@@ -43,20 +45,34 @@ interface SwapAbout<Day> {
   take: string | null;
 }
 
-/** A stored notification, with the plan it is about. */
+/** A stored notification, with the plan it is about, if any. */
 interface Stored {
   kind: NotificationKind;
-  weekStart: string;
-  weekEnd: string;
+  weekStart: string | null;
+  weekEnd: string | null;
   swapId: string | null;
   changed: string[] | null;
+  subjectId: string | null;
 }
 
 /** The days of a plan from its start and its end, which is the first day of the next week. */
-const daysOf = (weekStart: string, weekEnd: string): PlanDays => ({
-  first: Temporal.PlainDate.from(weekStart),
-  last: Temporal.PlainDate.from(weekEnd).subtract({ days: 1 }),
-});
+const daysOf = ({ weekStart, weekEnd }: Stored): PlanDays => {
+  if (weekStart === null || weekEnd === null) throw new Error('A plan’s notification without it.');
+  return {
+    first: Temporal.PlainDate.from(weekStart),
+    last: Temporal.PlainDate.from(weekEnd).subtract({ days: 1 }),
+  };
+};
+
+/** The members `ids` as the household's history names them (ADR-0012 §6). */
+async function namesOf(tx: Transaction, ids: string[]): Promise<Map<string, string | null>> {
+  if (ids.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: members.id, name: shownName() })
+    .from(members)
+    .where(inArray(members.id, ids));
+  return new Map(rows.map(({ id, name }) => [id, name]));
+}
 
 /** A swap as its notifications name it. */
 interface SwapNames {
@@ -138,21 +154,28 @@ export async function aboutEach<Row extends Stored>(
 ): Promise<(Row & { about: NotificationAbout })[]> {
   const swapIds = rows.flatMap(({ swapId }) => (swapId === null ? [] : [swapId]));
   const swapOf = await swapsOf(tx, [...new Set(swapIds)]);
+  const subjects = rows.flatMap(({ subjectId }) => (subjectId === null ? [] : [subjectId]));
+  const nameOf = await namesOf(tx, [...new Set(subjects)]);
   return rows.map((row) => {
-    const week = daysOf(row.weekStart, row.weekEnd);
     const { kind } = row;
     switch (kind) {
       case 'plan.drafted':
       case 'plan.published':
-        return { ...row, about: { kind, week } };
+        return { ...row, about: { kind, week: daysOf(row) } };
       case 'plan.changed':
-        return { ...row, about: { kind, week, count: row.changed?.length ?? 0 } };
+        return { ...row, about: { kind, week: daysOf(row), count: row.changed?.length ?? 0 } };
+      case 'membership.ended': {
+        // Their profile is gone if they had nothing to keep, as the history has it (ADR-0012 §6).
+        const member = row.subjectId === null ? null : (nameOf.get(row.subjectId) ?? null);
+        return { ...row, about: { kind, member } };
+      }
       case 'swap.proposed':
       case 'swap.accepted':
       case 'swap.declined':
       case 'swap.closed': {
         const swap = row.swapId === null ? undefined : swapOf.get(row.swapId);
         if (!swap) throw new Error('A swap’s notification without its swap.');
+        const week = daysOf(row);
         if (kind === 'swap.closed') return { ...row, about: { kind, week, give: swap.give } };
         // The member on the other side: who proposed it, or who answered it.
         const member = kind === 'swap.proposed' ? swap.proposer : swap.answerer;

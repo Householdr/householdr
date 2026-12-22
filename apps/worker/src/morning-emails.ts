@@ -66,6 +66,8 @@ function cutNames(about: NotificationAbout): NotificationAbout {
         take: take === null ? null : cut(take, nameLength),
       };
     }
+    case 'membership.ended':
+      return { ...about, member: about.member === null ? null : cut(about.member, nameLength) };
   }
 }
 

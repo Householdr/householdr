@@ -1,4 +1,13 @@
-import { createHousehold, draftPlan, membership, startHousehold } from '@householdr/application';
+import {
+  acceptInvitation,
+  addAdult,
+  createHousehold,
+  draftPlan,
+  invite,
+  leaveHousehold,
+  membership,
+  startHousehold,
+} from '@householdr/application';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -75,6 +84,40 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
           day: '2026-10-08',
           when: 'today',
           about: { kind: 'plan.drafted', week: { first: '2026-10-12', last: '2026-10-18' } },
+        },
+      ],
+    });
+  });
+
+  it('shows that a member is no longer in the household, about no plan', async () => {
+    const head = await household();
+    // Alex accepts an invitation to their profile, made by Robin with two factors (ADR-0010 §5).
+    const context = { ...test.context, ...head };
+    const profile = await addAdult(context, { name: 'Alex' });
+    if (!profile.ok) throw new Error('No profile');
+    const link = await invite(context, { member: profile.memberId });
+    if (!link.ok) throw new Error('No link');
+    const alexAccount = await createTestAccount(test.context.auth, {
+      email: `alex-${crypto.randomUUID()}@example.org`,
+      password: 'correct horse battery staple',
+    });
+    expect(await acceptInvitation(test.context, alexAccount, link.token)).toMatchObject({
+      ok: true,
+    });
+    const alex = await membership(test.context, alexAccount, head.householdId);
+    if (!alex) throw new Error('Not a member');
+    const leaving = { ...test.context, householdId: head.householdId, member: alex };
+    expect(await leaveHousehold(leaving, { shownAs: 'name' })).toEqual({ ok: true });
+    const flags = { notifications: true, 'membership-notifications': true };
+    // Alex had nothing to keep yet, so their profile went with them: "A former member".
+    expect(await opened({ flags, membership: head })).toEqual({
+      household: 'Ash Lane',
+      notifications: [
+        {
+          id: expect.any(String) as string,
+          day: '2026-10-08',
+          when: 'today',
+          about: { kind: 'membership.ended', member: null },
         },
       ],
     });

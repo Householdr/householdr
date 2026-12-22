@@ -1,4 +1,9 @@
-import { categoryOf, type NotificationCategory, type NotificationKind } from '@householdr/domain';
+import {
+  categoryOf,
+  isChosen,
+  type NotificationCategory,
+  type NotificationKind,
+} from '@householdr/domain';
 import type { FlagKey } from '../flags/registry';
 import type { Flags } from '../ports';
 
@@ -11,6 +16,7 @@ const releasedBy: Readonly<Record<NotificationKind, FlagKey | null>> = {
   'swap.accepted': 'plan-change-notifications',
   'swap.declined': 'plan-change-notifications',
   'swap.closed': 'plan-change-notifications',
+  'membership.ended': 'membership-notifications',
 };
 
 /**
@@ -25,5 +31,5 @@ export const isReleased = (kind: NotificationKind, flags: Flags) => {
 /** Whether the settings page offers `category`: whether any of its kinds is released. */
 export const isCategoryReleased = (category: NotificationCategory, flags: Flags) =>
   (Object.keys(releasedBy) as NotificationKind[]).some(
-    (kind) => categoryOf(kind) === category && isReleased(kind, flags),
+    (kind) => isChosen(kind) && categoryOf(kind) === category && isReleased(kind, flags),
   );

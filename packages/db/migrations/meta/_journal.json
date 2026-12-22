@@ -421,6 +421,13 @@
       "when": 1797936010084,
       "tag": "0059_plan-change-notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797940904863,
+      "tag": "0060_membership-notifications",
+      "breakpoints": true
     }
   ]
 }

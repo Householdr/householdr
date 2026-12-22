@@ -38,3 +38,13 @@ export async function startedHouseholds(db: Database | Transaction): Promise<str
   const { rows } = await db.execute<{ id: string }>(sql`select started_households() as id`);
   return rows.map((row) => row.id);
 }
+
+/**
+ * The ids of the households not closed, in setup or past it, found before one is set, for the
+ * worker's jobs that serve households in setup too (ADR-0008 §9, §10, clarifications). Read each
+ * one with `inHousehold`, as usual.
+ */
+export async function openHouseholds(db: Database | Transaction): Promise<string[]> {
+  const { rows } = await db.execute<{ id: string }>(sql`select open_households() as id`);
+  return rows.map((row) => row.id);
+}

@@ -4,6 +4,7 @@ import {
   categoryOf,
   channelsWith,
   defaultPreferences,
+  isChosen,
   notificationCategories,
   withoutEmail,
 } from './preferences';
@@ -35,6 +36,11 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
     expect(categoryOf('swap.accepted')).toBe('swaps');
     expect(categoryOf('swap.declined')).toBe('swaps');
     expect(categoryOf('swap.closed')).toBe('swaps');
+  });
+
+  it('leaves a member no longer in the household to the catalogue: in the app only (ADR-0018 §8)', () => {
+    expect(isChosen('membership.ended')).toBe(false);
+    expect(isChosen('plan.changed')).toBe(true);
   });
 
   it('lists every category with a default, in the catalogue’s order', () => {

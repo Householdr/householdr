@@ -11,7 +11,8 @@ import { and, desc, eq, inArray, min } from 'drizzle-orm';
 
 /** A notification about a plan: what happened, to the plan of which week, and in which swap. */
 interface PlanNotification {
-  event: NotificationEvent;
+  /** Never one about the membership, which has no plan (`notifyMembershipEnded`). */
+  event: Exclude<NotificationEvent, { kind: 'membership.ended' }>;
   /** The first day of the plan's week. */
   week: Temporal.PlainDate;
   /** For a swap's notification, the swap. */
@@ -44,6 +45,35 @@ export async function notify(
       // whether, and when, each goes (ADR-0014 §5, §7).
       pushAfter: new Date(at.epochMilliseconds),
       emailAfter: new Date(at.epochMilliseconds),
+    })),
+  );
+}
+
+/**
+ * Writes inside `tx` that member `member` is no longer in the household at `at`, as they left or
+ * were removed (ADR-0014 §2, ADR-0018 §2, §8, clarifications): to the heads it has now, a head who
+ * took the role as they left included, never `actor`, the head who removed them. It is in their
+ * lists only, never pushed or e-mailed, and says only that the membership ended, never how. It
+ * names the member as the household's history does when it is read, or "a former member" if their
+ * profile, with nothing to keep, is gone already.
+ */
+export async function notifyMembershipEnded(
+  tx: Transaction,
+  { householdId, at, actor }: { householdId: string; at: Temporal.Instant; actor?: string },
+  member: string,
+) {
+  const told = recipients({ kind: 'membership.ended' }, await notifiable(tx), actor);
+  if (told.length === 0) return;
+  const [kept] = await tx.select({ id: members.id }).from(members).where(eq(members.id, member));
+  await tx.insert(notifications).values(
+    told.map((memberId) => ({
+      householdId,
+      memberId,
+      kind: 'membership.ended' as const,
+      at: new Date(at.epochMilliseconds),
+      subjectId: kept ? member : null,
+      pushAfter: null,
+      emailAfter: null,
     })),
   );
 }
