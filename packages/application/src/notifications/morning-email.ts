@@ -141,7 +141,8 @@ export async function prepareMorningEmail(
         subjectId: notifications.subjectId,
       })
       .from(notifications)
-      // Every notification so far is about a plan, which it goes with (`notifications_plan`).
+      // Only one about a plan may be e-mailed so far, so only those are joined: one about the
+      // membership is in the app alone (ADR-0018 §8).
       .innerJoin(
         plans,
         and(

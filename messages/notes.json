@@ -1107,7 +1107,7 @@
     "needsReview": ["nl"]
   },
   "activity.former-member": {
-    "note": "Stands for {actor} in the entries when the person is no longer a member, and for {member} in the swap notifications, their pushes and their e-mails (ADR-0012 §6). Starts with a capital, as it begins the sentence.",
+    "note": "Stands for {actor} in the entries when the person is no longer a member, and for {member} in the swap notifications, their pushes and their e-mails, and in the notice that a member is no longer in the household (notifications.membership-ended) (ADR-0012 §6). Starts with a capital, as it begins the sentence.",
     "needsReview": ["nl"]
   },
   "activity.household-name": {
@@ -2312,6 +2312,18 @@
   },
   "notification-settings.security-channel": {
     "note": "How security and account messages come, which can't be changed (ADR-0014 §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.membership-ended": {
+    "note": "A fixed row of the notification settings, shown as on and locked: heads see in the app that a member is no longer in the household (ADR-0014 §2, §3, ADR-0018 §8). Under it stands its channel, “Only in the app” (notification-settings.app).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.membership-ended-who": {
+    "note": "Under “A member left or was removed”: who gets it.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.membership-ended-why": {
+    "note": "Why “A member left or was removed” can't be pushed or e-mailed (ADR-0014 §2, ADR-0018 §8): leaving stays quiet.",
     "needsReview": ["nl"]
   },
   "notification-settings.security-why": {

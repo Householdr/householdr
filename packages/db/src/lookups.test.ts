@@ -2,7 +2,12 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { accounts } from './auth-schema';
 import { inHousehold, type Database } from './connection';
-import { accountHouseholds, invitationHousehold, startedHouseholds } from './lookups';
+import {
+  accountHouseholds,
+  invitationHousehold,
+  openHouseholds,
+  startedHouseholds,
+} from './lookups';
 import { households, invitations, members } from './schema';
 import { testDatabase } from './testing';
 
@@ -114,6 +119,21 @@ describe('startedHouseholds (ADR-0007 §2, ADR-0008 §10)', () => {
   });
 });
 
+describe('openHouseholds (ADR-0008 §9, §10, ADR-0014 §7)', () => {
+  it('finds the households in setup and past it, and none closed', async () => {
+    const inSetup = await newHousehold();
+    const started = await newHousehold();
+    const closed = await newHousehold();
+    await inHousehold(db, started, (tx) =>
+      tx.update(households).set({ firstPlanWeek: '2026-10-12' }),
+    );
+    await inHousehold(db, closed, (tx) => tx.update(households).set({ closedAt: new Date() }));
+    const found = await db.transaction((tx) => openHouseholds(tx));
+    expect(found).toEqual(expect.arrayContaining([inSetup, started]));
+    expect(found).not.toContain(closed);
+  });
+});
+
 describe('the lookup functions (ADR-0008 §9, clarification)', () => {
   it('are these, and no others, so a new one is reviewed', async () => {
     const { rows } = await db.execute<{ name: string }>(sql`
@@ -124,6 +144,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
     expect(rows.map((row) => row.name)).toEqual([
       'account_households',
       'invitation_household',
+      'open_households',
       'started_households',
     ]);
   });
@@ -136,6 +157,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
     expect(rows.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
       { name: 'account_households', result: 'SETOF uuid' },
       { name: 'invitation_household', result: 'SETOF uuid' },
+      { name: 'open_households', result: 'SETOF uuid' },
       { name: 'started_households', result: 'SETOF uuid' },
     ]);
   });

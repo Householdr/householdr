@@ -80,12 +80,13 @@ describe('recipients invariants (ADR-0014 §2, clarification)', () => {
     );
   });
 
-  it('tells that a member is no longer in the household only heads (ADR-0018 §8)', async () => {
+  it('tells that a member is no longer in the household every head with an account but the one who removed them, and nobody else (ADR-0018 §8)', async () => {
     await fc.assert(
       fc.property(household, actor, (members, by) => {
-        for (const id of recipients({ kind: 'membership.ended' }, members, by)) {
-          expect(members.find((m) => m.id === id)?.role).toBe('head');
-        }
+        const heads = members
+          .filter((m) => m.role === 'head' && m.hasAccount && m.id !== by)
+          .map((m) => m.id);
+        expect(recipients({ kind: 'membership.ended' }, members, by)).toEqual(heads);
       }),
     );
   });

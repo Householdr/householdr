@@ -11,7 +11,8 @@ import { and, desc, eq, inArray, min } from 'drizzle-orm';
 
 /** A notification about a plan: what happened, to the plan of which week, and in which swap. */
 interface PlanNotification {
-  event: NotificationEvent;
+  /** Never one about the membership, which has no plan (`notifyMembershipEnded`). */
+  event: Exclude<NotificationEvent, { kind: 'membership.ended' }>;
   /** The first day of the plan's week. */
   week: Temporal.PlainDate;
   /** For a swap's notification, the swap. */

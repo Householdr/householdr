@@ -1,6 +1,7 @@
 import {
   accounts,
   assignments,
+  households,
   members,
   notifications,
   occurrences,
@@ -830,6 +831,15 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
     expect(await ended(h)).toEqual([]);
   });
 
+  it('tells nobody when the household’s only head removes a member', async () => {
+    const h = await household();
+    const kim = await withKim(h);
+    await underWay(h);
+    const removing = { ...h.head, recentSignIn: true };
+    expect(await removeMember(removing, { member: kim })).toEqual({ ok: true });
+    expect(await ended(h)).toEqual([]);
+  });
+
   it('tells the other heads of a member a head removes, but that head, never how it ended', async () => {
     const h = await household();
     const kim = await withKim(h);
@@ -868,6 +878,20 @@ describe('deleteExpiredNotifications (ADR-0014 §7, ADR-0012 §5)', () => {
     expect((await kept(h)).map((n) => n.kind)).toEqual(['plan.published', 'plan.published']);
     expect(await kept(other)).toEqual([]);
     await deleteExpiredNotifications(at(91.5));
+    expect(await kept(h)).toEqual([]);
+  });
+
+  it('deletes them in a household still in setup too, where a member may leave', async () => {
+    const h = await household();
+    await h.inIt((tx) => tx.update(households).set({ firstPlanWeek: null }));
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    const at = (days: number) => ({
+      db,
+      clock: { now: () => Temporal.Instant.from(now).add({ hours: days * 24 }) },
+    });
+    await deleteExpiredNotifications(at(89.5));
+    expect((await kept(h)).map((n) => n.kind)).toEqual(['membership.ended']);
+    await deleteExpiredNotifications(at(90.5));
     expect(await kept(h)).toEqual([]);
   });
 });
