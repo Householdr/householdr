@@ -22,6 +22,10 @@ export type PasskeysContext = Omit<PasswordResetContext, 'checkBreach'>;
  * change that can take away a second factor holds it first and checks in the same transaction, so
  * two at once wait for each other: removing a head's passkey and turning their TOTP off together
  * can't leave them with neither (ADR-0010 §3).
+ *
+ * A transaction that also locks the account's passkeys or two-factor holds the account first. An
+ * account e-mail locks it too, through its foreign key, so one that queues it last would otherwise
+ * lock the two the other way round, and wait in a circle with one that holds the account.
  */
 export async function holdAccount(tx: Transaction, accountId: string) {
   const [account] = await tx
@@ -229,6 +233,7 @@ export async function addPasskey(
     return { ok: false, error: 'failed' };
   }
   await context.db.transaction(async (tx) => {
+    await holdAccount(tx, session.accountId);
     await tx
       .update(passkeys)
       .set(deviceOf(client.userAgent))

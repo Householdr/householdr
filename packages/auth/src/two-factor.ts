@@ -317,6 +317,7 @@ export async function replaceRecoveryCodes(
   const recoveryCodes = newRecoveryCodes();
   const backupCodes = await encrypt(context.auth, JSON.stringify(recoveryCodes));
   return context.db.transaction(async (tx) => {
+    await holdAccount(tx, session.accountId);
     const replaced = await tx
       .update(twoFactors)
       .set({ backupCodes, updatedAt: new Date() })
