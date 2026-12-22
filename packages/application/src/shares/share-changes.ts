@@ -93,12 +93,18 @@ export async function keepDefaultShare(
     .from(plans)
     .where(and(eq(plans.status, 'published'), notExists(settled)))
     .orderBy(plans.weekStart);
+  // The member's changes, the latest first: the share of a week is the last one from it or before.
+  const kept = await tx
+    .select({ fromWeek: shareChanges.fromWeek, percent: shareChanges.percent })
+    .from(shareChanges)
+    .where(eq(shareChanges.memberId, memberId))
+    .orderBy(desc(shareChanges.fromWeek));
   const defaults: { fromWeek: string; percent: number }[] = [];
   for (const { weekStart } of open) {
-    const week = planWeek(Temporal.PlainDate.from(weekStart), planning.calendar);
-    const kept = await sharesInWeek(tx, week);
-    if ((kept.has(memberId) ? kept.get(memberId) : set) !== null) continue;
-    const share = weekShare({ basis, temporary: [] }, week.start, planning.calendar);
+    const change = kept.find(({ fromWeek }) => fromWeek <= weekStart);
+    if ((change ? change.percent : set) !== null) continue;
+    const start = Temporal.PlainDate.from(weekStart);
+    const share = weekShare({ basis, temporary: [] }, start, planning.calendar);
     defaults.push({ fromWeek: weekStart, percent: Math.round(share * 100) });
   }
   if (defaults.length === 0) return;

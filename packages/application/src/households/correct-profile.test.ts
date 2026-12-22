@@ -18,7 +18,7 @@ import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { changeShare, householdShares } from '../shares/shares';
 import { householdActivity } from './activity';
 import { correctProfile, profileToCorrect } from './correct-profile';
-import type { HouseholdContext } from './membership';
+import { viewHousehold, type HouseholdContext } from './membership';
 import { removeMember } from './remove-member';
 
 // Correcting a profile (ADR-0012 §6), on a real database (TEST-11) with a clock the tests set
@@ -33,6 +33,7 @@ afterAll(() => close());
 
 // The household's clock reads Thursday 8 October 2026, 10:00 in Brussels; weeks start on Mondays.
 const thisWeek = '2026-10-05';
+const nextWeek = '2026-10-12';
 
 const consentText = { text: 'I agree to them using Householdr.', language: 'en' };
 
@@ -162,7 +163,7 @@ describe('correcting your own name (ADR-0012 §6)', () => {
       ok: true,
       household: 'Ash Lane',
       profile: { name: 'Alex', role: 'child', birthDate: null, version: 1 },
-      may: { name: true, role: false, birthDate: false },
+      may: { name: true, details: false },
       own: true,
       deletable: false,
     });
@@ -181,7 +182,7 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
       ok: true,
       household: 'Ash Lane',
       profile: { name: 'Kim', role: 'child', birthDate: '2016-03-01', version: 1 },
-      may: { name: true, role: true, birthDate: true },
+      may: { name: true, details: true },
       own: false,
       deletable: true,
     });
@@ -285,23 +286,19 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
     expect(await refused({ birthDate: '2008-10-09' })).toEqual({ ok: true });
   });
 
-  it('corrects the role of a child with an account, not their name or birth date', async () => {
+  it('changes nothing of a child with an account, until managed accounts are built', async () => {
     const h = await plannedHousehold(db);
+    const birthDate = '2011-03-01';
     await h.inIt((tx) =>
-      tx
-        .update(members)
-        .set({ role: 'child', birthDate: '2011-03-01' })
-        .where(eq(members.id, h.alex)),
+      tx.update(members).set({ role: 'child', birthDate }).where(eq(members.id, h.alex)),
     );
-    expect(await profileToCorrect(h.head, { member: h.alex })).toMatchObject({
-      profile: { birthDate: null },
-      may: { name: false, role: true, birthDate: false },
-    });
-    const sent = { name: 'Lex', birthDate: '2012-03-01' };
-    expect(await correct(h.head, h.alex, { ...sent, role: 'child' })).toEqual({ ok: true });
-    expect(await stored(h, h.alex)).toMatchObject({ name: 'Alex', birthDate: '2011-03-01' });
-    expect(await correct(h.head, h.alex, { ...sent, role: 'adult' })).toEqual({ ok: true });
-    expect(await stored(h, h.alex)).toMatchObject({ name: 'Alex', role: 'adult', birthDate: null });
+    expect(await profileToCorrect(h.head, { member: h.alex })).toEqual(notAllowed);
+    for (const role of ['adult', 'child']) {
+      expect(await correct(h.head, h.alex, { name: 'Lex', role, birthDate })).toEqual(notAllowed);
+    }
+    expect(await stored(h, h.alex)).toEqual({ name: 'Alex', role: 'child', birthDate, version: 1 });
+    const view = await viewHousehold(h.head);
+    expect(view.ok && view.members.find(({ id }) => id === h.alex)?.correctable).toBe(false);
   });
 });
 
@@ -368,11 +365,31 @@ it('never overwrites a change made since the form was loaded (ADR-0019 §5)', as
   expect(await stored(h, kim)).toMatchObject({ name: 'Kimi', version: 2 });
 });
 
+it('reports the conflict before anything the form couldn’t know (ADR-0019 §5)', async () => {
+  const h = await plannedHousehold(db);
+  const kim = await profile(h, 'Kim', { birthDate: '2016-03-01' });
+  // Made an adult's on another device; this form still has a child, who needed no consent.
+  expect(await correct(h.head, kim, { name: 'Kim', role: 'adult' })).toEqual({ ok: true });
+  const sent = { name: 'Kimi', role: 'child', birthDate: '2016-03-01' };
+  expect(await correct(h.head, kim, sent)).toEqual({
+    ok: false,
+    error: 'conflict',
+    current: { name: 'Kim', role: 'adult', birthDate: null, version: 2 },
+  });
+  // Saved again from the profile now, it asks for the consent.
+  expect(await correct(h.head, kim, { ...sent, version: 2 })).toEqual({
+    ok: false,
+    error: 'invalid',
+    problems: ['consent'],
+  });
+  expect(await correct(h.head, kim, { ...sent, version: 2, consent: true })).toEqual({ ok: true });
+});
+
 describe('the share a corrected role and age give (ADR-0001 §4, ADR-0002 §1)', () => {
-  /** This week's plan published before it began, with Sam in it, as an adult. */
-  const published = async (share?: number) => {
+  /** This week's plan published before it began, with Sam in it, as an adult or born `birthDate`. */
+  const published = async ({ share, birthDate }: { share?: number; birthDate?: string } = {}) => {
     const h = await plannedHousehold(db, { started: thisWeek });
-    const sam = await profile(h, 'Sam');
+    const sam = await profile(h, 'Sam', { birthDate });
     if (share !== undefined) await h.share(sam, share);
     h.clock.advance({ hours: -5 * 24 });
     await h.task('Dishes', 100, 'daily', thisWeek);
@@ -397,6 +414,15 @@ describe('the share a corrected role and age give (ADR-0001 §4, ADR-0002 §1)',
     return Object.fromEntries(rows.map(({ name, change }) => [name, change]));
   };
   const child = { name: 'Sam', role: 'child', birthDate: '2016-03-01', consent: true };
+  /** The shares kept for Sam, by the week they apply from. */
+  const sharesKept = (h: PlannedHousehold & { sam: string }) =>
+    h.inIt((tx) =>
+      tx
+        .select({ fromWeek: shareChanges.fromWeek, percent: shareChanges.percent })
+        .from(shareChanges)
+        .where(eq(shareChanges.memberId, h.sam))
+        .orderBy(shareChanges.fromWeek),
+    );
   const percentNow = async (h: PlannedHousehold, id: string) => {
     const result = await householdShares(h.head);
     return result.ok ? result.shares.find((share) => share.id === id)?.percent : result;
@@ -410,16 +436,9 @@ describe('the share a corrected role and age give (ADR-0001 §4, ADR-0002 §1)',
     const changes = await settled(h);
     // The three were adults with a full share as the plan was published: a third of 700 each.
     for (const name of ['Robin', 'Alex', 'Sam']) expect(changes[name]).toBeCloseTo(-700 / 3);
-    const next = await h.inIt((tx) =>
-      tx
-        .select({ fromWeek: shareChanges.fromWeek, percent: shareChanges.percent })
-        .from(shareChanges)
-        .where(eq(shareChanges.memberId, h.sam))
-        .orderBy(shareChanges.fromWeek),
-    );
-    expect(next).toEqual([
+    expect(await sharesKept(h)).toEqual([
       { fromWeek: thisWeek, percent: 100 },
-      { fromWeek: '2026-10-12', percent: null },
+      { fromWeek: nextWeek, percent: null },
     ]);
   });
 
@@ -438,7 +457,7 @@ describe('the share a corrected role and age give (ADR-0001 §4, ADR-0002 §1)',
   });
 
   it('leaves a share a head set as it is', async () => {
-    const h = await published(50);
+    const h = await published({ share: 50 });
     expect(await correct(h.head, h.sam, child)).toEqual({ ok: true });
     expect(await percentNow(h, h.sam)).toBe(50);
     expect(await h.inIt((tx) => tx.select().from(shareChanges))).toEqual([]);
@@ -452,6 +471,55 @@ describe('the share a corrected role and age give (ADR-0001 §4, ADR-0002 §1)',
     });
     expect(await correct(h.head, h.sam, { ...child, version: 2 })).toEqual({ ok: true });
     expect(await percentNow(h, h.sam)).toBe(50);
+    expect((await settled(h)).Sam).toBeCloseTo(-700 / 3);
+  });
+  it('keeps a child’s share when they are made an adult, also that of one under 4, which is none', async () => {
+    for (const [birthDate, percent] of [
+      ['2016-03-01', 49],
+      ['2024-03-01', 0],
+    ] as const) {
+      const h = await published({ birthDate });
+      expect(await correct(h.head, h.sam, { name: 'Sam', role: 'adult' })).toEqual({ ok: true });
+      expect(await percentNow(h, h.sam)).toBe(100);
+      expect(await sharesKept(h)).toEqual([
+        { fromWeek: thisWeek, percent },
+        { fromWeek: nextWeek, percent: null },
+      ]);
+      expect((await settled(h)).Sam).toBeCloseTo((-700 * percent) / (200 + percent));
+    }
+  });
+
+  it('keeps the share of the age before when only the birth date is corrected', async () => {
+    const h = await published({ birthDate: '2016-03-01' });
+    const older = { name: 'Sam', role: 'child', birthDate: '2012-03-01' };
+    expect(await correct(h.head, h.sam, older)).toEqual({ ok: true });
+    // 14 years old: 0.1 + 10 × 0.9 / 14.
+    expect(await percentNow(h, h.sam)).toBe(74);
+    expect((await settled(h)).Sam).toBeCloseTo((-700 * 49) / 249);
+  });
+
+  it('keeps it in both weeks when two published ones are still to be settled', async () => {
+    const h = await published();
+    await draftPlan(h.scheduler, { week: nextWeek });
+    await publishPlan(h.scheduler, { week: nextWeek });
+    expect(await correct(h.head, h.sam, child)).toEqual({ ok: true });
+    expect(await sharesKept(h)).toEqual([
+      { fromWeek: thisWeek, percent: 100 },
+      { fromWeek: nextWeek, percent: 100 },
+      { fromWeek: '2026-10-19', percent: null },
+    ]);
+  });
+
+  it('keeps the first share, not the one in between, when corrected again in the same week', async () => {
+    const h = await published();
+    expect(await correct(h.head, h.sam, child)).toEqual({ ok: true });
+    const again = { ...child, birthDate: '2012-03-01', version: 2 };
+    expect(await correct(h.head, h.sam, again)).toEqual({ ok: true });
+    expect(await percentNow(h, h.sam)).toBe(74);
+    expect(await sharesKept(h)).toEqual([
+      { fromWeek: thisWeek, percent: 100 },
+      { fromWeek: nextWeek, percent: null },
+    ]);
     expect((await settled(h)).Sam).toBeCloseTo(-700 / 3);
   });
 });

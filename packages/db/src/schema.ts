@@ -174,6 +174,11 @@ export const members = pgTable(
      * §2, clarification).
      */
     namedHead: boolean().notNull().default(false),
+    /**
+     * Whether a head corrected someone else's profile, this one, before the household started: the
+     * start entry lists it, and starting clears this (ADR-0018 §5, clarification).
+     */
+    correctedBeforeStart: boolean().notNull().default(false),
     /** For versioned updates (CODE-14, ADR-0023 §1). */
     version: integer().notNull().default(1),
   },
@@ -467,17 +472,19 @@ const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.pi
 /**
  * What was set before the household started, which its start entry lists
  * (ADR-0007 §2, ADR-0018 §5, clarifications): whose share a head set, as a share of their own or a
- * temporary one, and for which profiles without an account days away were planned, by a head
- * acting for them. Member ids only, never a value: no share, no day. After the start, each such
- * change is an entry of its own, naming its subject.
+ * temporary one, for which profiles without an account days away were planned, by a head acting for
+ * them, and whose profile a head corrected. Member ids only, never a value: no share, no day, not
+ * what was corrected. After the start, each such change is an entry of its own, naming its subject.
  */
 export interface SetBeforeStart {
   shares: string[];
   daysAway: string[];
+  /** Missing in the entries made before corrections were kept. */
+  profiles?: string[];
 }
 
-// An entry of the start entry's object that isn't one of its two lists of member ids (UUIDs).
-const notMemberIds = `$.keyvalue() ? ((@.key != "shares" && @.key != "daysAway")
+// An entry of the start entry's object that isn't one of its lists of member ids (UUIDs).
+const notMemberIds = `$.keyvalue() ? ((@.key != "shares" && @.key != "daysAway" && @.key != "profiles")
   || @.value.type() != "array"
   || exists(@.value[*] ? (@.type() != "string"
     || !(@ like_regex "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))))`;

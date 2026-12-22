@@ -75,7 +75,7 @@
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt>{m['household.name']()}</dt>
           <dd class="wrap-break-word">{form.current.name}</dd>
-          {#if data.may.role}
+          {#if data.may.details}
             <dt>{m['profile.role']()}</dt>
             <dd>
               {form.current.role === 'child' ? m['household.child']() : m['household.adult']()}
@@ -102,12 +102,15 @@
 
   <p role="status" class="empty:hidden">{form?.saved ? m['profile.saved']() : ''}</p>
 
-  <!-- What was saved stays in the form: resetting it would show the role from before. -->
+  <!--
+    What was saved stays in the form: resetting it would show the role from before. The profile is
+    loaded again after a refusal too, as without JavaScript: the consent depends on its role now.
+  -->
   <form
     method="POST"
     use:enhance={() =>
       ({ update }) =>
-        update({ reset: false })}
+        update({ reset: false, refreshAll: true })}
     class="group flex flex-col gap-4"
   >
     <input type="hidden" name="version" value={values.version} />
@@ -132,7 +135,7 @@
         <FieldProblem id="name-problem" problem={problemOf('name')} />
       </div>
     {/if}
-    {#if data.may.role}
+    {#if data.may.details}
       <fieldset class="flex min-w-0 flex-col gap-2">
         <legend class="mb-2 font-semibold">{m['profile.role']()}</legend>
         {#each roles as role (role.value)}
@@ -155,7 +158,7 @@
       </fieldset>
     {/if}
     <!-- Only a child has these, shown while Child is chosen, also without JavaScript (CODE-13). -->
-    {#if data.may.birthDate}
+    {#if data.may.details}
       <div class="hidden flex-col gap-2 group-has-[#role-child:checked]:flex">
         <Label for="birth-date">{m['household.birth-date']()}</Label>
         <Input
@@ -168,7 +171,7 @@
         <FieldProblem id="birth-date-problem" problem={problemOf('birth-date')} />
       </div>
     {/if}
-    {#if data.may.role && data.profile.role !== 'child'}
+    {#if data.may.details && data.profile.role !== 'child'}
       <div class="hidden flex-col gap-1 group-has-[#role-child:checked]:flex">
         <!-- Never ticked before the head ticks it (PRIN-14). -->
         <label class="flex min-h-11 items-start gap-3 py-2">
@@ -183,6 +186,7 @@
           {m['household.child-consent']()}
         </label>
         <FieldProblem id="consent-problem" problem={problemOf('consent')} />
+        <p class="text-sm text-muted-foreground">{m['profile.invitation-ends']()}</p>
       </div>
     {/if}
     {#if !data.own}

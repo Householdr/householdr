@@ -1906,6 +1906,10 @@
     "note": "As 'Set before the start: shares for …; days away for …', when only days away were planned. {daysAway} is a list of names, such as “Sam”.",
     "needsReview": ["nl"]
   },
+  "activity.corrected-before-start": {
+    "note": "Follows 'started the household', after 'Set before the start: …' if that is there: whose profile a head corrected before the start (ADR-0018 §5). Never what was corrected. {profiles} is a list of names, such as “Sam and Kim”, with 'you' for the reader.",
+    "needsReview": ["nl"]
+  },
   "activity.a-former-member": {
     "note": "Stands for a name in the lists of 'Set before the start' when the person is no longer a member. Lower case, as it sits in a sentence.",
     "needsReview": ["nl"]
@@ -3584,6 +3588,10 @@
   },
   "profile.invalid-consent": {
     "note": "Problem next to the unticked consent when a head changes an adult's profile to a child's; the box is household.child-consent (ADR-0010 §9).",
+    "needsReview": ["nl"]
+  },
+  "profile.invitation-ends": {
+    "note": "Under the consent, while a head changes an adult's profile to a child's: a pending invitation link of that profile is deleted on saving, as only adults are invited (ADR-0010 §5).",
     "needsReview": ["nl"]
   },
   "profile.conflict": {
