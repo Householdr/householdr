@@ -41,6 +41,14 @@ and nothing in the core is meant to stay hidden.
   pipeline's own jobs can't be required: a skipped reusable workflow reports one skipped check under
   its caller's name, never its jobs' names, so a documentation-only pull request could never merge.
 
+> **Clarification (2026-12-22):** a draft's run reports its result as `🚦 Pipeline: Result (draft)`,
+> not as the required check. Marking a draft ready starts a second run on the same commit, whose
+> result exists only once its pipeline is done; until then, the draft's skipped pipeline passed in its
+> place, so a pull request marked ready could merge before its end-to-end tests finished. A draft
+> can't be merged, so it loses nothing. The decision is unchanged: the required check passes when the
+> pipeline passed or was skipped for a change to documentation only or for the release-please pull
+> request ([ADR-0009](0009-development-workflow-and-releases.md) §3), and fails otherwise.
+
 ### 3. Outside contributions wait for the CLA
 
 Anyone can open an issue or a pull request now. No outside pull request is merged until the CLA check
