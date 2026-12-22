@@ -170,9 +170,20 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
         ? result.members.flatMap((m) => m.history.map((w) => w.start.toString()))
         : [];
     };
+    // The worker runs the tick, then every settlement it queues, other tests' households' included,
+    // each as soon as it is queued: draining doesn't wait out the worker's polls, two seconds apart,
+    // so this household's settlement isn't held up behind theirs (TEST-2).
     try {
       await queue.send('plan-tick', {});
-      await expect.poll(settledWeeks, { timeout: 10_000 }).toEqual(['2026-10-12']);
+      await queue.drain('plan-tick');
+      const queued = await queue.findJobs<Jobs['plan-settle']>('plan-settle', {
+        data: { household: householdId },
+      });
+      expect(queued.map((job) => job.data)).toEqual([
+        { household: householdId, week: '2026-10-12' },
+      ]);
+      await queue.drain('plan-settle');
+      expect(await settledWeeks()).toEqual(['2026-10-12']);
     } finally {
       await queue.stop({ graceful: false });
     }
