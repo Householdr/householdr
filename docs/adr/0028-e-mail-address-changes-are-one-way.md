@@ -1,16 +1,21 @@
 # ADR-0028: An e-mail address change is one-way
 
-- **Status:** Draft. Jens decided it on 2026-12-22 ("No link"); it is `Accepted` once he approves
-  it (PROC-4).
+- **Status:** Draft. Jens decided it on 2026-12-22 ("No link", and for §3 "I pick 3 and 2"); it is
+  `Accepted` once he approves it (PROC-4).
 - **Date:** 2026-12-22
 - **Deciders:** Jens
-- **Related:** [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1 (the address is
-  the identity and the recovery channel), §5 (unlinking an account), §6 (a recent sign-in), §7
-  (managed accounts), §8 (recovery), §9 (guardians);
-  [ADR-0012](0012-privacy-and-data-protection.md) §3 (what heads and guardians see), §5
-  (retention); [ADR-0014](0014-notifications-and-reminders.md) §2 (the security e-mails);
+- **Related:** [ADR-0007](0007-onboarding.md) §2 (securing a new head's account);
+  [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1 (the address is the identity
+  and the recovery channel), §2 (sign-in methods), §3 (two factors for heads and guardians), §5
+  (unlinking an account), §6 (a recent sign-in), §7 (managed accounts), §8 (recovery), §9
+  (guardians); [ADR-0012](0012-privacy-and-data-protection.md) §3 (what heads and guardians see),
+  §5 (retention); [ADR-0014](0014-notifications-and-reminders.md) §2 (the security e-mails);
   [ADR-0017](0017-security-baseline.md) §2 (the session guard), §5 (the link to a new address,
-  clarification); [ADR-0018](0018-household-safety.md) §1, §2, §3, §4, §6, §8
+  clarification); [ADR-0018](0018-household-safety.md) §1, §2, §3, §4, §6, §8 (with its
+  clarification on suspending a head)
+- **Supersedes:** in [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6, that a
+  sign-in in the last 10 minutes is enough to change the e-mail address, password, passkeys or
+  two-factor settings (§3)
 
 ## Context
 
@@ -49,20 +54,40 @@ an address after it was given up, with a job, a school, a provider or a domain.
 ### 2. The way back for someone who didn't make the change
 
 - The notice says what to do if it wasn't them. First get in: sign in with a passkey if they still
-  can, or use a device that is still signed in, confirming it's them if that sign-in is older than
-  10 minutes ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6). Then, as
-  [ADR-0018](0018-household-safety.md) §8 advises when someone else may have access: remove the
-  passkeys and two-factor they don't recognise, change the password and sign out the other devices.
-  Last, change the address back on the security page, which sends a link to their address like any
-  change.
+  can, or use a device that is still signed in. Then, as [ADR-0018](0018-household-safety.md) §8
+  advises when someone else may have access: sign out the other devices, change the password, and
+  remove the passkeys and two-factor they don't recognise. Last, change the address back on the
+  security page, which sends a link to their address like any change. Every step but signing out
+  asks for a factor (§3).
 - Without any way to sign in, they come back as ADR-0010 §8 says for "lost everything", in each
   household where they aren't a head: a head invites them to their profile again, and they link a
   new account that keeps their household history. Nobody can invite them again to a household they
-  head (ADR-0010 §5, ADR-0018 §4). What is left to them there is a report to the operator, who can
-  suspend the account (ADR-0018 §8).
+  head (ADR-0010 §5, ADR-0018 §4). There they report the account to the operator, whose suspension
+  passes its head role on (ADR-0018 §8, clarification); a head can then invite them again.
 
-This records what the accepted ADRs already imply: ADR-0010 §1 and §8 and ADR-0018 §2 give the
-previous address no power over the account. It supersedes nothing.
+§1 and §2 record what the accepted ADRs already imply: ADR-0010 §1 and §8 and ADR-0018 §2 give the
+previous address no power over the account.
+
+### 3. Changing how an account signs in always asks for a factor
+
+- **Every change to an account's e-mail address, password, passkeys or two-factor settings asks for
+  a factor the account had before the change**, however recent its sign-in: one of its passkeys,
+  or its password with a two-factor code if two-factor is on. That includes adding a passkey and
+  turning two-factor on. A sign-in in the last 10 minutes is no longer enough for these
+  ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6).
+- The rest of ADR-0010 §6 stays: deleting the account, approving a device, and a head removing a
+  member or handing over the head role ask to confirm only when the sign-in is older than 10
+  minutes.
+- An account's first sign-in method, made when the account is created (ADR-0010 §1), is outside
+  the rule, since there is nothing to ask for yet. Securing a new head's account in onboarding step
+  1 ([ADR-0007](0007-onboarding.md) §2, ADR-0010 §3) is inside it: an account made with a password
+  gives it again to add a passkey or turn two-factor on.
+- Someone who has lost every passkey adds one through the e-mail link of ADR-0010 §8, as before.
+- Managed accounts are outside the rule: their sign-in methods are their guardians'
+  (ADR-0010 §7).
+
+A stolen session or an unlocked phone alone can then no longer change how the account signs in, so
+it can't take the owner's way back in.
 
 ## Alternatives considered
 
@@ -95,22 +120,36 @@ previous address no power over the account. It supersedes nothing.
   limits, resets) would need a second answer.
 - **Give the account back on request to the operator**
   ([ADR-0018](0018-household-safety.md) §8). The operator can't tell the owner from whoever made the
-  change, and ADR-0010 turned down the identity checks a support desk would need.
+  change, and ADR-0010 turned down the identity checks a support desk would need. A suspension
+  (ADR-0018 §8, clarification) gives the account to nobody.
+- **Accept that a taken head's account keeps its role and guardianships.** Nobody in the household
+  could act on it (ADR-0018 §4, §6), and the household would have that account as its head for
+  good. §3 makes taking an account harder, and the suspension clarification gives the household its
+  head role back.
+- **Let a head invite a co-head again whose account was reported stolen.** Any head could then take
+  another head's place by reporting their account, which ADR-0018 §4 rules out: nobody can take
+  the household from the other.
+- **Keep adding a passkey and turning two-factor on at ADR-0010 §6.** A passkey added from a stolen
+  session would then be the factor for every other change. And two-factor turned on with someone
+  else's authenticator would lock out an owner who has only a password, since both their sign-in
+  and their reset (ADR-0010 §8) would ask for its code.
 
 ## Consequences
 
 - A member getting away keeps what a one-way change gives them: whoever reads the old mailbox learns
   only that the address changed.
-- An owner whose session was taken over and who has no way left to sign in loses the account
-  itself: its passkeys, devices and settings. Where they weren't a head, a head's new invitation
-  gives them back their place and history in that household (ADR-0010 §8). Where they were a head,
-  nobody can invite them again (ADR-0010 §5, ADR-0018 §4). The taken account keeps the head role
-  and its guardianships, and nobody in the household can take them from it (ADR-0018 §4, §6).
-  Another guardian can invite the owner's new account as a co-guardian (ADR-0010 §9), but the taken
-  account stays a guardian. What is left is a report to the operator, who can suspend the account
-  (ADR-0018 §8).
-- Asking for the password or a passkey before every change, however recent the sign-in, would make
-  a takeover harder. That would change ADR-0010 §6, and is not decided here.
+- A session alone, stolen or left open, can no longer change the address, the password, passkeys
+  or two-factor. Someone who knows the password still can, with the code where two-factor is on.
+  Heads and guardians always have two factors (ADR-0010 §3); a member with only a password doesn't.
+- Every such change asks for a passkey tap, or the password and a code. A member with only a
+  password types it again to add a passkey, even straight after signing in.
+- An owner who has lost every way to sign in loses the account itself: its passkeys, devices and
+  settings. Where they weren't a head, a head's new invitation gives them back their place and
+  history in that household (ADR-0010 §8). Where they were a head, they report the account to the
+  operator: its suspension passes the head role on (ADR-0018 §8, clarification), and a head can
+  then invite them again and propose them as head (ADR-0010 §3). The taken account keeps its
+  guardianships, which it can't use while suspended; a change of guardianship on evidence follows
+  ADR-0018 §6.
 - The security row of [ADR-0014](0014-notifications-and-reminders.md) §2 stays as it is: the notice
   goes to the previous address, without the new one and without a link.
-- The `email-change` release flag can be turned on once this ADR is accepted.
+- The `email-change` release flag can be turned on once this ADR is accepted and §3 is built.
