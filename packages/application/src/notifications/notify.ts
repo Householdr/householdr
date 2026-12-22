@@ -18,6 +18,33 @@ interface PlanNotification {
   week: Temporal.PlainDate;
   /** For a swap's notification, the swap. */
   swap?: string;
+  /** For a change that may give members tasks, the assignments that it gave. */
+  given?: readonly string[];
+}
+
+/** What a change gave one member: assignments, each with the version it left them at. */
+type Given = Record<string, number>;
+
+/**
+ * What the change being notified gave each member, of the assignments `ids`, as they are now that
+ * it is made: kept with its notification, so that what moves later, such as by a leave, is never
+ * taken for it (ADR-0014 §2, clarification, ADR-0018 §8).
+ */
+async function givenBy(tx: Transaction, ids: readonly string[]): Promise<Map<string, Given>> {
+  const each = new Map<string, Given>();
+  if (ids.length === 0) return each;
+  const rows = await tx
+    .select({
+      id: assignments.id,
+      member: assignments.memberId,
+      version: assignments.version,
+    })
+    .from(assignments)
+    .where(inArray(assignments.id, [...ids]));
+  for (const { id, member, version } of rows) {
+    if (member !== null) each.set(member, { ...each.get(member), [id]: version });
+  }
+  return each;
 }
 
 /**
@@ -30,10 +57,11 @@ export async function notify(
   householdId: string,
   at: Temporal.Instant,
   actor: string | undefined,
-  { event, week, swap }: PlanNotification,
+  { event, week, swap, given = [] }: PlanNotification,
 ) {
   const told = recipients(event, await notifiable(tx), actor);
   if (told.length === 0) return;
+  const gave = await givenBy(tx, given);
   await tx.insert(notifications).values(
     told.map((memberId) => ({
       householdId,
@@ -42,6 +70,7 @@ export async function notify(
       at: new Date(at.epochMilliseconds),
       week: week.toString(),
       swapId: swap ?? null,
+      given: gave.get(memberId) ?? null,
       // Its push is due at once, and it may go in the next morning e-mail; the worker decides
       // whether, and when, each goes (ADR-0014 §5, §7).
       pushAfter: new Date(at.epochMilliseconds),
@@ -139,11 +168,20 @@ export async function notifyPlanChanged(
   const counted = [...told, ...(actor !== undefined && changed.has(actor) ? [actor] : [])].sort(
     (a, b) => a.localeCompare(b),
   );
+  const gave = await givenBy(
+    tx,
+    changes.map(({ assignment }) => assignment),
+  );
   for (const memberId of counted) {
     const theirs = changes.filter(({ member }) => member === memberId);
     const ids = [...new Set(theirs.map(({ assignment }) => assignment))];
     const [open] = await tx
-      .select({ id: notifications.id, at: notifications.at, changed: notifications.changed })
+      .select({
+        id: notifications.id,
+        at: notifications.at,
+        changed: notifications.changed,
+        given: notifications.given,
+      })
       .from(notifications)
       .where(and(eq(notifications.memberId, memberId), eq(notifications.kind, 'plan.changed')))
       .orderBy(desc(notifications.at))
@@ -159,9 +197,13 @@ export async function notifyPlanChanged(
         continue;
       }
       const first = await earliestWeek(tx, net);
+      // What it gave them, as this change leaves it: one of these taken off them isn't, any more.
+      const before = Object.entries(open.given ?? {}).filter(([id]) => !counts.includes(id));
+      const now = Object.entries(gave.get(memberId) ?? {}).filter(([id]) => counts.includes(id));
+      const given = Object.fromEntries([...before, ...now].filter(([id]) => net.includes(id)));
       await tx
         .update(notifications)
-        .set({ changed: net, ...(first === null ? {} : { week: first }) })
+        .set({ changed: net, given, ...(first === null ? {} : { week: first }) })
         .where(eq(notifications.id, open.id));
       continue;
     }
@@ -174,6 +216,7 @@ export async function notifyPlanChanged(
       at: new Date(at.epochMilliseconds),
       week: week.toString(),
       changed: ids,
+      given: gave.get(memberId) ?? null,
       pushAfter: due,
       emailAfter: due,
       sameDayAfter: due,

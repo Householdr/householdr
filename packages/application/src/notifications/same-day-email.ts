@@ -1,7 +1,6 @@
 import {
   accounts,
   assignments,
-  awayPeriods,
   households,
   inHousehold,
   members,
@@ -26,11 +25,13 @@ import {
   sameDayTasks,
   type NotificationKind,
 } from '@householdr/domain';
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, ne, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { aboutEach, closedQuestions, type NotificationAbout } from './about';
+import { awayIn } from '../plans/planning';
+import { giveBackPlace, takePlace } from './daily-ceiling';
 import type { MorningEmailContext } from './morning-email';
 import { savedOf } from './preferences';
-import { countSent, mayStillSend, workingPush } from './push-delivery';
+import { workingPush } from './push-delivery';
 import { isReleased } from './released';
 import { newUnsubscribeToken } from './unsubscribe';
 
@@ -92,88 +93,62 @@ export interface PreparedSameDayEmail {
   unsubscribe: string;
 }
 
-/** A notification, as far as it says which tasks it is about. */
+/** A notification, as far as it says which tasks it may need the same day for. */
 interface Subject {
   kind: NotificationKind;
   memberId: string;
-  weekStart: string | null;
   swapId: string | null;
-  changed: string[] | null;
+  given: Record<string, number> | null;
 }
 
-/** The assignments of a swap: those in it, or only what its proposer is given in return. */
-async function inSwap(tx: Transaction, id: string, which: 'both' | 'taken'): Promise<string[]> {
+/** The assignments of swap `id`: the one offered, and the one asked in return, if any. */
+async function inSwap(tx: Transaction, id: string | null): Promise<string[]> {
+  if (id === null) return [];
   const [swap] = await tx
     .select({ give: swaps.give, take: swaps.take })
     .from(swaps)
     .where(eq(swaps.id, id));
-  if (!swap) return [];
-  return [...(which === 'both' ? [swap.give] : []), ...(swap.take === null ? [] : [swap.take])];
+  return swap ? [swap.give, ...(swap.take === null ? [] : [swap.take])] : [];
 }
 
 /**
- * The open tasks a notification is about: both in a swap proposed; or, for a plan change, those it
- * gives the member that are still theirs. In a plan published, not one that moved to them since,
- * which that notification isn't about, and which would show a leave (ADR-0014 §2, clarification,
- * ADR-0018 §8).
+ * The open tasks a notification may need the same day for: those in a swap proposed; or, for a plan
+ * change, those that very change gave the member, as long as nothing moved them since. One that was
+ * taken off them and came back, as by a leave, isn't among them, however late this is decided
+ * (ADR-0014 §2, clarification, ADR-0018 §8).
  */
-async function tasksOf(tx: Transaction, { kind, memberId, weekStart, swapId, changed }: Subject) {
-  const theirs = eq(assignments.memberId, memberId);
-  const which = async (): Promise<SQL | undefined> => {
-    switch (kind) {
-      case 'swap.proposed':
-        return inArray(assignments.id, swapId ? await inSwap(tx, swapId, 'both') : []);
-      case 'swap.accepted':
-        return and(
-          theirs,
-          inArray(assignments.id, swapId ? await inSwap(tx, swapId, 'taken') : []),
-        );
-      case 'plan.changed':
-        return and(theirs, inArray(assignments.id, changed ?? []));
-      case 'plan.published':
-        return and(
-          theirs,
-          eq(plans.weekStart, weekStart ?? ''),
-          ne(assignments.reason, 're-allocated: member unavailable'),
-        );
-      default:
-        return undefined;
-    }
-  };
-  const condition = await which();
-  if (!condition) return [];
+async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subject) {
+  const offered = kind === 'swap.proposed';
+  const gave = given ?? {};
+  const ids = offered ? await inSwap(tx, swapId) : Object.keys(gave);
+  if (ids.length === 0) return [];
   const rows = await tx
     .select({
+      id: assignments.id,
+      member: assignments.memberId,
+      version: assignments.version,
       name: tasks.name,
       timing: tasks.timing,
       closes: assignments.windowEnd,
-      // Its own window, not the part in this plan: one carried over from an earlier week is no
-      // longer at set times, as its own is over (ADR-0002 §2).
       start: occurrences.windowStart,
       end: occurrences.windowEnd,
     })
     .from(assignments)
-    .innerJoin(plans, eq(plans.id, assignments.planId))
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
     .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
-    .where(and(condition, eq(occurrences.status, 'open')))
+    .where(and(inArray(assignments.id, ids), eq(occurrences.status, 'open')))
     .orderBy(asc(occurrences.windowStart), asc(tasks.name));
-  return rows.map(({ name, timing, closes, start, end }) => ({
-    name,
-    closes: asInstant(closes),
-    setTimes: timing === 'fixed' ? { start: asInstant(start), end: asInstant(end) } : null,
-  }));
-}
-
-/** Whether the household is away on `day`, when no reminder comes (ADR-0005 §5). */
-async function isAwayOn(tx: Transaction, day: Temporal.PlainDate) {
-  const text = day.toString();
-  const [period] = await tx
-    .select({ id: awayPeriods.id })
-    .from(awayPeriods)
-    .where(and(lte(awayPeriods.firstDay, text), gte(awayPeriods.lastDay, text)))
-    .limit(1);
-  return period !== undefined;
+  return rows
+    .filter(({ id, member, version }) => offered || (member === memberId && version === gave[id]))
+    .map(({ name, timing, closes, start, end }) => ({
+      name,
+      closes: asInstant(closes),
+      // One carried over closes with its new week, after its own window did (ADR-0002 §2).
+      setTimes:
+        timing === 'fixed' && closes <= end
+          ? { start: asInstant(start), end: asInstant(end) }
+          : null,
+    }));
 }
 
 /**
@@ -181,8 +156,7 @@ async function isAwayOn(tx: Transaction, day: Temporal.PlainDate) {
  * clarification), and returns its e-mail to send, or null: then it waits for the next morning
  * e-mail, which leaves out what the member doesn't get by e-mail. It needs it for a swap proposed
  * with a task that closes by then, or a plan change that gives a fixed task whose first reminder is
- * due before then, unless the household is away, when no reminder comes (ADR-0005 §5). None
- * for a member who doesn't get it by e-mail, for an offer that has closed since, over the daily
+ * due before then, unless the household is away as that comes (ADR-0005 §5). None for a member who doesn't get it by e-mail, for an offer that has closed since, over the daily
  * ceiling, or while it isn't released (CODE-20). Quiet hours don't hold it: e-mail wakes nobody
  * (§4). It is decided once, and one to send is taken off the morning e-mail first, so neither a job
  * that runs again nor the morning e-mail sends it twice (§7).
@@ -211,7 +185,9 @@ export async function prepareSameDayEmail(
         subjectId: notifications.subjectId,
         memberId: notifications.memberId,
         emailAfter: notifications.emailAfter,
-        counted: notifications.counted,
+        given: notifications.given,
+        pushCountedAt: notifications.pushCountedAt,
+        emailCountedAt: notifications.emailCountedAt,
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
@@ -255,10 +231,13 @@ export async function prepareSameDayEmail(
       morning,
       quiet: preferences.quietHours,
       timeZone,
+      away: await awayIn(tx, {
+        start: householdDate(now, timeZone),
+        end: householdDate(morning, timeZone).add({ days: 1 }),
+      }),
     });
     if (urgent.length === 0) return null;
-    if (kind !== 'swap.proposed' && (await isAwayOn(tx, householdDate(now, timeZone)))) return null;
-    if (!(await mayStillSend(tx, { account, timeZone, counted: row.counted }, now))) return null;
+    if (!(await takePlace(tx, 'email', { ...row, account }, now))) return null;
     await tx.update(notifications).set({ emailAfter: null }).where(eq(notifications.id, row.id));
     const [described] = await aboutEach(tx, [row]);
     if (!described) throw new Error('A notification without what it is about.');
@@ -275,24 +254,21 @@ export async function prepareSameDayEmail(
   });
 }
 
-/** Records that a same-day e-mail was sent, for the daily ceiling (ADR-0014 §5, clarification). */
-export async function sameDayEmailSent(
-  context: MorningEmailContext,
-  job: SameDayEmailJob & { account: string },
-) {
-  await countSent(context, job);
-}
-
 /**
- * Gives a same-day e-mail that couldn't be sent back to its notification (ADR-0014 §5, §7): it is
- * decided again in 5 minutes, or goes in the next morning e-mail if that comes first.
+ * Gives a same-day e-mail that couldn't be sent back to its notification (ADR-0014 §5, §7), and its
+ * place back to the daily ceiling: it is decided again in 5 minutes, or goes in the next morning
+ * e-mail if that comes first.
  */
-export async function sameDayEmailFailed(context: MorningEmailContext, job: SameDayEmailJob) {
+export async function sameDayEmailFailed(
+  context: MorningEmailContext,
+  { household, notification: id, account }: SameDayEmailJob & { account: string },
+) {
   const now = context.clock.now();
-  await inHousehold(context.db, job.household, (tx) =>
-    tx
+  await inHousehold(context.db, household, async (tx) => {
+    await giveBackPlace(tx, 'email', { id, account });
+    await tx
       .update(notifications)
       .set({ emailAfter: asDate(now), sameDayAfter: asDate(now.add(retryAfter)) })
-      .where(and(eq(notifications.id, job.notification), isNull(notifications.emailAfter))),
-  );
+      .where(and(eq(notifications.id, id), isNull(notifications.emailAfter)));
+  });
 }

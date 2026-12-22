@@ -1,3 +1,5 @@
+import { householdDate } from '../households/date';
+import { isAway, type AwayPeriod } from '../schedules/since-last-done';
 import type { QuietHours } from './preferences';
 import type { NotificationKind } from './recipients';
 import { reminderTime } from './timing';
@@ -6,7 +8,10 @@ import { reminderTime } from './timing';
 export interface NotifiedTask {
   /** When it can no longer be done in its plan. */
   closes: Temporal.Instant;
-  /** For a task at set times, its window (ADR-0004 §4). */
+  /**
+   * For a task at set times, its window (ADR-0004 §4); none for one carried over from an earlier
+   * week, which can be done any time in its new one (ADR-0002 §2, clarification).
+   */
   setTimes: { start: Temporal.Instant; end: Temporal.Instant } | null;
 }
 
@@ -17,6 +22,8 @@ export interface UntilMorning {
   morning: Temporal.Instant;
   quiet: QuietHours;
   timeZone: string;
+  /** The household's periods away, when no reminder comes (ADR-0005 §5). */
+  away: readonly AwayPeriod[];
 }
 
 /**
@@ -38,12 +45,13 @@ export const mayNeedSameDay = (kind: NotificationKind) => kinds.has(kind);
  * the next morning e-mail (ADR-0014 §5, clarification); with none, it waits. For a swap proposed,
  * those in it that close by the time that e-mail would come, as its answer would be too late. For a
  * plan change, of which `tasks` are those it gives the member: those at set times whose first
- * reminder is due before that e-mail, while they can still be done.
+ * reminder is due before that e-mail, while they can still be done, unless the household is away
+ * when that reminder would come, which is now if it was due already.
  */
 export function sameDayTasks<Task extends NotifiedTask>(
   kind: NotificationKind,
   tasks: readonly Task[],
-  { now, morning, quiet, timeZone }: UntilMorning,
+  { now, morning, quiet, timeZone, away }: UntilMorning,
 ): Task[] {
   if (!mayNeedSameDay(kind)) return [];
   const isOpen = (end: Temporal.Instant) => Temporal.Instant.compare(end, now) > 0;
@@ -52,10 +60,11 @@ export function sameDayTasks<Task extends NotifiedTask>(
       ({ closes }) => isOpen(closes) && Temporal.Instant.compare(closes, morning) <= 0,
     );
   }
-  return tasks.filter(
-    ({ setTimes }) =>
-      setTimes !== null &&
-      isOpen(setTimes.end) &&
-      Temporal.Instant.compare(reminderTime(setTimes.start, quiet, timeZone), morning) < 0,
-  );
+  return tasks.filter(({ setTimes }) => {
+    if (setTimes === null || !isOpen(setTimes.end)) return false;
+    const due = reminderTime(setTimes.start, quiet, timeZone);
+    if (Temporal.Instant.compare(due, morning) >= 0) return false;
+    const comes = Temporal.Instant.compare(due, now) < 0 ? now : due;
+    return !isAway(householdDate(comes, timeZone), away);
+  });
 }

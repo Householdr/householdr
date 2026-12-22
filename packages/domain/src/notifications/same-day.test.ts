@@ -11,6 +11,7 @@ const until = {
   morning: at('2026-10-13T05:30:00Z'),
   quiet: { start: Temporal.PlainTime.from('21:30'), end: Temporal.PlainTime.from('07:30') },
   timeZone: 'Europe/Brussels',
+  away: [] as { from: Temporal.PlainDate; to: Temporal.PlainDate }[],
 };
 const fixed = (start: string, end: string): NotifiedTask => ({
   closes: at(end),
@@ -85,5 +86,29 @@ describe('sameDayTasks for a plan change', () => {
     expect(sameDayTasks('plan.changed', [anyTime('2026-10-12T22:00:00Z'), closed], until)).toEqual(
       [],
     );
+  });
+
+  it('leaves out one whose reminder would come while the household is away (ADR-0005 §5)', () => {
+    const day = (text: string) => Temporal.PlainDate.from(text);
+    // Decided on Monday at 23:30, with quiet hours from 01:00 to 08:00. The task opens on Tuesday
+    // at 05:00, so its reminder comes at 00:59 on Tuesday.
+    const late = {
+      ...until,
+      now: at('2026-10-12T21:30:00Z'),
+      morning: at('2026-10-13T06:00:00Z'),
+      quiet: { start: Temporal.PlainTime.from('01:00'), end: Temporal.PlainTime.from('08:00') },
+    };
+    const early = fixed('2026-10-13T03:00:00Z', '2026-10-13T17:00:00Z');
+    const awayOn = (from: string, to: string) => [{ from: day(from), to: day(to) }];
+    const needs = (away: typeof until.away) =>
+      sameDayTasks('plan.changed', [early], { ...late, away });
+    expect(needs([])).toEqual([early]);
+    expect(needs(awayOn('2026-10-13', '2026-10-20'))).toEqual([]);
+    expect(needs(awayOn('2026-10-10', '2026-10-12'))).toEqual([early]);
+    // One due already would come now, on Monday.
+    const open = fixed('2026-10-12T16:00:00Z', '2026-10-13T17:00:00Z');
+    expect(
+      sameDayTasks('plan.changed', [open], { ...late, away: awayOn('2026-10-12', '2026-10-12') }),
+    ).toEqual([]);
   });
 });

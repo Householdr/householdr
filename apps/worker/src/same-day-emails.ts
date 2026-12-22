@@ -2,7 +2,6 @@ import {
   prepareSameDayEmail,
   queueDueSameDayEmails,
   sameDayEmailFailed,
-  sameDayEmailSent,
   type JobQueue,
   type Jobs,
   type Mail,
@@ -83,8 +82,8 @@ export function sameDayEmail(
 }
 
 /**
- * Sends a notification's same-day e-mail, if it needs one (ADR-0014 §5, clarification), and counts
- * it. One that fails gives its notification back for a later try (§7), and fails the job, which
+ * Sends a notification's same-day e-mail, if it needs one (ADR-0014 §5, clarification). One
+ * that fails gives its notification back for a later try (§7), and fails the job, which
  * logs it.
  */
 export async function deliverSameDayEmail(
@@ -96,8 +95,7 @@ export async function deliverSameDayEmail(
   try {
     await context.mailer.send(sameDayEmail(prepared, job.household, context.origin));
   } catch (error) {
-    await sameDayEmailFailed(delivery(context), job);
+    await sameDayEmailFailed(delivery(context), { ...job, account: prepared.account });
     throw error;
   }
-  await sameDayEmailSent(delivery(context), { ...job, account: prepared.account });
 }

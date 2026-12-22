@@ -102,7 +102,6 @@ export {
   prepareSameDayEmail,
   queueDueSameDayEmails,
   sameDayEmailFailed,
-  sameDayEmailSent,
   type PreparedSameDayEmail,
 } from './notifications/same-day-email';
 export {

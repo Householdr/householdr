@@ -103,12 +103,12 @@ export interface PreparedEmail {
 
 /**
  * Decides a member's morning e-mail from a household, now that it is due (ADR-0014 §3, §5,
- * clarifications), and returns it to send, or null. It takes each notification whose e-mail time has
- * come, in the order they came, and says those the member gets by e-mail, or by the fallback for push:
- * none for a child, none a day after the notification, and none of a kind not yet released
- * (CODE-20). One whose same-day e-mail went already isn't among them (§5, clarification). What it
- * takes is taken off the notifications first, so a job that runs again never sends it twice (ADR-0014 §7); there is none
- * while it isn't released.
+ * clarifications), and returns it to send, or null. It takes each notification whose e-mail time
+ * has come, in the order they came, and says those the member gets by e-mail, or by the fallback
+ * for push: none for a child, none a day after the notification, and none of a kind not yet
+ * released (CODE-20). One whose same-day e-mail went already isn't among them (§5, clarification).
+ * What it takes is taken off the notifications first, so a job that runs again never sends it twice
+ * (ADR-0014 §7); there is none while it isn't released.
  */
 export async function prepareMorningEmail(
   context: MorningEmailContext,

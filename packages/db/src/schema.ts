@@ -1321,10 +1321,19 @@ export const notifications = pgTable(
      */
     sameDayAfter: timestamp({ withTimezone: true }),
     /**
-     * Whether it counted toward its member's daily ceiling, which it does once, pushed and
-     * e-mailed alike (ADR-0014 §5, clarification).
+     * For a plan published or changed, or a swap accepted, the assignments that change gave its
+     * member, each with the version it had then: only those still at it may need the same day, so
+     * never one that moved since, whatever moved it (ADR-0014 §2, §5, ADR-0018 §8). Written with
+     * the notification's own changes alone; nothing here tells of any other. Never shown.
      */
-    counted: boolean().notNull().default(false),
+    given: jsonb().$type<Record<string, number>>(),
+    /**
+     * When it took its place in its account's daily ceiling, to be pushed and to be e-mailed the
+     * same day: the same moment if both, as it counts once (ADR-0014 §5, clarification). Empty
+     * for what didn't go out.
+     */
+    pushCountedAt: timestamp({ withTimezone: true }),
+    emailCountedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -1375,6 +1384,11 @@ export const notifications = pgTable(
       sql`(${t.kind} in ('swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (${t.swapId} is not null)`,
     ),
     check('notifications_changed', sql`(${t.kind} = 'plan.changed') = (${t.changed} is not null)`),
+    // Only a notification of a change that may give a task names what it gave.
+    check(
+      'notifications_given',
+      sql`${t.given} is null or (jsonb_typeof(${t.given}) = 'object' and ${t.kind} in ('plan.published', 'plan.changed', 'swap.accepted'))`,
+    ),
     // Only a notice that a member is no longer in the household names one, and it is in the list
     // alone: never pushed or e-mailed, so that leaving stays quiet (ADR-0018 §8).
     check(
