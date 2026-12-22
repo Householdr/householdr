@@ -4,17 +4,13 @@
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { brotliCompressSync } from 'node:zlib';
-import { budget, routeSizes, type BuildManifest } from './bundle-size.ts';
+import { budgetReport, changed, parseManifest, routeSizes } from './bundle-size.ts';
 
 const build = 'apps/web/build';
-const changed = "SvelteKit's build output has changed: update scripts/check-bundle-size.ts.";
 
 const { manifest } = (await import(pathToFileURL(`${build}/server/manifest.js`).href)) as {
-  manifest: Partial<BuildManifest> | undefined;
+  manifest: unknown;
 };
-if (!Array.isArray(manifest?.client?.imports) || !Array.isArray(manifest.routes)) {
-  throw new Error(`${build}/server/manifest.js has no client entry or routes. ${changed}`);
-}
 
 // What SvelteKit preloads for a layout or page, written into its server node.
 const importsLine = /^export const imports = (\[.*\]);$/m;
@@ -36,27 +32,11 @@ const size = (file: string) => {
   return bytes;
 };
 
-const sizes = routeSizes(manifest as BuildManifest, nodeImports, size);
-const kB = (bytes: number) => `${(bytes / 1000).toFixed(1)} kB`;
-const report = [
-  `### JavaScript on first load, per route (brotli; budget ${kB(budget)})`,
-  '',
-  '| Route | Size | Of budget |',
-  '|---|--:|--:|',
-  ...sizes.map(
-    (s) =>
-      `| \`${s.route}\` | ${kB(s.bytes)} | ${String(Math.round((s.bytes / budget) * 100))}%${s.bytes > budget ? ' ❌' : ''} |`,
-  ),
-].join('\n');
+const { summary, errors } = budgetReport(routeSizes(parseManifest(manifest), nodeImports, size));
 
-console.log(report);
-const summary = process.env.GITHUB_STEP_SUMMARY;
-if (summary) appendFileSync(summary, `${report}\n`);
+console.log(summary);
+const runSummary = process.env.GITHUB_STEP_SUMMARY;
+if (runSummary) appendFileSync(runSummary, `${summary}\n`);
 
-const over = sizes.filter((s) => s.bytes > budget);
-for (const s of over) {
-  console.error(
-    `::error title=Bundle size::${s.route} loads ${kB(s.bytes)} of JavaScript first, over the budget of ${kB(budget)} (UI-18).`,
-  );
-}
-if (over.length > 0) process.exitCode = 1;
+for (const error of errors) console.error(`::error title=Bundle size::${error}`);
+if (errors.length > 0) process.exitCode = 1;

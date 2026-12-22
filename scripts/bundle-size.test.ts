@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routeSizes, type BuildManifest } from './bundle-size';
+import { budget, budgetReport, parseManifest, routeSizes, type BuildManifest } from './bundle-size';
 
 const manifest: BuildManifest = {
   client: { imports: ['entry/start.js', 'chunks/svelte.js'] },
@@ -38,5 +38,57 @@ describe('routeSizes (ADR-0011 §7, clarification)', () => {
   it('leaves out endpoints, which load no JavaScript', () => {
     const routes = routeSizes(manifest, nodeImports, size).map((r) => r.route);
     expect(routes).not.toContain('/health');
+  });
+});
+
+describe('parseManifest', () => {
+  it('reads a manifest with a client entry, pages and endpoints', () => {
+    expect(parseManifest(structuredClone(manifest))).toEqual(manifest);
+  });
+
+  it('fails when a route has a page SvelteKit no longer describes with layouts and a leaf', () => {
+    const renamed = {
+      ...manifest,
+      routes: [{ id: '/', page: { layouts: [0], node: 2 } }],
+    };
+    expect(() => parseManifest(renamed)).toThrow(/Route \/ has neither/);
+  });
+
+  it('fails when a route has no page at all, rather than counting it as an endpoint', () => {
+    const missing = { ...manifest, routes: [{ id: '/', nodes: [0, 2] }] };
+    expect(() => parseManifest(missing)).toThrow(/Route \/ has neither/);
+  });
+
+  it('fails when there is no client entry or no routes', () => {
+    expect(() => parseManifest({ routes: manifest.routes })).toThrow(/no client entry/);
+    expect(() => parseManifest({ client: manifest.client })).toThrow(/no routes/);
+    expect(() => parseManifest(undefined)).toThrow(/no client entry/);
+  });
+
+  it('fails when no route is a page, as nothing would be measured', () => {
+    const endpoints = { ...manifest, routes: [{ id: '/health', page: null }] };
+    expect(() => parseManifest(endpoints)).toThrow(/no pages/);
+  });
+});
+
+describe('budgetReport (UI-18)', () => {
+  it('passes a route below the budget and one at it', () => {
+    const { errors } = budgetReport([
+      { route: '/at', bytes: budget },
+      { route: '/below', bytes: budget - 1 },
+    ]);
+    expect(errors).toEqual([]);
+  });
+
+  it('fails a route one byte over the budget, saying by how much in exact bytes', () => {
+    const { summary, errors } = budgetReport([
+      { route: '/over', bytes: budget + 1 },
+      { route: '/', bytes: 40_200 },
+    ]);
+    expect(errors).toEqual([
+      '/over loads 100,001 bytes of JavaScript first, 1 byte over the budget of 100,000 bytes (UI-18).',
+    ]);
+    expect(summary).toContain('| `/over` | 100,001 bytes | 100% ❌ |');
+    expect(summary).toContain('| `/` | 40,200 bytes | 40% |');
   });
 });
