@@ -4,9 +4,9 @@ import { windowData, windowValues } from '#lib/task-window.js';
 import { nameOf } from '#lib/template-names.js';
 
 /**
- * A task as the pages that change it show it, its first time as `YYYY-MM-DD`, and its interval, if it is counted
- * from when it was last done, its set times, if any, as its form's fields have them, and an
- * advanced schedule's days as `YYYY-MM-DD`.
+ * A task as the pages that change it show it, its first time as `YYYY-MM-DD`, and its interval, if
+ * it is counted from when it was last done, its set times, if any, as its form's fields have them,
+ * and an advanced schedule's days as `YYYY-MM-DD`.
  */
 export const shownTask = (task: EditableTask) => ({
   ...task,

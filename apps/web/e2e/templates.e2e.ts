@@ -241,11 +241,19 @@ for (const javaScriptEnabled of [true, false]) {
       const first = page.getByRole('group', { name: 'Rule 1' });
       await expect(first.getByLabel('Every how many weeks or months')).toHaveValue('2');
 
+      // Which weeks is the calendar's to say, so the first date isn't filled in (ADR-0004 §3).
+      const firstDate = first.getByLabel('First date');
+      await expect(firstDate).toHaveValue('');
+      await expect(page.getByText('As the first date, give the next collection.')).toBeVisible();
+      const next = today().add({ days: 5 }).toString();
+      await firstDate.fill(next);
+
       // Without a day, it is refused, and what was filled in stays.
       await page.getByRole('button', { name: 'Save the days' }).click();
       const summary = page.getByRole('region', { name: 'Saving the days didn’t work' });
       await expect(summary).toBeFocused();
       await expect(first.getByLabel('Every how many weeks or months')).toHaveValue('2');
+      await expect(firstDate).toHaveValue(next);
       if (javaScriptEnabled) await expectAccessible(page, 'no collection day');
 
       await first

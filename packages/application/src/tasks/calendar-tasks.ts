@@ -28,8 +28,6 @@ type CalendarTasksResult =
       household: string;
       /** By name, each with the days its date pickers offer. */
       tasks: (EditableTask & ReturnType<typeof editableDays>)[];
-      /** Today in the household's time zone: the first time a rule added to one starts with. */
-      today: Temporal.PlainDate;
     }
   /** Only heads change tasks, once signed in with two factors (ADR-0001 §2, ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' };
@@ -55,7 +53,7 @@ export async function calendarTasks(context: HouseholdContext): Promise<Calendar
       const found = await readTask(tx, id);
       if (found) list.push({ ...found.task, ...editableDays(found.task, today) });
     }
-    return { ok: true, household: household.name, tasks: list.toSorted(byName), today };
+    return { ok: true, household: household.name, tasks: list.toSorted(byName) };
   });
 }
 

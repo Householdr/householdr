@@ -39,7 +39,6 @@ export const load = (async ({ locals, params }) => {
     values: { ...calendarValues(task), ownDates: '', version },
     starts: { earliest: starts.earliest.toString(), latest: starts.latest.toString() },
     dates: { earliest: dates.earliest.toString(), latest: dates.latest.toString() },
-    today: result.today.toString(),
   };
 }) satisfies PageServerLoad;
 

@@ -1370,7 +1370,7 @@
   "calendar.continue": "Verder naar de taken",
   "calendar.task-page-title": "Ophaaldagen van {task} · {household} · Householdr",
   "calendar.task-title": "{task}: op welke dagen wordt het opgehaald?",
-  "calendar.task-intro": "Geef de dagen van de ophaling zelf, zoals ze in de kalender staan. Verschuift een ophaling door een feestdag? Voeg dan de nieuwe dag toe als extra datum en de oude als datum om over te slaan.",
+  "calendar.task-intro": "Geef de dagen van de ophaling zelf, zoals ze in de kalender staan. Vul als eerste datum de eerstvolgende ophaling in. Verschuift een ophaling door een feestdag? Voeg dan de nieuwe dag toe als extra datum en de oude als datum om over te slaan.",
   "calendar.window": "Vaste tijden, rond elk van deze dagen: {window}",
   "calendar.save": "Dagen bewaren",
   "calendar.failed": "De dagen bewaren is niet gelukt",

@@ -68,14 +68,15 @@
         locale={data.locale}
       />
     {/if}
-    <!-- Made again with the form's values after each change of its rows, which the server sends. -->
+    <!-- Made again with the form's values after each change of its rows, which the server sends. A
+         first date left to give stays empty rather than today, which the calendar may not have. -->
     {#key values}
       <ScheduleFields
         {values}
         apply
         {invalid}
         problems={taskProblems}
-        today={data.today}
+        today=""
         starts={data.starts}
         dates={data.dates}
         action="?/save"

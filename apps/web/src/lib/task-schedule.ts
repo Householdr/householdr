@@ -86,18 +86,22 @@ export function scheduleValues(schedule: ScheduleData | undefined, today: string
   };
 }
 
-/** A simple frequency's rule in the advanced editor, where it isn't every week's. */
+/**
+ * A simple frequency's rule in the advanced editor, where it isn't every week's. Its first date is
+ * left to fill in: it picks which weeks or which day count, so only the calendar can say.
+ */
 const rulesOfFrequencies: Partial<Record<Repeat, Partial<RuleValues>>> = {
-  biweekly: { every: '2' },
-  monthly: { kind: 'months' },
-  'tri-monthly': { kind: 'months', every: '3' },
-  yearly: { kind: 'year' },
+  biweekly: { every: '2', start: '' },
+  monthly: { kind: 'months', start: '' },
+  'tri-monthly': { kind: 'months', every: '3', start: '' },
+  yearly: { kind: 'year', start: '' },
 };
 
 /**
  * The schedule fields of a task that follows an outside calendar (ADR-0007 §2 step 5): those of
- * its advanced schedule, or its simple frequency as a rule from its first time. The weekdays of a
- * weekly one are left to choose, since its first time says nothing about the calendar's.
+ * its advanced schedule, or its simple frequency as a rule. The weekdays of a weekly one, and the
+ * first date of a rarer one, are left to give: the task's first time is the day it was added, which
+ * says nothing about the calendar's.
  */
 export function calendarValues(task: {
   frequency: Repeat;

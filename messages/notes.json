@@ -3803,7 +3803,7 @@
     "needsReview": ["nl"]
   },
   "calendar.task-intro": {
-    "note": "Introduction above the schedule editor for one task’s collection days. A rule, an extra date and a date to leave out are parts of that editor.",
+    "note": "Introduction above the schedule editor for one task’s collection days. The first date is a field of each rule: for a collection every two weeks, it says which weeks. A rule, an extra date and a date to leave out are parts of that editor too.",
     "needsReview": ["nl"]
   },
   "calendar.window": {

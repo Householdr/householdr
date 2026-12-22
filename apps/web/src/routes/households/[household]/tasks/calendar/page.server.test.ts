@@ -1,4 +1,10 @@
-import { addTemplates, createHousehold, membership } from '@householdr/application';
+import {
+  addTemplates,
+  createHousehold,
+  editTask,
+  membership,
+  taskToEdit,
+} from '@householdr/application';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -122,7 +128,7 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
     });
   });
 
-  it('shows a task’s simple frequency as a rule, its weekdays still to choose', async () => {
+  it('shows a task’s simple frequency as a rule, its weekdays and first date still to give', async () => {
     const { membership, bin, dinner } = await founded();
     const locals = { ...on, membership };
     expect(await opened(locals, bin)).toEqual({
@@ -133,7 +139,7 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
         sharedWith: [],
       },
       values: {
-        rules: [{ kind: 'weeks', every: '2', days: [], which: [], day: '1', start: '2026-10-08' }],
+        rules: [{ kind: 'weeks', every: '2', days: [], which: [], day: '1', start: '' }],
         extraDates: [],
         exceptionDates: [],
         ownDates: '',
@@ -141,7 +147,6 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
       },
       starts: { earliest: '2026-10-08', latest: '2027-10-08' },
       dates: { earliest: '2026-10-08', latest: '2028-10-08' },
-      today: '2026-10-08',
     });
     expect(await opened(locals, dinner)).toBe(404);
   });
@@ -155,6 +160,42 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
     expect(await opened(locals, bin)).toMatchObject({
       values: { rules: [{ every: '2', days: ['3'], start: '2026-10-14' }], version: 2 },
     });
+  });
+
+  it('takes no two-weekly days without the first date, which says which weeks (ADR-0004 §3)', async () => {
+    const { membership, bin } = await founded();
+    const locals = { ...on, membership };
+    const undated = wednesdays.map(([field, value]): [string, string] => [
+      field,
+      field === 'rule-0-start' ? '' : value,
+    ]);
+    expect(await sent(locals, bin, undated)).toMatchObject({
+      status: 400,
+      data: { invalid: ['rules'], values: { rules: [{ days: ['3'], start: '' }] } },
+    });
+  });
+
+  it('gives a task dates of its own when asked, leaving the task that shared them (ADR-0004 §1)', async () => {
+    const { membership, bin, dinner } = await founded();
+    const locals = { ...on, membership };
+    const context = { db: test.context.db, clock: test.context.clock, ...membership };
+    const shared = await editTask(context, {
+      ...{ taskId: dinner, version: 1, duration: 45, frequency: 'shared', sharedWith: bin },
+      onMiss: 'lapse',
+    });
+    expect(shared).toEqual({ ok: true });
+    expect(await opened(locals, bin)).toMatchObject({ task: { sharedWith: ['Cook dinner'] } });
+    // Kept when a row is added first.
+    expect(
+      await sent(locals, bin, [...wednesdays, ['ownDates', 'on'], ['change', 'add-extra']]),
+    ).toMatchObject({ values: { ownDates: 'on' } });
+    expect(await sent(locals, bin, [...wednesdays, ['ownDates', 'on']])).toContain('?saved=');
+    expect(await opened(locals, bin)).toMatchObject({
+      task: { sharedWith: [] },
+      values: { rules: [{ days: ['3'] }] },
+    });
+    const other = await taskToEdit(context, { taskId: dinner });
+    expect(other).toMatchObject({ ok: true, task: { frequency: 'biweekly', sharedWith: [] } });
   });
 
   it('adds a row without saving, and keeps what was sent when it won’t do (UI-10)', async () => {
