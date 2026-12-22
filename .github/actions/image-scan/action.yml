@@ -1,17 +1,15 @@
 name: '🐳 Container: Scan'
 description: >-
-  Scans a release's three images, web, worker and migrate, for known vulnerabilities with Grype
-  (ADR-0017 §8). Lists every high and critical finding in the job's summary, then fails if any of them
-  has a fix. The release gate and the weekly scan both use it, so they agree on what fails.
+  Scans container images for known vulnerabilities with Grype (ADR-0017 §8). Lists every high and
+  critical finding in the job's summary, then fails if any of them has a fix. The release gate and the
+  weekly scan both use it, so they agree on what fails.
 
 inputs:
   images:
     description: >-
-      The images' name before `-<service>`, with Grype's source scheme where it needs one, such as
-      `registry:ghcr.io/householdr/householdr`. Without one, Grype reads the local Docker daemon.
-    required: true
-  tag:
-    description: The tag of all three images
+      The images to scan, each with its tag, separated by spaces or new lines, such as
+      `ghcr.io/owner/app:1.2.3`. Build or pull them first: Grype scans them from the local Docker
+      daemon.
     required: true
   title:
     description: The heading of the findings in the summary
@@ -35,13 +33,13 @@ runs:
         echo "${SHA256}  ${RUNNER_TEMP}/${archive}" | sha256sum --check --strict
         tar -xzf "${RUNNER_TEMP}/${archive}" -C "$RUNNER_TEMP" grype
 
-    # Every image is scanned and listed before the step fails.
+    # Every image is scanned and listed before the step fails. No images is a failure too: a scan
+    # that didn't happen must never look clean.
     - name: '🐳 Container: Scan'
       shell: bash
       env:
         GRYPE_CHECK_FOR_APP_UPDATE: 'false'
         IMAGES: ${{ inputs.images }}
-        TAG: ${{ inputs.tag }}
         TITLE: ${{ inputs.title }}
         # The findings that fail: Grype's `--only-fixed --fail-on high`.
         FIXABLE: >-
@@ -55,15 +53,22 @@ runs:
           | "| " + join(" | ") + " |"
       run: |
         set -o pipefail
+        read -r -d '' -a images <<< "$IMAGES" || true
+        if [ "${#images[@]}" -eq 0 ]; then
+          echo "::error title=Image scan::No images to scan."
+          exit 1
+        fi
         failed=''
+        n=0
         echo "### ${TITLE}" >> "$GITHUB_STEP_SUMMARY"
-        for service in web worker migrate; do
-          image="${IMAGES}-${service}:${TAG}"
-          "${RUNNER_TEMP}/grype" "$image" --quiet --output json --file "${RUNNER_TEMP}/${service}.json"
-          rows="$(jq --raw-output "$QUERY" "${RUNNER_TEMP}/${service}.json" | sort -u)"
+        for image in "${images[@]}"; do
+          n=$((n + 1))
+          report="${RUNNER_TEMP}/image-scan-${n}.json"
+          "${RUNNER_TEMP}/grype" "$image" --quiet --output json --file "$report"
+          rows="$(jq --raw-output "$QUERY" "$report" | sort -u)"
           {
             echo
-            echo "#### ${service}"
+            echo "#### \`${image}\`"
             echo
             if [ -z "$rows" ]; then
               echo "None."
@@ -73,9 +78,9 @@ runs:
               echo "$rows"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-          fixable="$(jq "$FIXABLE" "${RUNNER_TEMP}/${service}.json")"
+          fixable="$(jq "$FIXABLE" "$report")"
           if [ "$fixable" -gt 0 ]; then
-            echo "::error title=Image scan::${service} has high or critical findings with a fix (${fixable})."
+            echo "::error title=Image scan::${image} has high or critical findings with a fix (${fixable})."
             failed=yes
           fi
         done

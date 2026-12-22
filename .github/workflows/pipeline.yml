@@ -323,8 +323,10 @@ jobs:
       - name: '🐳 Container: Scan'
         uses: ./.github/actions/image-scan
         with:
-          images: ${{ env.IMAGE }}
-          tag: ${{ github.sha }}
+          images: >-
+            ${{ env.IMAGE }}-web:${{ github.sha }}
+            ${{ env.IMAGE }}-worker:${{ github.sha }}
+            ${{ env.IMAGE }}-migrate:${{ github.sha }}
           title: 'Image scan: high and critical findings'
 
       - name: '🗃️ Artifact: Pack images'

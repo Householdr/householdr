@@ -130,7 +130,8 @@ How this is wired:
 > §2). The title check has a workflow of its own, so editing a title never replaces that result.
 
 > **Clarification (2026-12-22):** one scheduled run is added: every Monday, a single short job scans
-> the latest release's images again ([ADR-0017](0017-security-baseline.md) §8, clarification).
+> the latest release's images again ([ADR-0017](0017-security-baseline.md) §8, clarification). It can
+> also be started by hand (`workflow_dispatch`).
 
 ### 4. Keeping minutes low
 
