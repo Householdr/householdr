@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { frequencyRule, type Frequency } from './frequency';
 import { occurrences, type Timing } from './occurrence';
@@ -74,8 +74,8 @@ const range = fc
   .map(([from, days]): [Temporal.PlainDate, Temporal.PlainDate] => [from, from.add({ days })]);
 
 describe('occurrence window invariants (ADR-0004 §4, §6)', () => {
-  it('gives every occurrence a window that ends after it starts', () => {
-    fc.assert(
+  it('gives every occurrence a window that ends after it starts', async () => {
+    await fc.assert(
       fc.property(schedule, timing, range, calendar, (s, t, [from, to], c) => {
         for (const { window } of occurrences(s, t, from, to, c)) {
           expect(Temporal.ZonedDateTime.compare(window.start, window.end)).toBe(-1);
@@ -84,8 +84,8 @@ describe('occurrence window invariants (ADR-0004 §4, §6)', () => {
     );
   });
 
-  it('places flexible and floating windows on whole plan weeks, starting with the date’s week', () => {
-    fc.assert(
+  it('places flexible and floating windows on whole plan weeks, starting with the date’s week', async () => {
+    await fc.assert(
       fc.property(
         schedule,
         fc.constantFrom<Timing>({ kind: 'flexible' }, { kind: 'floating' }),
@@ -106,8 +106,8 @@ describe('occurrence window invariants (ADR-0004 §4, §6)', () => {
     );
   });
 
-  it('never floats into the week of the next occurrence, unless they share a week', () => {
-    fc.assert(
+  it('never floats into the week of the next occurrence, unless they share a week', async () => {
+    await fc.assert(
       fc.property(schedule, range, calendar, (s, [from, to], c) => {
         const list = occurrences(s, { kind: 'floating' }, from, to, c);
         list.forEach(({ date, window }, i) => {
@@ -124,8 +124,8 @@ describe('occurrence window invariants (ADR-0004 §4, §6)', () => {
     );
   });
 
-  it('starts a fixed window at its local time, or later only when that time does not exist', () => {
-    fc.assert(
+  it('starts a fixed window at its local time, or later only when that time does not exist', async () => {
+    await fc.assert(
       fc.property(schedule, fixed, range, calendar, (s, t, [from, to], c) => {
         if (t.kind !== 'fixed') return;
         for (const { date, window } of occurrences(s, t, from, to, c)) {

@@ -13,9 +13,12 @@ const { entries } = read('meta/_journal.json') as {
   entries: { idx: number; when: number; tag: string }[];
 };
 
+/** The number drizzle-kit gives the migration at `idx`, in its tag and its snapshot's name. */
+const number = (idx: number) => String(idx).padStart(4, '0');
+
 /** The snapshot drizzle-kit wrote with the migration at `idx`, linked to the one before it. */
 const snapshot = (idx: number) =>
-  read(`meta/${String(idx).padStart(4, '0')}_snapshot.json`) as { id: string; prevId: string };
+  read(`meta/${number(idx)}_snapshot.json`) as { id: string; prevId: string };
 
 /** The id of the snapshot before the first one. */
 const noSnapshot = '00000000-0000-0000-0000-000000000000';
@@ -24,6 +27,14 @@ describe('the migration journal', () => {
   it('numbers each entry by its position', () => {
     const wrong = entries.flatMap(({ idx, tag }, position) =>
       idx === position ? [] : [`${tag}: idx ${String(idx)}, at position ${String(position)}`],
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  // This also catches a tag listed twice, which comparing sets of names below would miss.
+  it('starts each tag with the number of its entry', () => {
+    const wrong = entries.flatMap(({ idx, tag }) =>
+      tag.startsWith(`${number(idx)}_`) ? [] : [`${tag}: idx ${String(idx)}`],
     );
     expect(wrong).toEqual([]);
   });
@@ -49,6 +60,21 @@ describe('the migration journal', () => {
       'entries without a SQL file': [...tags].filter((tag) => !files.has(tag)),
       'SQL files without an entry': [...files].filter((file) => !tags.has(file)),
     }).toEqual({ 'entries without a SQL file': [], 'SQL files without an entry': [] });
+  });
+
+  // drizzle-kit generates the next migration against the snapshot file with the highest number,
+  // whether the journal lists it or not, so a snapshot left behind would make it write wrong SQL.
+  it('has a snapshot for each entry, and an entry for each snapshot', () => {
+    const files = new Set(
+      readdirSync(new URL('meta/', folder))
+        .filter((name) => name.endsWith('_snapshot.json'))
+        .map((name) => name.slice(0, -'_snapshot.json'.length)),
+    );
+    const numbers = new Set(entries.map(({ idx }) => number(idx)));
+    expect({
+      'entries without a snapshot': [...numbers].filter((entry) => !files.has(entry)),
+      'snapshots without an entry': [...files].filter((file) => !numbers.has(file)),
+    }).toEqual({ 'entries without a snapshot': [], 'snapshots without an entry': [] });
   });
 
   it('links each snapshot to the one before it', () => {

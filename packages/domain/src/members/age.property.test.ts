@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { isAdultOn } from './age';
 
@@ -35,8 +35,8 @@ const nearBirthday = birthDate.chain((born) =>
 );
 
 describe('isAdultOn invariants (ADR-0010 §7)', () => {
-  it('is true exactly from the 18th birthday on', () => {
-    fc.assert(
+  it('is true exactly from the 18th birthday on', async () => {
+    await fc.assert(
       fc.property(fc.oneof(fc.tuple(birthDate, day), nearBirthday), ([born, on]) => {
         const adult = Temporal.PlainDate.compare(on, eighteenthBirthday(born)) >= 0;
         expect(isAdultOn(born, on)).toBe(adult);
@@ -44,16 +44,16 @@ describe('isAdultOn invariants (ADR-0010 §7)', () => {
     );
   });
 
-  it('never turns an adult back into a child', () => {
-    fc.assert(
+  it('never turns an adult back into a child', async () => {
+    await fc.assert(
       fc.property(birthDate, day, fc.integer({ min: 1, max: 3000 }), (born, on, later) => {
         if (isAdultOn(born, on)) expect(isAdultOn(born, on.add({ days: later }))).toBe(true);
       }),
     );
   });
 
-  it('makes no one an adult before they are born', () => {
-    fc.assert(
+  it('makes no one an adult before they are born', async () => {
+    await fc.assert(
       fc.property(day, fc.integer({ min: 0, max: 30 * 366 }), (born, before) => {
         expect(isAdultOn(born, born.subtract({ days: before }))).toBe(false);
       }),

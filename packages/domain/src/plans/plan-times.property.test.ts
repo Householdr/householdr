@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { planWeek, type HouseholdCalendar } from '../schedules/week';
 import { duePlanStep, nextPlanWeek, planTimes, type PlanStatus } from './plan-times';
@@ -23,8 +23,8 @@ const startOf = (day: Temporal.PlainDate, c: HouseholdCalendar) =>
   day.toZonedDateTime({ timeZone: c.timeZone }).toInstant();
 
 describe('the scheduler’s timing (ADR-0006 §2, ADR-0008 §10)', () => {
-  it('plans the week right after the one now falls in, which starts after now', () => {
-    fc.assert(
+  it('plans the week right after the one now falls in, which starts after now', async () => {
+    await fc.assert(
       fc.property(calendar, instant, (c, now) => {
         const next = nextPlanWeek(now, c);
         const today = now.toZonedDateTimeISO(c.timeZone).toPlainDate();
@@ -34,8 +34,8 @@ describe('the scheduler’s timing (ADR-0006 §2, ADR-0008 §10)', () => {
     );
   });
 
-  it('drafts no later than it publishes, and publishes no later than the week starts', () => {
-    fc.assert(
+  it('drafts no later than it publishes, and publishes no later than the week starts', async () => {
+    await fc.assert(
       fc.property(calendar, instant, timings, (c, now, t) => {
         const next = nextPlanWeek(now, c);
         const times = planTimes(next, c, t);
@@ -48,8 +48,8 @@ describe('the scheduler’s timing (ADR-0006 §2, ADR-0008 §10)', () => {
     );
   });
 
-  it('counts the hours on the local clock, moving a time the clocks skip on past them', () => {
-    fc.assert(
+  it('counts the hours on the local clock, moving a time the clocks skip on past them', async () => {
+    await fc.assert(
       fc.property(calendar, instant, timings, (c, now, t) => {
         const next = nextPlanWeek(now, c);
         const times = planTimes(next, c, t);
@@ -68,8 +68,8 @@ describe('the scheduler’s timing (ADR-0006 §2, ADR-0008 §10)', () => {
     );
   });
 
-  it('never takes a step before its time, nor one the plan has had', () => {
-    fc.assert(
+  it('never takes a step before its time, nor one the plan has had', async () => {
+    await fc.assert(
       fc.property(calendar, instant, timings, status, (c, now, t, plan) => {
         const next = nextPlanWeek(now, c);
         const household = {
@@ -94,8 +94,8 @@ describe('the scheduler’s timing (ADR-0006 §2, ADR-0008 §10)', () => {
     );
   });
 
-  it('takes no step for a household in setup', () => {
-    fc.assert(
+  it('takes no step for a household in setup', async () => {
+    await fc.assert(
       fc.property(calendar, instant, timings, status, (c, now, t, plan) => {
         const household = {
           calendar: c,
@@ -109,8 +109,8 @@ describe('the scheduler’s timing (ADR-0006 §2, ADR-0008 §10)', () => {
     );
   });
 
-  it('gets a started week published in at most two steps, once its publish time has come', () => {
-    fc.assert(
+  it('gets a started week published in at most two steps, once its publish time has come', async () => {
+    await fc.assert(
       fc.property(calendar, instant, timings, (c, now, t) => {
         const next = nextPlanWeek(now, c);
         const household = {

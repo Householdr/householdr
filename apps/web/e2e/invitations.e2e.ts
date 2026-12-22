@@ -1,8 +1,15 @@
 import type { Browser, Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test, withAuthenticator } from './fixtures';
+import {
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  signIn,
+  test,
+  withAuthenticator,
+} from './fixtures';
 import { termsUrl } from './global-setup';
 import { forgetMail, signUpLink } from './mail';
-import { ownNetwork } from './proxy';
 
 // Invitation links (ADR-0010 §5): a head makes one for a profile, someone with an account accepts
 // it and joins as that profile, and the head sees who did. Behind onboarding's flag (CODE-20).
@@ -17,19 +24,9 @@ test.beforeEach(async ({ context, baseURL }) => {
 /** The members as the list shows them. */
 const membersOf = (page: Page) => page.getByRole('list', { name: 'Members' }).getByRole('listitem');
 
-/** Another person's browser, with or without JavaScript. */
-async function someoneElse(
-  browser: Browser,
-  baseURL: string | undefined,
-  javaScriptEnabled = true,
-) {
-  const context = await browser.newContext({
-    baseURL,
-    javaScriptEnabled,
-    // From a network of their own, so that limits per network don't count other tests' requests.
-    extraHTTPHeaders: ownNetwork(`${test.info().testId}-invitee`),
-  });
-  await forceFlags(context, baseURL, flags);
+/** A page in another person's browser, with or without JavaScript. */
+async function someoneElse(browser: Browser, javaScriptEnabled = true) {
+  const context = await deviceOf(browser, 'invitee', flags, { javaScriptEnabled });
   return context.newPage();
 }
 
@@ -62,7 +59,6 @@ for (const javaScriptEnabled of [true, false]) {
     test('someone signs in from the link, joins as the profile, and the head sees who did', async ({
       page,
       browser,
-      baseURL,
       accounts,
       account,
     }, testInfo) => {
@@ -76,7 +72,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       const sam = { email: `${testInfo.testId}-sam@example.org`, password };
       await accounts.add(sam);
-      const invitee = await someoneElse(browser, baseURL, javaScriptEnabled);
+      const invitee = await someoneElse(browser, javaScriptEnabled);
       // The token leaves the address bar at once (ADR-0017 §4).
       const response = await invitee.goto(link);
       await expect(invitee).toHaveURL('/invitation');
@@ -111,7 +107,6 @@ for (const javaScriptEnabled of [true, false]) {
     test('a revoked or replaced link no longer works', async ({
       page,
       browser,
-      baseURL,
       accounts,
       account,
     }) => {
@@ -128,7 +123,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status').first()).toHaveText(
         'Kim’s link is revoked: it no longer works.',
       );
-      const invitee = await someoneElse(browser, baseURL, javaScriptEnabled);
+      const invitee = await someoneElse(browser, javaScriptEnabled);
       for (const link of [first.link, second]) {
         await invitee.goto(link);
         await expect(
@@ -176,12 +171,11 @@ async function confirmNewAddress(invitee: Page, link: string, email: string) {
 test('someone new creates an account with a passkey from the link, and joins', async ({
   page,
   browser,
-  baseURL,
   accounts,
   account,
 }, testInfo) => {
   const { id, link } = await inviteKim(page, accounts, account);
-  const invitee = await someoneElse(browser, baseURL);
+  const invitee = await someoneElse(browser);
   await withAuthenticator(invitee);
   const email = `${testInfo.testId}-sam@example.org`;
   await confirmNewAddress(invitee, link, email);
@@ -212,12 +206,11 @@ test('someone new creates an account with a passkey from the link, and joins', a
 test('says what a new account needs before a passkey is made', async ({
   page,
   browser,
-  baseURL,
   accounts,
   account,
 }, testInfo) => {
   const { link } = await inviteKim(page, accounts, account);
-  const invitee = await someoneElse(browser, baseURL);
+  const invitee = await someoneElse(browser);
   const authenticator = await withAuthenticator(invitee);
   await confirmNewAddress(invitee, link, `${testInfo.testId}-sam@example.org`);
   // The browser's own checks come first (UI-2); the server's are what a browser without them sees.
@@ -244,12 +237,11 @@ test('says what a new account needs before a passkey is made', async ({
 test('says so where the browser can’t make a passkey', async ({
   page,
   browser,
-  baseURL,
   accounts,
   account,
 }, testInfo) => {
   const { link } = await inviteKim(page, accounts, account);
-  const invitee = await someoneElse(browser, baseURL, false);
+  const invitee = await someoneElse(browser, false);
   await confirmNewAddress(invitee, link, `${testInfo.testId}-sam@example.org`);
   // Playwright's text locators skip what is inside <noscript> (TEST-3 exception).
   await expect(invitee.locator('noscript p')).toHaveText(

@@ -1,6 +1,5 @@
-import type { Browser, Page, TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
-import { ownNetwork } from './proxy';
+import type { Page } from '@playwright/test';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // The account's own notification settings (ADR-0014 §3, clarifications): a channel for each
 // category, the locked security row, quiet hours and the e-mail fallback, saved from the version
@@ -16,25 +15,6 @@ const flags = {
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
 });
-
-/** The same person's other device, as the test's project sets devices up. */
-const otherDevice = async (browser: Browser, testInfo: TestInfo, javaScriptEnabled: boolean) => {
-  const { viewport, colorScheme, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL } =
-    testInfo.project.use;
-  const context = await browser.newContext({
-    baseURL,
-    extraHTTPHeaders: ownNetwork(`${testInfo.testId}-other`),
-    javaScriptEnabled,
-    viewport,
-    colorScheme,
-    deviceScaleFactor,
-    isMobile,
-    hasTouch,
-    userAgent,
-  });
-  await forceFlags(context, baseURL, flags);
-  return context;
-};
 
 const published = (page: Page) => page.getByLabel('Your week’s plan is published');
 const drafted = (page: Page) => page.getByLabel('A draft plan is ready to check');
@@ -114,12 +94,12 @@ for (const javaScriptEnabled of [true, false]) {
       browser,
       accounts,
       account,
-    }, testInfo) => {
+    }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
       await page.goto('/notification-settings');
 
-      const device = await otherDevice(browser, testInfo, javaScriptEnabled);
+      const device = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
       try {
         const other = await device.newPage();
         await signIn(other, account, `/households/${id}`);

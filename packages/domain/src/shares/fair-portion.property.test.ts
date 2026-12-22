@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { fairFractions } from './fair-portion';
 
@@ -12,8 +12,8 @@ describe('fair portion invariants (ADR-0001 §6)', () => {
     availability: fc.integer({ min: 0, max: 168 }).map((h) => h / 168),
   });
 
-  it('adds up to the whole week, in proportion to share × availability', () => {
-    fc.assert(
+  it('adds up to the whole week, in proportion to share × availability', async () => {
+    await fc.assert(
       fc.property(fc.array(member, { minLength: 1, maxLength: 8 }), (members) => {
         const fractions = fairFractions(members);
         const weights = members.map((m) => m.share * m.availability);

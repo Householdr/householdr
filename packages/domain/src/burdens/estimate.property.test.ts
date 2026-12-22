@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { estimateBurdens, type BurdenTask, type Evidence } from './estimate';
 
@@ -28,8 +28,8 @@ const feedback: fc.Arbitrary<Evidence> = fc.record({
 const evidence = fc.array(fc.oneof(comparison, feedback), { maxLength: 30 });
 
 describe('burden fit invariants (ADR-0003)', () => {
-  it('keeps the frequency-weighted mean burden at 1.0', () => {
-    fc.assert(
+  it('keeps the frequency-weighted mean burden at 1.0', async () => {
+    await fc.assert(
       fc.property(tasks, evidence, (t, e) => {
         const weight = t.reduce((sum, task) => sum + task.weight, 0);
         fc.pre(weight > 0);
@@ -43,8 +43,8 @@ describe('burden fit invariants (ADR-0003)', () => {
     );
   });
 
-  it('only ever grows more certain than the prior', () => {
-    fc.assert(
+  it('only ever grows more certain than the prior', async () => {
+    await fc.assert(
       fc.property(tasks, evidence, (t, e) => {
         for (const estimate of estimateBurdens(t, e).values()) {
           expect(estimate.uncertainty).toBeGreaterThan(0);
@@ -54,8 +54,8 @@ describe('burden fit invariants (ADR-0003)', () => {
     );
   });
 
-  it('does not depend on the order of the evidence', () => {
-    fc.assert(
+  it('does not depend on the order of the evidence', async () => {
+    await fc.assert(
       fc.property(
         tasks,
         evidence.chain((e) =>
@@ -70,8 +70,8 @@ describe('burden fit invariants (ADR-0003)', () => {
     );
   });
 
-  it('gives the same burdens when every prior is scaled alike, with comparisons only', () => {
-    fc.assert(
+  it('gives the same burdens when every prior is scaled alike, with comparisons only', async () => {
+    await fc.assert(
       fc.property(
         tasks,
         fc.array(comparison, { maxLength: 30 }),
@@ -87,8 +87,8 @@ describe('burden fit invariants (ADR-0003)', () => {
     );
   });
 
-  it('widens the gap between two tasks when one more answer says which is harder', () => {
-    fc.assert(
+  it('widens the gap between two tasks when one more answer says which is harder', async () => {
+    await fc.assert(
       fc.property(
         tasks,
         evidence,
