@@ -199,3 +199,15 @@ export {
   taskDuration,
   taskInterval,
 } from './tasks/task';
+export {
+  catalogueAreas,
+  homeFeatures,
+  isTemplateKey,
+  templateKeys,
+  templates,
+  type CatalogueArea,
+  type HomeFeature,
+  type TaskTemplate,
+  type TemplateKey,
+  type TemplateSchedule,
+} from './templates/catalogue';
