@@ -66,6 +66,7 @@ const on = {
   'security-txt': false,
   swaps: false,
   'account-page': false,
+  'profile-corrections': false,
   'password-change': false,
   'email-change': false,
 };

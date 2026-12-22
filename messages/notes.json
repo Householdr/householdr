@@ -1918,6 +1918,10 @@
     "note": "As 'Set before the start: shares for …; days away for …', when only days away were planned. {daysAway} is a list of names, such as “Sam”.",
     "needsReview": ["nl"]
   },
+  "activity.corrected-before-start": {
+    "note": "Follows 'started the household', after 'Set before the start: …' if that is there: whose profile a head corrected before the start (ADR-0018 §5). Never what was corrected. {profiles} is a list of names, such as “Sam and Kim”, with 'you' for the reader.",
+    "needsReview": ["nl"]
+  },
   "activity.a-former-member": {
     "note": "Stands for a name in the lists of 'Set before the start' when the person is no longer a member. Lower case, as it sits in a sentence.",
     "needsReview": ["nl"]
@@ -3560,6 +3564,78 @@
   },
   "account.change-email": {
     "note": "Link on the account page, next to the address, to the security page's e-mail address section.",
+    "needsReview": ["nl"]
+  },
+  "profile.page-title": {
+    "note": "Browser tab title of the page where a head corrects the profile of {name}, a member of the household {household} (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "profile.own-page-title": {
+    "note": "Browser tab title of the page where a member corrects their own name in the household {household} (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "profile.title": {
+    "note": "Heading of the page where a head corrects the profile of {name}, a member without an account.",
+    "needsReview": ["nl"]
+  },
+  "profile.own-title": {
+    "note": "Heading of the page where a member corrects their own name in the household {household}.",
+    "needsReview": ["nl"]
+  },
+  "profile.own-hint": {
+    "note": "Hint under the member's own name: a household shows them by the name on their profile there, apart from their account's name (ADR-0010 §1, clarification).",
+    "needsReview": ["nl"]
+  },
+  "profile.role": {
+    "note": "Legend of the choice between Adult and Child, on a head's correction of a profile. The options are household.adult and household.child.",
+    "needsReview": ["nl"]
+  },
+  "profile.invalid-role": {
+    "note": "Problem next to the role when neither is chosen.",
+    "needsReview": ["nl"]
+  },
+  "profile.is-adult": {
+    "note": "Problem next to a child's birth date that makes them 18 or older. 'Adult' is household.adult.",
+    "needsReview": ["nl"]
+  },
+  "profile.invalid-consent": {
+    "note": "Problem next to the unticked consent when a head changes an adult's profile to a child's; the box is household.child-consent (ADR-0010 §9).",
+    "needsReview": ["nl"]
+  },
+  "profile.invitation-ends": {
+    "note": "Under the consent, while a head changes an adult's profile to a child's: a pending invitation link of that profile is deleted on saving, as only adults are invited (ADR-0010 §5).",
+    "needsReview": ["nl"]
+  },
+  "profile.conflict": {
+    "note": "Shown when the profile changed since the form was opened (ADR-0019 §5).",
+    "needsReview": ["nl"]
+  },
+  "profile.current": {
+    "note": "Heading of the profile as it stands, shown with profile.conflict.",
+    "needsReview": ["nl"]
+  },
+  "profile.logged": {
+    "note": "For heads, above the button: the correction is in the household's activity (ADR-0018 §5).",
+    "needsReview": ["nl"]
+  },
+  "profile.save": {
+    "note": "Button that saves the corrected profile or name.",
+    "needsReview": ["nl"]
+  },
+  "profile.saved": {
+    "note": "Status message after correcting a profile or name.",
+    "needsReview": ["nl"]
+  },
+  "household.correct": {
+    "note": "Link, for heads, next to a member on the household's page, to the page that corrects {name}'s profile.",
+    "needsReview": ["nl"]
+  },
+  "household.correct-own": {
+    "note": "Link next to the reader's own name on the household's page, to the page that corrects it.",
+    "needsReview": ["nl"]
+  },
+  "activity.profile-corrected": {
+    "note": "Activity log entry, after the household started: a head corrected the name, role or birth date on the profile of {subject}, a member without an account (ADR-0012 §6, ADR-0018 §5). Never which, or to what. {actor} and {subject} are names, or “a former member”. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, '*' otherwise (ADR-0018 §5, clarification).",
     "needsReview": ["nl"]
   }
 }

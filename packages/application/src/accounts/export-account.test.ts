@@ -100,7 +100,7 @@ const inventory: Record<string, { in?: string; out?: string; why?: string }> = {
     why: 'the household’s settings, not the person’s',
   },
   'public.members': {
-    in: 'name role birth_date share_percent joined_at left_at shows_name named_head',
+    in: 'name role birth_date share_percent joined_at left_at shows_name named_head corrected_before_start',
     out: 'id household_id account_id former_account_id version',
     why: 'ids, and how updates are made',
   },
@@ -590,7 +590,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         at: new Date('2026-10-05T06:07:08Z'),
         actorId: h.robin,
         action: 'household.started',
-        setBeforeStart: { shares: [h.robin, h.alex], daysAway: [h.robin] },
+        setBeforeStart: { shares: [h.robin, h.alex], daysAway: [h.robin], profiles: [h.alex] },
       }),
     );
     const activity = async (member: string) =>
@@ -603,6 +603,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         setBeforeStart: [
           { what: 'shares', for: [{ me: true }, { name: 'Alex' }] },
           { what: 'daysAway', for: [{ me: true }] },
+          { what: 'profiles', for: [{ name: 'Alex' }] },
         ],
       },
     ]);
@@ -611,7 +612,10 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         action: 'household.started',
         at: '2026-10-05',
         by: { name: 'Robin' },
-        setBeforeStart: [{ what: 'shares', for: [{ me: true }] }],
+        setBeforeStart: [
+          { what: 'shares', for: [{ me: true }] },
+          { what: 'profiles', for: [{ me: true }] },
+        ],
       },
     ]);
   });

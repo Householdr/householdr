@@ -158,6 +158,7 @@ describe('addChild (ADR-0007 §2, ADR-0010 §9)', () => {
           invitable: false,
           invitationExpiresAt: null,
           removable: false,
+          correctable: true,
         },
         {
           id: added.memberId,
@@ -167,6 +168,7 @@ describe('addChild (ADR-0007 §2, ADR-0010 §9)', () => {
           invitable: false,
           invitationExpiresAt: null,
           removable: true,
+          correctable: true,
         },
       ],
       mayAddMembers: true,

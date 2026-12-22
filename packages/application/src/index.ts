@@ -36,6 +36,8 @@ export { addAdult } from './households/add-adult';
 export { addChild, type NewChildProblem } from './households/add-child';
 export { leaveHousehold, leaveOptions } from './households/leave';
 export { answerHeadRole } from './households/succession';
+export { correctProfile, profileToCorrect } from './households/correct-profile';
+export type { ProfileProblem } from './households/profile-fields';
 export { memberToRemove, removeMember } from './households/remove-member';
 export { name as nameField } from './households/name';
 export {

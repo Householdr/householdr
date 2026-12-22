@@ -119,6 +119,8 @@ async function membershipExport(tx: Transaction, context: Household, member: Mem
     leftOn: member.leftAt && context.day(member.leftAt),
     shownAs: former && !member.showsName ? ('former member' as const) : ('name' as const),
     namedHeadByLastHead: member.namedHead,
+    // Until the household starts, when the start entry lists it (ADR-0018 §5, clarification).
+    correctedBeforeStart: member.correctedBeforeStart,
     share: await shareOf(tx, member),
     ...(await availabilityOf(tx, id)),
     constraints: await tx
