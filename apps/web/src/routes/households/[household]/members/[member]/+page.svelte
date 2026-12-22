@@ -1,0 +1,193 @@
+<script lang="ts">
+  import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
+  import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import { Button } from '#lib/components/ui/button/index.js';
+  import { Input } from '#lib/components/ui/input/index.js';
+  import { Label } from '#lib/components/ui/label/index.js';
+  import { dayText } from '#lib/intl.js';
+  import { m } from '#lib/paraglide/messages.js';
+  import type { ProfileProblem } from '@householdr/application';
+  import type { PageProps } from './$types';
+
+  let { data, form, params }: PageProps = $props();
+  /** What the form shows: what was entered when saving didn't work, the profile otherwise. */
+  const values = $derived(form?.values ?? { ...data.profile, consent: false });
+
+  const roles = [
+    { value: 'adult', id: 'role-adult', label: m['household.adult'] },
+    { value: 'child', id: 'role-child', label: m['household.child'] },
+  ] as const;
+
+  /** Why the server refused a correction, in words, next to the field it is about (CODE-13). */
+  const problems: Record<ProfileProblem, { id: string; problem: () => string }> = $derived({
+    name: {
+      id: 'name',
+      problem: data.own ? m['account.name-invalid'] : m['household.invalid-name'],
+    },
+    role: { id: 'role-adult', problem: m['profile.invalid-role'] },
+    birthDate: { id: 'birth-date', problem: m['household.invalid-birth-date'] },
+    adult: { id: 'birth-date', problem: m['profile.is-adult'] },
+    consent: { id: 'consent', problem: m['profile.invalid-consent'] },
+  });
+  const refused = $derived(
+    (form?.problems ?? []).map((key) => ({
+      id: problems[key].id,
+      problem: problems[key].problem(),
+    })),
+  );
+  const problemOf = (id: string) => refused.find((field) => field.id === id)?.problem;
+  /** A field's own attributes for its problem, if the server refused it (UI-10). */
+  const problemAttributes = (id: string) =>
+    problemOf(id) === undefined
+      ? {}
+      : { 'aria-invalid': true, 'aria-describedby': `${id}-problem` };
+  /** The name's hint, for one's own, and its problem, if it has one. */
+  const nameDescribedBy = $derived(
+    [data.own && 'name-hint', problemOf('name') && 'name-problem'].filter(Boolean).join(' ') ||
+      undefined,
+  );
+</script>
+
+<svelte:head>
+  <title>
+    {data.own
+      ? m['profile.own-page-title']({ household: data.household })
+      : m['profile.page-title']({ name: data.profile.name, household: data.household })}
+  </title>
+</svelte:head>
+
+<main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
+  <h1 class="text-2xl font-semibold wrap-break-word">
+    {data.own
+      ? m['profile.own-title']({ household: data.household })
+      : m['profile.title']({ name: data.profile.name })}
+  </h1>
+
+  <!-- A new summary for every attempt, so it takes the focus again. -->
+  {#key form}
+    {#if form?.current}
+      <ErrorSummary heading={m['settings.failed']()} message={m['profile.conflict']()} />
+      <!-- The profile as it is now, to compare with what is still in the form (ADR-0019 §5). -->
+      <section aria-labelledby="current" class="flex flex-col gap-2 rounded-lg border p-4">
+        <h2 id="current" class="font-semibold">{m['profile.current']()}</h2>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt>{m['household.name']()}</dt>
+          <dd class="wrap-break-word">{form.current.name}</dd>
+          {#if data.may.role}
+            <dt>{m['profile.role']()}</dt>
+            <dd>
+              {form.current.role === 'child' ? m['household.child']() : m['household.adult']()}
+            </dd>
+          {/if}
+          {#if form.current.birthDate}
+            <dt>{m['household.birth-date']()}</dt>
+            <dd>
+              <time datetime={form.current.birthDate}>
+                {dayText(form.current.birthDate, data.locale)}
+              </time>
+            </dd>
+          {/if}
+        </dl>
+      </section>
+    {:else if form?.problems}
+      <ErrorSummary
+        heading={m['settings.failed']()}
+        message={m['household.check']()}
+        fields={refused}
+      />
+    {/if}
+  {/key}
+
+  <p role="status" class="empty:hidden">{form?.saved ? m['profile.saved']() : ''}</p>
+
+  <form method="POST" use:enhance class="group flex flex-col gap-4">
+    <input type="hidden" name="version" value={values.version} />
+    {#if data.may.name}
+      <div class="flex flex-col gap-2">
+        <Label for="name">{data.own ? m['account.name']() : m['household.name']()}</Label>
+        <Input
+          id="name"
+          name="name"
+          autocomplete="off"
+          required
+          maxlength={100}
+          value={values.name}
+          aria-invalid={problemOf('name') ? true : undefined}
+          aria-describedby={nameDescribedBy}
+        />
+        {#if data.own}
+          <p id="name-hint" class="text-sm text-muted-foreground">
+            {m['profile.own-hint']({ household: data.household })}
+          </p>
+        {/if}
+        <FieldProblem id="name-problem" problem={problemOf('name')} />
+      </div>
+    {/if}
+    {#if data.may.role}
+      <fieldset class="flex min-w-0 flex-col gap-2">
+        <legend class="mb-2 font-semibold">{m['profile.role']()}</legend>
+        {#each roles as role (role.value)}
+          <!-- The label around the radio makes the whole line its target (UI-8). -->
+          <label class="flex min-h-11 items-center gap-3">
+            <input
+              id={role.id}
+              type="radio"
+              name="role"
+              value={role.value}
+              required
+              checked={values.role === role.value}
+              class="size-5 shrink-0 accent-primary"
+              {...problemAttributes(role.id)}
+            />
+            <span>{role.label()}</span>
+          </label>
+        {/each}
+        <FieldProblem id="role-adult-problem" problem={problemOf('role-adult')} />
+      </fieldset>
+    {/if}
+    <!-- Only a child has these, shown while Child is chosen, also without JavaScript (CODE-13). -->
+    {#if data.may.birthDate}
+      <div class="hidden flex-col gap-2 group-has-[#role-child:checked]:flex">
+        <Label for="birth-date">{m['household.birth-date']()}</Label>
+        <Input
+          id="birth-date"
+          name="birthDate"
+          type="date"
+          value={values.birthDate ?? ''}
+          {...problemAttributes('birth-date')}
+        />
+        <FieldProblem id="birth-date-problem" problem={problemOf('birth-date')} />
+      </div>
+    {/if}
+    {#if data.may.role && data.profile.role !== 'child'}
+      <div class="hidden flex-col gap-1 group-has-[#role-child:checked]:flex">
+        <!-- Never ticked before the head ticks it (PRIN-14). -->
+        <label class="flex min-h-11 items-start gap-3 py-2">
+          <input
+            id="consent"
+            name="consent"
+            type="checkbox"
+            class="mt-0.5 size-5 shrink-0 accent-primary"
+            checked={values.consent}
+            {...problemAttributes('consent')}
+          />
+          {m['household.child-consent']()}
+        </label>
+        <FieldProblem id="consent-problem" problem={problemOf('consent')} />
+      </div>
+    {/if}
+    {#if !data.own}
+      <p class="text-sm text-muted-foreground">{m['profile.logged']()}</p>
+    {/if}
+    <Button type="submit" class="w-full">{m['profile.save']()}</Button>
+  </form>
+
+  <a
+    href={resolve('/households/[household]', params)}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['settings.back']()}
+  </a>
+</main>

@@ -87,6 +87,9 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return m['activity.away-removed']({ who, actor });
       case 'member.removed':
         return m['activity.member-removed'](toWhom);
+      // Whose, never what was wrong or right (ADR-0018 §5).
+      case 'profile.corrected':
+        return m['activity.profile-corrected'](toWhom);
       // The task by its name, which every member sees in the task list (ADR-0018 §5, clarification).
       case 'one-off.added':
         return m['activity.one-off-added']({ who, actor, task: entry.task ?? '' });

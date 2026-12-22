@@ -1279,5 +1279,32 @@
   "change-email.other-account": "Deze link hoort bij een ander account dan dat waarop je bent aangemeld, dus er is niets veranderd. Meld je aan op dat account en open de link dan opnieuw.",
   "change-email.continue": "Verder naar Householdr",
   "change-email.settings": "Instellingen van je e-mailadres",
-  "account.change-email": "Je e-mailadres wijzigen"
+  "account.change-email": "Je e-mailadres wijzigen",
+  "profile.page-title": "{name} verbeteren · {household} · Householdr",
+  "profile.own-page-title": "Je naam in {household} · Householdr",
+  "profile.title": "Het profiel van {name} verbeteren",
+  "profile.own-title": "Je naam in {household}",
+  "profile.own-hint": "{household} toont je met deze naam. De naam van je account en je naam in andere huishoudens blijven zoals ze zijn.",
+  "profile.role": "Rol",
+  "profile.invalid-role": "Kies of het lid volwassen of een kind is.",
+  "profile.is-adult": "Dit lid is 18 jaar of ouder: kies Volwassene.",
+  "profile.invalid-consent": "Bevestig, om er een kind van te maken, dat je het ouderlijk gezag over het kind hebt en ermee akkoord gaat dat het Householdr gebruikt.",
+  "profile.conflict": "Dit profiel is net gewijzigd, dus jouw wijzigingen zijn niet bewaard. Ze staan nog in het formulier: vergelijk ze met het huidige profiel en bewaar opnieuw.",
+  "profile.current": "Het huidige profiel",
+  "profile.logged": "Iedereen in het huishouden ziet bij de activiteit dat je dit profiel hebt verbeterd, niet wat je hebt gewijzigd.",
+  "profile.save": "Bewaren",
+  "profile.saved": "De wijzigingen zijn bewaard.",
+  "household.correct": "Het profiel van {name} verbeteren",
+  "household.correct-own": "Je naam verbeteren",
+  "activity.profile-corrected": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt het profiel van {subject} verbeterd.",
+        "who=to-you": "{actor} heeft je profiel verbeterd.",
+        "who=*": "{actor} heeft het profiel van {subject} verbeterd."
+      }
+    }
+  ]
 }

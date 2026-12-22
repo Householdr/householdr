@@ -1,6 +1,12 @@
-import { plans, shareChanges, type Transaction } from '@householdr/db';
-import { householdDate, planWeek, type PlanWeek } from '@householdr/domain';
-import { and, desc, eq, lte } from 'drizzle-orm';
+import { ledgerEntries, plans, shareChanges, type Transaction } from '@householdr/db';
+import {
+  householdDate,
+  planWeek,
+  weekShare,
+  type PlanWeek,
+  type ShareBasis,
+} from '@householdr/domain';
+import { and, desc, eq, lte, notExists, sql } from 'drizzle-orm';
 import type { Planning } from '../plans/planning';
 
 /**
@@ -62,6 +68,53 @@ export async function keepShareChange(
       target: [shareChanges.householdId, shareChanges.memberId, shareChanges.fromWeek],
       set: { percent },
     });
+}
+
+/**
+ * Keeps the default share member `memberId` had by `basis`, their role and age before a head
+ * corrected them, for every published plan week not settled yet: the new default applies from the
+ * next unpublished plan, as any change to a share does (ADR-0001 §4), and settling a week uses the
+ * share of that week (ADR-0002 §1, clarification). It is kept in whole percent, as every share is.
+ * Weeks a head had set a share for stay as they are. Before the start nothing is kept.
+ */
+export async function keepDefaultShare(
+  tx: Transaction,
+  planning: Planning,
+  now: Temporal.Instant,
+  member: { householdId: string; memberId: string; basis: ShareBasis; set: number | null },
+) {
+  const { householdId, memberId, basis, set } = member;
+  const settled = tx
+    .select({ id: ledgerEntries.id })
+    .from(ledgerEntries)
+    .where(and(eq(ledgerEntries.kind, 'settlement'), eq(ledgerEntries.week, plans.weekStart)));
+  const open = await tx
+    .select({ weekStart: plans.weekStart })
+    .from(plans)
+    .where(and(eq(plans.status, 'published'), notExists(settled)))
+    .orderBy(plans.weekStart);
+  const defaults: { fromWeek: string; percent: number }[] = [];
+  for (const { weekStart } of open) {
+    const week = planWeek(Temporal.PlainDate.from(weekStart), planning.calendar);
+    const kept = await sharesInWeek(tx, week);
+    if ((kept.has(memberId) ? kept.get(memberId) : set) !== null) continue;
+    const share = weekShare({ basis, temporary: [] }, week.start, planning.calendar);
+    defaults.push({ fromWeek: weekStart, percent: Math.round(share * 100) });
+  }
+  if (defaults.length === 0) return;
+  await tx
+    .insert(shareChanges)
+    .values(defaults.map((week) => ({ householdId, memberId, ...week })))
+    .onConflictDoUpdate({
+      target: [shareChanges.householdId, shareChanges.memberId, shareChanges.fromWeek],
+      set: { percent: sql`excluded.percent` },
+    });
+  // From then on, the share set now, or the default again.
+  const next = (await nextUnpublishedWeek(tx, planning, now)).start.toString();
+  await tx
+    .insert(shareChanges)
+    .values({ householdId, memberId, fromWeek: next, percent: set })
+    .onConflictDoNothing();
 }
 
 /**
