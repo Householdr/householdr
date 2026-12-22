@@ -80,6 +80,26 @@ const waiting = async (accountId: string) =>
       .where(eq(accountEmails.accountId, accountId))
   ).map((row) => row.kind);
 
+/** Waits, at most 10 seconds, until a query waits for the transaction of connection `pid`. */
+const waitingFor = async (pid: number) => {
+  for (const until = Date.now() + 10_000; Date.now() < until;) {
+    const { rows } = await test.context.db.$client.query<{ waiting: number }>(
+      'select count(*)::int as waiting from pg_stat_activity where $1 = any(pg_blocking_pids(pid))',
+      [pid],
+    );
+    if (rows[0]?.waiting) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('Nothing waited for the other transaction.');
+};
+
+/** The account's password rows. */
+const passwordRows = (accountId: string) =>
+  test.context.db
+    .select({ id: credentials.id })
+    .from(credentials)
+    .where(eq(credentials.userId, accountId));
+
 const sessionExists = async (session: Session) =>
   (await test.context.db.select().from(sessions).where(eq(sessions.id, session.id))).length > 0;
 
@@ -106,6 +126,69 @@ describe('changePassword (ADR-0010 §2, §6)', () => {
     expect(await accountHasPassword(context, session)).toBe(true);
     expect(await signIn(email, newPassword)).toMatchObject({ accountId: session.accountId });
     expect(await waiting(session.accountId)).toEqual(['password-set']);
+  });
+
+  it('waits for a first password a reset adds at the same moment, and replaces it', async () => {
+    const { session, email } = await signedIn();
+    await test.context.db.delete(credentials).where(eq(credentials.userId, session.accountId));
+    const reset = await test.context.db.$client.connect();
+    try {
+      // As the library adds one when a reset link is used, not yet committed: the change can't
+      // see it, and the database's one-password index refuses a second.
+      await reset.query('begin');
+      await reset.query(
+        `insert into auth.credentials (account_id, provider_id, user_id, password)
+         values ($1::text, 'credential', $1::uuid, 'the hash of the reset’s password')`,
+        [session.accountId],
+      );
+      const resetting = await reset.query<{ pid: number }>('select pg_backend_pid() as pid');
+      const changing = changePassword(context, session, { password: newPassword });
+      await waitingFor(resetting.rows[0]?.pid ?? 0);
+      await reset.query('commit');
+      expect(await changing).toEqual({ ok: true });
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      reset.release(true);
+    }
+    expect(await passwordRows(session.accountId)).toHaveLength(1);
+    expect(await signIn(email, newPassword)).toMatchObject({ accountId: session.accountId });
+  });
+
+  it('replaces a first password a reset is adding while the change runs, never deadlocking', async () => {
+    const { session, email } = await signedIn();
+    await test.context.db.delete(credentials).where(eq(credentials.userId, session.accountId));
+    const pause = await test.context.db.$client.connect();
+    const reset = await test.context.db.$client.connect();
+    try {
+      const [pausing, resetting] = await Promise.all(
+        [pause, reset].map((connection) =>
+          connection.query<{ pid: number }>('select pg_backend_pid() as pid'),
+        ),
+      );
+      await pause.query('select pg_advisory_lock(241)');
+      // The reset's row goes into the one-password index first. Its foreign key is checked at the
+      // end of the statement, which first waits here, until the change has started.
+      const added = reset.query(
+        `with added as (
+           insert into auth.credentials (account_id, provider_id, user_id, password)
+           values ($1::text, 'credential', $1::uuid, 'the hash of the reset’s password') returning id
+         )
+         select pg_advisory_xact_lock(241) from added`,
+        [session.accountId],
+      );
+      await waitingFor(pausing?.rows[0]?.pid ?? 0);
+      const changing = changePassword(context, session, { password: newPassword });
+      // The change waits for the reset's row in the index, holding whatever it holds by then.
+      await waitingFor(resetting?.rows[0]?.pid ?? 0);
+      await pause.query('select pg_advisory_unlock(241)');
+      const [, changed] = await Promise.all([added, changing]);
+      expect(changed).toEqual({ ok: true });
+    } finally {
+      pause.release(true);
+      reset.release(true);
+    }
+    expect(await passwordRows(session.accountId)).toHaveLength(1);
+    expect(await signIn(email, newPassword)).toMatchObject({ accountId: session.accountId });
   });
 
   it('adds one password row when two first passwords are sent at once', async () => {

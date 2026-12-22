@@ -1,8 +1,8 @@
 import { credentials } from '@householdr/db';
-import { and, eq } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { queueAccountEmail } from './account-emails';
 import { passwordBreached, passwordLengthProblem } from './new-password';
-import { holdAccount, signedInRecently } from './passkeys';
+import { signedInRecently } from './passkeys';
 import type { PasswordResetContext } from './password-reset';
 import type { Session } from './sessions';
 
@@ -42,27 +42,27 @@ export async function changePassword(
   const hash = await internal.password.hash(password);
   const at = new Date(context.clock.now().epochMilliseconds);
   await context.db.transaction(async (tx) => {
-    // Two changes at once wait for each other, so they never add two password rows. A reset link
-    // used at the same moment goes through the library, which doesn't take this lock.
-    await holdAccount(tx, session.accountId);
-    const own = and(
-      eq(credentials.userId, session.accountId),
-      eq(credentials.providerId, passwordProvider),
-    );
-    const changed = await tx
-      .update(credentials)
-      .set({ password: hash, updatedAt: at })
-      .where(own)
-      .returning({ id: credentials.id });
-    if (changed.length === 0) {
+    // One statement adds the password or replaces it. A first password that another change, or a
+    // reset link, adds at the same moment is in the database's one-password index before it's
+    // committed: this waits for it there, then replaces it. So it takes no lock on the account that
+    // such a row's foreign key would wait for: the row checks its key only after the index, and the
+    // two would wait for each other in a circle. A reset that comes second is refused by the index,
+    // which `setNewPassword` takes as its link having gone.
+    await tx
+      .insert(credentials)
       // As the library links a password to an account: under the account's own id.
-      await tx.insert(credentials).values({
+      .values({
         userId: session.accountId,
         accountId: session.accountId,
         providerId: passwordProvider,
         password: hash,
+      })
+      .onConflictDoUpdate({
+        target: credentials.userId,
+        // The index's own condition, as written, for the database to find the index by.
+        targetWhere: sql`${credentials.providerId} = 'credential'`,
+        set: { password: hash, updatedAt: at },
       });
-    }
     await queueAccountEmail(tx, context.queue, session.accountId, 'password-set');
   });
   return { ok: true };
