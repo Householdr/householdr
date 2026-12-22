@@ -81,6 +81,20 @@ describe('the job queue', () => {
     await expect(migrate(owner, 'householdr_test_app')).resolves.toBeUndefined();
   });
 
+  it('stops migrating at a queue whose partitioning changed, which pg-boss can’t change', async () => {
+    await owner.execute(sql`update pgboss.queue set partition = true where name = 'account-email'`);
+    try {
+      await expect(migrate(owner, 'householdr_test_app')).rejects.toThrow(
+        'The queue account-email has the partition true, not false',
+      );
+    } finally {
+      await owner.execute(
+        sql`update pgboss.queue set partition = false where name = 'account-email'`,
+      );
+    }
+    await expect(migrate(owner, 'householdr_test_app')).resolves.toBeUndefined();
+  });
+
   it('sends a job to delete expired notifications every night (ADR-0014 §7), expired sign-up links (ADR-0012 §5) and push times (ADR-0014 §4) every hour, and the plans’, pushes’ and morning e-mails’ ticks every minute (ADR-0008 §10, ADR-0014 §5, §7)', async () => {
     const schedules = await queue.getSchedules();
     expect(schedules.sort((a, b) => a.name.localeCompare(b.name))).toEqual([

@@ -156,14 +156,22 @@ export async function migrateJobs(db: Database) {
     for (const [name, options = {}] of Object.entries(queues)) {
       await boss.createQueue(name, options);
       // `createQueue` leaves a queue that exists as it was, so its options are set again on every
-      // run: a release that changes them reaches an instance that has the queue already. pg-boss
-      // can't change a queue's policy once it is created, so a changed one stops the migration.
-      const { policy = 'standard', ...settings } = options;
+      // run: a release that changes them reaches an instance that has the queue already. They
+      // reach the jobs queued from then on; a job queued or retrying keeps the ones it was queued
+      // with. pg-boss can't change a queue's policy or partitioning once it is created: changing
+      // either needs a step that moves the queue's jobs, so a changed one stops the migration.
+      const { policy = 'standard', partition = false, ...settings } = options;
       const existing = await boss.getQueue(name);
-      if (existing?.policy !== policy) {
-        throw new Error(
-          `The queue ${name} has the policy ${String(existing?.policy)}, not ${policy}, and pg-boss can't change it.`,
-        );
+      const fixed = [
+        ['policy', policy, existing?.policy],
+        ['partition', partition, existing?.partition ?? false],
+      ] as const;
+      for (const [option, declared, stored] of fixed) {
+        if (stored !== declared) {
+          throw new Error(
+            `The queue ${name} has the ${option} ${String(stored)}, not ${String(declared)}, and pg-boss can't change it.`,
+          );
+        }
       }
       if (Object.keys(settings).length > 0) await boss.updateQueue(name, settings);
     }
