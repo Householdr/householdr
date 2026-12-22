@@ -2,21 +2,21 @@ import {
   households,
   inHousehold,
   members,
+  notifications,
   parentalConsents,
   profileGuardians,
-  taskConstraints,
   type Transaction,
 } from '@householdr/db';
 import { can } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf } from '../plans/planning';
-import { basisOf, shareColumns } from '../shares/member-share';
-import { keepDefaultShare } from '../shares/share-changes';
-import { asMember } from '../availability/whose';
+import { basisOf, seen, type ShareRow } from '../shares/member-share';
+import { dropDeletedShares, keepDefaultShare } from '../shares/share-changes';
 import { changeLog } from './change-log';
+import { lockedProfile } from './correct-profile';
 import { endMembership } from './end-membership';
-import { lockedMember, whom, type RemovingContext } from './remove-member';
+import { whom, type RemovingContext } from './remove-member';
 
 /** Why a profile isn't deleted, or shown to be. */
 type NotDeletable =
@@ -48,9 +48,9 @@ export async function profileToDelete(
     context.db,
     context.householdId,
     async (tx): Promise<ProfileToDeleteResult> => {
-      const row = await lockedMember(tx, parsed.output.member);
+      const row = await lockedProfile(tx, parsed.output.member);
       if (!row) return { ok: false, error: 'not-found' };
-      if (!can(context.member, { action: 'profile.delete', member: asMember(row) })) {
+      if (!can(context.member, { action: 'profile.delete', member: seen(row) })) {
         return { ok: false, error: 'not-allowed' };
       }
       const [household] = await tx.select({ name: households.name }).from(households);
@@ -82,8 +82,10 @@ type DeleteProfileResult =
  * remove the member, which needs a recent sign-in (ADR-0010 §6) and is in the activity log once the
  * household has started (ADR-0018 §5). What the profile says about the person goes: with nothing in
  * the household's history, all of it, and otherwise all but the record the others' balances depend
- * on (ADR-0002 §7), without a name, role, birth date or guardians. A child's consent records are
- * detached from the profile, to be kept for their year (ADR-0012 §2, §5, clarifications).
+ * on (ADR-0002 §7): without a name, birth date, guardians or notifications, as an adult's whatever
+ * their role was, and with their shares only until the weeks they were in are settled. A child's
+ * consent records are detached from the profile, to be kept for their year (ADR-0012 §2, §5,
+ * clarifications).
  */
 export async function deleteProfile(
   context: RemovingContext,
@@ -96,17 +98,24 @@ export async function deleteProfile(
     // Before the member's row, the order Start locks them in; it holds the planning lock too.
     const log = await changeLog(tx, context);
     const planning = await planningOf(tx, { lock: true });
-    const row = await lockedMember(tx, parsed.output.member);
+    const row = await lockedProfile(tx, parsed.output.member);
     if (!row) return { ok: false, error: 'not-found' };
-    if (!can(context.member, { action: 'profile.delete', member: asMember(row) })) {
+    if (!can(context.member, { action: 'profile.delete', member: seen(row) })) {
       return { ok: false, error: 'not-allowed' };
     }
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     const now = context.clock.now();
     // Logged first, while the profile is there to be named.
     await log('member.removed', row.id);
-    await detachConsents(tx, row.id, now);
-    await keepShare(tx, { householdId, planning, now }, row.id);
+    await detachConsents(tx, row, now);
+    // The default share goes with their role and birth date, and the settlement needs it still.
+    await keepDefaultShare(tx, planning, now, {
+      householdId,
+      memberId: row.id,
+      basis: basisOf(row),
+      set: row.sharePercent,
+      ended: true,
+    });
     await endMembership(tx, { householdId, planning, now }, row.id, { showsName: false });
     // Only a profile with history is still there. An adult's record says nothing about its age.
     await tx
@@ -114,21 +123,17 @@ export async function deleteProfile(
       .set({ name: '', role: 'adult', birthDate: null })
       .where(eq(members.id, row.id));
     await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, row.id));
-    await tx.delete(taskConstraints).where(eq(taskConstraints.memberId, row.id));
+    await tx.delete(notifications).where(eq(notifications.memberId, row.id));
+    await dropDeletedShares(tx, planning, now);
     return { ok: true };
   });
 }
 
 /**
- * Detaches the consent records of profile `memberId`, which is deleted at `now`: they keep the
+ * Detaches the consent records of profile `child`, which is deleted at `now`: they keep the
  * child's name and birth date instead, and their year starts (ADR-0012 §2, §5, clarifications).
  */
-async function detachConsents(tx: Transaction, memberId: string, now: Temporal.Instant) {
-  const [child] = await tx
-    .select({ name: members.name, birthDate: members.birthDate })
-    .from(members)
-    .where(eq(members.id, memberId));
-  if (!child) throw new Error('No such member.');
+async function detachConsents(tx: Transaction, child: ShareRow, now: Temporal.Instant) {
   await tx
     .update(parentalConsents)
     .set({
@@ -137,24 +142,5 @@ async function detachConsents(tx: Transaction, memberId: string, now: Temporal.I
       childBirthDate: child.birthDate,
       profileDeletedAt: new Date(now.epochMilliseconds),
     })
-    .where(eq(parentalConsents.memberId, memberId));
-}
-
-/**
- * Keeps the share the member had in the published weeks not settled yet, as it no longer follows
- * from a role and birth date: their settlement still counts them (ADR-0005 §4, clarification).
- */
-async function keepShare(
-  tx: Transaction,
-  { householdId, planning, now }: Parameters<typeof endMembership>[1],
-  memberId: string,
-) {
-  const [row] = await tx.select(shareColumns).from(members).where(eq(members.id, memberId));
-  if (!row) throw new Error('No such member.');
-  await keepDefaultShare(tx, planning, now, {
-    householdId,
-    memberId,
-    basis: basisOf(row),
-    set: row.sharePercent,
-  });
+    .where(eq(parentalConsents.memberId, child.id));
 }

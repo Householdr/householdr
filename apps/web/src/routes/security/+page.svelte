@@ -182,18 +182,25 @@
   /** What confirming it's you is now good for, for the next 10 minutes (ADR-0010 §6, UI-12). */
   const confirmedStatus = $derived.by(() => {
     if (!data.confirmed || !data.changeable) return '';
-    return data.confirmFor === 'remove-member'
-      ? m['security.confirmed-member']()
-      : m['security.confirmed']();
+    if (data.confirmFor === 'remove-member') return m['security.confirmed-member']();
+    if (data.confirmFor === 'delete-profile') return m['security.confirmed-profile']();
+    return m['security.confirmed']();
+  });
+
+  /** Why the page asks to confirm it's you (ADR-0010 §6). */
+  const confirmIntro = $derived.by(() => {
+    if (data.confirmFor === 'remove-member') return m['security.confirm-intro-member']();
+    if (data.confirmFor === 'delete-profile') return m['security.confirm-intro-profile']();
+    return m['security.confirm-intro']();
   });
 
   /** Confirms it's you with one of the account's passkeys, then shows the page again. */
   async function confirmWithPasskey() {
     if (await passkeys.sign('/security/passkeys/confirm')) {
       const confirmed =
-        data.confirmFor === 'remove-member'
-          ? resolve('/security?confirm=remove-member&confirmed')
-          : resolve('/security?confirmed');
+        data.confirmFor === null
+          ? resolve('/security?confirmed')
+          : resolve(`/security?confirm=${data.confirmFor}&confirmed`);
       await goto(confirmed, { refreshAll: true });
     }
   }
@@ -262,9 +269,7 @@
     <section aria-labelledby="confirm" class="flex flex-col gap-4">
       <h2 id="confirm" class="text-lg font-semibold">{m['security.confirm']()}</h2>
       <p id="confirm-intro">
-        {data.confirmFor === 'remove-member'
-          ? m['security.confirm-intro-member']()
-          : m['security.confirm-intro']()}
+        {confirmIntro}
       </p>
       {#key form}
         {#key passkeys.attempts}

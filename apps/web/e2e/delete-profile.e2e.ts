@@ -69,10 +69,25 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await page.getByRole('link', { name: 'Delete Sam’s profile' }).click();
   await expect(page.getByRole('link', { name: 'Confirm it’s you' })).toHaveAttribute(
     'href',
-    '/security?confirm=remove-member',
+    '/security?confirm=delete-profile',
   );
   await expect(page.getByRole('button', { name: 'Delete Sam’s profile' })).toHaveCount(0);
   await expectAccessible(page, 'to confirm');
+  const deleting = page.url();
+
+  await page.getByRole('link', { name: 'Confirm it’s you' }).click();
+  const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
+  await expect(confirm).toContainText(
+    'Deleting a member’s profile asks for a sign-in in the last 10 minutes.',
+  );
+  await confirm.getByLabel('Password').fill(account.password);
+  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page).toHaveURL('/security?confirm=delete-profile&confirmed');
+  await expect(page.getByRole('status').filter({ hasText: 'Confirmed.' })).toHaveText(
+    'Confirmed. For the next 10 minutes, you can delete the profile without confirming again. Go back to delete it.',
+  );
+  await page.goto(deleting);
+  await expect(page.getByRole('button', { name: 'Delete Sam’s profile' })).toBeVisible();
 });
 
 test('is not offered while its flag is off (CODE-20)', async ({

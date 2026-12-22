@@ -29,7 +29,7 @@
     <!-- Deleting a profile needs a recent sign-in (ADR-0010 §6). -->
     <p>{m['remove.confirm']()}</p>
     <a
-      href={resolve('/security?confirm=remove-member')}
+      href={resolve('/security?confirm=delete-profile')}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['remove.confirm-link']()}

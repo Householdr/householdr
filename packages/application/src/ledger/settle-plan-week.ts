@@ -23,6 +23,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import * as v from 'valibot';
 import { fairPortions } from '../plans/fair-portions';
 import { awayIn, planningOf, weekInput, type PlanContext } from '../plans/planning';
+import { dropDeletedShares } from '../shares/share-changes';
 
 type SettlePlanWeekResult =
   /** The week is settled into every member's balance: now, or before, as settling again finds it. */
@@ -60,7 +61,8 @@ export async function settlePlanWeek(
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<SettlePlanWeekResult> => {
     // Locked, as drafting locks it, so a week is settled by one at a time.
-    const { calendar } = await planningOf(tx, { lock: true });
+    const planning = await planningOf(tx, { lock: true });
+    const { calendar } = planning;
     const { start } = planWeek(parsed.output.week, calendar);
     const [plan] = await tx
       .select({
@@ -154,6 +156,7 @@ export async function settlePlanWeek(
     await tx.delete(absences).where(inArray(absences.memberId, formerByNow));
     await tx.delete(unavailabilities).where(inArray(unavailabilities.memberId, formerByNow));
     await tx.delete(temporaryShares).where(inArray(temporaryShares.memberId, formerByNow));
+    await dropDeletedShares(tx, planning, now);
     return { ok: true, settled: true };
   });
 }

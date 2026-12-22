@@ -202,6 +202,10 @@
     "note": "Status message after confirming it's you for removing a member, when the page for removing them sent the person here: for the next 10 minutes, removing them doesn't ask again (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
+  "security.confirmed-profile": {
+    "note": "Status message after confirming it's you for deleting the profile of a member without an account, when the page for that sent the person here (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
   "security.confirm-code": {
     "note": "Label of the code field when confirming it's you, shown when two-factor is on. Use the same term for 'authenticator app' everywhere.",
     "needsReview": ["nl"]
@@ -260,6 +264,10 @@
   },
   "security.confirm-intro-member": {
     "note": "Why it's asked, when the page for removing a member sent the person here: that still asks for a sign-in in the last 10 minutes (ADR-0010 §6, ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-profile": {
+    "note": "Why it's asked, when the page for deleting a member's profile sent the person here (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
   "security.two-factor": {

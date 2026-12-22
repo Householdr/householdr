@@ -60,7 +60,7 @@ const detailsOf = (row: ShareRow, may: Correctable): ProfileDetails => ({
 const memberId = v.pipe(v.string(), v.uuid());
 
 /** Member `id` of the household now, locked until the transaction ends. */
-async function current(tx: Transaction, id: string): Promise<ShareRow | undefined> {
+export async function lockedProfile(tx: Transaction, id: string): Promise<ShareRow | undefined> {
   const [row] = await tx
     .select(shareColumns)
     .from(members)
@@ -93,7 +93,7 @@ export async function profileToCorrect(
   const id = input.member;
   if (!v.is(memberId, id)) return { ok: false, error: 'not-found' };
   return inHousehold(context.db, context.householdId, async (tx) => {
-    const row = await current(tx, id);
+    const row = await lockedProfile(tx, id);
     if (!row) return { ok: false as const, error: 'not-found' as const };
     const may = correctable(context.member, row);
     if (!may.name) return { ok: false as const, error: 'not-allowed' as const };
@@ -173,7 +173,7 @@ export async function correctProfile(
   return inHousehold(context.db, householdId, async (tx): Promise<CorrectProfileResult> => {
     // Before the member's row, the order Start locks them in.
     const log = await changeLog(tx, context);
-    const row = await current(tx, id);
+    const row = await lockedProfile(tx, id);
     if (!row) return { ok: false, error: 'not-found' };
     const may = correctable(context.member, row);
     if (!may.name) return { ok: false, error: 'not-allowed' };

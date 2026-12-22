@@ -192,7 +192,7 @@ export const flags = {
   'profile-deletion': {
     kind: 'release',
     description:
-      'A page where a head deletes the profile of a member without an account, linked from the page that corrects it (ADR-0012 §6). Turn it on with profile-corrections.',
+      'A page where a head deletes the profile of a member without an account, linked from the page that corrects it (ADR-0012 §6). Turn it on with profile-corrections, and only once the job exists that deletes a deleted profile’s consent records after their year (ADR-0012 §5).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
