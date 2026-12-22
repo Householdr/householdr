@@ -185,7 +185,8 @@ type AnswerSwapResult =
  * cost, with the reason "swapped"; what each owes doesn't change, as it follows the allocation. One
  * that can no longer go through, as an occurrence in it was done, moved or its week ended, becomes
  * void instead, as does any other waiting swap with an occurrence that accepting moved; each tells
- * its proposer that it no longer applies, never why (ADR-0019 §6; ADR-0014 §2, clarification). A
+ * its proposer that it no longer applies, never why (ADR-0019 §6; ADR-0014 §2, clarification),
+ * unless it only lapsed with its week or its plan: nothing in it changed, so it tells nobody. A
  * head answering for a profile without an account is logged (ADR-0018 §5).
  */
 export async function answerSwap(

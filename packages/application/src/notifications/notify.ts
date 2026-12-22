@@ -75,7 +75,11 @@ export async function notifyPlanChanged(
 ) {
   const changed = new Set(changes.map(({ member }) => member));
   const told = recipients({ kind: 'plan.changed', changed }, await notifiable(tx), actor);
-  const counted = actor !== undefined && changed.has(actor) ? [...told, actor] : told;
+  // Each member's in the order of their ids, so two changes at the same moment, such as two heads
+  // moving tasks to each other, lock in the same order and never deadlock (ADR-0019 §5).
+  const counted = [...told, ...(actor !== undefined && changed.has(actor) ? [actor] : [])].sort(
+    (a, b) => a.localeCompare(b),
+  );
   for (const memberId of counted) {
     const theirs = changes.filter(({ member }) => member === memberId);
     const ids = [...new Set(theirs.map(({ assignment }) => assignment))];

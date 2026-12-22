@@ -11,7 +11,7 @@ import {
 } from '@householdr/db';
 import { categoryOf, channelsFor, emailTime, isTooLate, readyAt } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
-import { aboutEach, type NotificationAbout } from './about';
+import { aboutEach, closedOffers, type NotificationAbout } from './about';
 import { savedOf, type SavedPreferences } from './preferences';
 import { isReleased } from './released';
 import { workingPush, type PushDeliveryContext } from './push-delivery';
@@ -169,8 +169,11 @@ export async function prepareMorningEmail(
       context.pushOffered &&
       context.flags.isOn('push-notifications') &&
       (await workingPush(tx, member.account, now)).length > 0;
+    // A swap offer that has closed since is left out, as its push would be.
+    const closed = await closedOffers(tx, due);
     const told = due.filter(
-      ({ kind, at }) =>
+      ({ id, kind, at }) =>
+        !closed.has(id) &&
         !isTooLate(readyAt(kind, asInstant(at)), now) &&
         isReleased(kind, context.flags) &&
         channelsFor(kind, {

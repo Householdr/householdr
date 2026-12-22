@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import type { NotificationKind } from '@householdr/domain';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { shownName } from '../households/former-members';
 
@@ -98,6 +98,37 @@ async function swapsOf(tx: Transaction, ids: string[]): Promise<Map<string, Swap
     .leftJoin(takenTask, eq(takenTask.id, takenOccurrence.taskId))
     .where(inArray(swaps.id, ids));
   return new Map(rows.map((row) => [row.id, row]));
+}
+
+/**
+ * The notifications of `rows` that offer a swap that has closed since: answered, or no longer
+ * applying for whatever reason. Their push or e-mail line is dropped, as a reminder whose task is
+ * done or whose window closed is (ADR-0014 §4, clarification): it would ask what can no longer be
+ * answered, and a leave overnight would show in it (ADR-0018 §8). The list keeps them, and says
+ * the offer no longer applies when opened (§2, clarification).
+ */
+export async function closedOffers(
+  tx: Transaction,
+  rows: readonly { id: string; kind: NotificationKind; swapId: string | null }[],
+): Promise<Set<string>> {
+  const offers = rows.flatMap(({ id, kind, swapId }) =>
+    kind === 'swap.proposed' && swapId !== null ? [{ id, swapId }] : [],
+  );
+  if (offers.length === 0) return new Set();
+  const closed = await tx
+    .select({ id: swaps.id })
+    .from(swaps)
+    .where(
+      and(
+        inArray(
+          swaps.id,
+          offers.map(({ swapId }) => swapId),
+        ),
+        ne(swaps.status, 'pending'),
+      ),
+    );
+  const swapIds = new Set(closed.map(({ id }) => id));
+  return new Set(offers.filter(({ swapId }) => swapIds.has(swapId)).map(({ id }) => id));
 }
 
 /** Each of `rows` with what it is about, in the same order. */

@@ -17,6 +17,7 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
+import { leaveHousehold } from '../households/leave';
 import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
@@ -232,6 +233,27 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
         applies: true,
       },
     ]);
+  });
+
+  it('leaves out an offer that has closed since, as its push would be (clarification)', async () => {
+    const { h, context, job } = await household();
+    // Monday 12 October, 10:00 in Brussels: Alex offers Robin a dish, then leaves that night.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+    const [first] = await alexs(h);
+    if (!first) throw new Error('Alex has nothing');
+    await proposeSwap(h.adult, { from: h.alex, give: first.id, to: h.robin });
+    h.clock.advance({ hours: 12 });
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    const released = {
+      ...context,
+      flags: settableFlags({
+        'morning-email': true,
+        'push-notifications': true,
+        'plan-change-notifications': true,
+      }),
+    };
+    expect(await prepareMorningEmail(released, job)).toBeNull();
   });
 
   it('says what the member gets by e-mail, in the order it came, to the address they sign in with, once', async () => {

@@ -17,6 +17,7 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
+import { leaveHousehold } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
@@ -188,6 +189,37 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     expect(await preparePush(released, await jobOf(second.id))).toMatchObject({
       about: { kind: 'swap.proposed', member: 'Alex', give: 'Dishes', take: null },
     });
+  });
+
+  it('drops a push held in quiet hours for an offer that has closed since (clarification)', async () => {
+    const { h, context } = await household();
+    await publishPlan(h.scheduler, { week });
+    // Monday 12 October, 22:00 in Brussels, in Robin's quiet hours: Alex offers Robin a dish.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T20:00:00Z')));
+    const [first] = await alexs(h);
+    if (!first) throw new Error('Alex has nothing');
+    const proposed = await proposeSwap(h.adult, { from: h.alex, give: first.id, to: h.robin });
+    if (!proposed.ok) throw new Error(proposed.error);
+    const [row] = await h.inIt((tx) =>
+      tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(eq(notifications.swapId, proposed.swapId)),
+    );
+    if (!row) throw new Error('No notification');
+    const job = { household: h.householdId, notification: row.id };
+    const released = {
+      ...context,
+      flags: settableFlags({ 'push-notifications': true, 'plan-change-notifications': true }),
+    };
+    expect(await preparePush(released, job)).toBeNull();
+    expect(await dueAt(h, row.id)).toBe('2026-10-13T05:30:00.000Z');
+    // Overnight, Alex leaves, which closes the offer. Its push isn't sent as the quiet hours end:
+    // it would ask nothing, and would show that Alex left (ADR-0018 §8).
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    expect(await preparePush(released, job)).toBeNull();
+    expect(await dueAt(h, row.id)).toBeNull();
   });
 
   it('pushes a changed plan once its 5 minutes are over, saying how many tasks (clarification)', async () => {

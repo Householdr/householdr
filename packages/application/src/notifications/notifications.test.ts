@@ -649,6 +649,42 @@ describe('a changed plan (ADR-0014 §2, §4, ADR-0006 §5, clarifications)', () 
     expect(weeks).toEqual([{ week }]);
   });
 
+  it('gathers a removal’s re-allocation in both published weeks into one, linked to the first', async () => {
+    const h = await household();
+    await withKim(h);
+    await h.share(h.robin, 0);
+    await underWay(h);
+    const next = '2026-10-19';
+    await draftPlan(h.scheduler, { week: next });
+    await publishPlan(h.scheduler, { week: next });
+    /** Who has each of the open assignments, and in which week. */
+    const open = () =>
+      h.inIt((tx) =>
+        tx
+          .select({ id: assignments.id, member: assignments.memberId, week: plans.weekStart })
+          .from(assignments)
+          .innerJoin(plans, eq(plans.id, assignments.planId))
+          .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+          .where(eq(occurrences.status, 'open')),
+      );
+    const alexs = (await open()).filter(({ member }) => member === h.alex);
+    expect(new Set(alexs.map(({ week: w }) => w))).toEqual(new Set([week, next]));
+    const removing = { ...h.head, recentSignIn: true };
+    expect(await removeMember(removing, { member: h.alex })).toEqual({ ok: true });
+    const theirs = new Set(alexs.map(({ id }) => id));
+    const toKim = (await open()).filter(({ id, member }) => theirs.has(id) && member !== h.robin);
+    expect((await changes(h)).map(({ to, count }) => ({ to, count }))).toEqual([
+      { to: 'Kim', count: toKim.length },
+    ]);
+    const weeks = await h.inIt((tx) =>
+      tx
+        .select({ week: notifications.week })
+        .from(notifications)
+        .where(eq(notifications.kind, 'plan.changed')),
+    );
+    expect(weeks).toEqual([{ week }]);
+  });
+
   it('lets a head’s own move undo a change they were told of, but never be news', async () => {
     const h = await household();
     await underWay(h);
