@@ -59,6 +59,7 @@ const on = {
   'plan-moves': false,
   'security-txt': false,
   swaps: false,
+  'account-page': false,
 };
 let next = 0;
 

@@ -38,5 +38,8 @@
     <p>{m['home.invitation']()}</p>
   {/if}
 
+  {#if data.flags['account-page']}
+    <a href="/account" class="underline underline-offset-4">{m['account.title']()}</a>
+  {/if}
   <a href="/security" class="underline underline-offset-4">{m['security.title']()}</a>
 </main>

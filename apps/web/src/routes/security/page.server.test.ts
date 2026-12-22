@@ -89,6 +89,7 @@ const on = {
   'plan-moves': false,
   'security-txt': false,
   swaps: false,
+  'account-page': false,
 };
 type Locals = App.Locals;
 const loadFor = (locals: Partial<Locals>, address = 'https://householdr.example.org/security') =>

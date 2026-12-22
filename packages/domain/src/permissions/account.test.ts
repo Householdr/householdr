@@ -29,6 +29,8 @@ const matrix: Record<AccountAction, Record<Who, string>> = {
   'account.sessions': { guardian: 'Y.Y.', pendingGuardian: 'Y...', stranger: 'Y...' },
   // Nobody changes another account's sign-in (ADR-0018 §2).
   'account.signIn': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
+  // Only the person corrects their own name and culture, a child too (ADR-0012 §6).
+  'account.details': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
   // ADR-0014 §3, ADR-0010 §7.
   'account.notifications': { guardian: 'Y.Y.', pendingGuardian: 'Y...', stranger: 'Y...' },
   // ADR-0012 §6, ADR-0010 §10.
@@ -53,12 +55,12 @@ describe('canForAccount (ADR-0017 §2, ADR-0010 §9)', () => {
     });
   }
 
-  it("leaves a managed account's own settings and data to its guardians", () => {
+  it("leaves a managed account's own settings and data to its guardians, but its name to the child", () => {
     const child: SignedIn = { account: 'managed', twoFactor: false };
     const own: Account = { id: 'managed', managed: true, guardians: ['g'] };
     const allowed = (Object.keys(matrix) as AccountAction[]).filter((action) =>
       canForAccount(child, action, own),
     );
-    expect(allowed).toEqual(['account.sessions', 'account.signIn']);
+    expect(allowed).toEqual(['account.sessions', 'account.signIn', 'account.details']);
   });
 });

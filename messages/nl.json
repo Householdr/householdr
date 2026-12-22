@@ -1213,5 +1213,16 @@
       }
     }
   ],
-  "plan.redraft-intro": "Opnieuw opstellen plant de week opnieuw met het huishouden zoals het nu is. Taken die een hoofd verplaatste, blijven waar ze zijn."
+  "plan.redraft-intro": "Opnieuw opstellen plant de week opnieuw met het huishouden zoals het nu is. Taken die een hoofd verplaatste, blijven waar ze zijn.",
+  "account.page-title": "Je account · Householdr",
+  "account.title": "Je account",
+  "account.name": "Je naam",
+  "account.name-hint": "Hoofden zien deze naam wanneer je hun uitnodiging aanvaardt. Elk huishouden toont je met de naam van je profiel daar.",
+  "account.name-invalid": "Typ je naam, in hoogstens 100 tekens.",
+  "account.save-name": "Je naam bewaren",
+  "account.saved": "Je naam is bewaard.",
+  "account.failed": "Je naam is niet bewaard",
+  "account.conflict": "Je naam is net op een ander apparaat gewijzigd, dus deze is niet bewaard. Hij staat nog in het formulier: vergelijk hem met je huidige naam en bewaar opnieuw.",
+  "account.name-now": "Je huidige naam: {name}",
+  "account.email": "E-mailadres"
 }

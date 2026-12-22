@@ -1,0 +1,132 @@
+import type { Browser, Page, TestInfo } from '@playwright/test';
+import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { ownNetwork } from './proxy';
+import type { TestAccount } from '@householdr/auth/testing';
+
+// The account's own page, where its holder corrects their name (ADR-0012 §6, ADR-0010 §1,
+// clarification), saved from the version the form was loaded with (ADR-0019 §5). Behind its
+// release flag (CODE-20).
+
+const flags = { 'sign-in': true, onboarding: true, 'account-page': true };
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await forceFlags(context, baseURL, flags);
+});
+
+/** The name field: the error summary's heading also says "Your name". */
+const nameField = (page: Page) => page.getByRole('textbox', { name: 'Your name' });
+
+/** Signs in to `account`, which is in a household, and opens the account page. */
+const openAccountPage = async (page: Page, account: TestAccount, household: string) => {
+  await signIn(page, account, `/households/${household}`);
+  await page.goto('/account');
+};
+
+/** The same person's other device, as the test's project sets devices up. */
+const otherDevice = async (browser: Browser, testInfo: TestInfo, javaScriptEnabled: boolean) => {
+  const { viewport, colorScheme, deviceScaleFactor, isMobile, hasTouch, userAgent, baseURL } =
+    testInfo.project.use;
+  const context = await browser.newContext({
+    baseURL,
+    extraHTTPHeaders: ownNetwork(`${testInfo.testId}-other`),
+    javaScriptEnabled,
+    viewport,
+    colorScheme,
+    deviceScaleFactor,
+    isMobile,
+    hasTouch,
+    userAgent,
+  });
+  await forceFlags(context, baseURL, flags);
+  return context;
+};
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
+    test.use({ javaScriptEnabled });
+
+    test('a member corrects their own name', async ({ page, accounts, account }) => {
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await page.getByRole('link', { name: 'Your account' }).click();
+      await expect(page).toHaveURL('/account');
+      await expect(page).toHaveTitle('Your account · Householdr');
+      await expect(nameField(page)).toHaveValue('Robin');
+      await expect(page.getByRole('main')).toContainText(account.email);
+      if (javaScriptEnabled) await expectAccessible(page, 'the account page');
+
+      await nameField(page).fill('Robin Peeters');
+      await page.getByRole('button', { name: 'Save your name' }).click();
+      await expect(page.getByRole('status')).toHaveText('Your name is saved.');
+      // Opened again, not reloaded: without JavaScript a reload would send the form again.
+      await page.goto('/account');
+      await expect(nameField(page)).toHaveValue('Robin Peeters');
+    });
+
+    test('an empty name is refused, with the reason by the field', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await openAccountPage(page, account, id);
+      await nameField(page).fill(' ');
+      await page.getByRole('button', { name: 'Save your name' }).click();
+
+      const summary = page.getByRole('region', { name: 'Your name wasn’t saved' });
+      await expect(summary).toBeFocused();
+      await expect(summary.getByRole('link')).toHaveText(
+        'Type your name, in at most 100 characters.',
+      );
+      await expect(nameField(page)).toHaveAttribute('aria-invalid', 'true');
+      if (javaScriptEnabled) await expectAccessible(page, 'a refused name');
+    });
+
+    test('a name saved from another device since is never overwritten (ADR-0019 §5, TEST-10)', async ({
+      page,
+      browser,
+      accounts,
+      account,
+    }, testInfo) => {
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await openAccountPage(page, account, id);
+
+      const device = await otherDevice(browser, testInfo, javaScriptEnabled);
+      try {
+        const other = await device.newPage();
+        await openAccountPage(other, account, id);
+        await nameField(other).fill('Rob');
+        await other.getByRole('button', { name: 'Save your name' }).click();
+        await expect(other.getByRole('status')).toHaveText('Your name is saved.');
+      } finally {
+        await device.close();
+      }
+
+      await nameField(page).fill('Robbie');
+      await page.getByRole('button', { name: 'Save your name' }).click();
+      await expect(page.getByRole('region', { name: 'Your name wasn’t saved' })).toBeFocused();
+      await expect(page.getByText('Your name now: Rob')).toBeVisible();
+      await expect(nameField(page)).toHaveValue('Robbie');
+      if (javaScriptEnabled) await expectAccessible(page, 'a conflict');
+      // Saving again keeps the name typed on this device.
+      await page.getByRole('button', { name: 'Save your name' }).click();
+      await expect(page.getByRole('status')).toHaveText('Your name is saved.');
+      await page.goto('/account');
+      await expect(nameField(page)).toHaveValue('Robbie');
+    });
+  });
+}
+
+test('the page isn’t there while its flag is off (CODE-20)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, 'account-page': false });
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await expect(page.getByRole('link', { name: 'Your account' })).toHaveCount(0);
+  expect((await page.goto('/account'))?.status()).toBe(404);
+});

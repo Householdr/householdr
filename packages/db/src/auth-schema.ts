@@ -52,6 +52,11 @@ export const accounts = auth.table(
      * (ADR-0010 §2): the library's `twoFactorEnabled`, set once the first code was right.
      */
     twoFactorEnabled: boolean().notNull().default(false),
+    /**
+     * For versioned updates of what the person corrects themselves, such as their name (CODE-14,
+     * ADR-0019 §5). The library's own updates leave it as it is.
+     */
+    version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

@@ -3285,5 +3285,49 @@
   "plan.redraft-intro": {
     "note": "For heads, above the 'Draft it again' button of a draft: re-running the allocator keeps what heads moved (ADR-0006 §2).",
     "needsReview": ["nl"]
+  },
+  "account.page-title": {
+    "note": "Browser tab title of the account's own page (ADR-0012 §6). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "account.title": {
+    "note": "Heading of the account's own page, and the link to it from the list of households and a household's page.",
+    "needsReview": ["nl"]
+  },
+  "account.name": {
+    "note": "Label of the field where the person corrects the name on their account (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "account.name-hint": {
+    "note": "Under the name field: the account's name is not the name a household shows (ADR-0010 §1, clarification), so changing it here doesn't rename them in their households.",
+    "needsReview": ["nl"]
+  },
+  "account.name-invalid": {
+    "note": "When the name was empty or longer than 100 characters, so it wasn't saved.",
+    "needsReview": ["nl"]
+  },
+  "account.save-name": {
+    "note": "Button that saves the corrected name.",
+    "needsReview": ["nl"]
+  },
+  "account.saved": {
+    "note": "Status message once the name is saved.",
+    "needsReview": ["nl"]
+  },
+  "account.failed": {
+    "note": "Heading of the box that says why the name wasn't saved.",
+    "needsReview": ["nl"]
+  },
+  "account.conflict": {
+    "note": "When the name was saved from another device since the page loaded (ADR-0019 §5). Only the person can change it, so it was them, elsewhere.",
+    "needsReview": ["nl"]
+  },
+  "account.name-now": {
+    "note": "After a conflict, the name as it is saved now. {name} is the name, as the person typed it.",
+    "needsReview": ["nl"]
+  },
+  "account.email": {
+    "note": "Label of the account's e-mail address on its page.",
+    "needsReview": ["nl"]
   }
 }

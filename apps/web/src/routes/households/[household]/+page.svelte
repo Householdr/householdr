@@ -406,6 +406,9 @@
         {m['availability.title']()}
       </a>
     {/if}
+    {#if data.flags['account-page']}
+      <a href="/account" class="underline underline-offset-4">{m['account.title']()}</a>
+    {/if}
     <a href="/security" class="underline underline-offset-4">{m['security.title']()}</a>
     {#if data.flags['notification-preferences']}
       <a href="/notification-settings" class="underline underline-offset-4">
