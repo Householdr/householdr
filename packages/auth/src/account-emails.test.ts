@@ -1,7 +1,7 @@
 import { accountEmails, verifications } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { accountEmailSent, prepareAccountEmail } from './account-emails';
+import { forgetAccountEmail, prepareAccountEmail } from './account-emails';
 import { createTestAccount, testSignInContext, waitingAccountEmail } from './testing';
 
 // Account e-mails as the worker prepares them (ADR-0014 §7, clarification), on a real database
@@ -79,7 +79,7 @@ describe('preparing a password reset e-mail (ADR-0010 §8)', () => {
   it('has nothing to send once the row is gone, sent or with its account', async () => {
     const account = await newAccount();
     const id = await waiting(account.id);
-    await accountEmailSent(test.context, id);
+    await forgetAccountEmail(test.context, id);
     expect(await prepareAccountEmail(test.context, id)).toBeNull();
     expect(
       await test.context.db.select().from(accountEmails).where(eq(accountEmails.id, id)),

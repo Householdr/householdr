@@ -18,7 +18,7 @@ import {
 } from './testing';
 import type { TwoFactorContext } from './two-factor';
 import { codeAwaited, signInWithCode } from './two-factor-sign-in';
-import { accountEmailSent, prepareAccountEmail } from './account-emails';
+import { forgetAccountEmail, prepareAccountEmail } from './account-emails';
 
 // Signing in with a password and then a code (ADR-0010 §2), its waits (§2, clarification) and
 // confirming it is you with both (§6), on a real database (TEST-11).
@@ -322,7 +322,7 @@ describe('the waits after wrong codes (ADR-0010 §2, clarification)', () => {
       .then(({ rows }) => rows);
     const prepared = await prepareAccountEmail(test.context, row?.id ?? '');
     if (prepared?.kind !== 'password-reset') throw new Error('No reset link');
-    await accountEmailSent(test.context, row?.id ?? '');
+    await forgetAccountEmail(test.context, row?.id ?? '');
     const token = prepared.link.split('/').at(-1) ?? '';
     // With two-factor on, a new password needs a code too (ADR-0010 §8).
     const code = person.recoveryCodes[1] ?? '';
