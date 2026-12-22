@@ -169,3 +169,34 @@ test('names the rules when none is complete, and leads to them', async ({
   await expect(form.getByRole('group', { name: 'Rule 1' }).getByLabel('Repeats')).toBeFocused();
   await expectAccessible(page, 'advanced schedule refused');
 });
+
+test('the schedule’s fields fit a screen of 320 px with text at 200% (UI-16)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`/households/${id}/tasks`);
+  const form = adding(page);
+  await form.getByLabel('How often').selectOption({ label: 'Advanced schedule' });
+  // The date field with the least room: in a rule's box, in the page's margins.
+  const first = form.getByRole('group', { name: 'Rule 1' }).getByLabel('First date');
+  await expect(first).toBeVisible();
+  const oneLine = (await first.boundingBox())?.height ?? 0;
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth), {
+      message: 'The page doesn’t scroll sideways',
+    })
+    .toBe(320);
+  // Its day wraps onto a second line rather than being cut off, which the width alone wouldn't show.
+  // That relies on today's layout, where the day doesn't fit on one line: with more room for it, one
+  // line is right too.
+  await expect.poll(async () => (await first.boundingBox())?.height).toBeGreaterThan(2 * oneLine);
+  await expectAccessible(page, 'text at 200%');
+});
