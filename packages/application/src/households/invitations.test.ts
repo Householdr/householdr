@@ -1,5 +1,13 @@
-import { accounts, inHousehold, invitations, passkeys, type Database } from '@householdr/db';
+import {
+  accounts,
+  inHousehold,
+  invitations,
+  members,
+  passkeys,
+  type Database,
+} from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { settableClock } from '../testing';
 import { addAdult } from './add-adult';
@@ -228,6 +236,39 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
       ok: false,
       error: 'expired',
     });
+  });
+  it('waits for a head making a new link at the same moment, after which the old one is expired', async () => {
+    const { head, kim, clock } = await household();
+    const { token } = await linkFor(head, kim);
+    const sam = await newAccount();
+    /** Waits until `count` connections to this database wait for another one's lock. */
+    const blocked = (count: number) =>
+      expect
+        .poll(
+          async () => {
+            const { rows } = await db.execute(
+              sql`select pid from pg_stat_activity
+              where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
+            );
+            return rows.length;
+          },
+          { timeout: 4_000 },
+        )
+        .toBe(count);
+    let both!: Promise<PromiseSettledResult<unknown>[]>;
+    await inHousehold(db, head.householdId, async (tx) => {
+      // Holds the profile, so that both wait for it: the new link first, then accepting the old.
+      await tx.select().from(members).where(eq(members.id, kim)).for('update');
+      const made = invite(head, { member: kim });
+      both = Promise.allSettled([made]);
+      await blocked(1);
+      both = Promise.allSettled([made, acceptInvitation({ db, clock }, sam.id, token)]);
+      await blocked(2);
+    });
+    expect(await both).toMatchObject([
+      { status: 'fulfilled', value: { ok: true } },
+      { status: 'fulfilled', value: { ok: false, error: 'expired' } },
+    ]);
   });
 });
 
