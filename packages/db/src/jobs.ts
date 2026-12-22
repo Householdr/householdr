@@ -145,12 +145,36 @@ export async function queueJob<Q extends QueueName>(
   });
 }
 
-/** Creates or upgrades pg-boss's tables, its queues and their schedules: part of the migration step. */
+/**
+ * Creates or upgrades pg-boss's tables, creates its queues or brings their options up to date, and
+ * sets their schedules: part of the migration step.
+ */
 export async function migrateJobs(db: Database) {
   const boss = new PgBoss({ db: overPool(db), migrate: true, supervise: false, schedule: false });
   await boss.start();
   try {
-    for (const [name, options] of Object.entries(queues)) await boss.createQueue(name, options);
+    for (const [name, options = {}] of Object.entries(queues)) {
+      await boss.createQueue(name, options);
+      // `createQueue` leaves a queue that exists as it was, so its options are set again on every
+      // run: a release that changes them reaches an instance that has the queue already. They
+      // reach the jobs queued from then on; a job queued or retrying keeps the ones it was queued
+      // with. pg-boss can't change a queue's policy or partitioning once it is created: changing
+      // either needs a step that moves the queue's jobs, so a changed one stops the migration.
+      const { policy = 'standard', partition = false, ...settings } = options;
+      const existing = await boss.getQueue(name);
+      const fixed = [
+        ['policy', policy, existing?.policy],
+        ['partition', partition, existing?.partition ?? false],
+      ] as const;
+      for (const [option, declared, stored] of fixed) {
+        if (stored !== declared) {
+          throw new Error(
+            `The queue ${name} has the ${option} ${String(stored)}, not ${String(declared)}, and pg-boss can't change it.`,
+          );
+        }
+      }
+      if (Object.keys(settings).length > 0) await boss.updateQueue(name, settings);
+    }
     for (const [name, cron] of Object.entries(schedules)) await boss.schedule(name, cron);
   } finally {
     await boss.stop({ graceful: false });

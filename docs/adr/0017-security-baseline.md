@@ -207,6 +207,11 @@ parsed. The hosting ADR adds an egress firewall on the containers as a second li
   vulnerabilities before they are pushed (release runs only, so it costs no pull-request minutes).
 - Few dependencies: every new one is a decision ([ADR-0008](0008-tech-stack.md) §1).
 
+> **Clarification (2026-12-22):** the release scan fails on high and critical findings that have a
+> fix, and lists the rest in the run's summary. Every week, a scheduled scan of the latest release's
+> images lists them again with the same rule, and fails only when one has a fix, so a fix that
+> arrives after a release, in the base image say, isn't missed.
+
 ### 9. Operators and internal services
 
 - The operator console ([ADR-0015](0015-feature-flags-and-experiments.md)) requires a sign-in with

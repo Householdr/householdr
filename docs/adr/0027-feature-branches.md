@@ -61,6 +61,10 @@ This replaces the "ready for review" row of ADR-0009 §3's table:
   ([ADR-0024](0024-public-core-from-stage-0.md) §2); a run against any other branch reports
   `🚦 Pipeline: Result (feature)`. Both keep passing when a job was skipped by its condition and
   failing otherwise.
+
+  > **Clarification (2026-12-22):** a draft's run reports `🚦 Pipeline: Result (draft)` or
+  > `🚦 Pipeline: Result (feature, draft)` instead, so a draft's skipped pipeline never stands in for
+  > the run that marking it ready starts on the same commit (ADR-0024 §2, clarification).
 - So a pull request retargeted to `main` has no result `main` accepts until a run against `main`
   reports one: the next push to it starts that run, end-to-end tests included. This is a second
   guard: by §1, nothing but the feature branch's own pull request targets `main`.

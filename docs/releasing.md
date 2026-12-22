@@ -48,8 +48,30 @@ the pipeline, the scan or the push leaves a release without images.
   pull from the registry, re-run the smoke test alone: it pulls again. Otherwise fix forward the same
   way, and say in the failed release's notes not to use it.
 
+## Between releases
+
+Every Monday, `🐳 Image scan` (`.github/workflows/image-scan.yml`) scans the latest release's images
+again, with the same Grype and the same rule as the release. It lists every high and critical finding
+in its summary, and fails when one has a fix. It can also be started by hand from the Actions tab.
+
+- **A failure at `🐳 Container: Scan`** means a published release has a vulnerability that a new
+  release can fix, often in the base image. Merge what brings the fix as a `fix(...)`, such as
+  Dependabot's base-image bump or a dependency update, and release-please cuts the next patch version.
+- **A failure at `🐳 Container: Pull`** means the latest release's images can't be pulled, so nothing
+  was scanned. Usually its release run failed, and it has no images (see "When a release fails"). The
+  scan then fails every week until the next release, which fixing forward brings.
+
+GitHub turns a scheduled workflow off after 60 days without activity in the repository; the Actions
+tab turns it back on.
+
 ## After the first release
+
+Once the first release's run has passed, start `🐳 Image scan` by hand from the Actions tab. Its
+sign-in to the GitHub Container Registry and its pull can't run until a release has published images,
+so this first run checks them.
 
 A new package on the GitHub Container Registry is private. An admin makes `householdr-web`,
 `householdr-worker` and `householdr-migrate` public, so self-hosters can pull them without signing in.
-Then the smoke test's registry sign-in goes, so it pulls as they do.
+Then the registry sign-ins go, so the release and the weekly scan pull as self-hosters do: the smoke
+test's in `main.yml`, and in `image-scan.yml` both `🐳 Container: Sign in` and the job's
+`packages: read`.
