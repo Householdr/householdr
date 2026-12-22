@@ -24,7 +24,9 @@ import {
   createTestAccount,
   testAuthenticator,
   testPasskeyFactor,
+  testPasswordFactor,
   testSignInContext,
+  totpCode,
   turnOnTestTwoFactor,
   type TestAuthenticator,
 } from './testing';
@@ -83,9 +85,14 @@ const person = async ({ twoFactor = false } = {}): Promise<Person> => {
   if (!found.session) throw new Error('No session');
   let session = found.session;
   let cookie = signedInCookie;
-  if (twoFactor) ({ session, cookie } = await turnOnTestTwoFactor(context, session, cookie));
+  let factor = testPasswordFactor(password);
+  if (twoFactor) {
+    let key: string;
+    ({ session, cookie, key } = await turnOnTestTwoFactor(context, session, cookie, factor));
+    factor = testPasswordFactor(password, totpCode(key));
+  }
   const authenticator = testAuthenticator();
-  const added = await addTestPasskey(context, session, cookie, client, authenticator);
+  const added = await addTestPasskey(context, session, cookie, client, factor, authenticator);
   if (!added.ok) throw new Error(`No passkey: ${added.error}`);
   const [passkey] = await accountPasskeys(context, session);
   if (!passkey) throw new Error('No passkey');

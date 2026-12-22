@@ -68,7 +68,14 @@ const signedIn = async () => {
 const withPasskey = async () => {
   const person = await signedIn();
   const authenticator = testAuthenticator();
-  const added = await addTestPasskey(context, person.session, person.cookie, client, authenticator);
+  const added = await addTestPasskey(
+    context,
+    person.session,
+    person.cookie,
+    client,
+    testPasswordFactor(password),
+    authenticator,
+  );
   if (!added.ok) throw new Error(`No passkey: ${added.error}`);
   return { ...person, authenticator };
 };
@@ -127,6 +134,7 @@ describe('checking a password (ADR-0028 §3)', () => {
       context,
       person.session,
       person.cookie,
+      testPasswordFactor(password),
     );
     const [recoveryCode] = recoveryCodes;
     expect(

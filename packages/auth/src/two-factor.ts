@@ -1,21 +1,22 @@
+import { timingSafeEqual } from 'node:crypto';
 import { mayTurnOffTwoFactor } from '@householdr/application';
-import { accounts, twoFactors } from '@householdr/db';
+import { accounts, twoFactors, type Transaction } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { generateRandomString, symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { accountHasPassword } from './account';
 import { queueAccountEmail } from './account-emails';
-import type { Auth } from './auth';
+import { createAuth, type Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
-import { holdAccount, signedInRecently, type PasskeysContext } from './passkeys';
+import { holdAccount, type PasskeysContext } from './passkeys';
 import { currentSession, type Session } from './sessions';
 import { appCode } from './two-factor-sign-in';
 
 /**
  * What turning two-factor on and off needs from the app: the same as changing passkeys, which
- * check a factor or a recent sign-in too (ADR-0010 §6, ADR-0028 §3).
+ * asks for a factor too (ADR-0028 §3).
  */
 export type TwoFactorContext = PasskeysContext;
 
@@ -76,6 +77,17 @@ async function encrypt(auth: Auth, data: string) {
   return symmetricEncrypt({ key: secretConfig, data });
 }
 
+/** The library as `auth` is set up, with everything it reads and writes inside `tx`. */
+async function authWithin(auth: Auth, tx: Transaction) {
+  const { baseURL, secret } = auth.options;
+  const { secretConfig } = await auth.$context;
+  if (typeof baseURL !== 'string' || !secret || typeof secretConfig === 'string') {
+    throw new Error('The library has no base URL, secret or TOTP keys.');
+  }
+  const totpKeys = { current: secretConfig.currentVersion, keys: secretConfig.keys };
+  return createAuth({ db: tx, baseUrl: baseURL, secret, totpKeys });
+}
+
 /** The account's e-mail address and whether it has a password: two-factor is for those only. */
 async function accountOf(context: Pick<TwoFactorContext, 'db'>, session: Session) {
   const [account] = await context.db
@@ -100,23 +112,23 @@ export async function accountTwoFactor(
 
 type StartResult =
   | { ok: true; setup: TwoFactorSetup }
-  /** The sign-in isn't recent: the person confirms it is them first (ADR-0010 §6). */
-  | { ok: false; error: 'confirm' }
   /** Only an account with a password, and two-factor off, can turn it on. */
   | { ok: false; error: 'unavailable' };
 
 /**
  * Starts turning two-factor on: a new secret for an authenticator app, kept encrypted and unused
  * until a code from the app shows it was set up right (`finishTwoFactor`). Starting again replaces
- * a setup that was never finished.
+ * a setup that was never finished. It asks for no factor: it changes nothing of how the account
+ * signs in, and finishing does ask for one (ADR-0028 §3). So it never touches two-factor that is on:
+ * it finds whether it is on while holding the account, as turning it off does, and replaces only a
+ * secret that no code has taken yet.
  */
 export async function startTwoFactor(
   context: TwoFactorContext,
   session: Session,
 ): Promise<StartResult> {
-  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
   const account = await accountOf(context, session);
-  if (!account.password || account.on) return { ok: false, error: 'unavailable' };
+  if (!account.password) return { ok: false, error: 'unavailable' };
   // As long and as random as the library's own.
   const secret = generateRandomString(32);
   const row = {
@@ -125,15 +137,30 @@ export async function startTwoFactor(
     backupCodes: await encrypt(context.auth, '[]'),
     verified: false,
   };
-  await context.db
-    .insert(twoFactors)
-    .values({ userId: session.accountId, ...row })
-    .onConflictDoUpdate({ target: twoFactors.userId, set: { ...row, updatedAt: new Date() } });
+  const started = await context.db.transaction(async (tx) => {
+    // Finishing holds the account too, so this waits for one that is turning it on.
+    const { totp } = await holdAccount(tx, session.accountId);
+    if (totp) return [];
+    return tx
+      .insert(twoFactors)
+      .values({ userId: session.accountId, ...row })
+      .onConflictDoUpdate({
+        target: twoFactors.userId,
+        set: { ...row, updatedAt: new Date() },
+        // Two-factor finished all the same: its secret and codes stay as they are.
+        setWhere: eq(twoFactors.verified, false),
+      })
+      .returning({ userId: twoFactors.userId });
+  });
+  if (started.length === 0) return { ok: false, error: 'unavailable' };
   return { ok: true, setup: setupFor(secret, account.email) };
 }
 
 /** The setup started for the account and not finished yet, if there is one. */
-async function unfinishedSetup(context: TwoFactorContext, session: Session) {
+async function unfinishedSetup(
+  context: { auth: Auth; db: TwoFactorContext['db'] | Transaction },
+  session: Session,
+) {
   const [row] = await context.db
     .select({ secret: twoFactors.secret, email: accounts.email })
     .from(twoFactors)
@@ -144,64 +171,92 @@ async function unfinishedSetup(context: TwoFactorContext, session: Session) {
   return setupFor(await symmetricDecrypt({ key: secretConfig, data: row.secret }), row.email);
 }
 
+/**
+ * Whether `key` is the one of `setup`: the page that finishes a setup has to have shown it. Without
+ * this, a session alone could ask for the secret of a setup the person started elsewhere, or have
+ * them scan one it started itself (ADR-0028 §3).
+ */
+function shows(setup: TwoFactorSetup, key: unknown) {
+  if (typeof key !== 'string') return false;
+  const [own, sent] = [Buffer.from(setup.key), Buffer.from(key)];
+  return own.length === sent.length && timingSafeEqual(own, sent);
+}
+
 type FinishResult =
   /** On: the recovery codes, shown this once, and the session that replaced this one, with its cookie. */
   | { ok: true; recoveryCodes: string[]; session: Session; cookies: Cookie[] }
-  /** The code isn't the app's: the setup, to try again. */
-  | { ok: false; error: 'incorrect'; setup: TwoFactorSetup }
-  /** The sign-in isn't recent: the person confirms it is them first (ADR-0010 §6). */
-  | { ok: false; error: 'confirm' }
-  /** No setup waits to be finished. */
-  | { ok: false; error: 'not-started' };
+  /**
+   * The code isn't the app's: the setup, to try again. Not `incorrect`, which is the factor's
+   * password.
+   */
+  | { ok: false; error: 'setup-code'; setup: TwoFactorSetup }
+  /** The factor wasn't taken: with the setup, to try again (ADR-0028 §3). */
+  | (FactorFailure & { setup: TwoFactorSetup })
+  /**
+   * The setup the page showed doesn't wait to be finished: it was finished, or another was started
+   * since. The same whether or not another waits, so a session without its key learns nothing of it.
+   */
+  | { ok: false; error: 'setup-gone' };
 
 /**
- * Finishes turning two-factor on with a code from the app that was set up, which the library
- * checks: from then on, a password sign-in asks for a code too, and the library starts a new
- * session in place of this one. It makes ten recovery codes, shown this once, and e-mails the
- * member that two-factor was turned on (ADR-0010 §2, ADR-0014 §2).
+ * Finishes turning two-factor on, with one of the account's factors (ADR-0028 §3), the key of the
+ * setup the page showed, and a code from the app that was set up with it, which the library checks:
+ * from then on, a password sign-in asks for a code too, and the library starts a new session in
+ * place of this one. It makes ten recovery codes, shown this once, and e-mails the member that
+ * two-factor was turned on, in one change (ADR-0010 §2, ADR-0014 §2, §7).
  */
 export async function finishTwoFactor(
   context: TwoFactorContext,
   session: Session,
   headers: Headers,
-  input: { code?: unknown },
+  input: { key?: unknown; code?: unknown },
+  factor: Factor,
 ): Promise<FinishResult> {
-  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
   const setup = await unfinishedSetup(context, session);
-  if (!setup) return { ok: false, error: 'not-started' };
+  if (!setup || !shows(setup, input.key)) return { ok: false, error: 'setup-gone' };
+  // Before the code: the library turns two-factor on as soon as it takes one.
+  const checked = await checkFactor(context, session, 'two-factor-on', factor);
+  if (!checked.ok) return { ...checked, setup };
   const code = v.safeParse(appCode, input.code);
-  if (!code.success) return { ok: false, error: 'incorrect', setup };
-  let set: Headers;
-  try {
-    ({ headers: set } = await context.auth.api.verifyTOTP({
-      body: { code: code.output },
-      headers,
-      returnHeaders: true,
-    }));
-  } catch (error) {
-    if (isAPIError(error) && error.body?.code === 'INVALID_CODE') {
-      return { ok: false, error: 'incorrect', setup };
+  if (!code.success) return { ok: false, error: 'setup-code', setup };
+  return context.db.transaction(async (tx) => {
+    // Held from before the library reads the secret until it is on: a start in another tab can't put
+    // a new secret there in between, which the library would then turn on without the app having it.
+    await holdAccount(tx, session.accountId);
+    // The library works through this transaction too, so it doesn't wait for the hold.
+    const auth = await authWithin(context.auth, tx);
+    const held = await unfinishedSetup({ auth, db: tx }, session);
+    if (!held || !shows(held, input.key)) return { ok: false, error: 'setup-gone' } as const;
+    let set: Headers;
+    try {
+      ({ headers: set } = await auth.api.verifyTOTP({
+        body: { code: code.output },
+        headers,
+        returnHeaders: true,
+      }));
+    } catch (error) {
+      if (isAPIError(error) && error.body?.code === 'INVALID_CODE') {
+        return { ok: false, error: 'setup-code', setup: held } as const;
+      }
+      throw error;
     }
-    throw error;
-  }
-  const cookies = cookiesFrom(set);
-  const replaced = await currentSession(
-    context.auth,
-    new Headers({
-      cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
-    }),
-  );
-  if (!replaced.session) throw new Error('The library started no session in place of this one.');
-  const recoveryCodes = newRecoveryCodes();
-  const backupCodes = await encrypt(context.auth, JSON.stringify(recoveryCodes));
-  await context.db.transaction(async (tx) => {
+    const cookies = cookiesFrom(set);
+    const replaced = await currentSession(
+      auth,
+      new Headers({
+        cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
+      }),
+    );
+    if (!replaced.session) throw new Error('The library started no session in place of this one.');
+    const recoveryCodes = newRecoveryCodes();
+    const backupCodes = await encrypt(auth, JSON.stringify(recoveryCodes));
     await tx
       .update(twoFactors)
       .set({ backupCodes, updatedAt: new Date() })
       .where(eq(twoFactors.userId, session.accountId));
     await queueAccountEmail(tx, context.queue, session.accountId, 'two-factor-on');
+    return { ok: true, recoveryCodes, session: replaced.session, cookies } as const;
   });
-  return { ok: true, recoveryCodes, session: replaced.session, cookies };
 }
 
 type TurnOffResult =

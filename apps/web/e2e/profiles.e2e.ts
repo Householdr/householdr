@@ -215,7 +215,7 @@ test('a profile corrected before the start is listed when the household starts (
   await expect(page.getByText('Your household has started.')).toBeVisible();
   await page.goto(`/households/${id}/activity`);
   await expect(page.getByRole('listitem')).toContainText([
-    'Profiles corrected before the start: Sammy.',
+    'Before the start, profiles were corrected for Sammy.',
   ]);
 });
 

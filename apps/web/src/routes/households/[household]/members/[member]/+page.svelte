@@ -75,7 +75,7 @@
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt>{m['household.name']()}</dt>
           <dd class="wrap-break-word">{form.current.name}</dd>
-          {#if data.may.details}
+          {#if data.details}
             <dt>{m['profile.role']()}</dt>
             <dd>
               {form.current.role === 'child' ? m['household.child']() : m['household.adult']()}
@@ -114,28 +114,26 @@
     class="group flex flex-col gap-4"
   >
     <input type="hidden" name="version" value={values.version} />
-    {#if data.may.name}
-      <div class="flex flex-col gap-2">
-        <Label for="name">{data.own ? m['account.name']() : m['household.name']()}</Label>
-        <Input
-          id="name"
-          name="name"
-          autocomplete="off"
-          required
-          maxlength={100}
-          value={values.name}
-          aria-invalid={problemOf('name') ? true : undefined}
-          aria-describedby={nameDescribedBy}
-        />
-        {#if data.own}
-          <p id="name-hint" class="text-sm text-muted-foreground">
-            {m['profile.own-hint']({ household: data.household })}
-          </p>
-        {/if}
-        <FieldProblem id="name-problem" problem={problemOf('name')} />
-      </div>
-    {/if}
-    {#if data.may.details}
+    <div class="flex flex-col gap-2">
+      <Label for="name">{data.own ? m['account.name']() : m['household.name']()}</Label>
+      <Input
+        id="name"
+        name="name"
+        autocomplete="off"
+        required
+        maxlength={100}
+        value={values.name}
+        aria-invalid={problemOf('name') ? true : undefined}
+        aria-describedby={nameDescribedBy}
+      />
+      {#if data.own}
+        <p id="name-hint" class="text-sm text-muted-foreground">
+          {m['profile.own-hint']({ household: data.household })}
+        </p>
+      {/if}
+      <FieldProblem id="name-problem" problem={problemOf('name')} />
+    </div>
+    {#if data.details}
       <fieldset class="flex min-w-0 flex-col gap-2">
         <legend class="mb-2 font-semibold">{m['profile.role']()}</legend>
         {#each roles as role (role.value)}
@@ -158,7 +156,7 @@
       </fieldset>
     {/if}
     <!-- Only a child has these, shown while Child is chosen, also without JavaScript (CODE-13). -->
-    {#if data.may.details}
+    {#if data.details}
       <div class="hidden flex-col gap-2 group-has-[#role-child:checked]:flex">
         <Label for="birth-date">{m['household.birth-date']()}</Label>
         <Input
@@ -171,7 +169,7 @@
         <FieldProblem id="birth-date-problem" problem={problemOf('birth-date')} />
       </div>
     {/if}
-    {#if data.may.details && data.profile.role !== 'child'}
+    {#if data.details && data.profile.role !== 'child'}
       <div class="hidden flex-col gap-1 group-has-[#role-child:checked]:flex">
         <!-- Never ticked before the head ticks it (PRIN-14). -->
         <label class="flex min-h-11 items-start gap-3 py-2">

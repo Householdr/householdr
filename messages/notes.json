@@ -134,6 +134,26 @@
     "note": "Button that starts adding a passkey; the browser then asks for the fingerprint, face or screen lock.",
     "needsReview": ["nl"]
   },
+  "security.add-passkey-continue": {
+    "note": "Button that sends the factor confirming that the person adds a passkey, before the browser makes it (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.add-passkey-now": {
+    "note": "Heading and button of the second step of adding a passkey, once a factor confirmed it: the browser makes the passkey on this click, as some browsers make one only right after a click (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.add-passkey-now-intro": {
+    "note": "What the second step of adding a passkey does: the confirmation lasts 5 minutes, in this session only, for one passkey (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.passkey-add-failed": {
+    "note": "Heading of the error summary when the factor confirming that the person adds a passkey wasn't taken (ADR-0028 §3, UI-10).",
+    "needsReview": ["nl"]
+  },
+  "security.passkey-add-expired": {
+    "note": "Status message when the confirmation for adding a passkey was over 5 minutes old, or used already: the page asks for a factor again (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
   "security.remove-passkey": {
     "note": "Button next to a passkey that removes it. Its device name is read with it.",
     "needsReview": ["nl"]
@@ -166,10 +186,6 @@
     "note": "Heading of the step that asks for the password or a passkey again, for what still asks for a sign-in in the last 10 minutes (ADR-0010 §6, ADR-0028 §3).",
     "needsReview": ["nl"]
   },
-  "security.confirm-intro": {
-    "note": "Why it's asked again: the sign-in is over 10 minutes old, and adding a passkey or turning two-factor on (each a new way of signing in) still asks for a recent one (ADR-0010 §6). The person confirms with a passkey, or the password (and a code from their authenticator app when two-factor is on). Other changes ask for a factor in their own form (ADR-0028 §3).",
-    "needsReview": ["nl"]
-  },
   "security.confirm-passkey": {
     "note": "Button that confirms it's you with one of the account's passkeys, instead of the password (ADR-0010 §6).",
     "needsReview": ["nl"]
@@ -192,10 +208,6 @@
   },
   "security.incorrect-password": {
     "note": "When the password typed to confirm is wrong.",
-    "needsReview": ["nl"]
-  },
-  "security.confirmed": {
-    "note": "Status message after confirming it's you to add a passkey or turn two-factor on, which still ask for a sign-in in the last 10 minutes: for the next 10, they don't ask again (ADR-0010 §6). Other changes ask for a factor in their own form every time (ADR-0028 §3), so it promises nothing about them.",
     "needsReview": ["nl"]
   },
   "security.confirmed-member": {
@@ -326,8 +338,8 @@
     "note": "When the setup's first code is wrong. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
-  "security.setup-not-started": {
-    "note": "When a setup code arrives but no setup waits for one, for instance after it was finished in another tab.",
+  "security.setup-gone": {
+    "note": "When the setup of the authenticator app that this page shows no longer waits: it was finished, or started again in another tab or on another device. The same message whether or not another setup waits, so it can't say which. The new QR code and key show after starting again (ADR-0028 §3).",
     "needsReview": ["nl"]
   },
   "security.two-factor-unavailable": {
@@ -3571,7 +3583,7 @@
     "needsReview": ["nl"]
   },
   "profile.title": {
-    "note": "Heading of the page where a head corrects the profile of {name}: a member without an account, or a child.",
+    "note": "Heading of the page where a head corrects the profile of {name}, a member without an account.",
     "needsReview": ["nl"]
   },
   "profile.own-title": {
@@ -3631,7 +3643,7 @@
     "needsReview": ["nl"]
   },
   "activity.profile-corrected": {
-    "note": "Activity log entry, after the household started: a head corrected the name, role or birth date on the profile of {subject}, a member without an account or a child (ADR-0012 §6, ADR-0018 §5). Never which, or to what. {actor} and {subject} are names, or “a former member”. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, '*' otherwise (ADR-0018 §5, clarification).",
+    "note": "Activity log entry, after the household started: a head corrected the name, role or birth date on the profile of {subject}, a member without an account (ADR-0012 §6, ADR-0018 §5). Never which, or to what. {actor} and {subject} are names, or “a former member”. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, '*' otherwise (ADR-0018 §5, clarification).",
     "needsReview": ["nl"]
   },
   "profile.delete": {

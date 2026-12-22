@@ -263,6 +263,25 @@ export async function deviceOf(
   return context;
 }
 
+/** A factor's code field, whose label goes on to name recovery codes. */
+const appCodeLabel = /^Code from your authenticator app/;
+
+/**
+ * Adds a passkey on the security page `page` shows, as a person does (ADR-0028 §3): "Add a passkey"
+ * asks for the account's password, with a code from the app while two-factor is on, and then the
+ * browser makes the passkey on a click of its own. The page needs an authenticator first.
+ */
+export async function addPasskeyOnPage(page: Page, password: string, code?: string) {
+  const section = page.getByRole('region', { name: 'Passkeys' });
+  await section.getByRole('button', { name: 'Add a passkey' }).click();
+  const confirming = section.getByRole('form', { name: 'Add a passkey' });
+  await confirming.getByLabel('Your current password').fill(password);
+  if (code !== undefined) await confirming.getByLabel(appCodeLabel).fill(code);
+  await confirming.getByRole('button', { name: 'Continue' }).click();
+  await section.getByRole('button', { name: 'Add the passkey' }).click();
+  await expect(section.getByRole('status')).toHaveText('The passkey is added.');
+}
+
 /**
  * Gives `page` a built-in authenticator, like a phone's or a laptop's, that says yes to every
  * fingerprint: Chromium's own WebAuthn emulation. Returns what lists the passkeys it holds.

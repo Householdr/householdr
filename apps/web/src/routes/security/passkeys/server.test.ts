@@ -2,12 +2,18 @@ import { jobQueue, type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import {
   accountPasskeys,
+  confirmAddingPasskey,
   currentSession,
   signInWithPassword,
   type Cookie,
   type PasskeysContext,
 } from '@householdr/auth';
-import { createTestAccount, testAuthenticator, testSignInContext } from '@householdr/auth/testing';
+import {
+  createTestAccount,
+  testAuthenticator,
+  testPasswordFactor,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { POST as add } from './+server';
@@ -81,6 +87,12 @@ const signedIn = async () => {
   return { session, cookie };
 };
 
+/** Confirms adding a passkey with the password, as the page's form does first (ADR-0028 §3). */
+const confirmed = async ({ session }: Awaited<ReturnType<typeof signedIn>>) => {
+  const result = await confirmAddingPasskey(context, session, testPasswordFactor(password));
+  if (!result.ok) throw new Error(`Not confirmed: ${result.error}`);
+};
+
 /** Request headers from `origin` carrying `cookies`, as Firefox on Linux sends them. */
 const headersWith = (origin: string, ...cookies: Cookie[]) =>
   new Headers({
@@ -136,6 +148,7 @@ describe('adding a passkey through the endpoints', () => {
 
   it('give the browser a challenge, then add the passkey made for it', async () => {
     const person = await signedIn();
+    await confirmed(person);
     const started = await call(start, person, headersWith(site, person.cookie));
     if (!started.response) throw new Error('No response');
     expect(started.response.status).toBe(200);
@@ -157,6 +170,7 @@ describe('adding a passkey through the endpoints', () => {
 
   it('say when a passkey couldn’t be added', async () => {
     const person = await signedIn();
+    await confirmed(person);
     const { response } = await call(add, person, headersWith(site, person.cookie), {
       response: 'not a passkey',
     });
@@ -164,15 +178,16 @@ describe('adding a passkey through the endpoints', () => {
     expect(await response?.json()).toEqual({ error: 'failed' });
   });
 
-  it('ask to confirm it’s you when the sign-in is old (ADR-0010 §6)', async () => {
+  it('refuse a session that didn’t confirm it with a factor (ADR-0028 §3)', async () => {
     const person = await signedIn();
-    const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
-    await test.context.db.$client.query('update auth.sessions set created_at = $1 where id = $2', [
-      at,
-      person.session.id,
-    ]);
-    const { response } = await call(start, person, headersWith(site, person.cookie));
-    expect(response?.status).toBe(403);
-    expect(await response?.json()).toEqual({ error: 'confirm' });
+    const headers = headersWith(site, person.cookie);
+    for (const [endpoint, body] of [
+      [start, {}],
+      [add, { response: {} }],
+    ] as const) {
+      const { response } = await call(endpoint, person, headers, body);
+      expect(response?.status).toBe(403);
+      expect(await response?.json()).toEqual({ error: 'factor' });
+    }
   });
 });

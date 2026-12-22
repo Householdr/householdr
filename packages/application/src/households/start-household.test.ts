@@ -7,10 +7,11 @@ import {
   type JobQueue,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { queueDuePlanSteps } from '../plans/plan-schedule';
+import { planningOf } from '../plans/planning';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
@@ -410,6 +411,56 @@ describe('the start entry of the activity log (ADR-0007 §2, ADR-0018 §5, clari
     expect(await householdActivity(asSam)).toMatchObject({
       entries: [{ setBeforeStart: { profiles: ['Kim'], reader: { profiles: true } } }],
     });
+  });
+
+  it('lists a correction made at the same moment, or logs it on its own, never neither', async () => {
+    /** Waits until `count` connections to this database wait for another one's lock. */
+    const blocked = (count: number) =>
+      expect
+        .poll(
+          async () => {
+            const { rows } = await db.execute(
+              sql`select pid from pg_stat_activity
+              where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
+            );
+            return rows.length;
+          },
+          { timeout: 4_000 },
+        )
+        .toBe(count);
+    for (const correctedFirst of [true, false]) {
+      const h = await inSetup();
+      const sam = await profile(h, 'Sma');
+      const steps = [
+        () =>
+          correctProfile(
+            { ...h.head, consentText: { text: 'I agree.', language: 'en' } },
+            { member: sam, name: 'Sam', role: 'adult', birthDate: '', consent: false, version: 1 },
+          ),
+        () => startHousehold(h.head, { when: 'week start' }),
+      ];
+      if (!correctedFirst) steps.reverse();
+      const [first, second] = steps;
+      if (!first || !second) throw new Error('No steps');
+      let both!: Promise<PromiseSettledResult<unknown>[]>;
+      await h.inIt(async (tx) => {
+        // Holds the household, so that both wait for it, in this order.
+        await planningOf(tx, { lock: true });
+        const one = first();
+        both = Promise.allSettled([one]);
+        await blocked(1);
+        both = Promise.allSettled([one, second()]);
+        await blocked(2);
+      });
+      const done = { status: 'fulfilled', value: { ok: true } };
+      expect(await both).toMatchObject([done, done]);
+      const logged = await entries(h);
+      const start = logged.find(({ action }) => action === 'household.started');
+      expect(start?.setBeforeStart?.profiles).toEqual(correctedFirst ? [sam] : []);
+      expect(logged.filter(({ action }) => action === 'profile.corrected')).toHaveLength(
+        correctedFirst ? 0 : 1,
+      );
+    }
   });
 
   it('shows a member whose profile went as a former member (ADR-0012 §6)', async () => {
