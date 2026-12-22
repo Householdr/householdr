@@ -78,7 +78,7 @@ for (const javaScriptEnabled of [true, false]) {
         account.email,
         'The e-mail address of your Householdr account was changed',
       );
-      expect(notice).toContain('Sign in with a passkey if you have one');
+      expect(notice).toContain('First get in: sign in with a passkey if you still can');
       // A head reports it to whoever runs the instance (ADR-0028 §2).
       expect(notice).toContain('report it to whoever runs this Householdr');
       expect(notice).not.toContain(newAddress);
