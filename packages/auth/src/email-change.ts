@@ -9,8 +9,8 @@ import { and, eq, ne } from 'drizzle-orm';
 import * as v from 'valibot';
 import { emailAllowances, queueAddressChangeEmail } from './account-emails';
 import type { CounterKey } from './counter-keys';
+import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { emailChangeLinkId } from './links';
-import { signedInRecently } from './passkeys';
 import type { PasswordResetContext } from './password-reset';
 import type { Session } from './sessions';
 import type { SignInContext } from './sign-in';
@@ -19,7 +19,7 @@ import { signUpRequest } from './sign-up';
 /** What changing the e-mail address needs from the app. */
 export type EmailChangeContext = Pick<
   PasswordResetContext,
-  'db' | 'clock' | 'counterKey' | 'queue'
+  'auth' | 'db' | 'clock' | 'counterKey' | 'queue'
 >;
 
 /**
@@ -45,14 +45,13 @@ type EmailChangeRequestResult =
   | { ok: false; error: 'invalid' }
   /** It is the account's address already. */
   | { ok: false; error: 'same' }
-  /** The sign-in isn't recent: the person confirms it is them first (ADR-0010 §6). */
-  | { ok: false; error: 'confirm' }
+  | FactorFailure
   /** The account asked too often: try again later (ADR-0017 §5, clarification). */
   | { ok: false; error: 'later' };
 
 /**
  * Asks to make `input.email` the address of the session's account (ADR-0010 §1, §2, ADR-0018 §2),
- * after a recent sign-in (§6). The new address gets a link that makes the change, within the limit
+ * with one of its factors (ADR-0028 §3). The new address gets a link that makes the change, within the limit
  * on e-mails to it, and the account within its limit on requests (ADR-0017 §5, clarifications);
  * until the link is used the account keeps its address. An address that has an account gets
  * nothing, and the answer is the same, so it never shows whether an address has one (ADR-0010 §2).
@@ -63,10 +62,12 @@ export async function requestEmailChange(
   context: EmailChangeContext,
   session: Session,
   input: unknown,
+  factor: Factor,
 ): Promise<EmailChangeRequestResult> {
   const parsed = v.safeParse(signUpRequest, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
+  const checked = await checkFactor(context, session, 'email', factor);
+  if (!checked.ok) return checked;
   const { email } = parsed.output;
   const now = context.clock.now();
   return context.db.transaction(async (tx) => {

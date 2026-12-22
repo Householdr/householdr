@@ -1,4 +1,4 @@
-import { recordingMailer, settableFlags } from '@householdr/application/testing';
+import { recordingLogger, recordingMailer, settableFlags } from '@householdr/application/testing';
 import {
   createTestAccount,
   testSignInContext,
@@ -6,7 +6,7 @@ import {
 } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deliverAccountEmail, written } from './account-emails';
-import { workQueues, type WorkerContext } from './index';
+import { reportContactOf, workQueues, type WorkerContext } from './index';
 
 // Account e-mails from the queue to the mailer (ADR-0014 §6, §7), on a real database (TEST-11).
 
@@ -119,12 +119,85 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
     const { subject, text, html } = written({ kind: 'email-changed', to: 'robin@example.org' });
     expect(subject).toBe('The e-mail address of your Householdr account was changed');
     expect(text).toContain('This address no longer signs in to it');
-    expect(text).toContain('Sign in with a passkey if you have one');
+    // What to do, in ADR-0028 §2's order: get in, secure the account, then change the address back.
+    const steps = [
+      'sign in with a passkey if you still can, or use a device that is still signed in',
+      'sign out all other devices',
+      'change your password',
+      'remove any passkeys you don’t recognise',
+      'turn two-factor off if you didn’t turn it on',
+      'Last, change the address back there',
+    ].map((step) => text.indexOf(step));
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual(steps.toSorted((a, b) => a - b));
     // The change is one-way: without a way to sign in, the way back is a new invitation
     // (ADR-0010 §8, ADR-0028).
     expect(text).toContain('a head of your household can invite you to your profile again');
+    // A head reports it to whoever runs the instance, who suspends only what they can confirm
+    // (ADR-0028 §2, ADR-0018 §8).
+    expect(text).toContain('report it to whoever runs this Householdr');
+    expect(text).toContain('If they can confirm it, they suspend the account.');
     expect(text).not.toContain('@');
     expect(html).not.toContain('<a ');
+  });
+
+  it('link where the instance takes reports, for a head, when it says (ADR-0028 §2)', () => {
+    const contact = 'mailto:abuse@example.org?subject=<account>';
+    const { text, html } = written({ kind: 'email-changed', to: 'robin@example.org' }, contact);
+    expect(text).toContain(`report it to whoever runs this Householdr`);
+    expect(text).toContain(`Report it:\n${contact}`);
+    expect(html).toContain(
+      '<a href="mailto:abuse@example.org?subject=&lt;account&gt;">Report it</a>',
+    );
+  });
+
+  it('take reports at the abuse contact, else the security contact (ADR-0018 §8, clarification)', () => {
+    const logger = recordingLogger();
+    const abuse = 'mailto:abuse@example.org?subject=Account';
+    const security = 'https://example.org/security';
+    expect(reportContactOf({ ABUSE_CONTACT: abuse, SECURITY_CONTACT: security }, logger)).toBe(
+      abuse,
+    );
+    expect(reportContactOf({ SECURITY_CONTACT: security }, logger)).toBe(security);
+    expect(reportContactOf({ SECURITY_CONTACT: 'mailto:security@example.org' }, logger)).toBe(
+      'mailto:security@example.org',
+    );
+    expect(reportContactOf({ ABUSE_CONTACT: '', SECURITY_CONTACT: '' }, logger)).toBeNull();
+    expect(logger.lines).toEqual([]);
+  });
+
+  it('stop the worker for an abuse contact that isn’t a link, as .env.example says', () => {
+    const logger = recordingLogger();
+    for (const wrong of [
+      'abuse@example.org',
+      'https:',
+      'https://',
+      'mailto:',
+      'mailto:abuse',
+      'tel:+3212345678',
+    ]) {
+      expect(() => reportContactOf({ ABUSE_CONTACT: wrong }, logger)).toThrow(
+        'Set ABUSE_CONTACT to a mailto: URI with an address, or an https: URL (.env.example).',
+      );
+    }
+  });
+
+  it('link no security contact that isn’t a link, and say so once, without stopping', () => {
+    // security.txt allows these (RFC 9116 §2.5.3); an e-mail can't link them.
+    for (const other of ['security@example.org', 'tel:+3212345678', 'https:']) {
+      const logger = recordingLogger();
+      expect(reportContactOf({ SECURITY_CONTACT: other }, logger)).toBeNull();
+      expect(logger.lines).toEqual([
+        { level: 'warn', event: 'worker.security-contact-not-a-link', fields: {} },
+      ]);
+    }
+  });
+
+  it('link no contact in the other notices', () => {
+    const contact = 'https://example.org/security';
+    const { text } = written({ kind: 'password-changed', to: 'robin@example.org' }, contact);
+    expect(text).not.toContain(contact);
+    expect(text).not.toContain('whoever runs this Householdr');
   });
 });
 
@@ -215,6 +288,20 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     // Delivered again, as after a retry, there is nothing left to send.
     await deliverAccountEmail(context, id);
     expect(context.mailer.sent).toEqual([]);
+  });
+
+  it('links where the instance takes reports in the notice that the address changed', async () => {
+    const account = await newAccount();
+    const contact = 'https://householdr.example.org/security';
+    const { rows } = await test.context.db.$client.query<{ id: string }>(
+      `insert into auth.account_emails (kind, account_id, email)
+       values ('email-changed', $1, 'previous@example.org') returning id`,
+      [account.id],
+    );
+    await deliverAccountEmail({ ...context, reportContact: contact }, rows[0]?.id ?? '');
+    const [mail] = context.mailer.sent.splice(0);
+    expect(mail?.to).toBe('previous@example.org');
+    expect(mail?.text).toContain(`Report it:\n${contact}`);
   });
 
   it('keeps the row when sending fails, for the job to try again', async () => {

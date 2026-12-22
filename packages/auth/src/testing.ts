@@ -43,6 +43,7 @@ import {
 import { createAuth, type Auth } from './auth';
 import type { Cookie } from './cookies';
 import { counterKeys } from './counter-keys';
+import { factorChallenge, type Factor, type FactorChange } from './factor';
 import { addPasskey, passkeyOptions, type PasskeysContext } from './passkeys';
 import { sessionCookie, type Session } from './sessions';
 import type { Client, SignInContext } from './sign-in';
@@ -662,4 +663,44 @@ export async function addTestPasskey(
   const origin = new URL(context.auth.options.baseURL).origin;
   const response = authenticator.register(options.options as TestCreationOptions, origin);
   return addPasskey(context, session, headers(cookie, ...options.cookies), { response }, client);
+}
+
+/** The client of a test's change: an address for documentation (RFC 5737), and no browser. */
+const testClient: Client = { address: '192.0.2.1', userAgent: null };
+
+/**
+ * The account's `password`, and a code from its app or a recovery code while two-factor is on, as
+ * a change's form sends them to show it is the account's holder (ADR-0028 §3).
+ */
+export const testPasswordFactor = (password: string, code?: string): Factor => ({
+  password,
+  ...(code === undefined ? {} : { code }),
+  headers: new Headers(),
+  client: testClient,
+});
+
+/**
+ * A passkey of `authenticator` answering a challenge for `change` of `session`, signed in with
+ * `cookie`, as the security page sends it with the change (ADR-0028 §3).
+ */
+export async function testPasskeyFactor(
+  context: SignInContext,
+  session: Session,
+  cookie: Cookie,
+  change: FactorChange,
+  authenticator: TestAuthenticator,
+): Promise<Factor> {
+  const headers = (...cookies: Cookie[]) =>
+    new Headers({
+      cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
+    });
+  const challenge = await factorChallenge(context, session, headers(cookie), { change });
+  if (!challenge.ok) throw new Error(`No challenge: ${challenge.error}`);
+  const origin = new URL(context.auth.options.baseURL).origin;
+  const answer = authenticator.authenticate(challenge.options as TestRequestOptions, origin);
+  return {
+    passkey: JSON.stringify(answer),
+    headers: headers(cookie, ...challenge.cookies),
+    client: testClient,
+  };
 }

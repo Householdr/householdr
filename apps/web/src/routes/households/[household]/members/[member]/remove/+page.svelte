@@ -26,10 +26,10 @@
   <p>{m['remove.logged']()}</p>
 
   {#if data.confirm}
-    <!-- Removing a member needs a recent sign-in (ADR-0010 §6). -->
+    <!-- Removing a member needs a recent sign-in (ADR-0010 §6); the security page says so. -->
     <p>{m['remove.confirm']()}</p>
     <a
-      href={resolve('/security')}
+      href={resolve('/security?confirm=remove-member')}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['remove.confirm-link']()}

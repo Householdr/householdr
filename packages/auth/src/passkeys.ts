@@ -8,10 +8,11 @@ import { queueAccountEmail } from './account-emails';
 import { recentSignIn } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
+import { checkFactor, signInAgain, type Factor, type FactorFailure } from './factor';
 import type { PasswordResetContext } from './password-reset';
 import type { Session } from './sessions';
-import { signInWithPassword, type Client } from './sign-in';
-import { appCode, signInWithCode, twoFactorOn } from './two-factor-sign-in';
+import type { Client } from './sign-in';
+import { appCode } from './two-factor-sign-in';
 
 /** What adding and removing passkeys needs from the app: signing in, and the job queue. */
 export type PasskeysContext = Omit<PasswordResetContext, 'checkBreach'>;
@@ -100,30 +101,12 @@ export async function confirmWithPassword(
   input: { password?: unknown; code?: unknown },
   client: Client,
 ): Promise<ConfirmResult> {
-  const withCode = await twoFactorOn(context, session.accountId);
-  // Nothing is checked without a code that could be one.
-  if (withCode && !v.is(appCode, input.code)) return { ok: false, error: 'incorrect-code' };
-  const email = await accountAddress(context, session);
-  const result = await signInWithPassword(context, { email, password: input.password }, client);
-  let cookies: Cookie[];
-  if (result.ok) {
-    cookies = result.cookies;
-  } else if (result.error === 'needs-code') {
-    // The step the right password started goes no further than here.
-    const step = new Headers({
-      cookie: result.cookies
-        .map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
-        .join('; '),
-      ...(client.userAgent ? { 'user-agent': client.userAgent } : {}),
-    });
-    const coded = await signInWithCode(context, step, { code: input.code });
-    if (!coded.ok) return coded.error === 'wait' ? coded : { ok: false, error: 'incorrect-code' };
-    cookies = coded.cookies;
-  } else {
-    return result.error === 'wait' ? result : { ok: false, error: 'incorrect' };
-  }
+  const code = v.safeParse(appCode, input.code);
+  const fromApp = code.success ? { code: code.output } : null;
+  const signedIn = await signInAgain(context, session, input.password, fromApp, client);
+  if (!signedIn.ok) return signedIn;
   await context.db.delete(sessions).where(eq(sessions.id, session.id));
-  return { ok: true, cookies };
+  return { ok: true, cookies: signedIn.cookies };
 }
 
 type PasskeyOptionsResult =
@@ -201,8 +184,7 @@ const passkeyToRemove = v.object({ passkey: v.pipe(v.string(), v.uuid()) });
 
 type RemovePasskeyResult =
   | { ok: true }
-  /** The sign-in isn't recent: the person confirms it is them first (ADR-0010 §6). */
-  | { ok: false; error: 'confirm' }
+  | FactorFailure
   /** Not a passkey of this account, or one already removed. */
   | { ok: false; error: 'not-found' }
   /**
@@ -212,18 +194,20 @@ type RemovePasskeyResult =
   | { ok: false; error: 'head' };
 
 /**
- * Removes one of the account's passkeys, and e-mails the member that it was removed, in the same
- * transaction (ADR-0010 §2, ADR-0014 §7). A head is refused the passkey that is their last two
- * factors (§3).
+ * Removes one of the account's passkeys, with one of its factors (ADR-0028 §3), and e-mails the
+ * member that it was removed, in the same transaction (ADR-0010 §2, ADR-0014 §7). A head is refused
+ * the passkey that is their last two factors (§3).
  */
 export async function removePasskey(
   context: PasskeysContext,
   session: Session,
   input: unknown,
+  factor: Factor,
 ): Promise<RemovePasskeyResult> {
   const parsed = v.safeParse(passkeyToRemove, input);
   if (!parsed.success) return { ok: false, error: 'not-found' };
-  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
+  const checked = await checkFactor(context, session, 'remove-passkey', factor);
+  if (!checked.ok) return checked;
   return context.db.transaction(async (tx) => {
     await holdAccount(tx, session.accountId);
     if (!(await mayRemoveAccountPasskey(context, session.accountId, parsed.output.passkey, tx))) {

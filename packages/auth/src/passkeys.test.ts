@@ -21,6 +21,8 @@ import {
   createTestAccount,
   signUpLinkTo,
   testAuthenticator,
+  testPasskeyFactor,
+  testPasswordFactor,
   testSignInContext,
   turnOnTestTwoFactor,
 } from './testing';
@@ -46,6 +48,8 @@ const origin = 'https://householdr.example.org';
 const password = 'correct horse battery staple';
 const firefoxOnLinux = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
 const client = { address: '192.0.2.1', userAgent: firefoxOnLinux };
+/** The password the accounts have, as the form sends it to show it's their holder (ADR-0028 §3). */
+const factor = testPasswordFactor(password);
 let next = 0;
 
 /** Request headers carrying `cookies`, as the browser sends them back, from Firefox on Linux. */
@@ -259,12 +263,12 @@ describe('adding a passkey (ADR-0010 §2)', () => {
   });
 });
 
-describe('removing a passkey (ADR-0010 §2)', () => {
+describe('removing a passkey (ADR-0010 §2, ADR-0028 §3)', () => {
   it('removes it, and e-mails the member in the same change', async () => {
     const person = await signedIn();
     await added(person);
     const [passkey] = await accountPasskeys(context, person.session);
-    expect(await removePasskey(context, person.session, { passkey: passkey?.id })).toEqual({
+    expect(await removePasskey(context, person.session, { passkey: passkey?.id }, factor)).toEqual({
       ok: true,
     });
     expect(await accountPasskeys(context, person.session)).toEqual([]);
@@ -276,11 +280,13 @@ describe('removing a passkey (ADR-0010 §2)', () => {
     await added(owner);
     const [passkey] = await accountPasskeys(context, owner.session);
     const other = await signedIn();
-    expect(await removePasskey(context, other.session, { passkey: passkey?.id })).toEqual({
+    expect(await removePasskey(context, other.session, { passkey: passkey?.id }, factor)).toEqual({
       ok: false,
       error: 'not-found',
     });
-    expect(await removePasskey(context, other.session, { passkey: 'not-a-passkey' })).toEqual({
+    expect(
+      await removePasskey(context, other.session, { passkey: 'not-a-passkey' }, factor),
+    ).toEqual({
       ok: false,
       error: 'not-found',
     });
@@ -288,16 +294,40 @@ describe('removing a passkey (ADR-0010 §2)', () => {
     expect(await waiting(other.session.accountId)).toEqual([]);
   });
 
-  it('asks to confirm it is you when the sign-in is over 10 minutes old (ADR-0010 §6)', async () => {
+  it('asks for the password or a passkey however recent the sign-in (ADR-0028 §3)', async () => {
     const person = await signedIn();
     await added(person);
     const [passkey] = await accountPasskeys(context, person.session);
-    await signedInLongAgo(person.session.id);
-    expect(await removePasskey(context, person.session, { passkey: passkey?.id })).toEqual({
+    const none = { headers: new Headers(), client };
+    expect(await removePasskey(context, person.session, { passkey: passkey?.id }, none)).toEqual({
       ok: false,
-      error: 'confirm',
+      error: 'factor',
+    });
+    const wrong = testPasswordFactor('not the password');
+    expect(await removePasskey(context, person.session, { passkey: passkey?.id }, wrong)).toEqual({
+      ok: false,
+      error: 'incorrect',
     });
     expect(await accountPasskeys(context, person.session)).toHaveLength(1);
+  });
+
+  it('takes the passkey being removed as the factor (ADR-0028 §3)', async () => {
+    const person = await signedIn();
+    const authenticator = testAuthenticator();
+    await addTestPasskey(context, person.session, person.cookie, client, authenticator);
+    const [passkey] = await accountPasskeys(context, person.session);
+    const { session, cookie } = person;
+    const itself = await testPasskeyFactor(
+      context,
+      session,
+      cookie,
+      'remove-passkey',
+      authenticator,
+    );
+    expect(await removePasskey(context, session, { passkey: passkey?.id }, itself)).toEqual({
+      ok: true,
+    });
+    expect(await accountPasskeys(context, session)).toEqual([]);
   });
 });
 
@@ -307,7 +337,7 @@ describe('removing a head’s passkey (ADR-0010 §3, clarification)', () => {
     await added(person);
     await headOfAHousehold(person.session);
     const [passkey] = await accountPasskeys(context, person.session);
-    expect(await removePasskey(context, person.session, { passkey: passkey?.id })).toEqual({
+    expect(await removePasskey(context, person.session, { passkey: passkey?.id }, factor)).toEqual({
       ok: false,
       error: 'head',
     });
@@ -321,10 +351,10 @@ describe('removing a head’s passkey (ADR-0010 §3, clarification)', () => {
     await added(person);
     await headOfAHousehold(person.session);
     const [newest, oldest] = await accountPasskeys(context, person.session);
-    expect(await removePasskey(context, person.session, { passkey: oldest?.id })).toEqual({
+    expect(await removePasskey(context, person.session, { passkey: oldest?.id }, factor)).toEqual({
       ok: true,
     });
-    expect(await removePasskey(context, person.session, { passkey: newest?.id })).toEqual({
+    expect(await removePasskey(context, person.session, { passkey: newest?.id }, factor)).toEqual({
       ok: false,
       error: 'head',
     });
@@ -335,9 +365,13 @@ describe('removing a head’s passkey (ADR-0010 §3, clarification)', () => {
     const person = await signedIn();
     await added(person);
     await headOfAHousehold(person.session);
-    const { session } = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const turnedOn = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    const { session, recoveryCodes } = turnedOn;
     const [passkey] = await accountPasskeys(context, session);
-    expect(await removePasskey(context, session, { passkey: passkey?.id })).toEqual({ ok: true });
+    const withCode = testPasswordFactor(password, recoveryCodes[0]);
+    expect(await removePasskey(context, session, { passkey: passkey?.id }, withCode)).toEqual({
+      ok: true,
+    });
   });
 
   it('still says a passkey that isn’t the account’s isn’t there', async () => {
@@ -347,7 +381,7 @@ describe('removing a head’s passkey (ADR-0010 §3, clarification)', () => {
     const head = await signedIn();
     await added(head);
     await headOfAHousehold(head.session);
-    expect(await removePasskey(context, head.session, { passkey: passkey?.id })).toEqual({
+    expect(await removePasskey(context, head.session, { passkey: passkey?.id }, factor)).toEqual({
       ok: false,
       error: 'not-found',
     });
