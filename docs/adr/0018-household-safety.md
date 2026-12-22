@@ -239,6 +239,28 @@ These are excluded on purpose, however often they are requested:
   ([ADR-0012](0012-privacy-and-data-protection.md) §3) and doesn't mediate within households, but can
   suspend an account or a household in serious cases, with the reason logged.
 
+  > **Clarification (2026-12-22):** **suspending an account that is a head** passes the head role
+  > on as its leaving would (§2), for the role only: in each household where it is a head, it stays
+  > a member and becomes an adult member. Where it was the last head, the adult member with an
+  > account, not suspended, who has been in the household longest becomes head by the rule of §2,
+  > and acts as head once their account has two factors
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3). A suspended account can't
+  > name a successor. Once it is an adult member, a head can unlink it from its profile and invite
+  > the person to that profile again (ADR-0010 §5, §8), and later propose them as head again
+  > (ADR-0010 §3). The role passing is logged as making someone a head (§5).
+  >
+  > With **no other adult with an account**, the suspended account stays head and the household is
+  > **paused**, not closed: nothing is planned or sent for it until the suspension is lifted, when
+  > it resumes, or the operator closes it, as the last head leaving closes it (§2, clarification).
+  >
+  > **Guardianships** stay with the suspended account (§6) but can't be used while it is
+  > suspended. The child's other guardians keep theirs. A change of guardianship on evidence
+  > follows the operator's process of §6.
+  >
+  > **Lifting a suspension** gives the head role back only in a paused household. Elsewhere the
+  > account stays an adult member, and a head can propose it as head again (ADR-0010 §3).
+  > Suspension isn't built yet; this is the rule for when it is.
+
 ## Alternatives considered
 
 - **Heads as full administrators of other adults' accounts.** Simpler to explain, and it matches how
