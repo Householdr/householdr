@@ -89,6 +89,17 @@ will then be closed.
 > Children's accounts and guardianships stay as they are; the household no longer appears among
 > their households.
 
+> **Clarification (2026-12-22):** for the choice to stay theirs, a former member's record keeps
+> **which account it was**. That gives the account no access to the household and no membership of
+> it. It only lets the account's own pages list the households it has left, change how each one
+> shows the person, and include them in *Download my data*
+> ([ADR-0012](0012-privacy-and-data-protection.md) §6). The household sees nothing of the account
+> through it: not its name, not its e-mail address, not whether it still exists, only the name or
+> "Former member" the person chose. The link is removed when the account is
+> deleted, which fixes the choice as it then is
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10, clarification), and goes
+> with the household when it is deleted.
+
 ### 3. Whereabouts: no more than the plan needs
 
 | Information | What others in the household see |
@@ -118,6 +129,19 @@ Heads run the household; they don't run other adults.
   which already take shares into account, but not the share values, which could reveal illness or
   disability. Any head can change a share, their own included; the activity log shows that it
   changed (§5).
+
+> **Clarification (2026-12-22):** a head **steps down** on the household's page. While another head
+> remains, they become an adult member at once. As the household's **last** head, they name an
+> adult member with an account as their successor, through the ordinary promotion
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3): the successor becomes head
+> once they accept and their account meets the two-factor rule, and only then does the head who
+> steps down become an adult member. The rule of §2 doesn't apply, since it could give the role
+> straight back to them. With nobody to name, or nobody who accepts, they can't step down, and can
+> still leave (§2, clarification). Stepping down asks them to confirm it is them if their sign-in
+> isn't recent, as handing over the head role does
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6). The successor becoming
+> head is logged as making someone a head (§5). Stepping down while another head remains changes
+> only their own role and isn't logged; everyone sees who the heads are (§7).
 
 ### 5. Power is visible
 
