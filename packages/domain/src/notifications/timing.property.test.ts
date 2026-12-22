@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { emailTime, pushTime } from './timing';
 
@@ -18,8 +18,8 @@ const moment = fc
   .map((ms) => Temporal.Instant.fromEpochMilliseconds(ms));
 
 describe('pushTime invariants (ADR-0014 §4, clarification)', () => {
-  it('never sends early, waits less than a day, and lands outside quiet hours', () => {
-    fc.assert(
+  it('never sends early, waits less than a day, and lands outside quiet hours', async () => {
+    await fc.assert(
       fc.property(moment, quiet, zone, (at, hours, timeZone) => {
         const sent = pushTime(at, hours, timeZone);
         expect(Temporal.Instant.compare(sent, at)).toBeGreaterThanOrEqual(0);
@@ -32,8 +32,8 @@ describe('pushTime invariants (ADR-0014 §4, clarification)', () => {
 });
 
 describe('emailTime invariants (ADR-0014 §5, clarification)', () => {
-  it('never comes before a push would, comes within a day, and as quiet hours end', () => {
-    fc.assert(
+  it('never comes before a push would, comes within a day, and as quiet hours end', async () => {
+    await fc.assert(
       fc.property(moment, quiet, zone, (at, hours, timeZone) => {
         const sent = emailTime(at, hours, timeZone);
         expect(

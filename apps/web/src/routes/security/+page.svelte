@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance, type SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { tick } from 'svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -159,7 +160,7 @@
   /** Confirms it's you with one of the account's passkeys, then shows the page again. */
   async function confirmWithPasskey() {
     if (await passkeys.sign('/security/passkeys/confirm')) {
-      await goto('/security?confirmed', { invalidateAll: true });
+      await goto(resolve('/security?confirmed'), { refreshAll: true });
     }
   }
 
@@ -396,7 +397,9 @@
             <li>{code}</li>
           {/each}
         </ul>
-        <p><a href="/security" class="underline">{m['security.recovery-codes-done']()}</a></p>
+        <p>
+          <a href={resolve('/security')} class="underline">{m['security.recovery-codes-done']()}</a>
+        </p>
       {:else if setup}
         <h3 id="setup" tabindex="-1" bind:this={setupHeading} class="font-semibold">
           {m['security.setup']()}

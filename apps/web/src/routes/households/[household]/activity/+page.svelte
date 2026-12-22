@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import PastDay from '#lib/components/PastDay.svelte';
   import { useActivity } from '#lib/hooks/use-activity.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, params }: PageProps = $props();
   const activity = useActivity(() => data);
 </script>
 
@@ -34,7 +34,7 @@
     <p>{m['activity.none']()}</p>
   {/if}
 
-  <a href="/households/{page.params.household}" class="underline underline-offset-4">
+  <a href={resolve('/households/[household]', params)} class="underline underline-offset-4">
     {m['settings.back']()}
   </a>
 </main>

@@ -1,9 +1,11 @@
 import { activityLog, assignments, members, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
+import { endMembership } from '../households/end-membership';
 import { draftPlan } from './draft-plan';
+import { planningOf } from './planning';
 import { publishPlan } from './publish-plan';
 import { answerSwap, proposeSwap } from './swaps';
 import { plannedHousehold, type PlannedHousehold } from './testing';
@@ -45,6 +47,14 @@ const assigned = async (h: PlannedHousehold) => {
   );
   const of = (member: string) => rows.filter((row) => row.member === member);
   return { robin: of(h.robin), alex: of(h.alex) };
+};
+
+/** Whether another connection waits for a lock that the one with process id `pid` holds. */
+const waitsFor = async (pid: number) => {
+  const { rows } = await db.execute<{ waiting: boolean }>(
+    sql`select exists (select 1 from pg_stat_activity where ${pid} = any(pg_blocking_pids(pid))) as waiting`,
+  );
+  return rows[0]?.waiting === true;
 };
 
 describe('swaps (ADR-0002 §5)', () => {
@@ -190,5 +200,35 @@ describe('swaps (ADR-0002 §5)', () => {
       ok: false,
       error: 'not-found',
     });
+  });
+
+  it('waits for a member leaving at the same moment, then offers them nothing (ADR-0019 §6)', async () => {
+    const h = await published();
+    const [own] = (await assigned(h)).robin;
+    if (!own) throw new Error('Robin has nothing');
+    let proposing: ReturnType<typeof proposeSwap> | undefined;
+    await h.inIt(async (tx) => {
+      // Alex leaves as leaving does, under the household's planning lock, and hasn't committed yet.
+      const planning = await planningOf(tx, { lock: true });
+      const now = h.clock.now();
+      await endMembership(tx, { householdId: h.householdId, planning, now }, h.alex, {
+        showsName: true,
+      });
+      const {
+        rows: [self],
+      } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+      if (!self) throw new Error('No process id');
+      // Robin proposes meanwhile: the proposal waits for the leave, where finishing first would
+      // leave a swap waiting with a former member.
+      const proposal = { settled: false };
+      proposing = proposeSwap(h.head, { from: h.robin, give: own.id, to: h.alex }).finally(() => {
+        proposal.settled = true;
+      });
+      while (!proposal.settled && !(await waitsFor(self.pid))) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(proposal.settled).toBe(false);
+    });
+    expect(await proposing).toEqual({ ok: false, error: 'not-found' });
   });
 });

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
   import { Button } from '#lib/components/ui/button/index.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -17,7 +18,7 @@
   {#if form?.done}
     <p role="status">{m['unsubscribe.done']()}</p>
     <a
-      href="/notification-settings"
+      href={resolve('/notification-settings')}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['unsubscribe.settings']()}
@@ -25,7 +26,7 @@
   {:else if form?.expired || !data.works}
     <p role="status">{m['unsubscribe.expired']()}</p>
     <a
-      href="/notification-settings"
+      href={resolve('/notification-settings')}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['unsubscribe.settings']()}

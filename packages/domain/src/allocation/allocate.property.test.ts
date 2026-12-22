@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { HouseholdCalendar } from '../schedules/week';
 import { allocate, type AllocationInput, type AllocationTask } from './allocate';
@@ -103,8 +103,8 @@ const links = (input: AllocationInput) =>
   new Map(input.tasks.flatMap((t) => (t.linkedTo ? [[t.id, t.linkedTo] as const] : [])));
 
 describe('allocation invariants (ADR-0001 §7)', () => {
-  it('assigns or leaves every occurrence exactly once, at its cost for the member', () => {
-    fc.assert(
+  it('assigns or leaves every occurrence exactly once, at its cost for the member', async () => {
+    await fc.assert(
       fc.property(household({ constrained: true }), (input) => {
         const plan = allocate(input);
         const seen = [
@@ -121,8 +121,8 @@ describe('allocation invariants (ADR-0001 §7)', () => {
     );
   });
 
-  it('only gives a unit to one member who is eligible for all of it, and bound to it if it is bound', () => {
-    fc.assert(
+  it('only gives a unit to one member who is eligible for all of it, and bound to it if it is bound', async () => {
+    await fc.assert(
       fc.property(household({ constrained: true }), (input) => {
         const assigned = new Map(allocate(input).assignments.map((a) => [a.occurrence, a.member]));
         for (const unit of allocationUnits(input.occurrences, links(input))) {
@@ -143,8 +143,8 @@ describe('allocation invariants (ADR-0001 §7)', () => {
     );
   });
 
-  it('does not depend on the order of its input', () => {
-    fc.assert(
+  it('does not depend on the order of its input', async () => {
+    await fc.assert(
       fc.property(
         household({ constrained: true }).chain((input) =>
           fc.tuple(
@@ -161,8 +161,8 @@ describe('allocation invariants (ADR-0001 §7)', () => {
     );
   });
 
-  it('keeps equal members within one unit of each other', () => {
-    fc.assert(
+  it('keeps equal members within one unit of each other', async () => {
+    await fc.assert(
       fc.property(household({ constrained: false }), (input) => {
         const loads = new Map(input.members.map((m) => [m.id, 0]));
         for (const a of allocate(input).assignments)

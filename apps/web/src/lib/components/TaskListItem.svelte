@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { Button } from '#lib/components/ui/button/index.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { Snippet } from 'svelte';
@@ -17,7 +18,7 @@
     id: string;
     name: string;
     /** The household's id, in the link to the task's page. */
-    household: string | undefined;
+    household: string;
     mayChange: boolean;
     children: Snippet;
   } = $props();
@@ -30,7 +31,7 @@
     <!-- Named with its task, as one of many such links (WCAG 2.4.4). -->
     <Button
       id="edit-{id}"
-      href="/households/{household}/tasks/{id}"
+      href={resolve('/households/[household]/tasks/[task]', { household, task: id })}
       variant="outline"
       class="self-start"
       aria-labelledby="edit-{id} task-{id}"

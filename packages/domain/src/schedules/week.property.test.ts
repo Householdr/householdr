@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { changeStartDay, planWeek, type HouseholdCalendar } from './week';
 
@@ -23,8 +23,8 @@ const before = (a: Temporal.PlainDate, b: Temporal.PlainDate) =>
   Temporal.PlainDate.compare(a, b) < 0;
 
 describe('plan week invariants (ADR-0006 §1)', () => {
-  it('tiles time with seven-day weeks, apart from one transition week of 4 to 10 days', () => {
-    fc.assert(
+  it('tiles time with seven-day weeks, apart from one transition week of 4 to 10 days', async () => {
+    await fc.assert(
       fc.property(calendar, day, (c, first) => {
         let week = planWeek(first.subtract({ days: 70 }), c);
         let transitions = 0;
@@ -54,8 +54,8 @@ describe('plan week invariants (ADR-0006 §1)', () => {
     );
   });
 
-  it('changes the start day from a plan week on, without moving the weeks before it', () => {
-    fc.assert(
+  it('changes the start day from a plan week on, without moving the weeks before it', async () => {
+    await fc.assert(
       fc.property(calendar, weekday, day, (c, newDay, near) => {
         const from = planWeek(near, c).start;
         const changed = changeStartDay(c, newDay, from);

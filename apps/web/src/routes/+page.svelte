@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { m } from '#lib/paraglide/messages.js';
   import type { Role } from '@householdr/application';
   import type { PageProps } from './$types';
@@ -26,7 +27,10 @@
     <ul class="flex flex-col divide-y rounded-lg border">
       {#each data.households as household (household.id)}
         <li class="flex flex-col gap-1 p-4">
-          <a href="/households/{household.id}" class="font-medium underline underline-offset-4">
+          <a
+            href={resolve('/households/[household]', { household: household.id })}
+            class="font-medium underline underline-offset-4"
+          >
             {household.name}
           </a>
           <span class="text-sm text-muted-foreground">{roles[household.role]()}</span>
@@ -39,9 +43,12 @@
   {/if}
 
   {#if data.flags['account-page']}
-    <a href="/account" class="flex min-h-11 items-center self-start underline underline-offset-4">
+    <a
+      href={resolve('/account')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
       {m['account.title']()}
     </a>
   {/if}
-  <a href="/security" class="underline underline-offset-4">{m['security.title']()}</a>
+  <a href={resolve('/security')} class="underline underline-offset-4">{m['security.title']()}</a>
 </main>

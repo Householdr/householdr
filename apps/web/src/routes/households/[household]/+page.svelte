@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import QrCode from '#lib/components/QrCode.svelte';
@@ -14,7 +14,7 @@
   import type { NewChildProblem, Role } from '@householdr/application';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
   const clipboard = useCopy();
   const sharing = useShare();
   /** When the first plan comes, right after a head started the household (ADR-0007 §3). */
@@ -119,7 +119,7 @@
       <h2 id="two-factors" class="text-lg font-semibold">{m['household.two-factors-title']()}</h2>
       <p>{m['household.two-factors']()}</p>
       <a
-        href="/security"
+        href={resolve('/security')}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['household.two-factors-link']()}
@@ -132,7 +132,7 @@
     <section aria-labelledby="start" class="flex flex-col gap-4 rounded-lg border p-4">
       <h2 id="start" class="text-lg font-semibold">{m['household.start-title']()}</h2>
       <p>{m['household.start-intro']()}</p>
-      <Button href="/households/{page.params.household}/start" class="w-full">
+      <Button href={resolve('/households/[household]/start', params)} class="w-full">
         {m['household.start']()}
       </Button>
     </section>
@@ -162,7 +162,10 @@
 
           {#if data.flags['removing-members'] && member.removable}
             <a
-              href="/households/{page.params.household}/members/{member.id}/remove"
+              href={resolve('/households/[household]/members/[member]/remove', {
+                household: params.household,
+                member: member.id,
+              })}
               class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
             >
               {m['household.remove']({ name: member.name })}
@@ -348,7 +351,7 @@
   <nav aria-label={m['household.more']()} class="flex flex-wrap gap-x-6 gap-y-2">
     {#if data.flags.plans}
       <a
-        href="/households/{page.params.household}/plan"
+        href={resolve('/households/[household]/plan', params)}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['plan.title']()}
@@ -356,43 +359,55 @@
     {/if}
     {#if data.flags.notifications}
       <a
-        href="/households/{page.params.household}/notifications"
+        href={resolve('/households/[household]/notifications', params)}
         class="underline underline-offset-4"
       >
         {m['household.notifications']()}
       </a>
     {/if}
     {#if data.flags['household-settings'] && data.mayChangeSettings}
-      <a href="/households/{page.params.household}/settings" class="underline underline-offset-4">
+      <a
+        href={resolve('/households/[household]/settings', params)}
+        class="underline underline-offset-4"
+      >
         {m['household.settings']()}
       </a>
     {/if}
     {#if data.flags['activity-log']}
-      <a href="/households/{page.params.household}/activity" class="underline underline-offset-4">
+      <a
+        href={resolve('/households/[household]/activity', params)}
+        class="underline underline-offset-4"
+      >
         {m['household.activity']()}
       </a>
     {/if}
     {#if data.flags.balances}
       <a
-        href="/households/{page.params.household}/balances"
+        href={resolve('/households/[household]/balances', params)}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['household.balances']()}
       </a>
     {/if}
     {#if data.flags.shares}
-      <a href="/households/{page.params.household}/shares" class="underline underline-offset-4">
+      <a
+        href={resolve('/households/[household]/shares', params)}
+        class="underline underline-offset-4"
+      >
         {m['household.shares']()}
       </a>
     {/if}
     {#if data.flags.tasks}
-      <a href="/households/{page.params.household}/tasks" class="underline underline-offset-4">
+      <a
+        href={resolve('/households/[household]/tasks', params)}
+        class="underline underline-offset-4"
+      >
         {m['tasks.title']()}
       </a>
     {/if}
     {#if data.flags.comparisons}
       <a
-        href="/households/{page.params.household}/comparisons"
+        href={resolve('/households/[household]/comparisons', params)}
         class="underline underline-offset-4"
       >
         {m['comparisons.title']()}
@@ -400,23 +415,26 @@
     {/if}
     {#if data.flags.availability}
       <a
-        href="/households/{page.params.household}/availability"
+        href={resolve('/households/[household]/availability', params)}
         class="underline underline-offset-4"
       >
         {m['availability.title']()}
       </a>
     {/if}
     {#if data.flags['account-page']}
-      <a href="/account" class="underline underline-offset-4">{m['account.title']()}</a>
+      <a href={resolve('/account')} class="underline underline-offset-4">{m['account.title']()}</a>
     {/if}
-    <a href="/security" class="underline underline-offset-4">{m['security.title']()}</a>
+    <a href={resolve('/security')} class="underline underline-offset-4">{m['security.title']()}</a>
     {#if data.flags['notification-preferences']}
-      <a href="/notification-settings" class="underline underline-offset-4">
+      <a href={resolve('/notification-settings')} class="underline underline-offset-4">
         {m['household.notification-settings']()}
       </a>
     {/if}
     {#if data.flags.leaving && data.mayLeave}
-      <a href="/households/{page.params.household}/leave" class="underline underline-offset-4">
+      <a
+        href={resolve('/households/[household]/leave', params)}
+        class="underline underline-offset-4"
+      >
         {m['household.leave']()}
       </a>
     {/if}

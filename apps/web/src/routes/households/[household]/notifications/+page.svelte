@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import PastDay from '#lib/components/PastDay.svelte';
   import { useNotifications } from '#lib/hooks/use-notifications.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
+  let { data, params }: PageProps = $props();
   const list = useNotifications(() => data);
 </script>
 
@@ -17,7 +17,7 @@
   <h1 id="notifications" class="text-2xl font-semibold">{m['notifications.title']()}</h1>
   <p class="wrap-break-word">{m['notifications.intro']({ household: data.household })}</p>
   {#if data.flags['notification-preferences']}
-    <a href="/notification-settings" class="self-start underline underline-offset-4">
+    <a href={resolve('/notification-settings')} class="self-start underline underline-offset-4">
       {m['notifications.settings']()}
     </a>
   {/if}
@@ -29,7 +29,7 @@
           <!-- Each leads to where it can be acted on: every one so far is about a plan (ADR-0014
                §7, clarification). -->
           <a
-            href="/households/{page.params.household}/plan"
+            href={resolve('/households/[household]/plan', params)}
             class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
           >
             {notification.said}
@@ -43,7 +43,7 @@
     <p>{m['notifications.none']()}</p>
   {/if}
 
-  <a href="/households/{page.params.household}" class="underline underline-offset-4">
+  <a href={resolve('/households/[household]', params)} class="underline underline-offset-4">
     {m['settings.back']()}
   </a>
 </main>

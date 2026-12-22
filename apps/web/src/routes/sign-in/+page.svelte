@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance, type SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { afterSignIn } from '#lib/after-sign-in.js';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
@@ -20,7 +21,7 @@
    */
   async function signInWithPasskey() {
     if (await passkeys.sign('/sign-in/passkey'))
-      await goto(afterSignIn(page.url), { invalidateAll: true });
+      await goto(resolve(afterSignIn(page.url)), { refreshAll: true });
   }
 
   /** A password sign-in replaces what a passkey's failure said. */
@@ -95,9 +96,11 @@
   </form>
 
   {#if data.flags['password-reset']}
-    <p><a href="/forgot-password" class="underline">{m['sign-in.forgot-password']()}</a></p>
+    <p>
+      <a href={resolve('/forgot-password')} class="underline">{m['sign-in.forgot-password']()}</a>
+    </p>
   {/if}
   {#if data.flags.onboarding}
-    <p><a href="/sign-up" class="underline">{m['sign-in.create-household']()}</a></p>
+    <p><a href={resolve('/sign-up')} class="underline">{m['sign-in.create-household']()}</a></p>
   {/if}
 </main>

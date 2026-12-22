@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -52,6 +53,6 @@
   </form>
 
   {#if data.flags['sign-in']}
-    <p><a href="/sign-in" class="underline">{m['sign-up.have-account']()}</a></p>
+    <p><a href={resolve('/sign-in')} class="underline">{m['sign-up.have-account']()}</a></p>
   {/if}
 </main>

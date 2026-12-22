@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -45,7 +46,7 @@
 
   {#if expired}
     <p>{m['reset.expired']()}</p>
-    <p><a href="/forgot-password" class="underline">{m['reset.ask-again']()}</a></p>
+    <p><a href={resolve('/forgot-password')} class="underline">{m['reset.ask-again']()}</a></p>
   {:else}
     {#key form}
       {#if problem}

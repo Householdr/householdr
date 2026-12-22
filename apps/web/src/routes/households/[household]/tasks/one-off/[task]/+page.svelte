@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance, type SubmitFunction } from '$app/forms';
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import OneOffDetails from '#lib/components/OneOffDetails.svelte';
   import OneOffFields from '#lib/components/OneOffFields.svelte';
@@ -9,7 +9,7 @@
   import { oneOffFieldId, oneOffProblems } from '#lib/task-words.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
 
   /** A one-off may keep the days it has, which may have passed (ADR-0004 §4). */
   const problems = {
@@ -73,7 +73,10 @@
   </form>
 
   <Button
-    href="/households/{page.params.household}/tasks/one-off/{data.oneOff.id}/remove"
+    href={resolve('/households/[household]/tasks/one-off/[task]/remove', {
+      household: params.household,
+      task: data.oneOff.id,
+    })}
     variant="outline"
     class="self-start"
   >
@@ -81,7 +84,7 @@
   </Button>
 
   <a
-    href="/households/{page.params.household}/tasks"
+    href={resolve('/households/[household]/tasks', params)}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['task.back']()}

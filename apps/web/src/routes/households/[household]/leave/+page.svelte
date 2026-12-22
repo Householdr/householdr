@@ -1,13 +1,13 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { useLeave } from '#lib/hooks/use-leave.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
   const leave = useLeave(() => data);
   /** The choice the form shows: what was sent when it was refused, "Former member" otherwise. */
   const chosen = $derived(form?.shownAs ?? 'former member');
@@ -84,7 +84,7 @@
   </form>
 
   <a
-    href="/households/{page.params.household}"
+    href={resolve('/households/[household]', params)}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['settings.back']()}
@@ -96,9 +96,11 @@
     <p class="text-sm wrap-break-word text-muted-foreground">
       {leave.support.before}<a
         href={leave.support.href}
-        rel="noreferrer"
-        class="underline underline-offset-4">{leave.support.site}</a
-      >{leave.support.after}
+        rel="external noreferrer"
+        class="underline underline-offset-4"
+      >
+        {leave.support.site}
+      </a>{leave.support.after}
     </p>
   {/if}
 </main>
