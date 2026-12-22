@@ -102,11 +102,14 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > of its occurrences changed since ([ADR-0019](0019-live-updates-and-concurrent-edits.md) §6): it is
 > closed, and tells them so in neutral words ("one of its tasks changed"), never why, so it never
 > shows that someone left (ADR-0018 §8). The member who accepted it sees that at once as they
-> answer, so isn't told again, and a proposer who has left is no longer a member to tell. A pending
-> swap closed because accepting another swap moved one of its occurrences tells nobody: it is no
-> longer in the plan, and nobody answered it. *Named as successor* goes to the adult the household's
-> last head **named** as they left, at that moment, pushed with the e-mail fallback as the catalogue
-> says: they take the role at once and can decline it
+> answer, so isn't told again, and a proposer who has left is no longer a member to tell. The
+> proposer of a pending swap closed because accepting another swap moved one of its occurrences gets
+> *your swap answered* too, with the same neutral reason, naming nobody: they are waiting for an
+> answer (ADR-0006 §5), and ADR-0019 §6 closes a swap with a reason rather than letting it vanish.
+> The member it was proposed to did nothing, so gets nothing new; their *swap proposed to you* shows
+> that it no longer applies when they open it, never a dead link. *Named as successor* goes to the
+> adult the household's last head **named** as they left, at that moment, pushed with the e-mail
+> fallback as the catalogue says: they take the role at once and can decline it
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3, clarification), so it is the
 > membership change a head needs that ADR-0018 §8 allows. Whoever becomes head by the rule isn't
 > asked ([ADR-0018](0018-household-safety.md) §2, clarification), so isn't told, and promoting a
