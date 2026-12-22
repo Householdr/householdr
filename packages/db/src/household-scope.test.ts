@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
-import { connect, inHousehold, refuseBypass, type Database } from './connection';
+import { connect, inHousehold, refuseBypass, type Database, type Transaction } from './connection';
 import { accounts } from './auth-schema';
 import {
   absences,
@@ -109,6 +109,24 @@ describe('inHousehold (ADR-0008 §9)', () => {
       tx.select({ name: members.name }).from(members),
     );
     expect(names).toEqual([{ name: 'Robin' }]);
+  });
+
+  it('gives a transaction it joins its own household back, or none', async () => {
+    const nameIn = async (tx: Transaction) =>
+      (await tx.select({ name: households.name }).from(households)).map(({ name }) => name);
+    await db.transaction(async (tx) => {
+      expect(await inHousehold(tx, ash, nameIn)).toEqual(['Ash Lane']);
+      expect(await nameIn(tx)).toEqual([]);
+      const seen = await inHousehold(tx, ash, async (joined) => [
+        await inHousehold(joined, birch, nameIn),
+        await nameIn(joined),
+      ]);
+      expect(seen).toEqual([['Birch Court'], ['Ash Lane']]);
+      // Also when the work in it fails.
+      const failing = inHousehold(tx, ash, () => Promise.reject(new Error('stop')));
+      await expect(failing).rejects.toThrow('stop');
+      expect(await nameIn(tx)).toEqual([]);
+    });
   });
 
   it('refuses an id that is not a household id', async () => {

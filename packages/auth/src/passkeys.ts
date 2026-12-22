@@ -240,7 +240,7 @@ export async function removePasskey(
   if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
   return context.db.transaction(async (tx) => {
     await holdAccount(tx, session.accountId);
-    if (!(await mayRemoveAccountPasskey(context, session.accountId, parsed.output.passkey, tx))) {
+    if (!(await mayRemoveAccountPasskey(session.accountId, parsed.output.passkey, tx))) {
       return { ok: false, error: 'head' } as const;
     }
     const removed = await tx
