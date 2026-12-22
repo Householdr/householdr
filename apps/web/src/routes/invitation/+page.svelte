@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import InvitationSignUp from '#lib/components/InvitationSignUp.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -57,7 +58,7 @@
     {:else}
       <p>{m['invitation.sign-in-first']()}</p>
       <a
-        href="/sign-in?next=invitation"
+        href={resolve('/sign-in?next=invitation')}
         class="inline-flex h-11 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
       >
         {m['invitation.sign-in']()}
@@ -65,7 +66,7 @@
       <!-- An account is created by confirming an address first (ADR-0010 §1, clarification); the
            link in that e-mail comes back here. -->
       <p>
-        <a href="/sign-up" class="underline">{m['invitation.create-account']()}</a>
+        <a href={resolve('/sign-up')} class="underline">{m['invitation.create-account']()}</a>
       </p>
     {/if}
   {:else}

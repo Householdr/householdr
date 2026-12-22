@@ -1,6 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import { page } from '$app/state';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -9,7 +9,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
 
   /** The id of the name field a refusal is about: an area's, or the new one's. */
   const refusedId = $derived(form?.problem ? (form.areaId ? `area-${form.areaId}` : 'name') : '');
@@ -86,8 +86,9 @@
           </form>
           <form method="POST" action="?/remove" use:enhance>
             <input type="hidden" name="areaId" value={area.id} />
-            <Button type="submit" variant="outline">{m['areas.remove']({ name: area.name })}</Button
-            >
+            <Button type="submit" variant="outline">
+              {m['areas.remove']({ name: area.name })}
+            </Button>
           </form>
         </li>
       {/each}
@@ -115,7 +116,7 @@
   {/if}
 
   <a
-    href="/households/{page.params.household}/tasks"
+    href={resolve('/households/[household]/tasks', params)}
     class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['areas.back']()}
