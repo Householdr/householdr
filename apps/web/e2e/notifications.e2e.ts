@@ -124,7 +124,8 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
   try {
     // Alex offers Robin one of their dishes, for nothing in return.
     const other = await device.newPage();
-    await signIn(other, alex, `/households/${id}/plan`);
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/plan`);
     const swap = other.locator('details').filter({ hasText: 'Swap or hand off' }).first();
     await swap.getByText('Swap or hand off').click();
     await swap.getByLabel('Offer it to').selectOption({ label: 'Robin, for nothing in return' });
@@ -132,7 +133,8 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
     await expect(other.getByText('Dishes is offered. It moves once they accept.')).toBeVisible();
 
     // Robin hears of it, and accepts it on the plan it leads to.
-    await signIn(page, account, `/households/${id}/notifications`);
+    await signIn(page, account, `/households/${id}`);
+    await page.goto(`/households/${id}/notifications`);
     const offered = page
       .getByRole('list', { name: 'Notifications' })
       .getByRole('link', { name: 'Alex offers you Dishes, for nothing in return.' });
