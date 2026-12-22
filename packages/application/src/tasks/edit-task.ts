@@ -1,9 +1,10 @@
-import { atVersion, households, inHousehold, nextVersion, schedules, tasks } from '@householdr/db';
+import { atVersion, inHousehold, nextVersion, schedules, tasks } from '@householdr/db';
 import { can, scheduleOfAdvanced, type WindowEdge } from '@householdr/domain';
 import { and, eq, ne, notExists } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
+import { planningOf } from '../plans/planning';
 import { storedSchedule } from './stored-schedule';
 import { written } from './stored-task';
 import { areasOf } from './areas';
@@ -68,12 +69,13 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
         ? { ok: false, error: 'conflict', current: now.task }
         : { ok: false, error: 'not-found' };
     };
-    const [household] = await tx.select({ timeZone: households.timeZone }).from(households);
-    if (!household) throw new Error('The household of a member is gone.');
+    // Locked before any task, as removing one locks it: new dates change every task on a schedule,
+    // so two changes that each held a task could wait for the other's in a circle.
+    const { calendar } = await planningOf(tx, { lock: true });
     const found = await readTask(tx, taskId);
     if (!found) return { ok: false, error: 'not-found' };
     const { task: current, schedule } = found;
-    const today = context.clock.now().toZonedDateTimeISO(household.timeZone).toPlainDate();
+    const today = context.clock.now().toZonedDateTimeISO(calendar.timeZone).toPlainDate();
     const kept = {
       start: current.start,
       ...(current.schedule && { schedule: scheduleOfAdvanced(current.schedule) }),
@@ -138,19 +140,6 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
     // Nothing to write, so the task keeps its version, even when the form's is older: what it
     // sent is what the task is.
     if (!changed) return { ok: true };
-    // New dates for a task that shares them change them for every task on its schedule, unless
-    // they are its own (ADR-0004 §1, clarification).
-    const ownDates = 'ownDates' in next && next.ownDates && current.sharedWith.length > 0;
-    const rewrites = !sharing && dates !== undefined && !sameRepeat && !ownDates;
-    // Held before any task on it, so two such changes through two of its tasks wait for each other
-    // instead of deadlocking on the tasks.
-    if (schedule && rewrites) {
-      await tx
-        .select({ id: schedules.id })
-        .from(schedules)
-        .where(eq(schedules.id, schedule.id))
-        .for('update');
-    }
     // Only while the task is still at the version the form was loaded with (ADR-0019 §5), which
     // also holds its row until the transaction ends.
     const [claimed] = await tx
@@ -159,10 +148,13 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
       .where(atVersion(tasks, taskId, seen.output.version))
       .returning({ id: tasks.id });
     if (!claimed) return conflict();
+    // New dates for a task that shares them change them for every task on its schedule, unless
+    // they are its own (ADR-0004 §1, clarification).
+    const ownDates = 'ownDates' in next && next.ownDates && current.sharedWith.length > 0;
     let scheduleId = schedule?.id ?? null;
     if (sharing) {
       scheduleId = sharing.id;
-    } else if (dates && schedule && rewrites) {
+    } else if (dates && schedule && !sameRepeat && !ownDates) {
       // The schedule has its own version (ADR-0019 §5); another task on it may just have changed it.
       const [rewritten] = await tx
         .update(schedules)
