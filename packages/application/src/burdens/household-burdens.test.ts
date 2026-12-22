@@ -3,6 +3,7 @@ import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { plannedHousehold } from '../plans/testing';
+import { followTemplate } from '../testing';
 import { householdBurdens } from './household-burdens';
 
 // Learned burdens reaching the plan (ADR-0003 §1–§4, ADR-0001 §5), on a real database (TEST-11).
@@ -46,5 +47,18 @@ describe('householdBurdens (ADR-0003 §1–§4)', () => {
       const member = row.member === 'Alex' ? h.alex : h.robin;
       expect(row.cost).toBeCloseTo(30 * burdenOf(task, member));
     }
+  });
+
+  it('starts a template’s copy at its seed burden, for a member without answers too (ADR-0003 §2)', async () => {
+    const h = await plannedHousehold(db);
+    const oven = await h.task('Oven', 30, 'weekly', '2026-10-14');
+    const custom = await h.task('Shelves', 30, 'weekly', '2026-10-14');
+    await followTemplate({ db, householdId: h.householdId }, oven, 'clean-oven');
+    const burdenOf = await h.inIt((tx) =>
+      householdBurdens(tx, Temporal.PlainDate.from('2026-10-08')),
+    );
+    // Equally often, so only the seeds tell them apart: 1.5 for cleaning the oven, 1.0 for a
+    // task of the household's own.
+    expect(burdenOf(oven, h.robin) / burdenOf(custom, h.robin)).toBeCloseTo(1.5, 5);
   });
 });
