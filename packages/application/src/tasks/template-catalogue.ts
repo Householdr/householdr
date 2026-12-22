@@ -41,8 +41,8 @@ interface CatalogueTemplate {
 }
 
 /**
- * `key`'s template as the catalogue offers it to `home`, in setup's step 4 (`choosing`) or later,
- * where none of them being `answered` lists it too.
+ * `key`'s template as the catalogue offers it to `home`. Setup's step 4 (`choosing`) lists every
+ * template; later, only those that apply to the home, or every one while it isn't `answered`.
  */
 function catalogueTemplate(
   key: TemplateKey,
@@ -90,9 +90,7 @@ type TemplateCatalogueResult =
     }
   /** Only heads change tasks, once signed in with two factors (ADR-0001 §2, ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' }
-  /**
-   * The catalogue's area names don't name each area in the household's language.
-   */
+  /** The catalogue's area names don't name each area in the household's language. */
   | { ok: false; error: 'invalid' }
   /** An answer about the home is to something setup doesn't ask. */
   | { ok: false; error: 'unknown-answer' };

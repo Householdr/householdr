@@ -6,8 +6,9 @@
   /**
    * Setup's questions about the home (ADR-0007 §2 step 3): what it has, ticked if `home` holds it.
    * The answers only go into the address of the page itself, which reads them, and `show` is the
-   * part of it that they change. The empty one says that the home has nothing else. The browser
-   * loads the page anew, with scripts as without (PRIN-5), so each answer preselects from scratch.
+   * part of it that they change. The empty one says that the home has nothing else. Changed
+   * answers load the page anew, with scripts as without (PRIN-5), so they preselect from scratch;
+   * the same ones again leave the page as it is.
    */
   let { home, show }: { home: readonly HomeFeature[]; show: `#${string}` } = $props();
 
