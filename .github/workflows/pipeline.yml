@@ -93,7 +93,7 @@ jobs:
     # long as this job and is reachable only from it, so it needs no password.
     services:
       postgres:
-        image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336 # 18
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 # 18
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
@@ -196,7 +196,7 @@ jobs:
     # And the mail server the worker sends to, whose API the tests read the e-mails from.
     services:
       postgres:
-        image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336 # 18
+        image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 # 18
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
