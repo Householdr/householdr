@@ -33,3 +33,17 @@ updates:
     commit-message:
       prefix: ci
       include: scope
+
+  # The base image of the Dockerfile, pinned by digest (ADR-0008 §13, ADR-0009 §7).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    groups:
+      docker:
+        patterns: ['*']
+    commit-message:
+      prefix: build
+      include: scope

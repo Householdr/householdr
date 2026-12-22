@@ -8,6 +8,10 @@ on:
         description: 'Whether to run the end-to-end tests: only for what goes into `main` (ADR-0027 §2).'
         type: boolean
         default: true
+      images:
+        description: 'Whether to build the container images from the tested artifact: only for releases (ADR-0009 §6).'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -60,6 +64,12 @@ jobs:
             echo "::error title=Forced flags::The production build lets requests force flags."
             exit 1
           fi
+
+      # What the web app's image needs besides its build: its production dependencies, from the store
+      # this job installed into (ADR-0008 §13). The worker and the migrate service bundle theirs.
+      - name: '📦 Dependencies: Production'
+        if: inputs.images
+        run: pnpm --filter @householdr/web deploy --prod --frozen-lockfile dist/web
 
       # One archive keeps pnpm's symlinks and file modes intact.
       - name: '🗃️ Artifact: Pack'
@@ -251,3 +261,29 @@ jobs:
         env:
           URL: ${{ steps.report.outputs.artifact-url }}
         run: echo "End-to-end tests failed, see the [Playwright report]($URL)." >> "$GITHUB_STEP_SUMMARY"
+
+  # One image per service, from the artifact Verify and E2E passed, for releases only (ADR-0008 §13,
+  # ADR-0009 §5, §6). Docker builds nothing: the Dockerfile only copies the build output.
+  container:
+    name: 🐳 Container
+    needs: [bundle, verify, e2e]
+    if: inputs.images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: '📂 Source: Checkout'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: '🗃️ Artifact: Restore'
+        uses: ./.github/actions/restore-build
+
+      - name: '🐳 Container: Build web'
+        run: docker build --target web --tag "householdr-web:${GITHUB_SHA}" .
+
+      - name: '🐳 Container: Build worker'
+        run: docker build --target worker --tag "householdr-worker:${GITHUB_SHA}" .
+
+      - name: '🐳 Container: Build migrate'
+        run: docker build --target migrate --tag "householdr-migrate:${GITHUB_SHA}" .

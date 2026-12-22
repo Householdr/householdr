@@ -2,6 +2,9 @@
   "name": "@householdr/web",
   "private": true,
   "type": "module",
+  "files": [
+    "build"
+  ],
   "imports": {
     "#lib/*": "./src/lib/*"
   },
@@ -15,10 +18,6 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@householdr/adapters": "workspace:*",
-    "@householdr/application": "workspace:*",
-    "@householdr/auth": "workspace:*",
-    "@householdr/domain": "workspace:*",
     "@internationalized/date": "catalog:",
     "@opentelemetry/api": "catalog:",
     "bits-ui": "catalog:",
@@ -28,6 +27,10 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "catalog:",
+    "@householdr/adapters": "workspace:*",
+    "@householdr/application": "workspace:*",
+    "@householdr/auth": "workspace:*",
+    "@householdr/domain": "workspace:*",
     "@inlang/paraglide-js": "catalog:",
     "@playwright/test": "catalog:",
     "@sveltejs/adapter-node": "catalog:",
