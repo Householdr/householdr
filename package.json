@@ -10,6 +10,7 @@
   "scripts": {
     "verify": "pnpm lint && pnpm deps:check && pnpm knip && pnpm format:check && pnpm messages:check && pnpm typecheck && pnpm test",
     "build": "pnpm --recursive build",
+    "bundle:check": "node scripts/check-bundle-size.ts",
     "lint": "eslint .",
     "deps:check": "depcruise apps packages scripts --config dependency-cruiser.config.js",
     "knip": "knip",

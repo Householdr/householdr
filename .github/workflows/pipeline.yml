@@ -35,6 +35,11 @@ jobs:
       - name: '🛠️ Bundle: Build'
         run: pnpm build
 
+      # At most 100 KB of brotli-compressed JavaScript per route on first load, reported per route in
+      # the run summary (ADR-0011 §7 and clarification, UI-18).
+      - name: '🛠️ Bundle: Size per route'
+        run: pnpm bundle:check
+
       # The web app once more, with what only tests may use; the E2E job runs it (ADR-0009 §5,
       # clarification).
       - name: '🛠️ Bundle: Test build'
