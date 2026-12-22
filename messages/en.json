@@ -1217,7 +1217,7 @@
   "account.page-title": "Your account · Householdr",
   "account.title": "Your account",
   "account.name": "Your name",
-  "account.name-hint": "Heads see this name when you accept their invitation. Each household shows you by the name on your profile there.",
+  "account.name-hint": "The heads of your households see this name next to your profile. Each household shows you by the name on your profile there.",
   "account.name-invalid": "Type your name, in at most 100 characters.",
   "account.save-name": "Save your name",
   "account.saved": "Your name is saved.",

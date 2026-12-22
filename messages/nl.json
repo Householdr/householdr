@@ -1217,7 +1217,7 @@
   "account.page-title": "Je account · Householdr",
   "account.title": "Je account",
   "account.name": "Je naam",
-  "account.name-hint": "Hoofden zien deze naam wanneer je hun uitnodiging aanvaardt. Elk huishouden toont je met de naam van je profiel daar.",
+  "account.name-hint": "De hoofden van je huishoudens zien deze naam naast je profiel. Elk huishouden toont je met de naam van je profiel daar.",
   "account.name-invalid": "Typ je naam, in hoogstens 100 tekens.",
   "account.save-name": "Je naam bewaren",
   "account.saved": "Je naam is bewaard.",

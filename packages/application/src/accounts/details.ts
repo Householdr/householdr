@@ -13,7 +13,11 @@ export interface AccountDetails {
   version: number;
 }
 
-/** Whether the account signed in may correct these details: only its own (ADR-0012 §6). */
+/**
+ * Whether the account signed in may correct these details: only its own (ADR-0012 §6). No managed
+ * account exists yet (ADR-0010 §7). Once one does, this reads whether the account is managed, and
+ * its details leave out the generated address, which is never shown (§7, clarification).
+ */
 const mayCorrect = ({ account }: AccountContext) =>
   canForAccount({ account, twoFactor: false }, 'account.details', {
     id: account,

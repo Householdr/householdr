@@ -27,7 +27,9 @@
     {#if form?.conflict}
       <ErrorSummary heading={m['account.failed']()} message={m['account.conflict']()} />
       <!-- The name as saved now, to compare with what is still in the form (ADR-0019 §5). -->
-      <p class="rounded-lg border p-4">{m['account.name-now']({ name: form.conflict })}</p>
+      <p class="rounded-lg border p-4 wrap-break-word">
+        {m['account.name-now']({ name: form.conflict })}
+      </p>
     {:else if problem}
       <ErrorSummary
         heading={m['account.failed']()}
