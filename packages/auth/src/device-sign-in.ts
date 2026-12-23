@@ -124,9 +124,12 @@ export async function askToSignIn(
   return { ok: true, cookie };
 }
 
+/** What 32 random bytes look like in base64url. */
+const madeHere = /^[\w-]{43}$/;
+
 /** A browser's secret, if it could be one. */
 const usable = (secret: string | undefined) =>
-  secret && /^[\w-]{43}$/.test(secret) ? secret : undefined;
+  secret && madeHere.test(secret) ? secret : undefined;
 
 /** The request of the browser with `secret` that still waits to be approved or collected, if any. */
 async function openRequest(
