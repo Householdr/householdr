@@ -542,7 +542,8 @@ describe('viewPlan, with completions (ADR-0006 §4, ADR-0018 §3)', () => {
     const doers = [
       { id: h.robin, name: 'Robin' },
       { id: h.samId, name: 'Sam' },
-      ...[h.alex, h.kim].toSorted().map((id) => ({ id, name: null })),
+      { id: null, name: null },
+      { id: null, name: null },
     ];
     expect((await itemOf(h.head, occurrence))?.completion?.doers).toEqual(doers);
     // As does the answer to who else did it.
