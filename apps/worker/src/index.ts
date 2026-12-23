@@ -8,7 +8,7 @@ import {
   type VapidSettings,
 } from '@householdr/adapters';
 import { connect, deleteExpiredNotifications, jobQueue, type Jobs } from '@householdr/application';
-import { createAuth, deleteExpiredSignUpLinks } from '@householdr/auth';
+import { createAuth, deleteExpiredSignUpLinks, sessionSecret } from '@householdr/auth';
 import { deliverAccountEmail, type DeliveryContext } from './account-emails';
 import { serveHealth } from './health';
 import { deliverMorningEmail, tickEmails, type MorningEmailsContext } from './morning-emails';
@@ -58,7 +58,7 @@ export async function startWorker(env: Environment = process.env) {
     database: setting('DATABASE_URL'),
     healthPort: Number(setting('WORKER_HEALTH_PORT')),
     origin: setting('ORIGIN'),
-    secret: setting('SESSION_SECRET'),
+    secret: sessionSecret(setting('SESSION_SECRET')),
     smtp: {
       host: setting('SMTP_HOST'),
       port: Number(setting('SMTP_PORT')),

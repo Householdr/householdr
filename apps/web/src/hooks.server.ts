@@ -2,11 +2,21 @@ import { flagSource, stdoutLogger } from '@householdr/adapters';
 import { flagValues, membership, type Flags } from '@householdr/application';
 import { currentSession, sessionCookie } from '@householdr/auth';
 import { error, redirect } from '@sveltejs/kit';
-import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks';
+import {
+  sequence,
+  type Handle,
+  type HandleServerError,
+  type ServerInit,
+} from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
-import { authContext } from './lib/server/auth';
+import { authContext, checkSessionSecret } from './lib/server/auth';
 import { testFlagsCookie, withForcedFlags } from './lib/server/forced-flags';
 import { securityHeaders } from './security';
+
+/** Runs once, before the server takes requests: an error here stops it. */
+export const init: ServerInit = () => {
+  checkSessionSecret();
+};
 
 /** The pages reached through a token link, from the link's own address to the page it leads to. */
 const tokenLinkPages = new Set([

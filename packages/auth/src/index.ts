@@ -8,6 +8,7 @@ export {
 export { createAuth, type Auth, type AuthSettings } from './auth';
 export { type Cookie } from './cookies';
 export { counterKeys, type CounterKey } from './counter-keys';
+export { sessionSecret } from './session-secret';
 export { totpKeys, type TotpKeys } from './totp-keys';
 export {
   createHouseholdWithPasskey,
