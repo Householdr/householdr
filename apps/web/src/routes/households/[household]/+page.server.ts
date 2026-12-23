@@ -57,8 +57,8 @@ export const load = (async ({ locals, url }) => {
     mayStart: result.mayStart,
     namedHead: result.namedHead,
     needsTwoFactors: result.needsTwoFactors,
-    // Without it, only a passkey gives them two factors (ADR-0010 §3).
-    twoFactorOffered: await offersTwoFactor(await authContext()),
+    // Without two-factor, only a passkey gives them two factors (ADR-0010 §3, CODE-20).
+    twoFactorOffered: locals.flags['two-factor'] && (await offersTwoFactor(await authContext())),
     started:
       url.searchParams.has('started') && firstPlan
         ? {

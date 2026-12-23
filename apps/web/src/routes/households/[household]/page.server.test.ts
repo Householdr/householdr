@@ -128,7 +128,8 @@ const kim = { name: 'Kim', birthDate: '2016-03-01', consent: 'on' };
 describe('a household’s page (ADR-0007 §1)', () => {
   it('shows the household’s name and members, and which one is you', async () => {
     const membership = await founded();
-    expect(await opened({ flags: { onboarding: true }, membership })).toEqual({
+    const flags = { onboarding: true, 'two-factor': false };
+    expect(await opened({ flags, membership })).toEqual({
       name: 'Ash Lane',
       members: [
         {
@@ -149,7 +150,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       namedHead: null,
       // Robin signs in with a password alone in this test (ADR-0010 §3).
       needsTwoFactors: true,
-      twoFactorOffered: true,
+      twoFactorOffered: false,
       started: null,
       removed: false,
       you: membership.member.id,
@@ -365,7 +366,7 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
     if (!member) throw new Error('Not a member');
     return { householdId: head.householdId, member };
   };
-  const flags = { onboarding: true, leaving: true };
+  const flags = { onboarding: true, leaving: true, 'two-factor': false };
 
   it('asks them whether they take it on, and to set up two factors', async () => {
     const membership = await named();
@@ -379,9 +380,13 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
     const membership = await named();
     const { auth } = test.context;
     test.context.auth = keylessAuth();
-    const keyless = await opened({ flags, membership }).finally(() => {
+    const on = { ...flags, 'two-factor': true };
+    const keyless = await opened({ flags: on, membership }).finally(() => {
       test.context.auth = auth;
     });
+    expect(await opened({ flags: on, membership })).toMatchObject({ twoFactorOffered: true });
+    // Nor while its flag is off (CODE-20).
+    expect(await opened({ flags, membership })).toMatchObject({ twoFactorOffered: false });
     expect(keyless).toMatchObject({ needsTwoFactors: true, twoFactorOffered: false });
   });
 

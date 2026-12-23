@@ -49,6 +49,14 @@ export function checkSessionSecret(env: Environment = process.env) {
 }
 
 /**
+ * Refuses a mistake in the settings of the TOTP keys as the server starts too, and never repeats a
+ * key. Neither set is no mistake: the instance then offers no two-factor (ADR-0017 §7).
+ */
+export function checkTotpKeys(env: Environment = process.env) {
+  totpKeysOf(env);
+}
+
+/**
  * The instance's own terms, which a new head, and someone creating their account through an
  * invitation, accept, if its operator set them: both settings, or neither (ADR-0021 §5; ADR-0010
  * §1; clarifications; .env.example).

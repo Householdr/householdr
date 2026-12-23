@@ -683,6 +683,50 @@ describe('without TOTP keys (ADR-0010 §2, ADR-0017 §7)', () => {
     expect(await accountTwoFactor(keyless(), session)).toEqual({ on: true });
   });
 
+  /** A sign-in to `email` without keys, up to the code: the step's request headers. */
+  const keylessStep = async (email: string) => {
+    const first = await signInWithPassword(keyless(), { email, password }, client);
+    if (first.ok || first.error !== 'needs-code') throw new Error('No code asked');
+    return headersWith(...first.cookies);
+  };
+
+  it.each([
+    ['a code from the app', (key: string) => ({ code: totpCode(key) })],
+    ['a recovery code', (_: string, codes: string[]) => ({ recoveryCode: codes[0] ?? '' })],
+  ])('counts nothing and doesn’t use up %s that can’t be checked', async (_, input) => {
+    const { email, key, recoveryCodes } = await turnedOn();
+    const typed = input(key, recoveryCodes);
+    for (let i = 0; i < 6; i++) {
+      await expect(signInWithCode(keyless(), await keylessStep(email), typed)).rejects.toThrow(
+        'Secret',
+      );
+    }
+    // With the keys back it still works, once, and with no wait.
+    expect(await signInWith(email, typed)).toMatchObject({ ok: true });
+    expect(await signInWith(email, typed)).toEqual({ ok: false, error: 'incorrect' });
+  });
+
+  it('still counts a wrong code at the same moment as one that can’t be checked', async () => {
+    const { session, email, key } = await turnedOn();
+    const wrong = String((Number(totpCode(key)) + 1) % 1_000_000).padStart(6, '0');
+    // The clock stands still, so each pair is counted at one moment.
+    for (const counted of [1, 2]) {
+      const [, answer] = await Promise.all([
+        expect(
+          signInWithCode(keyless(), await keylessStep(email), { code: totpCode(key) }),
+        ).rejects.toThrow('Secret'),
+        signInWith(email, { code: wrong }),
+      ]);
+      expect(answer).toEqual({ ok: false, error: 'incorrect' });
+      const [row] = await test.context.db
+        .select()
+        .from(rateLimits)
+        .where(eq(rateLimits.key, context.counterKey('sign-in:account', session.accountId)));
+      expect(row?.count).toBe(counted);
+      expect(row?.expiresAt.getTime()).toBeGreaterThan(context.clock.now().epochMilliseconds);
+    }
+  });
+
   it('can still be turned off with a passkey, which needs no key', async () => {
     const { session, cookie, recoveryCodes } = await turnedOn();
     const device = testAuthenticator();

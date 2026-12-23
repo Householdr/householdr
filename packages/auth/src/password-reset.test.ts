@@ -569,14 +569,23 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
       ok: false,
       error: 'needs-code',
     });
-    for (const code of [codeNow(account.key), account.recoveryCodes[0]]) {
-      await expect(
-        setNewPassword(keyless, { token, password: newPassword, code }),
-      ).rejects.toThrow();
+    const [recoveryCode] = account.recoveryCodes;
+    for (const code of [codeNow(account.key), recoveryCode]) {
+      for (let i = 0; i < 6; i++) {
+        await expect(
+          setNewPassword(keyless, { token, password: newPassword, code }),
+        ).rejects.toThrow('Secret');
+      }
     }
+    expect(await wrongCodes(account.id)).toBe(0);
     expect(await resetLink(context, token)).toEqual({ code: true });
     expect(await passwordIs(account.email, password)).toBe(true);
     expect(await waiting(account.id)).toEqual([]);
+    // With the keys back, the same codes still work.
+    expect(await signInWith(account.email, { recoveryCode: recoveryCode ?? '' })).toBe(true);
+    expect(
+      await setNewPassword(context, { token, password: newPassword, code: codeNow(account.key) }),
+    ).toEqual({ ok: true });
   });
 
   it('refuses what isn’t a code without counting it', async () => {
