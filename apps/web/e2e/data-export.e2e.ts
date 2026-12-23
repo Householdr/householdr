@@ -71,7 +71,7 @@ for (const javaScriptEnabled of [true, false]) {
         );
         if (javaScriptEnabled) await expectAccessible(page, 'confirming for a copy');
         await confirm.getByLabel('Password').fill(account.password);
-        await confirm.getByRole('button', { name: 'Confirm' }).click();
+        await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
         await expect(page).toHaveURL('/security?confirm=data-export&confirmed');
         await expect(
           page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),

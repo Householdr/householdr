@@ -78,7 +78,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
     'Deleting a member’s profile asks for a sign-in in the last 10 minutes.',
   );
   await confirm.getByLabel('Password').fill(account.password);
-  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page).toHaveURL('/security?confirm=delete-profile&confirmed');
   await expect(page.getByRole('status').filter({ hasText: 'Confirmed.' })).toHaveText(
     'Confirmed. For the next 10 minutes, you can delete the profile without confirming again. Go back to delete it.',

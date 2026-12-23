@@ -79,7 +79,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   );
   await expectAccessible(page, 'confirming to remove a member');
   await confirm.getByLabel('Password').fill(account.password);
-  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
   // It says what the confirmation is good for: removing the member, not adding a way of signing in.
   await expect(page).toHaveURL('/security?confirm=remove-member&confirmed');
   await expect(
