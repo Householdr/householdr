@@ -50,7 +50,6 @@ const on = {
   'two-factor': false,
   walkthrough: false,
   'first-comparisons': false,
-  'schedule-seasons': false,
 };
 let next = 0;
 

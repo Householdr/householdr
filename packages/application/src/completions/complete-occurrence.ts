@@ -1,5 +1,6 @@
 import {
   activityLog,
+  announceChange,
   assignments,
   completionCredits,
   completions,
@@ -176,6 +177,7 @@ export async function completeOccurrence(
     if (entries.length > 0) {
       await tx.insert(activityLog).values(entries.map((entry) => ({ householdId, at, ...entry })));
     }
+    await announceChange(tx, 'completion', actor.id);
     return { ok: true, completionId: completion.id };
   });
 }

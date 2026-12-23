@@ -1,4 +1,5 @@
 import {
+  announceChange,
   assignments,
   nextVersion,
   occurrences,
@@ -96,7 +97,8 @@ export async function reallocateUnavailable(
       availability && windowToReallocate(availability, window, moment.now, calendar),
     nobody: 'stays',
   };
-  await reallocateIn(tx, moment, plan, memberId, rule, telling);
+  const given = await reallocateIn(tx, moment, plan, memberId, rule, telling);
+  if (given.size > 0) await announceChange(tx, 'plan', telling.actor);
 }
 
 /**
