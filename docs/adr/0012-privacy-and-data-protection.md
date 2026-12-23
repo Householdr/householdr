@@ -243,6 +243,11 @@ touches it, and how people exercise their rights.
 > replaced or revoked. As an exception to §6, neither is in *Download my data*: they are about how the
 > profile is linked, not about the person.
 
+> **Clarification (2026-12-23):** the **account** also keeps the number of the newest entry of
+> *What's new* it has seen ([ADR-0032](0032-whats-new-ships-with-the-app.md)), so that its "new"
+> marker goes away on every device. It is account data on the basis of the contract (b), shown to
+> nobody else, and kept while the account exists.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
