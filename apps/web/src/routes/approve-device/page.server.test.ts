@@ -78,7 +78,10 @@ class Device {
 const outcome = async (answer: () => unknown): Promise<unknown> => {
   try {
     const result = await answer();
-    if (isActionFailure(result)) return { status: result.status, ...(result.data as object) };
+    if (isActionFailure(result)) {
+      const data: unknown = result.data;
+      return { status: result.status, ...(data as object) };
+    }
     return result;
   } catch (thrown) {
     if (isRedirect(thrown)) return thrown.location;

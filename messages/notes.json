@@ -4542,6 +4542,10 @@
     "note": "Page title on the device that wants to sign in.",
     "needsReview": ["nl"]
   },
+  "device.code-page-title": {
+    "note": "Page title on the device that wants to sign in, once it shows its code.",
+    "needsReview": ["nl"]
+  },
   "device.title": {
     "note": "Heading of the page on the device that wants to sign in.",
     "needsReview": ["nl"]

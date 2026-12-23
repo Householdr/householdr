@@ -565,8 +565,15 @@
     {
       "idx": 80,
       "version": "7",
-      "when": 1798039279672,
+      "when": 1798041497536,
       "tag": "0080_device-sign-in",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798042024464,
+      "tag": "0081_known-browsers",
       "breakpoints": true
     }
   ]

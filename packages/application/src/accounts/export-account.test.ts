@@ -90,8 +90,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'auth.security_records': {
     in: 'occurred_at ip_address browser system kind',
-    out: 'id account_id approved_by',
-    why: 'ids; the account itself approved it',
+    out: 'id account_id',
+    why: 'ids',
   },
   'auth.known_browsers': {
     out: 'id account_id browser_hash used_at',
@@ -369,7 +369,6 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
     await db.insert(securityRecords).values({
       accountId: id,
       kind: 'device-approval',
-      approvedBy: id,
       occurredAt: at,
       ipAddress: '2001:db8::7',
       browser: 'Safari',

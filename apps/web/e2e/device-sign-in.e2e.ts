@@ -20,6 +20,7 @@ async function showCode(page: Page) {
   await page.getByRole('link', { name: 'Sign in with another device' }).click();
   await page.getByRole('button', { name: 'Show a code' }).click();
   await expect(page.getByRole('img', { name: 'QR code' })).toBeVisible();
+  await expect(page).toHaveTitle('Your code to sign in · Householdr');
   return (await page.getByRole('code').textContent()) ?? '';
 }
 
@@ -85,6 +86,34 @@ test('the link of the QR code asks to sign in, and leads back to the device', as
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL('/approve-device');
   await expect(page.getByRole('code')).toHaveText(code);
+  await laptop.close();
+});
+
+test('a code replaced by a new one can’t be approved any more, and the page says so', async ({
+  page,
+  context,
+  baseURL,
+  browser,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await signIn(page, account);
+  const laptop = await deviceOf(browser, 'laptop', flags);
+  const asking = await laptop.newPage();
+  const code = await showCode(asking);
+  await page.goto('/approve-device');
+  await page.getByLabel('Code on the new device').fill(code);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('code')).toHaveText(code);
+
+  await asking.getByRole('button', { name: 'Show a new code' }).click();
+  await expect(asking.getByRole('code')).not.toHaveText(code);
+  await page.getByRole('button', { name: 'Approve this device' }).click();
+  await expect(page.getByRole('region', { name: 'No device found' })).toContainText(
+    'No device is waiting with this code.',
+  );
+  await expect(page.getByLabel('Code on the new device')).toBeVisible();
+  await expectAccessible(page, 'the code that was replaced');
   await laptop.close();
 });
 
