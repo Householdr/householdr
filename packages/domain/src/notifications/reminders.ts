@@ -180,8 +180,8 @@ export function earlyReminders(
  * The occurrences the morning e-mail lists for the member with ID `member` when it is made at `now`
  * (ADR-0014 §5, clarification), soonest first: theirs whose first reminder is due before the `next`
  * one comes, if they may be reminded of it then, or now if it was due already. None is listed that
- * would come while they can't (ADR-0005 §3), as its push waits then: the first e-mail after that lists
- * it, if it is still theirs to do.
+ * would come while they can't (ADR-0005 §3), as its push waits then: the first e-mail after that
+ * lists it, if it is still theirs to do.
  */
 export function listedInMorning(
   household: HouseholdReminders,

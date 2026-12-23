@@ -282,7 +282,8 @@ async function takeReminders(
  * With them, it lists the day's reminders for a member who gets those by e-mail, once they are
  * released: every fixed task of theirs whose first reminder is due before the next one, once each,
  * but none due while they can't (§5, clarifications). What it takes is taken off the notifications
- * first, so a job that runs again never sends it twice (ADR-0014 §7); there is none while it is switched off (ADR-0015 §4).
+ * first, so a job that runs again never sends it twice (ADR-0014 §7); there is none while it is
+ * switched off (ADR-0015 §4).
  */
 export async function prepareMorningEmail(
   context: MorningEmailContext,
