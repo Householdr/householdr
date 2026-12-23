@@ -20,12 +20,12 @@ afterAll(() => close());
 
 const inSetup = () => plannedHousehold(db, { started: null });
 
-const next = async (h: PlannedHousehold) => {
-  const result = await setupProgress(h.head);
+const next = async (h: PlannedHousehold, head = h.head) => {
+  const result = await setupProgress(head);
   return result.ok ? result.next : result.error;
 };
-const finish = async (h: PlannedHousehold, step: unknown) => {
-  const result = await finishSetupStep(h.head, { step });
+const finish = async (h: PlannedHousehold, step: unknown, head = h.head) => {
+  const result = await finishSetupStep(head, { step });
   return result.ok ? result.next : result.error;
 };
 const choose = (h: PlannedHousehold, ...templates: string[]) =>
@@ -47,7 +47,7 @@ describe('the steps of setting up (ADR-0007 §2, clarification)', () => {
     expect(await next(h)).toBe(7);
   });
 
-  it('goes on by itself once tasks are chosen, to step 5 if one follows an outside calendar', async () => {
+  it('goes on by itself once tasks are chosen, even from the members, to step 5 if one follows an outside calendar', async () => {
     const h = await inSetup();
     expect(await choose(h, 'cook-dinner')).toMatchObject({ ok: true, calendarNext: false });
     expect(await next(h)).toBe(6);
@@ -57,11 +57,33 @@ describe('the steps of setting up (ADR-0007 §2, clarification)', () => {
     expect(await next(h)).toBe(6);
   });
 
-  it('is kept for the household, and an earlier step finished again undoes nothing', async () => {
+  it('is kept for the household, so that any of its heads reads it and moves it on', async () => {
     const h = await inSetup();
-    await finish(h, 6);
-    expect(await finish(h, 2)).toBe(3);
-    expect(await next(h)).toBe(7);
+    const other = { ...h.adult, member: { ...h.head.member, id: h.adult.member.id } };
+    await finish(h, 2);
+    expect(await next(h, other)).toBe(3);
+    expect(await finish(h, 4, other)).toBe(6);
+    expect(await next(h)).toBe(6);
+  });
+
+  it('stays where it is when a head goes on from an earlier or a later step', async () => {
+    const h = await inSetup();
+    // The shares, opened from the household's page: the questions and the tasks are still to come.
+    expect(await finish(h, 6)).toBe(2);
+    expect(await finish(h, 4)).toBe(2);
+    expect(await next(h)).toBe(2);
+    await finish(h, 2);
+    await finish(h, 4);
+    expect(await finish(h, 2)).toBe(6);
+    expect(await next(h)).toBe(6);
+  });
+
+  it('resumes at step 5 once a task follows an outside calendar, also after passing over it', async () => {
+    const h = await inSetup();
+    await finish(h, 2);
+    expect(await finish(h, 4)).toBe(6);
+    await choose(h, 'bin-recycling');
+    expect(await next(h)).toBe(5);
   });
 
   it('is for heads with two factors, and for a step that can be finished', async () => {

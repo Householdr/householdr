@@ -28,7 +28,7 @@ export const GET: RequestHandler = async ({ locals }) => {
   redirect(303, pageOf(result.ok ? result.next : 2, context.householdId));
 };
 
-/** Finishes or skips a step, then goes on to the one after it (ADR-0007 §2, clarification). */
+/** Finishes or skips a step, then goes on to the one setting up is at (ADR-0007 §2, clarification). */
 export const POST: RequestHandler = async ({ locals, request }) => {
   const context = await setupContext(locals);
   const step = Number((await request.formData()).get('step'));

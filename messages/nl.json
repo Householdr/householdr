@@ -1555,7 +1555,7 @@
   "setup.step": "Stap {step} van {count}",
   "setup.back": "Terug naar de vorige stap",
   "setup.members": "Voeg hieronder iedereen in het huishouden toe en ga dan verder.",
-  "setup.reached": "Je bent bij stap {step} van {count}.",
+  "setup.reached": "De leden hieronder zijn stap 2. Je bent bij stap {step} van {count}.",
   "setup.resume": "Verder met instellen",
   "setup.continue": "Doorgaan",
   "setup.skip-questions": "Deze vragen overslaan",

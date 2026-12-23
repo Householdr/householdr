@@ -4467,7 +4467,7 @@
     "needsReview": ["nl"]
   },
   "setup.reached": {
-    "note": "On a household's page, when setting it up is further than this page's own step.",
+    "note": "On a household's page, when setting it up is further than step 2, which is this page's list of members.",
     "needsReview": ["nl"]
   },
   "setup.resume": {
@@ -4483,7 +4483,7 @@
     "needsReview": ["nl"]
   },
   "setup.constraints": {
-    "note": "On the page of the members' shares, while setting up a household. 'Shares' is shares.title.",
+    "note": "On the page of the members' shares, while setting up a household.",
     "needsReview": ["nl"]
   },
   "setup.tasks": {

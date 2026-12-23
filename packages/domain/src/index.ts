@@ -209,9 +209,9 @@ export { changeStartDay, planWeek, type HouseholdCalendar, type PlanWeek } from 
 export { intervalTimesPerYear, timesPerYear } from './schedules/yearly';
 export {
   finishableSteps,
+  reachedAfter,
   resumeAt,
   setupStepCount,
-  stepAfter,
   stepBefore,
   type FinishableStep,
   type SetupStep,

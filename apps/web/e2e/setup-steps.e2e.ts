@@ -65,6 +65,14 @@ for (const javaScriptEnabled of [true, false]) {
       await at('/tasks');
       await step(4);
       if (javaScriptEnabled) await expectAccessible(page, 'step 4, from the task list');
+      await goBack(page);
+      await at('/tasks/catalogue');
+      await step(3);
+      await goBack(page);
+      await at('');
+      await expect(page.getByRole('region', { name: 'Setting up' })).toContainText(
+        'The members below are step 2.',
+      );
       await page.goto('/');
       await at('/shares');
 
@@ -100,6 +108,12 @@ for (const javaScriptEnabled of [true, false]) {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
       await signIn(page, account, `/households/${id}`);
+      // Opened before its turn, a later step leads back to the one setup is at, and finishes nothing.
+      await page.goto(`/households/${id}/shares`);
+      await goOn(page);
+      await expect(page).toHaveURL(`/households/${id}`);
+      await goOn(page);
+      await expect(page).toHaveURL(`/households/${id}/tasks/catalogue`);
       await page.goto(`/households/${id}/tasks`);
       await goOn(page);
       // None follows an outside calendar, so step 5 is passed over, both ways.

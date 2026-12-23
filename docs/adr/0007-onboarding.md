@@ -113,13 +113,16 @@ The target is a first plan in **under five minutes** when the head accepts the d
 > household when they have several. So the household's page stays reachable, and it links to that
 > step. Each step's page says which step it is ("Step 3 of 7"), and leads back to the one before and
 > on to the next. Going on without changing anything skips the step: it then counts as finished, and
-> stays reachable by going back, which undoes nothing.
+> stays reachable by going back, which undoes nothing. Only going on from the step setup is at moves
+> it on. From any other step's page, it leads to that step and changes nothing.
 >
 > - The answers of **step 3** aren't stored, so a head who left before choosing the tasks resumes at
 >   the questions.
-> - **Step 4** is finished once tasks are added from the catalogue. Its default is accepted by adding
->   the pre-selection. A head with only custom tasks goes on from the task list.
-> - **Step 5** is passed over while no task usually follows an outside calendar.
+> - **Step 4** is finished once tasks are added from the catalogue, and steps 2 and 3 with it if they
+>   weren't yet. Its default is accepted by adding the pre-selection. A head with only custom tasks
+>   goes on from the task list.
+> - **Step 5** is passed over while no task usually follows an outside calendar. If one is added
+>   before step 6 is finished, setup resumes at step 5.
 
 > **Clarification (2026-10-09):** the entry at Start also lists the starting head's **own share**, if
 > they set it before Start, because a head changing their own share is logged like any other

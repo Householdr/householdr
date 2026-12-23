@@ -22,7 +22,7 @@
     () => tasks,
   );
   /** Step 3 until the questions are answered or skipped, which the address says (ADR-0007 §2). */
-  const step = $derived(data.choosing && !data.answered ? 3 : 4);
+  const step = $derived(data.answered ? 4 : 3);
   /** The page with the questions skipped: answered as they stand, which leads to the tasks. */
   const skipped = $derived(
     resolve(
@@ -65,7 +65,7 @@
       <h2 id="home" class="text-lg font-semibold">{m['home.questions-title']()}</h2>
       <p>{data.choosing ? m['home.intro-choosing']() : m['home.intro']()}</p>
       <HomeQuestions home={data.home} show="#choices" />
-      {#if data.setup && step === 3}
+      {#if data.setup && data.choosing && step === 3}
         <a
           href={skipped}
           data-sveltekit-reload

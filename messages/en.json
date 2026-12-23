@@ -1555,7 +1555,7 @@
   "setup.step": "Step {step} of {count}",
   "setup.back": "Back to the previous step",
   "setup.members": "Add everyone in the household below, then continue.",
-  "setup.reached": "You’re at step {step} of {count}.",
+  "setup.reached": "The members below are step 2. You’re at step {step} of {count}.",
   "setup.resume": "Continue setting up",
   "setup.continue": "Continue",
   "setup.skip-questions": "Skip these questions",

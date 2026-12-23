@@ -2,8 +2,8 @@ import { households, inHousehold, type Transaction } from '@householdr/db';
 import {
   can,
   finishableSteps,
+  reachedAfter,
   resumeAt,
-  stepAfter,
   type SetupStep,
   type SetupTasks,
 } from '@householdr/domain';
@@ -50,8 +50,9 @@ export async function setupProgress(
 const finished = v.object({ step: v.picklist(finishableSteps) });
 
 /**
- * Keeps that a head finished or skipped a step, for every head of the household, and gives the one
- * after it (ADR-0007 §2, clarification). Going back to an earlier step undoes nothing.
+ * Keeps that a head finished or skipped the step setting up is at, for every head of the household,
+ * and gives the step it is at then (ADR-0007 §2, clarification). Going on from an earlier or later
+ * one changes nothing.
  */
 export async function finishSetupStep(
   context: HouseholdContext,
@@ -65,14 +66,15 @@ export async function finishSetupStep(
   return inHousehold(context.db, householdId, async (tx) => {
     // Locked, so that it isn't started meanwhile.
     const [household] = await tx
-      .select({ firstPlanWeek: households.firstPlanWeek })
+      .select({ reached: households.setupStep, firstPlanWeek: households.firstPlanWeek })
       .from(households)
       .for('no key update');
     if (!household) throw new Error('The household of a member is gone.');
     if (household.firstPlanWeek !== null) return { ok: false, error: 'already-started' };
-    const next = stepAfter(step, await setupTasks(tx));
-    await reachSetupStep(tx, householdId, next);
-    return { ok: true, next };
+    const tasks = await setupTasks(tx);
+    const reached = reachedAfter(step, household.reached, tasks);
+    await reachSetupStep(tx, householdId, reached);
+    return { ok: true, next: resumeAt(reached, tasks) };
   });
 }
 
