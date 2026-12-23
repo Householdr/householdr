@@ -15,9 +15,9 @@ interface Planned {
 
 /**
  * Who has or did the occurrences of `plan` that a same-person link pairs with one of `affected` and
- * that aren't re-allocated with it (ADR-0001 §7, clarification), soonest first. The links are worked out over `among`; a pair in two different plans
- * doesn't count. One that several did together is its assignee's if they are among them, and
- * otherwise nobody's in particular.
+ * that aren't re-allocated with it (ADR-0001 §7, clarification), soonest first. The links are worked
+ * out over `among`; a pair in two different plans doesn't count. One that several did together is its
+ * assignee's if they are among them, and otherwise nobody's in particular.
  */
 export async function linkPartners(
   tx: Transaction,

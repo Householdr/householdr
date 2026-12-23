@@ -336,6 +336,17 @@ describe('same-person links (ADR-0001 §7, step 2)', () => {
       expect(who(input({ tasks: toCas }))).toEqual({ in: 'cas' });
     });
 
+    it('go together to the first of them, whichever part it is linked to', () => {
+      const both = input({
+        occurrences: binWeek,
+        partners: [
+          { occurrence: 'in', member: 'cas' },
+          { occurrence: 'out', member: 'bob' },
+        ],
+      });
+      expect(who(both)).toEqual({ out: 'cas', in: 'cas' });
+    });
+
     it('go to the first who can take it when there are more such parts', () => {
       const partners = ['gone', 'cas', 'bob'].map((id) => ({ occurrence: 'in', member: id }));
       expect(who(input({ partners }))).toEqual({ in: 'cas' });
