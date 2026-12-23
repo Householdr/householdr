@@ -178,6 +178,12 @@ export const members = pgTable(
      */
     formerAccountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
     /**
+     * Whether an account was ever linked to the profile, not which: a head deletes a former
+     * member's profile only if none was, and that stays known once the account is gone (ADR-0012
+     * §2, §6, clarifications). Former members from before this was kept count as having had one.
+     */
+    hadAccount: boolean().notNull().default(false),
+    /**
      * Whether the household's last head named them head as they left, and they haven't yet said
      * whether they take it on: they hold the role meanwhile, and declining passes it on (ADR-0018
      * §2, clarification).
@@ -452,6 +458,8 @@ export type ActivityAction =
    * §4, ADR-0018 §4–§5, clarifications).
    */
   | 'member.removed'
+  /** Once it has started, a head deleted a former member's profile, never whose (ADR-0012 §6). */
+  | 'profile.deleted'
   /**
    * Once it has started, a head corrected the profile of its subject: a name, role or birth date,
    * never which or to what (ADR-0012 §6, ADR-0018 §5).
@@ -558,7 +566,7 @@ export const activityLog = pgTable(
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
-        'swap.answered', 'profile.corrected')`,
+        'swap.answered', 'profile.corrected', 'profile.deleted')`,
     ),
     // The actions about a task name it, and only they.
     check(

@@ -87,6 +87,9 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return m['activity.away-removed']({ who, actor });
       case 'member.removed':
         return m['activity.member-removed'](toWhom);
+      // Never whose (ADR-0012 §6, clarification).
+      case 'profile.deleted':
+        return m['activity.profile-deleted']({ who, actor });
       // Whose, never what was wrong or right (ADR-0018 §5).
       case 'profile.corrected':
         return m['activity.profile-corrected'](toWhom);

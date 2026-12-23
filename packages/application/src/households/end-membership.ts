@@ -98,6 +98,8 @@ export async function endMembership(
       accountId: null,
       // Which account it was, for that account's own pages (ADR-0018 §2, clarification).
       formerAccountId: members.accountId,
+      // Whether there was one stays known once that account is gone (ADR-0012 §2, clarification).
+      hadAccount: sql`${members.hadAccount} or ${members.accountId} is not null`,
       sharePercent: null,
       showsName,
       namedHead: false,

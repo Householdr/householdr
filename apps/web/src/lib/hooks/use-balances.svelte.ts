@@ -9,6 +9,8 @@ import type { RebalancePreset } from '@householdr/application';
 export interface BalanceData {
   id: string;
   name: string | null;
+  /** Whether the reader may delete a former member's profile (ADR-0012 §6, clarification). */
+  deletable?: boolean;
   balance: number;
   /** Newest first: each week's first and last day, and what it changed the balance by. */
   history: { start: string; last: string; change: number }[];
@@ -19,6 +21,7 @@ export interface ShownBalance {
   id: string;
   /** Their name, which says "you" for the reader, or "Former member". */
   heading: string;
+  deletable: boolean;
   balance: string;
   /** Newest first. */
   history: { start: string; week: string; change: string }[];
@@ -55,8 +58,9 @@ export function useBalances(
 
   const shown = (list: BalanceData[]): ShownBalance[] => {
     const { you, locale } = data();
-    return list.map(({ id, name, balance, history }) => ({
+    return list.map(({ id, name, deletable = false, balance, history }) => ({
       id,
+      deletable,
       heading:
         name === null
           ? m['balances.former-member']()

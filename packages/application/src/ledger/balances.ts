@@ -2,7 +2,7 @@ import { inHousehold, ledgerEntries, members, plans, type Transaction } from '@h
 import { can, type RebalancePreset, type Role } from '@householdr/domain';
 import { asc, desc, eq, isNotNull, lt, sql } from 'drizzle-orm';
 import type { HouseholdContext } from '../households/context';
-import { isCurrentMember, shownName } from '../households/former-members';
+import { isCurrentMember, isDeletableFormer, shownName } from '../households/former-members';
 import { planningOf } from '../plans/planning';
 
 /**
@@ -51,6 +51,8 @@ export interface MemberBalance {
  */
 interface FormerMemberBalance extends Omit<MemberBalance, 'name'> {
   name: string | null;
+  /** Whether the viewer may delete their profile: a head, if they never had an account (ADR-0012 §6). */
+  deletable: boolean;
 }
 
 type HouseholdBalancesResult =
@@ -89,7 +91,12 @@ export async function householdBalances(
       .where(isCurrentMember);
     people.sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.name.localeCompare(b.name));
     const former = await tx
-      .select({ id: members.id, name: shownName() })
+      .select({
+        id: members.id,
+        name: shownName(),
+        role: members.role,
+        neverHadAccount: sql<boolean>`${isDeletableFormer}`,
+      })
       .from(members)
       .where(isNotNull(members.leftAt))
       .orderBy(desc(members.leftAt), asc(members.id));
@@ -120,7 +127,11 @@ export async function householdBalances(
       rebalance,
       members: people.map(({ id, name }) => ({ id, name, ...balanceOf(id) })),
       // After the current members, frozen, each theirs alone (ADR-0005 §4, clarifications).
-      former: former.map(({ id, name }) => ({ id, name, ...balanceOf(id) })),
+      former: former.map(({ id, name, role, neverHadAccount }) => {
+        const profile = { id, role, hasAccount: false, twoFactor: false };
+        const mayDelete = can(context.member, { action: 'profile.delete', member: profile });
+        return { id, name, deletable: neverHadAccount && mayDelete, ...balanceOf(id) };
+      }),
     };
   });
 }

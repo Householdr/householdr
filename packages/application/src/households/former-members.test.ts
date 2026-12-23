@@ -201,10 +201,11 @@ describe('former members', () => {
     expect(balances.ok && balances.members.map((m) => m.name)).toEqual(['Robin', 'Alex']);
     expect(balances.ok && balances.former).toEqual([
       // Under their name, as Kim chose; Sam as a former member.
-      { id: kim.id, name: 'Kim', balance: 0, history: [] },
+      { id: kim.id, name: 'Kim', deletable: false, balance: 0, history: [] },
       {
         id: h.sam,
         name: null,
+        deletable: false,
         balance: -12,
         history: [
           {

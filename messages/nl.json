@@ -1539,5 +1539,24 @@
   "calendar.window": "Vaste tijden, rond elk van deze dagen: {window}",
   "calendar.save": "Dagen bewaren",
   "calendar.failed": "De dagen bewaren is niet gelukt",
-  "calendar.back": "Terug naar de ophaaldagen"
+  "calendar.back": "Terug naar de ophaaldagen",
+  "delete-former.page-title": "Het profiel van een voormalig lid verwijderen · {household} · Householdr",
+  "delete-former.title": "Het profiel van dit voormalig lid verwijderen",
+  "delete-former.intro": "De naam en al het andere dat nog op het profiel staat, worden gewist. Dat kun je niet ongedaan maken.",
+  "delete-former.history": "Wat er gedaan is en het saldo blijven zonder naam in de geschiedenis van het huishouden, als ‘Voormalig lid’, omdat het saldo van de anderen ervan afhangt.",
+  "delete-former.consent": "Het akkoord dat iemand met ouderlijk gezag voor dit lid gaf, bewaren we een jaar als bewijs, met de naam en geboortedatum. Niemand in het huishouden ziet het.",
+  "delete-former.consent-name": "Het akkoord dat iemand met ouderlijk gezag voor dit lid gaf, bewaren we een jaar als bewijs, met de naam. Niemand in het huishouden ziet het.",
+  "delete-former.logged": "Iedereen in het huishouden ziet in het activiteitenlogboek dat je het profiel van een voormalig lid verwijderde, niet van wie.",
+  "delete-former.back": "Terug naar de saldo’s",
+  "delete-former.deleted": "Het profiel van het voormalige lid is verwijderd.",
+  "activity.profile-deleted": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt het profiel van een voormalig lid verwijderd.",
+        "who=*": "{actor} heeft het profiel van een voormalig lid verwijderd."
+      }
+    }
+  ]
 }

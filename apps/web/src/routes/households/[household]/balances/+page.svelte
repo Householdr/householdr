@@ -14,6 +14,8 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
+  <p role="status" class="empty:hidden">{data.deleted ? m['delete-former.deleted']() : ''}</p>
+
   <div class="flex flex-col gap-2">
     <h1 class="text-2xl font-semibold">{m['balances.title']()}</h1>
     <p>{m['balances.intro']()}</p>
@@ -33,7 +35,20 @@
         <p>{m['balances.former-intro']()}</p>
       </div>
       {#each balances.former as member (member.id)}
-        <MemberBalance balance={member} heading="h3" />
+        <MemberBalance balance={member} heading="h3">
+          <!-- Without a name, also here: the household doesn't see it (ADR-0012 §6, clarification). -->
+          {#if data.flags['profile-deletion'] && member.deletable}
+            <a
+              href={resolve('/households/[household]/members/[member]/delete', {
+                household: params.household,
+                member: member.id,
+              })}
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
+            >
+              {m['delete-former.title']()}
+            </a>
+          {/if}
+        </MemberBalance>
       {/each}
     </section>
   {/if}

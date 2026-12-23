@@ -53,6 +53,37 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByText('You removed a former member from the household.')).toBeVisible();
       await expect(page.getByText('Sam')).toHaveCount(0);
     });
+
+    test('a head deletes the profile of a former member who never had an account', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await household(accounts, account.email);
+      await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+      await accounts.publishThisWeek(id);
+      await signIn(page, account, `/households/${id}`);
+      await page.getByRole('link', { name: 'Remove Sam' }).click();
+      await page.getByRole('button', { name: 'Remove Sam' }).click();
+      await expect(page).toHaveURL(`/households/${id}?removed`);
+
+      await page.goto(`/households/${id}/balances`);
+      const former = page.getByRole('region', { name: 'Former members' });
+      const title = 'Delete this former member’s profile';
+      if (javaScriptEnabled) await expectAccessible(page, 'balances');
+      await former.getByRole('link', { name: title }).click();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+      await expect(page.getByText('Sam')).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(page, 'a former member’s');
+      await page.getByRole('button', { name: title }).click();
+
+      await expect(page).toHaveURL(`/households/${id}/balances?deleted`);
+      await expect(page.getByRole('status')).toHaveText('The former member’s profile is deleted.');
+      await expect(former).toContainText('Former member');
+      await expect(former.getByRole('link')).toHaveCount(0);
+      await page.goto(`/households/${id}/activity`);
+      await expect(page.getByText('You deleted a former member’s profile.')).toBeVisible();
+    });
   });
 }
 
