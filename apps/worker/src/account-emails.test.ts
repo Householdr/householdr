@@ -505,7 +505,7 @@ describe('Download my data (ADR-0012 §6, clarification)', () => {
           'The copy of your data that you asked for is ready.',
           'Download it from your account:\nhttps://householdr.example.org/account',
           'You need to be signed in. It’s there for 24 hours, then it’s deleted.',
-          'Wasn’t it you? Then someone else is signed in to your account. Sign out all other devices on its security page, and change your password if you have one.',
+          'Wasn’t it you? Then someone else is signed in to your account. On the security page, sign out all other devices, change your password if you have one, remove any passkeys you don’t recognise, and turn two-factor off if you didn’t turn it on.',
         ].join('\n\n'),
       });
       expect(await dataExportOf(asking)).toEqual({ ok: true, state: 'ready' });

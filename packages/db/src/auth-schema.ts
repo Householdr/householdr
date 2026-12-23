@@ -408,7 +408,7 @@ export const dataExports = auth.table(
     file: text(),
     /** Whether it has been downloaded, so a new one can be asked for. */
     downloaded: boolean().notNull().default(false),
-    /** 24 hours after it was built; until then, after it was asked for. */
+    /** 24 hours after it was built; until then, when no try to build it can be left. */
     expiresAt: timestamp({ withTimezone: true }).notNull(),
   },
   (t) => [

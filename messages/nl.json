@@ -1325,7 +1325,7 @@
   "account.data-intro": "Krijg een kopie van alles wat Householdr over je bewaart, uit elk huishouden waar je in zit of dat je verlaten hebt, in één JSON-bestand.",
   "account.data-ask": "Een kopie van je gegevens vragen",
   "account.data-preparing": "Je kopie wordt gemaakt. Je krijgt een e-mail als ze klaar is.",
-  "account.data-ready": "Je kopie is klaar. Je kunt ze hier downloaden tot 24 uur nadat ze gemaakt is.",
+  "account.data-ready": "Je kopie is klaar. Je kunt ze hier downloaden tot 24 uur nadat ze gemaakt is. Zodra je ze gedownload hebt, kun je een nieuwe vragen.",
   "account.data-download": "Je gegevens downloaden",
   "account.data-again": "Een nieuwe kopie vragen",
   "account.data-failed": "Er wordt geen nieuwe kopie gemaakt",
@@ -1334,5 +1334,5 @@
   "email.data-export-ready.done": "De kopie van je gegevens die je vroeg, is klaar.",
   "email.data-export-ready.action": "Download ze vanuit je account",
   "email.data-export-ready.expiry": "Je moet aangemeld zijn. Ze staat er 24 uur, daarna wordt ze verwijderd.",
-  "email.data-export-ready.not-you": "Was jij het niet? Dan is iemand anders op je account aangemeld. Meld alle andere apparaten af op de beveiligingspagina en wijzig je wachtwoord, als je er een hebt."
+  "email.data-export-ready.not-you": "Was jij het niet? Dan is iemand anders aangemeld op je account. Meld op de beveiligingspagina alle andere apparaten af, wijzig je wachtwoord als je er een hebt, verwijder passkeys die je niet herkent, en zet tweestapsverificatie uit als je die niet zelf hebt aangezet."
 }

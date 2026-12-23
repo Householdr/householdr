@@ -112,8 +112,12 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
   const withExport = { ...on, 'data-export': true };
   const asked = (locals: object) =>
     outcome(() => actions.export({ locals } as unknown as Parameters<typeof actions.export>[0]));
-  const download = (locals: object) =>
-    outcome(async () => GET({ locals } as unknown as Parameters<typeof GET>[0]));
+  const download = (locals: object, site?: string) => {
+    const request = new Request('https://householdr.example.org/account/export', {
+      headers: site === undefined ? {} : { 'sec-fetch-site': site },
+    });
+    return outcome(async () => GET({ locals, request } as unknown as Parameters<typeof GET>[0]));
+  };
   /** Builds the export the account asked for, as the worker does. */
   const built = async (account: string) => {
     const { rows } = await test.context.db.$client.query<{ id: string }>(
@@ -147,6 +151,21 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(await response.json()).toMatchObject({ account: { name: 'Robin', email } });
     expect(await opened(locals)).toMatchObject({ dataExport: 'downloaded' });
+  });
+
+  it('is downloaded by same-origin requests only (ADR-0017 §4)', async () => {
+    const { session } = await signedIn();
+    const locals = { flags: withExport, session };
+    await asked(locals);
+    await built(session.accountId);
+    for (const site of ['cross-site', 'same-site']) {
+      expect(await download(locals, site)).toBe(403);
+    }
+    // Refused before it counts as downloaded.
+    expect(await opened(locals)).toMatchObject({ dataExport: 'ready' });
+    for (const site of ['same-origin', 'none', undefined]) {
+      expect(await download(locals, site)).toBeInstanceOf(Response);
+    }
   });
 
   it('gives nobody another account’s', async () => {

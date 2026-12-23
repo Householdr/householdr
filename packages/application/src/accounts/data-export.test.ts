@@ -100,7 +100,17 @@ describe('one export at a time (ADR-0012 §6, clarification)', () => {
   it('can be asked for again once the last has expired, built or not', async () => {
     const { context, asked, state } = await signedIn();
     await asked();
-    context.clock.advance({ hours: 24 });
+    // Not before every try the queue gives it is over, each as long as it may run.
+    const settings = await queue.getQueue('data-export');
+    const { retryLimit = 0, retryDelay = 0, expireInSeconds = 0 } = settings ?? {};
+    // pg-boss waits at most twice the delay after the first try, and doubles that each time.
+    const waits = Array.from({ length: retryLimit }, (_, retry) => retryDelay * 2 ** (retry + 1));
+    const tries = waits.reduce((sum, wait) => sum + wait, (retryLimit + 1) * expireInSeconds);
+    expect(tries).toBeGreaterThan(0);
+    context.clock.advance({ seconds: tries });
+    expect(await state()).toBe('preparing');
+    // A worker that stopped during the last one gave nothing up, yet a new one can be asked for.
+    context.clock.advance({ seconds: expireInSeconds });
     expect(await state()).toBe('none');
     await buildDataExport(context, await asked());
     context.clock.advance({ hours: 24 });
@@ -121,10 +131,20 @@ describe('one export at a time (ADR-0012 §6, clarification)', () => {
     expect(results.filter(({ ok }) => ok)).toHaveLength(1);
     expect(results.filter((result) => !result.ok && result.error === 'waiting')).toHaveLength(2);
     expect(await jobs()).toBe(before + 1);
+    // Those that didn't go through count for nothing: two more this hour.
+    for (let time = 0; time < 2; time++) {
+      const [row] = await db
+        .select({ id: dataExports.id })
+        .from(dataExports)
+        .where(eq(dataExports.accountId, context.account));
+      await buildDataExport(context, row?.id ?? '');
+      await downloadDataExport(context);
+      expect(await askDataExport(context)).toEqual({ ok: true });
+    }
   });
 
   it('is asked for at most 3 times an hour and 12 a day (SEC-9, ADR-0017 §5)', async () => {
-    const { context, asked } = await signedIn();
+    const { context, asked, state } = await signedIn();
     const round = async () => {
       await buildDataExport(context, await asked());
       await downloadDataExport(context);
@@ -132,6 +152,8 @@ describe('one export at a time (ADR-0012 §6, clarification)', () => {
     for (let hour = 0; hour < 4; hour++) {
       for (let time = 0; time < 3; time++) await round();
       expect(await askDataExport(context)).toEqual({ ok: false, error: 'later' });
+      // The last one is still there.
+      expect(await state()).toBe('downloaded');
       context.clock.advance({ hours: 1 });
     }
     // The hour is over, the day isn't.
@@ -145,12 +167,12 @@ describe('building it', () => {
   it('keeps it for 24 hours from when it is built, and tells the account once', async () => {
     const { context, asked, rowOf, emails } = await signedIn();
     const id = await asked();
-    context.clock.advance({ hours: 2 });
+    context.clock.advance({ hours: 1 });
     await buildDataExport(context, id);
     const built = await rowOf();
-    expect(built?.expiresAt).toEqual(new Date('2026-10-09T10:00:00Z'));
+    expect(built?.expiresAt).toEqual(new Date('2026-10-09T09:00:00Z'));
     expect(JSON.parse(built?.file ?? '')).toMatchObject({
-      madeAt: '2026-10-08T10:00:00Z',
+      madeAt: '2026-10-08T09:00:00Z',
       account: { name: 'Robin' },
       households: [],
     });
@@ -174,6 +196,24 @@ describe('building it', () => {
     await db.delete(accounts).where(eq(accounts.id, context.account));
     await expect(buildDataExport(context, id)).resolves.toBeUndefined();
     expect(await rowOf()).toBeUndefined();
+  });
+
+  it('stays when the last try fails after it was built (CODE-19)', async () => {
+    const { context, asked, state, emails } = await signedIn();
+    const id = await asked();
+    // What is written is kept, but the answer that it is gets lost.
+    const lost = new Proxy(db, {
+      get: (target, key) =>
+        key === 'transaction'
+          ? async (work: Parameters<Database['transaction']>[0]) => {
+              await target.transaction(work);
+              throw new Error('Connection lost');
+            }
+          : (Reflect.get(target, key) as unknown),
+    });
+    await expect(buildDataExport({ ...context, db: lost }, id, { last: true })).rejects.toThrow();
+    expect(await state()).toBe('ready');
+    expect(await emails()).toBe(1);
   });
 
   it('is tried again when it fails, without saying what was in it, and given up at the last try', async () => {

@@ -2,13 +2,24 @@ import {
   accountEmails,
   accounts,
   countAllowed,
+  dataExportBuildTime,
   dataExports,
   queueJob,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
 import { canForAccount } from '@householdr/domain';
-import { and, eq, gt, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import {
+  TransactionRollbackError,
+  and,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
 import { accountExport, type ExportContext } from './export-account';
@@ -94,17 +105,17 @@ export async function askDataExport(context: AskingContext): Promise<AskDataExpo
   // Before counting, so asking for one that is there already uses nothing up.
   if (state === 'preparing' || state === 'ready') return { ok: false, error: 'waiting' };
   const now = context.clock.now();
-  return db.transaction(async (tx) => {
+  const asking = db.transaction(async (tx) => {
     const allowances = [
       { key: counterKey('data-exports:hour', account), max: 3, window: { hours: 1 } },
       { key: counterKey('data-exports:day', account), max: 12, window: { hours: 24 } },
     ].map((limit) => ({ ...limit, window: Temporal.Duration.from(limit.window) }));
-    if (!(await countAllowed(tx, allowances, now))) return { ok: false, error: 'later' } as const;
     const fresh = {
       id: crypto.randomUUID(),
       file: null,
       downloaded: false,
-      expiresAt: asDate(now.add(kept)),
+      // So it can be asked for again, should the worker stop without giving it up.
+      expiresAt: asDate(now.add(dataExportBuildTime)),
     };
     const [asked] = await tx
       .insert(dataExports)
@@ -116,8 +127,14 @@ export async function askDataExport(context: AskingContext): Promise<AskDataExpo
       })
       .returning({ id: dataExports.id });
     if (!asked) return { ok: false, error: 'waiting' } as const;
+    // Counted only once it goes through; past the limit, the last one stays as it was.
+    if (!(await countAllowed(tx, allowances, now))) tx.rollback();
     await queueJob(queue, tx, 'data-export', { id: asked.id });
     return { ok: true } as const;
+  });
+  return asking.catch((error: unknown) => {
+    if (error instanceof TransactionRollbackError) return { ok: false, error: 'later' };
+    throw error;
   });
 }
 
@@ -165,7 +182,10 @@ export async function buildDataExport(
     const file = JSON.stringify(made, null, 2);
     await db.transaction((tx) => finish(tx, context, { id, account: row.account, file }));
   } catch (error) {
-    if (last) await db.delete(dataExports).where(eq(dataExports.id, id));
+    // Not one that is built after all, such as when only the answer to that was lost.
+    if (last) {
+      await db.delete(dataExports).where(and(eq(dataExports.id, id), isNull(dataExports.file)));
+    }
     const { code } = Object((error as { cause?: unknown }).cause) as { code?: unknown };
     throw Object.assign(new Error('The data export could not be built.'), {
       ...(typeof code === 'string' && { code }),

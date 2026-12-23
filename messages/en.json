@@ -1325,7 +1325,7 @@
   "account.data-intro": "Get a copy of everything Householdr keeps about you, from every household you’re in or have left, in one JSON file.",
   "account.data-ask": "Ask for a copy of your data",
   "account.data-preparing": "Your copy is being made. You get an e-mail when it’s ready.",
-  "account.data-ready": "Your copy is ready. You can download it here for 24 hours from when it was made.",
+  "account.data-ready": "Your copy is ready. You can download it here for 24 hours from when it was made. Once you’ve downloaded it, you can ask for a new one.",
   "account.data-download": "Download your data",
   "account.data-again": "Ask for a new copy",
   "account.data-failed": "No new copy is being made",
@@ -1334,5 +1334,5 @@
   "email.data-export-ready.done": "The copy of your data that you asked for is ready.",
   "email.data-export-ready.action": "Download it from your account",
   "email.data-export-ready.expiry": "You need to be signed in. It’s there for 24 hours, then it’s deleted.",
-  "email.data-export-ready.not-you": "Wasn’t it you? Then someone else is signed in to your account. Sign out all other devices on its security page, and change your password if you have one."
+  "email.data-export-ready.not-you": "Wasn’t it you? Then someone else is signed in to your account. On the security page, sign out all other devices, change your password if you have one, remove any passkeys you don’t recognise, and turn two-factor off if you didn’t turn it on."
 }

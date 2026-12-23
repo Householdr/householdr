@@ -64,6 +64,28 @@ interface PlanJob {
 
 export type QueueName = keyof Jobs;
 
+/**
+ * A failed build is tried again after at most 2, 4 and 8 minutes. A try that takes longer than
+ * `expireInSeconds` counts as failed.
+ */
+const dataExport = {
+  retryLimit: 3,
+  retryDelay: 60,
+  retryBackoff: true,
+  expireInSeconds: 15 * 60,
+};
+
+/**
+ * How long building a data export can take before nothing works on it any more: each try as long as
+ * it may run, the longest waits between them, which pg-boss doubles from twice the delay on, and
+ * the time of one more try, for the job to be picked up and a lost worker's to be noticed.
+ */
+export const dataExportBuildTime = Temporal.Duration.from({
+  seconds:
+    (dataExport.retryLimit + 2) * dataExport.expireInSeconds +
+    dataExport.retryDelay * (2 ** (dataExport.retryLimit + 1) - 2),
+});
+
 const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   // A failed send is tried again after 1, 2, 4… minutes, at most ten times (ADR-0014 §7).
   'account-email': { retryLimit: 10, retryDelay: 60, retryBackoff: true },
@@ -72,8 +94,7 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'expired-notifications': { retryLimit: 0 },
   'expired-pushes': { retryLimit: 0 },
   'expired-account-emails': { retryLimit: 0 },
-  // A failed build is tried again after 1, 2 and 4 minutes.
-  'data-export': { retryLimit: 3, retryDelay: 60, retryBackoff: true },
+  'data-export': dataExport,
   'expired-data-exports': { retryLimit: 0 },
   // One tick at a time; a failed one waits for the next.
   'push-tick': { policy: 'exclusive', retryLimit: 0 },

@@ -8,9 +8,13 @@ import type { RequestHandler } from './$types';
  * export and carries no token, so it gives nobody else's. Without one, it leads back to the page
  * where one can be asked for.
  */
-export const GET: RequestHandler = async ({ locals }) => {
+export const GET: RequestHandler = async ({ locals, request }) => {
   const { flags, session } = locals;
   if (!flags['sign-in'] || !flags['account-page'] || !flags['data-export']) error(404);
+  // Same-origin requests only (ADR-0017 §4). `none` is the person's own, such as from a bookmark;
+  // a browser that doesn't say sends nothing.
+  const from = request.headers.get('sec-fetch-site');
+  if (from !== null && from !== 'same-origin' && from !== 'none') error(403);
   if (!session) redirect(303, '/sign-in');
   const { db, clock } = await authContext();
   const result = await downloadDataExport({ db, clock, account: session.accountId });
