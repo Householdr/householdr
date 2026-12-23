@@ -282,8 +282,9 @@ export const profileGuardians = pgTable(
  * profile: who gave it, when, and the text they were shown, in its language (ADR-0010 §9, ADR-0012
  * §2). It is proof that is kept as long as the profile exists, plus one year (ADR-0012 §5,
  * clarification), so it is never deleted along with the profile, its household or the account
- * that gave it: the database refuses that while the record is of a profile. Deleting the profile
- * detaches the record first, with the child's name and birth date in it (§2, clarification).
+ * that gave it: the database refuses that while the record refers to them. Deleting the profile
+ * detaches the record first, with the child's name and birth date in it, and deleting the account
+ * does so with the giver's name and e-mail address (§2, clarification).
  */
 export const parentalConsents = pgTable(
   'parental_consents',
@@ -301,10 +302,18 @@ export const parentalConsents = pgTable(
     childBirthDate: date(),
     /** When the profile was deleted, which starts the record's year (ADR-0012 §5, clarification). */
     profileDeletedAt: timestamp({ withTimezone: true }),
-    /** Who gave it: the account of an adult with parental responsibility for the child. */
-    givenBy: uuid()
-      .notNull()
-      .references(() => accounts.id, { onDelete: 'restrict' }),
+    /**
+     * Who gave it: the account of an adult with parental responsibility for the child; none once
+     * that account is deleted.
+     */
+    givenBy: uuid().references(() => accounts.id, { onDelete: 'restrict' }),
+    /**
+     * That person's name and e-mail address once their account is deleted, so the record still
+     * proves who consented (ADR-0012 §2, clarification). Shown to nobody. It doesn't start the
+     * record's year (§5, clarification).
+     */
+    giverName: text(),
+    giverEmail: text(),
     givenAt: timestamp({ withTimezone: true }).notNull(),
     /** The sentence they confirmed, exactly as they were shown it. */
     text: text().notNull(),
@@ -328,6 +337,14 @@ export const parentalConsents = pgTable(
           and ${t.profileDeletedAt} is null)
         or (${t.memberId} is null and ${t.childName} is not null and ${t.childName} <> ''
           and ${t.profileDeletedAt} is not null)`,
+    ),
+    // Given by an account, or by a deleted one's holder, by name and e-mail address. Each side is
+    // true or false, never null, as above.
+    check(
+      'parental_consents_giver',
+      sql`(${t.givenBy} is not null and ${t.giverName} is null and ${t.giverEmail} is null)
+        or (${t.givenBy} is null and ${t.giverName} is not null and ${t.giverName} <> ''
+          and ${t.giverEmail} is not null and ${t.giverEmail} <> '')`,
     ),
     check('parental_consents_text', sql`${t.text} <> ''`),
     check('parental_consents_language', sql`${t.language} ~ '^[a-z]{2,3}(-[A-Z]{2})?$'`),

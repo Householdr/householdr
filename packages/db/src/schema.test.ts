@@ -343,6 +343,42 @@ describe('guardians and consents of a child’s profile (ADR-0010 §9)', () => {
     }
   });
 
+  it('detach a consent from a deleted account only with the giver’s name and address (ADR-0012 §2)', async () => {
+    const child = await withChild();
+    const detached = { givenBy: null, giverName: 'Robin', giverEmail: 'robin@example.org' };
+    expect(await refusal(consentOf(child, detached))).toBeUndefined();
+    for (const fields of [
+      { givenBy: null },
+      { ...detached, giverName: null },
+      { ...detached, giverName: '' },
+      { ...detached, giverEmail: null },
+      { ...detached, giverEmail: '' },
+      // One given by an account takes its name and address from there.
+      { giverName: 'Robin' },
+      { giverEmail: 'robin@example.org' },
+      { giverName: 'Robin', giverEmail: 'robin@example.org' },
+    ]) {
+      expect(await refusal(consentOf(child, fields))).toBe('parental_consents_giver');
+    }
+  });
+
+  it('keep a consent whose giver’s account is deleted, of the child’s profile still (ADR-0012 §2, §5)', async () => {
+    const child = await withChild();
+    await consentOf(child);
+    const giver = { giverName: 'Robin', giverEmail: 'robin@example.org' };
+    await inHousehold(db, child.householdId, (tx) =>
+      tx.update(parentalConsents).set({ givenBy: null, ...giver }),
+    );
+    await db.delete(accounts).where(eq(accounts.id, child.accountId));
+    const kept = await inHousehold(db, child.householdId, (tx) =>
+      tx.select().from(parentalConsents),
+    );
+    // Its year hasn't started: the profile is still there.
+    expect(kept).toMatchObject([
+      { givenBy: null, ...giver, memberId: child.memberId, profileDeletedAt: null },
+    ]);
+  });
+
   it('keep the consent’s text, and its language as a language tag', async () => {
     const child = await withChild();
     for (const language of ['nl', 'en', 'nl-BE', 'fil', 'en-XA']) {
