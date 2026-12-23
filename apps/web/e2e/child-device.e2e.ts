@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   deviceOf,
   expect,
@@ -105,4 +106,68 @@ test('nothing of it shows while it isn’t released (CODE-20)', async ({
   await page.getByRole('link', { name: 'Correct Mia’s profile' }).click();
   await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Set up a device' })).toHaveCount(0);
+});
+
+test('works with the keyboard only, and fits 320 px, also with text at 200% (UI-7, UI-16)', async ({
+  page,
+  context,
+  baseURL,
+  browser,
+  accounts,
+  account,
+}) => {
+  /** Whether nothing sticks out of the right side of `shown`, with text at both sizes. */
+  const fits = async (shown: Page, state: string) => {
+    for (const size of ['100%', '200%']) {
+      const [content, width] = await shown.evaluate((fontSize) => {
+        const root = document.documentElement;
+        root.style.fontSize = fontSize;
+        const widths = [root.scrollWidth, root.clientWidth] as const;
+        root.style.fontSize = '';
+        return widths;
+      }, size);
+      expect(content, `${state}, text at ${size}`).toBeLessThanOrEqual(width);
+    }
+  };
+  await forceFlags(context, baseURL, flags);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addChild(id, 'Mia', '2017-03-02', account.email);
+
+  const tablet = await deviceOf(browser, 'tablet', flags);
+  const asking = await tablet.newPage();
+  await asking.setViewportSize({ width: 320, height: 800 });
+  await asking.goto('/sign-in/device?child');
+  await fits(asking, 'asking a parent');
+  await asking.getByRole('button', { name: 'Show a code' }).press('Enter');
+  const code = (await asking.getByRole('code').textContent()) ?? '';
+  await fits(asking, 'the code');
+
+  await signIn(page, account, `/households/${id}`);
+  await page.goto('/approve-device');
+  await fits(page, 'asking for the code');
+  await page.getByLabel('Code on the new device').fill(code);
+  await page.keyboard.press('Enter');
+  const own = page.getByRole('radio', { name: 'Me' });
+  await own.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('radio', { name: 'Mia' })).toBeChecked();
+  await fits(page, 'the child is chosen');
+  await page.keyboard.press('Tab');
+  const consent = page.getByRole('checkbox', { name: 'I have parental responsibility' });
+  await expect(consent).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'The device isn’t approved yet' })).toBeFocused();
+  await fits(page, 'without the consent');
+  await consent.focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('shows the child’s name')).toBeVisible();
+  await fits(page, 'approved');
+  await expect(asking.getByText('the account of Mia')).toBeVisible({ timeout: 15_000 });
+  await fits(asking, 'signed in');
+  await tablet.close();
 });
