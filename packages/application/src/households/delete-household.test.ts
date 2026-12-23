@@ -1,6 +1,7 @@
 import {
   accounts,
   activityLog,
+  assignments,
   households,
   members,
   notifications,
@@ -271,6 +272,18 @@ describe('a head who goes while the household is being deleted (ADR-0012 §6, cl
     expect(rows).toContainEqual({ name: 'Robin', showsName: false, agreed: true });
   });
 
+  it('either starts it or sees the other head leave when both happen at once (TEST-10)', async () => {
+    const { h, robin, alex } = await twoHeads();
+    // Each page said that the household stays, so whoever comes second changes nothing.
+    const [agreed, left] = await Promise.all([
+      agreeToDeletion(robin, { step: 'start' }),
+      leaveHousehold(alex, { shownAs: 'name', expected: '' }),
+    ]);
+    expect(agreed.ok).toBe(!left.ok);
+    expect(agreed.ok ? left : agreed).toEqual({ ok: false, error: 'changed' });
+    expect(await isClosed(h)).toBe(false);
+  });
+
   it('waits with closing it for 7 days after a recovery with a code (ADR-0030 §2)', async () => {
     const { h, robin, alex } = await twoHeads();
     await agree(robin);
@@ -379,18 +392,20 @@ describe('deleting an account (ADR-0010 §10, ADR-0012 §6, clarifications)', ()
     const h = await plannedHousehold(db);
     await h.task('Dishes', 20, 'daily', '2026-10-12');
     expect((await draftPlan(h.head, { week: '2026-10-12' })).ok).toBe(true);
-    const before = await h.plan('2026-10-12');
     await agree(recent(h.head));
     const closed = await closedAt(h);
     h.clock.advance({ hours: 5 });
     expect(await remove(await deleting(h, h.robin))).toEqual({ ok: true });
-    // Alex isn't made head, the draft stays as it was, and so does the moment it closed.
+    // Alex isn't made head, and it closed when it did. The draft no longer counts on Robin.
     expect(
       await h.inIt((tx) =>
         tx.select({ role: members.role }).from(members).where(ne(members.id, h.robin)),
       ),
     ).toEqual([{ role: 'adult' }]);
-    expect((await h.plan('2026-10-12'))?.version).toBe(before?.version);
+    const drafted = await h.inIt((tx) =>
+      tx.selectDistinct({ member: assignments.memberId }).from(assignments),
+    );
+    expect(drafted).toEqual([{ member: h.alex }]);
     expect(await closedAt(h)).toEqual(closed);
   });
 });

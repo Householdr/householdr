@@ -172,12 +172,18 @@ describe('the page to delete the household (ADR-0012 §6, clarification)', () =>
     }
   });
 
-  it('is not found while its flag is off (CODE-20)', async () => {
+  it('is not found, nor shown on the household’s page, while its flag is off (CODE-20)', async () => {
     const { robin } = await founded();
     const off = { ...robin, flags: { ...robin.flags, 'household-deletion': false } };
     expect(await page(off)).toBe(404);
     expect(await agree(off, 'start')).toBe(404);
     expect(await cancel(off)).toBe(404);
+    // As when the flag goes off again once a deletion has started.
+    await agree(robin, 'start');
+    const household = (locals: object) =>
+      householdLoad(event(locals) as unknown as Parameters<typeof householdLoad>[0]);
+    expect(await household(robin)).toMatchObject({ deletion: { agreed: true } });
+    expect(await household(off)).toMatchObject({ deletion: null });
   });
 
   it('closes the household as the only head who hasn’t agreed steps down, who is told so', async () => {

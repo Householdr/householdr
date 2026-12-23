@@ -515,10 +515,10 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > - When a head is **suspended** ([ADR-0018](0018-household-safety.md) §8), or declines being head
 >   after being named ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3), the
 >   deletion is **cancelled**, and the other heads can start again.
-> - In a household that has **closed**, a membership that ends changes nothing else: nobody becomes
->   head, nothing is planned again, and the 14 days run on.
-> - Heads always get the notice that it started, by push and in the morning e-mail, whatever they
->   chose for other notifications.
+> - In a household that has **closed**, nobody becomes head when a membership ends, and the 14 days
+>   run on.
+> - The activity log shows only a head's own starting, confirming and cancelling. A deletion that
+>   ends in another way gives no entry.
 
 ### 7. Children
 
