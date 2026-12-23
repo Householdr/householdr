@@ -10,7 +10,7 @@ import {
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdActivity } from '../households/activity';
 import { membership, type HouseholdContext } from '../households/membership';
@@ -476,6 +476,34 @@ describe('viewPlan, with completions (ADR-0006 §4, ADR-0018 §3)', () => {
       completable: false,
       completion: { ...shown, at: null, mayUndo: false },
     });
+  });
+
+  it('lists whom it credits by the name it shows, former members last', async () => {
+    const h = await household();
+    const occurrence = await occurrenceOf(h, 'Robin');
+    await completed(h.head, occurrence, [h.alex, h.kim, h.robin, h.samId]);
+    await h.inIt((tx) =>
+      tx
+        .update(members)
+        .set({ accountId: null, leftAt: new Date(h.clock.now().epochMilliseconds) })
+        .where(inArray(members.id, [h.alex, h.kim])),
+    );
+    const doers = [
+      { id: h.robin, name: 'Robin' },
+      { id: h.samId, name: 'Sam' },
+      ...[h.alex, h.kim].toSorted().map((id) => ({ id, name: null })),
+    ];
+    expect((await itemOf(h.head, occurrence))?.completion?.doers).toEqual(doers);
+    // As does the answer to who else did it.
+    expect(await completeOccurrence(h.head, { occurrence })).toEqual({
+      ok: false,
+      error: 'already-done',
+      doers,
+    });
+    // Under their name again, they are in its place.
+    await h.inIt((tx) => tx.update(members).set({ showsName: true }).where(eq(members.id, h.alex)));
+    const names = (await itemOf(h.head, occurrence))?.completion?.doers.map((doer) => doer.name);
+    expect(names).toEqual(['Alex', 'Robin', 'Sam', null]);
   });
 
   it('shows the exact time to everyone on a task at set times', async () => {

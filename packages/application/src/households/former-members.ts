@@ -1,5 +1,5 @@
 import { members } from '@householdr/db';
-import { isNull, sql } from 'drizzle-orm';
+import { asc, isNull, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 
 // Former members: those who left or were removed keep their record for the household's history,
@@ -19,3 +19,9 @@ export const shownName = (
   sql<
     string | null
   >`case when ${table.leftAt} is null or ${table.showsName} then ${table.name} end`;
+
+/**
+ * The order of a list of members: by the name it shows, former members last. Those it shows alike
+ * are in the fixed order of their ids.
+ */
+export const byShownName = () => [asc(shownName()), asc(members.id)];

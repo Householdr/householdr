@@ -75,11 +75,9 @@ export const load = (async ({ locals, url }) => {
 }) satisfies PageServerLoad;
 
 export const actions = {
-  // A member the last head named head takes it on or declines it, while leaving's release flag is
-  // on (ADR-0018 §2, clarification; CODE-20).
+  // A member the last head named head takes it on or declines it (ADR-0018 §2, clarification).
   answerHeadRole: async ({ locals, request }) => {
     const context = await householdContext(locals);
-    if (!locals.flags.leaving) error(404);
     const answer = (await request.formData()).get('answer');
     const result = await answerHeadRole(context, { answer });
     if (result.ok) return { answered: answer === 'decline' ? 'declined' : 'took on' };

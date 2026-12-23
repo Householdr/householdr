@@ -22,9 +22,9 @@ import {
   type Role,
   type UnassignedCause,
 } from '@householdr/domain';
-import { asc, eq, inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { inPlanWeek } from '../completions/completion-week';
-import { shownName } from '../households/former-members';
+import { byShownName, shownName } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from './planning';
 import { pendingSwaps, type PendingSwap } from './swaps';
@@ -418,7 +418,7 @@ async function completionsOf(tx: Transaction, occurrenceIds: string[]) {
         rows.map((row) => row.id),
       ),
     )
-    .orderBy(asc(members.name), asc(members.id));
+    .orderBy(...byShownName());
   return new Map(
     rows.map((row): [string, Completed] => [
       row.occurrence,

@@ -316,19 +316,10 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
   });
 
   it('pushes a naming as head at once, and drops one held in quiet hours once answered', async () => {
-    const released = (context: PushDeliveryContext) => ({
-      ...context,
-      flags: settableFlags({ 'membership-notifications': true }),
-    });
-    // Monday 12 October, 10:00 in Brussels: Alex leaves, naming Robin head. No push while its
-    // kind isn't released (CODE-20).
-    const unreleased = await household();
-    const at10 = Temporal.Instant.from('2026-10-12T08:00:00Z');
-    unreleased.h.clock.advance(unreleased.h.clock.now().until(at10));
-    expect(await preparePush(unreleased.context, await namesRobin(unreleased.h))).toBeNull();
+    // Monday 12 October, 10:00 in Brussels: Alex leaves, naming Robin head.
     const sent = await household();
     sent.h.clock.advance(sent.h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
-    expect(await preparePush(released(sent.context), await namesRobin(sent.h))).toMatchObject({
+    expect(await preparePush(sent.context, await namesRobin(sent.h))).toMatchObject({
       about: { kind: 'head.named' },
     });
     // At 22:00, in Robin's quiet hours, it waits; Robin takes the role on before they end, so it
@@ -336,11 +327,11 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     const night = await household();
     night.h.clock.advance(night.h.clock.now().until(Temporal.Instant.from('2026-10-12T20:00:00Z')));
     const held = await namesRobin(night.h);
-    expect(await preparePush(released(night.context), held)).toBeNull();
+    expect(await preparePush(night.context, held)).toBeNull();
     expect(await dueAt(night.h, held.notification)).toBe('2026-10-13T05:30:00.000Z');
     expect(await answerHeadRole(night.h.head, { answer: 'take on' })).toEqual({ ok: true });
     night.h.clock.advance(night.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
-    expect(await preparePush(released(night.context), held)).toBeNull();
+    expect(await preparePush(night.context, held)).toBeNull();
     expect(await dueAt(night.h, held.notification)).toBeNull();
   });
 
