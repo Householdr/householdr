@@ -165,3 +165,8 @@ export function byName<T extends { name: string; id?: string }>(list: readonly T
     (a, b) => a.name.localeCompare(b.name, locale) || (a.id ?? '').localeCompare(b.id ?? ''),
   );
 }
+
+/** The tasks' names as the reader reads them, in the order of `byName`. */
+export function namesOf(tasks: readonly TaskName[]): string[] {
+  return byName(tasks.map((task) => ({ name: nameOf(task) }))).map(({ name }) => name);
+}

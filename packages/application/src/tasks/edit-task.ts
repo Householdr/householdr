@@ -53,8 +53,9 @@ export type EditTaskResult =
  * any time that week or at set times (§4, clarification). Its minimum age, constraints and link
  * are replaced by those sent, for members and other tasks of the household (ADR-0001 §3, §7, with
  * their clarifications). Saved
- * unchanged, the task keeps its version. Without a name, it keeps the one it has, so a template's
- * copy keeps following its template's name (ADR-0016 §6); with one, that is its name from then on.
+ * unchanged, the task keeps its version. Without a name, a template's copy keeps following its
+ * template's (ADR-0016 §6); with one, that is its name from then on. A task with a name of its own
+ * needs one, so a form loaded while it still followed its template hears of the new name (§5).
  */
 export async function editTask(context: HouseholdContext, input: unknown): Promise<EditTaskResult> {
   if (!can(context.member, { action: 'household.tasks' })) {
@@ -81,9 +82,10 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
       start: current.start,
       ...(current.schedule && { schedule: scheduleOfAdvanced(current.schedule) }),
     };
-    // Without a name, it keeps its own, or its template's; the form's checks still need one.
-    const keepsName = v.is(v.looseObject({ name: v.optional(v.undefined()) }), input);
-    const sent = keepsName ? { ...input, name: current.name ?? current.template } : input;
+    // Without a name, a copy keeps following its template's; the form's checks still need one.
+    const follows =
+      current.name === undefined && v.is(v.looseObject({ name: v.optional(v.undefined()) }), input);
+    const sent = follows ? { ...input, name: current.template } : input;
     const parsed = v.safeParse(taskInput(today, kept), sent);
     const seen = v.safeParse(v.looseObject({ version }), input);
     const memberIds = new Set((await constrainedMembers(tx)).map(({ id }) => id));
@@ -100,7 +102,7 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
       return { ok: false, error: 'invalid', fields: refusedFields(issues) };
     }
     const next = parsed.output;
-    const name = keepsName ? (current.name ?? null) : next.name;
+    const name = follows ? null : next.name;
     const areaId = next.areaId ?? null;
     // In one of the household's areas, if any (ADR-0001 §1, clarification).
     if (areaId !== null && !(await areasOf(tx)).some(({ id }) => id === areaId)) {

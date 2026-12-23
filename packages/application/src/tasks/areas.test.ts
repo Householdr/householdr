@@ -3,7 +3,7 @@ import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planningOf } from '../plans/planning';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { areaNamesByLanguage as areaNames, catalogueArea, untilWaitedOn } from '../testing';
+import { areaNamesByLanguage as areaNames, catalogueArea, lockWaits } from '../testing';
 import { addTask } from './add-task';
 import { addArea, listAreas, removeArea, renameArea } from './areas';
 import { editTask } from './edit-task';
@@ -71,7 +71,7 @@ describe('areas (ADR-0001 §1, clarification)', () => {
         .values({ householdId: h.householdId, name: 'Keuken' })
         .returning({ id: areas.id });
       adding = addArea(h.head, { name: 'keuken', areaNames });
-      await untilWaitedOn(tx);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
     });
     expect(await adding).toEqual({ ok: false, error: 'taken', areaId: added?.id });
   });
@@ -90,7 +90,7 @@ describe('areas (ADR-0001 §1, clarification)', () => {
         .values({ householdId: h.householdId, name: null, template: 'kitchen' })
         .returning({ id: areas.id });
       renaming = renameArea(h.head, { areaId: attic, name: 'keuken', areaNames });
-      await untilWaitedOn(tx);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
     });
     expect(await renaming).toEqual({ ok: false, error: 'taken', areaId: kitchen?.id });
   });

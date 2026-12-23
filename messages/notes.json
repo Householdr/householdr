@@ -3714,7 +3714,7 @@
     "note": "Link in the setup box on the household's page to the template catalogue.",
     "needsReview": ["nl"]
   },
-  "home.title": {
+  "home.questions-title": {
     "note": "Heading of the questions about the home (setup step 3, ADR-0007 §2), above the catalogue of chores.",
     "needsReview": ["nl"]
   },

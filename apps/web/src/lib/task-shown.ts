@@ -1,7 +1,7 @@
 import type { EditableTask } from '@householdr/application';
 import { scheduleData } from '#lib/task-schedule.js';
 import { windowData, windowValues } from '#lib/task-window.js';
-import { nameOf } from '#lib/template-names.js';
+import { nameOf, namesOf } from '#lib/template-names.js';
 
 /**
  * A task as the pages that change it show it, its first time as `YYYY-MM-DD`, and its interval, if
@@ -17,7 +17,7 @@ export const shownTask = (task: EditableTask) => ({
   everyUnit: task.every?.unit ?? 'weeks',
   window: task.window && windowData(task.window),
   schedule: task.schedule && scheduleData(task.schedule),
-  sharedWith: task.sharedWith.map(nameOf),
+  sharedWith: namesOf(task.sharedWith),
   // Its link is the form's to show, by the task's id.
   linkedTo: undefined,
   ...windowValues(task.window),
