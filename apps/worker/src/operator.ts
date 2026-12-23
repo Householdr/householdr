@@ -1,5 +1,6 @@
-// The operator's commands (ADR-0018 §8, clarifications), run by hand in the worker's container:
-// docs/self-hosting.md says how. They print ids and counts, never a name or an address (SEC-3).
+// The operator's commands (ADR-0018 §2, §8, clarifications), run by hand in the worker's container:
+// docs/self-hosting.md says how. They print ids and counts, never a name or an address (SEC-3), but
+// for `data`, whose file is for the person themselves (ADR-0012 §6).
 import { parseArgs } from 'node:util';
 import { systemClock } from '@householdr/adapters';
 import {
@@ -9,15 +10,25 @@ import {
   type Clock,
   type Database,
 } from '@householdr/application';
-import { liftSuspension, suspendAccount } from '@householdr/auth';
+import {
+  deleteForSuspended,
+  exportForSuspended,
+  leaveForSuspended,
+  liftSuspension,
+  suspendAccount,
+} from '@householdr/auth';
+import { templateName } from './template-names';
 
 const usage = `Usage:
   suspend <account> --reason <taken-over|lost-access|misuse> --case <number> [--confirm]
   lift <account>
   invite-head <account of its suspended head> --household <id>
   close --household <id> [--confirm]
+  leave <suspended account> --household <id> [--show-name] [--confirm]
+  delete <suspended account> [--show-name] [--confirm]
+  data <suspended account>
 <account> is --account <id> or --email <address>, one of the two.
-Without --confirm, suspend and close only show what they would do.`;
+Without --confirm, suspend, close, leave and delete only show what they would do.`;
 
 /** What a command prints, and whether it did what was asked. */
 interface Answer {
@@ -47,6 +58,7 @@ export async function operate(context: OperatorContext, args: string[]): Promise
         reason: { type: 'string' },
         case: { type: 'string' },
         household: { type: 'string' },
+        'show-name': { type: 'boolean', default: false },
         confirm: { type: 'boolean', default: false },
       },
     });
@@ -76,6 +88,13 @@ export async function operate(context: OperatorContext, args: string[]): Promise
     };
   }
   if (command === 'close') return close(context, values);
+  if (command === 'leave' || command === 'delete') return end(context, command, values);
+  if (command === 'data') {
+    const result = await exportForSuspended({ ...context, templateName }, values);
+    return result.ok
+      ? { ok: true, lines: [JSON.stringify(result.data, null, 2)] }
+      : refused(`Refused: ${result.error}`);
+  }
   return refused(usage);
 }
 
@@ -129,6 +148,46 @@ async function suspend(
   };
 }
 
+/** Leaves a household for a suspended account, or deletes the account (ADR-0018 §2, clarification). */
+async function end(
+  context: OperatorContext,
+  command: 'leave' | 'delete',
+  values: {
+    account?: string;
+    email?: string;
+    household?: string;
+    'show-name': boolean;
+    confirm: boolean;
+  },
+): Promise<Answer> {
+  const { confirm, 'show-name': showsName } = values;
+  const how = { showsName, preview: !confirm };
+  const result = await (command === 'leave' ? leaveForSuspended : deleteForSuspended)(
+    context,
+    values,
+    how,
+  );
+  if (!result.ok) return refused(`Refused: ${result.error}`);
+  const [done, would] = command === 'leave' ? ['Left', 'Would leave'] : ['Deleted', 'Would delete'];
+  return {
+    ok: true,
+    lines: [
+      `${confirm ? done : would}: account ${result.accountId}`,
+      `Households: ${String(result.households.length)}`,
+      ...result.households.map(({ household, closes, newHead }) =>
+        [
+          `- ${household}: ${closes ? 'closes' : 'goes on'}`,
+          ...(newHead ? [`new head ${newHead}`] : []),
+        ].join(' '),
+      ),
+      ...(result.unguarded
+        ? [`Children left without a guardian: ${String(result.unguarded)}`]
+        : []),
+      ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
+    ],
+  };
+}
+
 /** The program: connects as the worker does, runs one command, prints its answer and says how it went. */
 async function main(args: string[], env: Record<string, string | undefined>) {
   const url = env.DATABASE_URL;
@@ -137,7 +196,9 @@ async function main(args: string[], env: Record<string, string | undefined>) {
   const { db, close } = await connect(url, () => undefined);
   try {
     const answer = await operate({ db, clock: systemClock, origin }, args);
-    process.stdout.write(`${answer.lines.join('\n')}\n`);
+    // A refusal apart, so that it never ends up in the file `data` is sent to.
+    const output = answer.ok ? process.stdout : process.stderr;
+    await new Promise((written) => output.write(`${answer.lines.join('\n')}\n`, written));
     return answer.ok;
   } finally {
     await close();

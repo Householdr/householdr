@@ -135,8 +135,39 @@ describe('the operator’s commands', () => {
     });
   });
 
+  it('leave, delete and get the data for a suspended account, in ids and counts (ADR-0018 §2)', async () => {
+    const { email, id, household } = await head();
+    const named = `--account ${id}`;
+    const refusal = { ok: false, lines: ['Refused: not-suspended'] };
+    const leave = `leave ${named} --household ${household}`;
+    for (const line of [leave, `delete ${named}`, `data ${named}`]) {
+      expect(await run(line)).toEqual(refusal);
+    }
+    await run(`suspend ${named} --reason taken-over --case 10 --confirm`);
+    const data = await run(`data ${named}`);
+    expect(JSON.parse(data.lines.join('\n'))).toMatchObject({ account: { email } });
+    const nothing = 'Nothing has changed. Add --confirm to do it.';
+    const effects = ['Households: 1', `- ${household}: closes`];
+    expect(await run(`delete ${named}`)).toEqual({
+      ok: true,
+      lines: [`Would delete: account ${id}`, ...effects, nothing],
+    });
+    expect(await run(leave)).toEqual({
+      ok: true,
+      lines: [`Would leave: account ${id}`, ...effects, nothing],
+    });
+    expect(await run(`${leave} --show-name --confirm`)).toEqual({
+      ok: true,
+      lines: [`Left: account ${id}`, ...effects],
+    });
+    expect(await run(`delete ${named} --confirm`)).toEqual({
+      ok: true,
+      lines: [`Deleted: account ${id}`, 'Households: 0'],
+    });
+  });
+
   it('say how they are typed when they can’t be read', async () => {
-    for (const line of ['', 'delete', 'suspend now', 'lift --everyone']) {
+    for (const line of ['', 'erase', 'suspend now', 'lift --everyone']) {
       expect(await run(line)).toMatchObject({
         ok: false,
         lines: [expect.stringMatching(/^Usage:/) as string],

@@ -122,6 +122,7 @@ export {
   deleteExpiredExports,
   downloadDataExport,
 } from './accounts/data-export';
+export { accountExport } from './accounts/export-account';
 export type { TemplateName } from './accounts/export-household';
 export {
   changeShownAs,

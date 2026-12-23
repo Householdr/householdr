@@ -246,6 +246,31 @@ you close it.
 docker compose exec worker /nodejs/bin/node build/operator.js close --household <id>
 ```
 
+**Someone who is suspended** can't leave a household, delete their account or download their data in the
+app, but can ask you to ([ADR-0018](adr/0018-household-safety.md) §2). Do it once you are certain who
+asks, within a month ([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). These refuse an account
+that isn't suspended, as its holder does this in the app:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js leave --account <id> --household <id>
+docker compose exec worker /nodejs/bin/node build/operator.js delete --account <id>
+docker compose exec -T worker /nodejs/bin/node build/operator.js data --account <id> > data.json
+```
+
+Without `--confirm`, the first two only show what they would do: which households close, and who
+becomes head. Ask how the households' history should show the person: as "Former member", or under
+their name with `--show-name`. The file holds everything about the account, so hand it over in a way
+only they can open, not by e-mail to the account's address, and then delete it.
+
+## Changing a child's profile when guardians disagree
+
+A head can't correct or delete a child's profile while another guardian has a say, and may come to you
+([ADR-0029](adr/0029-guardians-approve-changes-to-a-childs-profile.md)). There is no command for this.
+Ask for documented evidence, such as a court's decision, and don't act on what one of them says
+([ADR-0018](adr/0018-household-safety.md) §6). If it shows that someone is no longer a guardian, you
+end that guardianship by hand in the database, in `profile_guardians`, and the head makes the change in
+the app. Keep a note of what you did and why with your case. Without such evidence, change nothing.
+
 ## Upgrading
 
 There are no update checks, so watch the repository's releases and security advisories on GitHub

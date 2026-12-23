@@ -1,0 +1,248 @@
+import { createHousehold } from '@householdr/application';
+import { lockWaits } from '@householdr/application/testing';
+import {
+  accountEmails,
+  accounts,
+  dataExports,
+  households,
+  inHousehold,
+  members,
+  notifications,
+  plans,
+  profileGuardians,
+  suspensions,
+} from '@householdr/db';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { deleteForSuspended, exportForSuspended, leaveForSuspended } from './suspended-rights';
+import { liftSuspension, suspendAccount } from './suspension';
+import { createTestAccount, testSignInContext } from './testing';
+
+// What the operator does for someone whose account is suspended (ADR-0018 §2, clarification), on a
+// real database (TEST-11).
+
+let test: Awaited<ReturnType<typeof testSignInContext>>;
+let context: Awaited<ReturnType<typeof testSignInContext>>['context'];
+beforeAll(async () => {
+  test = await testSignInContext();
+  context = test.context;
+});
+afterAll(() => test.close());
+
+let next = 0;
+const newAccount = async () => {
+  const email = `person-${String(++next)}@example.org`;
+  return { email, id: await createTestAccount(context.auth, { email, password: 'correct horse' }) };
+};
+const suspend = async (account: string) => {
+  const why = { account, reason: 'taken-over', caseNumber: '2026-1' };
+  expect(await suspendAccount(context, why, { preview: false })).toMatchObject({ ok: true });
+};
+
+/** Ash Lane, which Robin heads and Sam is an adult of, both with an account. */
+const ashLane = async () => {
+  const [robin, sam] = [await newAccount(), await newAccount()];
+  const made = await createHousehold(
+    {
+      db: context.db,
+      actor: { account: robin.id, twoFactor: true },
+      account: { id: robin.id, managed: false, guardians: [] },
+    },
+    {
+      name: 'Ash Lane',
+      headName: 'Robin',
+      country: 'BE',
+      timeZone: 'Europe/Brussels',
+      language: 'en',
+      weekStartDay: 1,
+      adult: true,
+    },
+  );
+  if (!made.ok) throw new Error(`No household: ${made.error}`);
+  const { householdId } = made;
+  await inHousehold(context.db, householdId, (tx) =>
+    tx.insert(members).values({ householdId, name: 'Sam', role: 'adult', accountId: sam.id }),
+  );
+  const people = () =>
+    inHousehold(context.db, householdId, (tx) => tx.select().from(members).orderBy(members.name));
+  const [r, s] = await people();
+  if (!r || !s) throw new Error('No members');
+  // A published week with both in it, so the history keeps them when they leave.
+  const at = new Date();
+  const [weekStart, weekEnd] = ['2026-10-05', '2026-10-11'];
+  await inHousehold(context.db, householdId, (tx) =>
+    tx.insert(plans).values({
+      householdId,
+      weekStart,
+      weekEnd,
+      status: 'published',
+      draftedAt: at,
+      publishedAt: at,
+    }),
+  );
+  return { householdId, robin, sam, people, ids: { robin: r.id, sam: s.id } };
+};
+type Household = Awaited<ReturnType<typeof ashLane>>;
+
+const now = { showsName: false, preview: false };
+const isThere = async (account: string) =>
+  (await context.db.$count(accounts, eq(accounts.id, account))) === 1;
+
+/** Runs `work` up to where it waits for the suspension, which is lifted by then. */
+const asLifted = async <T>(account: string, work: () => Promise<T>) => {
+  const [lifted, going] = [Promise.withResolvers<null>(), Promise.withResolvers<null>()];
+  const lifting = context.db.transaction(async (tx) => {
+    await tx
+      .update(suspensions)
+      .set({ endedAt: new Date() })
+      .where(eq(suspensions.accountId, account));
+    lifted.resolve(null);
+    await going.promise;
+  });
+  await lifted.promise;
+  const working = work();
+  await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+  going.resolve(null);
+  await lifting;
+  return working;
+};
+
+describe('leaving a household for a suspended account', () => {
+  const leave = ({ householdId: household }: Household, account: string, how = now) =>
+    leaveForSuspended(context, { account, household }, how);
+
+  it('leaves as the app does, once it isn’t a preview, and tells only the heads', async () => {
+    const h = await ashLane();
+    await suspend(h.robin.id);
+    const result = {
+      ok: true,
+      accountId: h.robin.id,
+      households: [{ household: h.householdId, closes: false, newHead: null }],
+      unguarded: 0,
+    };
+    expect(await leave(h, h.robin.id, { ...now, preview: true })).toEqual(result);
+    expect(await h.people()).toMatchObject([{ leftAt: null }, { role: 'head' }]);
+    expect(await leave(h, h.robin.id)).toEqual(result);
+    expect(await h.people()).toMatchObject([
+      { accountId: null, showsName: false, leftAt: expect.any(Date) as Date },
+      { role: 'head', leftAt: null },
+    ]);
+    const told = await inHousehold(context.db, h.householdId, (tx) =>
+      tx.select().from(notifications),
+    );
+    expect(told.map(({ memberId }) => memberId)).not.toContain(h.ids.robin);
+    expect(await context.db.$count(accountEmails, eq(accountEmails.accountId, h.robin.id))).toBe(0);
+    // Not a member any more, and the account is still there.
+    expect(await leave(h, h.robin.id)).toEqual({ ok: false, error: 'not-allowed' });
+    expect(await isThere(h.robin.id)).toBe(true);
+  });
+
+  it('shows their name if they chose that', async () => {
+    const h = await ashLane();
+    await suspend(h.robin.id);
+    await leave(h, h.robin.id, { ...now, showsName: true });
+    expect(await h.people()).toMatchObject([{ showsName: true }, { role: 'head' }]);
+  });
+
+  it('says who becomes head, and that a household closes', async () => {
+    const h = await ashLane();
+    await suspend(h.robin.id);
+    await suspend(h.sam.id);
+    // Sam became head as Robin was suspended.
+    expect(await leave(h, h.sam.id)).toMatchObject({
+      households: [{ closes: false, newHead: h.ids.robin }],
+    });
+    expect(await leave(h, h.robin.id)).toMatchObject({
+      households: [{ closes: true, newHead: null }],
+    });
+    const [household] = await inHousehold(context.db, h.householdId, (tx) =>
+      tx.select().from(households),
+    );
+    expect(household?.closedAt).not.toBeNull();
+  });
+
+  it('refuses a household they aren’t in, and an account that isn’t suspended', async () => {
+    const [h, other] = [await ashLane(), await ashLane()];
+    expect(await leave(h, h.robin.id)).toEqual({ ok: false, error: 'not-suspended' });
+    await suspend(h.robin.id);
+    expect(await leave(other, h.robin.id)).toEqual({ ok: false, error: 'not-allowed' });
+    const { id: account } = h.robin;
+    expect(await leaveForSuspended(context, { account }, now)).toEqual({
+      ok: false,
+      error: 'not-allowed',
+    });
+  });
+
+  it('changes nothing when the suspension is lifted meanwhile', async () => {
+    const h = await ashLane();
+    await suspend(h.robin.id);
+    expect(await asLifted(h.robin.id, () => leave(h, h.robin.id))).toEqual({
+      ok: false,
+      error: 'not-suspended',
+    });
+    expect(await h.people()).toMatchObject([{ leftAt: null }, { leftAt: null }]);
+  });
+});
+
+describe('deleting a suspended account', () => {
+  it('does what the app does, once it isn’t a preview', async () => {
+    const h = await ashLane();
+    await inHousehold(context.db, h.householdId, async (tx) => {
+      const { householdId } = h;
+      const [mia] = await tx
+        .insert(members)
+        .values({ householdId, name: 'Mia', role: 'child', birthDate: '2019-03-02' })
+        .returning({ id: members.id });
+      await tx
+        .insert(profileGuardians)
+        .values({ householdId, memberId: mia?.id ?? '', accountId: h.robin.id });
+    });
+    await suspend(h.robin.id);
+    const { email } = h.robin;
+    const result = {
+      ok: true,
+      accountId: h.robin.id,
+      households: [{ household: h.householdId, closes: false, newHead: null }],
+      unguarded: 1,
+    };
+    expect(await deleteForSuspended(context, { email }, { ...now, preview: true })).toEqual(result);
+    expect(await isThere(h.robin.id)).toBe(true);
+    expect(await deleteForSuspended(context, { email }, now)).toEqual(result);
+    expect(await isThere(h.robin.id)).toBe(false);
+    expect(await deleteForSuspended(context, { email }, now)).toEqual({
+      ok: false,
+      error: 'not-found',
+    });
+  });
+
+  it('refuses an account that isn’t suspended, or whose suspension is lifted meanwhile', async () => {
+    const { id: account } = await newAccount();
+    const refused = { ok: false, error: 'not-suspended' };
+    const erase = () => deleteForSuspended(context, { account }, now);
+    expect(await erase()).toEqual(refused);
+    await suspend(account);
+    expect(await asLifted(account, erase)).toEqual(refused);
+    expect(await isThere(account)).toBe(true);
+  });
+});
+
+describe('the data of a suspended account', () => {
+  it('is what the app’s own file holds, without an export kept or an e-mail', async () => {
+    const h = await ashLane();
+    const { id: account, email } = h.robin;
+    const using = { ...context, templateName: () => 'Bins' };
+    expect(await exportForSuspended(using, { account })).toEqual({
+      ok: false,
+      error: 'not-suspended',
+    });
+    await suspend(account);
+    expect(await exportForSuspended(using, { account })).toMatchObject({
+      ok: true,
+      data: { account: { email }, households: [{ name: 'Ash Lane' }] },
+    });
+    expect(await context.db.$count(dataExports, eq(dataExports.accountId, account))).toBe(0);
+    expect(await context.db.$count(accountEmails, eq(accountEmails.accountId, account))).toBe(0);
+    await liftSuspension(context, { account });
+    expect(await exportForSuspended(using, { account })).toMatchObject({ ok: false });
+  });
+});

@@ -1,4 +1,4 @@
-import { households, inHousehold, members } from '@householdr/db';
+import { households, inHousehold, members, type Transaction } from '@householdr/db';
 import { can, supportServiceIn, type SupportService } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -47,10 +47,11 @@ type LeaveHouseholdResult =
  * head by the rule. The household sees only that they are no longer in it, and who its heads are:
  * nothing is logged, and only its heads are told, in the app, that the membership ended; not even
  * whoever gets a task of theirs is (ADR-0018 §7–§8; ADR-0014 §2, clarification). An adult they
- * named head is told so, as the membership change a head needs.
+ * named head is told so, as the membership change a head needs. Given a transaction as its database,
+ * it joins that.
  */
 export async function leaveHousehold(
-  context: HouseholdContext,
+  context: Omit<HouseholdContext, 'db'> & { db: HouseholdContext['db'] | Transaction },
   input: unknown,
 ): Promise<LeaveHouseholdResult> {
   const self = context.member;
