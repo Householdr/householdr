@@ -145,6 +145,76 @@ test('a form being filled in is never replaced: a message offers to load the pag
     await expect(tab.getByRole('status')).toHaveText('The settings are saved.');
     await expect(load).toBeVisible();
     await expect(name).toHaveValue('Alex’s place');
+    // Robin, who only looks at the settings by now, sees them change.
+    await expect(page.getByLabel('Household name')).toHaveValue('Oak Lane');
+
+    // Sent after all, it says what it conflicts with, and stays as it is while others go on.
+    await other.getByRole('button', { name: 'Save the settings' }).click();
+    const conflict = other.getByRole('region', { name: 'Saving didn’t work' });
+    await expect(conflict).toBeFocused();
+    await page.getByLabel('Household name').fill('Birch Lane');
+    await page.getByRole('button', { name: 'Save the settings' }).click();
+    await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+    await expect(load).toBeVisible();
+    await expect(conflict).toBeFocused();
+    await expect(name).toHaveValue('Alex’s place');
+  } finally {
+    await device.close();
+  }
+});
+
+test('a choice someone has open stays open, and the plan follows once they close it', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, account.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+
+  // Robin opens a choice while the page loads again for the first time.
+  let answer = () => {};
+  const opened = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/__data.json*', async (route) => {
+    await opened;
+    await route.continue();
+  });
+  const loading = page.waitForRequest('**/__data.json*');
+  await page.goto(`/households/${id}/plan`);
+  await loading;
+  const vacuum = page.getByRole('listitem').filter({ hasText: 'Vacuum' });
+  const summary = vacuum.getByText('Move to someone else');
+  const choice = vacuum.getByRole('group', { name: 'Who does it?' });
+  await summary.click();
+  const loaded = page.waitForResponse('**/__data.json*');
+  answer();
+  await (await loaded).finished();
+
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/plan`);
+    await other.getByRole('checkbox', { name: /^Done: Dishes, / }).click();
+    await expect(other.getByRole('checkbox', { name: /^Done: Dishes, / })).toBeChecked();
+
+    // Alex did the other task: Robin's choice stays as it is, with a message.
+    const dishes = page.getByRole('listitem').filter({ hasText: 'Dishes' });
+    await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
+    await expect(choice).toBeVisible();
+    await expect(dishes).not.toContainText('Done today');
+    await expectAccessible(page, 'a choice open while the plan changed');
+    await summary.click();
+    await expect(dishes).toContainText('Done today by Alex.');
+    await expect(page.getByRole('button', { name: 'Load again' })).toHaveCount(0);
   } finally {
     await device.close();
   }

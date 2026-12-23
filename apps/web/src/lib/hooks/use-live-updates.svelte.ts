@@ -1,4 +1,4 @@
-import { refreshAll } from '$app/navigation';
+import { afterNavigate, refreshAll } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { tick } from 'svelte';
@@ -42,17 +42,20 @@ function focusPath() {
 function keepFocus(path: HTMLElement[]) {
   if (document.activeElement !== document.body) return;
   const [element] = path;
-  const nearest = path.find((candidate) => candidate.isConnected);
+  // Made again elsewhere on the page, as in a task that went to someone else, it keeps its id.
+  const again = element?.id ? document.getElementById(element.id) : null;
+  const nearest = again ?? path.find((candidate) => candidate.isConnected);
   if (!nearest) return;
-  if (nearest !== element && nearest.tabIndex < 0) nearest.tabIndex = -1;
+  if (nearest !== again && nearest !== element && nearest.tabIndex < 0) nearest.tabIndex = -1;
   nearest.focus({ preventScroll: true });
 }
 
 /**
  * Keeps an open page of household `household` as it is now (ADR-0019 §1, §3, §4): it holds one
  * stream, which says only that something changed, and loads the page again when that is of a kind the
- * page shows, by its data's `live`. It waits while a form is being filled in, a finger or button is
- * down, or the pointer is on a list that may get another order; `waiting` then says so. It never
+ * page shows, by its data's `live`. It waits while a form is being filled in, is on its way or didn't
+ * go through, a choice is open, a finger or button is down, or the pointer is on a list that may get
+ * another order; `waiting` then says so. It never
  * moves the focus or the scroll position. `said` tells what others changed, for the live region.
  */
 export function useLiveUpdates(household: () => string) {
@@ -65,6 +68,21 @@ export function useLiveUpdates(household: () => string) {
       : null,
   );
 
+  /** The forms being filled in: typed or chosen in, and not gone through since. */
+  let edited: Element[] = [];
+  /** The form on its way to the server. */
+  let sent: Element | undefined;
+  // What came of it. The page loads again with it, and moves the focus itself (UI-7).
+  $effect(() => {
+    if (page.form === null) return;
+    if (page.status < 400) edited = edited.filter((form) => form !== sent);
+    sent = undefined;
+  });
+  afterNavigate(() => {
+    edited = [];
+    sent = undefined;
+  });
+
   $effect(() => {
     if (!url) return;
     let source: EventSource | undefined;
@@ -76,13 +94,12 @@ export function useLiveUpdates(household: () => string) {
     let closing: ReturnType<typeof setTimeout> | undefined;
     let looking: ReturnType<typeof setTimeout> | undefined;
     const listening = new AbortController();
-    /** The forms being filled in: typed or chosen in, and not sent since. */
-    let edited: Element[] = [];
-
     const editing = () => edited.some((form) => form.isConnected);
     const inUse = ({ reorders }: Changes) =>
       pressed ||
       editing() ||
+      sent?.isConnected === true ||
+      document.querySelector('main details[open] form') !== null ||
       // A touch leaves `:hover` behind; only a mouse rests on a list.
       (reorders &&
         matchMedia('(hover: hover)').matches &&
@@ -199,11 +216,12 @@ export function useLiveUpdates(household: () => string) {
       const form = target instanceof Element ? target.closest('form') : null;
       if (form && !edited.includes(form)) edited.push(form);
     });
-    for (const type of ['submit', 'reset']) {
-      listen(type, ({ target }) => {
-        edited = edited.filter((form) => form !== target);
-      });
-    }
+    listen('submit', ({ target }) => {
+      if (target instanceof Element) sent = target;
+    });
+    listen('reset', ({ target }) => {
+      edited = edited.filter((form) => form !== target);
+    });
     listen('pointerdown', () => (pressed = true));
     for (const type of ['pointerup', 'pointercancel']) {
       listen(type, () => {

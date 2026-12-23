@@ -28,6 +28,12 @@
   } = $props();
 
   const { key } = $derived(item);
+  // Whether each choice is open: when it has something to say, and as its reader leaves it. Only a
+  // change of the first closes or opens it for them, not every load of the plan (ADR-0019 §4).
+  const choiceProblem = $derived(Boolean(item.complete?.problem));
+  let choosing = $derived(choiceProblem);
+  const moveWarning = $derived(Boolean(item.move?.warning));
+  let moving = $derived(moveWarning);
   /** Once it is done: the box, Undo, or what says who did it. Once undone: the box, or the choice. */
   const afterDone = $derived([`${key}-check`, `${key}-undo`, `${key}-done`]);
   const afterUndo = $derived([`${key}-check`, `${key}-summary`]);
@@ -133,7 +139,7 @@
 
   {#if item.complete && submit}
     <!-- Open when the choice needs changing, so the problem shows next to it (UI-10). -->
-    <details open={item.complete.problem !== null}>
+    <details bind:open={choosing}>
       <!-- Its own marker shows it opens, not leaves, and the padding makes it 44 px high (UI-8). -->
       <summary id="{key}-summary" class="min-h-11 cursor-pointer py-2.5 wrap-break-word">
         {item.complete.summary}
@@ -177,7 +183,7 @@
   {#if item.move && submit}
     {@const { warning } = item.move}
     <!-- Open with the warning, so going ahead is next to it (UI-10). -->
-    <details open={warning !== null}>
+    <details bind:open={moving}>
       <!-- Its own marker shows it opens, not leaves, and the padding makes it 44 px high (UI-8). -->
       <summary id="{key}-move-summary" class="min-h-11 cursor-pointer py-2.5 wrap-break-word">
         {m['plan.move']()}
