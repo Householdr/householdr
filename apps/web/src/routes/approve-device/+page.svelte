@@ -57,7 +57,7 @@
       </div>
       <div>
         <dt class="text-sm font-medium">{m['approve-device.account']()}</dt>
-        <dd class="wrap-anywhere">{data.email}</dd>
+        <dd class="wrap-anywhere">{data.account}</dd>
       </div>
     </dl>
     <p class="font-medium">{m['approve-device.warning']()}</p>

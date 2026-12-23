@@ -18,6 +18,7 @@ export {
   householdPaused,
   invitationHousehold,
   openHouseholds,
+  ownAddress,
   startedHouseholds,
 } from './lookups';
 export { migrate } from './migrate';

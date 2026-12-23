@@ -333,6 +333,12 @@ export const parentalConsents = pgTable(
     /** The child's profile; none once it is deleted. */
     memberId: uuid(),
     /**
+     * The child's account it is for, once they have one (ADR-0010 §9, clarification); none for a
+     * profile without an account, or once that account is deleted. The record stays in the household
+     * it was given in.
+     */
+    childAccountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
+    /**
      * The child's name and birth date once their profile is deleted, so the record still proves who
      * consented for which child (ADR-0012 §2, clarification). Shown to nobody. No birth date if
      * they had none any more, as an adult.
@@ -368,6 +374,7 @@ export const parentalConsents = pgTable(
       foreignColumns: [members.householdId, members.id],
     }).onDelete('restrict'),
     index('parental_consents_household_member').on(t.householdId, t.memberId),
+    index('parental_consents_child_account').on(t.childAccountId),
     // Of a profile, or of a deleted one, by the child's name. Each side is true or false, never
     // null, which a check would let through.
     check(

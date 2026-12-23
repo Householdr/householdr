@@ -1,7 +1,10 @@
 import {
+  accountGuardians,
+  accounts,
   areas,
   inHousehold,
   parentalConsents,
+  passkeys,
   profileGuardians,
   tasks,
   type Database,
@@ -50,6 +53,45 @@ export function recordingPush(
       return Promise.resolve(typeof outcome === 'function' ? outcome(to.endpoint) : outcome);
     },
   };
+}
+
+/**
+ * Adds a child's managed account (ADR-0010 §7) with a passkey, guarded by the accounts `guardians`,
+ * and returns its ID: with an address nothing can be sent to, which no test should ever see.
+ */
+export async function managedTestAccount(
+  db: Database,
+  {
+    birthDate = '2014-03-02',
+    guardians = [],
+  }: { birthDate?: string; guardians?: readonly string[] } = {},
+): Promise<string> {
+  const unique = crypto.randomUUID();
+  const [child] = await db
+    .insert(accounts)
+    .values({
+      name: 'Mia',
+      email: `${unique}@managed.invalid`,
+      culture: 'en-BE',
+      managed: true,
+      birthDate,
+    })
+    .returning({ id: accounts.id });
+  if (!child) throw new Error('No account');
+  await db.insert(passkeys).values({
+    userId: child.id,
+    publicKey: 'a-key-no-device-holds',
+    credentialID: unique,
+    counter: 0,
+    deviceType: 'singleDevice',
+    backedUp: false,
+  });
+  if (guardians.length > 0) {
+    await db
+      .insert(accountGuardians)
+      .values(guardians.map((guardianId) => ({ childId: child.id, guardianId })));
+  }
+  return child.id;
 }
 
 /** One line a recording logger kept. */

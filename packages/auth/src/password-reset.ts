@@ -10,7 +10,7 @@ import {
   type JobQueue,
 } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import {
   emailAllowances,
@@ -58,7 +58,8 @@ export async function requestPasswordReset(
     const [account] = await tx
       .select({ id: accounts.id })
       .from(accounts)
-      .where(eq(accounts.email, email));
+      // A managed account has no password, and its address is never mailed (ADR-0010 §7).
+      .where(and(eq(accounts.email, email), eq(accounts.managed, false)));
     if (!account) return;
     const allowances = emailAllowances(context.counterKey, email);
     if (!(await countAllowed(tx, allowances, context.clock.now()))) return;

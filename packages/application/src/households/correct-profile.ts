@@ -39,9 +39,9 @@ interface Correctable {
   /** Their own name, or a head the name of a profile without an account. */
   name: boolean;
   /**
-   * A head the role and birth date of a profile without an account. A child's with an account wait
-   * for managed accounts: its birth date is its guardians' (§6, clarification), which a head
-   * changing the role would erase.
+   * A head the role and birth date of a profile without an account. Not of a child with an
+   * account: its birth date is its guardians' (§6, clarification), which a head changing the role
+   * would erase.
    */
   details: boolean;
 }

@@ -13,7 +13,6 @@ import {
   type Database,
   type Transaction,
 } from '@householdr/db';
-import { canForAccount } from '@householdr/domain';
 import { and, asc, eq, inArray, ne, notExists } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import * as v from 'valibot';
@@ -21,6 +20,7 @@ import { endOwnMembership, outcomeOf } from '../households/end-own-membership';
 import { isLastHead, successors } from '../households/succession';
 import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
+import { canForOwnAccount } from './account';
 import { recoveryWait, type MayWait, type RecoveryWaits } from './recovery-wait';
 
 // Deleting one's own account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications).
@@ -43,16 +43,13 @@ interface DeletingContext extends DeletionContext, MayWait {
 
 /**
  * Whether the account signed in may delete the account: its own, as any adult can (ADR-0018 §2).
- * No managed account exists yet (ADR-0010 §7); a child's is refused by its place in a household.
+ * A managed one is its guardians' to delete (ADR-0010 §10), and a child's own is refused by its
+ * place in a household.
  * Whatever else refuses an account's deletion as a whole belongs here: the page and the deletion
  * both ask this first.
  */
-const mayDelete = ({ account }: AccountContext) =>
-  canForAccount({ account, twoFactor: false }, 'account.delete', {
-    id: account,
-    managed: false,
-    guardians: [],
-  });
+const mayDelete = ({ db, account }: AccountContext) =>
+  canForOwnAccount(db, account, 'account.delete');
 
 /** A household the account is in, and what deleting the account does to it. */
 interface EndingMembership {
@@ -185,7 +182,7 @@ type AccountDeletionResult =
  */
 export async function accountDeletionOf(context: DeletionContext): Promise<AccountDeletionResult> {
   const { db, account } = context;
-  if (!mayDelete(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayDelete(context))) return { ok: false, error: 'not-allowed' };
   const effects: Effect[] = [];
   for (const id of await householdsOf(db, account)) {
     effects.push(await inHousehold(db, id, (tx) => effectIn(tx, id, account)));
@@ -263,7 +260,7 @@ export async function deleteAccount(
   context: DeletingContext,
   input: unknown,
 ): Promise<DeleteAccountResult> {
-  if (!mayDelete(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayDelete(context))) return { ok: false, error: 'not-allowed' };
   if (!context.byOperator && (await recoveryWait(context, context.account))) {
     return { ok: false, error: 'recovery-wait' };
   }

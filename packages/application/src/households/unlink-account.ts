@@ -4,6 +4,7 @@ import {
   inHousehold,
   invitations,
   members,
+  ownAddress,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
@@ -54,8 +55,11 @@ type AccountToUnlinkResult =
       ok: true;
       household: string;
       name: string;
-      /** The account's own name and address, as heads see them (ADR-0010 §5). */
-      account: { name: string; email: string };
+      /**
+       * The account's own name and address, as heads see them (ADR-0010 §5); no address of a
+       * managed account, whose generated one is never shown (§7, clarification).
+       */
+      account: { name: string; email: string | null };
       /** Whether an adult: only adults are invited (ADR-0010 §5). */
       invitable: boolean;
       /** Until when a link to invite them again works, if there is one. */
@@ -83,7 +87,7 @@ export async function accountToUnlink(
         .select({ name: households.name, firstPlanWeek: households.firstPlanWeek })
         .from(households);
       const [account] = await tx
-        .select({ name: accounts.name, email: accounts.email })
+        .select({ name: accounts.name, email: ownAddress })
         .from(accounts)
         .where(eq(accounts.id, member.accountId));
       if (!household || !account) throw new Error('A member without their household or account.');

@@ -7,7 +7,6 @@ import {
 } from '@householdr/db';
 import {
   areQuietHours,
-  canForAccount,
   channelChoices,
   channelsWith,
   defaultPreferences,
@@ -16,6 +15,7 @@ import {
 } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { canForOwnAccount } from '../accounts/account';
 
 /** What an account's own settings need: the database, and the account signed in. */
 export interface AccountContext {
@@ -66,15 +66,11 @@ const isField = (key: unknown): key is PreferencesField =>
   typeof key === 'string' && key !== 'version' && Object.hasOwn(fields.entries, key);
 
 /**
- * Whether the account may set these preferences: its own, for now. A guardian setting a child's
- * managed account's comes with those accounts (ADR-0014 §3, ADR-0010 §7).
+ * Whether the account may set these preferences: its own, unless it is managed, whose guardians do
+ * (ADR-0014 §3, ADR-0010 §7).
  */
-export const mayChoose = ({ account }: AccountContext) =>
-  canForAccount({ account, twoFactor: false }, 'account.notifications', {
-    id: account,
-    managed: false,
-    guardians: [],
-  });
+export const mayChoose = ({ db, account }: AccountContext) =>
+  canForOwnAccount(db, account, 'account.notifications');
 
 /** The quiet hours of preferences as stored, or the defaults for an account that never saved. */
 export function quietHoursOf(row: {
@@ -116,7 +112,7 @@ type NotificationPreferencesResult =
 export async function notificationPreferencesOf(
   context: AccountContext,
 ): Promise<NotificationPreferencesResult> {
-  if (!mayChoose(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayChoose(context))) return { ok: false, error: 'not-allowed' };
   return { ok: true, preferences: await savedOf(context.db, context.account) };
 }
 
@@ -137,7 +133,7 @@ export async function changeNotificationPreferences(
   context: AccountContext,
   input: unknown,
 ): Promise<ChangeNotificationPreferencesResult> {
-  if (!mayChoose(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayChoose(context))) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(changedPreferences, input);
   if (!parsed.success) {
     const keys = parsed.issues.map(({ path }) => path?.[0]?.key).filter(isField);

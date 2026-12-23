@@ -128,6 +128,14 @@ touches it, and how people exercise their rights.
 > date. Either way it still proves who consented for which child, on the same basis (c). What it
 > keeps is shown to nobody, guardians included, and kept only as that proof.
 
+> **Clarification (2026-12-23):** a **child's account** keeps that it is managed, the child's birth
+> date and who its **guardians** are
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1, §9), on the basis of the
+> guardian's consent, while the account exists. A **consent record** also keeps which child's account
+> it is for, until that account is deleted. The **security record** of a device approved for a managed
+> account keeps which guardian approved it (ADR-0010 §4), for its 90 days (§5) or until that
+> guardian's account is deleted.
+
 > **Clarification (2026-12-23):** a member's record also keeps **whether an account was ever linked**
 > to the profile, as a yes or no. It is membership data, on the same basis, kept as long as the
 > record. It doesn't say which account it was, so it stays when that account is deleted, and it only
@@ -472,6 +480,12 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   comes back shares the household again, so the names are there for their earlier membership too.
 > - The **consents the account gave** in a household that has been deleted stay in the file while
 >   their records are kept (§5), without the household's name or the child's (§2, clarification).
+
+> **Clarification (2026-12-23):** nobody downloads the data of a **managed account** in the app. It
+> holds what guardians don't see: the child's answers in the comparison game, the exact times of what
+> they did, and households the guardian isn't in (§3, [ADR-0018](0018-household-safety.md) §6). A
+> guardian can ask the instance's operator for it, and a child who has taken the account over
+> downloads it. A guardian's own file names the children whose accounts they guard.
 
 > **Clarification (2026-12-22):** **deleting a household** goes in steps:
 >

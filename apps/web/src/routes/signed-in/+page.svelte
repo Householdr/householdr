@@ -16,7 +16,7 @@
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold">{m['signed-in.title']()}</h1>
-  <p class="wrap-anywhere">{m['signed-in.account']({ email: data.email })}</p>
+  <p class="wrap-anywhere">{m['signed-in.account']({ email: data.account })}</p>
   <Button href={resolve('/')} class="w-full">{m['signed-in.continue']()}</Button>
 
   <section aria-labelledby="not-you" class="flex flex-col gap-4">

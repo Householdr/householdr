@@ -64,8 +64,7 @@ type EmailChangeRequestResult =
  * its limit, gets nothing. The answer is the same, and so is what the account then holds: every
  * request replaces its older link at once, so neither shows whether an address has one (ADR-0010
  * §2).
- * A managed account must be refused here once there are any: taking one over has rules of its own,
- * and its address is never mailed (ADR-0010 §7, clarification).
+ * A managed account is refused: taking one over has rules of its own (ADR-0010 §7).
  */
 export async function requestEmailChange(
   context: EmailChangeContext,

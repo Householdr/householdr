@@ -183,6 +183,13 @@ const suspend = (account: string) =>
     suspendedAt: new Date('2026-10-08T08:00:00Z'),
   });
 
+/** Makes `account` a child's managed one (ADR-0010 §7). */
+const manage = (account: string) =>
+  db
+    .update(accounts)
+    .set({ managed: true, birthDate: '2014-03-02', email: `${account}@managed.invalid` })
+    .where(eq(accounts.id, account));
+
 /** Turns push on for `account` on a phone it is signed in on, and gives its endpoint. */
 const withPush = async (account: string) => {
   const [session] = await db
@@ -247,6 +254,12 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
   it('doesn’t go to a suspended account (§2, clarification)', async () => {
     const { context, alex, job } = await given();
     await suspend(alex.id);
+    expect(await prepareSameDayEmail(context, job)).toBeNull();
+  });
+
+  it('doesn’t go to a managed account, which has no address of its own (§3, clarification)', async () => {
+    const { context, alex, job } = await given();
+    await manage(alex.id);
     expect(await prepareSameDayEmail(context, job)).toBeNull();
   });
 

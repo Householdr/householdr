@@ -28,8 +28,7 @@ type ChangePasswordResult =
  * The member is e-mailed that it was set, in the same transaction (§2, ADR-0014 §2). Other devices
  * stay signed in, as nothing in the ADR ends them here; that e-mail and the security page say how.
  *
- * A managed account has no password (ADR-0012 §2, ADR-0010 §7). None exists yet; the work that
- * adds them makes this refuse them.
+ * A managed account has no password, so it is refused (ADR-0012 §2, ADR-0010 §7).
  */
 export async function changePassword(
   context: PasswordResetContext,

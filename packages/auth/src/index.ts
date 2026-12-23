@@ -29,6 +29,7 @@ export {
   askedToSignIn,
   askToSignIn,
   collectSession,
+  mayApproveDevices,
   deleteOldDeviceRequests,
   deviceCookie,
   findAskingDevice,
@@ -48,7 +49,7 @@ export {
   removePasskey,
   signedInRecently,
 } from './passkeys';
-export { accountAddress, accountHasPassword } from './account';
+export { accountAddress, accountHasPassword, accountLabel } from './account';
 export { confirmEmailChange, emailChangeAddress, requestEmailChange } from './email-change';
 export { changePassword } from './password-change';
 export {

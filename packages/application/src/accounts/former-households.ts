@@ -7,10 +7,11 @@ import {
   nextVersion,
   type Transaction,
 } from '@householdr/db';
-import { canForAccount, householdDate } from '@householdr/domain';
+import { householdDate } from '@householdr/domain';
 import { and, desc, eq, ne } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { AccountContext } from '../notifications/preferences';
+import { canForOwnAccount } from './account';
 
 /** How a household's history shows someone who is no longer in it (ADR-0018 §2, clarification). */
 const waysShown = ['former member', 'name'] as const;
@@ -31,12 +32,7 @@ export interface FormerHousehold {
 }
 
 /** Whether the account signed in may see and change this: only its own (ADR-0018 §2). */
-const isOwn = ({ account }: AccountContext) =>
-  canForAccount({ account, twoFactor: false }, 'account.details', {
-    id: account,
-    managed: false,
-    guardians: [],
-  });
+const isOwn = ({ db, account }: AccountContext) => canForOwnAccount(db, account, 'account.details');
 
 /** The account's former memberships in the household of `tx`, the last one first. */
 async function formerIn(tx: Transaction, account: string): Promise<FormerHousehold[]> {
@@ -75,7 +71,7 @@ type FormerHouseholdsResult =
  * gives nothing but its name.
  */
 export async function formerHouseholdsOf(context: AccountContext): Promise<FormerHouseholdsResult> {
-  if (!isOwn(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await isOwn(context))) return { ok: false, error: 'not-allowed' };
   const { db, account } = context;
   const found = [];
   for (const id of await accountDataHouseholds(db, account)) {
@@ -117,7 +113,7 @@ export async function changeShownAs(
   context: AccountContext,
   input: unknown,
 ): Promise<ChangeShownAsResult> {
-  if (!isOwn(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await isOwn(context))) return { ok: false, error: 'not-allowed' };
   const about = v.safeParse(which, input);
   if (!about.success) return { ok: false, error: 'not-found' };
   const parsed = v.safeParse(choice, input);

@@ -1,21 +1,24 @@
 import {
-  accountAddress,
+  accountLabel,
   approveDevice,
   findAskingDevice,
+  mayApproveDevices,
   signedInRecently,
 } from '@householdr/auth';
-import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { deviceCodeCookie } from '#lib/server/device-code.js';
 import { needsDeviceSignIn } from '#lib/server/device-sign-in.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
-/** What approving needs, for whoever is signed in. */
+/** What approving needs, for whoever is signed in and may approve (ADR-0010 §4, §7). */
 async function approver(locals: App.Locals) {
   needsDeviceSignIn(locals);
   if (!locals.session) redirect(303, '/sign-in');
-  return { context: await authContext(), session: locals.session };
+  const context = await authContext();
+  if (!(await mayApproveDevices(context, locals.session))) error(403);
+  return { context, session: locals.session };
 }
 
 /** The device that waits with the code in the cookie, from the link or typed on the page, if any. */
@@ -45,7 +48,7 @@ export const load = (async (event) => {
   const { context, session } = await approver(event.locals);
   return {
     ...(await asking(event)),
-    email: await accountAddress(context, session),
+    account: await accountLabel(context, session),
     // An older sign-in confirms it's you first (ADR-0010 §6).
     confirm: !(await signedInRecently(context, session)),
     waitDays: await recoveryWaitDays(event.locals),
@@ -76,6 +79,7 @@ export const actions = {
     if (!result.ok && result.error === 'confirm') redirect(303, '/approve-device');
     // After a recovery with a code, it says from when it works (ADR-0030 §2).
     if (!result.ok && result.error === 'recovery-wait') redirect(303, '/approve-device');
+    if (!result.ok && result.error === 'not-allowed') error(403);
     cookies.delete(deviceCodeCookie.name, deviceCodeCookie.options);
     if (!result.ok) return fail(410, { typed: '', error: result.error });
     redirect(303, '/approve-device?approved');

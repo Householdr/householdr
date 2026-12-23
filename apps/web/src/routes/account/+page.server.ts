@@ -31,10 +31,10 @@ async function exportContext(locals: App.Locals) {
   return { ...context, recentSignIn: await signedInRecently(context, locals.session) };
 }
 
-/** Where the copy of the account's data stands. */
+/** Where the copy of the account's data stands; null for a managed account (ADR-0012 §6). */
 async function dataExport(locals: App.Locals) {
   const found = await dataExportOf(await exportContext(locals));
-  if (!found.ok) error(403);
+  if (!found.ok) return null;
   return { state: found.state, confirm: found.confirm };
 }
 
