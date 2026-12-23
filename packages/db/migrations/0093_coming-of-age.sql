@@ -1,8 +1,0 @@
-ALTER TABLE "notifications" DROP CONSTRAINT "notifications_kind";--> statement-breakpoint
-ALTER TABLE "notifications" DROP CONSTRAINT "notifications_subject_id";--> statement-breakpoint
-ALTER TABLE "auth"."notification_preferences" DROP CONSTRAINT "notification_preferences_channels";--> statement-breakpoint
-ALTER TABLE "notifications" ADD CONSTRAINT "notifications_kind" CHECK ("notifications"."kind" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'reminder.due'));--> statement-breakpoint
-ALTER TABLE "notifications" ADD CONSTRAINT "notifications_subject_id" CHECK ("notifications"."kind" in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or "notifications"."subject_id" is null);--> statement-breakpoint
-ALTER TABLE "auth"."notification_preferences" ADD CONSTRAINT "notification_preferences_channels" CHECK (jsonb_typeof("auth"."notification_preferences"."channels") = 'object'
-        and "auth"."notification_preferences"."channels" - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'] = '{}'::jsonb
-        and not jsonb_path_exists("auth"."notification_preferences"."channels", '$.* ? (!(@ == "push-and-email" || @ == "push" || @ == "email" || @ == "app"))'));
