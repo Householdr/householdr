@@ -433,6 +433,26 @@ describe('householdBalances (ADR-0002 §6)', () => {
     ]);
   });
 
+  it('in whole points, a half rounded away from 0 (ADR-0002 §6, clarification)', async () => {
+    const h = await household();
+    const { householdId } = h;
+    const at = new Date('2026-10-19T00:00:00Z');
+    await h.inIt((tx) =>
+      tx.insert(ledgerEntries).values(
+        [
+          { memberId: h.robin, change: 12.5 },
+          { memberId: h.alex, change: -12.5 },
+        ].map((entry) => ({ ...entry, householdId, week: week1, kind: 'settlement' as const, at })),
+      ),
+    );
+    expect(await householdBalances(h.adult)).toMatchObject({
+      members: [
+        { name: 'Robin', balance: 13, history: [{ change: 13 }] },
+        { name: 'Alex', balance: -13, history: [{ change: -13 }] },
+      ],
+    });
+  });
+
   it('newest week first, with the balance their sum', async () => {
     const h = await household();
     await everyoneDoesTheirs(h, { Alex: 1 });
