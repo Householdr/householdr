@@ -8,7 +8,7 @@ export const flags = {
   'sign-in': {
     kind: 'release',
     description:
-      'Signing in with a password, and the signed-in devices on the security page (ADR-0010 §2, §6).',
+      'Signing in with a password, signing in a new device by approving it on another one, and the signed-in devices and the recovery codes on the security page (ADR-0010 §2, §4, §6, ADR-0030 §1).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
@@ -34,7 +34,7 @@ export const flags = {
   'two-factor': {
     kind: 'release',
     description:
-      'Two-factor codes from an authenticator app, with recovery codes, for accounts with a password: turning them on and off on the security page, and asking for a code after the password and with a new password from a reset link (ADR-0010 §2, §3, §8).',
+      'Two-factor codes from an authenticator app, for accounts with a password: turning them on and off on the security page, and asking for a code after the password and with a new password from a reset link (ADR-0010 §2, §3, §8).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

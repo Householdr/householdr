@@ -11,6 +11,7 @@ import {
 import {
   addTestPasskey,
   createTestAccount,
+  lastTestRecoveryCode,
   testAuthenticator,
   testPasskeyFactor,
   testPasswordFactor,
@@ -614,12 +615,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     const loaded = await loadFor({ session: person.session });
     expect(loaded.twoFactor).toBeNull();
     expect(loaded.confirmWithCode).toBe(false);
-    for (const action of [
-      'startTwoFactor',
-      'finishTwoFactor',
-      'turnOffTwoFactor',
-      'newRecoveryCodes',
-    ] as const) {
+    for (const action of ['startTwoFactor', 'finishTwoFactor', 'turnOffTwoFactor'] as const) {
       const { thrown } = await send(action, person, { code: '123456' }, on);
       expect([action, isHttpError(thrown, 404)]).toEqual([action, true]);
     }
@@ -645,13 +641,13 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     const locals = { session: person.session, flags: withTwoFactor };
     const loaded = await withoutKeys(() => loadFor(locals));
     expect(loaded).toMatchObject({ twoFactor: null, factor: { password: true, code: false } });
-    for (const action of ['startTwoFactor', 'finishTwoFactor', 'newRecoveryCodes'] as const) {
+    for (const action of ['startTwoFactor', 'finishTwoFactor'] as const) {
       const { thrown } = await withoutKeys(() => send(action, person, factor));
       expect([action, isHttpError(thrown, 404)]).toEqual([action, true]);
     }
   });
 
-  it('still shows without TOTP keys that it is on, without new recovery codes', async () => {
+  it('still shows without TOTP keys that it is on', async () => {
     const person = await signedInHere();
     const on = await turnOnTestTwoFactor(
       context,
@@ -660,16 +656,14 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
       testPasswordFactor(password),
     );
     const locals = { session: on.session, flags: withTwoFactor };
-    expect(await loadFor(locals)).toMatchObject({ twoFactor: { on: true }, recoveryCodes: true });
     expect(await withoutKeys(() => loadFor(locals))).toMatchObject({
       twoFactor: { on: true },
-      recoveryCodes: false,
       factor: { code: true },
       confirmWithCode: true,
     });
   });
 
-  it('turns it on with the app’s first code, and shows the recovery codes once', async () => {
+  it('turns it on with the app’s first code', async () => {
     const person = await signedInHere();
     expect((await loadFor({ session: person.session, flags: withTwoFactor })).twoFactor).toEqual({
       on: false,
@@ -705,13 +699,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
       code: totpCode(setup.key),
       ...factor,
     });
-    expect(finished.returned).toEqual({
-      twoFactor: 'on',
-      recoveryCodes: expect.arrayContaining([
-        expect.stringMatching(/^[a-z0-9]{5}-[a-z0-9]{5}$/) as string,
-      ]) as string[],
-    });
-    expect((finished.returned as { recoveryCodes: string[] }).recoveryCodes).toHaveLength(10);
+    expect(finished.returned).toEqual({ twoFactor: 'on' });
     // A new session replaced this one, and the page loads with it.
     expect(finished.set).toHaveBeenCalledWith(
       sessionCookie,
@@ -827,9 +815,9 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     }
     const [first, second] = on.recoveryCodes;
     const codes = await send('newRecoveryCodes', on, { ...factor, 'factor-code': first ?? '' });
-    expect(codes.returned).toMatchObject({ twoFactor: 'new-codes' });
     const made = (codes.returned as { recoveryCodes: string[] }).recoveryCodes;
     expect(made).toHaveLength(10);
+    expect(await loadFor({ session: on.session })).toMatchObject({ recoveryCodesLeft: 10 });
     // The new codes replace the old ones.
     const old = await send('turnOffTwoFactor', on, { ...factor, 'factor-code': second ?? '' });
     expect(isActionFailure(old.returned) && old.returned).toMatchObject({
@@ -841,11 +829,28 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     expect((await loadFor({ session: on.session, flags: withTwoFactor })).twoFactor).toEqual({
       on: false,
     });
+    // They are every account's, also without two-factor (ADR-0030 §1).
     const again = await send('newRecoveryCodes', on, factor);
-    expect(isActionFailure(again.returned) && again.returned).toMatchObject({
-      status: 409,
-      data: { twoFactor: 'off' },
+    const { recoveryCodes } = again.returned as { recoveryCodes: string[] };
+    expect(recoveryCodes).toHaveLength(10);
+  });
+
+  it('makes new recovery codes with the last, but no other change (ADR-0030 §1)', async () => {
+    const person = await signedInHere();
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
+    const last = await lastTestRecoveryCode(context, on.session.accountId, on.recoveryCodes);
+    const refused = await send('turnOffTwoFactor', on, { ...factor, 'factor-code': last });
+    expect(isActionFailure(refused.returned) && refused.returned).toMatchObject({
+      status: 403,
+      data: { change: 'two-factor-off', factor: 'last-code' },
     });
+    const { returned } = await send('newRecoveryCodes', on, { ...factor, 'factor-code': last });
+    expect((returned as { recoveryCodes: string[] }).recoveryCodes).toHaveLength(10);
   });
 
   it('refuses to turn it off for a head without a passkey, with the reason (ADR-0010 §3)', async () => {

@@ -47,10 +47,12 @@ export const actions = {
     if (result.ok || result.error === 'expired') {
       cookies.delete(resetCookie.name, resetCookie.options);
     }
-    if (result.ok) {
-      keepBrowser(cookies, client);
-      redirect(303, '/sign-in?password=changed');
+    if (result.ok) keepBrowser(cookies, client);
+    // The last recovery code was used, so ten new ones come first (ADR-0030 §1).
+    if ('recoveryCodes' in result && result.recoveryCodes) {
+      return { recoveryCodes: result.recoveryCodes, saved: result.ok };
     }
+    if (result.ok) redirect(303, '/sign-in?password=changed');
     if (result.error === 'wait') {
       const seconds = result.until.since(context.clock.now()).total('seconds');
       return fail(429, { error: result.error, seconds: Math.ceil(seconds) });

@@ -121,6 +121,10 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'id secret backup_codes user_id verified failed_verification_count locked_until created_at updated_at',
     why: 'secrets; whether two factors are on is the account’s',
   },
+  'auth.recovery_codes': {
+    out: 'account_id hash',
+    why: 'an id and secrets',
+  },
   'auth.account_emails': {
     out: 'id kind account_id email created_at',
     why: 'e-mails on their way, deleted once they are sent',

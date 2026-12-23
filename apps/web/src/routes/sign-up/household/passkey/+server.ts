@@ -31,5 +31,5 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies, getC
   keepBrowser(cookies, client);
   // The link is used up (ADR-0010 §1, clarification).
   cookies.delete(signUpCookie.name, signUpCookie.options);
-  return Response.json({ ok: true });
+  return Response.json({ recoveryCodes: result.recoveryCodes });
 };

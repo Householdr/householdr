@@ -358,16 +358,44 @@
     "note": "Why turning it off is refused: heads must keep two factors (ADR-0010 §3). A passkey counts as two factors.",
     "needsReview": ["nl"]
   },
-  "security.two-factor-already-off": {
-    "note": "When new recovery codes are asked for while two-factor is off, for instance from another tab.",
+  "recovery-codes.title": {
+    "note": "Heading above an account’s ten recovery codes, shown once: after signing up, after making new ones, and after using the last one (ADR-0030 §1).",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.intro": {
+    "note": "What recovery codes are for, and that they’re shown only now. Calm, no urgency beyond the fact; the page can be passed.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.copy": {
+    "note": "Button that copies all ten codes.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.copied": {
+    "note": "Status message after copying them.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.download": {
+    "note": "Link that downloads all ten codes as a text file.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.print": {
+    "note": "Button that prints the page with the codes.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.continue": {
+    "note": "Link below the recovery codes that goes on, whether or not they are saved.",
     "needsReview": ["nl"]
   },
   "security.recovery-codes": {
-    "note": "Heading above the ten recovery codes, shown once after turning two-factor on or making new codes (ADR-0010 §2).",
+    "note": "Heading of the security page’s section about recovery codes (ADR-0030 §1).",
     "needsReview": ["nl"]
   },
   "security.recovery-codes-intro": {
-    "note": "What recovery codes are for, and that they're shown only now. Calm, no urgency beyond the fact.",
+    "note": "What recovery codes are for, and what making new ones does.",
+    "needsReview": ["nl"]
+  },
+  "security.recovery-codes-left": {
+    "note": "Status in the security page’s section about recovery codes: how many weren’t used yet.",
     "needsReview": ["nl"]
   },
   "security.recovery-codes-done": {
@@ -380,6 +408,14 @@
   },
   "security.recovery-codes-made": {
     "note": "Status message after making new recovery codes.",
+    "needsReview": ["nl"]
+  },
+  "security.recovery-codes-failed": {
+    "note": "Heading of the error summary when making new recovery codes was refused.",
+    "needsReview": ["nl"]
+  },
+  "security.factor-last-code": {
+    "note": "Problem next to the code field of a change on the security page: using the last recovery code there would leave the person without any (ADR-0030 §1).",
     "needsReview": ["nl"]
   },
   "security.turn-off": {

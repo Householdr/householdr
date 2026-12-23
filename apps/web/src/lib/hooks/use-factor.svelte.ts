@@ -1,11 +1,12 @@
 import { tick } from 'svelte';
 import type { SubmitFunction } from '$app/forms';
 import { m } from '#lib/paraglide/messages.js';
+import { useOneSubmit } from './use-one-submit.svelte.js';
 
 /** What a change's form action said about the factor that came with it (ADR-0028 §3). */
 interface FactorForm {
   change?: string;
-  factor?: 'factor' | 'incorrect' | 'incorrect-code' | 'passkey' | 'wait';
+  factor?: 'factor' | 'incorrect' | 'incorrect-code' | 'last-code' | 'passkey' | 'wait';
   /** How long to wait, after repeated failures. */
   seconds?: number;
 }
@@ -56,6 +57,8 @@ export function useFactor(data: () => FactorData, passkeys: PasskeyAttempts) {
         return { message: m['security.incorrect-password'](), field: 'password' as const };
       case 'incorrect-code':
         return { message: m['security.factor-incorrect-code'](), field: 'code' as const };
+      case 'last-code':
+        return { message: m['security.factor-last-code'](), field: 'code' as const };
       case 'passkey':
         return { message: passkeyFailed };
       case 'wait':
@@ -72,21 +75,25 @@ export function useFactor(data: () => FactorData, passkeys: PasskeyAttempts) {
   /** Whether a factor was asked for `change`, or one sent with it wasn't taken. */
   const asking = (change: string) => data().form?.change === change;
 
+  const oneSubmit = useOneSubmit();
+
   /**
    * After a change's form: the focus goes to `done`'s heading once the change is made, or once
    * what it changes is gone already, and to the heading of `asked`, the form that asks for a factor,
-   * once one is asked for (ADR-0028 §3). A refusal's summary takes the focus itself.
+   * once one is asked for (ADR-0028 §3). A refusal's summary takes the focus itself. One form is
+   * sent at a time.
    */
-  const afterChange =
-    (done: () => HTMLElement | undefined, asked?: () => HTMLElement | undefined): SubmitFunction =>
-    () =>
-    async ({ result, update }) => {
+  const afterChange = (
+    done: () => HTMLElement | undefined,
+    asked?: () => HTMLElement | undefined,
+  ): SubmitFunction =>
+    oneSubmit(async ({ result, update }) => {
       passkeys.clear();
       await update();
       await tick();
       if (result.type === 'success' || result.status === 404) done()?.focus();
       else if (result.type === 'failure' && result.data?.factor === 'factor') asked?.()?.focus();
-    };
+    });
 
   return { problemOf, fieldsOf, asking, afterChange };
 }

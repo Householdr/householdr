@@ -74,6 +74,7 @@ export {
   signUpRequest,
   type SignUpContext,
 } from './sign-up';
+export { recoveryCodesLeft } from './recovery-codes';
 export {
   accountTwoFactor,
   finishTwoFactor,
