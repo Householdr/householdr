@@ -25,8 +25,6 @@ export const load = (async ({ locals }) => {
   return {
     settings: result.settings,
     languages: offeredLanguages,
-    // Deleting the household starts here once its flag is on (ADR-0012 §6, CODE-20).
-    mayDelete: locals.flags['household-deletion'],
   };
 }) satisfies PageServerLoad;
 

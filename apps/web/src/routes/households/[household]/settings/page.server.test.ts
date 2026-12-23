@@ -40,7 +40,6 @@ const headOf = async () => {
   const member = await membership(test.context, accountId, created.householdId);
   if (!member) throw new Error('Not a member');
   return {
-    flags: { 'household-deletion': false },
     membership: { householdId: created.householdId, member: { ...member, twoFactor: true } },
   };
 };
@@ -73,11 +72,7 @@ describe('the household settings page (ADR-0007 §2)', () => {
     expect(await opened(await headOf())).toEqual({
       settings: { ...settings, version: 1 },
       languages: ['en'],
-      mayDelete: false,
     });
-    // The link to delete the household, once its flag is on (CODE-20).
-    const on = { ...(await headOf()), flags: { 'household-deletion': true } };
-    expect(await opened(on)).toMatchObject({ mayDelete: true });
   });
 
   it('is forbidden to anyone but a head', async () => {

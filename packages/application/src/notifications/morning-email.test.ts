@@ -330,8 +330,7 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
       const member = { ...h.adult.member, role: 'head' as const, twoFactor: true };
       const alex = { ...h.adult, member, recentSignIn: true };
       expect((await agreeToDeletion(alex, { step: 'start' })).ok).toBe(true);
-      const flags = settableFlags({ 'household-deletion': true });
-      return { ...made, context: { ...made.context, flags } };
+      return made;
     };
     const nextMorning = ({ h }: { h: PlannedHousehold }) => {
       h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));

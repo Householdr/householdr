@@ -346,8 +346,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
           .where(eq(notifications.kind, 'deletion.started')),
       );
       if (!told) throw new Error('Robin isn’t told');
-      const context = { ...made.context, flags: settableFlags({ 'household-deletion': true }) };
-      return { ...made, context, alex, job: { household: h.householdId, notification: told.id } };
+      return { ...made, alex, job: { household: h.householdId, notification: told.id } };
     };
     const started = await starting();
     expect(await preparePush(started.context, started.job)).toMatchObject({

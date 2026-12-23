@@ -167,7 +167,7 @@ export const guard: Handle = async ({ event, resolve }) => {
       : null;
     if (!member) {
       // Of a closed household, its heads see only the page that restores it (ADR-0012 §6).
-      if (session && event.locals.flags['household-deletion']) {
+      if (session) {
         const context = { ...(await authContext()), account: session.accountId };
         const closed = await closedHouseholdOf(context, householdId);
         if (closed) redirect(303, `/closed-households/${closed.id}`);

@@ -56,7 +56,6 @@ export const load = (async ({ locals, url }) => {
     mayStart: result.mayStart,
     namedHead: result.namedHead,
     askedAsHead: result.askedAsHead,
-    // Only once its flag is on can one have started (CODE-20).
     deletion: result.deletion,
     mayStepDown: result.mayStepDown,
     needsTwoFactors: result.needsTwoFactors,

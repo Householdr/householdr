@@ -4,7 +4,7 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // The heads of a household delete it together: one starts it, any of them cancels it, and it closes
 // once all agreed, after which any of them can restore it (ADR-0012 §6, clarifications).
 
-const flags = { 'sign-in': true, onboarding: true, 'household-deletion': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -148,19 +148,4 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await expect(
     page.getByRole('status').filter({ hasText: 'you can agree to delete a household' }),
   ).toBeVisible();
-});
-
-test('nothing shows while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}, testInfo) => {
-  const { id } = await household(accounts, account, testInfo);
-  await forceFlags(context, baseURL, { ...flags, 'household-deletion': false });
-  await signIn(page, account, `/households/${id}/settings`);
-  await expect(page.getByRole('link', { name: 'Back to the household' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Delete the household' })).toHaveCount(0);
-  expect((await page.goto(`/households/${id}/delete`))?.status()).toBe(404);
 });
