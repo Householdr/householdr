@@ -594,6 +594,18 @@
     "note": "In the error summary when making the passkey was cancelled, timed out or refused.",
     "needsReview": ["nl"]
   },
+  "reset.passkey-exists": {
+    "note": "In the error summary when the browser says the device already has a passkey for the account.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-unsure": {
+    "note": "In the error summary when the passkey was sent but no answer came, such as when the connection dropped.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-unsupported": {
+    "note": "In place of the passkey form, in a browser that can’t make a passkey or without JavaScript. The link still works there for a password.",
+    "needsReview": ["nl"]
+  },
   "reset.expired": {
     "note": "When the reset link was used already, is older than 30 minutes, or isn't one.",
     "needsReview": ["nl"]

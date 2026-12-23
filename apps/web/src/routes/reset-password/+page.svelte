@@ -12,7 +12,6 @@
 
   let { data, form }: PageProps = $props();
   const passkey = usePasskeyRecovery();
-  let passkeyCode = $state('');
 
   /** Saving a password replaces what the passkey's failure said. */
   const savePassword: SubmitFunction = () => {
@@ -54,12 +53,12 @@
   const passkeyProblem = $derived.by(() => {
     if (!passkey.problem) return undefined;
     if (passkey.problem.error === 'wait') return waitFor(passkey.problem.seconds);
+    if (passkey.problem.error === 'exists') return m['reset.passkey-exists']();
+    if (passkey.problem.error === 'unsure') return m['reset.passkey-unsure']();
     return passkeyCodeProblem ?? m['reset.passkey-not-added']();
   });
   // Not again once the server took one, while only the passkey is left to make.
-  const passkeyAsksCode = $derived(
-    !passkey.started && (asksCode || passkeyCodeProblem !== undefined),
-  );
+  const passkeyAsksCode = $derived(!passkey.started && (asksCode || passkey.codeAsked));
 </script>
 
 <svelte:head>
@@ -137,7 +136,7 @@
         class="flex flex-col gap-4 border-t pt-6"
         onsubmit={(event) => {
           event.preventDefault();
-          void passkey.recover(passkeyCode);
+          void passkey.recover();
         }}
       >
         <h2 id="new-passkey" class="text-lg font-semibold">{m['reset.passkey']()}</h2>
@@ -158,7 +157,7 @@
             <Label for="passkey-code">{m['reset.code']()}</Label>
             <Input
               id="passkey-code"
-              bind:value={passkeyCode}
+              bind:value={passkey.code}
               autocomplete="one-time-code"
               autocapitalize="none"
               spellcheck="false"
@@ -179,6 +178,11 @@
           {m['reset.passkey-submit']()}
         </Button>
       </form>
+    {:else if data.passkey}
+      {#if passkey.supported === false}
+        <p class="border-t pt-6">{m['reset.passkey-unsupported']()}</p>
+      {/if}
+      <noscript><p class="border-t pt-6">{m['reset.passkey-unsupported']()}</p></noscript>
     {/if}
   {/if}
 </main>

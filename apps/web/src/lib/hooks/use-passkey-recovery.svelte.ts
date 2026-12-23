@@ -3,9 +3,12 @@ import { resolve } from '$app/paths';
 import { onMount } from 'svelte';
 import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
 
-/** Why no passkey was added: the endpoints' error codes, or the browser made none. */
+/**
+ * Why no passkey was added: the endpoints' error codes, the browser made none, the device has one
+ * already, or no answer came once it was sent.
+ */
 type Problem =
-  | { error: 'expired' | 'needs-code' | 'incorrect-code' | 'failed' }
+  | { error: 'expired' | 'needs-code' | 'incorrect-code' | 'failed' | 'exists' | 'unsure' }
   | { error: 'wait'; seconds: number };
 
 /**
@@ -25,6 +28,10 @@ export function usePasskeyRecovery() {
   let problem = $state<Problem | null>(null);
   // Every failed attempt counts, so its error summary appears, and takes the focus, anew.
   let attempts = $state(0);
+  /** The code typed, forgotten once the server took it: each works once. */
+  let code = $state('');
+  /** Whether the server asked for a code, also when two-factor went on after the page opened. */
+  let codeAsked = $state(false);
   /**
    * The challenge given, kept while no passkey was made with it, so that trying again needs no other
    * code: each works once.
@@ -47,15 +54,17 @@ export function usePasskeyRecovery() {
     });
     if (response.ok) return response;
     problem = ((await response.json().catch(() => null)) as Problem | null) ?? { error: 'failed' };
+    if (['needs-code', 'incorrect-code', 'wait'].includes(problem.error)) codeAsked = true;
     attempts += 1;
     return null;
   }
 
-  /** Has the browser make the passkey, once `code` is taken where one is needed, and registers it. */
-  async function recover(code: string) {
+  /** Has the browser make the passkey, once the code is taken where one is needed, and registers it. */
+  async function recover() {
     if (busy) return;
     busy = true;
     problem = null;
+    let sent = false;
     try {
       if (given && performance.now() - given.at > triedAgainFor) given = null;
       if (!given) {
@@ -63,19 +72,25 @@ export function usePasskeyRecovery() {
         const started = await post('/reset-password/passkey/options', { code });
         if (!started) return;
         given = { options: (await started.json()) as PublicKeyCredentialCreationOptionsJSON, at };
+        code = '';
       }
       const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(given.options);
       const credential = await navigator.credentials.create({ publicKey });
       if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey made.');
       // Once a passkey is sent, its challenge is used up, whatever comes of it.
       given = null;
+      sent = true;
       const response = credential.toJSON() as unknown;
       if (!(await post('/reset-password/passkey', { response }))) return;
       // Every session ended, so the page's data loads anew.
       await goto(resolve('/sign-in?passkey=added'), { refreshAll: true });
-    } catch {
-      // Cancelled, timed out, or refused by the browser or the authenticator; or no answer came.
-      problem = { error: 'failed' };
+    } catch (error) {
+      // No answer came once it was sent; or the browser or the authenticator made none, as it was
+      // cancelled, timed out or refused, or as the device already has one for the account.
+      if (sent) problem = { error: 'unsure' };
+      else if (error instanceof DOMException && error.name === 'InvalidStateError') {
+        problem = { error: 'exists' };
+      } else problem = { error: 'failed' };
       attempts += 1;
     } finally {
       busy = false;
@@ -91,6 +106,15 @@ export function usePasskeyRecovery() {
     },
     get attempts() {
       return attempts;
+    },
+    get code() {
+      return code;
+    },
+    set code(typed) {
+      code = typed;
+    },
+    get codeAsked() {
+      return codeAsked;
     },
     /** Whether the server took what it needs, and only the passkey is left to make. */
     get started() {

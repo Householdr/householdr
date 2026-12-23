@@ -48,7 +48,7 @@ describe('the password reset e-mail (ADR-0010 §8, ADR-0014 §6)', () => {
     expect(subject).toBe('Choose a new password for Householdr');
     expect(text).toBe(
       [
-        'Someone asked to reset the password of your Householdr account.',
+        'Someone asked to reset the password of your Householdr account. If you lost your passkey, you can add a new one with the same link.',
         `Choose a new password:\n${email.link}`,
         'The link works once, within 30 minutes.',
         'Wasn’t it you? Then ignore this e-mail: your password stays as it is.',
@@ -533,7 +533,8 @@ describe('the passkey-recovered e-mail (ADR-0010 §8, ADR-0014 §2)', () => {
     const { subject, text, html } = written({ kind: 'passkey-recovered', to: 'robin@example.org' });
     expect(subject).toBe('A new passkey was added to your Householdr account');
     expect(text).toContain('every device was signed out');
-    expect(text).toContain('Secure your e-mail account first.');
+    expect(text).toContain('Secure your e-mail account first. Then sign in, or use “Forgot your');
+    expect(text).toContain('remove the passkeys you don’t recognise and choose a new password.');
     expect(html).not.toContain('<a ');
   });
 });

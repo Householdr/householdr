@@ -156,6 +156,17 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await openLink(page, account.email);
     const section = page.getByRole('form', { name: 'Or add a new passkey' });
     await expect(section.getByLabel(/code/i)).toHaveCount(0);
+    // Without JavaScript no passkey can be made, and the page says so. Playwright's text locators
+    // skip what is inside <noscript> (TEST-3 exception).
+    const plain = await deviceOf(browser, 'plain', flags, { javaScriptEnabled: false });
+    const plainPage = await plain.newPage();
+    await plainPage.goto(await resetLink(account.email));
+    await expect(plainPage.locator('noscript p')).toBeVisible();
+    await expect(plainPage.locator('noscript p')).toContainText(
+      'This browser can’t make a new one.',
+    );
+    await expect(plainPage.getByLabel('New password')).toBeVisible();
+    await plain.close();
     await expectAccessible(page, 'a password or a passkey');
     await section.getByRole('button', { name: 'Add a new passkey' }).click();
     await expect(page).toHaveURL('/sign-in?passkey=added');
@@ -224,7 +235,18 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await add.click();
     await expect(summary).toContainText('No passkey was added. Try again.');
     await expect(code).toHaveCount(0);
+
+    // The passkey is registered, but its answer never comes: the link is used up by then.
+    await page.route('**/reset-password/passkey', async (route) => {
+      await route.fetch();
+      await route.abort();
+    });
     await add.click();
-    await expect(page).toHaveURL('/sign-in?passkey=added');
+    await expect(summary).toContainText('We can’t tell whether the passkey was added.');
+    await expect(code).toHaveValue('');
+    await expectAccessible(page, 'a passkey that may have been added');
+    await page.goto('/sign-in');
+    await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+    await expect(page).toHaveURL('/security');
   });
 });

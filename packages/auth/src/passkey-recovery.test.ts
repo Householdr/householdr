@@ -185,6 +185,29 @@ describe('registering a new passkey with a reset link (ADR-0010 §8)', () => {
     expect(await standing(id)).toMatchObject({ passkeys: 2, emails: ['passkey-recovered'] });
   });
 
+  it('lets a passkey or a password through when both come at once', async () => {
+    const { id, email, token } = await lost();
+    const passkey = await made(token);
+    const newPassword = 'a whole new password';
+    const [added, changed] = await Promise.all([
+      recover(token, passkey),
+      setNewPassword(context, { token, password: newPassword }),
+    ]);
+    expect([added, changed]).toContainEqual({ ok: true });
+    expect([added, changed]).toContainEqual({ ok: false, error: 'expired' });
+    expect(await standing(id)).toEqual({
+      passkeys: added.ok ? 2 : 1,
+      sessions: 0,
+      emails: [added.ok ? 'passkey-recovered' : 'password-changed'],
+    });
+    const signedIn = await signInWithPassword(
+      context,
+      { email, password: changed.ok ? newPassword : password },
+      client,
+    );
+    expect(signedIn.ok).toBe(true);
+  });
+
   it('refuses a link that is over 30 minutes old, also once the passkey is made', async () => {
     const { id, token } = await lost();
     const passkey = await made(token);
