@@ -25,6 +25,7 @@
             m['how-it-works.privacy-kept'](),
             m['how-it-works.privacy-seen'](),
             m['how-it-works.privacy-yours'](),
+            m['how-it-works.privacy-server'](),
           ],
           install: [m['how-it-works.install']()],
         },
@@ -58,7 +59,10 @@
   {@render point(m['comparisons.title'](), points.comparisons)}
   {@render point(m['how-it-works.privacy-title'](), points.privacy)}
   <PrivacyLink href={data.privacy} />
-  {@render point(m['how-it-works.install-title'](), points.install)}
+  <!-- Installing it is for push, which not every instance offers (ADR-0014 §7, clarification). -->
+  {#if data.push}
+    {@render point(m['how-it-works.install-title'](), points.install)}
+  {/if}
 
   <Button href={resolve('/')} data-sveltekit-reload class="mt-2 w-full">
     {m['how-it-works.continue']()}

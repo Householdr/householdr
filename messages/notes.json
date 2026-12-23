@@ -5482,12 +5482,16 @@
     "note": "Short version of the privacy policy: your rights (ADR-0012 §6).",
     "needsReview": ["nl"]
   },
+  "how-it-works.privacy-server": {
+    "note": "Short version of the privacy policy: whoever runs the instance could reach its data, though the app has no screen for it (ADR-0012 §3).",
+    "needsReview": ["nl"]
+  },
   "how-it-works.install-title": {
     "note": "Heading of the point on installing the app. Children see it too.",
     "needsReview": ["nl"]
   },
   "how-it-works.install": {
-    "note": "Use the names Safari gives its own buttons in this language.",
+    "note": "Use the names Safari gives Share and Add to Home Screen in this language, without exact taps: where they are differs by iOS version. Only shown where the instance offers push.",
     "needsReview": ["nl"]
   },
   "how-it-works.child-plan": {

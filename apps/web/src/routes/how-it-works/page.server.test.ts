@@ -61,8 +61,16 @@ describe('how the app works (ADR-0007 §5)', () => {
     );
     if (!result.ok) throw new Error(`No household: ${result.error}`);
     const mia = await addTestChild(test.context.auth, test.context.db, result.householdId);
-    expect(await opened(robin)).toEqual({ child: false, privacy: null });
-    expect(await opened(mia)).toEqual({ child: true, privacy: null });
+    expect(await opened(robin)).toEqual({ child: false, privacy: null, push: false });
+    expect(await opened(mia)).toEqual({ child: true, privacy: null, push: false });
+  });
+
+  it('has the point on iPhones and iPads only where the instance offers push', async () => {
+    vi.stubEnv('VAPID_PUBLIC_KEY', `B${'A'.repeat(86)}`);
+    expect(await opened(await newAccount())).toMatchObject({ push: true });
+    vi.stubEnv('VAPID_PUBLIC_KEY', '');
+    expect(await opened(await newAccount())).toMatchObject({ push: false });
+    vi.unstubAllEnvs();
   });
 
   it('links to the instance’s privacy policy, where it has one (ADR-0021 §5, clarification)', async () => {

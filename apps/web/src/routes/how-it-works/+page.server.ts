@@ -2,6 +2,7 @@ import { accountHouseholdList } from '@householdr/application';
 import { error, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { privacyPolicy } from '#lib/server/privacy-policy.js';
+import { pushPublicKey } from '#lib/server/push.js';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -12,5 +13,9 @@ export const load = (async ({ locals }) => {
   if (!locals.flags.walkthrough) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   const households = await accountHouseholdList(await authContext(), locals.session.accountId);
-  return { child: households.some(({ role }) => role === 'child'), privacy: privacyPolicy() };
+  return {
+    child: households.some(({ role }) => role === 'child'),
+    privacy: privacyPolicy(),
+    push: pushPublicKey() !== null,
+  };
 }) satisfies PageServerLoad;
