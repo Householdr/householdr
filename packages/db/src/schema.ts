@@ -165,6 +165,12 @@ export const members = pgTable(
      */
     showsName: boolean().notNull().default(false),
     /**
+     * The account a former member had, for that account's own pages and export only: it gives it no
+     * access and no membership, and the household sees nothing of it (ADR-0018 §2, clarification).
+     * It goes with the account.
+     */
+    formerAccountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
+    /**
      * Whether the household's last head named them head as they left, and they haven't yet said
      * whether they take it on: they hold the role meanwhile, and declining passes it on (ADR-0018
      * §2, clarification).
@@ -183,6 +189,7 @@ export const members = pgTable(
     index('members_household').on(t.householdId),
     // One profile per household for an account (ADR-0010 §5).
     uniqueIndex('members_account').on(t.householdId, t.accountId),
+    index('members_former_account').on(t.formerAccountId),
     // What a row about a member refers to, so that it can only be about one of its own household.
     unique('members_household_member').on(t.householdId, t.id),
     check('members_name', sql`${t.name} <> ''`),
@@ -194,6 +201,8 @@ export const members = pgTable(
       'members_former',
       sql`${t.leftAt} is null or (${t.accountId} is null and ${t.sharePercent} is null)`,
     ),
+    // Only a former member has an account they had: a current one's is `account_id`.
+    check('members_former_account', sql`${t.formerAccountId} is null or ${t.leftAt} is not null`),
     // Only a current head can be one the last head named and who hasn't answered yet.
     check(
       'members_named_head',
