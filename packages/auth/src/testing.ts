@@ -570,14 +570,22 @@ interface TestRequestOptions {
 /**
  * A software authenticator, like the one built into a phone, that says yes to every fingerprint.
  * It answers as a browser hands answers back from `navigator.credentials` (WebAuthn's JSON form),
- * with ES256 keys and no attestation, and keeps the passkeys it made to sign in with them.
+ * with ES256 keys and no attestation, and keeps the passkeys it made to sign in with them. With
+ * `verifies` off, it answers without having checked who holds it, as a security key without a PIN
+ * can.
  */
 export function testAuthenticator() {
   const made = new Map<string, { privateKey: KeyObject; signCount: number }>();
+  const person = { verified: true };
+  /** The flags of an answer: the user was present, and verified unless that is off. */
+  const flags = () => 0x01 | (person.verified ? 0x04 : 0);
   const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest();
   const clientData = (type: string, challenge: string, origin: string) =>
     Buffer.from(JSON.stringify({ type, challenge, origin }));
   return {
+    set verifies(verifies: boolean) {
+      person.verified = verifies;
+    },
     /** A passkey made for registration `options` on the site at `origin`. */
     register(options: TestCreationOptions, origin: string) {
       const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
@@ -593,7 +601,7 @@ export function testAuthenticator() {
       ]);
       const authenticatorData = Buffer.concat([
         sha256(options.rp.id ?? ''),
-        Buffer.from([0x45]), // the user was present and verified, and a credential follows
+        Buffer.from([flags() | 0x40]), // a credential follows
         Buffer.alloc(4), // signature counter
         Buffer.alloc(16), // no AAGUID
         Buffer.from([0, credentialId.length]),
@@ -634,7 +642,7 @@ export function testAuthenticator() {
       signCount.writeUInt32BE(passkey.signCount);
       const authenticatorData = Buffer.concat([
         sha256(options.rpId ?? ''),
-        Buffer.from([0x05]), // the user was present and verified
+        Buffer.from([flags()]),
         signCount,
       ]);
       const data = clientData('webauthn.get', options.challenge, origin);

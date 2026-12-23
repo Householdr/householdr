@@ -95,11 +95,14 @@ const join = async (
   signUpToken: string | undefined,
   invitationToken: string | undefined,
   input: Record<string, unknown> = fields,
-  between?: () => Promise<unknown>,
+  {
+    between,
+    authenticator = testAuthenticator(),
+  }: { between?: () => Promise<unknown>; authenticator?: TestAuthenticator } = {},
 ) => {
   const started = await invitationPasskeyOptions(context, signUpToken, invitationToken, input);
   if (!started.ok) return started;
-  const response = testAuthenticator().register(started.options as CreationOptions, site);
+  const response = authenticator.register(started.options as CreationOptions, site);
   await between?.();
   return joinWithPasskey(
     context,
@@ -225,9 +228,9 @@ describe('joining with a new account (ADR-0010 §1, §5)', () => {
     const { heads, kim, invitation } = await household();
     const email = newAddress();
     const token = await signUpLinkTo(context, email);
-    const revoked = await join(token, invitation, fields, () =>
-      revokeInvitation(heads, { member: kim }),
-    );
+    const revoked = await join(token, invitation, fields, {
+      between: () => revokeInvitation(heads, { member: kim }),
+    });
     expect(revoked).toEqual({ ok: false, error: 'invitation' });
     expect(await accountAt(email)).toBeNull();
     expect(await signUpLinkAddress(context, token)).toBe(email);
@@ -247,6 +250,19 @@ describe('joining with a new account (ADR-0010 §1, §5)', () => {
     expect(
       (await test.context.db.select().from(sessions)).filter((row) => ids.includes(row.userId)),
     ).toHaveLength(1);
+  });
+
+  it('refuses a passkey that didn’t verify the person, and creates nothing (ADR-0010 §2, clarification)', async () => {
+    const { invitation } = await household();
+    const email = newAddress();
+    const token = await signUpLinkTo(context, email);
+    const authenticator = testAuthenticator();
+    authenticator.verifies = false;
+    expect(await join(token, invitation, fields, { authenticator })).toEqual({
+      ok: false,
+      error: 'failed',
+    });
+    expect(await accountAt(email)).toBeNull();
   });
 
   it('refuses a passkey made for another challenge', async () => {

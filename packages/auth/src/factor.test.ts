@@ -214,6 +214,17 @@ describe('checking a passkey (ADR-0028 §3)', () => {
     expect(await sessionsOf(other.session.accountId)).toEqual([other.session.id]);
   });
 
+  it('refuses an answer that didn’t verify the person (ADR-0010 §2, clarification)', async () => {
+    const person = await withPasskey();
+    person.authenticator.verifies = false;
+    const factor = await answer(person, 'email', person.authenticator);
+    expect(await checkFactor(context, person.session, 'email', factor)).toEqual({
+      ok: false,
+      error: 'passkey',
+    });
+    expect(await sessionsOf(person.session.accountId)).toEqual([person.session.id]);
+  });
+
   it('refuses an answer to a challenge over five minutes old', async () => {
     const person = await withPasskey();
     const factor = await answer(person, 'email', person.authenticator);

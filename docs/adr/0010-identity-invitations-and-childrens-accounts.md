@@ -96,6 +96,12 @@ set no lower age. Below that age, a person with parental responsibility has to c
 > length rule is accepted, and the missed check is logged without the account or anything about the
 > password. An outage never blocks signing up or a reset.
 
+> **Clarification (2026-12-23):** a passkey is two factors because the device also checks who holds
+> it, with a fingerprint, a face, a PIN or its screen lock. So a passkey always verifies the person:
+> when it is added, at sign-up, at sign-in and as a factor
+> ([ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3). An authenticator that can't,
+> such as a security key without a PIN, isn't accepted.
+
 - Error messages never reveal whether an e-mail address has an account ("e-mail or password is
   incorrect"; "if an account exists, we've sent a link").
 - Repeated failures slow down sign-in for that account and that address, with growing delays rather
