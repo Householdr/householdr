@@ -8,6 +8,9 @@ import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './
 
 const flags = { 'sign-in': true, onboarding: true, passkeys: true, walkthrough: true };
 
+// A browser in Brussels: its time zone is all the sign-up page uses to fill in the country.
+test.use({ timezoneId: 'Europe/Brussels' });
+
 test('isn’t there while its flag is off', async ({ page, context, baseURL, accounts, account }) => {
   await forceFlags(context, baseURL, { ...flags, walkthrough: false });
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
