@@ -141,7 +141,7 @@ function answerOf(passkey: unknown): unknown {
 }
 
 /** The challenge an answer says it signed, from its client data; the library checks it's so. */
-function challengeOf(clientDataJSON: string) {
+export function challengeOf(clientDataJSON: string) {
   try {
     const data: unknown = JSON.parse(Buffer.from(clientDataJSON, 'base64url').toString());
     return v.is(v.object({ challenge: v.string() }), data) ? data.challenge : null;

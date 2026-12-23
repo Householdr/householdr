@@ -51,6 +51,8 @@
 
   {#if data.passwordChanged && !form}
     <p role="status">{m['sign-in.password-changed']()}</p>
+  {:else if data.passkeyAdded && !form}
+    <p role="status">{m['sign-in.passkey-added']()}</p>
   {/if}
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
