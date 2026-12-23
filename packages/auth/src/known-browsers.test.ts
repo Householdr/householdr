@@ -203,7 +203,7 @@ describe('a sign-in another e-mail told about (ADR-0010 §2, clarification)', ()
       ...{ name: 'Ash Lane', headName: 'Robin', country: 'BE', timeZone: 'Europe/Brussels' },
       ...{ language: 'en', headLanguage: 'en', weekStartDay: 1, adult: true, terms: true },
     };
-    const signUp = { ...context, terms: null };
+    const signUp = { ...context, terms: null, whatsNew: 0 };
     const started = await householdPasskeyOptions(signUp, token, fields);
     if (!started.ok) throw new Error('Not started.');
     const device = testAuthenticator();

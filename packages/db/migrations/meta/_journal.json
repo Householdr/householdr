@@ -656,8 +656,15 @@
     {
       "idx": 93,
       "version": "7",
-      "when": 1798061588425,
-      "tag": "0093_household-deletion",
+      "when": 1798061746590,
+      "tag": "0093_whats-new-seen",
+      "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798067811528,
+      "tag": "0094_household-deletion",
       "breakpoints": true
     }
   ]

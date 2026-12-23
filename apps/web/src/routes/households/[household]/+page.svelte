@@ -538,6 +538,25 @@
         {m['how-it-works.link']()}
       </a>
     {/if}
+    {#if data.whatsNew}
+      <!-- Opening it is what makes its entries seen, so it isn't loaded ahead (ADR-0032). -->
+      <a
+        href={resolve('/whats-new')}
+        data-sveltekit-preload-data="off"
+        class="flex min-h-11 items-center gap-2 self-start"
+      >
+        <span class="underline underline-offset-4">{m['whats-new.title']()}</span>
+        {#if data.whatsNew === 'unread'}
+          <span
+            aria-hidden="true"
+            class="inline-block rounded-md bg-primary px-2 py-0.5 text-sm font-medium text-primary-foreground"
+          >
+            {m['whats-new.marker']()}
+          </span>
+          <span class="sr-only">{m['whats-new.unread']()}</span>
+        {/if}
+      </a>
+    {/if}
     {#if data.mayStepDown}
       <a
         href={resolve('/households/[household]/step-down', params)}
