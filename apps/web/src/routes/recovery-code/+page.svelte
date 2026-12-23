@@ -50,7 +50,7 @@
       <Input
         id="code"
         name="code"
-        autocomplete="off"
+        autocomplete="one-time-code"
         autocapitalize="none"
         spellcheck="false"
         required

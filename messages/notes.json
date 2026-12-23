@@ -643,11 +643,11 @@
     "needsReview": ["nl"]
   },
   "reset.passkey-unsupported": {
-    "note": "In place of the passkey form, in a browser that can’t make a passkey or without JavaScript. The link still works there for a password.",
+    "note": "In place of the passkey form, in a browser that can’t make a passkey or without JavaScript, also for someone who came with a recovery code instead of a link. A password can still be set there.",
     "needsReview": ["nl"]
   },
   "reset.expired": {
-    "note": "When the reset link was used already, is older than 30 minutes, or isn't one.",
+    "note": "When what let someone choose a new password, the reset link or a recovery code, was used already or is older than 30 minutes, or when a link isn't one.",
     "needsReview": ["nl"]
   },
   "reset.ask-again": {
@@ -4775,7 +4775,7 @@
     "needsReview": ["nl"]
   },
   "email.recovered-with-code.done": {
-    "note": "First line of the e-mail about getting back in with a recovery code.",
+    "note": "First line of the e-mail about getting back in with a recovery code: what happened, and that the older passkeys still work, as in email.passkey-recovered.done (ADR-0010 §8, clarification).",
     "needsReview": ["nl"]
   },
   "email.recovered-with-code.not-you": {
