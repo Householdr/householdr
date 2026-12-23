@@ -180,29 +180,41 @@ test('says when a passkey doesn’t sign in, and keeps the password', async ({
   await expect(page).toHaveURL('/security');
 });
 
-test('confirms it’s you with a passkey once the sign-in is 10 minutes old', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, flags);
-  await withAuthenticator(page);
-  await signInWithForm(page, account);
-  await addPasskeyOnPage(page, account.password);
-  await accounts.signedInLongAgo(account.email);
-  // Removing a member is what still asks for a recent sign-in (ADR-0010 §6).
-  await page.goto('/security?confirm=remove-member');
-  const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
-  await confirm.getByRole('button', { name: 'Confirm with a passkey' }).click();
-  await expect(page).toHaveURL('/security?confirm=remove-member&confirmed');
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),
-  ).toHaveText(
-    'Confirmed. For the next 10 minutes, you can remove the member without confirming again. Go back to remove them.',
-  );
-});
+// Two of what still asks for a recent sign-in (ADR-0010 §6).
+for (const { what, confirmFor, allowed } of [
+  {
+    what: 'removing a member',
+    confirmFor: 'remove-member',
+    allowed: 'remove the member without confirming again. Go back to remove them.',
+  },
+  {
+    what: 'a copy of the account’s data',
+    confirmFor: 'data-export',
+    allowed:
+      'ask for a copy of your data and download it without confirming again. Go back to your account to do that.',
+  },
+]) {
+  test(`confirms it’s you with a passkey for ${what}, once the sign-in is 10 minutes old`, async ({
+    page,
+    context,
+    baseURL,
+    accounts,
+    account,
+  }) => {
+    await forceFlags(context, baseURL, flags);
+    await withAuthenticator(page);
+    await signInWithForm(page, account);
+    await addPasskeyOnPage(page, account.password);
+    await accounts.signedInLongAgo(account.email);
+    await page.goto(`/security?confirm=${confirmFor}`);
+    const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
+    await confirm.getByRole('button', { name: 'Confirm with a passkey' }).click();
+    await expect(page).toHaveURL(`/security?confirm=${confirmFor}&confirmed`);
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),
+    ).toHaveText(`Confirmed. For the next 10 minutes, you can ${allowed}`);
+  });
+}
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {

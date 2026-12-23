@@ -2,12 +2,11 @@ import type { TestInfo } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // A head removes a member who isn't a head, after a recent sign-in, and everyone sees it in the
-// activity log (ADR-0005 §4, ADR-0018 §4–§5, ADR-0010 §6). Behind its release flag (CODE-20).
+// activity log (ADR-0005 §4, ADR-0018 §4–§5, ADR-0010 §6).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  'removing-members': true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -109,17 +108,4 @@ test('a member who isn’t a head can’t remove anyone', async ({
   const { id, alex } = await household(accounts, account, testInfo);
   await signIn(page, alex, `/households/${id}`);
   await expect(page.getByRole('link', { name: /^Remove / })).toHaveCount(0);
-});
-
-test('is not there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}, testInfo) => {
-  await forceFlags(context, baseURL, { ...flags, 'removing-members': false });
-  const { id } = await household(accounts, account, testInfo);
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Remove Alex' })).toHaveCount(0);
 });

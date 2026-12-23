@@ -204,6 +204,7 @@
     if (!data.confirmed || !data.changeable) return '';
     if (data.confirmFor === 'remove-member') return m['security.confirmed-member']();
     if (data.confirmFor === 'delete-profile') return m['security.confirmed-profile']();
+    if (data.confirmFor === 'data-export') return m['security.confirmed-export']();
     return '';
   });
 
@@ -279,9 +280,13 @@
     <section aria-labelledby="confirm" class="flex flex-col gap-4">
       <h2 id="confirm" class="text-lg font-semibold">{m['security.confirm']()}</h2>
       <p id="confirm-intro">
-        {data.confirmFor === 'delete-profile'
-          ? m['security.confirm-intro-profile']()
-          : m['security.confirm-intro-member']()}
+        {#if data.confirmFor === 'delete-profile'}
+          {m['security.confirm-intro-profile']()}
+        {:else if data.confirmFor === 'data-export'}
+          {m['security.confirm-intro-export']()}
+        {:else}
+          {m['security.confirm-intro-member']()}
+        {/if}
       </p>
       {#key form}
         {#key passkeys.attempts}

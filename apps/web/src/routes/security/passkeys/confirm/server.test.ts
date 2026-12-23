@@ -48,9 +48,6 @@ const on = {
   onboarding: false,
   passkeys: true,
   'two-factor': false,
-  availability: false,
-  plans: false,
-  completions: false,
 };
 let next = 0;
 

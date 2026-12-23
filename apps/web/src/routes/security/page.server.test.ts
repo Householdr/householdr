@@ -75,13 +75,7 @@ const on = {
   onboarding: false,
   passkeys: false,
   'two-factor': false,
-  availability: false,
-  unavailability: false,
   leaving: false,
-  'removing-members': false,
-  plans: false,
-  completions: false,
-  balances: false,
   'page-transitions': false,
   notifications: false,
   'notification-preferences': false,
@@ -90,7 +84,6 @@ const on = {
   'plan-change-notifications': false,
   'membership-notifications': false,
   reminders: false,
-  'plan-moves': false,
   'security-txt': false,
   swaps: false,
   'profile-corrections': false,
@@ -236,6 +229,22 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
     expect(isRedirect(thrown) && thrown).toMatchObject({
       status: 303,
       location: '/security?confirm=delete-profile&confirmed',
+    });
+  });
+
+  it('is there for a copy of the account’s data too, and says what it confirmed for', async () => {
+    const session = await signedIn();
+    await signedInLongAgo(session.id);
+    const forExport = 'https://householdr.example.org/security?confirm=data-export';
+    expect(await loadFor({ session }, forExport)).toMatchObject({
+      confirming: true,
+      confirmFor: 'data-export',
+    });
+    const address = `${forExport}&/confirm`;
+    const { thrown } = await submit('confirm', session, { password }, on, new Headers(), address);
+    expect(isRedirect(thrown) && thrown).toMatchObject({
+      status: 303,
+      location: '/security?confirm=data-export&confirmed',
     });
   });
 

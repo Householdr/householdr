@@ -18,13 +18,14 @@
 
   let dataHeading: HTMLHeadingElement | undefined = $state();
   // Once a copy is asked for, its button leaves, so the focus goes to the section's heading, above
-  // what happens now (UI-7). When it is refused, the error summary takes it.
+  // what happens now (UI-7), also when it's to confirm it's them first. When it is refused, the
+  // error summary takes it.
   const askExport: SubmitFunction =
     () =>
     async ({ result, update }) => {
       await update();
       await tick();
-      if (result.type === 'success') dataHeading?.focus();
+      if (result.type === 'success' || result.type === 'redirect') dataHeading?.focus();
     };
 </script>
 
@@ -99,20 +100,36 @@
       {/key}
       <p>{m['account.data-intro']()}</p>
       <p role="status" class="empty:hidden">
-        {data.dataExport === 'preparing' ? m['account.data-preparing']() : ''}
+        {data.dataExport.state === 'preparing' ? m['account.data-preparing']() : ''}
       </p>
-      {#if data.dataExport === 'ready' || data.dataExport === 'downloaded'}
+      {#if data.dataExport.state === 'ready' || data.dataExport.state === 'downloaded'}
         <p>{m['account.data-ready']()}</p>
-        <Button href={resolve('/account/export')} data-sveltekit-reload>
-          {m['account.data-download']()}
-        </Button>
       {/if}
-      {#if data.dataExport === 'none' || data.dataExport === 'downloaded'}
-        <form method="POST" action="?/export" use:enhance={askExport} class="flex flex-col">
-          <Button type="submit" variant="outline">
-            {data.dataExport === 'none' ? m['account.data-ask']() : m['account.data-again']()}
+      {#if data.dataExport.state !== 'preparing' && data.dataExport.confirm}
+        <!-- Asking for a copy and downloading it need a recent sign-in (ADR-0010 §6,
+             clarification); the security page says so. -->
+        <p>{m['remove.confirm']()}</p>
+        <a
+          href={resolve('/security?confirm=data-export')}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['remove.confirm-link']()}
+        </a>
+      {:else}
+        {#if data.dataExport.state === 'ready' || data.dataExport.state === 'downloaded'}
+          <Button href={resolve('/account/export')} data-sveltekit-reload>
+            {m['account.data-download']()}
           </Button>
-        </form>
+        {/if}
+        {#if data.dataExport.state === 'none' || data.dataExport.state === 'downloaded'}
+          <form method="POST" action="?/export" use:enhance={askExport} class="flex flex-col">
+            <Button type="submit" variant="outline">
+              {data.dataExport.state === 'none'
+                ? m['account.data-ask']()
+                : m['account.data-again']()}
+            </Button>
+          </form>
+        {/if}
       {/if}
     </section>
   {/if}

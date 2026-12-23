@@ -3,11 +3,11 @@ import { calendarDays } from '../src/lib/intl';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Each week's plan: heads see the draft and can publish it early, everyone sees the published plan,
-// and each task says why it went to whoever has it (ADR-0006 §2, ADR-0007 §5). Behind its release
-// flag (CODE-20). The test helpers take the household out of setup and draft next week's plan as
-// the scheduler would (ADR-0007 §2); `start.e2e.ts` starts one as a head does.
+// and each task says why it went to whoever has it (ADR-0006 §2, ADR-0007 §5). The test helpers take
+// the household out of setup and draft next week's plan as the scheduler would (ADR-0007 §2);
+// `start.e2e.ts` starts one as a head does.
 
-const flags = { 'sign-in': true, onboarding: true, plans: true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -143,6 +143,49 @@ for (const javaScriptEnabled of [true, false]) {
         await expectAccessible(page, 'drafted again');
       }
     });
+
+    test('a head gives a task in a draft to someone else (ADR-0006 §2)', async ({
+      page,
+      accounts,
+      account,
+    }, testInfo) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+      await accounts.add(alex);
+      await accounts.addMember(alex.email, id, 'Alex');
+      // With no share, the draft gives Alex nothing; a head still can.
+      await accounts.setShare(id, alex.email, 0);
+      await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+      await accounts.draftNextWeek(id);
+      await signIn(page, account, `/households/${id}`);
+      await openPlan(page, id);
+      const week = page.getByRole('region', { name: /^Next week: / });
+      const robins = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem');
+      const alexs = week.getByRole('region', { name: 'Alex' }).getByRole('listitem');
+      await expect(robins).toHaveCount(1);
+      await expect(alexs).toHaveCount(0);
+
+      await robins.getByText('Move to someone else').click();
+      const choice = robins.getByRole('group', { name: 'Who does it?' });
+      await expect(choice.getByRole('radio', { name: 'Robin (you)' })).toBeChecked();
+      if (javaScriptEnabled) await expectAccessible(page, 'moving a task');
+      await choice.getByRole('radio', { name: 'Alex' }).check();
+      await robins.getByRole('button', { name: /^Move: Vacuum, / }).click();
+
+      await expect(week.getByRole('status')).toHaveText('Vacuum is moved.');
+      await expect(robins).toHaveCount(0);
+      await expect(alexs).toHaveCount(1);
+      await expect(alexs).toContainText('Vacuum');
+      await expect(alexs).toContainText('A head gave it to Alex.');
+      await expect(week.getByText(/^This is a draft/)).toBeVisible();
+      if (javaScriptEnabled) {
+        // Under Alex, with the choice closed again (UI-7).
+        await expect(alexs.locator('summary')).toBeFocused();
+        await expect(alexs.getByRole('group', { name: 'Who does it?' })).toBeHidden();
+        await expectAccessible(page, 'moved');
+      }
+    });
   });
 }
 
@@ -161,7 +204,7 @@ test('shows heads what nobody could take, and why', async ({ page, accounts, acc
   await expect(page.getByRole('heading', { level: 2, name: `Next week: ${days}` })).toBeVisible();
   const nobody = page.getByRole('region', { name: 'Not given to anyone' });
   await expect(nobody.getByRole('listitem')).toHaveText([
-    /^\s*Vacuum\s*Day\s*.+\s*Why\s*Nobody can do it then: everyone is away, or not allowed to do it\.\s*$/,
+    /^\s*Vacuum\s*Day\s*.+\s*Why\s*Nobody can do it then: everyone is away, or not allowed to do it\.\s*Move to someone else\s*Who does it\?\s*Robin \(you\)\s*Move\s*$/,
   ]);
   await expect(page.getByRole('region', { name: 'Robin (you)' })).toContainText(
     'Nothing this week.',
@@ -211,20 +254,6 @@ test('a head publishes only the draft they saw (ADR-0019 §5)', async ({
   );
   await expect(week.getByText(/^This is a draft/)).toBeVisible();
   await expectAccessible(page, 'publishing refused');
-});
-
-test('the plan isn’t there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, plans: false });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Plan', exact: true })).toHaveCount(0);
-  expect((await page.goto(`/households/${id}/plan`))?.status()).toBe(404);
 });
 
 test('a household’s plan is not found for anyone outside it', async ({
