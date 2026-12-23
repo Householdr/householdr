@@ -4,6 +4,7 @@ import {
   changeAccountName,
   dataExportOf,
 } from '@householdr/application';
+import { signedInRecently } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -16,14 +17,27 @@ async function accountContext(locals: App.Locals) {
   return { db, clock, queue, counterKey, account: locals.session.accountId };
 }
 
+/**
+ * The same, with whether the sign-in is recent, which asking for a copy of the account's data and
+ * downloading it need (ADR-0010 §6, clarification).
+ */
+async function exportContext(locals: App.Locals) {
+  const context = await accountContext(locals);
+  if (!locals.session) redirect(303, '/sign-in');
+  return { ...context, recentSignIn: await signedInRecently(context, locals.session) };
+}
+
 export const load = (async ({ locals }) => {
   const context = await accountContext(locals);
   const result = await accountDetailsOf(context);
   if (!result.ok) error(403);
   if (!locals.flags['data-export']) return { details: result.details, dataExport: null };
-  const found = await dataExportOf(context);
+  const found = await dataExportOf(await exportContext(locals));
   if (!found.ok) error(403);
-  return { details: result.details, dataExport: found.state };
+  return {
+    details: result.details,
+    dataExport: { state: found.state, confirm: found.confirm },
+  };
 }) satisfies PageServerLoad;
 
 export const actions = {
@@ -49,10 +63,12 @@ export const actions = {
   },
   // Asks for a copy of the account's data (ADR-0012 §6), which the page then shows is being made.
   export: async ({ locals }) => {
-    const context = await accountContext(locals);
+    const context = await exportContext(locals);
     if (!locals.flags['data-export']) error(404);
     const result = await askDataExport(context);
     if (!result.ok && result.error === 'not-allowed') error(403);
+    // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6, clarification).
+    if (!result.ok && result.error === 'not-recent') redirect(303, '/account');
     if (!result.ok && result.error === 'later') return fail(429, { exportLater: true });
     // Asked for, now or on another device a moment ago: the page shows that one.
     return { exportLater: false };

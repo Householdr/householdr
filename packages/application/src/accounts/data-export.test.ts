@@ -47,6 +47,7 @@ const signedIn = async () => {
     db,
     queue,
     account: row.id,
+    recentSignIn: true,
     templateName: (key: string) => key,
     clock: settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z')),
     counterKey: (kind: string, account: string) => `${kind} ${account}`,
@@ -245,6 +246,32 @@ describe('building it', () => {
     } finally {
       await owner.execute(sql`drop function auth.refuse_file cascade`);
     }
+  });
+});
+
+describe('a recent sign-in (ADR-0010 §6, clarification)', () => {
+  it('is needed to ask for one, which without it starts nothing', async () => {
+    const { context, state, rowOf } = await signedIn();
+    const old = { ...context, recentSignIn: false };
+    expect(await dataExportOf(old)).toEqual({ ok: true, state: 'none', confirm: true });
+    expect(await askDataExport(old)).toEqual({ ok: false, error: 'not-recent' });
+    expect(await rowOf()).toBeUndefined();
+    // Refused before it counts: three more go through this hour.
+    for (let time = 0; time < 3; time++) await askDataExport(old);
+    expect(await dataExportOf(context)).toEqual({ ok: true, state: 'none', confirm: false });
+    expect(await askDataExport(context)).toEqual({ ok: true });
+    expect(await state()).toBe('preparing');
+  });
+
+  it('is needed to download it, which without it stays to be downloaded', async () => {
+    const { context, asked, state } = await signedIn();
+    await buildDataExport(context, await asked());
+    const old = { ...context, recentSignIn: false };
+    expect(await downloadDataExport(old)).toEqual({ ok: false, error: 'not-recent' });
+    expect(await state()).toBe('ready');
+    expect(await downloadDataExport(context)).toMatchObject({ ok: true });
+    // Downloaded before or not.
+    expect(await downloadDataExport(old)).toEqual({ ok: false, error: 'not-recent' });
   });
 });
 
