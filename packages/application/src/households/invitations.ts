@@ -153,7 +153,8 @@ async function findInvitation(context: InvitationContext, token: unknown) {
 
 /**
  * The invitation of a link's `token`, if it still works: not used, revoked, replaced or expired
- * (ADR-0010 §5), nor held up by whether its household is paused (ADR-0030 §4). Anyone holding the link may see what it invites to.
+ * (ADR-0010 §5), nor held up by whether its household is paused (ADR-0030 §4). Anyone holding the
+ * link may see what it invites to.
  */
 export async function openInvitation(
   context: InvitationContext,
