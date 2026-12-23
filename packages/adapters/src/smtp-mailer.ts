@@ -12,10 +12,26 @@ export interface SmtpSettings {
   requireTls: boolean;
 }
 
+/** A code such as nodemailer's `EENVELOPE`: one word. */
+const plainWord = /^\w+$/;
+
+/**
+ * An error to throw in place of nodemailer's, with only its code and the number the server
+ * answered, for whoever runs the worker (SEC-3, SEC-10).
+ */
+function notSent(error: unknown) {
+  const { code, responseCode } = Object(error) as { code?: unknown; responseCode?: unknown };
+  const answer =
+    typeof responseCode === 'number' ? ` The server answered ${String(responseCode)}.` : '';
+  return Object.assign(new Error(`The e-mail could not be sent.${answer}`), {
+    ...(typeof code === 'string' && plainWord.test(code) && { code }),
+  });
+}
+
 /**
  * The mailer of ADR-0014 §7: SMTP to the transactional e-mail provider, or to the self-hoster's own
  * server. Messages carry only what the caller wrote: no tracking, and no file or URL is ever read
- * to build them.
+ * to build them. One that fails says why by a code and a number, never in the server's words.
  */
 export function smtpMailer(settings: SmtpSettings): Mailer {
   const transport = createTransport({
@@ -30,15 +46,19 @@ export function smtpMailer(settings: SmtpSettings): Mailer {
   });
   return {
     send: async (mail) => {
-      await transport.sendMail({
-        from: settings.from,
-        to: mail.to,
-        subject: mail.subject,
-        text: mail.text,
-        html: mail.html,
-        // A link only, without List-Unsubscribe-Post (ADR-0014 §6, clarification).
-        ...(mail.unsubscribe ? { list: { unsubscribe: mail.unsubscribe } } : {}),
-      });
+      try {
+        await transport.sendMail({
+          from: settings.from,
+          to: mail.to,
+          subject: mail.subject,
+          text: mail.text,
+          html: mail.html,
+          // A link only, without List-Unsubscribe-Post (ADR-0014 §6, clarification).
+          ...(mail.unsubscribe ? { list: { unsubscribe: mail.unsubscribe } } : {}),
+        });
+      } catch (error) {
+        throw notSent(error);
+      }
     },
   };
 }

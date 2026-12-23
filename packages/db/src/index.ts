@@ -4,6 +4,7 @@ export {
   dataExportBuildTime,
   jobQueue,
   queueJob,
+  type FailedJob,
   type JobQueue,
   type Jobs,
   type QueueName,

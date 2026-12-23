@@ -260,17 +260,14 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     },
   });
 
-  /** The context, with a mailer whose server refuses every recipient, as nodemailer reports it. */
+  /** The context, with a mailer whose server refuses every recipient, as `smtpMailer` says it. */
   const refusing = () => ({
     ...context,
     mailer: {
-      send: ({ to }: { to: string }) =>
+      send: () =>
         Promise.reject(
-          Object.assign(new Error(`Can't send mail - all recipients were rejected: 550 <${to}>`), {
+          Object.assign(new Error('The e-mail could not be sent. The server answered 550.'), {
             code: 'EENVELOPE',
-            responseCode: 550,
-            response: `550 5.1.1 <${to}>: Recipient address rejected`,
-            rejected: [to],
           }),
         ),
     },
@@ -314,7 +311,7 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
   it('keeps the row when sending fails, for the job to try again', async () => {
     const account = await newAccount();
     const id = await waitingAccountEmail(test.context.db, account.id);
-    await expect(deliverAccountEmail(failing(), id)).rejects.toThrow('could not be sent');
+    await expect(deliverAccountEmail(failing(), id)).rejects.toThrow('is away');
     await deliverAccountEmail(context, id);
     expect(context.mailer.sent.splice(0).map((mail) => mail.to)).toEqual([account.email]);
   });
@@ -322,9 +319,7 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
   it('deletes the row when its last try fails, keeping its address no longer (ADR-0012 §5)', async () => {
     const account = await newAccount();
     const id = await waitingAccountEmail(test.context.db, account.id);
-    await expect(deliverAccountEmail(failing(), id, { last: true })).rejects.toThrow(
-      'could not be sent',
-    );
+    await expect(deliverAccountEmail(failing(), id, { last: true })).rejects.toThrow('is away');
     expect(await waitingRows(account.id)).toBe(0);
   });
 
@@ -337,17 +332,17 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
       ...context,
       auth: { ...context.auth, options: { ...context.auth.options, baseURL } },
     };
-    await expect(deliverAccountEmail(unprepared, id)).rejects.toThrow('could not be sent');
+    await expect(deliverAccountEmail(unprepared, id)).rejects.toThrow('no base URL');
     expect(await waitingRows(account.id)).toBe(1);
     await expect(deliverAccountEmail(unprepared, id, { last: true })).rejects.toThrow(
-      'could not be sent',
+      'no base URL',
     );
     expect(await waitingRows(account.id)).toBe(0);
   });
 
   // Draining runs the queue's jobs at once, without waiting out the worker's polls (TEST-2).
 
-  it('gives up on a queued job after its last try, keeping no address in the job', async () => {
+  it('gives up on a queued job after its last try, keeping only a code in the job', async () => {
     const account = await newAccount();
     const id = await waitingAccountEmail(test.context.db, account.id);
     const queue = await workQueues(refusing());
@@ -356,15 +351,10 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
       const job = await queue.send('account-email', { id }, { retryLimit: 0 });
       expect(await queue.drain('account-email')).toMatchObject({ processed: 1, failed: 1 });
       expect(await waitingRows(account.id)).toBe(0);
-      // The failed job keeps its error for a week: what failed, without the address it went to.
+      // The failed job is kept for a week: only why it failed, as a code.
       const [failed] = await queue.findJobs('account-email', { id: job ?? '' });
       expect(failed?.state).toBe('failed');
-      expect(failed?.output).toMatchObject({
-        message: 'The account e-mail could not be sent.',
-        code: 'EENVELOPE',
-        responseCode: 550,
-      });
-      expect(JSON.stringify(failed?.output)).not.toContain(account.email);
+      expect(failed?.output).toEqual({ name: 'JobFailed', code: 'EENVELOPE' });
     } finally {
       await queue.stop({ graceful: false });
     }
