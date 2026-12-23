@@ -6,13 +6,11 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // members with tasks that a plan is published, a member that their plan changed, never why, and
 // that a swap is offered to them or theirs answered, heads that a member is no longer in the
 // household, an adult the last head named head that they are, and whoever has a task at set times
-// that it can be done (§2). Some of what they tell about is still behind release flags (CODE-20).
+// that it can be done (§2).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  swaps: true,
-  'plan-change-notifications': true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -84,10 +82,8 @@ test('a head hears that a draft is ready, a member that their plan is published,
   }
 });
 
-test('a member is reminded of a task at set times, once reminders are released (ADR-0014 §4)', async ({
+test('a member is reminded of a task at set times (ADR-0014 §4)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
@@ -102,10 +98,6 @@ test('a member is reminded of a task at set times, once reminders are released (
   await signIn(page, account, `/households/${id}`);
   await page.goto(`/households/${id}/notifications`);
   const reminder = page.getByRole('link', { name: /^Time to do: Bins \(by \w+ 23:59\)\.$/ });
-  await expect(reminder).toHaveCount(0);
-
-  await forceFlags(context, baseURL, { ...flags, reminders: true });
-  await page.reload();
   await expect(reminder).toHaveCount(1);
   await expectAccessible(page, 'a reminder');
   await reminder.click();

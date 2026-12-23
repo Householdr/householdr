@@ -7,10 +7,10 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * The household's context for the member correcting a profile; the guard has checked that they are
- * one of its members (ADR-0017 §2). The page exists only while its release flag is on (CODE-20).
+ * one of its members (ADR-0017 §2).
  */
 async function correctingContext(locals: App.Locals) {
-  if (!locals.flags['profile-corrections'] || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }

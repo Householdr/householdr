@@ -69,9 +69,9 @@ const makeHead = (h: PlannedHousehold, memberId: string) =>
 
 const now = '2026-10-08T08:00:00.000Z';
 
-/** The member's list, with the flags at their defaults unless `flags` says otherwise (TEST-9). */
-const listed = (context: HouseholdContext, flags = settableFlags()) =>
-  householdNotifications({ ...context, flags });
+/** The member's list, with the flags at their defaults (TEST-9). */
+const listed = (context: HouseholdContext) =>
+  householdNotifications({ ...context, flags: settableFlags() });
 
 describe('a draft ready for review (ADR-0014 §2, ADR-0006 §5)', () => {
   it('is for the heads, when the scheduler first drafts the week', async () => {
@@ -189,8 +189,6 @@ const withKim = async (h: PlannedHousehold) => {
 };
 
 describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification)', () => {
-  const released = settableFlags({ 'plan-change-notifications': true });
-
   /**
    * The household's plan for `week` published and under way, on its Wednesday, with an occurrence
    * of Alex's to offer and one of Robin's to take in return.
@@ -217,13 +215,13 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
   const swaps = (h: PlannedHousehold) =>
     kept(h).then((rows) => rows.filter((n) => n.kind.startsWith('swap.')));
 
-  it('tells the member it is proposed to, who sees who offers what, once it is released', async () => {
+  it('tells the member it is proposed to, who sees who offers what', async () => {
     const { h, give, take } = await swapping();
     await proposeSwap(h.adult, { from: h.alex, give: give.id, to: h.robin, take: take.id });
     expect(await swaps(h)).toEqual([
       { to: 'Robin', kind: 'swap.proposed', at: '2026-10-14T08:00:00.000Z', week },
     ]);
-    expect(await listed(h.head, released)).toMatchObject({
+    expect(await listed(h.head)).toMatchObject({
       notifications: [
         {
           about: {
@@ -238,13 +236,6 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
         {},
       ],
     });
-    // Written all the same, and unseen until it is released (CODE-20).
-    const unreleased = await listed(h.head);
-    if (!unreleased.ok) throw new Error(unreleased.error);
-    expect(unreleased.notifications.map(({ about }) => about.kind).sort()).toEqual([
-      'plan.drafted',
-      'plan.published',
-    ]);
   });
 
   it('tells its proposer once it is accepted or declined, never the one who answered', async () => {
@@ -261,7 +252,7 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
       { to: 'Robin', kind: 'swap.proposed' },
       { to: 'Alex', kind: 'swap.accepted' },
     ]);
-    expect(await listed(accepted.h.adult, released)).toMatchObject({
+    expect(await listed(accepted.h.adult)).toMatchObject({
       notifications: [
         {
           about: {
@@ -306,11 +297,11 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
       { to: 'Robin', kind: 'swap.proposed' },
       { to: 'Alex', kind: 'swap.closed' },
     ]);
-    expect(await listed(h.adult, released)).toMatchObject({
+    expect(await listed(h.adult)).toMatchObject({
       notifications: [{ about: { kind: 'swap.closed', give: { name: give.task } } }, {}],
     });
     // Robin's offer says it no longer applies, never why (ADR-0014 §2, clarification).
-    expect(await listed(h.head, released)).toMatchObject({
+    expect(await listed(h.head)).toMatchObject({
       notifications: [{ about: { kind: 'swap.proposed', applies: false } }, {}, {}],
     });
   });
@@ -398,7 +389,7 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     ]);
     // Each member a closed swap was proposed to is told nothing new, but its entry says so.
     const offered = async (context: HouseholdContext) => {
-      const list = await listed(context, released);
+      const list = await listed(context);
       if (!list.ok) throw new Error(list.error);
       return list.notifications.flatMap(({ about }) =>
         about.kind === 'swap.proposed' ? [about.applies] : [],
@@ -421,7 +412,7 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
       'Robin swap.proposed',
     ]);
     // Robin's entry of Alex's offer says it no longer applies, when Robin opens it.
-    expect(await listed(h.head, released)).toMatchObject({
+    expect(await listed(h.head)).toMatchObject({
       notifications: [
         { about: { kind: 'membership.ended' } },
         { about: { kind: 'swap.proposed', applies: false } },
@@ -444,7 +435,7 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     const closed = (await swaps(h)).filter(({ kind }) => kind === 'swap.closed');
     expect(closed.map(({ to }) => to)).toEqual(['Alex']);
     // It names only the task offered: never who was on the other side, nor why (ADR-0018 §8).
-    const list = await listed(h.adult, released);
+    const list = await listed(h.adult);
     if (!list.ok) throw new Error(list.error);
     const [told] = list.notifications.map(({ about }) => about);
     expect(told).toMatchObject({ kind: 'swap.closed', give: { name: give.task } });
@@ -460,15 +451,13 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
         .set({ leftAt: new Date('2026-10-14T09:00:00Z'), accountId: null, showsName: false })
         .where(eq(members.id, h.alex)),
     );
-    expect(await listed(h.head, released)).toMatchObject({
+    expect(await listed(h.head)).toMatchObject({
       notifications: [{ about: { kind: 'swap.proposed', member: null } }, {}, {}],
     });
   });
 });
 
 describe('a changed plan (ADR-0014 §2, §4, ADR-0006 §5, clarifications)', () => {
-  const released = settableFlags({ 'plan-change-notifications': true });
-
   /** The plan for `week` published, on its Wednesday, 10:00 in Brussels. */
   const underWay = async (h: PlannedHousehold) => {
     await draftPlan(h.scheduler, { week });
@@ -537,7 +526,7 @@ describe('a changed plan (ADR-0014 §2, §4, ADR-0006 §5, clarifications)', () 
       }));
     });
 
-  it('tells both members of a head’s move, never the head, once it is released', async () => {
+  it('tells both members of a head’s move, never the head', async () => {
     const h = await household();
     const kim = await withKim(h);
     await underWay(h);
@@ -551,7 +540,7 @@ describe('a changed plan (ADR-0014 §2, §4, ADR-0006 §5, clarifications)', () 
       { to: 'Alex', at, pushAfter: due, emailAfter: due, count: 1 },
       { to: 'Kim', at, pushAfter: due, emailAfter: due, count: 1 },
     ]);
-    expect(await listed(h.adult, released)).toMatchObject({
+    expect(await listed(h.adult)).toMatchObject({
       notifications: [
         {
           about: {
@@ -566,10 +555,6 @@ describe('a changed plan (ADR-0014 §2, §4, ADR-0006 §5, clarifications)', () 
         {},
       ],
     });
-    // Written all the same, and unseen until it is released (CODE-20).
-    const unreleased = await listed(h.adult);
-    if (!unreleased.ok) throw new Error(unreleased.error);
-    expect(unreleased.notifications.map(({ about }) => about.kind)).toEqual(['plan.published']);
   });
 
   it('tells nobody of a move in a draft, which only heads see (ADR-0006 §2)', async () => {
@@ -904,14 +889,18 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
     expect(await removeMember(removing, { member: kim })).toEqual({ ok: true });
     expect(await ended(h)).toEqual([{ to: 'Alex', push: null, email: null }]);
     const alexs = { ...h.adult, member: { ...h.adult.member, role: 'head' as const } };
+    // Alex's own plan changed too, as Kim's work went to them (§2, clarification).
+    const said = async () => {
+      const list = await listed(alexs);
+      if (!list.ok) throw new Error(list.error);
+      return list.notifications
+        .map(({ about }) => about)
+        .filter(({ kind }) => kind === 'membership.ended');
+    };
     // Shown as "Former member" until Kim chooses otherwise, which applies to what was said.
-    expect(await listed(alexs)).toMatchObject({
-      notifications: [{ about: { kind: 'membership.ended', member: null } }, {}, {}],
-    });
+    expect(await said()).toEqual([{ kind: 'membership.ended', member: null }]);
     await h.inIt((tx) => tx.update(members).set({ showsName: true }).where(eq(members.id, kim)));
-    expect(await listed(alexs)).toMatchObject({
-      notifications: [{ about: { kind: 'membership.ended', member: 'Kim' } }, {}, {}],
-    });
+    expect(await said()).toEqual([{ kind: 'membership.ended', member: 'Kim' }]);
   });
 });
 

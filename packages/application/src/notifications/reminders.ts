@@ -180,7 +180,7 @@ export interface RemindersContext extends PushDeliveryContext {
 
 /**
  * Writes the notifications of the fixed-task reminders due now, household by household, while
- * reminders are released (ADR-0014 §4, §7, clarifications, CODE-20). One household's error
+ * reminders are switched on (ADR-0014 §4, §7, clarifications; ADR-0015 §4). One household's error
  * doesn't keep the others' reminders from coming (`eachHousehold`): the next tick tries it again.
  */
 export async function queueDueReminders(context: RemindersContext) {

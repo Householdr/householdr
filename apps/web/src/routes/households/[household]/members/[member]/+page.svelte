@@ -228,7 +228,7 @@
     <Button type="submit" class="w-full">{m['profile.save']()}</Button>
   </form>
 
-  {#if data.flags['profile-deletion'] && data.deletable}
+  {#if data.deletable}
     <a
       href={resolve('/households/[household]/members/[member]/delete', params)}
       class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"

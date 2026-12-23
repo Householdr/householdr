@@ -146,15 +146,10 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'two-factor': false,
       'push-notifications': true,
       'morning-email': true,
-      'plan-change-notifications': false,
-      reminders: false,
-      swaps: false,
-      'profile-corrections': false,
-      'profile-deletion': false,
+      reminders: true,
       'account-unlinking': false,
       'head-proposals': false,
       'email-change': false,
-      'former-households': false,
       'account-deletion': false,
     });
   });
@@ -170,15 +165,10 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'two-factor': false,
       'push-notifications': true,
       'morning-email': true,
-      'plan-change-notifications': false,
-      reminders: false,
-      swaps: false,
-      'profile-corrections': false,
-      'profile-deletion': false,
+      reminders: true,
       'account-unlinking': false,
       'head-proposals': false,
       'email-change': false,
-      'former-households': false,
       'account-deletion': false,
     });
   });
