@@ -1,0 +1,111 @@
+<script lang="ts">
+  import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
+  import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import PatternFields from '#lib/components/PatternFields.svelte';
+  import TimesHere from '#lib/components/TimesHere.svelte';
+  import { Button } from '#lib/components/ui/button/index.js';
+  import { useHomePattern } from '#lib/hooks/use-home-pattern.svelte.js';
+  import { m } from '#lib/paraglide/messages.js';
+  import type { PatternField } from '@householdr/application';
+  import type { PageProps } from './$types';
+
+  let { data, form, params }: PageProps = $props();
+  const editor = useHomePattern(() => form);
+
+  const title = $derived(
+    data.self ? m['pattern.title-you']() : m['pattern.title']({ name: data.name }),
+  );
+  /** What the form shows: what was sent when it wasn't set, the member's pattern otherwise. */
+  const values = $derived(form?.values ?? data.values);
+
+  /** Why the server refused a field, in words, next to it (CODE-13). */
+  const words: Record<PatternField, { id: string; problem: () => string }> = {
+    kind: { id: 'kind-days', problem: m['pattern.invalid-kind'] },
+    days: { id: 'days', problem: m['pattern.invalid-days'] },
+    fromDay: { id: 'fromDay', problem: m['pattern.invalid-day'] },
+    start: { id: 'start', problem: m['pattern.invalid-start'] },
+    from: { id: 'from', problem: m['pattern.invalid-time'] },
+    toDay: { id: 'toDay', problem: m['pattern.invalid-day'] },
+    to: { id: 'to', problem: m['pattern.invalid-to'] },
+  };
+  const invalid = $derived(form?.invalid ?? []);
+  const problems = $derived(
+    Object.fromEntries(invalid.map((field) => [field, words[field].problem()])),
+  );
+  const status = $derived.by(() => {
+    if (form?.done === 'set') return m['pattern.set-done']();
+    if (form?.done === 'removed') return m['pattern.removed']();
+    return '';
+  });
+</script>
+
+<svelte:head>
+  <title>{m['pattern.page-title']({ title })}</title>
+</svelte:head>
+
+<main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
+  <div class="flex flex-col gap-2">
+    <h1 class="text-2xl font-semibold wrap-break-word">{title}</h1>
+    <p>{m['pattern.intro']()}</p>
+    <p>{data.self ? m['pattern.seen-you']() : m['pattern.seen']({ name: data.name })}</p>
+  </div>
+  <p role="status" class="empty:hidden">{status}</p>
+
+  <!-- A new summary for every attempt, so it takes the focus again. -->
+  {#key form}
+    {#if form?.conflict}
+      <ErrorSummary heading={m['pattern.failed']()} message={m['pattern.conflict']()} />
+    {:else if invalid.length > 0}
+      <ErrorSummary
+        heading={m['pattern.failed']()}
+        message={m['availability.check']()}
+        fields={invalid.map((field) => ({ id: words[field].id, problem: words[field].problem() }))}
+      />
+    {/if}
+  {/key}
+
+  <section aria-labelledby="now" class="flex flex-col gap-2 rounded-lg border p-4">
+    <h2 id="now" class="font-semibold">{m['pattern.now']()}</h2>
+    {#if data.current}
+      <TimesHere pattern={data.current.pattern} next={data.current.next} locale={data.locale} />
+      <form method="POST" action="?/remove" use:enhance={editor.send}>
+        <input type="hidden" name="loaded" value={data.current.id} />
+        <Button type="submit" variant="outline">{m['pattern.remove']()}</Button>
+      </form>
+    {:else}
+      <p>{m['pattern.always']()}</p>
+    {/if}
+  </section>
+
+  <form
+    method="POST"
+    action="?/set"
+    use:enhance={editor.send}
+    oninput={editor.change}
+    class="flex flex-col gap-4"
+  >
+    <input type="hidden" name="loaded" value={data.current?.id ?? ''} />
+    <!-- Made again with what the server sends back. -->
+    {#key values}
+      <PatternFields {values} {problems} starts={data.starts} locale={data.locale} />
+    {/key}
+    <!-- Sends the form without setting anything; leads to what it means. -->
+    <Button type="submit" formaction="?/preview#preview" variant="outline">
+      {m['pattern.preview']()}
+    </Button>
+    <div id="preview" role="status" class="flex flex-col gap-2 empty:hidden">
+      {#if form?.preview && editor.current}
+        <TimesHere pattern={form.preview.pattern} next={form.preview.next} locale={data.locale} />
+      {/if}
+    </div>
+    <Button type="submit" class="w-full">{m['pattern.set']()}</Button>
+  </form>
+
+  <a
+    href={resolve('/households/[household]/availability', params)}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['pattern.back']()}
+  </a>
+</main>

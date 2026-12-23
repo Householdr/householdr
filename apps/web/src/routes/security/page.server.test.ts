@@ -78,6 +78,7 @@ const on = {
   passkeys: false,
   'two-factor': false,
   walkthrough: false,
+  'availability-patterns': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,

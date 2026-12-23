@@ -161,3 +161,18 @@ export function clockTime(time: string, locale: string) {
     Date.UTC(2000, 0, 1, hours, minutes),
   );
 }
+
+/**
+ * From `start` to `end` (epoch milliseconds) in `timeZone`, in `locale`, with their weekdays, such
+ * as “Friday 9 October at 18:00 – Sunday 11 October at 18:00”.
+ */
+export function momentsBetween(start: number, end: number, timeZone: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  }).formatRange(start, end);
+}
