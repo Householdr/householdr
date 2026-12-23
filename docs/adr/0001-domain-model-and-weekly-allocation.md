@@ -228,9 +228,12 @@ Deterministic greedy allocation, run when the week's draft plan is generated, an
 
 > **Clarification (2026-12-23):** three more rules for **same-person links**:
 >
-> - **After publishing**, when only one of two paired occurrences is re-allocated, as the other is
->   done or stays with someone, it goes to the member who has or did the other one, if they are
->   eligible for it, and otherwise by the usual rule.
+> - **After publishing**, when only one of two paired occurrences **in the same plan** is
+>   re-allocated, as the other is done or stays with someone, it goes to the member who has or did
+>   the other one, if they are eligible for it, and otherwise by the usual rule. When several
+>   members did the other one, that is its assignee if they are among them, and otherwise the usual
+>   rule applies. One that is **bound** to someone else stays theirs. Two in different plans stay as
+>   in the clarification of 2026-10-07.
 > - **From one plan to the next**, only the second part follows the first. A first part that rolls
 >   over when its second was already done, or had by someone, in an earlier week goes on its own.
 > - A **floating** occurrence placed in a later week than its date's pairs in the week it is placed

@@ -170,10 +170,11 @@ touches it, and how people exercise their rights.
 > **Requests for a data export** are one more thing the rate-limit counters count per account
 > ([ADR-0017](0017-security-baseline.md) §5, clarification), kept and forgotten as the others are.
 
-> **Clarification (2026-12-23):** the **path** in the server logs is the address without its query
-> string, and the page someone came from (the `Referer` header) isn't logged either: an address can
-> hold answers the app doesn't keep, such as those about the home
-> ([ADR-0007](0007-onboarding.md) §2). This goes for the logs of a proxy in front of the app too.
+> **Clarification (2026-12-23):** for the **path** in the server logs, the app's logs name a page by
+> its **route**, never by its address, and the page someone came from (the `Referer` header) isn't
+> logged: an address can hold answers the app doesn't keep, such as those about the home
+> ([ADR-0007](0007-onboarding.md) §2). A proxy in front of the app should keep neither the full
+> address nor the `Referer` in its log.
 
 > **Clarification (2026-12-23):** a **consent record** keeps the birth date the child's profile has
 > when it is deleted. A profile that was made an adult's before has none any more, as adults have no
