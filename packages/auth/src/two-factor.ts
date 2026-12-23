@@ -7,7 +7,7 @@ import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { accountHasPassword } from './account';
 import { queueAccountEmail } from './account-emails';
-import { createAuth, type Auth } from './auth';
+import { authWithin, type Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { holdAccount, whileSignedIn } from './holds';
@@ -70,17 +70,6 @@ function setupFor(secret: string, email: string): TwoFactorSetup {
 async function encrypt(auth: Auth, data: string) {
   const { secretConfig } = await auth.$context;
   return symmetricEncrypt({ key: secretConfig, data });
-}
-
-/** The library as `auth` is set up, with everything it reads and writes inside `tx`. */
-async function authWithin(auth: Auth, tx: Transaction) {
-  const { baseURL, secret } = auth.options;
-  const { secretConfig } = await auth.$context;
-  if (typeof baseURL !== 'string' || !secret || typeof secretConfig === 'string') {
-    throw new Error('The library has no base URL, secret or TOTP keys.');
-  }
-  const totpKeys = { current: secretConfig.currentVersion, keys: secretConfig.keys };
-  return createAuth({ db: tx, baseUrl: baseURL, secret, totpKeys });
 }
 
 /** The account's e-mail address and whether it has a password: two-factor is for those only. */

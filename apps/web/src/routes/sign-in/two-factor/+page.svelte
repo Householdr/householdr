@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -7,6 +7,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { useOneSubmit } from '#lib/hooks/use-one-submit.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
@@ -31,10 +32,7 @@
   const refused = $derived(form?.error === 'incorrect' ? form.field : undefined);
   const recoveryCodes = $derived(form && 'recoveryCodes' in form ? form.recoveryCodes : undefined);
   // The page's data stays: it sends whoever has signed in away, before the new codes are seen.
-  const signIn: SubmitFunction =
-    () =>
-    ({ update }) =>
-      update({ refreshAll: false });
+  const signIn = useOneSubmit()(({ update }) => update({ refreshAll: false }));
   const fieldId = { code: 'code', recoveryCode: 'recovery-code' } as const;
 </script>
 

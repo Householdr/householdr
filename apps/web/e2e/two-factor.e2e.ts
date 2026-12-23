@@ -384,7 +384,10 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expect(form.getByRole('heading')).toBeFocused();
       await form.getByLabel('Your current password').fill(account.password);
       await form.getByLabel('Code from your authenticator app, or a recovery code').fill(other);
-      await form.getByRole('button', { name: 'Make new recovery codes' }).click();
+      // Pressed twice, the codes that are shown stay.
+      await form
+        .getByRole('button', { name: 'Make new recovery codes' })
+        .click({ clickCount: javaScriptEnabled ? 2 : 1 });
       await expect(status).toHaveText('New recovery codes are made. The old ones no longer work.');
       const list = codesSection(page).getByRole('list', { name: 'Your recovery codes' });
       await expect(list.getByRole('listitem')).toHaveCount(10);
@@ -420,7 +423,9 @@ for (const javaScriptEnabled of [true, false]) {
       await password(page, account);
       await page.getByText('Use a recovery code instead').click();
       await page.getByLabel('Recovery code').fill(last);
-      await page.getByRole('button', { name: 'Sign in with the recovery code' }).click();
+      await page
+        .getByRole('button', { name: 'Sign in with the recovery code' })
+        .click({ clickCount: javaScriptEnabled ? 2 : 1 });
       const codes = page.getByRole('list', { name: 'Your recovery codes' });
       await expect(codes.getByRole('listitem')).toHaveCount(10);
       if (javaScriptEnabled) await expectAccessible(page, 'ten new recovery codes');

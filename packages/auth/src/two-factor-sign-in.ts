@@ -13,6 +13,7 @@ import { isAPIError } from 'better-auth/api';
 import { symmetricDecrypt } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { authWithin, type Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { recoveryCode, useRecoveryCode, type NewCodes } from './recovery-codes';
 import { recordSignIn } from './security-records';
@@ -113,7 +114,10 @@ export async function useAppCode(
 }
 
 /** The secret the account's app was set up with, while two-factor is on; null otherwise. */
-export async function appSecret(context: Pick<SignInContext, 'auth' | 'db'>, accountId: string) {
+export async function appSecret(
+  context: { auth: Auth; db: Database | Transaction },
+  accountId: string,
+) {
   const [row] = await context.db
     .select({ secret: twoFactors.secret })
     .from(twoFactors)
@@ -185,9 +189,22 @@ export async function codeSession(
   const step = new Headers({ cookie: `${stepCookie}=${encodeURIComponent(stepOf(headers))}` });
   const userAgent = headers.get('user-agent');
   if (userAgent) step.set('user-agent', userAgent);
+  /** Finishes signing in with a code the library knows, which accepts it only for its step. */
+  const finish = async (auth: Auth, db: Database | Transaction, code: string) => {
+    const { headers: set, response } = await auth.api.verifyTOTP({
+      body: { code },
+      headers: step,
+      returnHeaders: true,
+    });
+    const kept = await started.passwordKept(db);
+    if (!kept) {
+      if (!response.token) throw new Error('The library started no session.');
+      await (await auth.$context).internalAdapter.deleteSession(response.token);
+    }
+    return { ok: true, kept, email: response.user.email, cookies: cookiesFrom(set) } as const;
+  };
   // A code from the app works once, and is unmarked if it turns out wrong.
   let used: string | undefined;
-  let newCodes: NewCodes = {};
   if ('code' in parsed.output) {
     const marked = await useAppCode(context, accountId, parsed.output.code);
     if (!marked) return { ok: false, error: 'incorrect' };
@@ -195,44 +212,29 @@ export async function codeSession(
   }
   let accepted = false;
   try {
-    let code: string;
-    if ('code' in parsed.output) {
-      ({ code } = parsed.output);
-    } else {
-      // It stands in for the app's code (ADR-0030 §1): the library, which knows only that one, gets
-      // the one the app shows now.
-      const secret = await appSecret(context, accountId);
-      const { recoveryCode } = parsed.output;
-      const spent = await useRecoveryCode(context, accountId, recoveryCode, options);
-      if (!spent.ok) {
-        // Right, so no failure.
-        if (spent.error === 'last-code') {
-          await withdrawAttempt(context.db, attempt.counted, accountKey);
-        }
-        return spent;
+    const finished =
+      'code' in parsed.output
+        ? await finish(context.auth, context.db, parsed.output.code)
+        : await withRecoveryCode(context, accountId, parsed.output.recoveryCode, finish, options);
+    if (!finished.ok) {
+      // Right, so no failure.
+      if (finished.error === 'last-code') {
+        await withdrawAttempt(context.db, attempt.counted, accountKey);
       }
-      if (spent.recoveryCodes) newCodes = { recoveryCodes: spent.recoveryCodes };
-      code = secret === null ? '' : await createOTP(secret).totp();
+      return finished;
     }
-    const { headers: set, response } = await context.auth.api.verifyTOTP({
-      body: { code },
-      headers: step,
-      returnHeaders: true,
-    });
     accepted = true;
+    const { kept, email, ...signedIn } = finished;
     // The password changed as the code was checked. The code was right, so this was no failure, but
     // signing in starts again.
-    if (!(await started.passwordKept())) {
-      if (!response.token) throw new Error('The library started no session.');
-      const internal = await context.auth.$context;
-      await internal.internalAdapter.deleteSession(response.token);
+    if (!kept) {
       await withdrawAttempt(context.db, attempt.counted, accountKey);
       return { ok: false, error: 'expired' };
     }
     // Signing in clears the counts of the account and of its e-mail address (§2, clarification).
     await forgetCount(context.db, accountKey);
-    await forgetCount(context.db, context.counterKey('sign-in:email', response.user.email));
-    return { ok: true, accountId, cookies: cookiesFrom(set), ...newCodes };
+    await forgetCount(context.db, context.counterKey('sign-in:email', email));
+    return { ...signedIn, accountId };
   } catch (error) {
     if (!isAPIError(error)) {
       // It couldn't be checked, such as without the key: that was no failure, and the code can be
@@ -259,6 +261,51 @@ export async function codeSession(
     ) {
       return { ok: false, error: 'expired' };
     }
+    throw error;
+  }
+}
+
+/** A sign-in the library finished, and whether the password is still the one it started with. */
+interface Finished {
+  ok: true;
+  kept: boolean;
+  email: string;
+  cookies: Cookie[];
+}
+
+/** The password changed as the code was checked, thrown so that the transaction keeps nothing. */
+class PasswordChanged extends Error {
+  constructor(readonly finished: Finished) {
+    super('The password changed.');
+  }
+}
+
+/**
+ * Finishes signing in with a recovery code in the place of the app's code (ADR-0030 §1): the
+ * library, which knows only that one, gets the one the app shows now. The code is used up in the
+ * same transaction, so it stays unless the sign-in is finished, and the ten new ones after the last
+ * are always shown.
+ */
+async function withRecoveryCode(
+  context: SignInContext,
+  accountId: string,
+  code: string,
+  finish: (auth: Auth, tx: Transaction, code: string) => Promise<Finished>,
+  options?: { keepLast?: boolean },
+): Promise<(Finished & NewCodes) | { ok: false; error: 'incorrect' | 'last-code' }> {
+  try {
+    return await context.db.transaction(async (tx) => {
+      const spent = await useRecoveryCode({ db: tx }, accountId, code, options);
+      if (!spent.ok) return spent;
+      const auth = await authWithin(context.auth, tx);
+      const secret = await appSecret({ auth, db: tx }, accountId);
+      const shown = secret === null ? '' : await createOTP(secret).totp();
+      const finished = await finish(auth, tx, shown);
+      if (!finished.kept) throw new PasswordChanged(finished);
+      return { ...finished, ...spent };
+    });
+  } catch (error) {
+    if (error instanceof PasswordChanged) return error.finished;
     throw error;
   }
 }

@@ -254,3 +254,14 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/** The library as `auth` is set up, with everything it reads and writes inside `tx`. */
+export async function authWithin(auth: Auth, tx: Transaction) {
+  const { baseURL, secret } = auth.options;
+  const { secretConfig } = await auth.$context;
+  if (typeof baseURL !== 'string' || !secret || typeof secretConfig === 'string') {
+    throw new Error('The library has no base URL, secret or TOTP keys.');
+  }
+  const totpKeys = { current: secretConfig.currentVersion, keys: secretConfig.keys };
+  return createAuth({ db: tx, baseUrl: baseURL, secret, totpKeys });
+}

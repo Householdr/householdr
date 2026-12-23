@@ -61,7 +61,7 @@ type UsedRecoveryCode =
  * nobody runs out (ADR-0030 §1); where those can't be shown, `keepLast` refuses it instead.
  */
 export async function useRecoveryCode(
-  { db }: { db: Database },
+  { db }: { db: Database | Transaction },
   accountId: string,
   code: string,
   { keepLast = false } = {},
