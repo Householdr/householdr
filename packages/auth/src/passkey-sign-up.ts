@@ -24,6 +24,8 @@ export interface PasskeySignUpContext extends SignInContext {
    * of someone accepting an invitation (ADR-0007 §2; ADR-0010 §1; clarifications).
    */
   terms: Terms | null;
+  /** The number of the newest entry of What's new, which a new account starts at (ADR-0032). */
+  whatsNew: number;
 }
 
 /** The new account's own details, besides its confirmed address (ADR-0010 §1). */
@@ -141,6 +143,7 @@ export async function createAccountWithPasskey(
               email: link.value,
               emailVerified: true,
               culture: account.culture,
+              whatsNewSeen: context.whatsNew,
               ...termsAccepted,
             })
             .onConflictDoNothing({ target: accounts.email })

@@ -287,6 +287,21 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     expect(await patterns()).toEqual([]);
   });
 
+  it('keeps the record of someone who added a one-off task, without other history', async () => {
+    const h = await published();
+    // Alex joined after this week's plan was drafted, and nothing in it is theirs.
+    await h.inIt(async (tx) => {
+      await tx.update(assignments).set({ memberId: h.robin });
+      await tx
+        .update(members)
+        .set({ joinedAt: new Date('2026-10-08T08:30:00Z') })
+        .where(eq(members.id, h.alex));
+    });
+    await h.oneOff('Fix the shelf', 30, '2026-10-08', { deadline: '2026-10-30' });
+    expect(await leave(h.adult)).toEqual({ ok: true });
+    expect(await alexRow(h)).toMatchObject({ accountId: null, showsName: false });
+  });
+
   it('deletes a profile with nothing to keep, as of a household that hasn’t started', async () => {
     const h = await plannedHousehold(db, { started: null });
     expect(await leave(h.adult)).toEqual({ ok: true });

@@ -5,6 +5,7 @@ import type { Cookie } from './cookies';
 import {
   currentSession,
   sessionCookie,
+  sessionStands,
   signedInDevices,
   signOut,
   signOutDevice,
@@ -12,6 +13,7 @@ import {
   type Session,
 } from './sessions';
 import { signInWithPassword } from './sign-in';
+import { suspendAccount } from './suspension';
 import { createTestAccount, testSignInContext } from './testing';
 
 // The sessions of an account, as the request hook and the security page use them (ADR-0010 §6), on
@@ -56,6 +58,43 @@ const signIn = async (email: string, userAgent = firefox) => {
 
 const exists = async (session: Session) =>
   (await test.context.db.select().from(sessions).where(eq(sessions.id, session.id))).length > 0;
+
+describe('sessionStands (ADR-0019 §1)', () => {
+  /** When the session ends, which looking never moves. */
+  const expiry = async (session: Session) =>
+    (await test.context.db.select().from(sessions).where(eq(sessions.id, session.id)))[0]
+      ?.expiresAt;
+
+  it('is so while signed in, however often it is asked, and never makes the session last longer', async () => {
+    const { session } = await signIn(await newAccount());
+    const ends = await expiry(session);
+    expect(await sessionStands(test.context, session)).toBe(true);
+    expect(await expiry(session)).toEqual(ends);
+  });
+
+  it('ends with signing out, here or from another device, and with expiring', async () => {
+    const email = await newAccount();
+    const [here, there, third] = [await signIn(email), await signIn(email), await signIn(email)];
+    await signOut(test.context, here.session);
+    expect(await sessionStands(test.context, here.session)).toBe(false);
+    await signOutDevice(test.context, there.session, { session: third.session.id });
+    expect(await sessionStands(test.context, third.session)).toBe(false);
+    expect(await sessionStands(test.context, there.session)).toBe(true);
+    const ends = Temporal.Instant.fromEpochMilliseconds(
+      (await expiry(there.session))?.getTime() ?? 0,
+    );
+    const then = { ...test.context, clock: { now: () => ends } };
+    expect(await sessionStands(then, there.session)).toBe(false);
+  });
+
+  it('ends with the account being suspended (ADR-0018 §8)', async () => {
+    const email = await newAccount();
+    const { session } = await signIn(email);
+    const suspending = { email, reason: 'taken-over', caseNumber: '1' };
+    await suspendAccount(test.context, suspending, { preview: false });
+    expect(await sessionStands(test.context, session)).toBe(false);
+  });
+});
 
 describe('currentSession (ADR-0010 §6)', () => {
   it('finds who the cookie belongs to', async () => {
