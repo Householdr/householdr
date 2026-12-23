@@ -80,7 +80,8 @@ const household = async () => {
   const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
   const member = await membership({ db, clock }, account, created.householdId);
   if (!member) throw new Error('Not a member');
-  const head = { db, clock, householdId: created.householdId, member };
+  const counterKey = (kind: string, of: string) => `${kind} ${of}`;
+  const head = { db, clock, householdId: created.householdId, member, counterKey };
   const kim = await addAdult(head, { name: 'Kim' });
   if (!kim.ok) throw new Error('No profile');
   return { head, account, kim: kim.memberId, clock };
@@ -137,6 +138,24 @@ describe('invite (ADR-0010 §5)', () => {
     for (const member of [head.member.id, other.kim, crypto.randomUUID(), 'kim', undefined]) {
       expect(await invite(head, { member })).toEqual({ ok: false, error: 'not-found' });
     }
+  });
+
+  it('is for 20 links within 24 hours in each household, and leaves the last one as it was (ADR-0017 §5)', async () => {
+    const { head, kim, clock } = await household();
+    const other = await household();
+    // Refused for something else, so not counted.
+    await invite({ ...head, member: { ...head.member, twoFactor: false } }, { member: kim });
+    await invite(head, { member: other.kim });
+    for (let link = 1; link < 20; link += 1) await linkFor(head, kim);
+    const last = await linkFor(head, kim);
+    const later = { ok: false, error: 'later' };
+    expect(await invite(head, { member: kim })).toEqual(later);
+    expect(await openInvitation({ db, clock }, last.token)).not.toBeNull();
+    expect(await invite(other.head, { member: other.kim })).toMatchObject({ ok: true });
+    clock.advance({ hours: 23 });
+    expect(await invite(head, { member: kim })).toEqual(later);
+    clock.advance({ hours: 1 });
+    expect(await invite(head, { member: kim })).toMatchObject({ ok: true });
   });
 });
 

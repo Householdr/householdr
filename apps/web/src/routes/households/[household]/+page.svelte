@@ -36,7 +36,8 @@
     if (data.removed && !form) return m['household.removed']();
     if (data.unlinked && !form) return m['household.unlinked']();
     if (form?.revoked) return m['household.revoked']({ name: nameOf(form.revoked) });
-    if (form?.notInvitable) return m['household.not-invitable']();
+    if (form?.notInvited === 'later') return m['household.invite-later']();
+    if (form?.notInvited) return m['household.not-invitable']();
     return '';
   });
 

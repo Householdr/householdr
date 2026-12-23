@@ -78,7 +78,8 @@ const founded = async (minutesAgo = 1) => {
   const { db, clock } = test.context;
   const sam = await addAdult({ db, clock, householdId, member: head }, { name: 'Sam' });
   if (!sam.ok) throw new Error('No Sam');
-  const context = { db, clock, householdId, member: head };
+  const { counterKey } = test.context;
+  const context = { db, clock, counterKey, householdId, member: head };
   const invited = await invite(context, { member: sam.memberId });
   if (!invited.ok) throw new Error('Not invited');
   const samsAccount = await createTestAccount(test.context.auth, {
