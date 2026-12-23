@@ -271,9 +271,8 @@ subject.
 
   > **Clarification (2026-12-23):** **deleting an account**
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10) also changes its households
-  > in one transaction, one after another in that way: its memberships in all of them end and the
-  > account goes together, or nothing changes. So nobody keeps an account that has left some of its
-  > households and not the others.
+  > in one transaction, one after another in that way: what §10 changes in each household and the
+  > account's own deletion go together, or nothing changes. So no deletion is ever half done.
 
 - Times are stored as `timestamptz` together with the household's zone where the local time matters
   ([ADR-0004](0004-recurrence-schedules.md) §6).
