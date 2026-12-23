@@ -18,6 +18,8 @@ interface Changes {
   reorders: boolean;
   /** Whether someone else changed any of it, as far as known. */
   others: boolean;
+  /** And whether they did themselves, here or elsewhere. */
+  own: boolean;
   /** What others did that is worth saying: tasks done or undone, or a changed plan. */
   said: { completion: boolean; plan: boolean };
 }
@@ -77,9 +79,10 @@ export function useLiveUpdates(household: () => string) {
     /** The forms being filled in: typed or chosen in, and not sent since. */
     let edited: Element[] = [];
 
+    const editing = () => edited.some((form) => form.isConnected);
     const inUse = ({ reorders }: Changes) =>
       pressed ||
-      edited.some((form) => form.isConnected) ||
+      editing() ||
       // A touch leaves `:hover` behind; only a mouse rests on a list.
       (reorders &&
         matchMedia('(hover: hover)').matches &&
@@ -102,8 +105,11 @@ export function useLiveUpdates(household: () => string) {
       if (!changes || loading) return;
       if (inUse(changes)) {
         looking = setTimeout(() => {
-          // Their own change needs no word: it is there once the page is free.
-          waiting = changes?.others === true && inUse(changes);
+          // Their own change needs no word, except in a form: they may have made it elsewhere.
+          waiting =
+            changes !== undefined &&
+            inUse(changes) &&
+            (changes.others || (changes.own && editing()));
           settle();
         }, lookAgain);
         return;
@@ -125,6 +131,7 @@ export function useLiveUpdates(household: () => string) {
       changes = {
         reorders: found.reorders || changes?.reorders === true,
         others: found.others || changes?.others === true,
+        own: found.own || changes?.own === true,
         said: {
           completion: found.said.completion || changes?.said.completion === true,
           plan: found.said.plan || changes?.said.plan === true,
@@ -139,6 +146,7 @@ export function useLiveUpdates(household: () => string) {
       changed({
         reorders: type !== 'completion',
         others,
+        own: !others,
         said: {
           completion: others && type === 'completion',
           plan: others && (type === 'plan' || type === 'draft'),
@@ -152,10 +160,12 @@ export function useLiveUpdates(household: () => string) {
       source?.close();
       source = new EventSource(url);
       source.onopen = () => {
-        // What was announced while there was no stream is lost, so everything loads again (§3).
-        if (connectedBefore) {
-          changed({ reorders: true, others: true, said: { completion: false, plan: false } });
-        }
+        // Whatever was announced while there was no stream is lost, so everything loads again (§3).
+        // So it does the first time, for the moment since the page itself loaded: nobody is using
+        // that page yet, so it holds nothing back for that but a form.
+        const again = connectedBefore;
+        const unheard = { completion: false, plan: false };
+        changed({ reorders: again, others: again, own: again, said: unheard });
         connectedBefore = true;
       };
       for (const type of ['completion', 'plan', 'draft', 'household'] satisfies ChangeType[]) {

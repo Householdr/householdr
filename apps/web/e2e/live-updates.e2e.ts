@@ -135,9 +135,43 @@ test('a form being filled in is never replaced: a message offers to load the pag
     await expect(load).toHaveCount(0);
     // Whoever saved it is told nothing more.
     await expect(page.getByRole('button', { name: 'Load again' })).toHaveCount(0);
+
+    // A change of their own, made in another tab, doesn't replace it either.
+    await name.fill('Alex’s place');
+    const tab = await device.newPage();
+    await tab.goto(`/households/${id}/settings`);
+    await tab.getByLabel('Household name').fill('Oak Lane');
+    await tab.getByRole('button', { name: 'Save the settings' }).click();
+    await expect(tab.getByRole('status')).toHaveText('The settings are saved.');
+    await expect(load).toBeVisible();
+    await expect(name).toHaveValue('Alex’s place');
   } finally {
     await device.close();
   }
+});
+
+test('a change between loading the page and following it isn’t missed', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await signIn(page, account, `/households/${id}`);
+  let loads = 0;
+  page.on('request', (request) => {
+    if (request.url().includes('__data.json')) loads += 1;
+  });
+  // The plan is published once the page has loaded, while its stream is still to open.
+  await page.route('**/live', async (route) => {
+    await accounts.publishThisWeek(id);
+    await route.continue();
+  });
+  await page.goto(`/households/${id}/plan`);
+  await expect(page.getByRole('listitem').filter({ hasText: 'Dishes' })).toHaveCount(1);
+  // With one load more than the page's own.
+  expect(loads).toBe(1);
 });
 
 test('a member who is removed no longer sees the plan they had open', async ({
