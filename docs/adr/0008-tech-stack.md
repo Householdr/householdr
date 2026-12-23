@@ -269,6 +269,12 @@ subject.
   > read under its own setting, so row-level security still checks every row against one household at
   > a time, and after each the transaction gets back the setting it had before, or none.
 
+  > **Clarification (2026-12-23):** **deleting an account**
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10) also changes its households
+  > in one transaction, one after another in that way: its memberships in all of them end and the
+  > account goes together, or nothing changes. So nobody keeps an account that has left some of its
+  > households and not the others.
+
 - Times are stored as `timestamptz` together with the household's zone where the local time matters
   ([ADR-0004](0004-recurrence-schedules.md) §6).
 
