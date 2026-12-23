@@ -173,6 +173,7 @@
   "forgot.invalid": "Vul een e-mailadres in, zoals naam@voorbeeld.be.",
   "reset.title": "Kies een nieuw wachtwoord",
   "reset.page-title": "Kies een nieuw wachtwoord · Householdr",
+  "reset.account": "Voor het Householdr-account van {email}.",
   "reset.password": "Nieuw wachtwoord",
   "reset.hint": "Minstens 12 tekens, zonder andere regels.",
   "reset.submit": "Bewaar het nieuwe wachtwoord",
