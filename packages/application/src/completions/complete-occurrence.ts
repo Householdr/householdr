@@ -79,6 +79,8 @@ export async function completeOccurrence(
   const doerIds = [...new Set(parsed.output.doers ?? [actor.id])];
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<CompleteOccurrenceResult> => {
+    // As settling locks it, so that a week never settles without what is being done in it.
+    const { calendar } = await planningOf(tx, { lock: true });
     const doers = await membersOf(tx, doerIds);
     if (doers.length !== doerIds.length) return { ok: false, error: 'not-found' };
     if (!doers.every((member) => can(actor, { action: 'completion.log', member }))) {
@@ -125,7 +127,6 @@ export async function completeOccurrence(
       .returning({ id: completions.id });
     if (!completion) throw new Error('No completion was written.');
     // Each at their own burden, as the plan charges it (ADR-0002 §1, ADR-0003 §1–§4).
-    const { calendar } = await planningOf(tx);
     const burdenOf = await householdBurdens(tx, householdDate(now, calendar.timeZone));
     const task = {
       duration: occurrence.duration,

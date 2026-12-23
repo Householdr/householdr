@@ -1,6 +1,7 @@
 import { inHousehold, members } from '@householdr/db';
 import { can } from '@householdr/domain';
 import * as v from 'valibot';
+import { planningOf } from '../plans/planning';
 import type { HouseholdContext } from './membership';
 import { name } from './name';
 
@@ -25,8 +26,10 @@ export async function addAdult(context: HouseholdContext, input: unknown): Promi
   }
   const parsed = v.safeParse(newAdult, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  const [added] = await inHousehold(context.db, context.householdId, (tx) =>
-    tx
+  const [added] = await inHousehold(context.db, context.householdId, async (tx) => {
+    // As drafting locks it: a plan drafted once they joined counts on them (ADR-0002 §1).
+    await planningOf(tx, { lock: true });
+    return tx
       .insert(members)
       .values({
         householdId: context.householdId,
@@ -35,8 +38,8 @@ export async function addAdult(context: HouseholdContext, input: unknown): Promi
         // When they joined (ADR-0005 §4, clarification).
         joinedAt: new Date(context.clock.now().epochMilliseconds),
       })
-      .returning({ id: members.id }),
-  );
+      .returning({ id: members.id });
+  });
   if (!added) throw new Error('No member was added.');
   return { ok: true, memberId: added.id, name: parsed.output.name };
 }

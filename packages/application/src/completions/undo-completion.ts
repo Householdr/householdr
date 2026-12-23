@@ -3,6 +3,7 @@ import { can } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
+import { planningOf } from '../plans/planning';
 import { creditedMembers, inPlanWeek, thisPlanWeek } from './completion-week';
 
 /** What undoing sends (CODE-12): the completion, as the member saw it. */
@@ -34,6 +35,8 @@ export async function undoCompletion(
   const actor = context.member;
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<UndoCompletionResult> => {
+    // As settling locks it, so that a week never settles with what is being undone.
+    await planningOf(tx, { lock: true });
     const [found] = await tx
       .select({ occurrenceId: completions.occurrenceId })
       .from(completions)

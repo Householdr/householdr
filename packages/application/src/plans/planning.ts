@@ -35,8 +35,19 @@ export interface Planning {
 }
 
 /**
- * The household's planning settings. `lock` keeps anyone else from drafting or publishing its
- * plans until the transaction ends, so a scheduler and a head never do it at once.
+ * The household's planning settings. `lock` makes everyone else who takes it wait until the
+ * transaction ends, so that a scheduler and a head never draft or publish at once, and so that what
+ * drafting, settling and ending a membership read doesn't change meanwhile.
+ *
+ * The order: the household first, then a member, then anything else. A use case that changes what
+ * those read, or that locks several of these rows, takes this lock before anything else, and reads
+ * the time after it. The exceptions are what only a draft reads, such as a task's details
+ * and rules, and a comparison answer: a draft being made meanwhile leaves a change to them out, and
+ * it counts from the next one.
+ *
+ * The strength: `no key update`, which doesn't hold up a row that only refers to the household, as
+ * every insert does. Such an insert may come after a member's row is locked, so holding it up could
+ * be a deadlock. It also means that inserting alone doesn't wait for this lock: take it.
  */
 export async function planningOf(tx: Transaction, { lock = false } = {}): Promise<Planning> {
   const query = tx
@@ -49,7 +60,7 @@ export async function planningOf(tx: Transaction, { lock = false } = {}): Promis
       rebalance: households.rebalance,
     })
     .from(households);
-  const [row] = lock ? await query.for('update') : await query;
+  const [row] = lock ? await query.for('no key update') : await query;
   if (!row) throw new Error('The household is gone.');
   return {
     calendar: calendarOf(row),
