@@ -14,7 +14,7 @@ import {
   startTestHousehold,
   testSignInContext,
 } from '@householdr/auth/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { workQueues } from './index';
 import { deliverSameDayEmail, sameDayEmail } from './same-day-emails';
 
@@ -51,7 +51,7 @@ const offer = {
   kind: 'swap.proposed' as const,
   week: days,
   member: 'Alex',
-  give: 'Dishes',
+  give: { name: 'Dishes' },
   take: null,
   applies: true,
 };
@@ -84,6 +84,25 @@ describe('sameDayEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(text).toContain('- Alex offers you Dishes, for nothing in return.\n\n');
   });
 
+  it('names a task that follows its template by it (ADR-0016 §6)', () => {
+    const { start, end } = bins;
+    const { text } = sameDayEmail(
+      {
+        ...prepared,
+        about: { ...offer, give: { template: 'bin-paper' } },
+        tasks: [{ template: 'bin-paper', start, end }],
+      },
+      'h-1',
+      origin,
+    );
+    expect(text).toContain(
+      [
+        '- Alex offers you Put out the paper and cardboard, for nothing in return.',
+        '- Put out the paper and cardboard: from Tuesday, 13 October at 18:00 until Wednesday, 14 October at 07:00.',
+      ].join('\n'),
+    );
+  });
+
   it('writes names as plain text, cut to 50 characters, with nothing that tracks (ADR-0017 §5)', () => {
     const name = `<b>Bins</b> & bags ${'x'.repeat(60)}`;
     const shown = `${name.slice(0, 49)}…`;
@@ -91,7 +110,7 @@ describe('sameDayEmail (ADR-0014 §5–§6, clarifications)', () => {
       {
         ...prepared,
         household: name,
-        about: { ...offer, give: name },
+        about: { ...offer, give: { name } },
         tasks: [{ ...bins, name }],
       },
       'h-1',
@@ -206,6 +225,7 @@ describe('the same-day e-mails’ jobs (ADR-0014 §5, §7)', () => {
     const { householdId: broken } = await household();
     await setTestTimeZone(context.db, broken, 'No/Such_Zone');
     const mailer = recordingMailer();
+    const written = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     const queue = await workQueues({ ...context, mailer });
     try {
       await queue.drain('email-tick');
@@ -216,12 +236,13 @@ describe('the same-day e-mails’ jobs (ADR-0014 §5, §7)', () => {
         'Ash Lane: a task in your plan is coming up',
       ]);
       const failed = (await queue.findJobs('email-tick')).filter(({ state }) => state === 'failed');
-      expect(failed.map(({ output }) => output)).toContainEqual(
-        expect.objectContaining({
-          message: expect.stringMatching(/^morning-emails\.failed: 1 of /) as unknown,
-        }),
+      // The job keeps no more than that it failed; the log says how many households did.
+      expect(failed.map(({ output }) => output)).toContainEqual({ name: 'JobFailed' });
+      expect(written.mock.calls.map(([line]) => String(line))).toContainEqual(
+        expect.stringMatching(/"message":"morning-emails\.failed: 1 of .*"event":"job\.failed"/),
       );
     } finally {
+      written.mockRestore();
       await queue.stop({ graceful: false });
       await setTestTimeZone(context.db, broken, 'Europe/Brussels');
     }

@@ -337,8 +337,13 @@ describe('one-offs in the activity log (ADR-0018 §5, clarification)', () => {
     expect(
       shown.entries.map(({ actor, action, task, byReader }) => ({ actor, action, task, byReader })),
     ).toEqual([
-      { actor: 'Robin', action: 'one-off.removed', task: 'Fix the shelves', byReader: false },
-      { actor: 'Alex', action: 'one-off.added', task: 'Fix the shelf', byReader: true },
+      {
+        actor: 'Robin',
+        action: 'one-off.removed',
+        task: { name: 'Fix the shelves' },
+        byReader: false,
+      },
+      { actor: 'Alex', action: 'one-off.added', task: { name: 'Fix the shelf' }, byReader: true },
     ]);
   });
 });

@@ -26,10 +26,11 @@ import {
   type NotificationKind,
 } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
-import { aboutEach, closedQuestions, type NotificationAbout } from './about';
+import { aboutEach, closedQuestions, type NotificationAbout, type TaskWindow } from './about';
 import { eachHousehold } from '../households/each-household';
 import { awayIn } from '../plans/planning';
 import type { Logger } from '../ports';
+import { taskNameOf } from '../tasks/task-name';
 import { giveBackPlace, takePlace, type Place } from './daily-ceiling';
 import type { MorningEmailContext } from './morning-email';
 import { savedOf } from './preferences';
@@ -97,7 +98,7 @@ export interface PreparedSameDayEmail {
   /** What the notification is about, for its sentence. */
   about: NotificationAbout;
   /** The fixed tasks it needs the same day for, each with its window, soonest first. */
-  tasks: { name: string; start: Temporal.Instant; end: Temporal.Instant }[];
+  tasks: TaskWindow[];
   /** Its unsubscribe link's token, made for this e-mail (ADR-0014 §6, clarification). */
   unsubscribe: string;
 }
@@ -138,6 +139,7 @@ async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subje
       member: assignments.memberId,
       version: assignments.version,
       name: tasks.name,
+      template: tasks.template,
       timing: tasks.timing,
       closes: assignments.windowEnd,
       start: occurrences.windowStart,
@@ -148,14 +150,14 @@ async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subje
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
     .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
     .where(and(inArray(assignments.id, ids), eq(occurrences.status, 'open')))
-    .orderBy(asc(occurrences.windowStart), asc(tasks.name));
+    .orderBy(asc(occurrences.windowStart), asc(tasks.name), asc(tasks.template));
   return rows
     .filter(
       ({ id, member, version, listedFor }) =>
         offered || (member === memberId && version === gave[id] && listedFor !== memberId),
     )
-    .map(({ name, timing, closes, start, end }) => ({
-      name,
+    .map(({ name, template, timing, closes, start, end }) => ({
+      name: taskNameOf({ name, template }),
       closes: asInstant(closes),
       // One carried over closes with its new week, after its own window did (ADR-0002 §2).
       setTimes:
@@ -190,8 +192,6 @@ export async function prepareSameDayEmail(
         kind: notifications.kind,
         role: members.role,
         account: members.accountId,
-        to: accounts.email,
-        culture: accounts.culture,
         household: households.name,
         timeZone: households.timeZone,
         weekStart: plans.weekStart,
@@ -208,7 +208,6 @@ export async function prepareSameDayEmail(
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
-      .innerJoin(accounts, eq(accounts.id, members.accountId))
       .innerJoin(households, eq(households.id, notifications.householdId))
       .leftJoin(
         plans,
@@ -223,6 +222,16 @@ export async function prepareSameDayEmail(
       .for('update', { of: notifications });
     if (!row?.account) return null;
     const { account, kind, timeZone } = row;
+    // Held from before its address is read until the e-mail's unsubscribe link is made, so that the
+    // link is always for the address the e-mail goes to (ADR-0028 §1). After the notification, the
+    // order `takePlace` takes them in. A morning e-mail takes them the other way round, but holds
+    // the account no more strongly than this, so neither this nor `takePlace` waits for it.
+    const [address] = await tx
+      .select({ to: accounts.email, culture: accounts.culture })
+      .from(accounts)
+      .where(eq(accounts.id, account))
+      .for('key share');
+    if (!address) return null;
     await tx.update(notifications).set({ sameDayAfter: null }).where(eq(notifications.id, row.id));
     // Already e-mailed, or not to be.
     if (row.emailAfter === null) return null;
@@ -262,12 +271,11 @@ export async function prepareSameDayEmail(
     return {
       account,
       place,
-      to: row.to,
-      culture: row.culture,
+      ...address,
       household: row.household,
       timeZone,
       about: described.about,
-      tasks: urgent.flatMap(({ name, setTimes }) => (setTimes ? [{ name, ...setTimes }] : [])),
+      tasks: urgent.flatMap(({ name, setTimes }) => (setTimes ? [{ ...name, ...setTimes }] : [])),
       unsubscribe: await newUnsubscribeToken(tx, account, now),
     };
   });

@@ -3,7 +3,6 @@ import {
   accounts,
   assignments,
   households,
-  jobQueue,
   members,
   notificationPreferences,
   notifications,
@@ -18,7 +17,7 @@ import {
   type JobQueue,
   type Jobs,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { endUnavailable, reportUnavailable } from '../availability/unavailability';
@@ -44,7 +43,7 @@ let close: () => Promise<void>;
 let queue: JobQueue;
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
-  queue = await jobQueue(db).start();
+  queue = await startTestQueue(db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });

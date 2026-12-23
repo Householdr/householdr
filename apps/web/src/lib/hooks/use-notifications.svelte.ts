@@ -1,6 +1,7 @@
 import { calendarDays, dayTime, listOf } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import { pastDayWords, type PastDayWords } from '#lib/past-day.js';
+import { nameOf } from '#lib/template-names.js';
 import type { NotificationAbout, PastDay } from '@householdr/application';
 import { leadsTo, type NotificationPage } from '@householdr/domain';
 
@@ -51,18 +52,19 @@ export function useNotifications(
         return m['notifications.plan-changed']({ count: about.count });
       case 'swap.closed':
         // Never why, nor who (ADR-0018 §8).
-        return m['notifications.swap-closed']({ give: about.give });
+        return m['notifications.swap-closed']({ give: nameOf(about.give) });
       case 'swap.accepted':
       case 'swap.declined': {
         const member = about.member ?? m['activity.former-member']();
-        const { give } = about;
+        const give = nameOf(about.give);
         return about.kind === 'swap.accepted'
           ? m['notifications.swap-accepted']({ member, give })
           : m['notifications.swap-declined']({ member, give });
       }
       case 'swap.proposed': {
         const member = about.member ?? m['activity.former-member']();
-        const { give, take } = about;
+        const give = nameOf(about.give);
+        const take = about.take && nameOf(about.take);
         // A closed one says so, never why (ADR-0019 §6).
         if (!about.applies) return m['notifications.swap-proposed-void']({ member, give });
         return take === null
@@ -79,9 +81,9 @@ export function useNotifications(
       case 'reminder.due': {
         // Their tasks were removed since.
         if (about.tasks.length === 0) return m['notifications.reminder-gone']();
-        const tasks = about.tasks.map(({ name, until }) =>
+        const tasks = about.tasks.map(({ until, ...task }) =>
           m['notifications.reminder-task']({
-            task: name,
+            task: nameOf(task),
             // A time of the household's own already, so no zone shifts it.
             until: dayTime(Date.parse(`${until}Z`), 'UTC', locale),
           }),

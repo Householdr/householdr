@@ -1,8 +1,10 @@
 import { comparisons, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
+import { catalogueAreas, templates } from '@householdr/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { plannedHousehold } from '../plans/testing';
+import { addTemplates } from '../tasks/add-templates';
 import { householdBurdens } from './household-burdens';
 
 // Learned burdens reaching the plan (ADR-0003 §1–§4, ADR-0001 §5), on a real database (TEST-11).
@@ -45,6 +47,36 @@ describe('householdBurdens (ADR-0003 §1–§4)', () => {
       const task = row.task === 'Vacuum' ? vacuum : bathroom;
       const member = row.member === 'Alex' ? h.alex : h.robin;
       expect(row.cost).toBeCloseTo(30 * burdenOf(task, member));
+    }
+  });
+
+  it('starts a template’s copy at its seed burden when it was added, for a member without answers too (ADR-0003 §2, ADR-0007 §6)', async () => {
+    const h = await plannedHousehold(db);
+    const custom = await h.task('Shelves', 30, 'weekly', '2026-10-14');
+    const areaNames = { en: Object.fromEntries(catalogueAreas.map((area) => [area, area])) };
+    const added = await addTemplates(h.head, {
+      templates: [{ template: 'clean-oven' }],
+      areaNames,
+    });
+    if (!added.ok) throw new Error(`Not added: ${added.error}`);
+    const [oven = ''] = added.taskIds;
+    // Rescaling divides both by the same, so only the priors tell them apart: 1.5 for cleaning the
+    // oven, 1.0 for a task of the household's own.
+    const ratio = async () => {
+      const burdenOf = await h.inIt((tx) =>
+        householdBurdens(tx, Temporal.PlainDate.from('2026-10-08')),
+      );
+      return burdenOf(oven, h.robin) / burdenOf(custom, h.robin);
+    };
+    expect(await ratio()).toBeCloseTo(1.5, 5);
+    // A seed the catalogue changes later changes no copy added before (ADR-0007 §6).
+    const template = templates['clean-oven'] as { burden: number };
+    const seed = template.burden;
+    template.burden = 0.4;
+    try {
+      expect(await ratio()).toBeCloseTo(1.5, 5);
+    } finally {
+      template.burden = seed;
     }
   });
 });

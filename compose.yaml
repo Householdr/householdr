@@ -87,6 +87,9 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # Where its e-mails say to report a taken account (ADR-0018 §8, clarification).
+      ABUSE_CONTACT: ${ABUSE_CONTACT:-}
+      SECURITY_CONTACT: ${SECURITY_CONTACT:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

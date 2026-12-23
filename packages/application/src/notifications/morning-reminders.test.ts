@@ -1,7 +1,6 @@
 import {
   assignments,
   households,
-  jobQueue,
   members,
   notificationPreferences,
   notifications,
@@ -12,7 +11,7 @@ import {
   type JobQueue,
   type Jobs,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
@@ -45,7 +44,7 @@ let close: () => Promise<void>;
 let queue: JobQueue;
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
-  queue = await jobQueue(db).start();
+  queue = await startTestQueue(db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
@@ -204,6 +203,20 @@ const cookedMonday = async (h: PlannedHousehold) => {
 };
 
 describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarification)', () => {
+  it('names a task that follows its template by it, for the worker to say (ADR-0016 §6)', async () => {
+    const { h, context } = await household();
+    await h.inIt((tx) =>
+      tx.update(tasks).set({ name: null, template: 'cook-dinner' }).where(eq(tasks.name, 'Cook')),
+    );
+    await toMonday(h, context);
+    const { start, end } = cookOn('2026-10-12');
+    expect((await emailTo(h, context))?.reminders).toContainEqual({
+      template: 'cook-dinner',
+      start,
+      end,
+    });
+  });
+
   it('lists each fixed task whose first reminder is due before the next e-mail, once', async () => {
     // Bins are due at 21:29 the evening before they open at 05:00.
     const { h, context } = await household([cook, fixed('Bins', '05:00', '06:00')]);

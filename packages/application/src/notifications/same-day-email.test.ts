@@ -2,7 +2,6 @@ import { createECDH, randomBytes } from 'node:crypto';
 import {
   accounts,
   assignments,
-  jobQueue,
   members,
   notificationPreferences,
   notifications,
@@ -15,7 +14,7 @@ import {
   type JobQueue,
   type Jobs,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import type { NotificationKind } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -34,6 +33,7 @@ import { placeOf } from './testing';
 import { prepareMorningEmail, type MorningEmailContext } from './morning-email';
 import { preparePush, pushSent } from './push-delivery';
 import { prepareSameDayEmail, queueDueSameDayEmails, sameDayEmailFailed } from './same-day-email';
+import { unsubscribeLinkWorks } from './unsubscribe';
 
 // Which notifications go at once in an e-mail of their own, as they need the same day (ADR-0014
 // §5, clarification), on a real database (TEST-11). Invented households and addresses (TEST-8).
@@ -43,7 +43,7 @@ let close: () => Promise<void>;
 let queue: JobQueue;
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
-  queue = await jobQueue(db).start();
+  queue = await startTestQueue(db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
@@ -420,12 +420,31 @@ describe('a swap (ADR-0014 §5, clarification)', () => {
     expect(
       await prepareSameDayEmail(context, await jobOf(h, h.alex, 'swap.proposed')),
     ).toMatchObject({
-      about: { kind: 'swap.proposed', member: 'Robin', give: 'Cook', take: null, applies: true },
+      about: {
+        kind: 'swap.proposed',
+        member: 'Robin',
+        give: { name: 'Cook' },
+        take: null,
+        applies: true,
+      },
       tasks: [cookOn(monday)],
     });
     h.clock.advance({ minutes: 1 });
     await offer(h, 'Cook', tuesday);
     expect(await prepareSameDayEmail(context, await jobOf(h, h.alex, 'swap.proposed'))).toBeNull();
+  });
+
+  it('names a task that follows its template by it, for the worker to say (ADR-0016 §6)', async () => {
+    const { h, context } = await household();
+    await offer(h, 'Cook', monday);
+    await h.inIt((tx) =>
+      tx.update(tasks).set({ name: null, template: 'cook-dinner' }).where(eq(tasks.name, 'Cook')),
+    );
+    const template = 'cook-dinner';
+    const { start, end } = cookOn(monday);
+    const sent = await prepareSameDayEmail(context, await jobOf(h, h.alex, 'swap.proposed'));
+    expect(sent?.about).toMatchObject({ kind: 'swap.proposed', give: { template }, take: null });
+    expect(sent?.tasks).toEqual([{ template, start, end }]);
   });
 
   it('proposed comes at once on the week’s last day for a task any time that week, in quiet hours too', async () => {
@@ -434,7 +453,7 @@ describe('a swap (ADR-0014 §5, clarification)', () => {
     await offer(h, 'Dishes', monday);
     expect(
       await prepareSameDayEmail(context, await jobOf(h, h.alex, 'swap.proposed')),
-    ).toMatchObject({ about: { kind: 'swap.proposed', give: 'Dishes' }, tasks: [] });
+    ).toMatchObject({ about: { kind: 'swap.proposed', give: { name: 'Dishes' } }, tasks: [] });
   });
 
   it('proposed lists no window for a fixed task carried over, which is any time that week (ADR-0002 §2)', async () => {
@@ -462,7 +481,7 @@ describe('a swap (ADR-0014 §5, clarification)', () => {
     await offer(h, 'Cook', '2026-10-05');
     expect(
       await prepareSameDayEmail(context, await jobOf(h, h.alex, 'swap.proposed')),
-    ).toMatchObject({ about: { give: 'Cook' }, tasks: [] });
+    ).toMatchObject({ about: { give: { name: 'Cook' } }, tasks: [] });
   });
 
   it('proposed is dropped once it closed', async () => {
@@ -492,7 +511,7 @@ describe('a swap (ADR-0014 §5, clarification)', () => {
     expect(
       await prepareSameDayEmail(context, await jobOf(h, h.alex, 'swap.accepted')),
     ).toMatchObject({
-      about: { kind: 'swap.accepted', member: 'Robin', give: 'Dishes' },
+      about: { kind: 'swap.accepted', member: 'Robin', give: { name: 'Dishes' } },
       tasks: [cookOn(monday)],
     });
   });
@@ -593,6 +612,32 @@ describe('the daily ceiling (ADR-0014 §4–§5, clarifications)', () => {
       outcomes: [{ endpoint, outcome: 'sent' }],
     });
     expect(await sentTo(alex.id)).toBe(5);
+  });
+});
+
+describe('the unsubscribe link of a same-day e-mail (ADR-0014 §6, ADR-0017 §4, clarifications)', () => {
+  it('waits for a change of the account that drops its links, and is for the new address', async () => {
+    const { h, context, alex, job } = await given();
+    const address = `new-${alex.id}@example.org`;
+    const changing = await db.$client.connect();
+    let preparing;
+    try {
+      // As confirming a new address does: the account, and then its links.
+      await changing.query('begin');
+      await changing.query('select from auth.accounts where id = $1 for update', [alex.id]);
+      preparing = prepareSameDayEmail(context, job);
+      while ((await lockWaits(db)) < 1) await new Promise((resolve) => setTimeout(resolve, 5));
+      await changing.query('update auth.accounts set email = $2 where id = $1', [alex.id, address]);
+      await changing.query('delete from auth.unsubscribe_tokens where account_id = $1', [alex.id]);
+      await changing.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      changing.release(true);
+    }
+    const prepared = await preparing;
+    // The e-mail and its link are both for the address as it is now.
+    expect(prepared?.to).toBe(address);
+    expect(await unsubscribeLinkWorks({ db, clock: h.clock }, prepared?.unsubscribe)).toBe(true);
   });
 });
 

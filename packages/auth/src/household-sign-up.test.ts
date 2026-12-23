@@ -326,6 +326,18 @@ describe('creating a household with a passkey (ADR-0007 §2)', () => {
     expect(await signUpLinkAddress(context, token)).toBe(email);
   });
 
+  it('refuses a passkey that didn’t verify the person, and keeps nothing (ADR-0010 §2, clarification)', async () => {
+    const email = newAddress();
+    const token = await signUpLinkTo(context, email);
+    const authenticator = testAuthenticator();
+    authenticator.verifies = false;
+    expect(await signUp(token, fields, { authenticator })).toEqual({ ok: false, error: 'failed' });
+    expect(await storedFor(email)).toBeNull();
+    // The link still works, with a passkey that does.
+    authenticator.verifies = true;
+    expect(await signUp(token, fields, { authenticator })).toMatchObject({ ok: true });
+  });
+
   it('keeps nothing when creating the household fails', async () => {
     const email = newAddress();
     const token = await signUpLinkTo(context, email);

@@ -1,6 +1,6 @@
 {
-  "id": "4413f7be-29ff-4d72-ac93-393627f30df0",
-  "prevId": "c8edfce5-5fe3-4b2e-a5ae-6913f60370ca",
+  "id": "8ac03ce7-ab19-4425-aeb6-ce3e2ab8584d",
+  "prevId": "0c20947b-fe54-4025-b5eb-ea2523803829",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -188,6 +188,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "task_template": {
+          "name": "task_template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -275,7 +281,7 @@
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
-          "value": "(\"activity_log\".\"action\" in ('one-off.added', 'one-off.removed', 'assignment.given',\n  'assignment.taken')) = (\"activity_log\".\"task_name\" is not null)"
+          "value": "(\"activity_log\".\"action\" in ('one-off.added', 'one-off.removed', 'assignment.given',\n  'assignment.taken')) = (\"activity_log\".\"task_name\" is not null or \"activity_log\".\"task_template\" is not null)\n        and (\"activity_log\".\"task_name\" is null or \"activity_log\".\"task_template\" is null)"
         },
         "activity_log_subject": {
           "name": "activity_log_subject",
@@ -309,7 +315,13 @@
           "name": "name",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "template": {
+          "name": "template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -326,6 +338,27 @@
               "expression": "lower(\"name\")",
               "asc": true,
               "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "areas_household_template": {
+          "name": "areas_household_template",
+          "columns": [
+            {
+              "expression": "household_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "template",
+              "isExpression": false,
+              "asc": true,
               "nulls": "last"
             }
           ],
@@ -376,7 +409,7 @@
       "checkConstraints": {
         "areas_name": {
           "name": "areas_name",
-          "value": "\"areas\".\"name\" <> '' and char_length(\"areas\".\"name\") <= 50"
+          "value": "(\"areas\".\"name\" is not null and \"areas\".\"name\" <> '' and char_length(\"areas\".\"name\") <= 50)\n        or (\"areas\".\"name\" is null and \"areas\".\"template\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -1776,24 +1809,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "swap_id": {
-          "name": "swap_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "changed": {
-          "name": "changed",
-          "type": "uuid[]",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "subject_id": {
-          "name": "subject_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "push_after": {
           "name": "push_after",
           "type": "timestamp with time zone",
@@ -1805,19 +1820,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "same_day_after": {
-          "name": "same_day_after",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "counted": {
-          "name": "counted",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {
@@ -1891,28 +1893,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "notifications_same_day_after": {
-          "name": "notifications_same_day_after",
-          "columns": [
-            {
-              "expression": "household_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "same_day_after",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"notifications\".\"same_day_after\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -1927,19 +1907,6 @@
             "id"
           ],
           "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "notifications_subject_id_members_id_fk": {
-          "name": "notifications_subject_id_members_id_fk",
-          "tableFrom": "notifications",
-          "tableTo": "members",
-          "columnsFrom": [
-            "subject_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "notifications_member": {
@@ -1971,21 +1938,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "notifications_swap": {
-          "name": "notifications_swap",
-          "tableFrom": "notifications",
-          "tableTo": "swaps",
-          "columnsFrom": [
-            "household_id",
-            "swap_id"
-          ],
-          "columnsTo": [
-            "household_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2005,27 +1957,11 @@
       "checkConstraints": {
         "notifications_kind": {
           "name": "notifications_kind",
-          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named')"
+          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published')"
         },
         "notifications_week": {
           "name": "notifications_week",
-          "value": "(\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (\"notifications\".\"week\" is not null)"
-        },
-        "notifications_swap_id": {
-          "name": "notifications_swap_id",
-          "value": "(\"notifications\".\"kind\" in ('swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (\"notifications\".\"swap_id\" is not null)"
-        },
-        "notifications_changed": {
-          "name": "notifications_changed",
-          "value": "(\"notifications\".\"kind\" = 'plan.changed') = (\"notifications\".\"changed\" is not null)"
-        },
-        "notifications_subject_id": {
-          "name": "notifications_subject_id",
-          "value": "\"notifications\".\"kind\" = 'membership.ended' or \"notifications\".\"subject_id\" is null"
-        },
-        "notifications_in_app_only": {
-          "name": "notifications_in_app_only",
-          "value": "\"notifications\".\"kind\" <> 'membership.ended' or (\"notifications\".\"push_after\" is null and \"notifications\".\"email_after\" is null and \"notifications\".\"same_day_after\" is null)"
+          "value": "(\"notifications\".\"kind\" in ('plan.drafted', 'plan.published')) = (\"notifications\".\"week\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -2955,16 +2891,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "swaps_household_id": {
-          "name": "swaps_household_id",
-          "nullsNotDistinct": false,
-          "columns": [
-            "household_id",
-            "id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {
         "household_only": {
           "name": "household_only",
@@ -3135,7 +3062,13 @@
           "name": "name",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "template": {
+          "name": "template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "duration": {
           "name": "duration",
@@ -3233,6 +3166,13 @@
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
+        },
+        "prior": {
+          "name": "prior",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         },
         "linked_to": {
           "name": "linked_to",
@@ -3378,7 +3318,7 @@
       "checkConstraints": {
         "tasks_name": {
           "name": "tasks_name",
-          "value": "\"tasks\".\"name\" <> ''"
+          "value": "(\"tasks\".\"name\" is not null and \"tasks\".\"name\" <> '') or (\"tasks\".\"name\" is null and \"tasks\".\"template\" is not null)"
         },
         "tasks_duration": {
           "name": "tasks_duration",
@@ -3399,6 +3339,10 @@
         "tasks_minimum_age": {
           "name": "tasks_minimum_age",
           "value": "\"tasks\".\"minimum_age\" is null or \"tasks\".\"minimum_age\" between 1 and 17"
+        },
+        "tasks_prior": {
+          "name": "tasks_prior",
+          "value": "\"tasks\".\"prior\" > 0"
         },
         "tasks_linked_to_other": {
           "name": "tasks_linked_to_other",
@@ -3715,11 +3659,11 @@
       "checkConstraints": {
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",
-          "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" <> 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
+          "value": "(\"auth\".\"account_emails\".\"kind\" = 'sign-up' and \"auth\".\"account_emails\".\"account_id\" is null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" in ('email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is not null)\n        or (\"auth\".\"account_emails\".\"kind\" not in ('sign-up', 'email-change', 'email-changed') and \"auth\".\"account_emails\".\"account_id\" is not null and \"auth\".\"account_emails\".\"email\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -3784,6 +3728,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         },
         "created_at": {
           "name": "created_at",
@@ -4034,7 +3985,7 @@
       "checkConstraints": {
         "notification_preferences_channels": {
           "name": "notification_preferences_channels",
-          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
+          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'plan.drafted'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
         },
         "notification_preferences_quiet_hours": {
           "name": "notification_preferences_quiet_hours",
@@ -4826,7 +4777,7 @@
       "checkConstraints": {
         "verifications_purpose": {
           "name": "verifications_purpose",
-          "value": "\"auth\".\"verifications\".\"purpose\" in ('password-reset', 'sign-up')"
+          "value": "\"auth\".\"verifications\".\"purpose\" in ('password-reset', 'sign-up', 'email-change')"
         }
       },
       "isRLSEnabled": false

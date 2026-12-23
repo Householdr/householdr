@@ -176,6 +176,8 @@ export interface HouseholdMember {
   invitationExpiresAt: Temporal.Instant | null;
   /** Whether the viewer may remove them: a head, for anyone but a head (ADR-0018 §4). */
   removable: boolean;
+  /** Whether the viewer may correct anything of their profile (ADR-0012 §6). */
+  correctable: boolean;
 }
 
 type ViewHouseholdResult =
@@ -266,6 +268,8 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
         invitationExpiresAt:
           expiresAt && Temporal.Instant.compare(expiresAt, now) > 0 ? expiresAt : null,
         removable: can(context.member, { action: 'member.remove', member: seen }),
+        // Whoever may correct anything may correct the name.
+        correctable: can(context.member, { action: 'profile.name', member: seen }),
       };
     });
     list.sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.name.localeCompare(b.name));

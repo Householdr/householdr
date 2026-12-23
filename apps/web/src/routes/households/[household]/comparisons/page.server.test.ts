@@ -1,7 +1,9 @@
 import { addTask, createHousehold, membership } from '@householdr/application';
+import { followTemplate } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // The comparison game's page maps the next pair and the member's own burdens as an order to the
@@ -163,6 +165,35 @@ describe('the comparison game’s page (ADR-0003 §3a, §5)', () => {
       { id: Ironing, name: 'Ironing' },
       { id: Dishes, name: 'Dishes' },
     ]);
+  });
+
+  it('names a template’s copy in each reader’s language: the pair, the order and an answer (ADR-0016 §6)', async () => {
+    const { membership: member, tasks } = await founded('Dishes', 'Oven');
+    const { Dishes = '', Oven = '' } = tasks;
+    await followTemplate({ db: test.context.db, ...member }, Oven, 'clean-oven');
+    const locals = { ...on, membership: member };
+    expect(await inLanguage('en', () => answer(locals, [Dishes, Oven], Oven))).toEqual({
+      answered: { harder: 'Clean the oven', easier: 'Dishes' },
+    });
+    expect(await inLanguage('nl', () => answer(locals, [Dishes, Oven], Oven))).toEqual({
+      answered: { harder: 'De oven poetsen', easier: 'Dishes' },
+    });
+    const shown = async (locale: 'en' | 'nl') => {
+      const page = await inLanguage(locale, () => opened(locals));
+      if (typeof page === 'number') return page;
+      return {
+        pair: page.pair?.map(({ name }) => name).toSorted(),
+        hardestFirst: page.hardestFirst.map(({ name }) => name),
+      };
+    };
+    expect(await shown('en')).toEqual({
+      pair: ['Clean the oven', 'Dishes'],
+      hardestFirst: ['Clean the oven', 'Dishes'],
+    });
+    expect(await shown('nl')).toEqual({
+      pair: ['De oven poetsen', 'Dishes'],
+      hardestFirst: ['De oven poetsen', 'Dishes'],
+    });
   });
 
   it('asks another pair after a skip, and refuses a skip that isn’t a number', async () => {

@@ -31,7 +31,8 @@ import { and, asc, eq, inArray, isNotNull, isNull, lte, notInArray, sql } from '
 import { eachHousehold } from '../households/each-household';
 import { planningOf } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
-import { aboutEach, closedQuestions, type NotificationAbout } from './about';
+import { taskNameOf } from '../tasks/task-name';
+import { aboutEach, closedQuestions, type NotificationAbout, type TaskWindow } from './about';
 import { quietHoursOf, savedOf, type SavedPreferences } from './preferences';
 import { remindersOf } from './reminders';
 import { isReleased } from './released';
@@ -182,7 +183,7 @@ export interface PreparedEmail {
   /** The day it comes, in the household's time zone. */
   day: Temporal.PlainDate;
   /** The fixed tasks whose first reminder is due before the next one, soonest first. */
-  reminders: { name: string; start: Temporal.Instant; end: Temporal.Instant }[];
+  reminders: TaskWindow[];
   /** What each notification is about, in the order they came. */
   notifications: NotificationAbout[];
   /** The notifications it takes, to give back if sending it fails. */
@@ -264,11 +265,11 @@ async function takeReminders(
         sql`${occurrences.listedFor} is distinct from ${memberId}`,
       ),
     )
-    .returning({ id: occurrences.id, name: tasks.name });
-  const nameOf = new Map(taken.map(({ id, name }) => [id, name]));
+    .returning({ id: occurrences.id, name: tasks.name, template: tasks.template });
+  const nameOf = new Map(taken.map(({ id, ...task }) => [id, taskNameOf(task)]));
   return due.flatMap(({ id, start, end }) => {
     const name = nameOf.get(id);
-    return name === undefined ? [] : [{ id, name, start, end }];
+    return name === undefined ? [] : [{ id, task: { ...name, start, end } }];
   });
 }
 
@@ -296,16 +297,21 @@ export async function prepareMorningEmail(
       .select({
         role: members.role,
         account: members.accountId,
-        to: accounts.email,
-        culture: accounts.culture,
         household: households.name,
         timeZone: households.timeZone,
       })
       .from(members)
-      .innerJoin(accounts, eq(accounts.id, members.accountId))
       .innerJoin(households, eq(households.id, members.householdId))
       .where(eq(members.id, job.member));
     if (!member?.account) return null;
+    // Held from before its address is read until the e-mail's unsubscribe link is made, so that the
+    // link is always for the address the e-mail goes to (ADR-0028 §1).
+    const [account] = await tx
+      .select({ to: accounts.email, culture: accounts.culture })
+      .from(accounts)
+      .where(eq(accounts.id, member.account))
+      .for('key share');
+    if (!account) return null;
     const rows = await tx
       .select({
         id: notifications.id,
@@ -385,12 +391,12 @@ export async function prepareMorningEmail(
         : [];
     if (told.length === 0 && reminders.length === 0) return null;
     return {
-      to: member.to,
-      culture: member.culture,
+      to: account.to,
+      culture: account.culture,
       household: member.household,
       timeZone: member.timeZone,
       day: now.toZonedDateTimeISO(member.timeZone).toPlainDate(),
-      reminders: reminders.map(({ name, start, end }) => ({ name, start, end })),
+      reminders: reminders.map(({ task }) => task),
       notifications: (await aboutEach(tx, told)).map(({ about }) => about),
       taken: told.map(({ id }) => id),
       listed: reminders.map(({ id }) => id),

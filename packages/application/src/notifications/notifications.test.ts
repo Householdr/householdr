@@ -229,8 +229,8 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
           about: {
             kind: 'swap.proposed',
             member: 'Alex',
-            give: give.task,
-            take: take.task,
+            give: { name: give.task },
+            take: { name: take.task },
             applies: true,
           },
         },
@@ -263,7 +263,14 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     ]);
     expect(await listed(accepted.h.adult, released)).toMatchObject({
       notifications: [
-        { about: { kind: 'swap.accepted', member: 'Robin', give: accepted.give.task, take: null } },
+        {
+          about: {
+            kind: 'swap.accepted',
+            member: 'Robin',
+            give: { name: accepted.give.task },
+            take: null,
+          },
+        },
         {},
       ],
     });
@@ -300,7 +307,7 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
       { to: 'Alex', kind: 'swap.closed' },
     ]);
     expect(await listed(h.adult, released)).toMatchObject({
-      notifications: [{ about: { kind: 'swap.closed', give: give.task } }, {}],
+      notifications: [{ about: { kind: 'swap.closed', give: { name: give.task } } }, {}],
     });
     // Robin's offer says it no longer applies, never why (ADR-0014 §2, clarification).
     expect(await listed(h.head, released)).toMatchObject({
@@ -435,7 +442,7 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     const list = await listed(h.adult, released);
     if (!list.ok) throw new Error(list.error);
     const [told] = list.notifications.map(({ about }) => about);
-    expect(told).toMatchObject({ kind: 'swap.closed', give: give.task });
+    expect(told).toMatchObject({ kind: 'swap.closed', give: { name: give.task } });
     expect(told).not.toHaveProperty('member');
   });
 

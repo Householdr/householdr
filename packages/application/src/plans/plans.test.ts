@@ -566,7 +566,7 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
     expect(plan?.publishAt?.toString()).toBe('2026-10-11T12:00:00+02:00[Europe/Brussels]');
     expect(plan?.members.map((m) => m.name)).toEqual(['Robin', 'Alex']);
     const all = plan?.members.flatMap((m) => m.assignments) ?? [];
-    expect(all.map((a) => [a.task, a.date.toString()]).sort()).toEqual([
+    expect(all.map((a) => [a.task.name, a.date.toString()]).sort()).toEqual([
       ['Vacuum', '2026-10-14'],
       ['Windows', '2026-10-13'],
     ]);
@@ -633,7 +633,7 @@ describe('viewPlan (ADR-0006 §2, ADR-0007 §5)', () => {
     expect(forHead).toMatchObject({ ok: true, nextWeek: null });
     if (!forHead.ok) throw new Error('Not shown');
     expect(forHead.thisWeek?.unassigned).toEqual([
-      expect.objectContaining({ task: 'Vacuum', cause: 'nobody eligible' }),
+      expect.objectContaining({ task: { name: 'Vacuum' }, cause: 'nobody eligible' }),
     ]);
     const forAdult = await viewPlan(h.adult);
     if (!forAdult.ok) throw new Error('Not shown');

@@ -26,7 +26,7 @@ export async function passkeyChallenge(
 }
 
 /** What the browser sends back once a passkey signed the challenge, in WebAuthn JSON (CODE-12). */
-const signedChallenge = v.object({
+export const signedChallenge = v.object({
   response: v.object({
     id: v.string(),
     rawId: v.string(),
@@ -49,7 +49,11 @@ type PasskeySignInResult =
   | { ok: false; error: 'failed' };
 
 /** The session the library started for a signed challenge, and its cookies; null if it refused. */
-async function verified(context: PasskeySignInContext, headers: Headers, input: unknown) {
+export async function passkeyVerified(
+  context: PasskeySignInContext,
+  headers: Headers,
+  input: unknown,
+) {
   const parsed = v.safeParse(signedChallenge, input);
   if (!parsed.success) return null;
   try {
@@ -75,7 +79,7 @@ export async function signInWithPasskey(
   headers: Headers,
   input: unknown,
 ): Promise<PasskeySignInResult> {
-  const result = await verified(context, headers, input);
+  const result = await passkeyVerified(context, headers, input);
   return result ? { ok: true, cookies: result.cookies } : { ok: false, error: 'failed' };
 }
 
@@ -90,7 +94,7 @@ export async function confirmWithPasskey(
   headers: Headers,
   input: unknown,
 ): Promise<PasskeySignInResult> {
-  const result = await verified(context, headers, input);
+  const result = await passkeyVerified(context, headers, input);
   if (!result) return { ok: false, error: 'failed' };
   if (result.session.userId !== session.accountId) {
     await context.db.delete(sessions).where(eq(sessions.id, result.session.id));

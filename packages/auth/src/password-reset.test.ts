@@ -1,26 +1,34 @@
-import { recordingLogger } from '@householdr/application/testing';
+import { lockWaits, recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   credentials,
-  jobQueue,
   rateLimits,
   sessions,
   verifications,
   type JobQueue,
 } from '@householdr/db';
 import { and, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { prepareAccountEmail } from './account-emails';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { prepareAccountEmail, startEmailChange } from './account-emails';
 import type { Cookie } from './cookies';
 import {
   requestPasswordReset,
   resetLink,
   setNewPassword,
+  type NewPasswordResult,
   type PasswordResetContext,
 } from './password-reset';
 import { currentSession } from './sessions';
 import { signInWithPassword } from './sign-in';
-import { createTestAccount, testSignInContext, totpCode, turnOnTestTwoFactor } from './testing';
+import {
+  createTestAccount,
+  testPasswordFactor,
+  testSignInContext,
+  totpCode,
+  turnOnTestTwoFactor,
+  startTestQueue,
+} from './testing';
+import { finishTwoFactor, startTwoFactor } from './two-factor';
 import { signInWithCode } from './two-factor-sign-in';
 
 // Resetting a forgotten password (ADR-0010 §8), on a real database (TEST-11).
@@ -32,7 +40,7 @@ let breach: 'breached' | 'not-breached' | 'unknown' = 'not-breached';
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = {
     ...test.context,
     queue,
@@ -79,19 +87,6 @@ const linkFor = async (accountId: string, email: string) => {
   if (prepared?.kind !== 'password-reset') throw new Error('No link');
   await test.context.db.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
   return prepared.link.split('/').at(-1) ?? '';
-};
-
-/** Waits, at most 10 seconds, until a query waits for the transaction of connection `pid`. */
-const waitingFor = async (pid: number) => {
-  for (const until = Date.now() + 10_000; Date.now() < until;) {
-    const { rows } = await test.context.db.$client.query<{ waiting: number }>(
-      'select count(*)::int as waiting from pg_stat_activity where $1 = any(pg_blocking_pids(pid))',
-      [pid],
-    );
-    if (rows[0]?.waiting) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error('Nothing waited for the other transaction.');
 };
 
 const signIn = (email: string, typed: string) =>
@@ -155,6 +150,192 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
     expect(await signIn(account.email, newPassword)).toMatchObject({ ok: true });
   });
 
+  it('leaves no session of a sign-in that was under way with the old password', async () => {
+    const account = await newAccount();
+    const token = await linkFor(account.id, account.email);
+    const holding = await test.context.db.$client.connect();
+    let both;
+    try {
+      // The reset waits to write the password.
+      await holding.query('begin');
+      await holding.query('select from auth.credentials where user_id = $1 for update', [
+        account.id,
+      ]);
+      const resetting = setNewPassword(context, { token, password: newPassword });
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+      // The old password is still the stored one, and starting the session waits for the reset.
+      const signingIn = signIn(account.email, password);
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(2);
+      both = Promise.all([resetting, signingIn]);
+      await holding.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      holding.release(true);
+    }
+    expect(await both).toMatchObject([{ ok: true }, { ok: false, error: 'incorrect' }]);
+    expect(
+      await test.context.db.select().from(sessions).where(eq(sessions.userId, account.id)),
+    ).toEqual([]);
+  });
+
+  it('changes nothing if it fails after the new password is written', async () => {
+    const account = await newAccount();
+    expect(await signIn(account.email, password)).toMatchObject({ ok: true });
+    const token = await linkFor(account.id, account.email);
+    await test.context.db.transaction((tx) =>
+      startEmailChange(tx, context, {
+        accountId: account.id,
+        email: `new-${account.email}`,
+        send: true,
+      }),
+    );
+    const kept = async () => ({
+      password: await test.context.db
+        .select({ password: credentials.password })
+        .from(credentials)
+        .where(eq(credentials.userId, account.id)),
+      sessions: await test.context.db
+        .select()
+        .from(sessions)
+        .where(eq(sessions.userId, account.id)),
+      waiting: await waiting(account.id),
+      link: await resetLink(context, token),
+    });
+    const before = await kept();
+    expect(before).toMatchObject({ waiting: ['email-change'], link: { code: false } });
+    expect(before.sessions).toHaveLength(1);
+    // Queueing the e-mail comes last.
+    const failing = vi.spyOn(queue, 'send').mockRejectedValueOnce(new Error('No queue'));
+    try {
+      await expect(setNewPassword(context, { token, password: newPassword })).rejects.toThrow(
+        'No queue',
+      );
+      expect(failing).toHaveBeenCalledOnce();
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(await kept()).toEqual(before);
+    expect(await setNewPassword(context, { token, password: newPassword })).toEqual({ ok: true });
+  });
+
+  it('leaves the expired links of others alone, which their own changes may hold', async () => {
+    const account = await newAccount();
+    const token = await linkFor(account.id, account.email);
+    // Looking the link up clears the expired ones, at most once a minute, outside the reset's change.
+    await resetLink(context, token);
+    const [expired] = await test.context.db
+      .insert(verifications)
+      .values({ identifier: 'an expired one', value: 'any', expiresAt: new Date(0) })
+      .returning({ id: verifications.id });
+    const holding = await test.context.db.$client.connect();
+    let result: NewPasswordResult | undefined;
+    let resetting;
+    try {
+      await holding.query('begin');
+      await holding.query('select from auth.verifications where id = $1 for update', [expired?.id]);
+      resetting = setNewPassword(context, { token, password: newPassword }).then((given) => {
+        result = given;
+      });
+      await expect.poll(() => result, { timeout: 4_000 }).toEqual({ ok: true });
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      holding.release(true);
+      await resetting;
+    }
+  });
+
+  it('waits for a session being put in place of another, and ends it too', async () => {
+    const account = await newAccount();
+    const token = await linkFor(account.id, account.email);
+    const holding = await test.context.db.$client.connect();
+    let resetting;
+    try {
+      // As a change that holds the account does.
+      await holding.query('begin');
+      await holding.query('select from auth.accounts where id = $1 for update', [account.id]);
+      await holding.query(
+        `insert into auth.sessions (id, user_id, token, expires_at)
+        values (gen_random_uuid(), $1, $2, now() + interval '1 day')`,
+        [account.id, `token-${account.id}`],
+      );
+      resetting = setNewPassword(context, { token, password: newPassword });
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+      await holding.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      holding.release(true);
+    }
+    expect(await resetting).toEqual({ ok: true });
+    expect(
+      await test.context.db.select().from(sessions).where(eq(sessions.userId, account.id)),
+    ).toEqual([]);
+  });
+
+  it('ends the session that finishing two-factor puts in place of its own', async () => {
+    const account = await newAccount();
+    const result = await signIn(account.email, password);
+    const cookie = result.ok ? result.cookies[0] : undefined;
+    if (!cookie) throw new Error('Not signed in');
+    const headers = new Headers({ cookie: `${cookie.name}=${encodeURIComponent(cookie.value)}` });
+    const { session } = await currentSession(test.context.auth, headers);
+    if (!session) throw new Error('No session');
+    const token = await linkFor(account.id, account.email);
+    const started = await startTwoFactor(context, session);
+    if (!started.ok) throw new Error(started.error);
+    const { key } = started.setup;
+    const factor = testPasswordFactor(password);
+    // Finishing has replaced the session, and waits to queue its e-mail.
+    const [replaced, goOn] = [Promise.withResolvers<null>(), Promise.withResolvers<null>()];
+    const send = queue.send.bind(queue);
+    vi.spyOn(queue, 'send').mockImplementationOnce(async (...args: Parameters<typeof send>) => {
+      replaced.resolve(null);
+      await goOn.promise;
+      return send(...args);
+    });
+    const input = { key, code: totpCode(key) };
+    const finishing = finishTwoFactor(context, session, headers, input, factor);
+    let resetting;
+    try {
+      await Promise.race([replaced.promise, finishing]);
+      resetting = setNewPassword(context, { token, password: newPassword });
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+    } finally {
+      goOn.resolve(null);
+      vi.restoreAllMocks();
+    }
+    expect(await Promise.all([finishing, resetting])).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(
+      await test.context.db.select().from(sessions).where(eq(sessions.userId, account.id)),
+    ).toEqual([]);
+  });
+
+  it('ends a change of address under way, sent or not (ADR-0028 §3)', async () => {
+    for (const sent of [true, false]) {
+      const account = await newAccount();
+      const token = await linkFor(account.id, account.email);
+      await test.context.db.transaction((tx) =>
+        startEmailChange(tx, context, {
+          accountId: account.id,
+          email: `new-${account.email}`,
+          send: true,
+        }),
+      );
+      const [row] = await test.context.db
+        .select({ id: accountEmails.id })
+        .from(accountEmails)
+        .where(eq(accountEmails.accountId, account.id));
+      if (sent) expect(await prepareAccountEmail(test.context, row?.id ?? '')).not.toBeNull();
+      expect(await setNewPassword(context, { token, password: newPassword })).toEqual({ ok: true });
+      expect(await waiting(account.id)).toEqual(['password-changed']);
+      expect(
+        await test.context.db
+          .select()
+          .from(verifications)
+          .where(eq(verifications.id, row?.id ?? '')),
+      ).toEqual([]);
+    }
+  });
+
   it('forgets the failed sign-ins of the address', async () => {
     const account = await newAccount();
     for (let i = 0; i < 6; i++) await signIn(account.email, 'wrong');
@@ -164,39 +345,36 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
     expect(await signIn(account.email, newPassword)).toMatchObject({ ok: true });
   });
 
-  it('lets one of two resets at once set a first password, and finds the other’s link used', async () => {
+  it('lets one of two resets at once set a first password, and finds the link used for the other', async () => {
     const account = await newAccount();
     // Passkeys only, without a password yet.
     await test.context.db.delete(credentials).where(eq(credentials.userId, account.id));
     const token = await linkFor(account.id, account.email);
-    // The other reset has added its password and not yet committed when this one looks for one.
-    const other = await test.context.db.$client.connect();
+    const passwords = [newPassword, 'yet another password'];
+    const holding = await test.context.db.$client.connect();
+    let both;
     try {
-      await other.query('begin');
-      await other.query(
-        `insert into auth.credentials (account_id, provider_id, user_id, password)
-          values ($1, 'credential', $2, 'a slow hash')`,
-        [account.id, account.id],
+      // Both have found the link, and wait for the account.
+      await holding.query('begin');
+      await holding.query('select from auth.accounts where id = $1 for update', [account.id]);
+      both = Promise.all(
+        passwords.map((typed) => setNewPassword(context, { token, password: typed })),
       );
-      const { rows } = await other.query<{ pid: number }>('select pg_backend_pid() as pid');
-      const reset = setNewPassword(context, { token, password: newPassword });
-      await waitingFor(rows[0]?.pid ?? 0);
-      await other.query('commit');
-      expect(await reset).toEqual({ ok: false, error: 'expired' });
-      // Its link is used up, so it can't set the password the other just did.
-      expect(await setNewPassword(context, { token, password: 'yet another password' })).toEqual({
-        ok: false,
-        error: 'expired',
-      });
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(2);
+      await holding.query('commit');
     } finally {
       // Never back into the pool, in case its transaction is still open.
-      other.release(true);
+      holding.release(true);
     }
-    const left = await test.context.db
-      .select({ password: credentials.password })
-      .from(credentials)
-      .where(eq(credentials.userId, account.id));
-    expect(left).toEqual([{ password: 'a slow hash' }]);
+    const results = await both;
+    expect(results).toContainEqual({ ok: true });
+    expect(results).toContainEqual({ ok: false, error: 'expired' });
+    const set = results.findIndex(({ ok }) => ok);
+    expect(await signIn(account.email, passwords[set] ?? '')).toMatchObject({ ok: true });
+    expect(await signIn(account.email, passwords[1 - set] ?? '')).toMatchObject({
+      error: 'incorrect',
+    });
+    expect(await waiting(account.id)).toEqual(['password-changed']);
   });
 
   it('works once', async () => {
@@ -283,7 +461,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
     const headers = new Headers({ cookie: `${cookie.name}=${encodeURIComponent(cookie.value)}` });
     const { session } = await currentSession(test.context.auth, headers);
     if (!session) throw new Error('No session');
-    const on = await turnOnTestTwoFactor(context, session, cookie);
+    const on = await turnOnTestTwoFactor(context, session, cookie, testPasswordFactor(password));
     await test.context.db.delete(accountEmails).where(eq(accountEmails.accountId, account.id));
     return { ...account, key: on.key, recoveryCodes: on.recoveryCodes };
   };
@@ -408,6 +586,25 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
     expect(await wrongCodes(account.id)).toBe(0);
     expect(await passwordIs(account.email, newPassword)).toBe(true);
     expect(await resetLink(context, token)).toBeNull();
+  });
+
+  it('counts no wrong code when it fails after a right one', async () => {
+    const account = await withTwoFactor();
+    const token = await linkFor(account.id, account.email);
+    await setNewPassword(context, { token, password: newPassword, code: wrongCode(account.key) });
+    expect(await wrongCodes(account.id)).toBe(1);
+    const failing = vi.spyOn(queue, 'send').mockRejectedValueOnce(new Error('No queue'));
+    try {
+      await expect(
+        setNewPassword(context, { token, password: newPassword, code: codeNow(account.key) }),
+      ).rejects.toThrow('No queue');
+      expect(failing).toHaveBeenCalledOnce();
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(await wrongCodes(account.id)).toBe(1);
+    expect(await passwordIs(account.email, password)).toBe(true);
+    expect(await resetLink(context, token)).toEqual({ code: true });
   });
 
   it('takes a code from the period before or after, as sign-in does, and none older', async () => {

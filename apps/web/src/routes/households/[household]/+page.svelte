@@ -127,6 +127,21 @@
     </section>
   {/if}
 
+  <!-- Step 4 of setting up, for heads, until the household has started (ADR-0007 §2). -->
+  {#if data.flags.templates && data.flags.tasks && data.mayStart}
+    <section aria-labelledby="choose-tasks" class="flex flex-col gap-4 rounded-lg border p-4">
+      <h2 id="choose-tasks" class="text-lg font-semibold">{m['household.tasks-title']()}</h2>
+      <p>{m['household.tasks-intro']()}</p>
+      <Button
+        href={resolve('/households/[household]/tasks/catalogue', params)}
+        variant="outline"
+        class="w-full"
+      >
+        {m['household.tasks-link']()}
+      </Button>
+    </section>
+  {/if}
+
   <!-- The last step of setting up, for heads, until the household has started (ADR-0007 §2). -->
   {#if data.flags.plans && data.mayStart}
     <section aria-labelledby="start" class="flex flex-col gap-4 rounded-lg border p-4">
@@ -159,6 +174,20 @@
               </span>
             {/if}
           </div>
+
+          {#if data.flags['profile-corrections'] && member.correctable}
+            <a
+              href={resolve('/households/[household]/members/[member]', {
+                household: params.household,
+                member: member.id,
+              })}
+              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+            >
+              {member.id === data.you
+                ? m['household.correct-own']()
+                : m['household.correct']({ name: member.name })}
+            </a>
+          {/if}
 
           {#if data.flags['removing-members'] && member.removable}
             <a
@@ -420,6 +449,9 @@
       >
         {m['availability.title']()}
       </a>
+    {/if}
+    {#if data.flags['account-page']}
+      <a href={resolve('/account')} class="underline underline-offset-4">{m['account.title']()}</a>
     {/if}
     <a href={resolve('/security')} class="underline underline-offset-4">{m['security.title']()}</a>
     {#if data.flags['notification-preferences']}

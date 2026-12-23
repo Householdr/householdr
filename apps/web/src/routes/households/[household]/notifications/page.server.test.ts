@@ -2,10 +2,10 @@ import {
   acceptInvitation,
   addAdult,
   addTask,
+  addTemplates,
   createHousehold,
   draftPlan,
   invite,
-  jobQueue,
   leaveHousehold,
   membership,
   publishPlan,
@@ -13,20 +13,26 @@ import {
   startHousehold,
 } from '@householdr/application';
 import { recordingLogger, settableClock, settableFlags } from '@householdr/application/testing';
-import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import { createTestAccount, startTestQueue, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { catalogueAreaNames } from '#lib/template-names.js';
 import { load } from './+page.server';
 
 // The notifications page maps the member's own notifications to the page (TEST-4), against a real
 // database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
 beforeAll(async () => {
   test = await testSignInContext();
+  queue = await startTestQueue(test.context.db);
 });
-afterAll(() => test.close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await test.close();
+});
 
 const opened = async (locals: object) => {
   try {
@@ -142,7 +148,7 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
       clock,
       flags,
       pushOffered: false,
-      queue: jobQueue(db),
+      queue,
       logger: recordingLogger(),
     });
     const loaded = await opened({
@@ -153,6 +159,39 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
     expect(loaded.notifications.map(({ about }) => about)).toContainEqual({
       kind: 'reminder.due',
       tasks: [{ name: 'Cook', until: '2026-10-12T19:00' }],
+    });
+  });
+
+  it('shows a reminder of a task that follows its template by it, for the page to say (ADR-0016 §6)', async () => {
+    const head = await household();
+    const { db } = test.context;
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const added = await addTemplates(
+      { db, clock, ...head },
+      { templates: [{ template: 'bin-general' }], areaNames: catalogueAreaNames() },
+    );
+    expect(added).toMatchObject({ ok: true });
+    const scheduler = { db, clock, householdId: head.householdId, member: 'scheduler' as const };
+    await draftPlan(scheduler, { week: '2026-10-12' });
+    await publishPlan(scheduler, { week: '2026-10-12' });
+    // Weekly from Thursday 8 October 2026: out from Wednesday 14 October, 18:00 in Brussels.
+    clock.advance(clock.now().until(Temporal.Instant.from('2026-10-14T16:00:00Z')));
+    await queueDueReminders({
+      db,
+      clock,
+      flags: settableFlags({ reminders: true }),
+      pushOffered: false,
+      queue,
+      logger: recordingLogger(),
+    });
+    const loaded = await opened({
+      flags: { notifications: true, reminders: true },
+      membership: head,
+    });
+    if (typeof loaded !== 'object') throw new Error('Not shown');
+    expect(loaded.notifications.map(({ about }) => about)).toContainEqual({
+      kind: 'reminder.due',
+      tasks: [{ template: 'bin-general', until: '2026-10-15T07:00' }],
     });
   });
 

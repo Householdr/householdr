@@ -1,6 +1,7 @@
-import type { NotificationAbout } from '@householdr/application';
+import type { NotificationAbout, TaskName, TaskWindow } from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
 import { baseLocale } from './lib/paraglide/runtime.js';
+import { templateName } from './template-names';
 
 /** A culture's country, such as `BE` of `nl-BE`. */
 const cultureCountry = /-([A-Z]{2})$/;
@@ -38,6 +39,9 @@ const dayTime = (at: Temporal.PlainDateTime, locale: string) =>
 const listOf = (items: string[], locale: string) =>
   new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(items);
 
+/** A task's name: its own, or its template's until a head renames it (ADR-0016 §6). */
+const nameOf = (task: TaskName) => task.name ?? templateName(task.template);
+
 /**
  * A notification's sentence, as its list says it, for an account of `culture` (ADR-0014 §6): what
  * a push says, and each line of a morning e-mail (§5, clarification). A former member who didn't
@@ -58,18 +62,19 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       return m['notifications.plan-changed']({ count: about.count }, say);
     case 'swap.closed':
       // Never why, nor who (ADR-0018 §8).
-      return m['notifications.swap-closed']({ give: about.give }, say);
+      return m['notifications.swap-closed']({ give: nameOf(about.give) }, say);
     case 'swap.accepted':
     case 'swap.declined': {
       const member = about.member ?? m['activity.former-member']({}, say);
-      const { give } = about;
+      const give = nameOf(about.give);
       return about.kind === 'swap.accepted'
         ? m['notifications.swap-accepted']({ member, give }, say)
         : m['notifications.swap-declined']({ member, give }, say);
     }
     case 'swap.proposed': {
       const member = about.member ?? m['activity.former-member']({}, say);
-      const { give, take } = about;
+      const give = nameOf(about.give);
+      const take = about.take && nameOf(about.take);
       // A closed one says so, never why (ADR-0019 §6).
       if (!about.applies) return m['notifications.swap-proposed-void']({ member, give }, say);
       return take === null
@@ -88,8 +93,11 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       const locale = localeOf(culture);
       const tasks = about.tasks
         .slice(0, most)
-        .map(({ name, until }) =>
-          m['notifications.reminder-task']({ task: name, until: dayTime(until, locale) }, say),
+        .map(({ until, ...task }) =>
+          m['notifications.reminder-task'](
+            { task: nameOf(task), until: dayTime(until, locale) },
+            say,
+          ),
         );
       const more = about.tasks.length - tasks.length;
       if (more > 0) tasks.push(m['notifications.reminder-more']({ count: more }, say));
@@ -112,6 +120,9 @@ export function cut(text: string, length: number) {
   return characters.length <= length ? text : `${characters.slice(0, length - 1).join('')}…`;
 }
 
+/** A task's name as it is said, cut as an e-mail shows it. */
+const cutTask = (task: TaskName): TaskName => ({ name: cut(nameOf(task), nameLength) });
+
 /**
  * `about`, with the names of members and tasks in it cut as an e-mail shows them. Each kind is
  * named, so a new one doesn't compile until it says what of it to cut.
@@ -124,7 +135,7 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
     case 'head.named':
       return about;
     case 'swap.closed':
-      return { ...about, give: cut(about.give, nameLength) };
+      return { ...about, give: cutTask(about.give) };
     case 'swap.proposed':
     case 'swap.accepted':
     case 'swap.declined': {
@@ -132,14 +143,14 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
       return {
         ...about,
         member: member === null ? null : cut(member, nameLength),
-        give: cut(give, nameLength),
-        take: take === null ? null : cut(take, nameLength),
+        give: cutTask(give),
+        take: take && cutTask(take),
       };
     }
     case 'reminder.due':
       return {
         ...about,
-        tasks: about.tasks.map((task) => ({ ...task, name: cut(task.name, nameLength) })),
+        tasks: about.tasks.map(({ until, ...task }) => ({ ...cutTask(task), until })),
       };
     case 'membership.ended':
       return { ...about, member: about.member === null ? null : cut(about.member, nameLength) };
@@ -162,13 +173,13 @@ const dayAndTime = (at: Temporal.Instant, timeZone: string, locale: string) =>
  * a line of an e-mail (ADR-0014 §5, clarification), its name cut.
  */
 export function taskWindow(
-  { name, start, end }: { name: string; start: Temporal.Instant; end: Temporal.Instant },
+  { start, end, ...task }: TaskWindow,
   { timeZone, culture }: { timeZone: string; culture: string },
 ) {
   const locale = localeOf(culture);
   return m['email.same-day.task'](
     {
-      task: cut(name, nameLength),
+      task: cut(nameOf(task), nameLength),
       from: dayAndTime(start, timeZone, locale),
       to: dayAndTime(end, timeZone, locale),
     },

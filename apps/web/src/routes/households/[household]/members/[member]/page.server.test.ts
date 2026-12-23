@@ -1,0 +1,154 @@
+import { addAdult, createHousehold, membership } from '@householdr/application';
+import { keptConsents } from '@householdr/application/testing';
+import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import { isActionFailure, isHttpError } from '@sveltejs/kit';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { actions, load } from './+page.server';
+
+// The page where a profile is corrected maps what may be corrected to the page, and its form to
+// the use case and its problems (TEST-4), against a real database (TEST-11).
+
+let test: Awaited<ReturnType<typeof testSignInContext>>;
+vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
+beforeAll(async () => {
+  test = await testSignInContext();
+});
+afterAll(() => test.close());
+
+/** Ash Lane, founded by Robin, a head with two factors, with Sam, a profile without an account. */
+const founded = async () => {
+  const accountId = await createTestAccount(test.context.auth, {
+    email: `robin-${crypto.randomUUID()}@example.org`,
+    password: 'correct horse battery staple',
+  });
+  const { db, clock } = test.context;
+  const created = await createHousehold(
+    {
+      db,
+      actor: { account: accountId, twoFactor: true },
+      account: { id: accountId, managed: false, guardians: [] },
+    },
+    {
+      name: 'Ash Lane',
+      headName: 'Robin',
+      country: 'BE',
+      timeZone: 'Europe/Brussels',
+      language: 'en',
+      weekStartDay: 1,
+      adult: true,
+    },
+  );
+  if (!created.ok) throw new Error('No household');
+  const { householdId } = created;
+  const member = await membership(test.context, accountId, householdId);
+  if (!member) throw new Error('Not a member');
+  const head = { ...member, twoFactor: true };
+  const sam = await addAdult({ db, clock, householdId, member: head }, { name: 'Sam' });
+  if (!sam.ok) throw new Error('No Sam');
+  const locals = {
+    flags: { 'profile-corrections': true },
+    membership: { householdId, member: head },
+  };
+  return { locals, householdId, robin: head.id, sam: sam.memberId };
+};
+
+/** What the route does, or the status it ends in. */
+const outcome = async <T>(work: () => Promise<T>) => {
+  try {
+    const result = await work();
+    return isActionFailure(result) ? { status: result.status, data: result.data } : result;
+  } catch (thrown) {
+    if (isHttpError(thrown)) return thrown.status;
+    throw thrown;
+  }
+};
+
+const opened = (locals: object, member: string) =>
+  outcome(() => load({ locals, params: { member } } as unknown as Parameters<typeof load>[0]));
+
+const sent = (locals: object, member: string, fields: Record<string, string>) => {
+  const body = new FormData();
+  for (const [key, value] of Object.entries(fields)) body.set(key, value);
+  const request = new Request('https://householdr.example.org/', { method: 'POST', body });
+  return outcome(() =>
+    actions.default({ locals, params: { member }, request } as unknown as Parameters<
+      typeof actions.default
+    >[0]),
+  );
+};
+
+describe('correcting a profile (ADR-0012 §6)', () => {
+  it('shows a member their own name to correct, and saves it', async () => {
+    const { locals, robin } = await founded();
+    expect(await opened(locals, robin)).toEqual({
+      household: 'Ash Lane',
+      profile: { name: 'Robin', role: 'head', birthDate: null, version: 1 },
+      details: false,
+      own: true,
+      deletable: false,
+    });
+    expect(await sent(locals, robin, { name: 'Rob', version: '1' })).toEqual({ saved: true });
+    expect(await opened(locals, robin)).toMatchObject({ profile: { name: 'Rob', version: 2 } });
+  });
+
+  it('keeps the sentence shown with the consent when a head makes a profile a child’s (ADR-0010 §9)', async () => {
+    const { locals, householdId, sam } = await founded();
+    const fields = { name: 'Sam', role: 'child', birthDate: '2016-03-01', version: '1' };
+    expect(await sent(locals, sam, { ...fields, consent: 'on', text: 'Mine' })).toEqual({
+      saved: true,
+    });
+    expect(await opened(locals, sam)).toMatchObject({
+      profile: { role: 'child', birthDate: '2016-03-01' },
+      details: true,
+      own: false,
+      deletable: true,
+    });
+    expect(await keptConsents(test.context.db, householdId)).toMatchObject([
+      {
+        text: 'I have parental responsibility for this child, and I agree to them using Householdr.',
+        language: 'en',
+      },
+    ]);
+  });
+
+  it('keeps what was entered when it is refused, with each problem', async () => {
+    const { locals, sam } = await founded();
+    expect(
+      await sent(locals, sam, { name: ' ', role: 'child', birthDate: '', version: '1' }),
+    ).toEqual({
+      status: 400,
+      data: {
+        values: { name: ' ', role: 'child', birthDate: '', consent: false, version: 1 },
+        problems: ['name', 'birthDate', 'consent'],
+      },
+    });
+  });
+
+  it('keeps what was entered at the current version, and shows the profile now, after a conflict', async () => {
+    const { locals, sam } = await founded();
+    await sent(locals, sam, { name: 'Samuel', role: 'adult', version: '1' });
+    expect(await sent(locals, sam, { name: 'Sammy', role: 'adult', version: '1' })).toEqual({
+      status: 409,
+      data: {
+        values: { name: 'Sammy', role: 'adult', birthDate: '', consent: false, version: 2 },
+        current: { name: 'Samuel', role: 'adult', birthDate: null, version: 2 },
+      },
+    });
+  });
+
+  it('is refused to whoever may correct nothing of it, and not found while its flag is off', async () => {
+    const { locals, householdId, robin, sam } = await founded();
+    const fields = { name: 'X', role: 'adult', version: '1' };
+    const adult = {
+      ...locals,
+      membership: { householdId, member: { ...locals.membership.member, role: 'adult' } },
+    };
+    expect(await opened(adult, sam)).toBe(403);
+    expect(await sent(adult, sam, fields)).toBe(403);
+    expect(await opened(locals, crypto.randomUUID())).toBe(404);
+    expect(await sent(locals, 'Sam', fields)).toBe(404);
+    const off = { ...locals, flags: { 'profile-corrections': false } };
+    expect(await opened(off, robin)).toBe(404);
+    expect(await sent(off, robin, fields)).toBe(404);
+  });
+});

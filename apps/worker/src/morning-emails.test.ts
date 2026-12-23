@@ -145,8 +145,8 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
       kind: 'swap.proposed' as const,
       week: days,
       member: `${zoe} ${chef.repeat(60)}`,
-      give: long('<i>Dishes</i> & pans'),
-      take: long('Bins'),
+      give: { name: long('<i>Dishes</i> & pans') },
+      take: { name: long('Bins') },
       applies: true,
     };
     const { text, html } = morningEmail({ ...prepared, notifications: [swap] }, 'h-1', origin);
@@ -161,7 +161,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     const give = `Dishes ${'x'.repeat(60)}`;
     const notifications: PreparedEmail['notifications'] = [
       { kind: 'plan.changed', week: days, count: 2 },
-      { kind: 'swap.closed', week: days, give },
+      { kind: 'swap.closed', week: days, give: { name: give } },
     ];
     const { text } = morningEmail({ ...prepared, notifications }, 'h-1', origin);
     expect(text).toContain(

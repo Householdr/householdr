@@ -61,7 +61,8 @@ Every setting is explained in the file itself. With Compose, set at least:
   and `MIGRATION_DATABASE_URL` from them, so leave those two lines as they are.
 - **`ORIGIN`**: the address people use, such as `https://householdr.example.org`. Passkeys belong to
   its host name, so choose it once.
-- **`SESSION_SECRET`**: generate it with `openssl rand -base64 32`.
+- **`SESSION_SECRET`**: generate it with `openssl rand -base64 32`. With fewer than 32 characters,
+  `web` and `worker` don't start.
 - **`TOTP_ENCRYPTION_KEYS`** and **`TOTP_ENCRYPTION_KEY_CURRENT`**, for two-factor authentication:
   `1:` followed by a key from `openssl rand -base64 32`, and `1`. Leave both empty for an instance
   without two-factor.
@@ -132,6 +133,10 @@ householdr.example.org {
 Caddy passes on the visitor's address in `X-Forwarded-For`, which the app uses to limit failed
 sign-ins per address; `ADDRESS_HEADER` and `XFF_DEPTH` in `.env` are already set for one proxy in
 front. Another proxy works the same way, as long as it sets that header and terminates TLS.
+
+If your proxy keeps an access log, leave the query string and the `Referer` header out of it. Some
+pages take a head's answers in their address, such as whether the home has children, and tell them
+that the answers aren't kept.
 
 ## Upgrading
 

@@ -64,6 +64,7 @@ describe('the activity log (ADR-0018 §5)', () => {
         setBeforeStart: null,
         subjectId: null,
         taskName: null,
+        taskTemplate: null,
       },
     ]);
   });
@@ -148,6 +149,25 @@ describe('the activity log (ADR-0018 §5)', () => {
     expect(await refusal(entry('household.name', 'Fix the shelf'))).toBe('activity_log_task_name');
   });
 
+  it('names a task that follows its template by the template, not by a name (ADR-0016 §6)', async () => {
+    const { id, robin } = await withEntry();
+    const entry = (fields: Partial<typeof activityLog.$inferInsert>) =>
+      inHousehold(db, id, (tx) =>
+        tx.insert(activityLog).values({
+          householdId: id,
+          at: new Date(),
+          actorId: robin,
+          action: 'assignment.given',
+          ...fields,
+        }),
+      );
+    expect(await refusal(entry({ taskTemplate: 'clean-oven' }))).toBeUndefined();
+    expect(await refusal(entry({ taskName: 'Ramen', taskTemplate: 'clean-oven' }))).toBe(
+      'activity_log_task_name',
+    );
+    expect(await refusal(entry({}))).toBe('activity_log_task_name');
+  });
+
   it('names whose share or availability a head changed after the start, never a value', async () => {
     const { id, robin } = await withEntry();
     const [sam] = await inHousehold(db, id, (tx) =>
@@ -176,6 +196,7 @@ describe('the activity log (ADR-0018 §5)', () => {
       'absence.removed',
       'unavailable.reported',
       'unavailable.ended',
+      'profile.corrected',
     ] as const) {
       expect(await refusal(entry(action))).toBeUndefined();
       // Only the start entry lists anything besides whom (ADR-0018 §5, clarification).
@@ -201,9 +222,12 @@ describe('the activity log (ADR-0018 §5)', () => {
     expect(
       await refusal(entry('household.started', { shares: [robin], daysAway: [] })),
     ).toBeUndefined();
+    expect(
+      await refusal(entry('household.started', { shares: [], daysAway: [], profiles: [robin] })),
+    ).toBeUndefined();
     expect(await refusal(entry('household.started', null))).toBe(broken);
     expect(await refusal(entry('household.name', { shares: [], daysAway: [] }))).toBe(broken);
-    // Never a value: no share, no day, nothing but the two lists of ids (ADR-0018 §5).
+    // Never a value: no share, no day, nothing but the lists of ids (ADR-0018 §5).
     for (const wrong of [
       { shares: [] },
       { shares: [50], daysAway: [] },
@@ -211,6 +235,7 @@ describe('the activity log (ADR-0018 §5)', () => {
       { shares: [], daysAway: ['2026-10-12'] },
       { shares: robin, daysAway: [] },
       { shares: [], daysAway: [], percent: 50 },
+      { shares: [], daysAway: [], profiles: ['Sam'] },
       [robin],
     ]) {
       expect(await refusal(entry('household.started', wrong))).toBe(broken);

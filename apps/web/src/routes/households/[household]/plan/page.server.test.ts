@@ -6,9 +6,11 @@ import {
   membership,
   publishPlan,
 } from '@householdr/application';
+import { followTemplate } from '@householdr/application/testing';
 import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // A household's plan page maps the plans its members may see to the page, or to a status, and the
@@ -183,6 +185,34 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
       status: 409,
       data: { week: '2026-10-12', problem: 'redraft-gone' },
     });
+  });
+
+  it('names a template’s copy in each reader’s language, in order by that name (ADR-0016 §6)', async () => {
+    const head = await founded();
+    const { householdId } = head;
+    const { db, clock } = test.context;
+    const ids: string[] = [];
+    for (const name of ['Collect parcels', 'Oven']) {
+      const added = await addTask(
+        { db, clock, ...head },
+        { name, duration: 30, frequency: 'weekly', start: '2026-10-14', onMiss: 'roll over' },
+      );
+      if (!added.ok) throw new Error(`No task: ${added.error}`);
+      ids.push(added.taskId);
+    }
+    await followTemplate({ db, householdId }, ids[1] ?? '', 'clean-oven');
+    await startTestHousehold(db, householdId, '2026-10-12');
+    await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
+    const tasks = async (locale: 'en' | 'nl') => {
+      const page = await inLanguage(locale, () => opened({ ...on, membership: head }));
+      if (typeof page === 'number') return page;
+      return page.nextWeek?.members.flatMap(({ assignments }) =>
+        assignments.map(({ task }) => task),
+      );
+    };
+    // The same day and window, so by name as each reader reads it.
+    expect(await tasks('en')).toEqual(['Clean the oven', 'Collect parcels']);
+    expect(await tasks('nl')).toEqual(['Collect parcels', 'De oven poetsen']);
   });
 
   it('shows other members no draft, then the plan once a head publishes it', async () => {

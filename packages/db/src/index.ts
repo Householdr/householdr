@@ -1,8 +1,19 @@
 // Schema, migrations and queries (ADR-0008 §3, §9).
 export { connect, database, inHousehold, type Database, type Transaction } from './connection';
-export { jobQueue, queueJob, type JobQueue, type Jobs, type QueueName } from './jobs';
 export {
+  dataExportBuildTime,
+  jobQueue,
+  queueJob,
+  type FailedJob,
+  type JobQueue,
+  type Jobs,
+  type QueueName,
+} from './jobs';
+export {
+  accountDataHouseholds,
   accountHouseholds,
+  closedHouseholds,
+  deletedProfileHouseholds,
   invitationHousehold,
   openHouseholds,
   startedHouseholds,
@@ -17,6 +28,7 @@ export {
   type CountedAttempt,
   type Limit,
 } from './rate-limits';
+export { refusedBy } from './refusals';
 export { atVersion, nextVersion } from './versioned';
 export * from './auth-schema';
 export * from './schema';

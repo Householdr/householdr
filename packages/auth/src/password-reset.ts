@@ -11,8 +11,16 @@ import {
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { emailAllowances, queueAccountEmail } from './account-emails';
+import {
+  emailAllowances,
+  forgetEmailChanges,
+  librarySettings,
+  queueAccountEmail,
+} from './account-emails';
+import { createAuth } from './auth';
+import { AccountGone, holdAccount } from './holds';
 import { passwordResetInTheMaking } from './links';
+import { passwordBreached, passwordLengthProblem } from './new-password';
 import type { SignInContext } from './sign-in';
 import { checkOwnCode } from './two-factor-codes';
 import { countCodeAttempt, eitherCode, twoFactorOn } from './two-factor-sign-in';
@@ -106,8 +114,9 @@ export type NewPasswordResult =
  * enough. The code is checked before the link is used or anything changes: a wrong one leaves the
  * link working until it expires, and counts towards the same waits as wrong codes at sign-in
  * (§2, clarification); a right one works once, as at sign-in. The new password ends every session
- * of the account, forgets the failed sign-ins of its e-mail address and the wrong codes of the
- * account, and e-mails the member that the password was changed.
+ * of the account and a change of its address under way, forgets the failed sign-ins of its e-mail
+ * address and the wrong codes of the account, and e-mails the member that the password was changed.
+ * All but the forgetting is one change: if it fails, the old password, the link and the sessions stay.
  */
 export async function setNewPassword(
   context: PasswordResetContext,
@@ -116,9 +125,8 @@ export async function setNewPassword(
   const token = typeof input.token === 'string' ? input.token : '';
   const password = typeof input.password === 'string' ? input.password : '';
   if (token.length === 0 || token.length > 256) return { ok: false, error: 'expired' };
-  // In UTF-16 units, as the form's limits, sign-in and the library count, so they all agree.
-  if (password.length < 12) return { ok: false, error: 'too-short' };
-  if (password.length > 128) return { ok: false, error: 'too-long' };
+  const length = passwordLengthProblem(password);
+  if (length) return { ok: false, error: length };
   const accountId = await linkAccount(context, token);
   if (!accountId) return { ok: false, error: 'expired' };
   // Asked for only once the link is known to work, so it shows nothing to anyone else.
@@ -132,13 +140,7 @@ export async function setNewPassword(
     if (!parsed.success) return { ok: false, error: 'incorrect-code' };
     code = parsed.output;
   }
-  if (context.checkBreach) {
-    const breach = await context.checkBreach(password);
-    if (breach === 'breached') return { ok: false, error: 'breached' };
-    // Unchecked, a password is accepted; the miss is logged with nothing about whose it is
-    // (ADR-0010 §2, clarification).
-    if (breach === 'unknown') context.logger.warn('password.breach-check-missed');
-  }
+  if (await passwordBreached(context, password)) return { ok: false, error: 'breached' };
   let counted: { key: string; attempt: CountedAttempt } | undefined;
   if (code) {
     const { key, attempt } = await countCodeAttempt(context, accountId);
@@ -150,37 +152,30 @@ export async function setNewPassword(
   }
   const reset: { account?: { id: string; email: string } } = {};
   try {
-    await passwordResetInTheMaking.run(reset, () =>
-      context.auth.api.resetPassword({ body: { token, newPassword: password } }),
-    );
+    await context.db.transaction(async (tx) => {
+      await forgetEmailChanges(tx, accountId);
+      // From here on no session starts, and a change that puts one in place of another is done.
+      await holdAccount(tx, accountId);
+      // The library works through this transaction too, and ends every session as it writes the
+      // password. A link that is gone undoes all of it.
+      const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
+      await passwordResetInTheMaking.run(reset, () =>
+        auth.api.resetPassword({ body: { token, newPassword: password } }),
+      );
+      await queueAccountEmail(tx, context.queue, accountId, 'password-changed');
+    });
   } catch (error) {
+    // Whatever went wrong, the code was right: that was no failure.
+    if (counted) await withdrawAttempt(context.db, counted.attempt, counted.key);
+    // The link went in the meantime.
     const gone =
-      isAPIError(error) && ['INVALID_TOKEN', 'USER_NOT_FOUND'].includes(error.body?.code ?? '');
-    // Or another reset of an account without a password set one first: this call used its own
-    // link up all the same.
-    if (gone || refusedBy(error, 'credentials_one_password')) {
-      // The link went in the meantime, after a right code: that was no failure.
-      if (counted) await withdrawAttempt(context.db, counted.attempt, counted.key);
-      return { ok: false, error: 'expired' };
-    }
+      error instanceof AccountGone || (isAPIError(error) && error.body?.code === 'INVALID_TOKEN');
+    if (gone) return { ok: false, error: 'expired' };
     throw error;
   }
   const { account } = reset;
   if (!account) throw new Error('The library reset no password.');
   await forgetCount(context.db, context.counterKey('sign-in:email', account.email));
   await forgetCount(context.db, context.counterKey('sign-in:account', account.id));
-  await context.db.transaction((tx) =>
-    queueAccountEmail(tx, context.queue, account.id, 'password-changed'),
-  );
   return { ok: true };
-}
-
-/** Whether `error`, or what caused it, is the database refusing a row for `constraint`. */
-function refusedBy(error: unknown, constraint: string): boolean {
-  let at = error;
-  while (typeof at === 'object' && at !== null) {
-    if ('constraint' in at && at.constraint === constraint) return true;
-    at = 'cause' in at ? at.cause : undefined;
-  }
-  return false;
 }

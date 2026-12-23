@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { lockWaits } from '../testing';
+import { areaNamesByLanguage as areaNames, lockWaits } from '../testing';
 import { addTask } from './add-task';
 import { addArea, listAreas, removeArea } from './areas';
 import { editTask } from './edit-task';
@@ -95,8 +95,16 @@ describe('tasks that share a schedule (ADR-0004 §1, clarification)', () => {
     expect(await schedulesOf(h)).toBe(1);
     expect(await listTasks(h.adult)).toMatchObject({
       tasks: [
-        { name: 'Bring the bins in', frequency: 'weekly', sharedWith: ['Put the bins out'] },
-        { name: 'Put the bins out', frequency: 'weekly', sharedWith: ['Bring the bins in'] },
+        {
+          name: 'Bring the bins in',
+          frequency: 'weekly',
+          sharedWith: [{ name: 'Put the bins out' }],
+        },
+        {
+          name: 'Put the bins out',
+          frequency: 'weekly',
+          sharedWith: [{ name: 'Bring the bins in' }],
+        },
       ],
       shareable: [
         { id: backId, name: 'Bring the bins in' },
@@ -394,7 +402,7 @@ describe('new dates for tasks that share them, at the same moment as another cha
 
   it('are saved, and so is removing the area both tasks are in', async () => {
     const h = await plannedHousehold(db);
-    await addArea(h.head, { name: 'Outdoor' });
+    await addArea(h.head, { name: 'Outdoor', areaNames });
     const listed = await listAreas(h.head);
     const [area] = listed.ok ? listed.areas : [];
     if (!area) throw new Error('No area');

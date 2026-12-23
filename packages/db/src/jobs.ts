@@ -4,20 +4,43 @@ import type { Database, Transaction } from './connection';
 
 /**
  * Every queue, with what its jobs carry: an ID, never personal data, which a job would otherwise
- * keep in the queue's archive (ADR-0014 §7, clarification).
+ * keep in the queue's archive (ADR-0014 §7, clarification). Of our own errors, a failed job
+ * keeps only a code.
  */
 export interface Jobs {
   /** An account e-mail to send: the ID of its row in `auth.account_emails`. */
   'account-email': { id: string };
-  /** Deletes the links to sign up that expired a week ago: carries nothing (ADR-0012 §5). */
+  /**
+   * Deletes the e-mailed links to sign up or to change an address that expired a week ago, every
+   * hour: carries nothing (ADR-0012 §5, clarification).
+   */
   'expired-sign-up-links': Record<string, never>;
   /** Deletes the in-app notifications older than 90 days: carries nothing (ADR-0014 §7). */
   'expired-notifications': Record<string, never>;
+  /**
+   * Deletes the consent records of profiles deleted a year ago, every night: carries nothing
+   * (ADR-0012 §5, clarifications).
+   */
+  'expired-consents': Record<string, never>;
+  /**
+   * Deletes the households closed 14 days ago, every night: carries nothing (ADR-0018 §2, ADR-0012
+   * §6, clarifications).
+   */
+  'closed-households': Record<string, never>;
   /**
    * Forgets when pushes and same-day e-mails took their place in the daily ceiling, two days on:
    * carries nothing (ADR-0014 §4–§5, clarifications).
    */
   'expired-pushes': Record<string, never>;
+  /**
+   * Deletes the account e-mails older than 3 days, every hour: carries nothing (ADR-0012 §5,
+   * clarification).
+   */
+  'expired-account-emails': Record<string, never>;
+  /** Builds an account's export: the ID of its row in `auth.data_exports` (ADR-0012 §6). */
+  'data-export': { id: string };
+  /** Deletes the exports kept for their 24 hours: carries nothing (ADR-0012 §5). */
+  'expired-data-exports': Record<string, never>;
   /** Queues the pushes that are due, household by household: carries nothing (ADR-0014 §7). */
   'push-tick': Record<string, never>;
   /** A notification's push: its household's id, and its own (ADR-0014 §7). */
@@ -73,13 +96,40 @@ export type QueueName = keyof Jobs;
  */
 const sentJobsKept = 24 * 60 * 60;
 
+/**
+ * A failed build is tried again after at most 2, 4 and 8 minutes. A try that takes longer than
+ * `expireInSeconds` counts as failed.
+ */
+const dataExport = {
+  retryLimit: 3,
+  retryDelay: 60,
+  retryBackoff: true,
+  expireInSeconds: 15 * 60,
+};
+
+/**
+ * How long building a data export can take before nothing works on it any more: each try as long as
+ * it may run, the longest waits between them, which pg-boss doubles from twice the delay on, and
+ * the time of one more try, for the job to be picked up and a lost worker's to be noticed.
+ */
+export const dataExportBuildTime = Temporal.Duration.from({
+  seconds:
+    (dataExport.retryLimit + 2) * dataExport.expireInSeconds +
+    dataExport.retryDelay * (2 ** (dataExport.retryLimit + 1) - 2),
+});
+
 const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   // A failed send is tried again after 1, 2, 4… minutes, at most ten times (ADR-0014 §7).
   'account-email': { retryLimit: 10, retryDelay: 60, retryBackoff: true },
   // A failed run waits for the next one.
   'expired-sign-up-links': { retryLimit: 0 },
   'expired-notifications': { retryLimit: 0 },
+  'expired-consents': { retryLimit: 0 },
+  'closed-households': { retryLimit: 0 },
   'expired-pushes': { retryLimit: 0 },
+  'expired-account-emails': { retryLimit: 0 },
+  'data-export': dataExport,
+  'expired-data-exports': { retryLimit: 0 },
   // One tick at a time; a failed one waits for the next.
   'push-tick': { policy: 'exclusive', retryLimit: 0 },
   // One job for a notification's push at a time, by its key (ADR-0014 §7); one that fails is
@@ -89,7 +139,7 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'email-tick': { policy: 'exclusive', retryLimit: 0 },
   // One job for a member's morning e-mail at a time, by its key; one that fails is queued again by
   // a later tick, while it is still due.
-  'morning-email': { policy: 'exclusive', retryLimit: 0 },
+  'morning-email': { policy: 'exclusive', retryLimit: 0, deleteAfterSeconds: sentJobsKept },
   // One job for a notification's same-day e-mail at a time, by its key; one that fails is queued
   // again by a later tick, while it is still due.
   'same-day-email': { policy: 'exclusive', retryLimit: 0, deleteAfterSeconds: sentJobsKept },
@@ -120,7 +170,7 @@ const keys: { [Q in QueueName]?: (data: Jobs[Q]) => string } = {
 
 /**
  * The queues that get a job on a schedule, in cron's terms and UTC: the deletion jobs (ADR-0012 §5,
- * ADR-0014 §4, §7), the plans' tick (ADR-0008 §10), the pushes' (ADR-0014 §7) and the
+ * §6, ADR-0014 §4, §7), the plans' tick (ADR-0008 §10), the pushes' (ADR-0014 §7) and the
  * e-mails' (§5).
  */
 const schedules: Partial<Record<QueueName, string>> = {
@@ -128,8 +178,16 @@ const schedules: Partial<Record<QueueName, string>> = {
   'expired-sign-up-links': '23 * * * *',
   // Every night, when little else runs.
   'expired-notifications': '41 3 * * *',
+  // Every night, off the other deletions.
+  'expired-consents': '11 4 * * *',
+  // Every night, off the other deletions.
+  'closed-households': '29 4 * * *',
   // Every hour, off the full hour and the other deletions.
   'expired-pushes': '53 * * * *',
+  // Every hour, off the full hour and the other deletions.
+  'expired-account-emails': '37 * * * *',
+  // Every 5 minutes, as an export is kept 24 hours, not a day and an hour.
+  'expired-data-exports': '*/5 * * * *',
   // Every minute, which is as late as a push may come.
   'push-tick': '* * * * *',
   // Every minute, which is as late as a morning or same-day e-mail may come.
@@ -144,12 +202,97 @@ function overPool(db: Database): Db {
 }
 
 /**
+ * What pg-boss reports, as an error: a worker's comes as an object with the error's fields, a
+ * message that names the queue, and more. Of those, only what says what went wrong is kept.
+ */
+function asError(reported: unknown): Error {
+  if (reported instanceof Error) return reported;
+  const { message, stack, code } = reported as Partial<NodeJS.ErrnoException>;
+  return Object.assign(new Error(message), { stack, code });
+}
+
+/** A job that failed: its queue, and its own ID. */
+export interface FailedJob {
+  queue: string;
+  id: string;
+}
+
+/** PostgreSQL's codes, such as `40P01`, and those of Node.js and nodemailer, such as `EENVELOPE`. */
+const plainCode = /^(?:[0-9A-Z]{5}|E[A-Z0-9_]+)$/;
+
+/** The first code of `error` or of what caused it, if any has one. */
+function codeOf(error: unknown): string | undefined {
+  const seen = new Set<unknown>();
+  for (let at = error; at instanceof Error && !seen.has(at); at = at.cause) {
+    seen.add(at);
+    if ('code' in at && typeof at.code === 'string' && plainCode.test(at.code)) return at.code;
+  }
+  return undefined;
+}
+
+/**
+ * What a failed job keeps, for about a week, of an error of ours: only a code (SEC-10). pg-boss's
+ * own messages stay as they are: of a job that ran out of time, of one still active as the worker
+ * stops, and of one it couldn't mark as done.
+ */
+class JobFailed extends Error {
+  constructor(readonly code: string | undefined) {
+    super('The job failed.');
+    this.name = 'JobFailed';
+  }
+
+  /** What pg-boss writes to the job. */
+  toJSON() {
+    return { name: this.name, code: this.code };
+  }
+}
+
+type Handler = (jobs: { id: string }[], ...rest: unknown[]) => Promise<unknown>;
+
+/**
+ * Has every handler `boss` works a queue with report its error to `onError`, for the log, and fail
+ * its jobs with only a code. What a handler returns isn't kept either.
+ */
+function keepOnlyCodes(boss: PgBoss, onError: (error: Error, job: FailedJob) => void) {
+  const work = boss.work.bind(boss) as (queue: string, ...rest: unknown[]) => Promise<string>;
+  boss.work = ((queue: string, ...rest: unknown[]) => {
+    const handler = rest.pop() as Handler;
+    return work(queue, ...rest, async (...given: Parameters<Handler>) => {
+      try {
+        await handler(...given);
+      } catch (thrown) {
+        const error = thrown instanceof Error ? thrown : new Error('Not an error was thrown.');
+        for (const { id } of given[0]) onError(error, { queue, id });
+        throw new JobFailed(codeOf(error));
+      }
+    });
+  }) as PgBoss['work'];
+  return boss;
+}
+
+/**
  * The job queue over `db`, for the web app to queue jobs and for the worker to work them and send
  * the scheduled ones; `start` it before use. It never changes the schema: the migration step does
- * (ADR-0008 §10, clarification).
+ * (ADR-0008 §10, clarification). Every error a handler throws goes to `onError` with its job, and
+ * so does one outside any job, as when the database is away, without: unheard, it would end the
+ * process. A job that runs out of time isn't reported; only the job itself says so.
  */
-export function jobQueue(db: Database, { worker = false } = {}) {
-  return new PgBoss({ db: overPool(db), migrate: false, supervise: worker, schedule: worker });
+export function jobQueue(
+  db: Database,
+  {
+    worker = false,
+    onError,
+  }: { worker?: boolean; onError: (error: Error, job?: FailedJob) => void },
+) {
+  const boss = new PgBoss({
+    db: overPool(db),
+    migrate: false,
+    supervise: worker,
+    schedule: worker,
+  }).on('error', (reported: unknown) => {
+    onError(asError(reported));
+  });
+  return keepOnlyCodes(boss, onError);
 }
 
 /** The job queue, as `jobQueue` makes it. */

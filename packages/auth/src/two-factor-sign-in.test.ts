@@ -1,5 +1,5 @@
-import { recordingLogger } from '@householdr/application/testing';
-import { jobQueue, rateLimits, sessions, type JobQueue } from '@householdr/db';
+import { lockWaits, recordingLogger } from '@householdr/application/testing';
+import { credentials, rateLimits, sessions, type JobQueue } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
@@ -12,13 +12,15 @@ import {
   addTestPasskey,
   createTestAccount,
   testAuthenticator,
+  testPasswordFactor,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
+  startTestQueue,
 } from './testing';
 import type { TwoFactorContext } from './two-factor';
 import { codeAwaited, signInWithCode, useAppCode } from './two-factor-sign-in';
-import { accountEmailSent, prepareAccountEmail } from './account-emails';
+import { forgetAccountEmail, prepareAccountEmail } from './account-emails';
 
 // Signing in with a password and then a code (ADR-0010 §2), its waits (§2, clarification) and
 // confirming it is you with both (§6), on a real database (TEST-11).
@@ -29,7 +31,7 @@ let context: TwoFactorContext;
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = { ...test.context, queue, logger: recordingLogger() };
 });
 afterAll(async () => {
@@ -70,15 +72,26 @@ const withTwoFactor = async () => {
   const [cookie] = result.cookies;
   const session = cookie && (await sessionOf([cookie]));
   if (!cookie || !session) throw new Error('No session');
-  const on = await turnOnTestTwoFactor(context, session, cookie);
+  const on = await turnOnTestTwoFactor(context, session, cookie, testPasswordFactor(password));
   return { email, accountId, ...on };
 };
+
+type Person = Awaited<ReturnType<typeof withTwoFactor>>;
 
 /** The cookies of a right password for `email`, which leave a step that waits for a code. */
 const passwordStep = async (email: string) => {
   const result = await signInWithPassword(test.context, { email, password }, client);
   if (result.ok || result.error !== 'needs-code') throw new Error('No code asked');
   return result.cookies;
+};
+
+/** Stores `typed` as the password of `accountId`, as a change of it does. */
+const storePassword = async (accountId: string, typed: string) => {
+  const internal = await test.context.auth.$context;
+  await test.context.db
+    .update(credentials)
+    .set({ password: await internal.password.hash(typed) })
+    .where(eq(credentials.userId, accountId));
 };
 
 /** A code for `key` that is wrong now, another for each `i`. */
@@ -230,6 +243,59 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     ).toEqual({ ok: false, error: 'expired' });
   });
 
+  it('needs the new password once it changed after the step started (§8)', async () => {
+    const person = await withTwoFactor();
+    const step = headersWith(...(await passwordStep(person.email)));
+    await storePassword(person.accountId, 'a whole new password');
+    expect(await codeAwaited(test.context, step)).toBe(false);
+    expect(await signInWithCode(test.context, step, { code: totpCode(person.key) })).toEqual({
+      ok: false,
+      error: 'expired',
+    });
+  });
+
+  it('is over for a step that doesn’t know the password it was started with (§8)', async () => {
+    const person = await withTwoFactor();
+    const cookies = await passwordStep(person.email);
+    const value = cookies.find(({ name }) => name === '__Host-householdr.two_factor')?.value ?? '';
+    const internal = await test.context.auth.$context;
+    const bound = `${value.split('.')[0] ?? ''}:password`;
+    expect(await internal.internalAdapter.consumeVerificationValue(bound)).not.toBeNull();
+    const step = headersWith(...cookies);
+    expect(await codeAwaited(test.context, step)).toBe(false);
+    expect(await signInWithCode(test.context, step, { code: totpCode(person.key) })).toEqual({
+      ok: false,
+      error: 'expired',
+    });
+  });
+
+  it.each([
+    ['a code from the app', ({ key }: Person) => ({ code: totpCode(key) })],
+    ['a recovery code', ({ recoveryCodes }: Person) => ({ recoveryCode: recoveryCodes[0] })],
+  ])('needs the new password if it changes as %s is checked (§8)', async (_, input) => {
+    const person = await withTwoFactor();
+    await test.context.db.delete(sessions).where(eq(sessions.userId, person.accountId));
+    const step = headersWith(...(await passwordStep(person.email)));
+    const holding = await test.context.db.$client.connect();
+    let finishing;
+    try {
+      // The step's password was still the account's, and the code waits to be counted.
+      await holding.query('begin');
+      await holding.query('lock table auth.rate_limits in exclusive mode');
+      finishing = signInWithCode(test.context, step, input(person));
+      await expect.poll(() => lockWaits(test.context.db), { timeout: 4_000 }).toBe(1);
+      await storePassword(person.accountId, 'a whole new password');
+      await holding.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      holding.release(true);
+    }
+    expect(await finishing).toEqual({ ok: false, error: 'expired' });
+    expect(
+      await test.context.db.select().from(sessions).where(eq(sessions.userId, person.accountId)),
+    ).toEqual([]);
+  });
+
   it('checks the code of the step’s account, whoever else is signed in on the device', async () => {
     const person = await withTwoFactor();
     const other = await withTwoFactor();
@@ -247,7 +313,14 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     const person = await withTwoFactor();
     const authenticator = testAuthenticator();
     expect(
-      await addTestPasskey(context, person.session, person.cookie, client, authenticator),
+      await addTestPasskey(
+        context,
+        person.session,
+        person.cookie,
+        client,
+        testPasswordFactor(password, totpCode(person.key)),
+        authenticator,
+      ),
     ).toEqual({ ok: true });
     const { options, cookies } = await passkeyChallenge(test.context, headersWith());
     const response = authenticator.authenticate(
@@ -353,7 +426,7 @@ describe('the waits after wrong codes (ADR-0010 §2, clarification)', () => {
       .then(({ rows }) => rows);
     const prepared = await prepareAccountEmail(test.context, row?.id ?? '');
     if (prepared?.kind !== 'password-reset') throw new Error('No reset link');
-    await accountEmailSent(test.context, row?.id ?? '');
+    await forgetAccountEmail(test.context, row?.id ?? '');
     const token = prepared.link.split('/').at(-1) ?? '';
     // With two-factor on, a new password needs a code too (ADR-0010 §8).
     const code = person.recoveryCodes[0] ?? '';

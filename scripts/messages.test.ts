@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkMessages, type Catalogue } from './messages';
+import { checkMessages, repeatedKeys, type Catalogue } from './messages';
 
 const en: Catalogue = {
   locale: 'en',
@@ -59,5 +59,27 @@ describe('checkMessages (ADR-0016 §4)', () => {
     expect(report.problems).toEqual([
       '"app.name" needs review in fr, which is not a maintained language.',
     ]);
+  });
+});
+
+describe('repeatedKeys (ADR-0016 §4)', () => {
+  it('finds each repeat of a key in an object, which JSON.parse would drop', () => {
+    const text = '{ "home.title": "a", "app": "b", "home.title": "c", "home\\u002etitle": "d" }';
+    expect(repeatedKeys(text)).toEqual([
+      { key: 'home.title', line: 1 },
+      { key: 'home.title', line: 1 },
+    ]);
+  });
+
+  it('leaves alone a key of several objects, and a text that looks like one', () => {
+    const notes = '{ "a": { "note": "x", "needsReview": ["nl", "nl"] }, "b": { "note": "x" } }';
+    expect(repeatedKeys(notes)).toEqual([]);
+    expect(repeatedKeys('{ "a": "b", "b": "say \\"a\\": {", "c": "a" }')).toEqual([]);
+  });
+
+  it('gives the line of one inside a note', () => {
+    const notes =
+      '{\n  "a": { "note": "x" },\n  "b": {\n    "note": "x",\n    "note": "y"\n  }\n}\n';
+    expect(repeatedKeys(notes)).toEqual([{ key: 'note', line: 5 }]);
   });
 });

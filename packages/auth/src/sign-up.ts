@@ -1,5 +1,5 @@
 import { accounts, countAllowed, verifications } from '@householdr/db';
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, inArray, lt } from 'drizzle-orm';
 import * as v from 'valibot';
 import { emailAllowances, queueSignUpEmail } from './account-emails';
 import { addressPrefix } from './counter-keys';
@@ -72,16 +72,16 @@ export async function signUpLinkAddress(
 }
 
 /**
- * Deletes the links to sign up that expired 7 days ago or more, the time a pending verification is
- * kept (ADR-0012 §5, clarification).
+ * Deletes the links to sign up, and to confirm a new address, that expired 7 days ago or more: the
+ * time a pending verification of an address is kept (ADR-0012 §5, clarification).
  */
-export async function deleteExpiredSignUpLinks(context: Pick<SignInContext, 'db' | 'clock'>) {
+export async function deleteExpiredLinks(context: Pick<SignInContext, 'db' | 'clock'>) {
   const before = context.clock.now().subtract({ hours: 7 * 24 });
   await context.db
     .delete(verifications)
     .where(
       and(
-        eq(verifications.purpose, 'sign-up'),
+        inArray(verifications.purpose, ['sign-up', 'email-change']),
         lt(verifications.expiresAt, new Date(before.epochMilliseconds)),
       ),
     );

@@ -1,10 +1,12 @@
-import { jobQueue, type JobQueue } from '@householdr/application';
+import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import { currentSession, signInWithPassword } from '@householdr/auth';
 import {
   createTestAccount,
+  testPasswordFactor,
   testSignInContext,
   turnOnTestTwoFactor,
+  startTestQueue,
 } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -20,7 +22,7 @@ vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.
 let queue: JobQueue;
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
@@ -139,7 +141,7 @@ describe('the sign-in page with two-factor on (ADR-0010 §2)', () => {
     const { session } = await currentSession(test.context.auth, headers);
     if (!session) throw new Error('No session');
     const context = { ...test.context, queue, logger: recordingLogger() };
-    await turnOnTestTwoFactor(context, session, cookie);
+    await turnOnTestTwoFactor(context, session, cookie, testPasswordFactor(password));
 
     const { thrown, set } = await submit({ email, password });
     expect(isRedirect(thrown) && thrown).toMatchObject({

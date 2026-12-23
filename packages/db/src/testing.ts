@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { database, refuseBypass } from './connection';
+import { database, refuseBypass, type Database } from './connection';
+import { jobQueue } from './jobs';
 import { migrate } from './migrate';
 
 /**
@@ -86,6 +87,31 @@ export async function testDatabase({ migrated = true } = {}) {
       }
     },
   };
+}
+
+/** The job queue over `db`, started; an error outside any job fails the test run. */
+export const startTestQueue = (db: Database) =>
+  jobQueue(db, {
+    onError: (error) => {
+      throw error;
+    },
+  }).start();
+
+/**
+ * Breaks the connections whose URL gives them the `application_name` `name`, as a restart of
+ * PostgreSQL does.
+ */
+export async function breakConnections(name: string) {
+  const admin = new pg.Client({ connectionString: testServerUrl() });
+  await admin.connect();
+  try {
+    await admin.query(
+      'select pg_terminate_backend(pid) from pg_stat_activity where application_name = $1',
+      [name],
+    );
+  } finally {
+    await admin.end();
+  }
 }
 
 /** PostgreSQL's code for a write that row-level security refuses. */

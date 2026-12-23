@@ -137,14 +137,14 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       first: Temporal.PlainDate.from('2026-10-12'),
       last: Temporal.PlainDate.from('2026-10-18'),
     };
-    const swap = { week, member: 'Alex', give: 'Vacuum', take: null };
+    const swap = { week, member: 'Alex', give: { name: 'Vacuum' }, take: null };
     const said = (about: PreparedPush['about']) => pushContent({ ...push, about }, 'h-1').body;
     const proposed = { kind: 'swap.proposed' as const, ...swap, applies: true };
     expect(said(proposed)).toBe('Alex offers you Vacuum, for nothing in return.');
-    expect(said({ ...proposed, take: 'Laundry' })).toBe(
+    expect(said({ ...proposed, take: { name: 'Laundry' } })).toBe(
       'Alex offers you Vacuum, for your Laundry.',
     );
-    expect(said({ ...proposed, take: 'Laundry', applies: false })).toBe(
+    expect(said({ ...proposed, take: { name: 'Laundry' }, applies: false })).toBe(
       'Alex offered you Vacuum, but the offer no longer applies.',
     );
     expect(said({ kind: 'swap.accepted', ...swap })).toBe('Alex accepted your offer of Vacuum.');
@@ -152,8 +152,38 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       'A former member declined your offer of Vacuum.',
     );
     // Never why, nor who (ADR-0018 §8).
-    expect(said({ kind: 'swap.closed', week, give: 'Vacuum' })).toBe(
+    expect(said({ kind: 'swap.closed', week, give: { name: 'Vacuum' } })).toBe(
       'Your offer of Vacuum no longer applies: one of its tasks changed.',
+    );
+  });
+
+  it('names a task that follows its template by it, until a head renames it (ADR-0016 §6)', () => {
+    const week = {
+      first: Temporal.PlainDate.from('2026-10-12'),
+      last: Temporal.PlainDate.from('2026-10-18'),
+    };
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
+    const said = (about: PreparedPush['about']) => pushContent({ ...push, about }, 'h-1').body;
+    const give = { template: 'vacuum' as const };
+    const swap = { week, member: 'Alex', give, take: { template: 'cook-dinner' as const } };
+    expect(said({ kind: 'swap.proposed', ...swap, applies: true })).toBe(
+      'Alex offers you Vacuum the floors, for your Cook dinner.',
+    );
+    expect(said({ kind: 'swap.accepted', ...swap })).toBe(
+      'Alex accepted your offer of Vacuum the floors.',
+    );
+    expect(said({ kind: 'swap.closed', week, give })).toBe(
+      'Your offer of Vacuum the floors no longer applies: one of its tasks changed.',
+    );
+    const until = Temporal.PlainDateTime.from('2026-10-13T19:30');
+    expect(said({ kind: 'reminder.due', tasks: [{ template: 'cook-dinner', until }] })).toBe(
+      'Time to do: Cook dinner (by Tuesday 19:30).',
     );
   });
 

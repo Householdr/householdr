@@ -16,8 +16,8 @@ function aboutData(about: NotificationAbout): NotificationAbout<string, string> 
     case 'reminder.due':
       return {
         ...about,
-        tasks: about.tasks.map(({ name, until }) => ({
-          name,
+        tasks: about.tasks.map(({ until, ...task }) => ({
+          ...task,
           until: until.toString({ smallestUnit: 'minute' }),
         })),
       };

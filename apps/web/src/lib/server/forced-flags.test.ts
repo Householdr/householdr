@@ -12,6 +12,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     shares: false,
     'two-factor': false,
     tasks: false,
+    templates: false,
     comparisons: false,
     availability: false,
     unavailability: false,
@@ -31,6 +32,12 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'plan-moves': false,
     'security-txt': false,
     swaps: false,
+    'account-page': false,
+    'profile-corrections': false,
+    'profile-deletion': false,
+    'password-change': false,
+    'email-change': false,
+    'data-export': false,
   };
 
   it('turns the flags a test names on or off, and leaves the rest', () => {

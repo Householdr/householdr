@@ -1,7 +1,9 @@
 import { addTask, createHousehold, membership } from '@householdr/application';
+import { followTemplate } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
 // A household's tasks page maps what its members see to the page, or to a status, and the form
@@ -121,13 +123,56 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
       shareable: [],
       areas: [],
       removed: false,
+      added: 0,
     });
+  });
+
+  it('shows a template’s copy in each reader’s language, in order among the household’s own (ADR-0016 §6)', async () => {
+    const membership = await founded();
+    for (const name of ['Collect parcels', 'Oven', 'Dishes']) {
+      await add({ ...on, membership }, { ...vacuum, name });
+    }
+    const listed = await opened({ ...on, membership });
+    if (typeof listed === 'number') throw new Error('Not shown');
+    const oven = listed.tasks.find((task) => task.name === 'Oven');
+    if (!oven) throw new Error('No oven');
+    await followTemplate({ db: test.context.db, ...membership }, oven.id, 'clean-oven');
+    const names = async (locale: 'en' | 'nl') => {
+      const shown = await inLanguage(locale, () => opened({ ...on, membership }));
+      return typeof shown === 'number' ? shown : shown.tasks.map((task) => task.name);
+    };
+    expect(await names('en')).toEqual(['Clean the oven', 'Collect parcels', 'Dishes']);
+    expect(await names('nl')).toEqual(['Collect parcels', 'De oven poetsen', 'Dishes']);
   });
 
   it('says a task is removed when the task’s own page leads back after removing it', async () => {
     const membership = await founded();
     const back = new URL('https://householdr.example.org/?task=removed');
     expect(await opened({ ...on, membership }, back)).toMatchObject({ removed: true });
+  });
+
+  it('says how many tasks the catalogue added when its page leads here, and nothing for anything else (ADR-0007 §2)', async () => {
+    const membership = await founded();
+    const count = async (query: string, templates = true) => {
+      const shown = await opened(
+        { flags: { tasks: true, templates }, membership },
+        new URL(`https://householdr.example.org/?${query}`),
+      );
+      return typeof shown === 'number' ? shown : shown.added;
+    };
+    expect(await count('added=3')).toBe(3);
+    // Not while the catalogue's flag is off (CODE-20).
+    expect(await count('added=3', false)).toBe(0);
+    for (const query of [
+      'added=0',
+      'added=-2',
+      'added=1.5',
+      'added=lots',
+      'added=',
+      'task=added',
+    ]) {
+      expect(await count(query)).toBe(0);
+    }
   });
 
   it('adds tasks that roll over or lapse, says so, and lists them (ADR-0002 §2, ADR-0004 §3)', async () => {

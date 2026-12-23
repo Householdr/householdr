@@ -8,13 +8,24 @@ import {
   type VapidSettings,
 } from '@householdr/adapters';
 import {
+  buildDataExport,
   connect,
+  deleteClosedHouseholds,
+  deleteExpiredConsents,
+  deleteExpiredExports,
   deleteExpiredNotifications,
   forgetListedReminders,
   jobQueue,
+  logQueueErrors,
   type Jobs,
+  type Logger,
 } from '@householdr/application';
-import { createAuth, deleteExpiredSignUpLinks } from '@householdr/auth';
+import {
+  createAuth,
+  deleteExpiredLinks,
+  deleteOldAccountEmails,
+  sessionSecret,
+} from '@householdr/auth';
 import { deliverAccountEmail, type DeliveryContext } from './account-emails';
 import { serveHealth } from './health';
 import { deliverMorningEmail, tickEmails, type MorningEmailsContext } from './morning-emails';
@@ -33,6 +44,7 @@ import {
   tickReminders,
   type PushesContext,
 } from './pushes';
+import { templateName } from './template-names';
 import { deliverSameDayEmail, tickSameDayEmails } from './same-day-emails';
 
 /**
@@ -60,6 +72,48 @@ function vapidOf(env: Environment): VapidSettings | null {
   return { publicKey, privateKey, subject };
 }
 
+/** One address of a `mailto:` URI: something, an @, and something, without spaces. */
+const mailAddress = /^[^\s@]+@[^\s@]+$/;
+
+/**
+ * Whether `contact` is something a link in an e-mail can open: a `mailto:` URI with an address, or
+ * an `https:` URL with a host. A bare address or a `tel:` URI, which security.txt allows, isn't.
+ */
+function linkable(contact: string) {
+  try {
+    const url = new URL(contact);
+    if (url.protocol === 'https:') return url.hostname !== '';
+    if (url.protocol !== 'mailto:') return false;
+    // Throws on a % that encodes nothing, which a URL may hold.
+    const addresses = decodeURIComponent(url.pathname).split(',');
+    return addresses.every((address) => mailAddress.test(address.trim()));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Where the instance takes reports of a taken account (ADR-0018 §8, clarification), for the
+ * e-mails to link (.env.example): its abuse contact, which must be a link, so a wrong one stops the
+ * worker as it starts; else its security contact, when that is one; else none, and the e-mails say
+ * to contact whoever runs the instance. The security contact is security.txt's and may be something
+ * else, which is no reason to stop: that is logged once.
+ */
+export function reportContactOf(env: Environment, logger: Pick<Logger, 'warn'>): string | null {
+  const abuse = env.ABUSE_CONTACT;
+  if (abuse) {
+    if (linkable(abuse)) return abuse;
+    throw new Error(
+      'Set ABUSE_CONTACT to a mailto: URI with an address, or an https: URL (.env.example).',
+    );
+  }
+  const security = env.SECURITY_CONTACT;
+  if (!security) return null;
+  if (linkable(security)) return security;
+  logger.warn('worker.security-contact-not-a-link');
+  return null;
+}
+
 /** Starts working the queues, with the instance's settings (ADR-0008 §13, .env.example). */
 export async function startWorker(env: Environment = process.env) {
   const setting = (name: string) => {
@@ -71,7 +125,7 @@ export async function startWorker(env: Environment = process.env) {
     database: setting('DATABASE_URL'),
     healthPort: Number(setting('WORKER_HEALTH_PORT')),
     origin: setting('ORIGIN'),
-    secret: setting('SESSION_SECRET'),
+    secret: sessionSecret(setting('SESSION_SECRET')),
     smtp: {
       host: setting('SMTP_HOST'),
       port: Number(setting('SMTP_PORT')),
@@ -81,18 +135,23 @@ export async function startWorker(env: Environment = process.env) {
     },
   };
   const vapid = vapidOf(env);
-  const { db, close } = await connect(settings.database);
+  const logger = stdoutLogger();
+  const reportContact = reportContactOf(env, logger);
+  const { db, close } = await connect(settings.database, (error) => {
+    logger.error('database.connection-lost', {}, error);
+  });
   const queue = await workQueues({
     auth: createAuth({ db, baseUrl: settings.origin, secret: settings.secret }),
     db,
     mailer: smtpMailer(settings.smtp),
     push: vapid && webPush(vapid, systemClock),
     origin: settings.origin,
+    reportContact,
     clock: systemClock,
     flags: flagSource(env),
   });
   const health = await serveHealth(settings.healthPort);
-  stdoutLogger().info('worker.started');
+  logger.info('worker.started');
   // Unhealthy first, so nothing counts on a worker that is stopping (ADR-0008 §13).
   return async () => {
     await health.close();
@@ -102,16 +161,53 @@ export async function startWorker(env: Environment = process.env) {
 }
 
 /**
+ * For the queues of what should come on time: while jobs wait, the next one starts as soon as one is
+ * done, still one at a time, rather than at the next look two seconds later. An empty queue is
+ * looked at every two seconds, as the others are.
+ */
+const promptly = { burstWhenBatchFull: true };
+
+/**
  * Works every queue's jobs with `context`, and sends the scheduled ones, until the returned queue is
  * stopped.
  */
 export async function workQueues(context: WorkerContext) {
-  const queue = await jobQueue(context.db, { worker: true }).start();
-  await queue.work<Jobs['account-email']>('account-email', async (jobs) => {
-    for (const job of jobs) await deliverAccountEmail(context, job.data.id);
-  });
+  const queue = await jobQueue(context.db, {
+    worker: true,
+    onError: logQueueErrors({ logger: stdoutLogger(), clock: context.clock }),
+  }).start();
+  // With each job's tries, so the last one can give up (ADR-0012 §5, clarification).
+  await queue.work<Jobs['account-email'], unknown, { includeMetadata: true }>(
+    'account-email',
+    { ...promptly, includeMetadata: true },
+    async (jobs) => {
+      for (const job of jobs) {
+        const last = job.retryCount >= job.retryLimit;
+        await deliverAccountEmail(context, job.data.id, { last });
+      }
+    },
+  );
   await queue.work<Jobs['expired-sign-up-links']>('expired-sign-up-links', () =>
-    deleteExpiredSignUpLinks(context),
+    deleteExpiredLinks(context),
+  );
+  // Like the other deletions, behind no flag (ADR-0012 §5, clarification).
+  await queue.work<Jobs['expired-account-emails']>('expired-account-emails', () =>
+    deleteOldAccountEmails(context),
+  );
+  // With each job's tries, so the last one can give up.
+  await queue.work<Jobs['data-export'], unknown, { includeMetadata: true }>(
+    'data-export',
+    { includeMetadata: true },
+    async (jobs) => {
+      for (const job of jobs) {
+        const last = job.retryCount >= job.retryLimit;
+        await buildDataExport({ ...context, queue, templateName }, job.data.id, { last });
+      }
+    },
+  );
+  // Like the other deletions, behind no flag (ADR-0012 §5).
+  await queue.work<Jobs['expired-data-exports']>('expired-data-exports', () =>
+    deleteExpiredExports(context),
   );
   // Unlike the features it serves, behind no flag: what was kept is deleted in time whatever is
   // switched off since (ADR-0012 §5).
@@ -125,11 +221,19 @@ export async function workQueues(context: WorkerContext) {
     }
   });
   // Like the other deletions, behind no flag (ADR-0012 §5).
+  await queue.work<Jobs['expired-consents']>('expired-consents', () =>
+    deleteExpiredConsents({ ...context, logger: stdoutLogger() }),
+  );
+  // Like the other deletions, behind no flag (ADR-0012 §6, ADR-0018 §2, clarifications).
+  await queue.work<Jobs['closed-households']>('closed-households', () =>
+    deleteClosedHouseholds({ ...context, logger: stdoutLogger() }),
+  );
+  // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-pushes']>('expired-pushes', () => forgetSentPushes(context));
   await queue.work<Jobs['push-tick']>('push-tick', () =>
     tickPushes({ ...context, queue, logger: stdoutLogger() }),
   );
-  await queue.work<Jobs['notification-push']>('notification-push', async (jobs) => {
+  await queue.work<Jobs['notification-push']>('notification-push', promptly, async (jobs) => {
     for (const job of jobs) await deliverPush(context, job.data);
   });
   await queue.work<Jobs['email-tick']>('email-tick', async () => {
@@ -140,10 +244,10 @@ export async function workQueues(context: WorkerContext) {
       await tickSameDayEmails(work);
     }
   });
-  await queue.work<Jobs['morning-email']>('morning-email', async (jobs) => {
+  await queue.work<Jobs['morning-email']>('morning-email', promptly, async (jobs) => {
     for (const job of jobs) await deliverMorningEmail(context, job.data);
   });
-  await queue.work<Jobs['same-day-email']>('same-day-email', async (jobs) => {
+  await queue.work<Jobs['same-day-email']>('same-day-email', promptly, async (jobs) => {
     for (const job of jobs) await deliverSameDayEmail(context, job.data);
   });
   await queue.work<Jobs['plan-tick']>('plan-tick', async () => {
@@ -155,10 +259,10 @@ export async function workQueues(context: WorkerContext) {
       await tickReminders(work);
     }
   });
-  await queue.work<Jobs['plan-draft']>('plan-draft', async (jobs) => {
+  await queue.work<Jobs['plan-draft']>('plan-draft', promptly, async (jobs) => {
     for (const job of jobs) await draftScheduledPlan(context, job.data);
   });
-  await queue.work<Jobs['plan-publish']>('plan-publish', async (jobs) => {
+  await queue.work<Jobs['plan-publish']>('plan-publish', promptly, async (jobs) => {
     for (const job of jobs) await publishScheduledPlan(context, job.data);
   });
   await queue.work<Jobs['plan-close']>('plan-close', async (jobs) => {

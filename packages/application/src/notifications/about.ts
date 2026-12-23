@@ -12,6 +12,7 @@ import type { NotificationKind } from '@householdr/domain';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { shownName } from '../households/former-members';
+import { taskNameOf, type TaskName } from '../tasks/task-name';
 
 /** The first and the last day of a plan's week. */
 export interface PlanDays<Day = Temporal.PlainDate> {
@@ -20,10 +21,10 @@ export interface PlanDays<Day = Temporal.PlainDate> {
 }
 
 /** A fixed task a reminder names, with when its window closes, in the household's time zone. */
-interface RemindedTask<Time> {
-  name: string;
-  until: Time;
-}
+type RemindedTask<Time> = TaskName & { until: Time };
+
+/** A fixed task an e-mail names, with its window (ADR-0014 §5, clarification). */
+export type TaskWindow = TaskName & { start: Temporal.Instant; end: Temporal.Instant };
 
 /**
  * What a notification is about, which its sentence says in the reader's words when it is shown
@@ -43,7 +44,7 @@ export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDat
   | { kind: 'plan.changed'; week: PlanDays<Day>; count: number }
   | (SwapAbout<Day> & { kind: 'swap.proposed'; applies: boolean })
   | (SwapAbout<Day> & { kind: 'swap.accepted' | 'swap.declined' })
-  | { kind: 'swap.closed'; week: PlanDays<Day>; give: string }
+  | { kind: 'swap.closed'; week: PlanDays<Day>; give: TaskName }
   | { kind: 'membership.ended'; member: string | null }
   | { kind: 'head.named' }
   | { kind: 'reminder.due'; tasks: RemindedTask<Time>[] };
@@ -52,8 +53,8 @@ export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDat
 interface SwapAbout<Day> {
   week: PlanDays<Day>;
   member: string | null;
-  give: string;
-  take: string | null;
+  give: TaskName;
+  take: TaskName | null;
 }
 
 /** A stored notification, with the plan it is about, if any. */
@@ -91,8 +92,8 @@ interface SwapNames {
   status: SwapStatus;
   proposer: string | null;
   answerer: string | null;
-  give: string;
-  take: string | null;
+  give: TaskName;
+  take: TaskName | null;
 }
 
 /** The swaps `ids`: who proposed and who answered each, and the tasks given and taken. */
@@ -112,8 +113,8 @@ async function swapsOf(tx: Transaction, ids: string[]): Promise<Map<string, Swap
       status: swaps.status,
       proposer: shownName(proposer),
       answerer: shownName(answerer),
-      give: givenTask.name,
-      take: takenTask.name,
+      give: { name: givenTask.name, template: givenTask.template },
+      take: { name: takenTask.name, template: takenTask.template },
     })
     .from(swaps)
     .innerJoin(proposer, eq(proposer.id, swaps.fromMember))
@@ -125,7 +126,12 @@ async function swapsOf(tx: Transaction, ids: string[]): Promise<Map<string, Swap
     .leftJoin(takenOccurrence, eq(takenOccurrence.id, taken.occurrenceId))
     .leftJoin(takenTask, eq(takenTask.id, takenOccurrence.taskId))
     .where(inArray(swaps.id, ids));
-  return new Map(rows.map((row) => [row.id, row]));
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      { ...row, give: taskNameOf(row.give), take: row.take && taskNameOf(row.take) },
+    ]),
+  );
 }
 
 /**
@@ -188,6 +194,7 @@ async function remindedTasks(tx: Transaction, ids: string[]) {
     .select({
       id: occurrences.id,
       name: tasks.name,
+      template: tasks.template,
       end: occurrences.windowEnd,
       timeZone: households.timeZone,
     })
@@ -196,9 +203,12 @@ async function remindedTasks(tx: Transaction, ids: string[]) {
     .innerJoin(households, eq(households.id, occurrences.householdId))
     .where(inArray(occurrences.id, ids));
   return new Map(
-    rows.map(({ id, name, end, timeZone }) => {
+    rows.map(({ id, end, timeZone, ...task }) => {
       const at = Temporal.Instant.fromEpochMilliseconds(end.getTime());
-      return [id, { name, until: at.toZonedDateTimeISO(timeZone).toPlainDateTime() }];
+      return [
+        id,
+        { ...taskNameOf(task), until: at.toZonedDateTimeISO(timeZone).toPlainDateTime() },
+      ];
     }),
   );
 }

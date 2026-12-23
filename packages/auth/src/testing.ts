@@ -23,9 +23,9 @@ import {
   accounts,
   assignments,
   connect,
+  forgetCount,
   households,
   inHousehold,
-  jobQueue,
   members,
   passkeys,
   plans,
@@ -34,10 +34,10 @@ import {
   type Database,
   type JobQueue,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
-  accountEmailSent,
+  forgetAccountEmail,
   prepareAccountEmail,
   queueAccountEmail,
   type AccountEmailContext,
@@ -45,11 +45,13 @@ import {
 import { createAuth, type Auth } from './auth';
 import type { Cookie } from './cookies';
 import { counterKeys } from './counter-keys';
-import { addPasskey, passkeyOptions, type PasskeysContext } from './passkeys';
+import { factorChallenge, type Factor, type FactorChange } from './factor';
+import { addPasskey, confirmAddingPasskey, passkeyOptions, type PasskeysContext } from './passkeys';
 import { sessionCookie, type Session } from './sessions';
 import type { Client, SignInContext } from './sign-in';
 import type { TotpKeys } from './totp-keys';
 import { finishTwoFactor, startTwoFactor, type TwoFactorContext } from './two-factor';
+import { usedCodeKey } from './two-factor-sign-in';
 
 /** What signs in to an account in tests. */
 export interface TestAccount {
@@ -101,6 +103,8 @@ export async function setTestTimeZone(db: Database, householdId: string, timeZon
   await inHousehold(db, householdId, (tx) => tx.update(households).set({ timeZone }));
 }
 
+export { breakConnections, startTestQueue } from '@householdr/db/testing';
+
 /**
  * A fresh database for a test server of its own (TEST-11): where to connect, and how to drop it
  * afterwards.
@@ -115,7 +119,9 @@ export async function serverDatabase() {
  * end-to-end test's. Until sign-up exists, this is how an account comes to be.
  */
 export async function testAccounts(url: string) {
-  const { db, close } = await connect(url);
+  const { db, close } = await connect(url, (error) => {
+    throw error;
+  });
   const secret = randomBytes(32).toString('base64');
   const auth = createAuth({ db, baseUrl: 'http://localhost', secret });
   return {
@@ -362,15 +368,21 @@ export async function testAccounts(url: string) {
       if (!published.ok) throw new Error(`Not published: ${published.error}`);
     },
     /** Writes the reminders due now, as the worker's tick does (ADR-0014 §4, §7), without push. */
-    remind: () =>
-      queueDueReminders({
-        db,
-        clock: { now: () => Temporal.Now.instant() },
-        flags: settableFlags({ reminders: true }),
-        pushOffered: false,
-        queue: jobQueue(db),
-        logger: recordingLogger(),
-      }),
+    remind: async () => {
+      const queue = await startTestQueue(db);
+      try {
+        await queueDueReminders({
+          db,
+          clock: { now: () => Temporal.Now.instant() },
+          flags: settableFlags({ reminders: true }),
+          pushOffered: false,
+          queue,
+          logger: recordingLogger(),
+        });
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
     /**
      * Takes household `householdId` out of setup from last plan week on, gives it `tasks` and
      * plans that week as the scheduler did before it began, has the accounts at `doneBy` do every
@@ -501,20 +513,24 @@ export function totpCode(key: string, at: Temporal.Instant = Temporal.Now.instan
 
 /**
  * Turns two-factor on for the account of `session`, signed in with `cookie`, the way the security
- * page does, with a code from the setup's key (ADR-0010 §2). Returns the key, the recovery codes,
- * and the session that replaced this one with its cookie.
+ * page does, with `factor` and a code from the setup's key (ADR-0010 §2, ADR-0028 §3). As if that was
+ * a while ago, the code isn't remembered as used, so a test can go on with the one the app shows now.
+ * Returns the key, the recovery codes, and the session that replaced this one with its cookie.
  */
 export async function turnOnTestTwoFactor(
   context: TwoFactorContext,
   session: Session,
   cookie: Cookie,
+  factor: Factor,
 ) {
   const started = await startTwoFactor(context, session);
   if (!started.ok) throw new Error(`Not started: ${started.error}`);
   const headers = new Headers({ cookie: `${cookie.name}=${encodeURIComponent(cookie.value)}` });
   const { key } = started.setup;
-  const finished = await finishTwoFactor(context, session, headers, { code: totpCode(key) });
+  const code = totpCode(key);
+  const finished = await finishTwoFactor(context, session, headers, { key, code }, factor);
   if (!finished.ok) throw new Error(`Not finished: ${finished.error}`);
+  await forgetCount(context.db, usedCodeKey(context, session.accountId, code));
   const replaced = finished.cookies.find(({ name }) => name === sessionCookie);
   if (!replaced) throw new Error('No new session');
   const { recoveryCodes, session: now } = finished;
@@ -548,7 +564,7 @@ export async function signUpLinkTo(context: AccountEmailContext, email: string) 
   if (!row) throw new Error('No row');
   const prepared = await prepareAccountEmail(context, row.id);
   if (prepared?.kind !== 'sign-up') throw new Error('No link');
-  await accountEmailSent(context, row.id);
+  await forgetAccountEmail(context, row.id);
   return prepared.link.split('/').at(-1) ?? '';
 }
 
@@ -588,14 +604,22 @@ interface TestRequestOptions {
 /**
  * A software authenticator, like the one built into a phone, that says yes to every fingerprint.
  * It answers as a browser hands answers back from `navigator.credentials` (WebAuthn's JSON form),
- * with ES256 keys and no attestation, and keeps the passkeys it made to sign in with them.
+ * with ES256 keys and no attestation, and keeps the passkeys it made to sign in with them. With
+ * `verifies` off, it answers without having checked who holds it, as a security key without a PIN
+ * can.
  */
 export function testAuthenticator() {
   const made = new Map<string, { privateKey: KeyObject; signCount: number }>();
+  const person = { verified: true };
+  /** The flags of an answer: the user was present, and verified unless that is off. */
+  const flags = () => 0x01 | (person.verified ? 0x04 : 0);
   const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest();
   const clientData = (type: string, challenge: string, origin: string) =>
     Buffer.from(JSON.stringify({ type, challenge, origin }));
   return {
+    set verifies(verifies: boolean) {
+      person.verified = verifies;
+    },
     /** A passkey made for registration `options` on the site at `origin`. */
     register(options: TestCreationOptions, origin: string) {
       const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
@@ -611,7 +635,7 @@ export function testAuthenticator() {
       ]);
       const authenticatorData = Buffer.concat([
         sha256(options.rp.id ?? ''),
-        Buffer.from([0x45]), // the user was present and verified, and a credential follows
+        Buffer.from([flags() | 0x40]), // a credential follows
         Buffer.alloc(4), // signature counter
         Buffer.alloc(16), // no AAGUID
         Buffer.from([0, credentialId.length]),
@@ -652,7 +676,7 @@ export function testAuthenticator() {
       signCount.writeUInt32BE(passkey.signCount);
       const authenticatorData = Buffer.concat([
         sha256(options.rpId ?? ''),
-        Buffer.from([0x05]), // the user was present and verified
+        Buffer.from([flags()]),
         signCount,
       ]);
       const data = clientData('webauthn.get', options.challenge, origin);
@@ -681,13 +705,15 @@ export type TestAuthenticator = ReturnType<typeof testAuthenticator>;
 
 /**
  * Adds a passkey made by `authenticator` to the account of `session`, signed in with `cookie` from
- * `client`, the way the security page does, and returns what came of it.
+ * `client`, the way the security page does, confirmed with `factor` (ADR-0028 §3), and returns what
+ * came of it.
  */
 export async function addTestPasskey(
   context: PasskeysContext,
   session: Session,
   cookie: Cookie,
   client: Client,
+  factor: Factor,
   authenticator: TestAuthenticator = testAuthenticator(),
 ) {
   const headers = (...cookies: Cookie[]) =>
@@ -695,11 +721,54 @@ export async function addTestPasskey(
       cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
       'user-agent': client.userAgent ?? '',
     });
-  const options = await passkeyOptions(context, session, headers(cookie));
+  const confirmed = await confirmAddingPasskey(context, session, factor);
+  if (!confirmed.ok) return confirmed;
+  const options = await passkeyOptions(context, session, confirmed.token, headers(cookie));
   if (!options.ok) return options;
   const origin = new URL(context.auth.options.baseURL).origin;
   const response = authenticator.register(options.options as TestCreationOptions, origin);
-  return addPasskey(context, session, headers(cookie, ...options.cookies), { response }, client);
+  const sent = headers(cookie, ...options.cookies);
+  return addPasskey(context, session, confirmed.token, sent, { response }, client);
+}
+
+/** The client of a test's change: an address for documentation (RFC 5737), and no browser. */
+const testClient: Client = { address: '192.0.2.1', userAgent: null };
+
+/**
+ * The account's `password`, and a code from its app or a recovery code while two-factor is on, as
+ * a change's form sends them to show it is the account's holder (ADR-0028 §3).
+ */
+export const testPasswordFactor = (password: string, code?: string): Factor => ({
+  password,
+  ...(code === undefined ? {} : { code }),
+  headers: new Headers(),
+  client: testClient,
+});
+
+/**
+ * A passkey of `authenticator` answering a challenge for `change` of `session`, signed in with
+ * `cookie`, as the security page sends it with the change (ADR-0028 §3).
+ */
+export async function testPasskeyFactor(
+  context: SignInContext,
+  session: Session,
+  cookie: Cookie,
+  change: FactorChange,
+  authenticator: TestAuthenticator,
+): Promise<Factor> {
+  const headers = (...cookies: Cookie[]) =>
+    new Headers({
+      cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
+    });
+  const challenge = await factorChallenge(context, session, headers(cookie), { change });
+  if (!challenge.ok) throw new Error(`No challenge: ${challenge.error}`);
+  const origin = new URL(context.auth.options.baseURL).origin;
+  const answer = authenticator.authenticate(challenge.options as TestRequestOptions, origin);
+  return {
+    passkey: JSON.stringify(answer),
+    headers: headers(cookie, ...challenge.cookies),
+    client: testClient,
+  };
 }
 
 /**

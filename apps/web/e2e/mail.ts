@@ -76,3 +76,14 @@ export async function resetLink(address: string) {
   if (!link) throw new Error(`No link in: ${text}`);
   return link;
 }
+
+/** A link to confirm a new address, in an e-mail's text. */
+const emailChangeLinkPattern = /https?:\/\/\S+\/change-email\/\S+/;
+
+/** The link in the e-mail to the new address `address`, waiting for it to arrive. */
+export async function emailChangeLink(address: string) {
+  const text = await mailTo(address, 'Confirm your new e-mail address for Householdr');
+  const link = emailChangeLinkPattern.exec(text)?.[0];
+  if (!link) throw new Error(`No link in: ${text}`);
+  return link;
+}

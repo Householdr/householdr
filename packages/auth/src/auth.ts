@@ -15,12 +15,19 @@ import { APIError, getSessionFromCtx } from 'better-auth/api';
 import { twoFactor } from 'better-auth/plugins/two-factor';
 import { and, eq } from 'drizzle-orm';
 import { deviceOf } from './device';
+import { libraryLog } from './library-log';
 import { accountInTheMaking, linkInTheMaking, passwordResetInTheMaking } from './links';
 import type { TotpKeys } from './totp-keys';
 
 export interface AuthSettings {
   /** The database, or a transaction that everything the library writes joins. */
   db: Database | Transaction;
+  /**
+   * Whether looking up a link or code also deletes every one that expired, as the library does now
+   * and then. Off in a transaction that holds an account: another change of it may hold one of those
+   * and wait for the account.
+   */
+  clearExpired?: boolean;
   /** The public URL people reach the app at, such as `https://householdr.example.org`. */
   baseUrl: string;
   /** Signs session cookies: at least 32 random bytes. */
@@ -36,8 +43,9 @@ export interface AuthSettings {
 const day = 24 * 60 * 60;
 
 /**
- * How recent a sign-in must be to change a way of signing in; an older one confirms it is still
- * the same person by signing in again (ADR-0010 §6).
+ * How recent a sign-in must be for what asks for one, such as removing a member. An older one
+ * confirms it is still the same person by signing in again (ADR-0010 §6). Changing how the account
+ * signs in asks for a factor instead (ADR-0028 §3).
  */
 export const recentSignIn = Temporal.Duration.from({ minutes: 10 });
 
@@ -67,7 +75,7 @@ function totpEncryption(keys: TotpKeys | undefined) {
  * The authentication library over the `auth` tables (ADR-0008 §9 and ADR-0023 §2,
  * clarifications). Sign-in methods are added by the features that offer them (ADR-0010 §2).
  */
-export function createAuth({ db, baseUrl, secret, totpKeys }: AuthSettings) {
+export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true }: AuthSettings) {
   return betterAuth({
     appName: 'Householdr',
     baseURL: baseUrl,
@@ -171,6 +179,7 @@ export function createAuth({ db, baseUrl, secret, totpKeys }: AuthSettings) {
     // Tokens and codes are looked up by their hash, never stored as they are (SEC-7).
     verification: {
       storeIdentifier: 'hashed',
+      disableCleanup: !clearExpired,
       additionalFields: { purpose: { type: 'string', required: false, input: false } },
     },
     plugins: [
@@ -180,9 +189,13 @@ export function createAuth({ db, baseUrl, secret, totpKeys }: AuthSettings) {
         rpID: new URL(baseUrl).hostname,
         rpName: 'Householdr',
         origin: new URL(baseUrl).origin,
+        // A passkey is two factors because the device also checks who holds it, with a fingerprint,
+        // a face, a PIN or its screen lock (ADR-0010 §2, clarification). The library asks browsers
+        // for that, and refuses every new passkey and every answer that says it wasn't done.
+        authenticatorSelection: { userVerification: 'required' },
         // Signing up makes the account's first passkey before the account exists (ADR-0010 §1, §3,
-        // clarification). Anywhere else a passkey needs the session of its account; how recent
-        // that sign-in must be, `passkeys.ts` checks (§6).
+        // clarification). Anywhere else a passkey needs the session of its account, which
+        // `passkeys.ts` checks has confirmed adding it with a factor (ADR-0028 §3).
         registration: {
           requireSession: false,
           resolveUser: () => {
@@ -220,8 +233,7 @@ export function createAuth({ db, baseUrl, secret, totpKeys }: AuthSettings) {
     ],
     // Nothing leaves the server, on our hosting or a self-hosted one (SEC-13).
     telemetry: { enabled: false },
-    // At `info`, the library logs e-mail addresses (SEC-3).
-    logger: { level: 'warn' },
+    logger: libraryLog,
   });
 }
 

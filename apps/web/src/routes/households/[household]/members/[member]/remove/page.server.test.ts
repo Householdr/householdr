@@ -104,6 +104,7 @@ describe('removing a member (ADR-0005 §4, ADR-0018 §4)', () => {
       name: 'Sam',
       role: 'adult',
       confirm: false,
+      logged: false,
     });
     expect(await remove(locals, householdId, sam)).toEqual({
       status: 303,

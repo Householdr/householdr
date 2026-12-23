@@ -21,7 +21,7 @@ import {
   startTestHousehold,
   testSignInContext,
 } from '@householdr/auth/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { workQueues, type WorkerContext } from './index';
 import {
   closeScheduledOccurrences,
@@ -127,6 +127,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       for (const { householdId } of [one, two]) await setTestTimeZone(db, householdId, timeZone);
     };
     await zone('No/Such_Zone');
+    const written = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     const queue = await workQueues({
       ...test.context,
       clock,
@@ -142,12 +143,13 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       await queue.drain('plan-draft');
       expect(await nextWeek(three.head)).toBe('draft');
       const failed = (await queue.findJobs('plan-tick')).filter(({ state }) => state === 'failed');
-      expect(failed.map(({ output }) => output)).toContainEqual(
-        expect.objectContaining({
-          message: expect.stringMatching(/^plan-steps\.failed: 2 of /) as unknown,
-        }),
+      // The job keeps no more than that it failed; the log says how many households did.
+      expect(failed.map(({ output }) => output)).toContainEqual({ name: 'JobFailed' });
+      expect(written.mock.calls.map(([line]) => String(line))).toContainEqual(
+        expect.stringMatching(/"message":"plan-steps\.failed: 2 of .*"event":"job\.failed"/),
       );
     } finally {
+      written.mockRestore();
       await zone('Europe/Brussels');
       await queue.stop({ graceful: false });
     }
@@ -312,6 +314,103 @@ describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
       // Draining runs the queue's jobs at once, without waiting out the worker's polls (TEST-2).
       expect(await queue.drain('expired-notifications')).toMatchObject({ failed: 0 });
       expect(await kept(householdId)).toBe(0);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+});
+
+describe('deleting expired consent records (ADR-0012 §5, clarifications)', () => {
+  it('is what the worker does with the scheduled job, whatever the flags', async () => {
+    const clock = settableClock(Temporal.Instant.from(draftTime));
+    const { db } = test.context;
+    const { householdId } = await started(db, clock);
+    const givenBy = await createTestAccount(test.context.auth, {
+      email: `pat-${crypto.randomUUID()}@example.org`,
+      password: 'correct horse battery staple',
+    });
+    /** Runs one statement under the household's row-level security. */
+    const inIt = async (statement: string, values: unknown[] = []) => {
+      const client = await db.$client.connect();
+      try {
+        await client.query('begin');
+        await client.query("select set_config('householdr.household_id', $1, true)", [householdId]);
+        const { rowCount } = await client.query(statement, values);
+        await client.query('commit');
+        return rowCount;
+      } finally {
+        client.release();
+      }
+    };
+    await inIt(
+      `insert into parental_consents
+        (household_id, child_name, profile_deleted_at, given_by, given_at, text, language)
+      values ($1, 'Kim', $2, $3, $2, 'I consent.', 'en')`,
+      [householdId, draftTime, givenBy],
+    );
+    const kept = () => inIt('select 1 from parental_consents');
+    const queue = await workQueues({
+      ...test.context,
+      clock,
+      flags: settableFlags(),
+      mailer: recordingMailer(),
+      push: null,
+      origin: 'https://householdr.example.org',
+    });
+    const run = async () => {
+      await queue.send('expired-consents', {});
+      expect(await queue.drain('expired-consents')).toMatchObject({ failed: 0 });
+    };
+    try {
+      await run();
+      expect(await kept()).toBe(1);
+      clock.advance({ hours: 366 * 24 });
+      await run();
+      expect(await kept()).toBe(0);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+});
+
+describe('deleting closed households (ADR-0012 §6, ADR-0018 §2, clarifications)', () => {
+  it('is what the worker does with the scheduled job, whatever the flags', async () => {
+    const clock = settableClock(Temporal.Instant.from(draftTime));
+    const { db } = test.context;
+    const { householdId } = await started(db, clock);
+    /** How many rows one statement touches under the household's row-level security. */
+    const inIt = async (statement: string, values: unknown[] = []) => {
+      const client = await db.$client.connect();
+      try {
+        await client.query('begin');
+        await client.query("select set_config('householdr.household_id', $1, true)", [householdId]);
+        const { rowCount } = await client.query(statement, values);
+        await client.query('commit');
+        return rowCount;
+      } finally {
+        client.release();
+      }
+    };
+    expect(await inIt('update households set closed_at = $1', [draftTime])).toBe(1);
+    const queue = await workQueues({
+      ...test.context,
+      clock,
+      flags: settableFlags(),
+      mailer: recordingMailer(),
+      push: null,
+      origin: 'https://householdr.example.org',
+    });
+    const run = async () => {
+      await queue.send('closed-households', {});
+      expect(await queue.drain('closed-households')).toMatchObject({ failed: 0 });
+    };
+    try {
+      clock.advance({ hours: 14 * 24 });
+      await run();
+      expect(await inIt('select 1 from households')).toBe(1);
+      clock.advance({ seconds: 1 });
+      await run();
+      expect(await inIt('select 1 from households')).toBe(0);
     } finally {
       await queue.stop({ graceful: false });
     }

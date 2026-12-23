@@ -1,5 +1,5 @@
 import { recordingLogger } from '@householdr/application/testing';
-import { jobQueue, sessions, type JobQueue } from '@householdr/db';
+import { sessions, type JobQueue } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
@@ -11,8 +11,10 @@ import {
   addTestPasskey,
   createTestAccount,
   testAuthenticator,
-  testSignInContext,
   type TestAuthenticator,
+  testPasswordFactor,
+  testSignInContext,
+  startTestQueue,
 } from './testing';
 
 // Signing in, and confirming it's you, with a passkey (ADR-0010 §2, §6), on a real database
@@ -24,7 +26,7 @@ let context: PasskeysContext;
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = { ...test.context, queue, logger: recordingLogger() };
 });
 afterAll(async () => {
@@ -63,7 +65,14 @@ const withPasskey = async (authenticator: TestAuthenticator = testAuthenticator(
   const [cookie] = signedIn.cookies;
   if (!cookie) throw new Error('No cookie');
   const session = await sessionOf([cookie]);
-  const added = await addTestPasskey(context, session, cookie, client, authenticator);
+  const added = await addTestPasskey(
+    context,
+    session,
+    cookie,
+    client,
+    testPasswordFactor(password),
+    authenticator,
+  );
   if (!added.ok) throw new Error(`No passkey: ${added.error}`);
   return { email, session, cookie, authenticator };
 };
@@ -134,6 +143,36 @@ describe('signing in with a passkey (ADR-0010 §2)', () => {
       ok: false,
       error: 'failed',
     });
+  });
+});
+
+describe('a passkey that didn’t verify the person (ADR-0010 §2, clarification)', () => {
+  it('doesn’t sign in, and the browser is asked for one that does', async () => {
+    const challenge = await passkeyChallenge(context, new Headers());
+    expect(challenge.options).toMatchObject({ userVerification: 'required' });
+    const { authenticator, session } = await withPasskey();
+    authenticator.verifies = false;
+    expect(await signedInWith(authenticator)).toEqual({ ok: false, error: 'failed' });
+    const left = await test.context.db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.userId, session.accountId));
+    expect(left).toEqual([{ id: session.id }]);
+    authenticator.verifies = true;
+    expect(await signedInWith(authenticator)).toMatchObject({ ok: true });
+  });
+
+  it('doesn’t confirm it’s you, and leaves the session as it was', async () => {
+    const { authenticator, session, cookie } = await withPasskey();
+    const challenge = await passkeyChallenge(context, headersWith(cookie));
+    authenticator.verifies = false;
+    const response = authenticator.authenticate(challenge.options as Options, site);
+    const headers = headersWith(cookie, ...challenge.cookies);
+    expect(await confirmWithPasskey(context, session, headers, { response })).toEqual({
+      ok: false,
+      error: 'failed',
+    });
+    expect((await sessionOf([cookie])).id).toBe(session.id);
   });
 });
 

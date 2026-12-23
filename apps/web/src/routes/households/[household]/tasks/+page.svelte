@@ -78,6 +78,11 @@
     <p role="status">{m['tasks.removed']()}</p>
   {/if}
 
+  <!-- After tasks are added from the catalogue, whose page leads back here (ADR-0007 §2). -->
+  {#if data.added > 0 && !form}
+    <p role="status">{m['tasks.added-from-catalogue']({ count: data.added })}</p>
+  {/if}
+
   <!-- Every member sees the areas, which group the tasks (ADR-0001 §1, clarification). -->
   <a
     href={resolve('/households/[household]/tasks/areas', params)}
@@ -85,6 +90,16 @@
   >
     {m['tasks.areas']()}
   </a>
+
+  <!-- Heads add tasks from the catalogue too, any time (ADR-0007 §2, §6). -->
+  {#if data.flags.templates && data.mayChangeTasks}
+    <a
+      href={resolve('/households/[household]/tasks/catalogue', params)}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['tasks.from-catalogue']()}
+    </a>
+  {/if}
 
   {#if data.tasks.length === 0}
     <p>{m['tasks.none']()}</p>

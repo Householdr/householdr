@@ -287,6 +287,7 @@ describe('memberToRemove (ADR-0005 §4)', () => {
       name: 'Alex',
       role: 'adult',
       confirm: false,
+      logged: true,
     });
     expect(await memberToRemove(recently(h.head, false), { member: h.alex })).toMatchObject({
       confirm: true,

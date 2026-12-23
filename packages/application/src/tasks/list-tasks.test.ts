@@ -1,9 +1,10 @@
-import { accounts, awayPeriods, inHousehold, passkeys, type Database } from '@householdr/db';
+import { accounts, awayPeriods, inHousehold, passkeys, tasks, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
-import { settableClock } from '../testing';
+import { catalogueArea, followTemplate, settableClock } from '../testing';
 import { addTask } from './add-task';
 import { listTasks } from './list-tasks';
 
@@ -191,5 +192,24 @@ describe('listTasks (ADR-0001 §1)', () => {
       const { starts } = result;
       expect([starts.earliest.toString(), starts.latest.toString()]).toEqual([earliest, latest]);
     }
+  });
+
+  it('names a template’s copy, and a catalogue area, by their template until renamed (ADR-0016 §6)', async () => {
+    const head = await founded();
+    const oven = await add(head, 'Clean the oven', 'monthly');
+    const dishes = await add(head, 'Afwas', 'weekly');
+    await followTemplate(head, oven, 'clean-oven');
+    const kitchen = await catalogueArea(head, 'kitchen');
+    await inHousehold(db, head.householdId, (tx) =>
+      tx.update(tasks).set({ areaId: kitchen }).where(eq(tasks.id, oven)),
+    );
+    const result = await listTasks(head);
+    if (!result.ok) throw new Error('Not listed');
+    expect(result.tasks).toMatchObject([
+      { id: dishes, name: 'Afwas' },
+      { id: oven, template: 'clean-oven', areaId: kitchen },
+    ]);
+    expect(result.tasks[1]).not.toHaveProperty('name');
+    expect(result.areas).toEqual([{ id: kitchen, area: 'kitchen' }]);
   });
 });

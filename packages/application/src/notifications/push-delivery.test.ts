@@ -3,7 +3,6 @@ import {
   accounts,
   assignments,
   households,
-  jobQueue,
   members,
   notificationPreferences,
   notifications,
@@ -14,7 +13,7 @@ import {
   type JobQueue,
   type Jobs,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
@@ -38,7 +37,7 @@ let queue: JobQueue;
 const logger = recordingLogger();
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
-  queue = await jobQueue(db).start();
+  queue = await startTestQueue(db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
@@ -246,7 +245,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
       flags: settableFlags({ 'push-notifications': true, 'plan-change-notifications': true }),
     };
     expect(await preparePush(released, await jobOf(second.id))).toMatchObject({
-      about: { kind: 'swap.proposed', member: 'Alex', give: 'Dishes', take: null },
+      about: { kind: 'swap.proposed', member: 'Alex', give: { name: 'Dishes' }, take: null },
     });
   });
 

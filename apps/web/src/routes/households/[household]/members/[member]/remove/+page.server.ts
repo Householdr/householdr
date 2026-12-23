@@ -20,8 +20,8 @@ async function removingContext(locals: App.Locals) {
 export const load = (async ({ locals, params }) => {
   const result = await memberToRemove(await removingContext(locals), { member: params.member });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
-  const { household, name, role, confirm } = result;
-  return { household, name, role, confirm };
+  const { household, name, role, confirm, logged } = result;
+  return { household, name, role, confirm, logged };
 }) satisfies PageServerLoad;
 
 export const actions = {

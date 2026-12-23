@@ -1,4 +1,5 @@
-import { recordingMailer, settableFlags } from '@householdr/application/testing';
+import { askDataExport, dataExportOf } from '@householdr/application';
+import { recordingLogger, recordingMailer, settableFlags } from '@householdr/application/testing';
 import {
   createTestAccount,
   testSignInContext,
@@ -6,7 +7,7 @@ import {
 } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deliverAccountEmail, written } from './account-emails';
-import { workQueues, type WorkerContext } from './index';
+import { reportContactOf, workQueues, type WorkerContext } from './index';
 
 // Account e-mails from the queue to the mailer (ADR-0014 §6, §7), on a real database (TEST-11).
 
@@ -93,6 +94,120 @@ describe('the password-changed e-mail (ADR-0010 §8)', () => {
   });
 });
 
+describe('the password-set e-mail (ADR-0010 §2, ADR-0014 §2)', () => {
+  it('says a new password was set, and what to do if it wasn’t you, with no link', () => {
+    const { subject, text, html } = written({ kind: 'password-set', to: 'robin@example.org' });
+    expect(subject).toBe('A new password was set for your Householdr account');
+    expect(text).toContain('on its security page');
+    expect(text).toContain('sign out all other devices');
+    expect(text).not.toContain('every device was signed out');
+    expect(html).not.toContain('<a ');
+  });
+});
+
+describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', () => {
+  it('send the new address a link, naming no account or person (ADR-0017 §5)', () => {
+    const link = 'https://householdr.example.org/change-email/a-token';
+    const { subject, text, html } = written({ kind: 'email-change', to: 'sam@example.org', link });
+    expect(subject).toBe('Confirm your new e-mail address for Householdr');
+    expect(text).toContain(
+      'Open it while you’re signed in to your Householdr account. It works once, within 30 minutes.',
+    );
+    expect(html).toContain(`<a href="${link}">Use this address</a>`);
+  });
+
+  it('tell the previous address, without the new one and with no link (ADR-0018 §1)', () => {
+    const { subject, text, html } = written({ kind: 'email-changed', to: 'robin@example.org' });
+    expect(subject).toBe('The e-mail address of your Householdr account was changed');
+    expect(text).toContain('This address no longer signs in to it');
+    // What to do, in ADR-0028 §2's order: get in, secure the account, then change the address back.
+    const steps = [
+      'sign in with a passkey if you still can, or use a device that is still signed in',
+      'sign out all other devices',
+      'change your password',
+      'remove any passkeys you don’t recognise',
+      'turn two-factor off if you didn’t turn it on',
+      'Last, change the address back there',
+    ].map((step) => text.indexOf(step));
+    expect(steps).not.toContain(-1);
+    expect(steps).toEqual(steps.toSorted((a, b) => a - b));
+    // The change is one-way: without a way to sign in, the way back is a new invitation
+    // (ADR-0010 §8, ADR-0028).
+    expect(text).toContain('a head of your household can invite you to your profile again');
+    // A head reports it to whoever runs the instance, who suspends only what they can confirm
+    // (ADR-0028 §2, ADR-0018 §8).
+    expect(text).toContain('report it to whoever runs this Householdr');
+    expect(text).toContain('If they can confirm it, they suspend the account.');
+    expect(text).not.toContain('@');
+    expect(html).not.toContain('<a ');
+  });
+
+  it('link where the instance takes reports, for a head, when it says (ADR-0028 §2)', () => {
+    const contact = 'mailto:abuse@example.org?subject=<account>';
+    const { text, html } = written({ kind: 'email-changed', to: 'robin@example.org' }, contact);
+    expect(text).toContain(`report it to whoever runs this Householdr`);
+    expect(text).toContain(`Report it:\n${contact}`);
+    expect(html).toContain(
+      '<a href="mailto:abuse@example.org?subject=&lt;account&gt;">Report it</a>',
+    );
+  });
+
+  it('take reports at the abuse contact, else the security contact (ADR-0018 §8, clarification)', () => {
+    const logger = recordingLogger();
+    const abuse = 'mailto:abuse@example.org?subject=Account';
+    const security = 'https://example.org/security';
+    expect(reportContactOf({ ABUSE_CONTACT: abuse, SECURITY_CONTACT: security }, logger)).toBe(
+      abuse,
+    );
+    expect(reportContactOf({ SECURITY_CONTACT: security }, logger)).toBe(security);
+    expect(reportContactOf({ SECURITY_CONTACT: 'mailto:security@example.org' }, logger)).toBe(
+      'mailto:security@example.org',
+    );
+    expect(reportContactOf({ ABUSE_CONTACT: '', SECURITY_CONTACT: '' }, logger)).toBeNull();
+    expect(logger.lines).toEqual([]);
+  });
+
+  it('stop the worker for an abuse contact that isn’t a link, as .env.example says', () => {
+    const logger = recordingLogger();
+    for (const wrong of [
+      'abuse@example.org',
+      'https:',
+      'https://',
+      'mailto:',
+      'mailto:abuse',
+      'mailto:100%@example.org',
+      'tel:+3212345678',
+    ]) {
+      expect(() => reportContactOf({ ABUSE_CONTACT: wrong }, logger)).toThrow(
+        'Set ABUSE_CONTACT to a mailto: URI with an address, or an https: URL (.env.example).',
+      );
+    }
+  });
+
+  it('link no security contact that isn’t a link, and say so once, without stopping', () => {
+    // security.txt allows the first two (RFC 9116 §2.5.3); an e-mail can't link any of them.
+    for (const other of [
+      'security@example.org',
+      'tel:+3212345678',
+      'https:',
+      'mailto:100%@example.org',
+    ]) {
+      const logger = recordingLogger();
+      expect(reportContactOf({ SECURITY_CONTACT: other }, logger)).toBeNull();
+      expect(logger.lines).toEqual([
+        { level: 'warn', event: 'worker.security-contact-not-a-link', fields: {} },
+      ]);
+    }
+  });
+
+  it('link no contact in the other notices', () => {
+    const contact = 'https://example.org/security';
+    const { text } = written({ kind: 'password-changed', to: 'robin@example.org' }, contact);
+    expect(text).not.toContain(contact);
+    expect(text).not.toContain('whoever runs this Householdr');
+  });
+});
+
 describe('the passkey e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
   it('say a passkey was added or removed, and what to do if it wasn’t you, with no link', () => {
     const added = written({ kind: 'passkey-added', to: 'robin@example.org' });
@@ -128,6 +243,45 @@ describe('the two-factor e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
 });
 
 describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
+  /** The context, with a mailer whose every send fails. */
+  const failing = () => ({
+    ...context,
+    mailer: { send: () => Promise.reject(new Error('The SMTP server is away.')) },
+  });
+
+  /** The context, with a mailer that fails its first `failures` sends, as an SMTP server can. */
+  const flaky = (failures: number) => ({
+    ...context,
+    mailer: {
+      send: (mail: Parameters<typeof context.mailer.send>[0]) =>
+        failures-- > 0
+          ? Promise.reject(new Error('The SMTP server is away.'))
+          : context.mailer.send(mail),
+    },
+  });
+
+  /** The context, with a mailer whose server refuses every recipient, as `smtpMailer` says it. */
+  const refusing = () => ({
+    ...context,
+    mailer: {
+      send: () =>
+        Promise.reject(
+          Object.assign(new Error('The e-mail could not be sent. The server answered 550.'), {
+            code: 'EENVELOPE',
+          }),
+        ),
+    },
+  });
+
+  /** How many account e-mails wait for `accountId`. */
+  const waitingRows = async (accountId: string) =>
+    (
+      await test.context.db.$client.query<{ n: number }>(
+        'select count(*)::int as n from auth.account_emails where account_id = $1',
+        [accountId],
+      )
+    ).rows[0]?.n;
+
   it('sends it with a fresh link and deletes its row', async () => {
     const account = await newAccount();
     const id = await waitingAccountEmail(test.context.db, account.id);
@@ -140,16 +294,89 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     expect(context.mailer.sent).toEqual([]);
   });
 
+  it('links where the instance takes reports in the notice that the address changed', async () => {
+    const account = await newAccount();
+    const contact = 'https://householdr.example.org/security';
+    const { rows } = await test.context.db.$client.query<{ id: string }>(
+      `insert into auth.account_emails (kind, account_id, email)
+       values ('email-changed', $1, 'previous@example.org') returning id`,
+      [account.id],
+    );
+    await deliverAccountEmail({ ...context, reportContact: contact }, rows[0]?.id ?? '');
+    const [mail] = context.mailer.sent.splice(0);
+    expect(mail?.to).toBe('previous@example.org');
+    expect(mail?.text).toContain(`Report it:\n${contact}`);
+  });
+
   it('keeps the row when sending fails, for the job to try again', async () => {
     const account = await newAccount();
     const id = await waitingAccountEmail(test.context.db, account.id);
-    const failing = {
-      ...context,
-      mailer: { send: () => Promise.reject(new Error('The SMTP server is away.')) },
-    };
-    await expect(deliverAccountEmail(failing, id)).rejects.toThrow('away');
+    await expect(deliverAccountEmail(failing(), id)).rejects.toThrow('is away');
     await deliverAccountEmail(context, id);
     expect(context.mailer.sent.splice(0).map((mail) => mail.to)).toEqual([account.email]);
+  });
+
+  it('deletes the row when its last try fails, keeping its address no longer (ADR-0012 §5)', async () => {
+    const account = await newAccount();
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    await expect(deliverAccountEmail(failing(), id, { last: true })).rejects.toThrow('is away');
+    expect(await waitingRows(account.id)).toBe(0);
+  });
+
+  it('deletes the row when preparing it fails on its last try too', async () => {
+    const account = await newAccount();
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    // A library set up without a base URL, which its type rules out and `origin` refuses.
+    const baseURL = undefined as unknown as string;
+    const unprepared = {
+      ...context,
+      auth: { ...context.auth, options: { ...context.auth.options, baseURL } },
+    };
+    await expect(deliverAccountEmail(unprepared, id)).rejects.toThrow('no base URL');
+    expect(await waitingRows(account.id)).toBe(1);
+    await expect(deliverAccountEmail(unprepared, id, { last: true })).rejects.toThrow(
+      'no base URL',
+    );
+    expect(await waitingRows(account.id)).toBe(0);
+  });
+
+  // Draining runs the queue's jobs at once, without waiting out the worker's polls (TEST-2).
+
+  it('gives up on a queued job after its last try, keeping only a code in the job', async () => {
+    const account = await newAccount();
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    const queue = await workQueues(refusing());
+    try {
+      // Its only try is its last.
+      const job = await queue.send('account-email', { id }, { retryLimit: 0 });
+      expect(await queue.drain('account-email')).toMatchObject({ processed: 1, failed: 1 });
+      expect(await waitingRows(account.id)).toBe(0);
+      // The failed job is kept for a week: only why it failed, as a code.
+      const [failed] = await queue.findJobs('account-email', { id: job ?? '' });
+      expect(failed?.state).toBe('failed');
+      expect(failed?.output).toEqual({ name: 'JobFailed', code: 'EENVELOPE' });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+
+  it('keeps the row through a failed try that is not its last, and sends it on the next', async () => {
+    const account = await newAccount();
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    const queue = await workQueues(flaky(1));
+    try {
+      // A second try, ready at once.
+      await queue.send(
+        'account-email',
+        { id },
+        { retryLimit: 1, retryDelay: 0, retryBackoff: false },
+      );
+      expect(await queue.drain('account-email')).toMatchObject({ processed: 2, failed: 1 });
+      expect(context.mailer.sent.splice(0).map((mail) => mail.to)).toEqual([account.email]);
+      expect(await waitingRows(account.id)).toBe(0);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
   });
 
   it('sends a sign-up’s link to the address typed', async () => {
@@ -179,6 +406,45 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
   });
 });
 
+describe('deleting old account e-mails (ADR-0012 §5, clarification)', () => {
+  it('is what the worker does with the scheduled job, for those older than 3 days', async () => {
+    // Account e-mails written a minute either side of 3 days ago, by the test's clock: one to an
+    // address and one to an account only, older, and one newer.
+    const now = test.context.clock.now();
+    const older = now.subtract({ hours: 72, minutes: 1 }).toString();
+    const newer = now.subtract({ hours: 71, minutes: 59 }).toString();
+    const account = await newAccount();
+    const rows = [
+      ['sign-up', null, 'older@example.org', older],
+      ['password-changed', account.id, null, older],
+      ['sign-up', null, 'newer@example.org', newer],
+    ] as const;
+    const ids: string[] = [];
+    for (const row of rows) {
+      const { rows: inserted } = await test.context.db.$client.query<{ id: string }>(
+        'insert into auth.account_emails (kind, account_id, email, created_at) values ($1, $2, $3, $4) returning id',
+        [...row],
+      );
+      ids.push(inserted[0]?.id ?? '');
+    }
+    const waiting = async () =>
+      (
+        await test.context.db.$client.query<{ id: string }>(
+          'select id from auth.account_emails where id = any($1)',
+          [ids],
+        )
+      ).rows.map((row) => row.id);
+    const queue = await workQueues(context);
+    try {
+      await queue.send('expired-account-emails', {});
+      expect(await queue.drain('expired-account-emails')).toMatchObject({ failed: 0 });
+      expect(await waiting()).toEqual([ids[2]]);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+});
+
 describe('deleting expired sign-up links (ADR-0012 §5, clarification)', () => {
   it('is what the worker does with the scheduled job', async () => {
     // Links that expired 8 and 6 days ago, by the test's clock.
@@ -200,6 +466,62 @@ describe('deleting expired sign-up links (ADR-0012 §5, clarification)', () => {
       await queue.send('expired-sign-up-links', {});
       expect(await queue.drain('expired-sign-up-links')).toMatchObject({ failed: 0 });
       expect(await links()).toEqual(['expired-6@example.org']);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+});
+
+describe('Download my data (ADR-0012 §6, clarification)', () => {
+  /** Asks for the export of a new account, and gives the worker's queue to build it. */
+  const asked = async () => {
+    const account = await newAccount();
+    const queue = await workQueues(context);
+    const asking = { ...test.context, account: account.id, queue };
+    expect(await askDataExport(asking)).toEqual({ ok: true });
+    return { ...account, queue, asking };
+  };
+
+  it('is built by the worker, which tells its account by an e-mail that links to its page', async () => {
+    const { email, queue, asking } = await asked();
+    try {
+      expect(await queue.drain('data-export')).toMatchObject({ failed: 0 });
+      expect(await queue.drain('account-email')).toMatchObject({ failed: 0 });
+      expect(context.mailer.sent.at(-1)).toMatchObject({
+        to: email,
+        subject: 'Your Householdr data is ready to download',
+        // No token, and nothing of what is in it (ADR-0014 §6).
+        text: [
+          'The copy of your data that you asked for is ready.',
+          'Download it from your account:\nhttps://householdr.example.org/account',
+          'You need to be signed in. It’s there for 24 hours, then it’s deleted.',
+          'Wasn’t it you? Then someone else is signed in to your account. On the security page, sign out all other devices, change your password if you have one, remove any passkeys you don’t recognise, and turn two-factor off if you didn’t turn it on.',
+        ].join('\n\n'),
+      });
+      expect(await dataExportOf(asking)).toEqual({ ok: true, state: 'ready' });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+
+  it('is deleted by the scheduled job once its 24 hours are over (ADR-0012 §5)', async () => {
+    const { id, queue } = await asked();
+    const kept = async () =>
+      (
+        await test.context.db.$client.query(
+          'select id from auth.data_exports where account_id = $1',
+          [id],
+        )
+      ).rowCount;
+    try {
+      await queue.drain('data-export');
+      await queue.send('expired-data-exports', {});
+      await queue.drain('expired-data-exports');
+      expect(await kept()).toBe(1);
+      test.context.clock.advance({ hours: 24 });
+      await queue.send('expired-data-exports', {});
+      expect(await queue.drain('expired-data-exports')).toMatchObject({ failed: 0 });
+      expect(await kept()).toBe(0);
     } finally {
       await queue.stop({ graceful: false });
     }

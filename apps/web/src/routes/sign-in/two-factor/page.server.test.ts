@@ -1,11 +1,13 @@
-import { jobQueue, type JobQueue } from '@householdr/application';
+import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import { currentSession, signInWithPassword, type Cookie } from '@householdr/auth';
 import {
   createTestAccount,
+  testPasswordFactor,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
+  startTestQueue,
 } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -21,7 +23,7 @@ vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
@@ -49,7 +51,10 @@ const withTwoFactor = async () => {
   const [cookie] = signedIn.cookies;
   if (!session || !cookie) throw new Error('No session');
   const context = { ...test.context, queue, logger: recordingLogger() };
-  return { email, ...(await turnOnTestTwoFactor(context, session, cookie)) };
+  return {
+    email,
+    ...(await turnOnTestTwoFactor(context, session, cookie, testPasswordFactor(password))),
+  };
 };
 
 /** The cookie header of a right password for `email`: a step that waits for a code. */

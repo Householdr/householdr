@@ -759,7 +759,9 @@ describe('areas (ADR-0001 §1, clarification)', () => {
 
 describe('connect (ADR-0008 §9)', () => {
   it('refuses a superuser, whom row-level security does not bind', async () => {
-    await expect(connect(testServerUrl())).rejects.toThrow('bypasses row-level security');
+    await expect(connect(testServerUrl(), () => undefined)).rejects.toThrow(
+      'bypasses row-level security',
+    );
   });
 
   it('refuses the owner of the tables, whom row-level security does not bind', async () => {
@@ -866,7 +868,7 @@ describe('the two roles (ADR-0008 §9, clarification)', () => {
 });
 
 describe('tables outside a household (ADR-0008 §9, clarification)', () => {
-  it('are the account tables, rate-limit counts, account e-mails, two factors, notification preferences, push subscriptions, sent pushes and unsubscribe tokens in auth, and no others', async () => {
+  it('are the account tables, rate-limit counts, account e-mails, two factors, notification preferences, push subscriptions, sent pushes, unsubscribe tokens and data exports in auth, and no others', async () => {
     // `drizzle` holds the list of migrations that have run, and `pgboss` the job queue, whose jobs
     // carry IDs only (ADR-0014 §7, clarification) and whose tables change with pg-boss itself.
     const { rows } = await db.execute<{ name: string }>(sql`
@@ -880,6 +882,7 @@ describe('tables outside a household (ADR-0008 §9, clarification)', () => {
       'auth.account_emails',
       'auth.accounts',
       'auth.credentials',
+      'auth.data_exports',
       'auth.notification_preferences',
       'auth.passkeys',
       'auth.push_subscriptions',

@@ -1,4 +1,5 @@
 import { createServer, type AddressInfo, type Socket } from 'node:net';
+import { inspect } from 'node:util';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { smtpMailer, type SmtpSettings } from './smtp-mailer';
 
@@ -12,7 +13,7 @@ interface Received {
 let received: Received[] = [];
 let commands: string[] = [];
 
-/** Just enough of SMTP (RFC 5321) to accept one message per transaction. */
+/** Just enough of SMTP (RFC 5321) to accept one message per transaction, except to Robin. */
 function converse(socket: Socket) {
   let buffer = '';
   let current: Received = { from: '', to: [], data: '' };
@@ -41,6 +42,8 @@ function converse(socket: Socket) {
       else if (/^MAIL FROM:/i.test(line)) {
         current.from = line.replace(/^MAIL FROM:<([^>]*)>.*$/i, '$1');
         socket.write('250 OK\r\n');
+      } else if (/^RCPT TO:<robin@/i.test(line)) {
+        socket.write('550 No such user robin here\r\n');
       } else if (/^RCPT TO:/i.test(line)) {
         current.to.push(line.replace(/^RCPT TO:<([^>]*)>.*$/i, '$1'));
         socket.write('250 OK\r\n');
@@ -125,6 +128,17 @@ describe('the SMTP mailer (ADR-0014 §7)', () => {
   it('encodes a subject in another language', async () => {
     await smtpMailer(settings()).send({ ...mail, subject: 'Votre planning a été publié' });
     expect(received[0]?.data).toMatch(/^Subject: =\?UTF-8\?Q\?.*\?=$/m);
+  });
+
+  it('fails with a code and the server’s number, not with what it said (SEC-3, SEC-10)', async () => {
+    const error: unknown = await smtpMailer(settings())
+      .send({ ...mail, to: 'robin@example.org' })
+      .catch((thrown: unknown) => thrown);
+    expect(error).toMatchObject({
+      message: 'The e-mail could not be sent. The server answered 550.',
+      code: 'EENVELOPE',
+    });
+    expect(inspect(error, { showHidden: true })).not.toMatch(/robin/i);
   });
 
   it('refuses to send without TLS when TLS is required', async () => {
