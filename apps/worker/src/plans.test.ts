@@ -195,7 +195,9 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     const settledWeeks = async () => {
       const result = await householdBalances(head);
       return result.ok
-        ? result.members.flatMap((m) => m.history.map((w) => w.start.toString()))
+        ? result.members.flatMap((m) =>
+            m.history.flatMap((w) => (w.kind === 'settlement' ? [w.start.toString()] : [])),
+          )
         : [];
     };
     // The worker runs the tick, then every settlement it queues, other tests' households' included,

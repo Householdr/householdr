@@ -8,7 +8,7 @@ ALTER TABLE "activity_log" ADD CONSTRAINT "activity_log_action" CHECK ("activity
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
-        'profile.deleted', 'account.unlinked', 'member.succeeded',
+        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
         'deletion.started', 'deletion.confirmed', 'deletion.cancelled'));--> statement-breakpoint
 ALTER TABLE "members" ADD CONSTRAINT "members_agreed_to_delete" CHECK (not "members"."agreed_to_delete" or ("members"."role" = 'head' and "members"."left_at" is null));--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_kind" CHECK ("notifications"."kind" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'deletion.started', 'reminder.due'));
