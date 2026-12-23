@@ -82,7 +82,6 @@ const on = {
   reminders: true,
   'account-suspension': false,
   'email-change': false,
-  'account-deletion': false,
 };
 type Locals = App.Locals;
 const loadFor = (locals: Partial<Locals>, address = 'https://householdr.example.org/security') =>
