@@ -182,8 +182,10 @@ Rules:
 > accounts exist (§7).
 >
 > - **What the approver sees** is the kind of device, the browser, the time, the short code to compare
->   with the one on the new device, and whether both devices are on the same network, which mobile
->   data makes differ too. The **approximate location** isn't shown yet: it needs a source of its own.
+>   with the one on the new device, and whether both devices are on the same network
+>   ([ADR-0017](0017-security-baseline.md) §5, clarification), in words that don't call it proof: a
+>   phone on mobile data differs too. The **approximate location** isn't shown yet: it needs a source
+>   of its own.
 > - **Scanning** is done with any camera app, or the short code is typed. The app has no scanner of its
 >   own yet. The code is 8 characters, without ones that look alike.
 > - Opening the link approves nothing: the approver always confirms on the page.
@@ -191,8 +193,11 @@ Rules:
 >   the person's own.
 > - Its session **doesn't count as a recent sign-in** (§6): a sensitive action on it asks to confirm
 >   identity first.
-> - The account's holder is **e-mailed after every approval**, as when a new device signs in (§2). What
->   counts as a new device when someone signs in with a password or a passkey isn't decided yet.
+> - The account's holder is **e-mailed after every approval** (§2). Who is told for a managed account,
+>   which has no mailbox, comes with managed accounts (§7).
+> - Requests and typed codes have **limits** ([ADR-0017](0017-security-baseline.md) §5,
+>   clarification), an exception to §2, which never slows device sign-in down. Signing in with a passkey or a link we
+>   e-mail stays as it is.
 > - An approval the new device hasn't collected **lapses** when the session that gave it ends, and at a
 >   password reset or a recovery (§8).
 
