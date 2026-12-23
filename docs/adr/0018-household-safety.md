@@ -309,9 +309,9 @@ These are excluded on purpose, however often they are requested:
   > **Getting the account back**: the operator only lifts the suspension, and never changes an e-mail
   > address or a way to sign in. The holder then signs in or recovers the account as anyone does
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §8). If they can't, the account
-  > stays suspended and a head can invite them again (ADR-0010 §8). That ends only the old account's
-  > link to the profile. Deleting the old account is a separate step of the operator's, and its
-  > guardianships end with that.
+  > stays suspended and a head can invite them again (ADR-0010 §8). Once that invitation is accepted,
+  > the old account is closed: its link to the profile and its guardianships end. Erasing what remains
+  > of it is a separate step of the operator's.
   >
   > **Leaving and deleting**: a suspended adult can't be named as successor, and the pages leave them
   > out of the names. Where only suspended adults with an account would remain, the pages say that the
