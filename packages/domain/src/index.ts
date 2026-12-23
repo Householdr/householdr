@@ -12,7 +12,9 @@ export {
 export {
   isEligible,
   type Candidate,
+  ruleAgainst,
   type Constraint,
+  type RuleAgainst,
   type TaskRules,
 } from './allocation/eligibility';
 export {
