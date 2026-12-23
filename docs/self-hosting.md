@@ -27,7 +27,8 @@ Whoever runs an instance is the **controller** of the data in it. For your own p
 instance stores and for how long is in [ADR-0012](adr/0012-privacy-and-data-protection.md) §2 and §5,
 and who receives data in §8. An instance connects out to three parties only: your SMTP provider, the
 browser push services your members' devices use, and Have I Been Pwned for the breached-password
-check (`BREACHED_PASSWORD_CHECK`), which gets the first five characters of a password's hash.
+check (`BREACHED_PASSWORD_CHECK`), which gets the first five characters of a password's hash. Set
+`PRIVACY_URL` to your notice's address, and the app links to it.
 
 ## What you need
 

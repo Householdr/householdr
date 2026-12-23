@@ -78,6 +78,7 @@ describe('the account page (ADR-0012 §6)', () => {
       dataExport: { state: 'none', confirm: false },
       waitDays: null,
       formerHouseholds: [],
+      privacy: null,
     });
     expect(await named(locals, { name: 'Robin Peeters', version: '1' })).toEqual({ saved: true });
     expect(await opened(locals)).toEqual({
@@ -85,7 +86,17 @@ describe('the account page (ADR-0012 §6)', () => {
       dataExport: { state: 'none', confirm: false },
       waitDays: null,
       formerHouseholds: [],
+      privacy: null,
     });
+  });
+
+  it('links to the instance’s privacy policy, where it has one (ADR-0021 §5, clarification)', async () => {
+    const { session } = await signedIn();
+    vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
+    expect(await opened({ flags: on, session })).toMatchObject({
+      privacy: 'https://householdr.example.org/privacy',
+    });
+    vi.unstubAllEnvs();
   });
 
   it('keeps what was typed when the name is refused', async () => {

@@ -1,6 +1,7 @@
 import { requestSignUp } from '@householdr/auth';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The page exists only while its release flag is on (CODE-20). */
@@ -10,6 +11,7 @@ function needsFlag(locals: App.Locals) {
 
 export const load: PageServerLoad = ({ locals }) => {
   needsFlag(locals);
+  return { privacy: privacyPolicy() };
 };
 
 export const actions = {

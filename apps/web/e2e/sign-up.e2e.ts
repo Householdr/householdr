@@ -1,4 +1,5 @@
 import { expect, expectAccessible, forceFlags, test } from './fixtures';
+import { privacyUrl } from './global-setup';
 import { forgetMail, signUpLink, subjectsTo } from './mail';
 
 // Signing up starts by confirming the e-mail address with an e-mailed link (ADR-0010 §1,
@@ -37,6 +38,12 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/sign-up');
       await expect(page).toHaveTitle('Create a household · Householdr');
       if (javaScriptEnabled) await expectAccessible(page);
+      // The instance's privacy policy (ADR-0012 §9), in a new tab so the form stays.
+      const privacy = page.getByRole('link', {
+        name: 'Read the privacy policy (opens in a new tab)',
+      });
+      await expect(privacy).toHaveAttribute('href', privacyUrl);
+      await expect(privacy).toHaveAttribute('target', '_blank');
       const field = page.getByLabel('E-mail address');
       // What password managers and browsers fill in (UI-14).
       await expect(field).toHaveAttribute('autocomplete', 'email');

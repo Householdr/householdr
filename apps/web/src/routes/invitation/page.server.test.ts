@@ -123,7 +123,7 @@ describe('the invitation page (ADR-0010 §5)', () => {
     const { token } = await invited();
     const signUpToken = await signUpLinkTo(test.context, 'sam@example.org');
     expect(await opened(request(token, undefined, true, signUpToken).event)).toMatchObject({
-      signUp: { email: 'sam@example.org', languages: ['en'], terms: null },
+      signUp: { email: 'sam@example.org', languages: ['en'], terms: null, privacy: null },
     });
     // Signed in, the account accepts as it is.
     const signedIn = request(token, await newAccount(), true, signUpToken);
@@ -141,6 +141,16 @@ describe('the invitation page (ADR-0010 §5)', () => {
     expect(await opened(request(token, undefined, true, signUpToken).event)).toMatchObject({
       signUp: { terms: null },
     });
+  });
+
+  it('links to the instance’s privacy policy, where it has one (ADR-0021 §5, clarification)', async () => {
+    const { token } = await invited();
+    const signUpToken = await signUpLinkTo(test.context, 'privacy@example.org');
+    vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
+    expect(await opened(request(token, undefined, true, signUpToken).event)).toMatchObject({
+      signUp: { privacy: 'https://householdr.example.org/privacy' },
+    });
+    vi.unstubAllEnvs();
   });
 
   it('forgets a link that doesn’t work', async () => {

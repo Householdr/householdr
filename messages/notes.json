@@ -5382,6 +5382,10 @@
     "note": "Activity log: the reader became head by the rule of ADR-0018 §2.",
     "needsReview": ["nl"]
   },
+  "privacy.read": {
+    "note": "Link to the instance's own privacy policy, where someone signs up or creates their account, and on the account page (ADR-0012 §9).",
+    "needsReview": ["nl"]
+  },
   "contact.ask": {
     "note": "Link to the instance's contact (an e-mail address or a page) on the pages of a suspended account and a paused household (ADR-0018 §8).",
     "needsReview": ["nl"]
