@@ -14,14 +14,15 @@
   /** The error code of what was asked, in words (CODE-13). */
   const problem = $derived.by(() => {
     if (form?.error === 'limit') return m['device.limit']();
-    if (form?.error === 'waiting') return m['device.waiting']();
+    // Only while the code is there: once it expired, the page says that instead.
+    if (form?.error === 'waiting' && data.asked) return m['device.waiting']();
     if (form?.error === 'expired') return m['device.expired']();
     return undefined;
   });
 </script>
 
 <svelte:head>
-  <title>{m['device.page-title']()}</title>
+  <title>{data.asked ? m['device.code-page-title']() : m['device.page-title']()}</title>
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">

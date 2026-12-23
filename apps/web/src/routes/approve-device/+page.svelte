@@ -71,7 +71,14 @@
         {m['remove.confirm-link']()}
       </a>
     {:else}
-      <form method="POST" action="?/approve" use:enhance>
+      <!-- A refusal shows with the page loaded again, as without JavaScript: the code is gone. -->
+      <form
+        method="POST"
+        action="?/approve"
+        use:enhance={() =>
+          ({ update }) =>
+            update({ refreshAll: true })}
+      >
         <input type="hidden" name="device" value={data.device.id} />
         <Button type="submit" class="w-full">{m['approve-device.approve']()}</Button>
       </form>

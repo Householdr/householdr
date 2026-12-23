@@ -1571,6 +1571,7 @@
   "calendar.back": "Back to the collection days",
   "sign-in.device": "Sign in with another device",
   "device.page-title": "Sign in with another device · Householdr",
+  "device.code-page-title": "Your code to sign in · Householdr",
   "device.title": "Sign in with another device",
   "device.intro": "Do you have a phone, tablet or computer where you’re signed in to Householdr? Approve this device there, without a password.",
   "device.show-code": "Show a code",
