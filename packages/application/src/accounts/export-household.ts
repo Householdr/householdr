@@ -86,6 +86,24 @@ interface Household {
 }
 
 /**
+ * A list's entries by the household's day (ADR-0018 §3): of a day first those that show only it, by
+ * what they show, then the account's own by time. Each is made with its moment and whether it is the
+ * account's `own`, as `when` takes them.
+ */
+function byDay<Entry>(
+  { day }: Household,
+  entries: readonly { at: Date; own: boolean; entry: Entry }[],
+): Entry[] {
+  return entries
+    .map(({ at, own, entry }) => {
+      const within = own ? `own ${at.toISOString()}` : `day ${JSON.stringify(entry)}`;
+      return { entry, order: `${day(at)} ${within}` };
+    })
+    .sort((a, b) => (a.order < b.order ? -1 : Number(a.order > b.order)))
+    .map(({ entry }) => entry);
+}
+
+/**
  * What the household of `tx` holds of account `account`, or null if the household is gone. It is
  * read in one household's own transaction, like everything else in a household (ADR-0008 §9).
  */
@@ -319,20 +337,23 @@ async function completionsOf(tx: Transaction, context: Household, id: string) {
     .innerJoin(completionCredits, eq(completionCredits.completionId, completions.id))
     .where(or(eq(completions.loggedBy, id), inArray(completions.id, mine)))
     .orderBy(asc(completions.at), asc(completions.id));
-  return [...Map.groupBy(rows, (row) => row.completion).values()].flatMap((credits) => {
+  const entries = [...Map.groupBy(rows, (row) => row.completion).values()].flatMap((credits) => {
     const [first] = credits;
     if (!first) return [];
-    const own = credits.find(({ doer }) => doer === id);
-    return {
+    const credit = credits.find(({ doer }) => doer === id);
+    const own = credit !== undefined;
+    const entry = {
       task: context.task(taskNameOf(first.task)),
       date: first.date,
-      at: context.when(first.at, own !== undefined),
+      at: context.when(first.at, own),
       loggedBy: context.person(first.loggedBy),
       doneBy: credits.map(({ doer }) => context.person(doer)),
       // Only their own: what it costs another tells how hard they find it (ADR-0003 §5).
-      points: own?.points ?? null,
+      points: credit?.points ?? null,
     };
+    return [{ at: first.at, own, entry }];
   });
+  return byDay(context, entries);
 }
 
 /** The swaps proposed by or to the member, which a head may have proposed or answered for them. */
@@ -421,9 +442,7 @@ async function burdensOf(tx: Transaction, context: Household, member: MemberRow)
  * The activity log's entries by or about the member, up to when their membership ended (ADR-0012
  * §6, clarification). The one that they were removed says so without who did it: the log makes
  * power visible inside a household they are no longer in. What was set before the start is listed
- * whole for whoever started the household, and as far as it is about them for anyone else. They come
- * by day: first those the file shows only the day of, by what it shows, then the account's own by
- * time (ADR-0018 §3).
+ * whole for whoever started the household, and as far as it is about them for anyone else.
  */
 async function activityOf(tx: Transaction, context: Household, { id, leftAt }: MemberRow) {
   const rows = await tx
@@ -458,10 +477,7 @@ async function activityOf(tx: Transaction, context: Household, { id, leftAt }: M
       ...(task && { task: context.task(task) }),
       ...(before.length > 0 && { setBeforeStart: before }),
     };
-    const within = own ? `own ${at.toISOString()}` : `day ${JSON.stringify(entry)}`;
-    return [{ entry, order: `${context.day(at)} ${within}` }];
+    return [{ at, own, entry }];
   });
-  return entries
-    .sort((a, b) => (a.order < b.order ? -1 : Number(a.order > b.order)))
-    .map(({ entry }) => entry);
+  return byDay(context, entries);
 }

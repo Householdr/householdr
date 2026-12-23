@@ -4,6 +4,8 @@ import {
   accounts,
   activityLog,
   comparisons,
+  completionCredits,
+  completions,
   credentials,
   households,
   inHousehold,
@@ -720,7 +722,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
   });
 
-  it('orders others’ entries by day, as it shows them, and then the account’s own by time (ADR-0018 §3)', async () => {
+  it('orders activity entries that show only their day by day, and then the account’s own by time (ADR-0018 §3)', async () => {
     const h = await published();
     const { householdId, robin, alex } = h;
     const to = { householdId, subjectId: alex };
@@ -729,6 +731,13 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
       tx.insert(activityLog).values([
         { ...own, at: new Date('2026-10-08T05:00:00Z') },
         { ...to, actorId: robin, action: 'share.changed', at: new Date('2026-10-08T06:00:00Z') },
+        // Alex's too, but about someone else, so it shows only its day.
+        {
+          ...own,
+          action: 'share.changed',
+          subjectId: robin,
+          at: new Date('2026-10-08T06:30:00Z'),
+        },
         { ...own, at: new Date('2026-10-08T07:00:00Z') },
         {
           ...to,
@@ -749,10 +758,50 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     expect(activity.map(({ action, at }) => [action, at])).toEqual([
       ['completion.picked-up', '2026-10-08'],
       ['share.changed', '2026-10-08'],
+      ['share.changed', '2026-10-08'],
       ['away.added', '2026-10-08T05:00:00.000Z'],
       ['away.added', '2026-10-08T07:00:00.000Z'],
       ['share.changed', '2026-10-09'],
       ['away.added', '2026-10-08T22:30:00.000Z'],
+    ]);
+  });
+
+  it('orders completions that show only their day by day, and then the account’s own by time (ADR-0018 §3)', async () => {
+    const h = await published();
+    const { householdId, robin, alex } = h;
+    await h.inIt(async (tx) => {
+      const { rows } = await tx.execute<{ id: string; plan: string }>(sql`
+        select o.id, a.plan_id as plan from assignments a join occurrences o on o.id = a.occurrence_id
+        order by o.date`);
+      const [first = '', second = '', third = '', fourth = ''] = rows.map(({ id }) => id);
+      const planId = rows[0]?.plan ?? '';
+      // Alex logs them all, the first and third for Robin.
+      for (const [occurrenceId, doer, at] of [
+        [second, alex, '2026-10-08T05:00:00Z'],
+        [third, robin, '2026-10-08T06:00:00Z'],
+        [fourth, alex, '2026-10-08T07:00:00Z'],
+        [first, robin, '2026-10-08T08:00:00Z'],
+      ] as const) {
+        const [completion] = await tx
+          .insert(completions)
+          .values({ householdId, occurrenceId, planId, loggedBy: alex, at: new Date(at) })
+          .returning({ id: completions.id });
+        if (!completion) throw new Error('No completion');
+        await tx
+          .insert(completionCredits)
+          .values({ householdId, completionId: completion.id, memberId: doer, points: 20 });
+      }
+    });
+    const file = await exported(h, await accountOf(h, alex));
+    const listed = file.households[0]?.memberships[0]?.completions as {
+      date: string;
+      at: string;
+    }[];
+    expect(listed.map(({ date, at }) => [date, at])).toEqual([
+      ['2026-10-08', '2026-10-08'],
+      ['2026-10-10', '2026-10-08'],
+      ['2026-10-09', '2026-10-08T05:00:00.000Z'],
+      ['2026-10-11', '2026-10-08T07:00:00.000Z'],
     ]);
   });
 
