@@ -130,7 +130,8 @@ const field = (form: FormData, name: string) => {
 
 /**
  * What completing occurrence `occurrence` came to, for the page to show next to it. Who did it
- * already, if someone did; why else it can't be done: closed, gone, or not in this week's plan.
+ * already, if someone did; whom its task's rules keep it from; why else it can't be done: closed,
+ * gone, or not in this week's plan.
  */
 function completed(occurrence: string, result: Awaited<ReturnType<typeof completeOccurrence>>) {
   if (result.ok) return { occurrence, completed: true };
@@ -138,6 +139,9 @@ function completed(occurrence: string, result: Awaited<ReturnType<typeof complet
   if (result.error === 'invalid') error(400);
   if (result.error === 'already-done') {
     return fail(409, { occurrence, problem: result.error, doers: result.doers });
+  }
+  if (result.error === 'not-for-them') {
+    return fail(409, { occurrence, problem: result.error, members: result.members });
   }
   return fail(409, { occurrence, problem: 'not-completable' as const });
 }

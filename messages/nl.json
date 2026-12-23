@@ -660,6 +660,8 @@
   "plan.undo-failed": "Ongedaan maken is niet gelukt",
   "plan.already-done": "{task} is al gedaan, door {doers}.",
   "plan.not-completable": "{task} kan niet meer afgevinkt worden.",
+  "plan.pick-up-not-for-you": "{task} is niet voor jou, volgens de instellingen van de taak, dus je kunt het niet overnemen.",
+  "plan.pick-up-not-for": "{task} is niet voor {names}, volgens de instellingen van de taak, dus het kan zo niet overgenomen worden.",
   "plan.week-over": "{task} kan niet meer ongedaan gemaakt worden: de week is voorbij.",
   "plan.undone-already": "{task} is niet meer gedaan: het werd al ongedaan gemaakt.",
   "plan.completed": "{task} is afgevinkt.",

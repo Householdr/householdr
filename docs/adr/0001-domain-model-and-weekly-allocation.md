@@ -103,10 +103,10 @@ the week by default, which makes balancing easier.
 > counts from the next draft, as a share's does (§4), and a member's constraints go with them.
 
 > **Clarification (2026-12-23):** `excluded` and the minimum age, as they are set at that moment, also
-> count when a task goes to someone else after its plan is made: a swap is refused
-> ([ADR-0002](0002-balance-ledger.md) §5, clarification), and a head who moves a task is warned (§7,
-> clarification). Constraints stay for heads to see: a refusal tells a member only that the task isn't
-> for them, and tells nobody else anything.
+> count when a task goes to someone else after its plan is made: a swap or a pick-up is refused
+> ([ADR-0002](0002-balance-ledger.md) §4–§5, clarifications), and a head who moves a task is warned
+> (§7, clarification). Constraints stay for heads to see: a refusal tells a member only that the task
+> isn't for them, and tells nobody else anything.
 
 ### 4. Shares
 

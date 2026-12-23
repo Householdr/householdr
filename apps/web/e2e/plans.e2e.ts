@@ -198,7 +198,8 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.add(alex);
       await accounts.addMember(alex.email, id, 'Alex');
       await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
-      await signIn(page, account, `/households/${id}/tasks`);
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/tasks`);
       await page.getByRole('link', { name: 'Edit Vacuum' }).click();
       await page.getByLabel('Alex', { exact: true }).selectOption('Never theirs');
       await page.getByRole('button', { name: 'Save the task' }).click();

@@ -198,6 +198,8 @@ export interface ItemOutcome {
   /** Which rule of the task is against giving it to `member`. */
   rule?: RuleAgainst;
   member?: string;
+  /** Whom the task's rules keep a pick-up from. */
+  members?: string[];
   /** The assignment asked for in return. */
   take?: string;
   doers?: Named[];
@@ -600,6 +602,23 @@ export function usePlan(
             message: m['plan.already-done']({ task, doers: names(last.doers ?? []) }),
             fields: [],
           };
+        case 'not-for-them': {
+          const kept = last.members ?? [];
+          const people = weeks.flatMap((shownWeek) => shownWeek.members);
+          return {
+            heading: m['plan.complete-failed'](),
+            message: kept.every((id) => id === data().you)
+              ? m['plan.pick-up-not-for-you']({ task })
+              : m['plan.pick-up-not-for']({
+                  task,
+                  names: listOf(
+                    kept.map((id) => people.find((person) => person.id === id)?.heading ?? ''),
+                    data().locale,
+                  ),
+                }),
+            fields: [],
+          };
+        }
         case 'no-doers':
           return {
             heading: m['plan.complete-failed'](),

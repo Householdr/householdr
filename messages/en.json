@@ -660,6 +660,8 @@
   "plan.undo-failed": "Undoing didn’t work",
   "plan.already-done": "{task} is done already, by {doers}.",
   "plan.not-completable": "{task} can’t be marked done any more.",
+  "plan.pick-up-not-for-you": "{task} isn’t for you, by the task’s settings, so you can’t pick it up.",
+  "plan.pick-up-not-for": "{task} isn’t for {names}, by the task’s settings, so it can’t be picked up that way.",
   "plan.week-over": "{task} can’t be undone any more: its week is over.",
   "plan.undone-already": "{task} isn’t done any more: it was undone already.",
   "plan.completed": "{task} is marked done.",

@@ -21,6 +21,7 @@ import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
 import { householdBurdens } from '../burdens/household-burdens';
 import { planningOf } from '../plans/planning';
+import { rulesAgainst } from '../tasks/rules-against';
 import { isCurrentMember } from '../households/former-members';
 import { creditedMembers, thisPlanWeek } from './completion-week';
 
@@ -53,6 +54,11 @@ type CompleteOccurrenceResult =
    * one it is carried over into, which hasn't begun.
    */
   | { ok: false; error: 'not-this-week' }
+  /**
+   * They pick it up from someone else, and its task's rules keep it from these of them. Only
+   * whoever logs it for themselves, or may see the rules, is told so.
+   */
+  | { ok: false; error: 'not-for-them'; members: string[] }
   /** Someone completed it already, as those who did it say (ADR-0019 §6). */
   | { ok: false; error: 'already-done'; doers: Named[] };
 
@@ -66,7 +72,9 @@ type CompleteOccurrenceResult =
  * assignee picks it up, and the weekly settlement credits them, not the assignee (§4). Logging it
  * for someone else is written to the activity log, once per member credited besides whoever logs
  * it (ADR-0018 §5), and so is picking it up, once per member credited, as done to its assignee
- * (§5, clarification). An occurrence is done once: the same completion sent again changes nothing,
+ * (§5, clarification). A pick-up by someone the task's rules keep it from is refused when they log it
+ * themselves, or a head who sees those rules does; logged by another member, who may not learn of
+ * them, it is recorded as any other (ADR-0002 §4, clarification). An occurrence is done once: the same completion sent again changes nothing,
  * and any other finds it done, with who did it (ADR-0019 §6).
  */
 export async function completeOccurrence(
@@ -113,6 +121,18 @@ export async function completeOccurrence(
         ),
       );
     if (!planned) return { ok: false, error: 'not-this-week' };
+    // Done by others than its assignee, it is picked up: their work now (ADR-0006 §3).
+    const { assignee } = planned;
+    const pickers = assignee === null || doerIds.includes(assignee) ? [] : doerIds;
+    const seesRules = can(actor, { action: 'household.tasks' });
+    const told = pickers.filter((picker) => seesRules || picker === actor.id);
+    if (told.length > 0) {
+      const againstRule = await rulesAgainst(tx);
+      const refused = told.filter((picker) =>
+        againstRule(occurrence.taskId, picker, week.start.toString()),
+      );
+      if (refused.length > 0) return { ok: false, error: 'not-for-them', members: refused };
+    }
 
     const at = new Date(now.epochMilliseconds);
     const [completion] = await tx
@@ -145,10 +165,7 @@ export async function completeOccurrence(
       .set({ status: 'done' })
       .where(eq(occurrences.id, parsed.output.occurrence));
     const others = doerIds.filter((doer) => doer !== actor.id);
-    // Done by others than its assignee, it was picked up: their work now, which the assignee sees
-    // in the log, once per member credited (ADR-0006 §3, ADR-0018 §5, clarification).
-    const { assignee } = planned;
-    const pickers = assignee === null || doerIds.includes(assignee) ? [] : doerIds;
+    // The assignee sees a pick-up in the log, once per member credited (ADR-0018 §5, clarification).
     const entries = [
       ...others.map((subjectId) => ({
         actorId: actor.id,

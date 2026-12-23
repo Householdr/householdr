@@ -415,6 +415,16 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
     });
   });
 
+  it('refuses a head who logs that they picked it up (ADR-0002 §4)', async () => {
+    const { kim, swaps, robins } = await excluding();
+    const { occurrence } = robins;
+    const refused = await send('completeBy', swaps, { occurrence, doer: kim });
+    expect(isActionFailure(refused) && refused).toMatchObject({
+      status: 409,
+      data: { occurrence, problem: 'not-for-them', members: [kim] },
+    });
+  });
+
   it('refuses it to them in a swap, whether they ask for it or are offered it (ADR-0002 §5)', async () => {
     const { membership, kim, swaps, robins, kims } = await excluding();
     // Robin acts for Kim, a profile without an account.

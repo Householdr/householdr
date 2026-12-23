@@ -2090,6 +2090,14 @@
     "note": "When a task can no longer be marked done: its week is over, or it was taken out of the plan. The page shows the plan as it is now.",
     "needsReview": ["nl"]
   },
+  "plan.pick-up-not-for-you": {
+    "note": "Why a member can't mark someone else's task done as done by themselves: they are excluded from it, or under its minimum age. It doesn't say which.",
+    "needsReview": ["nl"]
+  },
+  "plan.pick-up-not-for": {
+    "note": "The same, for a head who marks it done by others: {names} is a list of names, the reader as 'Name (you)'.",
+    "needsReview": ["nl"]
+  },
   "plan.week-over": {
     "note": "When undoing a task that was done comes after the end of its plan week (ADR-0006 §4).",
     "needsReview": ["nl"]
