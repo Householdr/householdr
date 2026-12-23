@@ -55,7 +55,8 @@ export type EditTaskResult =
  * their clarifications). Saved
  * unchanged, the task keeps its version. Without a name, a template's copy keeps following its
  * template's (ADR-0016 §6); with one, that is its name from then on. A task with a name of its own
- * needs one, so a form loaded while it still followed its template hears of the new name (§5).
+ * needs one, so a form loaded while it still followed its template hears of the new name (ADR-0019
+ * §5).
  */
 export async function editTask(context: HouseholdContext, input: unknown): Promise<EditTaskResult> {
   if (!can(context.member, { action: 'household.tasks' })) {
