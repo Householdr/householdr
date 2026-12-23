@@ -11,6 +11,7 @@ import {
   verifications,
   type Database,
 } from '@householdr/db';
+import { hasTwoFactors } from '@householdr/domain';
 import { and, asc, eq, gt, isNotNull, like } from 'drizzle-orm';
 import { savedOf } from '../notifications/preferences';
 import type { Clock } from '../ports';
@@ -34,9 +35,13 @@ export async function accountExport({ db, clock }: ExportContext, account: strin
   const now = clock.now();
   const about = await aboutAccount(db, account, new Date(now.epochMilliseconds));
   if (!about) return null;
+  const { password, twoFactor: totp, passkeys: keys } = about.signIn;
+  const twoFactor = hasTwoFactors({ passkey: keys.length > 0, password, totp });
   const households = [];
   for (const id of await accountDataHouseholds(db, account)) {
-    const household = await inHousehold(db, id, (tx) => householdExport(tx, account, now));
+    const household = await inHousehold(db, id, (tx) =>
+      householdExport(tx, { account, twoFactor }, now),
+    );
     // Deleted since it was found.
     if (household) households.push(household);
   }

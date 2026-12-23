@@ -19,9 +19,10 @@ import {
   tasks,
   temporaryShares,
   unavailabilities,
+  type ActivityAction,
   type Transaction,
 } from '@householdr/db';
-import { householdDate } from '@householdr/domain';
+import { can, householdDate } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { burdenTasks, memberBurdens } from '../burdens/household-burdens';
@@ -36,8 +37,26 @@ type Person = { me: true } | { name: string } | { formerMember: true };
 
 type MemberRow = typeof members.$inferSelect;
 
+/**
+ * The actions done to nobody. Any other was done to someone, who is no longer named once their
+ * profile is deleted (ADR-0012 §6).
+ */
+const toNobody: ReadonlySet<ActivityAction> = new Set<ActivityAction>([
+  'household.name',
+  'household.timeZone',
+  'household.language',
+  'household.country',
+  'household.started',
+  'away.added',
+  'away.removed',
+  'one-off.added',
+  'one-off.removed',
+]);
+
 /** What rendering a membership needs of its household. */
 interface Household {
+  /** Whether the account signs in with two factors, which head powers wait for (ADR-0010 §3). */
+  twoFactor: boolean;
   person: (memberId: string | null) => Person;
   /** The day of a moment, in the household's time zone. */
   day: (at: Date) => string;
@@ -55,7 +74,11 @@ interface Household {
  * What the household of `tx` holds of account `account`, or null if the household is gone. It is
  * read in one household's own transaction, like everything else in a household (ADR-0008 §9).
  */
-export async function householdExport(tx: Transaction, account: string, now: Temporal.Instant) {
+export async function householdExport(
+  tx: Transaction,
+  { account, twoFactor }: { account: string; twoFactor: boolean },
+  now: Temporal.Instant,
+) {
   const [household] = await tx
     .select({ name: households.name, timeZone: households.timeZone })
     .from(households);
@@ -79,6 +102,7 @@ export async function householdExport(tx: Transaction, account: string, now: Tem
       household.timeZone,
     ).toString();
   const context: Household = {
+    twoFactor,
     person: (id) => {
       if (id !== null && own.has(id)) return { me: true };
       const name = id === null ? null : names.get(id);
@@ -143,7 +167,7 @@ async function membershipExport(tx: Transaction, context: Household, member: Mem
       .from(tasks)
       .where(eq(tasks.addedBy, id))
       .orderBy(asc(tasks.once), asc(tasks.name)),
-    assignments: await assignmentsOf(tx, member),
+    assignments: await assignmentsOf(tx, context, member),
     completions: await completionsOf(tx, context, id),
     swaps: await swapsOf(tx, context, id),
     ledger: (
@@ -214,10 +238,12 @@ async function availabilityOf(tx: Transaction, context: Household, id: string) {
 
 /**
  * What each plan gives the member, with the points it costs them and why. A draft's only for a
- * current head, as nobody else sees one until it is published (ADR-0006 §2, clarification).
+ * current member who may see it in the app, as nobody else does until it is published (ADR-0006 §2,
+ * clarification).
  */
-function assignmentsOf(tx: Transaction, { id, role, leftAt }: MemberRow) {
-  const seesDrafts = role === 'head' && leftAt === null;
+function assignmentsOf(tx: Transaction, { twoFactor }: Household, { id, role, leftAt }: MemberRow) {
+  const seesDrafts =
+    leftAt === null && can({ id, role, hasAccount: true, twoFactor }, { action: 'plan.draft' });
   return tx
     .select({
       week: plans.weekStart,
@@ -329,13 +355,15 @@ async function burdensOf(tx: Transaction, context: Household, member: MemberRow)
   const list = await burdenTasks(tx, context.today);
   const { estimates } = await memberBurdens(tx, member.id, list);
   return {
-    answers: await tx
-      .select({ harder: harder.name, easier: easier.name, answeredAt: comparisons.answeredAt })
-      .from(comparisons)
-      .innerJoin(harder, eq(harder.id, comparisons.harderTaskId))
-      .innerJoin(easier, eq(easier.id, comparisons.easierTaskId))
-      .where(eq(comparisons.memberId, member.id))
-      .orderBy(asc(comparisons.answeredAt)),
+    answers: (
+      await tx
+        .select({ harder: harder.name, easier: easier.name, answeredAt: comparisons.answeredAt })
+        .from(comparisons)
+        .innerJoin(harder, eq(harder.id, comparisons.harderTaskId))
+        .innerJoin(easier, eq(easier.id, comparisons.easierTaskId))
+        .where(eq(comparisons.memberId, member.id))
+        .orderBy(asc(comparisons.answeredAt))
+    ).map((answer) => ({ ...answer, answeredAt: context.when(answer.answeredAt, true) })),
     estimates: list.map(({ id, name }) => ({ task: name, burden: estimates.get(id)?.burden ?? 1 })),
   };
 }
@@ -368,12 +396,13 @@ async function activityOf(tx: Transaction, context: Household, { id, leftAt }: M
       }))
       .filter((set) => set.for.length > 0);
     if (!byMe && subjectId !== id && before.length === 0) return [];
+    const toSomeone = !toNobody.has(action);
     return [
       {
         action,
-        at: context.when(at, byMe && (subjectId === null || subjectId === id)),
+        at: context.when(at, byMe && (!toSomeone || subjectId === id)),
         ...(action === 'member.removed' && subjectId === id ? {} : { by: context.person(actorId) }),
-        ...(subjectId !== null && { member: context.person(subjectId) }),
+        ...(toSomeone && { member: context.person(subjectId) }),
         ...(taskName !== null && { task: taskName }),
         ...(before.length > 0 && { setBeforeStart: before }),
       },

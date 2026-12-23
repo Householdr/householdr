@@ -507,6 +507,9 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     await h.share(h.robin, 100);
     await h.share(h.alex, 0);
     expect(await drafts(h.robin, 'Robin')).not.toEqual([]);
+    // A head without two factors can't open the draft either (ADR-0010 §3).
+    await db.delete(passkeys).where(eq(passkeys.userId, await accountOf(h, h.robin)));
+    expect(await drafts(h.robin, 'Robin')).toEqual([]);
   });
 
   it('holds a trade, one proposed to someone else and one that went void, by their days', async () => {
@@ -659,6 +662,33 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
       .values({ name: 'Sam', email: 'sam@example.org', culture: 'en-BE' })
       .returning();
     expect((await exported(ash, stranger?.id ?? '')).households).toEqual([]);
+  });
+
+  it('gives only the day of what was done to someone whose profile is gone (ADR-0012 §6)', async () => {
+    const h = await published();
+    const at = new Date('2026-10-08T06:07:08Z');
+    const entry = { householdId: h.householdId, at, actorId: h.robin };
+    await h.inIt((tx) =>
+      tx.insert(activityLog).values([
+        { ...entry, action: 'profile.corrected' },
+        { ...entry, action: 'away.added' },
+      ]),
+    );
+    const file = await exported(h, await accountOf(h, h.robin));
+    const [membership] = file.households[0]?.memberships ?? [];
+    expect(membership?.activity).toHaveLength(2);
+    expect(membership?.activity).toEqual(
+      expect.arrayContaining([
+        {
+          action: 'profile.corrected',
+          at: '2026-10-08',
+          by: { me: true },
+          member: { formerMember: true },
+        },
+        // Done to nobody, so the time is their own.
+        { action: 'away.added', at: at.toISOString(), by: { me: true } },
+      ]),
+    );
   });
 
   it('lists what was set before the start whole for who started it, and else only what is about them', async () => {
