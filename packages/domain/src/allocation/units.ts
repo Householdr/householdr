@@ -82,7 +82,7 @@ function overBefore(o: PairedOccurrence, other: PairedOccurrence) {
 }
 
 // By date, then window start, then id, so the same occurrences always come out in the same order.
-function byTime(a: PlannedOccurrence, b: PlannedOccurrence) {
+export function byTime(a: PlannedOccurrence, b: PlannedOccurrence) {
   return (
     Temporal.PlainDate.compare(a.date, b.date) ||
     Temporal.ZonedDateTime.compare(a.window.start, b.window.start) ||
