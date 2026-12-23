@@ -81,7 +81,6 @@ const on = {
   reminders: true,
   'head-proposals': false,
   'email-change': false,
-  'former-households': false,
   'device-sign-in': false,
 };
 type Locals = App.Locals;

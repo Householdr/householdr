@@ -13,7 +13,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     reminders: true,
     'head-proposals': false,
     'email-change': false,
-    'former-households': false,
     'device-sign-in': false,
   };
 
