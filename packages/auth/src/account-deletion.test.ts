@@ -5,6 +5,7 @@ import {
   accounts,
   deviceRequests,
   credentials,
+  recoveryCodes,
   securityRecords,
   verifications,
   type JobQueue,
@@ -25,6 +26,7 @@ import { signInWithPassword } from './sign-in';
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestRecoveryCodes,
   startTestQueue,
   testPasswordFactor,
   testSignInContext,
@@ -155,7 +157,7 @@ describe('holdForDeletion', () => {
     expect((await shortLived()).filter((id) => !before.includes(id))).toEqual([]);
   });
 
-  it('takes the records of its sign-ins and a device it approved along', async () => {
+  it('takes its recovery codes, the records of its sign-ins and a device it approved along', async () => {
     const { account, session } = await person('charlie@example.org');
     await context.db.insert(deviceRequests).values({
       deviceHash: 'a hash of the device',
@@ -164,13 +166,15 @@ describe('holdForDeletion', () => {
       accountId: account,
       approvedBySession: session.id,
     });
+    await giveTestRecoveryCodes(context, account);
     const left = async () => [
+      await context.db.$count(recoveryCodes, eq(recoveryCodes.accountId, account)),
       await context.db.$count(securityRecords, eq(securityRecords.accountId, account)),
       await context.db.$count(deviceRequests, eq(deviceRequests.accountId, account)),
     ];
-    expect(await left()).toEqual([1, 1]);
+    expect(await left()).toEqual([10, 1, 1]);
     expect(await erase(session)).toEqual({ ok: true });
-    expect(await left()).toEqual([0, 0]);
+    expect(await left()).toEqual([0, 0, 0]);
   });
 
   it('drops a link asked for while it waited for the account too', async () => {
