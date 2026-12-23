@@ -12,6 +12,7 @@ import {
 import { can } from '@householdr/domain';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import { isCurrentMember } from './former-members';
 import type { HouseholdContext } from './membership';
@@ -151,7 +152,10 @@ export async function openInvitation(
 
 type AcceptInvitationResult =
   | { ok: true; householdId: string }
-  /** The link doesn't work any more: used, revoked, replaced or expired (ADR-0010 §5). */
+  /**
+   * The link doesn't work any more: used, revoked, replaced or expired (ADR-0010 §5), or its
+   * household closed (ADR-0018 §2, clarification).
+   */
   | { ok: false; error: 'expired' }
   /** The account already has a profile in that household (§5). */
   | { ok: false; error: 'member' }
@@ -175,10 +179,18 @@ export async function acceptInvitation(
   if (!account?.verified) return { ok: false, error: 'not-allowed' };
   const found = await findInvitation(context, token);
   if (!found) return { ok: false, error: 'expired' };
-  const now = new Date(context.clock.now().epochMilliseconds);
   return inHousehold(context.db, found.householdId, async (tx) => {
-    // The profile first, as inviting it again does: the two would otherwise wait for each other in
-    // a circle.
+    // The household first, as leaving locks it: the last adult with an account either sees who
+    // joins, or closes the household before anyone does (ADR-0018 §2, clarification).
+    await planningOf(tx, { lock: true });
+    const [open] = await tx
+      .select({ id: households.id })
+      .from(households)
+      .where(isNull(households.closedAt));
+    if (!open) return { ok: false, error: 'expired' } as const;
+    const now = new Date(context.clock.now().epochMilliseconds);
+    // Then the profile, before its invitation, as inviting it again does: the two would otherwise
+    // wait for each other in a circle.
     const [invited] = await tx
       .select({ memberId: invitations.memberId })
       .from(invitations)
