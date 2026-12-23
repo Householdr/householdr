@@ -85,6 +85,7 @@ const confirmingFor = [
   'data-export',
   'approve-device',
   'head-role',
+  'unlink-account',
 ] as const;
 
 export const load = (async ({ locals, url }) => {

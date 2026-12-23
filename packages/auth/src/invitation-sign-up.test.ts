@@ -19,6 +19,7 @@ import { signUpLinkAddress } from './sign-up';
 import {
   createTestAccount,
   signUpLinkTo,
+  startTestQueue,
   testAuthenticator,
   testSignInContext,
   type TestAuthenticator,
@@ -28,14 +29,19 @@ import {
 // clarifications), on a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 let context: InvitationSignUpContext;
 const terms = { url: 'https://householdr.example.org/terms', version: '2026-10-01' };
 
 beforeAll(async () => {
   test = await testSignInContext();
-  context = { ...test.context, terms };
+  queue = await startTestQueue(test.context.db);
+  context = { ...test.context, terms, queue };
 });
-afterAll(() => test.close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await test.close();
+});
 
 const site = 'https://householdr.example.org';
 const firefoxOnLinux = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';

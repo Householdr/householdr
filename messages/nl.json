@@ -1730,5 +1730,40 @@
         "who=*": "{actor} heeft het profiel van een voormalig lid verwijderd."
       }
     }
+  ],
+  "household.account": "Account van {name}: loskoppelen of opnieuw uitnodigen",
+  "household.unlinked": "Het account is losgekoppeld. Je kunt opnieuw iemand uitnodigen voor het profiel.",
+  "unlink.page-title": "Account van {name} · {household} · Householdr",
+  "unlink.title": "Account van {name}",
+  "unlink.stays": "Als dit account wordt losgekoppeld, blijft het profiel van {name} in het huishouden, met de geschiedenis en het saldo. Het account houdt zijn andere huishoudens en de kinderen waarvan het ouder of voogd is, maar ziet dit huishouden niet meer.",
+  "unlink.goes": "Wie met een ander account aansluit, begint opnieuw: de antwoorden over hoe zwaar taken aanvoelen, de meldingen en de exacte tijden waarop taken gedaan zijn, gaan niet mee.",
+  "unlink.logged": "Het account krijgt er een e-mail over, en iedereen in het huishouden ziet bij de activiteit dat jij dit deed.",
+  "unlink.told": "Het account krijgt er een e-mail over.",
+  "unlink.again-title": "Dit lid kan niet meer in het account",
+  "unlink.again": "Maak een nieuwe uitnodigingslink. Daarmee kan {name} aansluiten met een nieuw account. Tot dan blijft dit account gekoppeld.",
+  "unlink.waiting": "Er is een uitnodigingslink die nog niet gebruikt is.",
+  "unlink.invite": "{name} opnieuw uitnodigen",
+  "unlink.revoked": "De link werkt niet meer. Het account blijft gekoppeld.",
+  "unlink.now-title": "De verkeerde persoon is aangesloten",
+  "unlink.now": "Koppel dit account meteen los. Daarna kun je opnieuw iemand uitnodigen voor het profiel van {name}.",
+  "unlink.submit": "Dit account loskoppelen",
+  "unlink.back": "Terug naar het huishouden",
+  "security.confirm-intro-unlink": "Het account van een lid loskoppelen of het lid opnieuw uitnodigen, kan alleen als je de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug om dat te doen.",
+  "security.confirmed-unlink": "Bevestigd. De komende 10 minuten kun je het account van een lid loskoppelen of het lid opnieuw uitnodigen zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden.",
+  "email.account-unlinked.subject": "Je Householdr-account is losgekoppeld van een huishouden",
+  "email.account-unlinked.done": "Een hoofd van een huishouden heeft je account net losgekoppeld van je profiel daar, of een ander account is aangesloten met een nieuwe uitnodiging ervoor. Je ziet dat huishouden niet meer. Je account, je andere huishoudens en de kinderen waarvan je ouder of voogd bent, blijven zoals ze zijn.",
+  "email.account-unlinked.not-you": "Had je dit niet verwacht? Vraag het aan een hoofd van dat huishouden. Die kan je opnieuw uitnodigen.",
+  "email.account-unlinked.own": "Was dit je eigen profiel? Wie deze Householdr beheert, kan je de gegevens ervan geven.",
+  "email.account-unlinked.ask": "Vraag je gegevens op",
+  "activity.account-unlinked": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt het account van {subject} losgekoppeld van het profiel.",
+        "who=to-you": "{actor} heeft je vorige account losgekoppeld van je profiel.",
+        "who=*": "{actor} heeft het account van {subject} losgekoppeld van het profiel."
+      }
+    }
   ]
 }

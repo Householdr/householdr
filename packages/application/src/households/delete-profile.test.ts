@@ -15,7 +15,7 @@ import {
   taskConstraints,
   type Database,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { desc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdBalances } from '../ledger/balances';
@@ -39,10 +39,15 @@ import { removeMember } from './remove-member';
 
 let db: Database;
 let close: () => Promise<void>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
+  queue = await startTestQueue(db);
 });
-afterAll(() => close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await close();
+});
 
 // The household's clock reads Thursday 8 October 2026, 10:00 in Brussels; weeks start on Mondays.
 const thisWeek = '2026-10-05';
@@ -624,7 +629,7 @@ describe('deleting a profile at the same moment as (TEST-10)', () => {
     const results = await inTurn(
       h,
       sam,
-      () => acceptInvitation({ db, clock: h.clock }, account.id, token),
+      () => acceptInvitation({ db, clock: h.clock, queue }, account.id, token),
       () => deleteProfile(recently(h.head), { member: sam }),
     );
     expect(results).toMatchObject([

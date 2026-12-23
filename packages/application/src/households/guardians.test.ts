@@ -1,5 +1,5 @@
 import { accounts, members, notifications, profileGuardians, type Database } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdNotifications } from '../notifications/household-notifications';
@@ -11,16 +11,22 @@ import { correctProfile } from './correct-profile';
 import { deleteProfile, profileToDelete } from './delete-profile';
 import { leaveHousehold } from './leave';
 import { removeMember } from './remove-member';
+import { unlinkAccount } from './unlink-account';
 
 // Whether another guardian has a say in a child's profile (ADR-0029), on a real database (TEST-11)
 // with a clock the tests set (TEST-2).
 
 let db: Database;
 let close: () => Promise<void>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
+  queue = await startTestQueue(db);
 });
-afterAll(() => close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await close();
+});
 
 // The household's clock reads Thursday 8 October 2026, 10:00 in Brussels; weeks start on Mondays.
 const thisWeek = '2026-10-05';
@@ -201,6 +207,28 @@ describe('another guardian’s say in a child’s profile (ADR-0029)', () => {
     );
     expect(records).toHaveLength(1);
     await expectASay(h);
+  });
+
+  it('stays when a head unlinked their account, also if they left before and came back', async () => {
+    const h = await guarded();
+    expect(await unlinkAccount({ ...h.head, queue }, { member: h.alex })).toEqual({ ok: true });
+    await expectASay(h);
+
+    const returned = await guarded();
+    await leaveHousehold(returned.adult, { shownAs: 'name' });
+    const { member } = await back(returned);
+    returned.clock.advance({ hours: 1 });
+    const unlinked = await unlinkAccount({ ...returned.head, queue }, { member: member.id });
+    expect(unlinked).toEqual({ ok: true });
+    await expectASay(returned);
+  });
+
+  it('ends when they leave themself after an account was unlinked', async () => {
+    const h = await guarded();
+    await unlinkAccount({ ...h.head, queue }, { member: h.alex });
+    h.clock.advance({ hours: 1 });
+    expect(await leaveHousehold(await back(h), { shownAs: 'name' })).toEqual({ ok: true });
+    await expectNoSay(h);
   });
 
   it('isn’t the acting head’s own', async () => {

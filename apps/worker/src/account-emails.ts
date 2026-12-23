@@ -127,6 +127,11 @@ const notices = {
     m['email.two-factor-off.done'],
     m['email.two-factor-off.not-you'],
   ],
+  'account-unlinked': [
+    m['email.account-unlinked.subject'],
+    m['email.account-unlinked.done'],
+    m['email.account-unlinked.not-you'],
+  ],
   'recovery-codes-changed': [
     m['email.recovery-codes-changed.subject'],
     m['email.recovery-codes-changed.done'],
@@ -156,6 +161,15 @@ function headsWayBack(contact: string | null, say: { locale: Locale }) {
     : [report];
 }
 
+/**
+ * For someone whose own profile it was, and who no longer sees the household: whoever runs the
+ * instance can give them their data (ADR-0010 §5, ADR-0018 §2), at the same `contact`.
+ */
+function wayToOwnData(contact: string | null, say: { locale: Locale }) {
+  const own = m['email.account-unlinked.own']({}, say);
+  return contact ? [own, { text: m['email.account-unlinked.ask']({}, say), link: contact }] : [own];
+}
+
 /** What each account e-mail says, in `locale`, with where the instance takes reports, if it says. */
 function content(email: AccountEmail, locale: Locale, contact: string | null): Content {
   const say = { locale };
@@ -178,6 +192,7 @@ function content(email: AccountEmail, locale: Locale, contact: string | null): C
       done({}, say),
       notYou({}, say),
       ...(email.kind === 'email-changed' ? headsWayBack(contact, say) : []),
+      ...(email.kind === 'account-unlinked' ? wayToOwnData(contact, say) : []),
     ],
   };
 }

@@ -3,15 +3,13 @@
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
-  import QrCode from '#lib/components/QrCode.svelte';
+  import InvitationLink from '#lib/components/InvitationLink.svelte';
   import SetupContinue from '#lib/components/SetupContinue.svelte';
   import SetupStep from '#lib/components/SetupStep.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
-  import { useCopy } from '#lib/hooks/use-copy.svelte.js';
   import { useHeadProposals } from '#lib/hooks/use-head-proposals.svelte.js';
-  import { useShare } from '#lib/hooks/use-share.svelte.js';
   import { dayAndTime, weekDay } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { NewChildProblem, Role } from '@householdr/application';
@@ -19,8 +17,6 @@
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
-  const clipboard = useCopy();
-  const sharing = useShare();
   /** When the first plan comes, right after a head started the household (ADR-0007 §3). */
   const started = $derived.by(() => {
     if (!data.started) return '';
@@ -38,9 +34,9 @@
   /** What the last change to an invitation did, for the status message (UI-12). */
   const invitationStatus = $derived.by(() => {
     if (data.removed && !form) return m['household.removed']();
+    if (data.unlinked && !form) return m['household.unlinked']();
     if (form?.revoked) return m['household.revoked']({ name: nameOf(form.revoked) });
     if (form?.notInvitable) return m['household.not-invitable']();
-    if (form?.link && clipboard.copied === form.link) return m['household.copied']();
     return '';
   });
 
@@ -285,6 +281,18 @@
             </form>
           {/if}
 
+          {#if data.flags['account-unlinking'] && member.unlinkable}
+            <a
+              href={resolve('/households/[household]/members/[member]/account', {
+                household: params.household,
+                member: member.id,
+              })}
+              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+            >
+              {m['household.account']({ name: member.name })}
+            </a>
+          {/if}
+
           {#if member.removable}
             <a
               href={resolve('/households/[household]/members/[member]/remove', {
@@ -299,46 +307,12 @@
 
           {#if member.invitable}
             {#if form?.link && form.invited === member.id}
-              {@const link = form.link}
-              <div class="flex flex-col gap-2">
-                <Label for="link-{member.id}">{m['household.link']({ name: member.name })}</Label>
-                <Input
-                  id="link-{member.id}"
-                  readonly
-                  value={link}
-                  aria-describedby="link-help-{member.id}"
-                />
-                <p id="link-help-{member.id}" class="text-sm text-muted-foreground">
-                  {m['household.link-help']({ name: member.name })}
-                </p>
-                {#if sharing.supported}
-                  <Button
-                    type="button"
-                    onclick={() =>
-                      sharing.share({
-                        title: m['household.share-title']({ household: data.name }),
-                        text: m['household.share-text']({ household: data.name }),
-                        url: link,
-                      })}
-                  >
-                    {m['household.share']()}
-                  </Button>
-                {/if}
-                {#if clipboard.supported}
-                  <Button type="button" variant="outline" onclick={() => clipboard.copy(link)}>
-                    {m['household.copy']()}
-                  </Button>
-                {/if}
-                <!-- For when both are in the same room (ADR-0010 §5). -->
-                <p class="text-sm">{m['household.qr-help']({ name: member.name })}</p>
-                {#if form.qr}
-                  <QrCode
-                    size={form.qr.size}
-                    path={form.qr.path}
-                    label={m['household.qr']({ name: member.name })}
-                  />
-                {/if}
-              </div>
+              <InvitationLink
+                link={form.link}
+                qr={form.qr}
+                name={member.name}
+                household={data.name}
+              />
             {:else if member.invitationDaysLeft !== null}
               <p class="text-sm">
                 {m['household.link-out']({ count: member.invitationDaysLeft })}
