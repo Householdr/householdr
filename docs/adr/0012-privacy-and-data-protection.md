@@ -433,8 +433,8 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   ([ADR-0018](0018-household-safety.md) §5), which every member sees while it is open.
 
 > **Clarification (2026-12-23):** when a suspension pauses a household whose deletion had already
-> started ([ADR-0018](0018-household-safety.md) §8, clarification), its 14 days stand still until it
-> resumes. Its heads can restore it then.
+> started ([ADR-0018](0018-household-safety.md) §8, clarification), its 14 days stand still until one
+> of its heads can act as head again, not only until it resumes. Its heads can restore it then.
 
 ### 7. Children
 

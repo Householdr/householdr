@@ -317,16 +317,19 @@ These are excluded on purpose, however often they are requested:
   > **A paused household** has no adult who can open it. Children with an account see one page there,
   > which says that it is paused and whom to contact, without a reason. They keep what
   > [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10 gives them. All of the
-  > household's open invitations are revoked.
+  > household's open invitations are revoked. A household that is closed for deletion stays closed
+  > ([ADR-0012](0012-privacy-and-data-protection.md) §6) and doesn't show this page.
   >
   > From the moment it pauses, its days count as the household being away
   > ([ADR-0005](0005-membership-and-availability.md) §5), as those of a closed one do
   > ([ADR-0012](0012-privacy-and-data-protection.md) §6, clarification), without a head having
   > marked it and without an entry in the activity log. No balance changes for those days; the days
   > before them are settled as usual. Unlike in ADR-0005 §5, tasks that are open when it pauses and
-  > whose time passes meanwhile also close as "away". A plan that is already published stays, and
-  > what is still open in it after the household resumes can be done. A week without a published
-  > plan isn't planned any more: the next plan is for the first full week.
+  > whose time passes meanwhile also close as "away". A one-off task that rolls over goes back into
+  > the pool for the next plan instead, with nothing owed for the pause. A plan that is already
+  > published stays, and what is still open in it after the household resumes can be done. A week
+  > without a published plan isn't planned any more: the next plan is for the first full week after
+  > the household resumes.
   >
   > **Inactivity periods** ([ADR-0012](0012-privacy-and-data-protection.md) §5) stand still while an
   > account is suspended or a household is paused.
@@ -347,8 +350,9 @@ These are excluded on purpose, however often they are requested:
   > an account is a separate step of the operator's.
   >
   > **Still to decide**, in an ADR of its own: how the only head of a paused household comes back when
-  > they can't recover the account, how long a pause may last, and what accepting a new invitation does
-  > to the old account. Suspension isn't built before that.
+  > they can't recover the account, what applies when that head is suspended for misuse, how long a
+  > pause may last, and what accepting a new invitation does to the old account. Suspension isn't
+  > built before that.
   >
   > **Leaving and deleting.** A suspended adult can't be named as successor, and the pages leave them
   > out of the names. Where only suspended adults with an account would remain, the pages say that the
