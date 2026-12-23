@@ -435,7 +435,7 @@
     "needsReview": ["nl"]
   },
   "email.passkey-recovered.done": {
-    "note": "First line of the passkey-recovered e-mail: what happened, and what a passkey can do.",
+    "note": "First line of the passkey-recovered e-mail: what happened, what a passkey can do, and that the older ones still work (ADR-0010 §8, clarification).",
     "needsReview": ["nl"]
   },
   "email.passkey-recovered.not-you": {
@@ -499,7 +499,7 @@
     "needsReview": ["nl"]
   },
   "sign-in.passkey-added": {
-    "note": "Status on the sign-in page after a new passkey was registered through a reset link (ADR-0010 §8). Same pattern as sign-in.password-changed.",
+    "note": "Status on the sign-in page after a new passkey was registered through a reset link, with how to remove the passkey of a lost device (ADR-0010 §8, clarification).",
     "needsReview": ["nl"]
   },
   "forgot.title": {
