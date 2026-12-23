@@ -190,8 +190,8 @@ jobs:
     needs: bundle
     if: inputs.e2e
     runs-on: ubuntu-24.04
-    # The job runs about 8 minutes (ADR-0009 §4: a little above its normal duration).
-    timeout-minutes: 10
+    # The job runs 8 to 9 minutes, and over 10 on a slow runner (ADR-0009 §4: a little above that).
+    timeout-minutes: 15
     # The test server's database, as for the unit tests: throwaway, and reachable only from this job.
     # And the mail server the worker sends to, whose API the tests read the e-mails from.
     services:
