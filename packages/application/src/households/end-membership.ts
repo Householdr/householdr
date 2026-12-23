@@ -84,8 +84,8 @@ interface Ending {
  * start after now; the others go once this week is settled, which counts them. A profile with
  * nothing to keep is deleted instead, unless a head removed a child's guardian once the household
  * has started: their record stays, so that the activity log still shows that a head removed them
- * (ADR-0029), or the household is closed. Its caller holds the household's planning lock, as drafting does, and decides who may
- * end it.
+ * (ADR-0029), or the household is closed. Its caller holds the household's planning lock, as
+ * drafting does, and decides who may end it.
  */
 export async function endMembership(
   tx: Transaction,
