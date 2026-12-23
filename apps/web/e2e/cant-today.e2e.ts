@@ -64,6 +64,24 @@ for (const javaScriptEnabled of [true, false]) {
         days.length === 1 ? 'Can’t today.' : `Can’t until the end of ${weekDay(last, 'en-BE')}.`,
       );
     });
+
+    test('beside it, the last day of days away keeps its own field (UI-6)', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/availability`);
+      const you = page.getByRole('region', { name: 'Robin (you)' });
+      const [first, last] = [today().add({ days: 7 }), today().add({ days: 9 })].map(String);
+      await you.getByLabel('First day').fill(first ?? '');
+      await you.getByLabel('Last day').fill(last ?? '');
+      // The other last day is still today, as nobody changed it.
+      await expect(you.getByLabel('Until the end of')).toHaveValue(today().toString());
+      await you.getByRole('button', { name: 'Add' }).click();
+      await expect(you.getByRole('status')).toHaveText('The days away are added.');
+    });
   });
 }
 
