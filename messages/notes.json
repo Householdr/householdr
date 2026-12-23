@@ -2707,7 +2707,7 @@
     "needsReview": ["nl"]
   },
   "remove.history": {
-    "note": "What stays and what moves: their history and frozen balance stay, shown as 'Former member' (as the history words it), their open tasks go to the others.",
+    "note": "What stays and what moves: their history stays, shown as 'Former member' (as the history words it), their balance is settled for this week up to the moment they are removed and then stays as it is, and their open tasks go to others who can do them; one nobody can do goes to nobody (ADR-0005 §4).",
     "needsReview": ["nl"]
   },
   "remove.child": {
@@ -3791,7 +3791,7 @@
     "needsReview": ["nl"]
   },
   "delete-profile.history": {
-    "note": "What stays: the household's records of what they did, without their name (ADR-0012 §6). 'Former member' as the history words it.",
+    "note": "What stays: the household's records of what they did, without their name (ADR-0012 §6). 'Former member' as the history words it. Their open tasks go to others who can do them; one nobody can do goes to nobody (ADR-0005 §4).",
     "needsReview": ["nl"]
   },
   "delete-profile.consent": {
