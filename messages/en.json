@@ -161,13 +161,13 @@
   "email.password-changed.not-you": "Wasn’t it you? Then someone else can read your e-mail. Secure your e-mail account first, then choose a new password with “Forgot your password?” on the sign-in page. Then, on the security page, remove any passkeys you don’t recognise and make new recovery codes.",
   "email.passkey-added.subject": "A passkey was added to your Householdr account",
   "email.passkey-added.done": "A passkey was just added to your Householdr account. It signs in to your account without your password.",
-  "email.passkey-added.not-you": "Wasn’t it you? Then someone else is signed in to your account. On the security page, remove the passkey and sign out all other devices, then choose a new password with “Forgot your password?” on the sign-in page.",
+  "email.passkey-added.not-you": "Wasn’t it you? Then someone else is signed in to your account. Choose a new password with “Forgot your password?” on the sign-in page: that signs out every device. Then, on the security page, remove the passkey if it is still there, and sign out all other devices.",
   "email.passkey-recovered.subject": "A new passkey was added to your Householdr account",
   "email.passkey-recovered.done": "A new passkey was just added to your Householdr account with the link from an e-mail, and every device was signed out. It signs in to your account without your password. Your other passkeys and your password, if you have one, still work. If you lost a device, remove its passkey on the security page.",
   "email.passkey-recovered.not-you": "Wasn’t it you? Then someone else can read your e-mail. Secure your e-mail account first. Then sign in, or use “Forgot your password?” on the sign-in page if that no longer works. On the security page, sign out all other devices, remove the passkeys you don’t recognise, choose a new password and make new recovery codes.",
   "email.recovered-with-code.subject": "Someone got back into your Householdr account with a recovery code",
-  "email.recovered-with-code.done": "Someone just used your e-mail address and one of your recovery codes to set a new password or passkey for your Householdr account. Every device was signed out. Passkeys you already had still work. If you lost a device, remove its passkey on the security page.",
-  "email.recovered-with-code.not-you": "Wasn’t it you? Then someone else has one of your recovery codes. Choose a new password with “Forgot your password?” on the sign-in page. Then, on the security page, remove any passkeys you don’t recognise and make new recovery codes.",
+  "email.recovered-with-code.done": "Someone just used your e-mail address and one of your recovery codes to set a new password or passkey for your Householdr account. Every device was signed out. Passkeys you already had still work. If you lost a device, you can remove its passkey on the security page after 7 days.",
+  "email.recovered-with-code.not-you": "Wasn’t it you? Then someone else has one of your recovery codes. Within 7 days, use “Forgot your password?” on the sign-in page and open the link we e-mail you. It removes every password and passkey set since, and gives you new recovery codes. In those 7 days, whoever it was can’t change your e-mail address or delete your account.",
   "email.passkey-removed.subject": "A passkey was removed from your Householdr account",
   "email.passkey-removed.done": "A passkey was just removed from your Householdr account. It no longer signs in.",
   "email.passkey-removed.not-you": "Wasn’t it you? Then someone else is signed in to your account. On the security page, sign out all other devices, then choose a new password with “Forgot your password?” on the sign-in page.",
@@ -188,7 +188,7 @@
   "email.new-browser.not-you": "Wasn’t it you? Then someone else can get into your account. Use “Forgot your password?” on the sign-in page to choose a new password: that signs out every device. Then remove any passkeys you don’t recognise on the security page.",
   "sign-in.forgot-password": "Forgot your password?",
   "sign-in.password-changed": "Your password is changed. Sign in with the new one.",
-  "sign-in.passkey-added": "Your new passkey is added. Sign in with it. If you lost a device, remove its passkey on the security page: until then it still works.",
+  "sign-in.passkey-added": "Your new passkey is added. Sign in with it. If you lost a device, remove its passkey on the security page: until then it still works. If you used a recovery code, that works only after 7 days.",
   "forgot.title": "Forgot your password?",
   "forgot.page-title": "Forgot your password? · Householdr",
   "forgot.intro": "Enter the e-mail address of your account, and we’ll send you a link to choose a new password.",
@@ -210,6 +210,7 @@
   "reset.title": "Choose a new password",
   "reset.page-title": "Choose a new password · Householdr",
   "reset.account": "For the Householdr account of {email}.",
+  "reset.undoes": "Your account was recovered with a recovery code. Choosing a new password or adding a passkey here undoes that: every password and passkey set since is removed, and you get ten new recovery codes, as the old ones stop working.",
   "reset.password": "New password",
   "reset.hint": "At least 12 characters, and no other rules.",
   "reset.submit": "Save the new password",
@@ -218,7 +219,8 @@
   "reset.too-long": "Use at most 128 characters.",
   "reset.breached": "This password appeared in a data breach elsewhere, so others may try it. Choose another one.",
   "reset.passkey": "Or add a new passkey",
-  "reset.passkey-intro": "Lost your passkey? Add a new one on this device, and keep your password as it is, if you have one. Every device is signed out, and you sign in with the new passkey.",
+  "reset.passkey-intro": "Lost your passkey? Add a new one on this device. Every device is signed out, and you sign in with the new passkey.",
+  "reset.passkey-keeps": "Your password, if you have one, stays as it is.",
   "reset.passkey-submit": "Add a new passkey",
   "reset.passkey-failed": "Adding a passkey didn’t work",
   "reset.passkey-not-added": "No passkey was added. Try again.",
@@ -1821,6 +1823,36 @@
         "who=you": "You unlinked {subject}’s account from their profile.",
         "who=to-you": "{actor} unlinked your earlier account from your profile.",
         "who=*": "{actor} unlinked {subject}’s account from their profile."
+      }
+    }
+  ],
+  "recovery-wait.security": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your account was recovered with a recovery code. To be safe, changing your e-mail address, removing a passkey, turning two-factor authentication on or off and making new recovery codes have to wait {count} more day.",
+        "countPlural=other": "Your account was recovered with a recovery code. To be safe, changing your e-mail address, removing a passkey, turning two-factor authentication on or off and making new recovery codes have to wait {count} more days."
+      }
+    }
+  ],
+  "recovery-wait.action": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your account was recovered with a recovery code. To be safe, this has to wait {count} more day.",
+        "countPlural=other": "Your account was recovered with a recovery code. To be safe, this has to wait {count} more days."
+      }
+    }
+  ],
+  "recovery-wait.head": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your account was recovered with a recovery code. To be safe, what only heads can do has to wait {count} more day.",
+        "countPlural=other": "Your account was recovered with a recovery code. To be safe, what only heads can do has to wait {count} more days."
       }
     }
   ],

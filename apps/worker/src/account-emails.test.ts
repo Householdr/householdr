@@ -174,7 +174,10 @@ describe('the passkey e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
   it('say a passkey was added or removed, and what to do if it wasn’t you, with no link', () => {
     const added = written({ kind: 'passkey-added', to: 'robin@example.org' });
     expect(added.subject).toBe('A passkey was added to your Householdr account');
-    expect(added.text).toContain('remove the passkey and sign out all other devices');
+    // The link comes first, and signing out other devices last.
+    expect(added.text).toContain(
+      'remove the passkey if it is still there, and sign out all other devices.',
+    );
     expect(added.html).not.toContain('<a ');
     const removed = written({ kind: 'passkey-removed', to: 'robin@example.org' });
     expect(removed.subject).toBe('A passkey was removed from your Householdr account');

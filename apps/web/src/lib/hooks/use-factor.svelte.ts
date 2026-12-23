@@ -6,7 +6,8 @@ import { useOneSubmit } from './use-one-submit.svelte.js';
 /** What a change's form action said about the factor that came with it (ADR-0028 §3). */
 interface FactorForm {
   change?: string;
-  factor?: 'factor' | 'incorrect' | 'incorrect-code' | 'last-code' | 'passkey' | 'wait';
+  factor?:
+    'factor' | 'incorrect' | 'incorrect-code' | 'last-code' | 'passkey' | 'wait' | 'recovery-wait';
   /** How long to wait, after repeated failures. */
   seconds?: number;
 }
@@ -18,10 +19,12 @@ interface PasskeyAttempts {
   clear: () => void;
 }
 
-/** What the security page knows of the factors: the last form's answer, and whether there's a password. */
+/** What the security page knows of the factors: the last form's answer, whether there's a password, and how long changes wait. */
 interface FactorData {
   form: FactorForm | null | undefined;
   password: boolean;
+  /** In how many days changes work, after a recovery with a code (ADR-0030 §2). */
+  waitDays: number | null;
 }
 
 /** How long to wait after repeated failures, in words. */
@@ -42,7 +45,7 @@ export function useFactor(data: () => FactorData, passkeys: PasskeyAttempts) {
    * elsewhere the page asks for it.
    */
   function problemOf(change: string, { inline = false } = {}) {
-    const { form, password } = data();
+    const { form, password, waitDays } = data();
     const passkeyFailed = password
       ? m['security.passkey-confirm-failed']()
       : m['security.factor-passkey-failed']();
@@ -63,6 +66,8 @@ export function useFactor(data: () => FactorData, passkeys: PasskeyAttempts) {
         return { message: passkeyFailed };
       case 'wait':
         return { message: waitFor(form.seconds ?? 0) };
+      case 'recovery-wait':
+        return { message: m['recovery-wait.action']({ count: waitDays ?? 0 }) };
       default:
         return undefined;
     }

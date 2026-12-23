@@ -60,7 +60,7 @@ afterAll(() => close());
  */
 const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.accounts': {
-    in: 'name email email_verified culture terms_version terms_accepted_at two_factor_enabled created_at',
+    in: 'name email email_verified culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until created_at',
     out: 'id image version updated_at',
     why: 'an id, always empty, and how updates are made',
   },
@@ -336,7 +336,13 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
     const until = new Date('2026-10-08T08:20:00Z');
     await db
       .update(accounts)
-      .set({ createdAt: at, termsVersion: '2026-10-01', termsAcceptedAt: at })
+      .set({
+        createdAt: at,
+        termsVersion: '2026-10-01',
+        termsAcceptedAt: at,
+        recoveredAt: at,
+        waitsUntil: until,
+      })
       .where(eq(accounts.id, id));
     await db
       .insert(credentials)
@@ -418,7 +424,12 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         createdAt: then,
       },
       newEmailToConfirm: 'new@example.org',
-      signIn: { password: true, twoFactor: false, passkeys: [{ ...device, addedAt: then }] },
+      signIn: {
+        password: true,
+        twoFactor: false,
+        recovery: { at: then, waitedUntil: until.toISOString() },
+        passkeys: [{ ...device, addedAt: then }],
+      },
       sessions: [
         {
           ...device,

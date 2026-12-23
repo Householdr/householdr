@@ -85,7 +85,7 @@ const founded = async ({ twoFactor = true, now = thursday } = {}) => {
   const { householdId } = result;
   const clock = settableClock(now);
   const as = async (accountId: string): Promise<HouseholdContext> => {
-    const member = await membership({ db }, accountId, householdId);
+    const member = await membership({ db, clock }, accountId, householdId);
     if (!member) throw new Error('Not a member');
     return { db, clock, householdId, member };
   };

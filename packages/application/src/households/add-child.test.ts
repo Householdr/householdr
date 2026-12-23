@@ -75,9 +75,9 @@ const founded = async ({ twoFactor = true, now = '2026-10-08T08:00:00Z' } = {}) 
     },
   );
   if (!result.ok) throw new Error(`Not created: ${result.error}`);
-  const member = await membership({ db }, account, result.householdId);
-  if (!member) throw new Error('Not a member');
   const clock = settableClock(Temporal.Instant.from(now));
+  const member = await membership({ db, clock }, account, result.householdId);
+  if (!member) throw new Error('Not a member');
   return { db, clock, consentText, householdId: result.householdId, member, account };
 };
 

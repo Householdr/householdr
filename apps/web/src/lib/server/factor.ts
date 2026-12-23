@@ -14,6 +14,7 @@ export const factorOf = (form: FormData, request: Request, address: string): Fac
 });
 
 const failures: readonly string[] = [
+  'recovery-wait',
   'factor',
   'incorrect',
   'incorrect-code',

@@ -463,7 +463,7 @@
     "needsReview": ["nl"]
   },
   "email.passkey-added.not-you": {
-    "note": "For someone who didn't add it: someone else is signed in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "note": "For someone who didn't add it: someone else is signed in. In this order: removing a passkey can wait 7 days until a link from an e-mail is used (ADR-0030 §2), and signing out other devices comes last. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
     "needsReview": ["nl"]
   },
   "email.passkey-recovered.subject": {
@@ -559,7 +559,7 @@
     "needsReview": ["nl"]
   },
   "sign-in.passkey-added": {
-    "note": "Status on the sign-in page after a new passkey was registered through a reset link, with how to remove the passkey of a lost device (ADR-0010 §8, clarification).",
+    "note": "Status on the sign-in page after a new passkey was registered through a reset link or with a recovery code, with how to remove the passkey of a lost device (ADR-0010 §8, clarification), which waits 7 days after a recovery code (ADR-0030 §2).",
     "needsReview": ["nl"]
   },
   "forgot.title": {
@@ -610,6 +610,10 @@
     "note": "Below the title of the page to choose a new password or add a passkey: whose account it is for, by its e-mail address.",
     "needsReview": ["nl"]
   },
+  "reset.undoes": {
+    "note": "Above both forms of the page reached from the reset link, when someone got back in with a recovery code in the last 7 days (ADR-0030 §2): what saving a new password or adding a passkey there does.",
+    "needsReview": ["nl"]
+  },
   "reset.password": {
     "note": "Label of the new password field.",
     "needsReview": ["nl"]
@@ -644,6 +648,10 @@
   },
   "reset.passkey-intro": {
     "note": "Below reset.passkey: what it does.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-keeps": {
+    "note": "After reset.passkey-intro, except when reset.undoes shows.",
     "needsReview": ["nl"]
   },
   "reset.passkey-submit": {
@@ -5352,6 +5360,18 @@
   },
   "activity.account-unlinked": {
     "note": "Activity log entry: {actor} unlinked an account from {subject}'s profile, or invited them again and another account joined (ADR-0018 §5). {who} picks the wording: 'you' when the reader did it, 'to-you' when it is the reader's profile, who joined with another account since, '*' otherwise.",
+    "needsReview": ["nl"]
+  },
+  "recovery-wait.security": {
+    "note": "At the top of the security page, for 7 days after someone got back in with a recovery code: which changes there wait (ADR-0030 §2).",
+    "needsReview": ["nl"]
+  },
+  "recovery-wait.action": {
+    "note": "In place of the button for downloading your data, deleting your account, approving a device or leaving a household that closes with it, and when a change on the security page is refused: for 7 days after someone got back in with a recovery code (ADR-0030 §2). “This” is what the page or form is for.",
+    "needsReview": ["nl"]
+  },
+  "recovery-wait.head": {
+    "note": "On a household's page and the page to step down as head, in place of what a head can do: for 7 days after someone got back in with a recovery code (ADR-0030 §2). Also shown to a head without two factors, who needs those too afterwards.",
     "needsReview": ["nl"]
   },
   "activity.member-succeeded": {

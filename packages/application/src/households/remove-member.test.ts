@@ -87,7 +87,7 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
       showsName: false,
     });
     if (!accountId) throw new Error('No account');
-    expect(await membership({ db }, accountId, h.householdId)).toBeNull();
+    expect(await membership({ db, clock: h.clock }, accountId, h.householdId)).toBeNull();
     // What Alex had to do went to Robin.
     const plan = await h.plan(thisWeek);
     expect(new Set(plan?.rows.map((r) => r.member))).toEqual(new Set(['Robin']));

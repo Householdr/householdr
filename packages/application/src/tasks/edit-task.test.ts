@@ -58,9 +58,10 @@ const founded = async (twoFactor = true) => {
     },
   );
   if (!result.ok) throw new Error(`Not created: ${result.error}`);
-  const member = await membership({ db }, account.id, result.householdId);
+  const clock = settableClock(morning);
+  const member = await membership({ db, clock }, account.id, result.householdId);
   if (!member) throw new Error('Not a member');
-  return { db, clock: settableClock(morning), householdId: result.householdId, member };
+  return { db, clock, householdId: result.householdId, member };
 };
 type Head = Awaited<ReturnType<typeof founded>>;
 

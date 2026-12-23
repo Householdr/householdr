@@ -7,7 +7,7 @@ import { createAuth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
 import { challengeOf } from './factor';
-import { CodeUsed, redeemCode } from './code-recovery';
+import { CodeUsed, redeemCode, undoRecovery } from './code-recovery';
 import { AccountGone, holdAccount } from './holds';
 import { accountRecovering, hashOf, resetLinkId } from './links';
 import { challengeHeaders } from './passkey-sign-up';
@@ -128,9 +128,11 @@ class NotRecovered extends Error {
 
 /**
  * Registers the passkey the browser made for a challenge of `recoveryPasskeyOptions`, with the same
- * reset link, or the recovery code in its place (ADR-0030 §1), which it uses up (ADR-0010 §8). It ends every session of the account and a change of
- * its address under way, and e-mails the member, as a new password does; nobody is signed in by it.
- * It is all one change: if it fails, the link and the sessions stay, and no passkey is kept.
+ * reset link, or the recovery code in its place (ADR-0030 §1), which it uses up (ADR-0010 §8). It
+ * ends every session of the account and a change of its address under way, and e-mails the member,
+ * as a new password does; nobody is signed in by it. A link by e-mail also undoes a recovery with a
+ * code of the last 7 days (ADR-0030 §2). It is all one change: if it fails, the link and the
+ * sessions stay, and no passkey is kept.
  */
 export async function recoverWithPasskey(
   context: PasskeysContext,
@@ -154,16 +156,18 @@ export async function recoverWithPasskey(
   if (!withCode && bound?.value !== recoveryChallengeValue(accountId, token, false)) {
     return { ok: false, error: 'failed' };
   }
-  let newCodes: NewCodes = {};
+  let newCodes: NewCodes;
   try {
-    await context.db.transaction(async (tx) => {
+    newCodes = await context.db.transaction(async (tx) => {
       await forgetEmailChanges(tx, accountId);
       // From here on no session starts, and a change that puts one in place of another is done.
       const { totp } = await holdAccount(tx, accountId);
       if (totp && !withCode) throw new NotRecovered('needs-code');
       // The library works through this transaction too.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
-      if (byCode) newCodes = await redeemCode(tx, auth, token, accountId, context.queue);
+      const codes = byCode
+        ? await redeemCode(tx, auth, token, accountId, context)
+        : await undoRecovery(tx, context, accountId);
       const { internalAdapter } = await auth.$context;
       const used = await internalAdapter.consumeVerificationValue(resetLinkId(token));
       if (used?.value !== accountId) throw new NotRecovered('expired');
@@ -189,6 +193,7 @@ export async function recoverWithPasskey(
       );
       // Signing in here next brings no second e-mail (ADR-0010 §2, clarification).
       await knowOnlyThisBrowser({ ...context, db: tx }, accountId, client);
+      return codes;
     });
   } catch (error) {
     if (error instanceof NotRecovered) return { ok: false, error: error.reason };

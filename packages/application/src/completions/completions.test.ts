@@ -62,7 +62,7 @@ const household = async ({ publish = true } = {}) => {
       .insert(members)
       .values({ householdId: h.householdId, name: 'Sam', role: 'adult', accountId: account.id }),
   );
-  const sam = await membership({ db }, account.id, h.householdId);
+  const sam = await membership({ db, clock: h.clock }, account.id, h.householdId);
   if (!sam) throw new Error('Sam is not a member');
   await h.task('Dishes', 20, 'daily', '2026-10-08');
   await h.task('Vacuum', 30, 'weekly', '2026-10-14');

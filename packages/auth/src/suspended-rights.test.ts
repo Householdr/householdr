@@ -207,6 +207,26 @@ describe('deleting a suspended account', () => {
     });
   });
 
+  it('doesn’t wait after a recovery with a code, nor does closing a household by leaving (ADR-0030 §2)', async () => {
+    const h = await ashLane();
+    const waitsUntil = new Date(context.clock.now().add({ hours: 24 }).epochMilliseconds);
+    for (const { id } of [h.robin, h.sam]) {
+      await context.db
+        .update(accounts)
+        .set({ recoveredAt: new Date(), waitsUntil })
+        .where(eq(accounts.id, id));
+      await suspend(id);
+    }
+    const { householdId: household } = h;
+    expect(await deleteForSuspended(context, { account: h.robin.id }, now)).toMatchObject({
+      ok: true,
+    });
+    expect(await leaveForSuspended(context, { account: h.sam.id, household }, now)).toMatchObject({
+      ok: true,
+      households: [{ closes: true }],
+    });
+  });
+
   it('leaves the day a household was closed as it was', async () => {
     const h = await ashLane();
     await suspend(h.robin.id);

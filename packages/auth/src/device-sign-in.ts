@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
-import type { Clock } from '@householdr/application';
+import { recoveryWait, type Clock, type RecoveryWaits } from '@householdr/application';
 import {
   countAllowed,
   deviceRequests,
@@ -227,6 +227,7 @@ export type ApproveDeviceResult =
   | { ok: true }
   /** The sign-in isn't recent: the person confirms it's them first (ADR-0010 §6). */
   | { ok: false; error: 'confirm' }
+  | RecoveryWaits
   /** It expired, was replaced, or was approved already. */
   | { ok: false; error: 'not-found' };
 
@@ -237,7 +238,7 @@ class NotWaiting extends Error {}
  * Approves signing the device that asks in to the session's own account (ADR-0010 §4). It needs a
  * recent sign-in (§6), is recorded as from `client` (ADR-0012 §2), and e-mails the holder. It goes
  * with the session that gave it: if that ends before the new device has collected its own, as every
- * recovery makes it (§8), nobody is signed in.
+ * recovery makes it (§8), nobody is signed in. It waits after a recovery with a code (ADR-0030 §2).
  */
 export async function approveDevice(
   context: DeviceSignInContext & { queue: JobQueue },
@@ -247,8 +248,9 @@ export async function approveDevice(
 ): Promise<ApproveDeviceResult> {
   const parsed = v.safeParse(approval, input);
   if (!parsed.success) return { ok: false, error: 'not-found' };
-  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
   const { accountId } = session;
+  if (await recoveryWait(context, accountId)) return { ok: false, error: 'recovery-wait' };
+  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
   try {
     const result = await whileSignedIn(context, session, async (tx, hold) => {
       await queueAccountEmail(tx, context.queue, accountId, 'device-approved');

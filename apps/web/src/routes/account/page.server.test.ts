@@ -74,12 +74,14 @@ describe('the account page (ADR-0012 §6)', () => {
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin', email, version: 1 },
       dataExport: { state: 'none', confirm: false },
+      waitDays: null,
       formerHouseholds: [],
     });
     expect(await named(locals, { name: 'Robin Peeters', version: '1' })).toEqual({ saved: true });
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin Peeters', email, version: 2 },
       dataExport: { state: 'none', confirm: false },
+      waitDays: null,
       formerHouseholds: [],
     });
   });

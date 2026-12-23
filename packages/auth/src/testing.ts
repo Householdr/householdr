@@ -253,9 +253,9 @@ export async function testAccounts(url: string) {
         .from(accounts)
         .where(eq(accounts.email, email));
       if (!account) throw new Error('No such account');
-      const member = await membership({ db }, account.id, householdId);
-      if (!member) throw new Error('Not a member');
       const clock = { now: () => Temporal.Now.instant() };
+      const member = await membership({ db, clock }, account.id, householdId);
+      if (!member) throw new Error('Not a member');
       for (const name of names) {
         const result = await addTask(
           { db, clock, householdId, member },

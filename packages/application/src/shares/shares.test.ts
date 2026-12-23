@@ -91,7 +91,7 @@ const household = async (now = '2026-10-08T08:00:00Z') => {
   };
   const clock = settableClock(Temporal.Instant.from(now));
   const as = async (account: string): Promise<HouseholdContext> => {
-    const member = await membership({ db }, account, householdId);
+    const member = await membership({ db, clock }, account, householdId);
     if (!member) throw new Error('Not a member');
     return { db, clock, householdId, member };
   };

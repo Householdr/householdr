@@ -44,9 +44,9 @@ const founded = async (name = 'Ash Lane', timeZone = 'Europe/Brussels', country 
     { name, headName: 'Robin', country, timeZone, language: 'en', weekStartDay: 1, adult: true },
   );
   if (!result.ok) throw new Error(`Not created: ${result.error}`);
-  const member = await membership({ db }, account.id, result.householdId);
-  if (!member) throw new Error('Not a member');
   const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+  const member = await membership({ db, clock }, account.id, result.householdId);
+  if (!member) throw new Error('Not a member');
   return { db, clock, householdId: result.householdId, member };
 };
 

@@ -49,7 +49,10 @@
     fieldsOf: factorField,
     asking,
     afterChange,
-  } = useFactor(() => ({ form, password: data.factor.password }), passkeys);
+  } = useFactor(
+    () => ({ form, password: data.factor.password, waitDays: data.waitDays }),
+    passkeys,
+  );
 
   /**
    * Whether a passkey can confirm a change here: the account has one, and the browser can. Null
@@ -156,6 +159,8 @@
         return m['security.setup-gone']();
       case 'unavailable':
         return m['security.two-factor-unavailable']();
+      case 'recovery-wait':
+        return m['recovery-wait.action']({ count: data.waitDays ?? 0 });
       case 'head':
         return m['security.two-factor-head']();
       default:
@@ -220,6 +225,11 @@
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold">{m['security.title']()}</h1>
+
+  {#if data.waitDays}
+    <!-- What waits after a recovery with a code, before anyone tries (ADR-0030 §2). -->
+    <p class="rounded-lg border p-4">{m['recovery-wait.security']({ count: data.waitDays })}</p>
+  {/if}
 
   <section aria-labelledby="devices" class="flex flex-col gap-4">
     <h2 id="devices" tabindex="-1" bind:this={heading} class="text-lg font-semibold">

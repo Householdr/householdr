@@ -7,7 +7,7 @@ import {
   members,
   type Transaction,
 } from '@householdr/db';
-import { can, hasTwoFactors } from '@householdr/domain';
+import { can } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { asMember, profile } from '../availability/whose';
@@ -17,7 +17,7 @@ import type { HouseholdContext } from './context';
 import { isCurrentMember } from './former-members';
 import { becomeAdult, becomeHead, isHeadNow } from './head-proposals';
 import { whom, type RemovingContext } from './remove-member';
-import { signInMethods } from './sign-in-methods';
+import { hasHeadPowers } from './sign-in-methods';
 
 /** Member `memberId` of the household now, with their name. */
 async function current(tx: Transaction, memberId: string) {
@@ -210,7 +210,7 @@ export async function answerHeadProposal(
       .from(accounts)
       .where(eq(accounts.id, asked.accountId))
       .for('no key update');
-    if (!hasTwoFactors(await signInMethods(tx, asked.accountId))) {
+    if (!(await hasHeadPowers({ db: tx, clock: context.clock }, asked.accountId))) {
       return { ok: false, error: 'two-factors' };
     }
     await becomeHead(tx, self.id);

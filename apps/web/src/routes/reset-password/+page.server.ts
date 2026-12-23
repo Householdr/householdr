@@ -19,6 +19,8 @@ export const load: PageServerLoad = async ({ cookies }) => {
     // The address of the account the link is for; null for a link that no longer works.
     account: link?.email ?? null,
     code: link?.code ?? false,
+    // Whether using it undoes a recovery with a code (ADR-0030 §2).
+    undoes: link?.undoes ?? false,
     passkey: await recoversPasskey(context, token),
   };
 };
