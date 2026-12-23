@@ -5425,5 +5425,85 @@
   "paused.account": {
     "note": "Link to the child's own account page.",
     "needsReview": ["nl"]
+  },
+  "how-it-works.link": {
+    "note": "Link on a household's page to the page on how the app works (ADR-0007 §5).",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.page-title": {
+    "note": "Browser title of the page on how the app works.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.title": {
+    "note": "Heading of the page someone sees right after creating their account, and can open again later (ADR-0007 §5).",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.continue": {
+    "note": "Link under the heading, to skip the page, and button at its end: both go to the household.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.plan-title": {
+    "note": "Heading of the first point on how the app works. Children see it too.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.plan": {
+    "note": "How a plan is made.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.points-title": {
+    "note": "Heading of the second point. Children see it too.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.points": {
+    "note": "What points and balances are. It must never sound like a punishment (UI-24).",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.comparisons": {
+    "note": "Under the heading comparisons.title. The last sentence is a caution: whoever uses a shared device sees the account signed in there.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.privacy-title": {
+    "note": "Heading of the short version of the privacy policy (ADR-0012 §9). Children see it too.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.privacy-kept": {
+    "note": "Short version of the privacy policy, true for every instance (ADR-0012 §1, §2).",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.privacy-seen": {
+    "note": "Short version of the privacy policy: who sees what (ADR-0012 §3).",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.privacy-yours": {
+    "note": "Short version of the privacy policy: your rights (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.install-title": {
+    "note": "Heading of the point on installing the app. Children see it too.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.install": {
+    "note": "Use the names Safari gives its own buttons in this language.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.child-plan": {
+    "note": "For children, simpler still (UI-23): how a plan is made.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.child-points": {
+    "note": "For children: what points are, and that missing a task is never punished.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.child-comparisons": {
+    "note": "For children: who sees their answers (ADR-0012 §7).",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.child-privacy": {
+    "note": "For children: the short version of the privacy policy.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.child-install": {
+    "note": "For children, under a heading that says it is about iPhones and iPads.",
+    "needsReview": ["nl"]
   }
 }
