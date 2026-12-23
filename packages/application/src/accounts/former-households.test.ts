@@ -98,7 +98,7 @@ describe('formerHouseholdsOf (ADR-0018 §2, clarifications)', () => {
     await h.inIt((tx) => tx.update(households).set({ closedAt: new Date() }));
     expect(await listed(alex)).toEqual(before);
     expect(
-      await changeShownAs(alex, { household: h.householdId, ...before[0], shownAs: 'name' }),
+      await changeShownAs(alex, { ...before[0], household: h.householdId, shownAs: 'name' }),
     ).toEqual({ ok: true });
     await h.inIt((tx) => tx.delete(households));
     expect(await listed(alex)).toEqual([]);
