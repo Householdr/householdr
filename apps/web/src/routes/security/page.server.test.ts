@@ -84,7 +84,6 @@ const on = {
   'profile-corrections': false,
   'profile-deletion': false,
   'email-change': false,
-  'data-export': false,
   'former-households': false,
 };
 type Locals = App.Locals;
