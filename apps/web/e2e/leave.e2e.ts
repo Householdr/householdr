@@ -131,7 +131,7 @@ for (const javaScriptEnabled of [true, false]) {
       );
     });
 
-    test('is warned first when leaving closes the household since the page was opened', async ({
+    test('is shown the page again when leaving closes the household by now', async ({
       page,
       browser,
       accounts,
@@ -158,12 +158,20 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Leave the household' }).click();
       const refused = page.getByRole('region', { name: 'You’re still in the household' });
       await expect(refused).toBeFocused();
-      await expect(refused).toContainText('so leaving closes it');
+      await expect(refused).toContainText('The household changed since you opened this page');
       await expect(warning).toHaveCount(1);
       await expect(page.getByRole('radio', { name: 'Under your name, Alex' })).toBeChecked();
       if (javaScriptEnabled) await expectAccessible(page, 'warned that it closes');
-      // Only that once.
+      // Sam joins before Alex sends it again, so it closes no longer, and Sam becomes head.
+      const sam = { email: `${testInfo.testId}-sam@example.org`, password: account.password };
+      await accounts.add(sam);
+      await accounts.addMember(sam.email, id, 'Sam');
       await page.getByRole('button', { name: 'Leave and close the household' }).click();
+      await expect(refused).toBeFocused();
+      await expect(warning).toHaveCount(0);
+      await expect(page.getByRole('radio', { name: 'No one in particular: Sam' })).toBeChecked();
+      if (javaScriptEnabled) await expectAccessible(page, 'no longer closes');
+      await page.getByRole('button', { name: 'Leave the household' }).click();
       await expect(page).toHaveURL('/?left');
     });
 

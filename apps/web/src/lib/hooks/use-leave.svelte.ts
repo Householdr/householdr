@@ -4,13 +4,12 @@ import { m } from '#lib/paraglide/messages.js';
 import type { SupportService } from '@householdr/domain';
 
 /** Why leaving didn't go through, from the form action's error code. */
-type LeaveProblem = 'invalid' | 'successor' | 'closes';
+type LeaveProblem = 'invalid' | 'successor' | 'changed';
 
 const problems: Record<LeaveProblem, () => string> = {
   invalid: m['leave.invalid'],
   successor: m['leave.successor-gone'],
-  // The warning itself, which takes the focus as any reason does (UI-10).
-  closes: m['leave.last-adult'],
+  changed: m['leave.changed'],
 };
 
 /** Stands for the website in the support line, to put its link there: a character no message has. */

@@ -13,11 +13,8 @@ interface OwnEnding {
   showsName: boolean;
   /** Who the household's last head names head; null leaves it to the rule. */
   successor: string | null;
-  /**
-   * Whether they were warned that it closes the household, as whoever would leave it without an
-   * adult with an account is before they leave (ADR-0018 §2).
-   */
-  warnedItCloses: boolean;
+  /** What they were told leaving does to the household, as `outcomeOf` says it. */
+  expected: string;
 }
 
 type EndOwnMembershipResult =
@@ -27,8 +24,16 @@ type EndOwnMembershipResult =
   | { ok: false; error: 'not-allowed' }
   /** The member the last head named can't become head: not an adult of it with an account. */
   | { ok: false; error: 'successor' }
-  /** It would close the household, which they weren't warned of. Once they are, it goes through. */
-  | { ok: false; error: 'closes' };
+  /** Leaving does something else to the household than they were told (`outcomeOf`). */
+  | { ok: false; error: 'changed' };
+
+/**
+ * What leaving does to the household besides ending the membership, for someone who names no one,
+ * from who can become head, `candidates`: null unless they are the last head. It `closes`, or the
+ * role passes by the rule to the member of this id; empty when neither (ADR-0018 §2, clarification).
+ */
+export const outcomeOf = (candidates: readonly { id: string }[] | null): string =>
+  candidates === null ? '' : (candidates[0]?.id ?? 'closes');
 
 /**
  * Ends the membership of member `memberId` as leaving does (ADR-0005 §4, ADR-0018 §2, with their
@@ -47,7 +52,7 @@ export async function endOwnMembership(
   tx: Transaction,
   { householdId, clock }: { householdId: string; clock: Clock },
   memberId: string,
-  { showsName, successor, warnedItCloses }: OwnEnding,
+  { showsName, successor, expected }: OwnEnding,
 ): Promise<EndOwnMembershipResult> {
   // Locked, as drafting locks it: leaving changes plans.
   const planning = await planningOf(tx, { lock: true });
@@ -61,16 +66,16 @@ export async function endOwnMembership(
   // The role passes as they leave (ADR-0018 §2, clarification).
   let next: { id: string; named: boolean } | null = null;
   let closes = false;
-  if (await isLastHead(tx, self)) {
-    const candidates = await successors(tx);
-    const [longest] = candidates;
-    // Whoever else could head it may have left since the page was opened (ADR-0018 §2).
-    if (!longest && !warnedItCloses) return { ok: false, error: 'closes' };
-    const named = successor === null ? null : candidates.find(({ id }) => id === successor);
-    if (named === undefined) return { ok: false, error: 'successor' };
-    if (named) next = { id: named.id, named: true };
-    else if (longest) next = { id: longest.id, named: false };
-    else closes = true;
+  const candidates = (await isLastHead(tx, self)) ? await successors(tx) : null;
+  const named = successor === null ? undefined : candidates?.find(({ id }) => id === successor);
+  if (named) next = { id: named.id, named: true };
+  else {
+    const [longest] = candidates ?? [];
+    if (longest && successor !== null) return { ok: false, error: 'successor' };
+    // Others may have joined or left since they were told.
+    if (outcomeOf(candidates) !== expected) return { ok: false, error: 'changed' };
+    if (longest) next = { id: longest.id, named: false };
+    else closes = candidates !== null;
   }
   const now = clock.now();
   await endMembership(tx, { householdId, planning, now }, self.id, { showsName });

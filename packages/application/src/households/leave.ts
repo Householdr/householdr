@@ -2,7 +2,7 @@ import { households, inHousehold, members } from '@householdr/db';
 import { can, supportServiceIn, type SupportService } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { endOwnMembership } from './end-own-membership';
+import { endOwnMembership, outcomeOf } from './end-own-membership';
 import { isCurrentMember } from './former-members';
 import { isLastHead, successors } from './succession';
 import type { HouseholdContext } from './membership';
@@ -11,13 +11,13 @@ import type { HouseholdContext } from './membership';
  * What leaving sends (CODE-12): how the household's history shows the member from now on, as
  * "Former member" or under their name (ADR-0018 §2, clarification), and from the household's last
  * head, who they name head, if anyone: empty leaves it to the rule (ADR-0018 §2, clarification).
- * Nothing else is asked, no reason (ADR-0018 §2). With them, whether the page warned that leaving
- * closes the household.
+ * Nothing else is asked, no reason (ADR-0018 §2). With them, what the page said leaving does to
+ * the household, as `leaveOptions` gave it.
  */
 const leaving = v.object({
   shownAs: v.picklist(['former member', 'name']),
   successor: v.optional(v.union([v.literal(''), v.pipe(v.string(), v.uuid())]), ''),
-  warnedItCloses: v.optional(v.boolean(), false),
+  expected: v.optional(v.union([v.picklist(['', 'closes']), v.pipe(v.string(), v.uuid())]), ''),
 });
 
 type LeaveHouseholdResult =
@@ -30,8 +30,8 @@ type LeaveHouseholdResult =
   | { ok: false; error: 'not-allowed' }
   /** The member the last head named can't become head: not an adult of it with an account. */
   | { ok: false; error: 'successor' }
-  /** Leaving would close the household, which the page they sent didn't warn of (ADR-0018 §2). */
-  | { ok: false; error: 'closes' }
+  /** Leaving does something else to the household by now than the page they sent said. */
+  | { ok: false; error: 'changed' }
   /** Not a way to be shown, or not a member to name. */
   | { ok: false; error: 'invalid' };
 
@@ -42,8 +42,8 @@ type LeaveHouseholdResult =
  * they named, who is asked later whether they take it on, or else to the adult with an account
  * longest in the household. With no other adult with an account to become head, leaving closes
  * the household at that moment: nobody can open it any more, and nothing is planned or sent for it
- * (ADR-0018 §2, clarification). It does so only once they were warned of it: if that became so
- * after their page was opened, they are told first, and it is the only thing that holds them up.
+ * (ADR-0018 §2, clarification). Leaving does what the page said, or changes nothing, so the page
+ * can say how it is now: that the household closes or stays, and who becomes head by the rule.
  * The household sees only that they are no longer in it, and who its heads are: nothing is logged,
  * and only its heads are told, in the app, that the membership ended; not even whoever gets a task
  * of theirs is (ADR-0018 §7–§8; ADR-0014 §2, clarification). An adult
@@ -60,12 +60,12 @@ export async function leaveHousehold(
   const parsed = v.safeParse(leaving, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { householdId } = context;
-  const { shownAs, successor, warnedItCloses } = parsed.output;
+  const { shownAs, successor, expected } = parsed.output;
   return inHousehold(context.db, householdId, (tx) =>
     endOwnMembership(tx, { householdId, clock: context.clock }, self.id, {
       showsName: shownAs === 'name',
       successor: successor === '' ? null : successor,
-      warnedItCloses,
+      expected,
     }),
   );
 }
@@ -83,6 +83,8 @@ type LeaveOptionsResult =
        * warns of (ADR-0018 §2, clarification).
        */
       successors: { id: string; name: string }[] | null;
+      /** What the page says leaving does to the household, which it sends back (`outcomeOf`). */
+      expected: string;
       /** The support service of the household's country, if there is one (ADR-0018 §8). */
       support: SupportService | null;
     }
@@ -111,11 +113,13 @@ export async function leaveOptions(context: HouseholdContext): Promise<LeaveOpti
       .from(members)
       .where(and(eq(members.id, self.id), isCurrentMember));
     if (!own) return { ok: false, error: 'not-allowed' };
+    const candidates = (await isLastHead(tx, own)) ? await successors(tx) : null;
     return {
       ok: true,
       household: household.name,
       name: own.name,
-      successors: (await isLastHead(tx, own)) ? await successors(tx) : null,
+      successors: candidates,
+      expected: outcomeOf(candidates),
       support: supportServiceIn(household.country) ?? null,
     };
   });

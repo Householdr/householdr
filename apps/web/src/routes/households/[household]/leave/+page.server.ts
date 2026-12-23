@@ -17,8 +17,8 @@ async function householdContext(locals: App.Locals) {
 export const load = (async ({ locals }) => {
   const result = await leaveOptions(await householdContext(locals));
   if (!result.ok) error(403);
-  const { household, name, successors, support } = result;
-  return { household, name, successors, support };
+  const { household, name, successors, expected, support } = result;
+  return { household, name, successors, expected, support };
 }) satisfies PageServerLoad;
 
 /** A field as sent, if it was. */
@@ -31,8 +31,8 @@ export const actions = {
     const form = await request.formData();
     const [shownAs, successor] = [sent(form.get('shownAs')), sent(form.get('successor'))];
     // What the page they sent said, not what holds now (ADR-0018 §2).
-    const warnedItCloses = form.get('warned') === 'closes';
-    const result = await leaveHousehold(context, { shownAs, successor, warnedItCloses });
+    const expected = sent(form.get('expected'));
+    const result = await leaveHousehold(context, { shownAs, successor, expected });
     if (result.ok) redirect(303, '/?left');
     if (result.error === 'not-allowed') error(403);
     // The choices stay chosen (UI-10).

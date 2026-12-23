@@ -51,7 +51,7 @@ const at = (moment: string) => ({
 /** Alex leaves, and then Robin, the last adult with an account, which closes the household. */
 const closed = async (h: PlannedHousehold) => {
   expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
-  const last = await leaveHousehold(h.head, { shownAs: 'name', warnedItCloses: true });
+  const last = await leaveHousehold(h.head, { shownAs: 'name', expected: 'closes' });
   expect(last).toEqual({ ok: true, closed: true });
   return h;
 };
