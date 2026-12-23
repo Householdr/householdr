@@ -117,16 +117,21 @@ export async function prepareMorningEmail(
       .select({
         role: members.role,
         account: members.accountId,
-        to: accounts.email,
-        culture: accounts.culture,
         household: households.name,
         timeZone: households.timeZone,
       })
       .from(members)
-      .innerJoin(accounts, eq(accounts.id, members.accountId))
       .innerJoin(households, eq(households.id, members.householdId))
       .where(eq(members.id, job.member));
     if (!member?.account) return null;
+    // Held from before its address is read until the e-mail's unsubscribe link is made, so that the
+    // link is always for the address the e-mail goes to (ADR-0028 §1).
+    const [account] = await tx
+      .select({ to: accounts.email, culture: accounts.culture })
+      .from(accounts)
+      .where(eq(accounts.id, member.account))
+      .for('key share');
+    if (!account) return null;
     const rows = await tx
       .select({
         id: notifications.id,
@@ -184,8 +189,8 @@ export async function prepareMorningEmail(
     );
     if (told.length === 0) return null;
     return {
-      to: member.to,
-      culture: member.culture,
+      to: account.to,
+      culture: account.culture,
       household: member.household,
       day: now.toZonedDateTimeISO(member.timeZone).toPlainDate(),
       notifications: told.map(({ kind, weekStart, weekEnd }) => ({
