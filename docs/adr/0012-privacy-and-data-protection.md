@@ -148,6 +148,13 @@ touches it, and how people exercise their rights.
 > The second and the last are also forgotten at once when the household closes. All of these are
 > shown to nobody, and aren't in *Download my data* (§6): they only say what the worker has still to
 > do, and the file has the member's assignments and in-app notifications already.
+>
+> An **in-app notification** also keeps what it is about (the swap, the tasks, or the member no longer
+> in the household), and what the worker needs to send it: which tasks its change gave, when to decide
+> whether it needs the same day, and whether it counts toward the day's 5 (ADR-0014 §4, §5,
+> clarifications). These are left out of *Download my data* too, whose notifications keep their kind,
+> time and week.
+>
 > **Requests for a data export** are one more thing the rate-limit counters count per account, at
 > most 3 an hour and 12 a day, kept and forgotten as the others are.
 
