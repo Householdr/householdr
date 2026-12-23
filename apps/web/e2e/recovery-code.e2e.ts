@@ -106,7 +106,7 @@ test('what is risky waits 7 days, and a link from an e-mail undoes it (ADR-0030 
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, onboarding: true, 'account-deletion': true });
+  await forceFlags(context, baseURL, { ...flags, onboarding: true });
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   const code = await accounts.leaveOneRecoveryCode(account.email);
   await page.goto('/recovery-code');

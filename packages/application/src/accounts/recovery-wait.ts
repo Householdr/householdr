@@ -11,6 +11,15 @@ export interface RecoveryWaits {
   error: 'recovery-wait';
 }
 
+/** Who asks for what may wait. */
+export interface MayWait {
+  /**
+   * Whether the operator does it, once certain who asks (ADR-0018 §2, clarification): nothing waits
+   * then.
+   */
+  byOperator?: boolean;
+}
+
 /**
  * Until when the risky actions of the account wait, as someone got back into it with a recovery
  * code; null when they don't (ADR-0030 §2). This is the one place that says so: whatever waits asks

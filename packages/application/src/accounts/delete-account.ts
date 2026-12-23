@@ -21,7 +21,7 @@ import { endOwnMembership, outcomeOf } from '../households/end-own-membership';
 import { isLastHead, successors } from '../households/succession';
 import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
-import { recoveryWait, type RecoveryWaits } from './recovery-wait';
+import { recoveryWait, type MayWait, type RecoveryWaits } from './recovery-wait';
 
 // Deleting one's own account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications).
 
@@ -31,7 +31,7 @@ interface DeletionContext extends AccountContext {
   recentSignIn: boolean;
 }
 
-interface DeletingContext extends DeletionContext {
+interface DeletingContext extends DeletionContext, MayWait {
   clock: Clock;
   /**
    * Drops the account's e-mails and links that wait, and holds the account until `tx` ends, unless
@@ -264,7 +264,9 @@ export async function deleteAccount(
   input: unknown,
 ): Promise<DeleteAccountResult> {
   if (!mayDelete(context)) return { ok: false, error: 'not-allowed' };
-  if (await recoveryWait(context, context.account)) return { ok: false, error: 'recovery-wait' };
+  if (!context.byOperator && (await recoveryWait(context, context.account))) {
+    return { ok: false, error: 'recovery-wait' };
+  }
   if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
   const parsed = v.safeParse(deletion, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };

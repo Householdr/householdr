@@ -71,7 +71,7 @@ async function suspendedAccount(
 
 /** Its member in `household`, and what leaving does there; null when it can't leave it. */
 async function leaving({ db, clock }: RightsContext, account: string, household: string) {
-  const member = await membership({ db }, account, household);
+  const member = await membership({ db, clock }, account, household);
   if (!member) return null;
   const options = await leaveOptions({ db, clock, householdId: household, member });
   if (!options.ok) return null;
@@ -98,7 +98,7 @@ export async function leaveForSuspended(
   const { member, expected, ended } = left;
   if (!preview) {
     const result = await leaveHousehold(
-      { ...context, householdId: household, member },
+      { ...context, householdId: household, member, byOperator: true },
       { shownAs, expected },
     );
     if (!result.ok) {
@@ -121,6 +121,7 @@ export async function deleteForSuspended(
     account: account.id,
     // The operator is certain who asks, in place of a recent sign-in.
     recentSignIn: true,
+    byOperator: true,
     holdAccount: (tx: Parameters<typeof holdForDeletion>[0]) =>
       holdForDeletion(tx, { accountId: account.id }),
   };

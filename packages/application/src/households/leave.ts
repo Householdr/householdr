@@ -2,7 +2,7 @@ import { households, inHousehold, members } from '@householdr/db';
 import { can, supportServiceIn, type SupportService } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { memberWaits, type RecoveryWaits } from '../accounts/recovery-wait';
+import { memberWaits, type MayWait, type RecoveryWaits } from '../accounts/recovery-wait';
 import { endOwnMembership, outcomeOf } from './end-own-membership';
 import { isCurrentMember } from './former-members';
 import { isLastHead, successors } from './succession';
@@ -53,7 +53,7 @@ type LeaveHouseholdResult =
  * named head is told so, as the membership change a head needs.
  */
 export async function leaveHousehold(
-  context: HouseholdContext,
+  context: HouseholdContext & MayWait,
   input: unknown,
 ): Promise<LeaveHouseholdResult> {
   const self = context.member;
@@ -66,7 +66,8 @@ export async function leaveHousehold(
   const { shownAs, successor, expected } = parsed.output;
   return inHousehold(context.db, householdId, async (tx) => {
     // Only what the page said is done, so this is asked for whatever closes the household.
-    if (expected === 'closes' && (await memberWaits(tx, context.clock, self.id))) {
+    const mayWait = expected === 'closes' && !context.byOperator;
+    if (mayWait && (await memberWaits(tx, context.clock, self.id))) {
       return { ok: false, error: 'recovery-wait' } as const;
     }
     return endOwnMembership(tx, { householdId, clock: context.clock }, self.id, {
