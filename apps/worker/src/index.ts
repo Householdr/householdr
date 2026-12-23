@@ -97,6 +97,13 @@ export async function startWorker(env: Environment = process.env) {
 }
 
 /**
+ * For the queues of what should come on time: while jobs wait, the next one starts as soon as one is
+ * done, still one at a time, rather than at the next look two seconds later. An empty queue is
+ * looked at every two seconds, as the others are.
+ */
+const promptly = { burstWhenBatchFull: true };
+
+/**
  * Works every queue's jobs with `context`, and sends the scheduled ones, until the returned queue is
  * stopped.
  */
@@ -105,7 +112,7 @@ export async function workQueues(context: WorkerContext) {
     worker: true,
     onError: logQueueErrors({ logger: stdoutLogger(), clock: context.clock }),
   }).start();
-  await queue.work<Jobs['account-email']>('account-email', async (jobs) => {
+  await queue.work<Jobs['account-email']>('account-email', promptly, async (jobs) => {
     for (const job of jobs) await deliverAccountEmail(context, job.data.id);
   });
   await queue.work<Jobs['expired-sign-up-links']>('expired-sign-up-links', () =>
@@ -121,22 +128,22 @@ export async function workQueues(context: WorkerContext) {
   await queue.work<Jobs['push-tick']>('push-tick', () =>
     tickPushes({ ...context, queue, logger: stdoutLogger() }),
   );
-  await queue.work<Jobs['notification-push']>('notification-push', async (jobs) => {
+  await queue.work<Jobs['notification-push']>('notification-push', promptly, async (jobs) => {
     for (const job of jobs) await deliverPush(context, job.data);
   });
   await queue.work<Jobs['email-tick']>('email-tick', () =>
     tickEmails({ ...context, queue, logger: stdoutLogger() }),
   );
-  await queue.work<Jobs['morning-email']>('morning-email', async (jobs) => {
+  await queue.work<Jobs['morning-email']>('morning-email', promptly, async (jobs) => {
     for (const job of jobs) await deliverMorningEmail(context, job.data);
   });
   await queue.work<Jobs['plan-tick']>('plan-tick', () =>
     tickPlans({ ...context, queue, logger: stdoutLogger() }),
   );
-  await queue.work<Jobs['plan-draft']>('plan-draft', async (jobs) => {
+  await queue.work<Jobs['plan-draft']>('plan-draft', promptly, async (jobs) => {
     for (const job of jobs) await draftScheduledPlan(context, job.data);
   });
-  await queue.work<Jobs['plan-publish']>('plan-publish', async (jobs) => {
+  await queue.work<Jobs['plan-publish']>('plan-publish', promptly, async (jobs) => {
     for (const job of jobs) await publishScheduledPlan(context, job.data);
   });
   await queue.work<Jobs['plan-close']>('plan-close', async (jobs) => {
