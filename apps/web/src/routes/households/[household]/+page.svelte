@@ -262,7 +262,7 @@
             </a>
           {/if}
 
-          {#if data.flags['head-proposals'] && member.proposable}
+          {#if member.proposable}
             <a
               href={resolve('/households/[household]/members/[member]/propose', {
                 household: params.household,
@@ -274,7 +274,7 @@
             </a>
           {/if}
 
-          {#if data.flags['head-proposals'] && member.headProposal}
+          {#if member.headProposal}
             <p class="text-sm">{m['household.head-proposed']()}</p>
             {#if member.headProposal.stepsDown}
               <p class="text-sm">{m['household.head-proposed-steps-down']()}</p>
@@ -288,7 +288,7 @@
             </form>
           {/if}
 
-          {#if data.flags['account-unlinking'] && member.unlinkable}
+          {#if member.unlinkable}
             <a
               href={resolve('/households/[household]/members/[member]/account', {
                 household: params.household,

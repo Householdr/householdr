@@ -92,7 +92,7 @@ const founded = async (minutesAgo = 1) => {
   if (!joined.ok) throw new Error(`Not joined: ${joined.error}`);
   const samNow = await membership(test.context, samsAccount, householdId);
   if (!samNow) throw new Error('Not a member');
-  const flags = { onboarding: true, 'head-proposals': true };
+  const flags = { onboarding: true };
   const locals = { flags, session, membership: { householdId, member: head } };
   return {
     locals,
@@ -202,18 +202,6 @@ describe('asking a member to become head (ADR-0010 §3)', () => {
     expect(await stepDown(samsLocals, householdId, { expected: 'at once' })).toBe(403);
     expect((await householdPage(samsLocals)).mayStepDown).toBe(false);
     expect(await page(locals, sam)).toMatchObject({ name: 'Sam' });
-  });
-
-  it('doesn’t exist without its flag (CODE-20)', async () => {
-    const { locals, householdId, sam } = await founded();
-    const off = { ...locals, flags: { onboarding: true, 'head-proposals': false } };
-    expect(await page(off, sam)).toBe(404);
-    expect(await ask(off, householdId, sam)).toBe(404);
-    expect(await stepDownPage(off)).toBe(404);
-    expect(await stepDown(off, householdId, { expected: 'at once' })).toBe(404);
-    expect(await send('answerHeadProposal', off, { proposal: sam, answer: 'accept' })).toBe(404);
-    expect(await send('withdrawHeadProposal', off, { proposal: sam, member: sam })).toBe(404);
-    expect(await householdPage(off)).toMatchObject({ askedAsHead: null, mayStepDown: false });
   });
 });
 
