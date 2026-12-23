@@ -32,7 +32,8 @@ missing in a language.
   marker, with words for screen readers, stands at the link until they open the page.
 - **The account keeps the number of the newest entry it has seen**, set when the page is opened. A new
   account starts at the newest entry there is, so old news is never new to it.
-- **Without entries there is nothing**: no link, no marker, no page. So it needs no release flag.
+- **Without entries there is nothing**: no link, no marker, no page. So it needs no release flag, an
+  exception to CODE-20.
 - What stays from ADR-0014 §8: only for adults, never in a child's view, never pushed or e-mailed, read
   when the member chooses. Offers and the newsletter stay as they are there.
 
