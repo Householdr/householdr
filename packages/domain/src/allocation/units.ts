@@ -33,18 +33,22 @@ export function linkedPairs(
 
 /**
  * The week's allocation units (ADR-0001 §7): occurrences paired by links, directly or through others,
- * form one unit. Each unit and the list are in time order.
+ * form one unit. Each unit and the list are in time order. When re-allocating some of a published
+ * plan's occurrences, pass all of them as `plan`: they decide what pairs with what, and a pair counts
+ * when both its parts are among `occurrences`.
  */
 export function allocationUnits(
   occurrences: readonly PlannedOccurrence[],
   links: ReadonlyMap<string, string>,
+  plan: readonly PlannedOccurrence[] = occurrences,
 ): PlannedOccurrence[][] {
   const root = new Map(occurrences.map((o) => [o.id, o.id]));
   const find = (id: string): string => {
     const parent = root.get(id) ?? id;
     return parent === id ? id : find(parent);
   };
-  for (const [first, second] of linkedPairs(occurrences, links)) {
+  for (const [first, second] of linkedPairs(plan, links)) {
+    if (!root.has(first.id) || !root.has(second.id)) continue;
     const [a, b] = [find(first.id), find(second.id)];
     if (a !== b) root.set(b, a);
   }

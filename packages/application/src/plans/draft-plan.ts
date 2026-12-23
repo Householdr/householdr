@@ -274,17 +274,7 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
       ),
     ),
     // A link from an occurrence assigned last week goes to the same member (ADR-0001 §7).
-    carried: await carriedLinks(
-      tx,
-      week.start,
-      calendar.timeZone,
-      new Map(
-        [...rules].flatMap(([id, { linkedTo }]) =>
-          linkedTo === undefined ? [] : [[id, linkedTo] as const],
-        ),
-      ),
-      weekResult.occurrences,
-    ),
+    carried: await carriedLinks(tx, week.start, calendar.timeZone, rules, weekResult.occurrences),
   });
 
   const planId = await storePlan(tx, draft);

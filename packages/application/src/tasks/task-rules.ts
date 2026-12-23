@@ -2,6 +2,7 @@ import { members, taskConstraints, tasks, type Transaction } from '@householdr/d
 import type { Constraint } from '@householdr/domain';
 import { and, eq, isNull, ne } from 'drizzle-orm';
 import * as v from 'valibot';
+import { isCurrentMember } from '../households/former-members';
 
 /** A head's setting for one member of a task (ADR-0001 §3, clarification). */
 interface MemberConstraint {
@@ -60,7 +61,8 @@ export function taskRulesInput(memberIds: ReadonlySet<string>, linkable: Readonl
 export async function constrainedMembers(tx: Transaction): Promise<ConstrainedMember[]> {
   const rows = await tx
     .select({ id: members.id, name: members.name, birthDate: members.birthDate })
-    .from(members);
+    .from(members)
+    .where(isCurrentMember);
   return rows
     .map(({ id, name, birthDate }) => ({ id, name, child: birthDate !== null }))
     .toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
