@@ -7,6 +7,7 @@ import {
   twoFactors,
   withdrawAttempt,
   type Database,
+  type JobQueue,
   type Transaction,
 } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
@@ -15,7 +16,7 @@ import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { authWithin, type Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
-import { recoveryCode, useRecoveryCode, type NewCodes } from './recovery-codes';
+import { recoveryCode, useRecoveryCode, type NewCodes, type UseOptions } from './recovery-codes';
 import { recordSignIn } from './security-records';
 import type { Client, SignInContext, StartedSession } from './sign-in';
 import { stepCookie, stepIn, stepOf } from './two-factor-step';
@@ -155,12 +156,12 @@ export async function codeAwaited(context: Pick<SignInContext, 'auth' | 'db'>, h
  * `client` (ADR-0012 §2).
  */
 export async function signInWithCode(
-  context: SignInContext,
+  context: SignInContext & { queue: JobQueue },
   headers: Headers,
   input: unknown,
   client: Client,
 ): Promise<CodeResult> {
-  const result = await codeSession(context, headers, input);
+  const result = await codeSession(context, headers, input, { queue: context.queue });
   if (!result.ok) return result;
   const { accountId, ...signedIn } = result;
   await recordSignIn(context, accountId, client);
@@ -176,7 +177,7 @@ export async function codeSession(
   context: SignInContext,
   headers: Headers,
   input: unknown,
-  options?: { keepLast?: boolean },
+  options?: UseOptions,
 ): Promise<(StartedSession & NewCodes) | Extract<CodeResult, { ok: false }>> {
   const parsed = v.safeParse(codeInput, input);
   // Nothing was checked, so there is nothing to count.
@@ -291,7 +292,7 @@ async function withRecoveryCode(
   accountId: string,
   code: string,
   finish: (auth: Auth, tx: Transaction, code: string) => Promise<Finished>,
-  options?: { keepLast?: boolean },
+  options?: UseOptions,
 ): Promise<(Finished & NewCodes) | { ok: false; error: 'incorrect' | 'last-code' }> {
   try {
     return await context.db.transaction(async (tx) => {

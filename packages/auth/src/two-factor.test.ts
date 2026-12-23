@@ -103,7 +103,7 @@ const waiting = async (accountId: string) =>
 const signInWith = async (email: string, input: { code?: string; recoveryCode?: string }) => {
   const first = await signInWithPassword(test.context, { email, password }, client);
   if (first.ok || first.error !== 'needs-code') throw new Error('No code asked');
-  return signInWithCode(test.context, headersWith(...first.cookies), input, client);
+  return signInWithCode(context, headersWith(...first.cookies), input, client);
 };
 
 /** Waits, at most 10 seconds, until a query waits for the transaction of connection `pid`. */

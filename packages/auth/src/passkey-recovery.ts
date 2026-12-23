@@ -162,7 +162,7 @@ export async function recoverWithPasskey(
       if (totp && !withCode) throw new NotRecovered('needs-code');
       // The library works through this transaction too.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
-      if (byCode) newCodes = await redeemCode(tx, auth, token, accountId);
+      if (byCode) newCodes = await redeemCode(tx, auth, token, accountId, context.queue);
       const { internalAdapter } = await auth.$context;
       const used = await internalAdapter.consumeVerificationValue(resetLinkId(token));
       if (used?.value !== accountId) throw new NotRecovered('expired');

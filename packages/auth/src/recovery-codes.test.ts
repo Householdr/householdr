@@ -1,6 +1,6 @@
-import { rateLimits, recoveryCodes, type JobQueue } from '@householdr/db';
+import { accountEmails, rateLimits, recoveryCodes, type JobQueue } from '@householdr/db';
 import { recordingLogger } from '@householdr/application/testing';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
@@ -105,6 +105,13 @@ describe('recovery codes (ADR-0030 §1)', () => {
     expect(await useRecoveryCode(context, id, used.recoveryCodes?.[3] ?? '')).toEqual({ ok: true });
   });
 
+  /** How many e-mails told the account that new codes replaced the old ones. */
+  const changedEmails = (account: string) =>
+    context.db.$count(
+      accountEmails,
+      and(eq(accountEmails.accountId, account), eq(accountEmails.kind, 'recovery-codes-changed')),
+    );
+
   /** A new account with two-factor on, and the last of its codes. */
   const withLastCode = async () => {
     const { id, email } = await withCodes();
@@ -133,6 +140,8 @@ describe('recovery codes (ADR-0030 §1)', () => {
     const made = await replaceRecoveryCodes(context, session, factor);
     if (!made.ok) throw new Error(made.error);
     expect(await recoveryCodesLeft(context, session)).toBe(10);
+    // Once, though the last code made ten new ones just before.
+    expect(await changedEmails(session.accountId)).toBe(1);
   });
 
   it('come back new from the sign-in that used the last', async () => {
@@ -144,5 +153,7 @@ describe('recovery codes (ADR-0030 §1)', () => {
     if (!again.ok) throw new Error(again.error);
     expect(again.recoveryCodes).toHaveLength(10);
     expect(await recoveryCodesLeft(context, session)).toBe(10);
+    // As whenever new ones replace the old (ADR-0010 §2, ADR-0014 §2).
+    expect(await changedEmails(session.accountId)).toBe(1);
   });
 });

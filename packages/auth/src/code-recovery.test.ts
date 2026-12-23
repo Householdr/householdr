@@ -147,7 +147,7 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
       sessions: 0,
       passkeys: 2,
       codes: 10,
-      emails: ['recovered-with-code'],
+      emails: ['recovery-codes-changed', 'recovered-with-code'],
     });
   });
 
@@ -157,6 +157,9 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     const saved = await setNewPassword(context, { token, password: newPassword });
     if (!saved.ok) throw new Error(saved.error);
     expect(saved.recoveryCodes).toHaveLength(10);
+    expect(await standing(id)).toMatchObject({
+      emails: ['recovery-codes-changed', 'recovered-with-code'],
+    });
   });
 
   it('uses a code once when it got in twice, and changes nothing the second time', async () => {

@@ -594,6 +594,11 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
     const saved = await setNewPassword(context, { token, password: newPassword, code });
     if (!saved.ok) throw new Error(saved.error);
     expect(saved.recoveryCodes).toHaveLength(10);
+    const emails = await context.db
+      .select({ kind: accountEmails.kind })
+      .from(accountEmails)
+      .where(eq(accountEmails.accountId, account.id));
+    expect(emails).toContainEqual({ kind: 'recovery-codes-changed' });
   });
 
   it('refuses what isn’t a code without counting it', async () => {

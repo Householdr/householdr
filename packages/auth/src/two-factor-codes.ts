@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createOTP } from '@better-auth/utils/otp';
-import { forgetCount } from '@householdr/db';
+import { forgetCount, type JobQueue } from '@householdr/db';
 import type * as v from 'valibot';
 import { useRecoveryCode, type NewCodes } from './recovery-codes';
 import type { SignInContext } from './sign-in';
@@ -44,12 +44,14 @@ async function appCodeIsRight(
  * one at all, after wrong codes, is the caller's to count.
  */
 export async function checkOwnCode(
-  context: Pick<SignInContext, 'auth' | 'db' | 'clock' | 'counterKey'>,
+  context: Pick<SignInContext, 'auth' | 'db' | 'clock' | 'counterKey'> & { queue: JobQueue },
   accountId: string,
   typed: v.InferOutput<typeof eitherCode>,
 ): Promise<({ right: true } & NewCodes) | { right: false }> {
   if ('recoveryCode' in typed) {
-    const { ok, ...rest } = await useRecoveryCode(context, accountId, typed.recoveryCode);
+    const { ok, ...rest } = await useRecoveryCode(context, accountId, typed.recoveryCode, {
+      queue: context.queue,
+    });
     return ok ? { right: true, ...('recoveryCodes' in rest ? rest : {}) } : { right: false };
   }
   const used = await useAppCode(context, accountId, typed.code);

@@ -148,7 +148,7 @@ export async function linkCode(
  * for the caller to take back.
  */
 export async function checkLinkCode(
-  context: SignInContext,
+  context: SignInContext & { queue: JobQueue },
   accountId: string,
   code: LinkCode,
 ): Promise<
@@ -222,7 +222,7 @@ export async function setNewPassword(
       // The library works through this transaction too, and ends every session as it writes the
       // password. A link that is gone undoes all of it.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
-      if (byCode) newCodes = await redeemCode(tx, auth, token, accountId);
+      if (byCode) newCodes = await redeemCode(tx, auth, token, accountId, context.queue);
       await passwordResetInTheMaking.run(reset, () =>
         auth.api.resetPassword({ body: { token, newPassword: password } }),
       );

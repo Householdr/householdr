@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { accounts, withdrawAttempt, type Transaction } from '@householdr/db';
+import { accounts, withdrawAttempt, type JobQueue, type Transaction } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { Auth } from './auth';
@@ -77,11 +77,12 @@ export async function redeemCode(
   auth: Auth,
   token: string,
   accountId: string,
+  queue: JobQueue,
 ): Promise<NewCodes> {
   const { internalAdapter } = await auth.$context;
   const link = await internalAdapter.consumeVerificationValue(codeLinkId(token));
   const [, hash = ''] = link?.value.split(' ') ?? [];
-  const { ok, ...rest } = await useRecoveryCodeOf(tx, accountId, hash);
+  const { ok, ...rest } = await useRecoveryCodeOf(tx, accountId, hash, { queue });
   if (!link || !ok) throw new CodeUsed('The recovery code was used already.');
   await internalAdapter.createVerificationValue({
     identifier: resetLinkId(token),

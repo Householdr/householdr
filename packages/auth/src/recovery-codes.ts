@@ -1,7 +1,8 @@
 import { randomInt } from 'node:crypto';
-import { recoveryCodes, type Database, type Transaction } from '@householdr/db';
+import { recoveryCodes, type Database, type JobQueue, type Transaction } from '@householdr/db';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { queueAccountEmail } from './account-emails';
 import { AccountGone, holdAccount } from './holds';
 import { hashOf } from './links';
 import type { Session } from './sessions';
@@ -49,6 +50,17 @@ export interface NewCodes {
   recoveryCodes?: string[];
 }
 
+/** How a recovery code is used up. */
+export interface UseOptions {
+  /** Refuses the last one, where ten new ones can't be shown. */
+  keepLast?: boolean;
+  /**
+   * For the e-mail that new codes replaced the old ones, after the last (ADR-0010 §2, ADR-0014
+   * §2); left out where the change the code is for sends it.
+   */
+  queue?: JobQueue;
+}
+
 type UsedRecoveryCode =
   | ({ ok: true } & NewCodes)
   /** Not one of the account's, or used already. */
@@ -77,13 +89,17 @@ export async function useRecoveryCodeOf(
   tx: Transaction,
   accountId: string,
   hash: string,
-  { keepLast = false } = {},
+  { keepLast = false, queue }: UseOptions = {},
 ): Promise<UsedRecoveryCode> {
   const code = itself(accountId, hash);
   if ((await tx.$count(recoveryCodes, code)) === 0) return { ok: false, error: 'incorrect' };
   const last = (await tx.$count(recoveryCodes, eq(recoveryCodes.accountId, accountId))) === 1;
   if (last && keepLast) return { ok: false, error: 'last-code' };
-  if (last) return { ok: true, recoveryCodes: await giveRecoveryCodes(tx, accountId) };
+  if (last) {
+    const codes = await giveRecoveryCodes(tx, accountId);
+    if (queue) await queueAccountEmail(tx, queue, accountId, 'recovery-codes-changed');
+    return { ok: true, recoveryCodes: codes };
+  }
   await tx.delete(recoveryCodes).where(code);
   return { ok: true };
 }
@@ -96,7 +112,7 @@ export async function useRecoveryCode(
   { db }: { db: Database | Transaction },
   accountId: string,
   code: string,
-  options?: { keepLast?: boolean },
+  options?: UseOptions,
 ): Promise<UsedRecoveryCode> {
   const hash = hashOf(code);
   try {
