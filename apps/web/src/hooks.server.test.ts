@@ -123,7 +123,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       passkeys: false,
       'two-factor': false,
       leaving: false,
-      'page-transitions': false,
       notifications: false,
       'notification-preferences': false,
       'push-notifications': false,
@@ -135,7 +134,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       swaps: false,
       'profile-corrections': false,
       'profile-deletion': false,
-      'password-change': false,
       'email-change': false,
       'data-export': false,
     });
@@ -151,7 +149,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       passkeys: false,
       'two-factor': false,
       leaving: false,
-      'page-transitions': false,
       notifications: false,
       'notification-preferences': false,
       'push-notifications': false,
@@ -163,7 +160,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       swaps: false,
       'profile-corrections': false,
       'profile-deletion': false,
-      'password-change': false,
       'email-change': false,
       'data-export': false,
     });
