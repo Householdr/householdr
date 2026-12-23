@@ -352,6 +352,10 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1, clarification). Heads keep
   > the birth date of a profile without an account, and the role as before.
 
+  > **Clarification (2026-12-23):** a head turns a child's profile without an account into an
+  > adult's only once the **birth date kept** for the child says they are 18 or older. Until then it
+  > is refused, whatever date is sent with it.
+
 > **Clarification (2026-12-22):** *Download my data* holds everything about the account, as
 > above, and any data about the account that is added later (§2). Today that is:
 >
