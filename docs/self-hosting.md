@@ -61,7 +61,8 @@ Every setting is explained in the file itself. With Compose, set at least:
   and `MIGRATION_DATABASE_URL` from them, so leave those two lines as they are.
 - **`ORIGIN`**: the address people use, such as `https://householdr.example.org`. Passkeys belong to
   its host name, so choose it once.
-- **`SESSION_SECRET`**: generate it with `openssl rand -base64 32`.
+- **`SESSION_SECRET`**: generate it with `openssl rand -base64 32`. With fewer than 32 characters,
+  `web` and `worker` don't start.
 - **`TOTP_ENCRYPTION_KEYS`** and **`TOTP_ENCRYPTION_KEY_CURRENT`**, for two-factor authentication:
   `1:` followed by a key from `openssl rand -base64 32`, and `1`. Leave both empty for an instance
   without two-factor.

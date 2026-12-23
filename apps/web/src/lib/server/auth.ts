@@ -8,6 +8,7 @@ import { connect, jobQueue, logQueueErrors, type Random } from '@householdr/appl
 import {
   counterKeys,
   createAuth,
+  sessionSecret,
   totpKeys,
   type HouseholdSignUpContext,
   type PasswordResetContext,
@@ -37,6 +38,14 @@ export function authContext(env: Environment = process.env): Promise<AuthContext
     throw error;
   });
   return started;
+}
+
+/**
+ * Refuses a session secret that is too short as the server starts, not at the first request that
+ * needs it. One that isn't set yet is no reason not to start: see `authContext`.
+ */
+export function checkSessionSecret(env: Environment = process.env) {
+  if (env.SESSION_SECRET) sessionSecret(env.SESSION_SECRET);
 }
 
 /**
@@ -74,6 +83,7 @@ async function start(env: Environment): Promise<AuthContext> {
     if (!value) throw new Error(`Set ${name} (.env.example).`);
     return value;
   }) as [string, string, string];
+  sessionSecret(secret);
   const terms = termsOf(env);
   const keys = totpKeysOf(env);
   const logger = stdoutLogger();
