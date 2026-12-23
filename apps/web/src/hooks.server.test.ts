@@ -144,6 +144,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'profile-corrections': false,
       'profile-deletion': false,
       'email-change': false,
+      'former-households': false,
     });
   });
 
@@ -164,6 +165,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'profile-corrections': false,
       'profile-deletion': false,
       'email-change': false,
+      'former-households': false,
     });
   });
 });
