@@ -111,8 +111,9 @@ every Tuesday").
 > including another, over new year too. The schedule says it in words: "every Tuesday from July to
 > August". A season's ends are compared as days of the calendar, so one up to 29 February ends on
 > the 28th in other years; a day its month doesn't have is that month's last. A rule's first time
-> may fall outside its season: it then starts with the first date in it. A rule whose season leaves
-> it no date within two years of its first time is refused.
+> may fall outside its season: it then starts with the first date in it. Every N weeks or months
+> counts on through the rest of the year. A rule whose season leaves it no date within two years of
+> its first time is refused.
 
 ### 4. From date to occurrence: offset and window
 

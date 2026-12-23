@@ -13,15 +13,15 @@ export const whichWords: Record<WeekdayOfMonth, () => string> = {
 };
 
 /** The day of the year `day` (`MM-DD`) in `locale`, such as “3 March”. */
-function dayOfYear(date: string, locale: string) {
-  const [month = Number.NaN, day = Number.NaN] = date.split('-').map(Number);
+function dayOfYear(day: string, locale: string) {
+  const [month = Number.NaN, date = Number.NaN] = day.split('-').map(Number);
   const format = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'long',
     timeZone: 'UTC',
   });
   // A year with a 29 February.
-  return format.format(Date.UTC(2028, month - 1, day));
+  return format.format(Date.UTC(2028, month - 1, date));
 }
 
 /**

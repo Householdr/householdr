@@ -1,6 +1,7 @@
 # ADR-0015: Feature flags, segments and experiments
 
-- **Status:** Accepted
+- **Status:** Accepted; in the consequences, that the operator console has the *What's new* entries is
+  superseded by [ADR-0032](0032-whats-new-ships-with-the-app.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Note:** Public copy. How our hosted service runs Flipt is kept with that service

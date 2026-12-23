@@ -181,6 +181,10 @@ for (const javaScriptEnabled of [true, false]) {
       const partly = rule.getByRole('checkbox', { name: 'Only part of the year' });
       await partly.focus();
       await page.keyboard.press('Space');
+      if (javaScriptEnabled) {
+        // The words keep the rule at once, with the part of the year the fields start with.
+        await expect(form.getByText(/In words: Every Tuesday (in|from) [A-Z]/)).toBeVisible();
+      }
       await rule.getByLabel('From month').selectOption({ label: 'September' });
       await rule.getByLabel('Until month').selectOption({ label: 'June' });
       if (javaScriptEnabled) {
