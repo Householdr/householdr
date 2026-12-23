@@ -185,7 +185,7 @@ describe('earlyReminders (ADR-0014 §2, clarification)', () => {
 
   it('gives none settled already, done, or of someone without an account', () => {
     const night = local('2026-10-12T22:00');
-    for (const rest of [{ settled: ['start' as const] }, { member: 'cat' }]) {
+    for (const rest of [{ settled: ['start' as const] }, { isOpen: false }, { member: 'cat' }]) {
       expect(earlyReminders(household([{ ...early, ...rest }]), night)).toEqual([]);
     }
   });

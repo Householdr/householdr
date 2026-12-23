@@ -146,7 +146,7 @@ export function dueReminders(household: HouseholdReminders, now: Temporal.Instan
 }
 
 /**
- * The reminders due by `now` only because of the quiet hours of whoever has the occurrence, their
+ * The reminders of open occurrences due by `now` only because of the quiet hours of whoever has the occurrence, their
  * own time still to come. Settled as work changes hands without notice, they don't come at that
  * moment (ADR-0014 §2, clarification).
  */
@@ -155,6 +155,7 @@ export function earlyReminders(
   now: Temporal.Instant,
 ): DueReminders['settled'] {
   return household.occurrences
+    .filter(({ isOpen }) => isOpen)
     .flatMap((occurrence) => upcoming(occurrence, household))
     .filter(({ time, at }) => !isAfter(at, now) && isAfter(time, now))
     .map(({ occurrence, kind }) => ({ occurrence: occurrence.id, kind }));

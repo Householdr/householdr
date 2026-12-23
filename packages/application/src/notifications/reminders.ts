@@ -19,9 +19,10 @@ import {
   defaultPreferences,
   dueReminders,
   earlyReminders,
+  householdDate,
   type HouseholdReminders,
 } from '@householdr/domain';
-import { and, asc, eq, gt, inArray, isNotNull, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNotNull, lte, sql } from 'drizzle-orm';
 import { planningOf } from '../plans/planning';
 import type { Logger } from '../ports';
 import type { PushDeliveryContext } from './push-context';
@@ -35,24 +36,31 @@ const ahead = Temporal.Duration.from({ hours: 72 });
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
+/** The household's reminders, with the assignment that gives each occurrence to whoever has it. */
+interface PlannedReminders extends HouseholdReminders {
+  occurrences: (HouseholdReminders['occurrences'][number] & { assignment: string })[];
+}
+
 /**
  * What the household's reminders depend on at `now` (ADR-0014 §4, clarifications): the fixed
  * tasks' occurrences in its published plans whose window hasn't closed, each with whoever has it
- * now; and, of those, the members with an account, with their quiet hours and the "I can't today"
+ * now, and in which assignment. One carried over is in two plans: it is done from the later one
+ * once that week has begun, and from the first until then (ADR-0002 §2, ADR-0006 §4); and, of those, the members with an account, with their quiet hours and the "I can't today"
  * they are in, if any (ADR-0005 §3). A task is fixed as it is now: one planned for any time that
  * week and given set times since is reminded of by its window in the plan, the week's.
  */
 export async function remindersOf(
   tx: Transaction,
   now: Temporal.Instant,
-): Promise<HouseholdReminders> {
+): Promise<PlannedReminders> {
   const [household] = await tx.select({ timeZone: households.timeZone }).from(households);
   if (!household) throw new Error('The household is gone.');
   const { timeZone } = household;
+  const hasBegun = lte(plans.weekStart, householdDate(now, timeZone).toString());
   const rows = await tx
-    // Once, in its own week's plan, the first that has it, though a later plan may carry it too.
     .selectDistinctOn([occurrences.id], {
       id: occurrences.id,
+      assignment: assignments.id,
       start: occurrences.windowStart,
       end: occurrences.windowEnd,
       status: occurrences.status,
@@ -76,7 +84,13 @@ export async function remindersOf(
         lte(occurrences.windowStart, asDate(now.add(ahead))),
       ),
     )
-    .orderBy(asc(occurrences.id), asc(plans.weekStart));
+    // Once: from the latest plan whose week has begun, or else from the first.
+    .orderBy(
+      asc(occurrences.id),
+      desc(hasBegun),
+      desc(sql`case when ${hasBegun} then ${plans.weekStart} end`),
+      asc(plans.weekStart),
+    );
   const quietOf = new Map(
     rows.flatMap(({ member, account, quietStart, quietEnd }) => {
       if (!member || !account) return [];
@@ -110,8 +124,9 @@ export async function remindersOf(
       quiet,
       cannotUntil: untilOf.get(id) ?? null,
     })),
-    occurrences: rows.map(({ id, start, end, status, member, settled }) => ({
+    occurrences: rows.map(({ id, assignment, start, end, status, member, settled }) => ({
       id,
+      assignment,
       start: asInstant(start),
       end: asInstant(end),
       isOpen: status === 'open',
@@ -166,12 +181,13 @@ export async function queueDueReminders(context: RemindersContext) {
  * tick, a minute later, when the quiet hours that a reminder comes just before would have begun.
  */
 async function remindHousehold(context: RemindersContext, household: string) {
-  const now = context.clock.now();
   await inHousehold(context.db, household, async (tx) => {
-    if (dueReminders(await remindersOf(tx, now), now).settled.length === 0) return;
+    const before = context.clock.now();
+    if (dueReminders(await remindersOf(tx, before), before).settled.length === 0) return;
     // Decided again under the lock, as plans, members or another worker's tick may have changed
     // them while it waited.
     await planningOf(tx, { lock: true });
+    const now = context.clock.now();
     const reminders = await remindersOf(tx, now);
     const due = dueReminders(reminders, now);
     await settle(tx, reminders, due.settled);
@@ -211,18 +227,10 @@ export async function settleEarlyReminders(
   moved: readonly string[],
 ) {
   if (moved.length === 0) return;
-  const rows = await tx
-    .select({ occurrence: assignments.occurrenceId })
-    .from(assignments)
-    .where(inArray(assignments.id, [...moved]));
-  const ids = new Set(rows.map(({ occurrence }) => occurrence));
   const reminders = await remindersOf(tx, now);
-  const early = earlyReminders(reminders, now);
-  await settle(
-    tx,
-    reminders,
-    early.filter(({ occurrence }) => ids.has(occurrence)),
-  );
+  // Those whoever got them has now: one moved in next week's plan alone isn't theirs yet.
+  const theirs = reminders.occurrences.filter(({ assignment }) => moved.includes(assignment));
+  await settle(tx, reminders, earlyReminders({ ...reminders, occurrences: theirs }, now));
 }
 
 /**

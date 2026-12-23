@@ -7,6 +7,7 @@ import {
   notificationPreferences,
   notifications,
   occurrences,
+  plans,
   pushSubscriptions,
   sessions,
   tasks,
@@ -162,6 +163,51 @@ const assignmentOf = async (h: PlannedHousehold, task: string, day: string) => {
   return row;
 };
 
+/**
+ * Gives `task` of `day`, carried over into the next week's plan, to `first` in its own week's plan
+ * and to `second` in that one.
+ */
+const carriedOver = async (
+  h: PlannedHousehold,
+  { task, day, first, second }: { task: string; day: string; first: string; second: string },
+) => {
+  const rows = await h.inIt((tx) =>
+    tx
+      .select({ id: assignments.id })
+      .from(assignments)
+      .innerJoin(plans, eq(plans.id, assignments.planId))
+      .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+      .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+      .where(and(eq(tasks.name, task), eq(occurrences.date, day)))
+      .orderBy(asc(plans.weekStart)),
+  );
+  expect(rows).toHaveLength(2);
+  for (const [index, member] of [first, second].entries()) {
+    const id = rows[index]?.id ?? '';
+    await h.inIt((tx) =>
+      tx.update(assignments).set({ memberId: member }).where(eq(assignments.id, id)),
+    );
+  }
+};
+
+/** Gives Alex quiet hours of their own. */
+const alexsQuietHours = async (h: PlannedHousehold, quietStart: string, quietEnd: string) => {
+  const [alex] = await h.inIt((tx) =>
+    tx.select({ account: members.accountId }).from(members).where(eq(members.id, h.alex)),
+  );
+  if (!alex?.account) throw new Error('No account');
+  await db.insert(notificationPreferences).values({
+    accountId: alex.account,
+    channels: {},
+    quietStart,
+    quietEnd,
+    emailFallback: true,
+    version: 1,
+  });
+};
+
+const whom = async (h: PlannedHousehold) => (await remindersIn(h)).map(({ member }) => member);
+
 const giveAlex = async (h: PlannedHousehold, task: string, day: string) => {
   const { id, version } = await assignmentOf(h, task, day);
   expect(await moveAssignment(h.head, { assignment: id, version, member: h.alex })).toEqual({
@@ -181,12 +227,14 @@ const cannot = (h: PlannedHousehold, until: Temporal.Instant) =>
   );
 
 /**
- * Runs `first`, starts `second` before it commits, and commits once `second` waits for it. Returns
+ * Runs `first`, starts `second` before it commits, and commits once `second` waits for it, after
+ * `meanwhile`. Returns
  * what comes of `second`, which goes on from there.
  */
 const whileWaiting = async <T>(
   first: (db: Database) => Promise<unknown>,
   second: () => Promise<T>,
+  meanwhile?: () => void,
 ) => {
   const { waiting } = await db.transaction(async (tx) => {
     await first(tx as unknown as Database);
@@ -200,6 +248,7 @@ const whileWaiting = async <T>(
       return rows[0]?.count ?? 0;
     };
     while ((await blocked()) < 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    meanwhile?.();
     return { waiting };
   });
   return waiting;
@@ -274,6 +323,8 @@ describe('queueDueReminders (ADR-0014 §4, §7)', () => {
     const { h, context } = await household();
     await giveAlex(h, 'Cook', monday);
     goTo(h, opens);
+    // The time is read again once the lock is taken.
+    const written = opens.add({ minutes: 2 });
     // Alex is removed, and their task goes to Robin, while the tick waits to write their reminder.
     await whileWaiting(
       async (tx) => {
@@ -281,9 +332,13 @@ describe('queueDueReminders (ADR-0014 §4, §7)', () => {
         expect(await removeMember(removing, { member: h.alex })).toEqual({ ok: true });
       },
       () => queueDueReminders(context),
+      () => {
+        h.clock.advance({ minutes: 2 });
+      },
     );
     expect(context.logger.lines).toEqual([]);
-    expect((await remindersIn(h)).map(({ member }) => member)).toEqual([h.robin]);
+    expect(await whom(h)).toEqual([h.robin]);
+    expect(await dueAt(h)).toBe(written.toString({ fractionalSecondDigits: 3 }));
   });
 
   it('goes on to the others after an error in one household, and logs it (CODE-3)', async () => {
@@ -314,18 +369,7 @@ describe('queueDueReminders (ADR-0014 §4, §7)', () => {
     const handedOver = async () => {
       const { h, context } = await household([daily('Bins', '05:00', '08:45')]);
       await giveAlex(h, 'Bins', monday);
-      const [alex] = await h.inIt((tx) =>
-        tx.select({ account: members.accountId }).from(members).where(eq(members.id, h.alex)),
-      );
-      if (!alex?.account) throw new Error('No account');
-      await db.insert(notificationPreferences).values({
-        accountId: alex.account,
-        channels: {},
-        quietStart: '23:00',
-        quietEnd: '07:00',
-        emailFallback: true,
-        version: 1,
-      });
+      await alexsQuietHours(h, '23:00', '07:00');
       goTo(h, at('2026-10-11T20:00:00Z'));
       await queueDueReminders(context);
       expect(await remindersIn(h)).toEqual([]);
@@ -354,6 +398,87 @@ describe('queueDueReminders (ADR-0014 §4, §7)', () => {
       expect(await removeMember(removing, { member: h.alex })).toEqual({ ok: true });
       await queueDueReminders(context);
       expect((await remindersIn(h)).map(({ member }) => member)).toEqual([h.robin]);
+    });
+  });
+
+  describe('for a task carried over into the next week’s plan (ADR-0002 §2, ADR-0006 §4)', () => {
+    /** On Sunday 18 October from 20:00 until `toTime` on Monday, in both weeks' plans. */
+    const overnight = async (toTime: string) => {
+      const task = {
+        ...daily('Watch the oven', '20:00', toTime),
+        frequency: 'weekly',
+        start: '2026-10-18',
+        toDay: 1,
+      };
+      const { h, context } = await household([task], [week, '2026-10-19']);
+      const carry = (first: string, second: string) =>
+        carriedOver(h, { task: task.name, day: task.start, first, second });
+      return { h, context, carry };
+    };
+    /** Sunday 20:00, and Monday 11:00, an hour before it closes at 12:00. */
+    const sunday = at('2026-10-18T18:00:00Z');
+    const mondayAfter = at('2026-10-19T09:00:00Z');
+
+    it('reminds whoever has it in the plan of the week it is', async () => {
+      const { h, context, carry } = await overnight('12:00');
+      await carry(h.robin, h.alex);
+      goTo(h, sunday);
+      await queueDueReminders(context);
+      expect(await whom(h)).toEqual([h.robin]);
+      goTo(h, mondayAfter);
+      await queueDueReminders(context);
+      expect(await whom(h)).toEqual([h.robin, h.alex]);
+    });
+
+    it('sends a push only to whoever has it by then', async () => {
+      const before = await overnight('12:00');
+      await before.carry(before.h.robin, before.h.alex);
+      goTo(before.h, sunday);
+      await queueDueReminders(before.context);
+      const job = await jobFor(before.h);
+      await cannot(before.h, at('2026-10-18T22:00:00Z'));
+      expect(await preparePush(before.context, job)).toBeNull();
+      // Robin can again on Monday, when it is Alex's.
+      goTo(before.h, mondayAfter);
+      expect(await preparePush(before.context, job)).toBeNull();
+      expect(await dueAt(before.h)).toBeNull();
+
+      const during = await overnight('12:00');
+      await during.carry(during.h.robin, during.h.alex);
+      goTo(during.h, sunday);
+      await queueDueReminders(during.context);
+      expect(await preparePush(during.context, await jobFor(during.h))).not.toBeNull();
+
+      const after = await overnight('12:00');
+      await after.carry(after.h.alex, after.h.robin);
+      goTo(after.h, mondayAfter);
+      await queueDueReminders(after.context);
+      expect(await whom(after.h)).toEqual([after.h.robin]);
+      expect(await preparePush(after.context, await jobFor(after.h))).not.toBeNull();
+    });
+
+    it('settles early reminders of what changed hands for this week only', async () => {
+      // An hour before it closes at 06:00 is in Robin's quiet hours, so it comes at 21:29.
+      const before = await overnight('06:00');
+      await before.carry(before.h.robin, before.h.alex);
+      goTo(before.h, sunday);
+      await queueDueReminders(before.context);
+      goTo(before.h, at('2026-10-18T19:29:00Z'));
+      expect(await leaveHousehold(before.h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+      await queueDueReminders(before.context);
+      // It was Robin's this week all along.
+      expect(await whom(before.h)).toEqual([before.h.robin, before.h.robin]);
+
+      const after = await overnight('06:00');
+      await alexsQuietHours(after.h, '23:00', '04:00');
+      await after.carry(after.h.alex, after.h.alex);
+      goTo(after.h, sunday);
+      await queueDueReminders(after.context);
+      // Monday 00:30: it becomes Robin's, in the plan of the week that has begun.
+      goTo(after.h, at('2026-10-18T22:30:00Z'));
+      expect(await leaveHousehold(after.h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+      await queueDueReminders(after.context);
+      expect(await whom(after.h)).toEqual([after.h.alex]);
     });
   });
 
