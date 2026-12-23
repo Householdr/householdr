@@ -23,7 +23,9 @@
     <!-- A child's account and guardians aren't the household's (ADR-0010 §10). -->
     <p>{m['remove.child']()}</p>
   {/if}
-  <p>{m['remove.logged']()}</p>
+  {#if data.logged}
+    <p>{m['remove.logged']()}</p>
+  {/if}
 
   {#if data.confirm}
     <!-- Removing a member needs a recent sign-in (ADR-0010 §6); the security page says so. -->

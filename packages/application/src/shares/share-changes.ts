@@ -1,4 +1,4 @@
-import { ledgerEntries, plans, shareChanges, type Transaction } from '@householdr/db';
+import { ledgerEntries, members, plans, shareChanges, type Transaction } from '@householdr/db';
 import {
   householdDate,
   planWeek,
@@ -6,7 +6,7 @@ import {
   type PlanWeek,
   type ShareBasis,
 } from '@householdr/domain';
-import { and, desc, eq, lte, notExists, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, lte, notExists, or, sql } from 'drizzle-orm';
 import type { Planning } from '../plans/planning';
 
 /**
@@ -75,23 +75,28 @@ export async function keepShareChange(
  * corrected them, for every published plan week not settled yet: the new default applies from the
  * next unpublished plan, as any change to a share does (ADR-0001 §4), and settling a week uses the
  * share of that week (ADR-0002 §1, clarification). It is kept in whole percent, as every share is.
- * Weeks a head had set a share for stay as they are. Before the start nothing is kept.
+ * Weeks a head had set a share for stay as they are. Before the start nothing is kept. When their
+ * profile is deleted (`ended`), no new default follows, and it is kept for a draft of now too.
  */
 export async function keepDefaultShare(
   tx: Transaction,
   planning: Planning,
   now: Temporal.Instant,
-  member: { householdId: string; memberId: string; basis: ShareBasis; set: number | null },
+  member: {
+    householdId: string;
+    memberId: string;
+    basis: ShareBasis;
+    set: number | null;
+    ended?: boolean;
+  },
 ) {
-  const { householdId, memberId, basis, set } = member;
-  const settled = tx
-    .select({ id: ledgerEntries.id })
-    .from(ledgerEntries)
-    .where(and(eq(ledgerEntries.kind, 'settlement'), eq(ledgerEntries.week, plans.weekStart)));
+  if (planning.firstWeek === undefined) return;
+  const { householdId, memberId, basis, set, ended = false } = member;
+  const next = (await nextUnpublishedWeek(tx, planning, now)).start.toString();
   const open = await tx
     .select({ weekStart: plans.weekStart })
     .from(plans)
-    .where(and(eq(plans.status, 'published'), notExists(settled)))
+    .where(and(eq(plans.status, 'published'), notExists(settlement(tx))))
     .orderBy(plans.weekStart);
   // The member's changes, the latest first: the share of a week is the last one from it or before.
   const kept = await tx
@@ -100,7 +105,9 @@ export async function keepDefaultShare(
     .where(eq(shareChanges.memberId, memberId))
     .orderBy(desc(shareChanges.fromWeek));
   const defaults: { fromWeek: string; percent: number }[] = [];
-  for (const { weekStart } of open) {
+  const weeks = open.map(({ weekStart }) => weekStart);
+  if (ended && !weeks.includes(next)) weeks.push(next);
+  for (const weekStart of weeks) {
     const change = kept.find(({ fromWeek }) => fromWeek <= weekStart);
     if ((change ? change.percent : set) !== null) continue;
     const start = Temporal.PlainDate.from(weekStart);
@@ -115,12 +122,49 @@ export async function keepDefaultShare(
       target: [shareChanges.householdId, shareChanges.memberId, shareChanges.fromWeek],
       set: { percent: sql`excluded.percent` },
     });
+  if (ended) return;
   // From then on, the share set now, or the default again.
-  const next = (await nextUnpublishedWeek(tx, planning, now)).start.toString();
   await tx
     .insert(shareChanges)
     .values({ householdId, memberId, fromWeek: next, percent: set })
     .onConflictDoNothing();
+}
+
+/** The settlement of a plan's week, if there is one. */
+const settlement = (tx: Transaction) =>
+  tx
+    .select({ id: ledgerEntries.id })
+    .from(ledgerEntries)
+    .where(and(eq(ledgerEntries.kind, 'settlement'), eq(ledgerEntries.week, plans.weekStart)));
+
+/**
+ * Deletes the shares kept for deleted profiles (ADR-0012 §6), which can tell a child's age, once
+ * every week begun before they went is settled, or over without a published plan. A week that has
+ * no plan at all yet doesn't hold them back, which is accepted: one drafted late, for a household
+ * that missed its draft, counts the hours the profile was still there at an adult's share.
+ */
+export async function dropDeletedShares(
+  tx: Transaction,
+  { calendar }: Planning,
+  now: Temporal.Instant,
+) {
+  const today = householdDate(now, calendar.timeZone).toString();
+  const toSettle = tx
+    .select({ id: plans.id })
+    .from(plans)
+    .where(
+      and(
+        sql`${plans.weekStart} <= (${members.leftAt} at time zone ${calendar.timeZone})::date`,
+        or(eq(plans.status, 'published'), gt(plans.weekEnd, today)),
+        notExists(settlement(tx)),
+      ),
+    );
+  // Only a deleted profile has no name.
+  const done = tx
+    .select({ id: members.id })
+    .from(members)
+    .where(and(eq(members.name, ''), notExists(toSettle)));
+  await tx.delete(shareChanges).where(inArray(shareChanges.memberId, done));
 }
 
 /**

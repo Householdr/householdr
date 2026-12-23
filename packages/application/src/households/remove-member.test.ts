@@ -6,6 +6,7 @@ import {
   parentalConsents,
   profileGuardians,
   swaps,
+  taskConstraints,
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
@@ -15,7 +16,9 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { taskToEdit } from '../tasks/task-to-edit';
 import { householdActivity } from './activity';
+import { leaveHousehold } from './leave';
 import { membership, type HouseholdContext } from './membership';
 import { memberToRemove, removeMember } from './remove-member';
 
@@ -109,6 +112,40 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
       { status: 'void' },
     ]);
   });
+
+  it.each(['removed', 'leaving'])(
+    'takes the constraints of a member %s along, before the draft is made again (ADR-0001 §3, clarification)',
+    async (how) => {
+      const h = await started();
+      const bins = await h.task('Bins', 10, 'weekly', '2026-10-12');
+      const { householdId } = h;
+      await h.inIt((tx) =>
+        tx.insert(taskConstraints).values([
+          { householdId, taskId: bins, memberId: h.alex, constraint: 'bound' },
+          { householdId, taskId: bins, memberId: h.robin, constraint: 'allowed' },
+        ]),
+      );
+      const nextWeek = '2026-10-12';
+      const whose = async () =>
+        (await h.plan(nextWeek))?.rows
+          .filter(({ task }) => task === 'Bins')
+          .map(({ member, cause }) => ({ member, cause }));
+      await draftPlan(h.scheduler, { week: nextWeek });
+      expect(await whose()).toEqual([{ member: 'Alex', cause: null }]);
+      expect(
+        how === 'removed'
+          ? await removeMember(recently(h.head), { member: h.alex })
+          : await leaveHousehold(h.adult, { shownAs: 'former member' }),
+      ).toMatchObject({ ok: true });
+      expect(await whose()).toEqual([{ member: 'Robin', cause: null }]);
+      expect(await h.inIt((tx) => tx.select().from(taskConstraints))).toMatchObject([
+        { memberId: h.robin },
+      ]);
+      // The task's page offers a constraint to who is there now.
+      const task = await taskToEdit(h.head, { taskId: bins });
+      expect(task.ok && task.members.map(({ name }) => name)).toEqual(['Robin']);
+    },
+  );
 
   it('needs a recent sign-in, and changes nothing without one (ADR-0010 §6)', async () => {
     const h = await started();
@@ -226,6 +263,7 @@ describe('memberToRemove (ADR-0005 §4)', () => {
       name: 'Alex',
       role: 'adult',
       confirm: false,
+      logged: true,
     });
     expect(await memberToRemove(recently(h.head, false), { member: h.alex })).toMatchObject({
       confirm: true,

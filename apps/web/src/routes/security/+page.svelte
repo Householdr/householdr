@@ -200,16 +200,19 @@
   };
 
   /** What confirming it's you is now good for, for the next 10 minutes (ADR-0010 §6, UI-12). */
-  const confirmedStatus = $derived(
-    data.confirmed && data.changeable && data.confirmFor === 'remove-member'
-      ? m['security.confirmed-member']()
-      : '',
-  );
+  const confirmedStatus = $derived.by(() => {
+    if (!data.confirmed || !data.changeable) return '';
+    if (data.confirmFor === 'remove-member') return m['security.confirmed-member']();
+    if (data.confirmFor === 'delete-profile') return m['security.confirmed-profile']();
+    return '';
+  });
 
   /** Confirms it's you with one of the account's passkeys, then shows the page again. */
   async function confirmWithPasskey() {
     if (await passkeys.sign('/security/passkeys/confirm')) {
-      await goto(resolve('/security?confirm=remove-member&confirmed'), { refreshAll: true });
+      await goto(resolve(`/security?confirm=${data.confirmFor ?? 'remove-member'}&confirmed`), {
+        refreshAll: true,
+      });
     }
   }
 
@@ -277,7 +280,11 @@
          §6). -->
     <section aria-labelledby="confirm" class="flex flex-col gap-4">
       <h2 id="confirm" class="text-lg font-semibold">{m['security.confirm']()}</h2>
-      <p id="confirm-intro">{m['security.confirm-intro-member']()}</p>
+      <p id="confirm-intro">
+        {data.confirmFor === 'delete-profile'
+          ? m['security.confirm-intro-profile']()
+          : m['security.confirm-intro-member']()}
+      </p>
       {#key form}
         {#key passkeys.attempts}
           {#if confirmProblem}

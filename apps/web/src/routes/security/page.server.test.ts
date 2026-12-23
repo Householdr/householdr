@@ -96,6 +96,7 @@ const on = {
   swaps: false,
   'account-page': false,
   'profile-corrections': false,
+  'profile-deletion': false,
   'password-change': false,
   'email-change': false,
 };
@@ -221,6 +222,22 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
     expect(await loadFor({ session }, forMember)).toMatchObject({
       confirming: true,
       confirmFor: 'remove-member',
+    });
+  });
+
+  it('is there for deleting a profile too, and says what it confirmed for', async () => {
+    const session = await signedIn();
+    await signedInLongAgo(session.id);
+    const forProfile = 'https://householdr.example.org/security?confirm=delete-profile';
+    expect(await loadFor({ session }, forProfile)).toMatchObject({
+      confirming: true,
+      confirmFor: 'delete-profile',
+    });
+    const address = `${forProfile}&/confirm`;
+    const { thrown } = await submit('confirm', session, { password }, on, new Headers(), address);
+    expect(isRedirect(thrown) && thrown).toMatchObject({
+      status: 303,
+      location: '/security?confirm=delete-profile&confirmed',
     });
   });
 

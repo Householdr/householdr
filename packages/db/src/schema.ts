@@ -134,6 +134,10 @@ export const members = pgTable(
     householdId: uuid()
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
+    /**
+     * As the household knows them; empty once a head deleted the profile, whose record then stays
+     * for the household's history alone (ADR-0012 §6).
+     */
     name: text().notNull(),
     role: text().$type<Role>().notNull(),
     birthDate: date(),
@@ -192,7 +196,8 @@ export const members = pgTable(
     index('members_former_account').on(t.formerAccountId),
     // What a row about a member refers to, so that it can only be about one of its own household.
     unique('members_household_member').on(t.householdId, t.id),
-    check('members_name', sql`${t.name} <> ''`),
+    // Only a deleted profile has none: a former member who can never show under a name.
+    check('members_name', sql`${t.name} <> '' or (${t.leftAt} is not null and not ${t.showsName})`),
     check('members_role', sql`${t.role} in ('head', 'adult', 'child')`),
     check('members_birth_date', sql`(${t.role} = 'child') = (${t.birthDate} is not null)`),
     check('members_share_percent', sql`${t.sharePercent} between 0 and 100`),
@@ -267,16 +272,25 @@ export const profileGuardians = pgTable(
  * profile: who gave it, when, and the text they were shown, in its language (ADR-0010 §9, ADR-0012
  * §2). It is proof that is kept as long as the profile exists, plus one year (ADR-0012 §5,
  * clarification), so it is never deleted along with the profile, its household or the account
- * that gave it: deleting any of them is refused while the record is there, until the code that
- * deletes them keeps the record for its year.
+ * that gave it: the database refuses that while the record is of a profile. Deleting the profile
+ * detaches the record first, with the child's name and birth date in it (§2, clarification).
  */
 export const parentalConsents = pgTable(
   'parental_consents',
   {
     id: uuid().primaryKey().defaultRandom(),
     householdId: uuid().notNull(),
-    /** The child's profile. */
-    memberId: uuid().notNull(),
+    /** The child's profile; none once it is deleted. */
+    memberId: uuid(),
+    /**
+     * The child's name and birth date once their profile is deleted, so the record still proves who
+     * consented for which child (ADR-0012 §2, clarification). Shown to nobody. No birth date if
+     * they had none any more, as an adult.
+     */
+    childName: text(),
+    childBirthDate: date(),
+    /** When the profile was deleted, which starts the record's year (ADR-0012 §5, clarification). */
+    profileDeletedAt: timestamp({ withTimezone: true }),
     /** Who gave it: the account of an adult with parental responsibility for the child. */
     givenBy: uuid()
       .notNull()
@@ -296,6 +310,15 @@ export const parentalConsents = pgTable(
       foreignColumns: [members.householdId, members.id],
     }).onDelete('restrict'),
     index('parental_consents_household_member').on(t.householdId, t.memberId),
+    // Of a profile, or of a deleted one, by the child's name. Each side is true or false, never
+    // null, which a check would let through.
+    check(
+      'parental_consents_child',
+      sql`(${t.memberId} is not null and ${t.childName} is null and ${t.childBirthDate} is null
+          and ${t.profileDeletedAt} is null)
+        or (${t.memberId} is null and ${t.childName} is not null and ${t.childName} <> ''
+          and ${t.profileDeletedAt} is not null)`,
+    ),
     check('parental_consents_text', sql`${t.text} <> ''`),
     check('parental_consents_language', sql`${t.language} ~ '^[a-z]{2,3}(-[A-Z]{2})?$'`),
   ],

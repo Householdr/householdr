@@ -130,6 +130,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       swaps: false,
       'account-page': false,
       'profile-corrections': false,
+      'profile-deletion': false,
       'password-change': false,
       'email-change': false,
     });
@@ -166,6 +167,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       swaps: false,
       'account-page': false,
       'profile-corrections': false,
+      'profile-deletion': false,
       'password-change': false,
       'email-change': false,
     });

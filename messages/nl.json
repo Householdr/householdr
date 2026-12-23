@@ -90,6 +90,7 @@
   "security.confirm-failed": "Bevestigen is niet gelukt",
   "security.incorrect-password": "Het wachtwoord klopt niet.",
   "security.confirmed-member": "Bevestigd. De komende 10 minuten kun je het lid verwijderen zonder opnieuw te bevestigen. Ga terug om het te verwijderen.",
+  "security.confirmed-profile": "Bevestigd. De komende 10 minuten kun je het profiel verwijderen zonder opnieuw te bevestigen. Ga terug om het te verwijderen.",
   "security.confirm-code": "Code uit je authenticator-app",
   "security.incorrect-code": "De code uit je authenticator-app klopt niet. Vul de nieuwste in die de app toont.",
   "security.factor": "Je wachtwoord of een passkey",
@@ -105,6 +106,7 @@
   "security.factor-passkey-failed": "Bevestigen met een passkey is niet gelukt. Probeer het opnieuw.",
   "security.remove-passkey-heading": "De passkey op {device} verwijderen",
   "security.confirm-intro-member": "Een lid uit een huishouden verwijderen kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug om het lid te verwijderen.",
+  "security.confirm-intro-profile": "Het profiel van een lid verwijderen kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug om het te verwijderen.",
   "security.two-factor": "Tweestapsverificatie",
   "security.two-factor-intro": "Na je wachtwoord vragen we bij het inloggen ook een code uit een authenticator-app op je telefoon. Dan is je wachtwoord alleen niet genoeg voor iemand anders om in te loggen.",
   "security.two-factor-on": "Tweestapsverificatie staat aan.",
@@ -1311,5 +1313,12 @@
         "who=*": "{actor} heeft het profiel van {subject} verbeterd."
       }
     }
-  ]
+  ],
+  "profile.delete": "Het profiel van {name} verwijderen",
+  "delete-profile.page-title": "Het profiel van {name} verwijderen · {household} · Householdr",
+  "delete-profile.title": "Het profiel van {name} verwijderen",
+  "delete-profile.intro": "{name} verlaat {household} meteen, en de naam en al het andere op het profiel worden gewist. Dat kun je niet ongedaan maken.",
+  "delete-profile.history": "Als {name} in een planning stond, blijft wat er gedaan is zonder naam in de geschiedenis van het huishouden, als ‘Voormalig lid’, omdat het saldo van de anderen ervan afhangt. Wat er nog te doen was, gaat naar de anderen.",
+  "delete-profile.consent": "Het akkoord dat iemand met ouderlijk gezag voor {name} gaf, bewaren we een jaar als bewijs, met de naam en geboortedatum van {name}. Niemand in het huishouden ziet het.",
+  "delete-profile.consent-name": "Het akkoord dat iemand met ouderlijk gezag voor {name} gaf, bewaren we een jaar als bewijs, met de naam van {name}. Niemand in het huishouden ziet het."
 }

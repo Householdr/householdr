@@ -28,6 +28,7 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
+import { deleteProfile } from '../households/delete-profile';
 import { leaveHousehold } from '../households/leave';
 import { removeMember } from '../households/remove-member';
 import { draftPlan } from '../plans/draft-plan';
@@ -120,8 +121,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.parental_consents': {
     in: 'member_id given_at text language',
-    out: 'id household_id given_by',
-    why: 'ids',
+    out: 'id household_id given_by child_name child_birth_date profile_deleted_at',
+    why: 'ids, and what is kept of a deleted profile, only as proof and shown to nobody',
   },
   'public.temporary_shares': {
     in: 'first_day last_day percent',
@@ -857,5 +858,48 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     expect((await exported(h, robin)).households).toEqual([
       { name: 'Ash Lane', memberships: [], ...answersFor },
     ]);
+  });
+
+  it('are in it without their name once their profile is deleted, with the consents it gave (ADR-0012 §2, clarification)', async () => {
+    const h = await plannedHousehold(db);
+    const { householdId } = h;
+    const robin = await accountOf(h, h.robin);
+    const kim = await h.inIt(async (tx) => {
+      const [child] = await tx
+        .insert(members)
+        .values({ householdId, name: 'Kim', role: 'child', birthDate: '2016-03-01' })
+        .returning({ id: members.id });
+      if (!child) throw new Error('No child');
+      const memberId = child.id;
+      await tx.insert(profileGuardians).values({ householdId, memberId, accountId: robin });
+      await tx.insert(parentalConsents).values({
+        householdId,
+        memberId,
+        givenBy: robin,
+        givenAt: new Date('2026-10-08T08:00:00Z'),
+        text: 'I agree.',
+        language: 'en',
+      });
+      return memberId;
+    });
+    expect(await deleteProfile({ ...h.head, recentSignIn: true }, { member: kim })).toEqual({
+      ok: true,
+    });
+    const file = await exported(h, robin);
+    expect(file.households).toMatchObject([
+      {
+        guardianOf: [],
+        consentsGiven: [
+          {
+            child: { formerMember: true },
+            givenAt: '2026-10-08T08:00:00.000Z',
+            text: 'I agree.',
+            language: 'en',
+          },
+        ],
+      },
+    ]);
+    // What the record keeps is shown to nobody, guardians included.
+    expect(JSON.stringify(file)).not.toMatch(/Kim|2016-03-01/);
   });
 });

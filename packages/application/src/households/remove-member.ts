@@ -9,12 +9,12 @@ import type { HouseholdContext } from './context';
 import { endMembership } from './end-membership';
 import { isCurrentMember } from './former-members';
 
-/** Whom a head removes (CODE-12). */
-const whom = v.object({ member: v.pipe(v.string(), v.uuid()) });
+/** Whom a head removes, or whose profile they delete (CODE-12). */
+export const whom = v.object({ member: v.pipe(v.string(), v.uuid()) });
 
 /**
- * A head removing a member: besides the household and who acts, whether their sign-in is recent,
- * which removing a member needs (ADR-0010 §6).
+ * A head removing a member, or deleting a profile: besides the household and who acts, whether
+ * their sign-in is recent, which removing a member needs (ADR-0010 §6).
  */
 export interface RemovingContext extends HouseholdContext {
   recentSignIn: boolean;
@@ -38,6 +38,8 @@ type MemberToRemoveResult =
       role: Role;
       /** Whether the head has to confirm it is them first (ADR-0010 §6). */
       confirm: boolean;
+      /** Whether the activity log shows it: once the household has started (ADR-0018 §5). */
+      logged: boolean;
     }
   /** No such member in the household now. */
   | { ok: false; error: 'not-found' }
@@ -57,7 +59,9 @@ export async function memberToRemove(
     if (!can(context.member, { action: 'member.remove', member: asMember(row) })) {
       return { ok: false, error: 'not-allowed' };
     }
-    const [household] = await tx.select({ name: households.name }).from(households);
+    const [household] = await tx
+      .select({ name: households.name, firstPlanWeek: households.firstPlanWeek })
+      .from(households);
     if (!household) throw new Error('The household of a member is gone.');
     return {
       ok: true,
@@ -65,6 +69,7 @@ export async function memberToRemove(
       name: row.name,
       role: row.role,
       confirm: !context.recentSignIn,
+      logged: household.firstPlanWeek !== null,
     };
   });
 }

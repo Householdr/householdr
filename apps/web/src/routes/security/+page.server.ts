@@ -57,7 +57,7 @@ function emailSession(locals: App.Locals): Session {
 
 /**
  * The session that confirms it's you, for what still asks for a sign-in in the last 10 minutes
- * (ADR-0010 §6): removing a member.
+ * (ADR-0010 §6): removing a member, or deleting a profile.
  */
 function confirmingSession(locals: App.Locals): Session {
   if (!locals.flags['sign-in']) error(404);
@@ -80,7 +80,7 @@ const listed = (passkeys: Awaited<ReturnType<typeof accountPasskeys>>, now: Temp
 const shown = ({ uri, key }: TwoFactorSetup) => ({ qr: qrCode(uri), key });
 
 /** The pages that send someone here to confirm it's them, and come back after (ADR-0010 §6). */
-const confirmingFor = ['remove-member'] as const;
+const confirmingFor = ['remove-member', 'delete-profile'] as const;
 
 export const load = (async ({ locals, url }) => {
   const session = signedIn(locals);
@@ -158,7 +158,8 @@ export const actions = {
     return { done: 'signed-out-others' as const };
   },
   // Confirms it's you with your password, and a code while two-factor is on, for what still asks for
-  // a sign-in in the last 10 minutes: removing a member (ADR-0010 §6). Neither ever comes back into the page (ADR-0011 §6, clarification).
+  // a sign-in in the last 10 minutes: removing a member, or deleting a profile (ADR-0010 §6).
+  // Neither ever comes back into the page (ADR-0011 §6, clarification).
   confirm: async ({ locals, request, cookies, getClientAddress, url }) => {
     const session = confirmingSession(locals);
     const context = await authContext();
