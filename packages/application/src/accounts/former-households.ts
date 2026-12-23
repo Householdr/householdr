@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { canForAccount, householdDate } from '@householdr/domain';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, ne } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { AccountContext } from '../notifications/preferences';
 
@@ -124,11 +124,18 @@ export async function changeShownAs(
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { household, member } = about.output;
   const { shownAs, version } = parsed.output;
+  const showsName = shownAs === 'name';
   return inHousehold(context.db, household, async (tx): Promise<ChangeShownAsResult> => {
     const changed = await tx
       .update(members)
-      .set({ showsName: shownAs === 'name', version: nextVersion(members) })
-      .where(and(atVersion(members, member, version), eq(members.formerAccountId, context.account)))
+      .set({ showsName, version: nextVersion(members) })
+      .where(
+        and(
+          atVersion(members, member, version),
+          eq(members.formerAccountId, context.account),
+          ne(members.showsName, showsName),
+        ),
+      )
       .returning({ id: members.id });
     if (changed.length > 0) return { ok: true };
     const former = await formerIn(tx, context.account);

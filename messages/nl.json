@@ -1372,7 +1372,7 @@
   "account.data-failed": "Er wordt geen nieuwe kopie gemaakt",
   "account.data-later": "Je hebt in korte tijd meerdere kopieën gevraagd. Probeer het later opnieuw.",
   "account.former-title": "Huishoudens waar je eerder lid van was",
-  "account.former-intro": "Jij kiest hoe de geschiedenis van elk van deze huishoudens je toont. Niemand daar krijgt een bericht als je dat verandert, maar ze kunnen het wel zien, en e-mails en meldingen die al verstuurd zijn, houden de naam die erin stond.",
+  "account.former-intro": "Jij kiest hoe de geschiedenis van elk van deze huishoudens je toont. Niemand daar krijgt een bericht als je dat verandert, maar ze kunnen het wel zien, en e-mails en pushmeldingen die al verstuurd zijn, houden de naam die erin stond.",
   "account.former-legend": "Hoe moet de geschiedenis van {household} je tonen?",
   "account.former-until": "Je was er lid van tot {day}.",
   "account.former-save": "Bewaren voor {household}",

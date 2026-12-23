@@ -190,6 +190,9 @@ describe('changeShownAs (ADR-0018 §2, clarifications)', () => {
     await changeShownAs(alex, choice(h));
     expect(await changeShownAs(alex, choice(h))).toEqual({ ok: true });
     expect(await listed(alex)).toMatchObject([{ shownAs: 'name', version: 3 }]);
+    // Nor is it a change with the version it has now, so another page stays up to date.
+    expect(await changeShownAs(alex, choice(h, { version: 3 }))).toEqual({ ok: true });
+    expect(await listed(alex)).toMatchObject([{ shownAs: 'name', version: 3 }]);
   });
 
   it('refuses a choice that is neither, or none', async () => {
