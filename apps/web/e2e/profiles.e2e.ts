@@ -195,12 +195,9 @@ test('a child’s form can still be saved after another device made them an adul
 
 test('a profile corrected before the start is listed when the household starts (ADR-0018 §5)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, plans: true });
   const id = await household(accounts, account.email);
   await signIn(page, account, `/households/${id}`);
   await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();

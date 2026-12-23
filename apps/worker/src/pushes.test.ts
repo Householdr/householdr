@@ -7,7 +7,6 @@ import {
   publishPlan,
   savePushSubscription,
   type Database,
-  type Flags,
 } from '@householdr/application';
 import {
   recordingMailer,
@@ -16,7 +15,12 @@ import {
   settableFlags,
 } from '@householdr/application/testing';
 import { currentSession, signInWithPassword } from '@householdr/auth';
-import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
+import {
+  createTestAccount,
+  setTestTimeZone,
+  startTestHousehold,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workQueues } from './index';
 import { deliverPush, pushContent } from './pushes';
@@ -321,20 +325,13 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
   it('send a reminder of a fixed task as its window opens, from the plans’ tick, once, whatever comes of the plans', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
     const push = recordingPush();
-    const released = settableFlags({ 'push-notifications': true, reminders: true });
     const context = {
       ...test.context,
       clock,
       mailer: recordingMailer(),
       push,
       origin: 'https://householdr.example.org',
-      // The plans' part of the tick fails as it starts.
-      flags: {
-        isOn: (flag) => {
-          if (flag === 'plans') throw new Error('No plans.');
-          return released.isOn(flag);
-        },
-      } satisfies Flags,
+      flags: settableFlags({ 'push-notifications': true, reminders: true }),
     };
     const { householdId, endpoint } = await household(context.db, clock, async (head) => {
       const cook = await addTask(head, {
@@ -353,6 +350,10 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
     });
     const scheduler = { db: context.db, clock, householdId, member: 'scheduler' as const };
     await publishPlan(scheduler, { week: '2026-10-12' });
+    // The plans' part of the tick fails, on another household.
+    const failing = await household(context.db, clock);
+    const zone = (timeZone: string) => setTestTimeZone(context.db, failing.householdId, timeZone);
+    await zone('No/Such_Zone');
     // Monday 12 October 2026, 17:00 in Brussels.
     clock.advance(clock.now().until(Temporal.Instant.from('2026-10-12T15:00:00Z')));
     const queue = await workQueues(context);
@@ -372,7 +373,10 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
       expect(reminders()).toHaveLength(1);
       await tick();
       expect(reminders()).toHaveLength(1);
+      const failed = (await queue.findJobs('plan-tick')).filter(({ state }) => state === 'failed');
+      expect(failed.map(({ output }) => output)).toContainEqual({ name: 'JobFailed' });
     } finally {
+      await zone('Europe/Brussels');
       await queue.stop({ graceful: false });
     }
   }, 30_000);

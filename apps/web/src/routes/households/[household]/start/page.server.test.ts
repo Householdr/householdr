@@ -46,7 +46,6 @@ const inSetup = async () => {
 };
 
 type Membership = Awaited<ReturnType<typeof inSetup>>;
-const on = { flags: { plans: true } };
 const asAdult = ({ householdId, member }: Membership) => ({
   householdId,
   member: { ...member, role: 'adult' as const },
@@ -80,7 +79,7 @@ const start = async (locals: object, when?: string) => {
 describe('the Start page (ADR-0007 §2 step 7, §3)', () => {
   it('shows a head in setup this week’s days left, and when next week’s plan comes', async () => {
     const membership = await inSetup();
-    expect(await opened({ ...on, membership })).toEqual({
+    expect(await opened({ membership })).toEqual({
       options: {
         timeZone: 'Europe/Brussels',
         now: { today: '2026-10-08', last: '2026-10-11' },
@@ -96,7 +95,7 @@ describe('the Start page (ADR-0007 §2 step 7, §3)', () => {
 
   it('starts now, then goes to this week’s draft for the head to publish', async () => {
     const membership = await inSetup();
-    expect(await start({ ...on, membership }, 'now')).toEqual({
+    expect(await start({ membership }, 'now')).toEqual({
       status: 303,
       location: `/households/${membership.householdId}/plan`,
     });
@@ -106,12 +105,12 @@ describe('the Start page (ADR-0007 §2 step 7, §3)', () => {
     expect(plan.thisWeek?.start.toString()).toBe('2026-10-05');
     expect(plan.thisWeek).toMatchObject({ status: 'draft', publishAt: null });
     // Once started, the page offers nothing more.
-    expect(await opened({ ...on, membership })).toEqual({ options: null });
+    expect(await opened({ membership })).toEqual({ options: null });
   });
 
   it('starts on the week start day, then goes to the household’s page to say when', async () => {
     const membership = await inSetup();
-    expect(await start({ ...on, membership }, 'week start')).toEqual({
+    expect(await start({ membership }, 'week start')).toEqual({
       status: 303,
       location: `/households/${membership.householdId}?started`,
     });
@@ -119,18 +118,18 @@ describe('the Start page (ADR-0007 §2 step 7, §3)', () => {
 
   it('keeps the choice when it is refused, and refuses a second start', async () => {
     const membership = await inSetup();
-    const invalid = await start({ ...on, membership }, 'later');
+    const invalid = await start({ membership }, 'later');
     expect(isActionFailure(invalid) && invalid).toMatchObject({
       status: 400,
       data: { problem: 'invalid', when: 'later' },
     });
-    const missing = await start({ ...on, membership });
+    const missing = await start({ membership });
     expect(isActionFailure(missing) && missing).toMatchObject({
       status: 400,
       data: { problem: 'invalid', when: null },
     });
-    await start({ ...on, membership }, 'week start');
-    const again = await start({ ...on, membership }, 'now');
+    await start({ membership }, 'week start');
+    const again = await start({ membership }, 'now');
     expect(isActionFailure(again) && again).toMatchObject({
       status: 409,
       data: { problem: 'already-started', when: 'now' },
@@ -142,20 +141,17 @@ describe('the Start page (ADR-0007 §2 step 7, §3)', () => {
     const adult = asAdult(head);
     const noSecondFactor = { ...head, member: { ...head.member, twoFactor: false } };
     for (const membership of [adult, noSecondFactor]) {
-      expect(await opened({ ...on, membership })).toBe(403);
-      expect(await start({ ...on, membership }, 'now')).toBe(403);
+      expect(await opened({ membership })).toBe(403);
+      expect(await start({ membership }, 'now')).toBe(403);
     }
     // Still in setup: the head can start it.
-    expect(await opened({ ...on, membership: head })).toMatchObject({ options: { now: {} } });
+    expect(await opened({ membership: head })).toMatchObject({ options: { now: {} } });
   });
 
-  it('is not found until the plans’ flag is on (CODE-20), or outside a household', async () => {
+  it('is not found outside a household', async () => {
     const membership = await inSetup();
-    const off = { flags: { plans: false } };
-    expect(await opened({ ...off, membership })).toBe(404);
-    expect(await start({ ...off, membership }, 'now')).toBe(404);
-    expect(await opened({ ...on, membership: null })).toBe(404);
-    expect(await start({ ...on, membership: null }, 'now')).toBe(404);
-    expect(await opened({ ...on, membership })).toMatchObject({ options: { now: {} } });
+    expect(await opened({ membership: null })).toBe(404);
+    expect(await start({ membership: null }, 'now')).toBe(404);
+    expect(await opened({ membership })).toMatchObject({ options: { now: {} } });
   });
 });

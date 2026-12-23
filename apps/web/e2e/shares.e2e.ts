@@ -222,13 +222,9 @@ for (const javaScriptEnabled of [true, false]) {
 
 test('after the start, the activity log says whose share a head changed, never to what', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
-  // Starting takes the plans' flag (ADR-0007 §2).
-  await forceFlags(context, baseURL, { ...flags, plans: true });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addProfile(id, 'Sam');
