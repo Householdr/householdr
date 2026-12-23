@@ -84,6 +84,8 @@ describe('households', () => {
       startedNow: false,
       setupStep: 2,
       closedAt: null,
+      deletionStoppedAt: null,
+      deletionStoodStill: 0,
       draftHours: 48,
       publishHours: 12,
       rebalance: 'normal',
