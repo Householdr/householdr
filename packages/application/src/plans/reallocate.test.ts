@@ -517,6 +517,23 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
     });
 
     it.each([
+      { first: 'sam', excluded: false, who: 'the first in the week of two others' },
+      { first: 'robin', excluded: true, who: 'the next of them when the first may not do it' },
+    ] as const)('goes to $who', async ({ first, excluded }) => {
+      const { h, sam } = await linked(async (h) => {
+        const herbs = await h.task('Herbs', 20, 'weekly', '2026-10-09');
+        await rules(h, await taskNamed(h, 'Windows'), {
+          constraints: excluded ? [{ memberId: h.robin, constraint: 'excluded' }] : [],
+          linkedTo: herbs,
+        });
+      });
+      await give(h, 'Plants', first === 'sam' ? sam : h.robin);
+      await give(h, 'Herbs', first === 'sam' ? h.robin : sam);
+      expect(await cant(h, '2026-10-11')).toEqual({ ok: true });
+      expect(await have(h, 'Windows')).toEqual(moved('Sam'));
+    });
+
+    it.each([
       { by: 'someone else alone', assignee: 'alex', doers: ['sam'], goesTo: 'Sam' },
       { by: 'its assignee and another', assignee: 'sam', doers: ['robin', 'sam'], goesTo: 'Sam' },
       { by: 'two others', assignee: 'alex', doers: ['sam', 'robin'], goesTo: 'Robin' },

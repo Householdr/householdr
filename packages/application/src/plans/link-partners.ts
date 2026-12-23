@@ -1,5 +1,5 @@
 import { completionCredits, completions, type Transaction } from '@householdr/db';
-import { linkedPairs, type PairedOccurrence } from '@householdr/domain';
+import { byTime, linkedPairs, type PairedOccurrence } from '@householdr/domain';
 import { eq, inArray } from 'drizzle-orm';
 import type { rulesByTask } from '../tasks/task-rules';
 
@@ -15,8 +15,7 @@ interface Planned {
 
 /**
  * Who has or did the occurrences of `plan` that a same-person link pairs with one of `affected` and
- * that aren't re-allocated with it (ADR-0001 §7, clarification): member ids by id of the affected
- * one, in the pairs' order. The links are worked out over `among`; a pair in two different plans
+ * that aren't re-allocated with it (ADR-0001 §7, clarification), soonest first. The links are worked out over `among`; a pair in two different plans
  * doesn't count. One that several did together is its assignee's if they are among them, and
  * otherwise nobody's in particular.
  */
@@ -26,20 +25,21 @@ export async function linkPartners(
   plan: readonly Planned[],
   affected: ReadonlySet<string>,
   among: readonly PairedOccurrence[],
-): Promise<Map<string, string[]>> {
+): Promise<{ occurrence: string; member: string }[]> {
   const links = new Map(
     [...rules].flatMap(([id, { linkedTo }]) =>
       linkedTo === undefined ? [] : [[id, linkedTo] as const],
     ),
   );
   const staying = new Map(plan.flatMap((one) => (affected.has(one.id) ? [] : [[one.id, one]])));
-  const pairs = linkedPairs(among, links).flatMap(([{ id: first }, { id: second }]) => {
-    const [id, other] = affected.has(first) ? [first, second] : [second, first];
-    const partner = staying.get(other);
-    return affected.has(id) && partner ? [{ id, partner }] : [];
-  });
-  const partners = new Map<string, string[]>();
-  if (pairs.length === 0) return partners;
+  const pairs = linkedPairs(among, links)
+    .flatMap(([first, second]) => {
+      const [{ id }, other] = affected.has(first.id) ? [first, second] : [second, first];
+      const partner = staying.get(other.id);
+      return affected.has(id) && partner ? [{ id, other, partner }] : [];
+    })
+    .toSorted((a, b) => byTime(a.other, b.other));
+  if (pairs.length === 0) return [];
   const credits = await tx
     .select({ stored: completions.occurrenceId, memberId: completionCredits.memberId })
     .from(completionCredits)
@@ -51,12 +51,11 @@ export async function linkPartners(
       ),
     );
   const creditsOf = Map.groupBy(credits, ({ stored }) => stored);
-  for (const { id, partner } of pairs) {
+  return pairs.flatMap(({ id, partner }) => {
     const doers = creditsOf.get(partner.stored)?.map(({ memberId }) => memberId);
     const member = doers ? whoOf(doers, partner.memberId) : partner.memberId;
-    if (member !== null) partners.set(id, [...(partners.get(id) ?? []), member]);
-  }
-  return partners;
+    return member === null ? [] : [{ occurrence: id, member }];
+  });
 }
 
 /** Which of `doers` a linked occurrence follows: the only one, or else the assignee. */

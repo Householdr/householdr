@@ -42,10 +42,10 @@ export interface AllocationInput {
   /** Member ids by occurrence id, for links from an occurrence assigned last week. */
   carried: ReadonlyMap<string, string>;
   /**
-   * Member ids by occurrence id, after publishing: who has or did an occurrence linked to it that
-   * isn't allocated with it. The first who can take its unit gets it (ADR-0001 §7, clarification).
+   * After publishing, who has or did an occurrence linked to `occurrence` that isn't allocated with
+   * it, soonest first. The first who can take its unit gets it (ADR-0001 §7, clarification).
    */
-  partners?: ReadonlyMap<string, readonly string[]>;
+  partners?: readonly { occurrence: string; member: string }[];
 }
 
 /**
@@ -152,9 +152,9 @@ export function allocate(input: AllocationInput): Allocation {
       else leave(unit, 'linked member not eligible');
     } else {
       const able = candidates(unit);
-      const partner = unit
-        .flatMap((part) => input.partners?.get(part.id) ?? [])
-        .map((id) => able.find((m) => m.id === id))
+      const partner = input.partners
+        ?.filter(({ occurrence }) => unit.some(({ id }) => id === occurrence))
+        .map((other) => able.find(({ id }) => id === other.member))
         .find((m) => m !== undefined);
       if (partner) give(unit, partner, 'linked');
       else open.push(unit);

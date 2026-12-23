@@ -319,7 +319,7 @@ describe('same-person links (ADR-0001 §7, step 2)', () => {
         members: [member('ann'), member('bob', { load: 50 }), member('cas', { load: 60 })],
         tasks: bins,
         occurrences: [occurrence('in', 'in', '2026-10-13T08:00', 14)],
-        partners: new Map([['in', ['bob']]]),
+        partners: [{ occurrence: 'in', member: 'bob' }],
         ...rest,
       });
 
@@ -337,7 +337,7 @@ describe('same-person links (ADR-0001 §7, step 2)', () => {
     });
 
     it('go to the first who can take it when there are more such parts', () => {
-      const partners = new Map([['in', ['gone', 'cas', 'bob']]]);
+      const partners = ['gone', 'cas', 'bob'].map((id) => ({ occurrence: 'in', member: id }));
       expect(who(input({ partners }))).toEqual({ in: 'cas' });
     });
   });
