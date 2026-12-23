@@ -18,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { settableFlags } from '../testing';
+import { recordingLogger, settableFlags } from '../testing';
 import {
   morningEmailFailed,
   prepareMorningEmail,
@@ -34,6 +34,7 @@ import { unsubscribe, unsubscribeLinkWorks } from './unsubscribe';
 let db: Database;
 let close: () => Promise<void>;
 let queue: JobQueue;
+const logger = recordingLogger();
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
   queue = await jobQueue(db).start();
@@ -109,11 +110,11 @@ const waitingFor = async (household: string) => {
 describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
   it('queues each member’s e-mail once their quiet hours end, once, by its key', async () => {
     const { h, context } = await household();
-    await queueDueEmails({ ...context, queue });
+    await queueDueEmails({ ...context, queue, logger });
     expect(await waitingFor(h.householdId)).toEqual([]);
     h.clock.advance(h.clock.now().until(friday));
-    await queueDueEmails({ ...context, queue });
-    await queueDueEmails({ ...context, queue });
+    await queueDueEmails({ ...context, queue, logger });
+    await queueDueEmails({ ...context, queue, logger });
     const waiting = await waitingFor(h.householdId);
     expect(waiting).toContainEqual({ household: h.householdId, member: h.robin });
     expect(waiting.filter((j) => j.member === h.robin)).toHaveLength(1);
@@ -123,7 +124,7 @@ describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
     const { h, account, context } = await household();
     await choose(account, { quietStart: '22:00', quietEnd: '06:45' });
     h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-09T04:45:00Z')));
-    await queueDueEmails({ ...context, queue });
+    await queueDueEmails({ ...context, queue, logger });
     expect(await waitingFor(h.householdId)).toEqual([
       { household: h.householdId, member: h.robin },
     ]);
@@ -132,7 +133,7 @@ describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
   it('queues none while the morning e-mail isn’t released (CODE-20)', async () => {
     const { h, context } = await household();
     h.clock.advance(h.clock.now().until(friday));
-    await queueDueEmails({ ...context, flags: settableFlags(), queue });
+    await queueDueEmails({ ...context, flags: settableFlags(), queue, logger });
     expect(await waitingFor(h.householdId)).toEqual([]);
   });
 
@@ -140,8 +141,32 @@ describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
     const { h, context } = await household();
     await h.inIt((tx) => tx.update(households).set({ closedAt: new Date() }));
     h.clock.advance(h.clock.now().until(friday));
-    await queueDueEmails({ ...context, queue });
+    await queueDueEmails({ ...context, queue, logger });
     expect(await waitingFor(h.householdId)).toEqual([]);
+  });
+});
+
+describe('queueDueEmails after an error in one household (CODE-3)', () => {
+  it('goes on to the others, logs it by the household’s ID, and fails at the end', async () => {
+    const [one, two, three] = [await household(), await household(), await household()];
+    // Whichever comes first, one that fails comes before another.
+    const zone = (h: PlannedHousehold, timeZone: string) =>
+      h.inIt((tx) => tx.update(households).set({ timeZone }));
+    for (const { h } of [one, two]) await zone(h, 'No/Such_Zone');
+    three.h.clock.advance(three.h.clock.now().until(friday));
+    const own = recordingLogger();
+    await expect(queueDueEmails({ ...three.context, queue, logger: own })).rejects.toThrow(
+      /^morning-emails\.failed: 2 of \d+ households$/,
+    );
+    for (const { h } of [one, two]) await zone(h, 'Europe/Brussels');
+    expect(await waitingFor(three.h.householdId)).toContainEqual(three.job);
+    expect(own.lines.map(({ level, event }) => [level, event])).toEqual([
+      ['error', 'morning-emails.failed'],
+      ['error', 'morning-emails.failed'],
+    ]);
+    expect(new Set(own.lines.map(({ fields }) => fields.household))).toEqual(
+      new Set([one.h.householdId, two.h.householdId]),
+    );
   });
 });
 
@@ -272,10 +297,10 @@ describe('morningEmailFailed (ADR-0014 §7)', () => {
     const robins = async () =>
       (await waitingFor(h.householdId)).filter((j) => j.member === h.robin);
     h.clock.advance({ minutes: 4 });
-    await queueDueEmails({ ...context, queue });
+    await queueDueEmails({ ...context, queue, logger });
     expect(await robins()).toEqual([]);
     h.clock.advance({ minutes: 1 });
-    await queueDueEmails({ ...context, queue });
+    await queueDueEmails({ ...context, queue, logger });
     expect(await robins()).toEqual([job]);
     expect(await prepareMorningEmail(context, job)).toMatchObject({
       notifications: [{ kind: 'plan.published', week: days }],

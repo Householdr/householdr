@@ -9,19 +9,21 @@ import {
 } from '@householdr/db';
 import { duePlanStep, householdDate, nextPlanWeek, planWeek } from '@householdr/domain';
 import { and, eq, lte, notExists } from 'drizzle-orm';
-import type { Clock, Flags } from '../ports';
+import { eachHousehold } from '../households/each-household';
+import type { Clock, Flags, Logger } from '../ports';
 import { dueToClose } from './closing';
 import { awayIn, planningOf } from './planning';
 
 /**
- * What the scheduler needs: the database, the time, the queue it puts the steps on, and the flags
- * that hold a step back until its feature is released (CODE-20).
+ * What the scheduler needs: the database, the time, the queue it puts the steps on, the flags that
+ * hold a step back until its feature is released (CODE-20), and where errors are logged.
  */
 export interface ScheduleContext {
   db: Database;
   clock: Clock;
   queue: JobQueue;
   flags: Flags;
+  logger: Logger;
 }
 
 /**
@@ -35,14 +37,16 @@ export interface ScheduleContext {
  * catches up on the week that has begun too (ADR-0006 §2, clarification): if the scheduler missed
  * its times, as when it was down, that week is drafted, and its draft published, as soon as it runs
  * again. All in the household's own time zone and week. Each step is queued by its household and
- * week, so a tick that runs twice queues it once. Returns how many it queued.
+ * week, so a tick that runs twice queues it once. Returns how many it queued. One household's error
+ * doesn't keep the others' steps from being queued (`eachHousehold`).
  */
 export async function queueDuePlanSteps(context: ScheduleContext): Promise<number> {
   const now = context.clock.now();
   let queued = 0;
   // Households in setup get no plan (ADR-0007 §2); each is read in its own transaction.
-  for (const householdId of await startedHouseholds(context.db)) {
-    await inHousehold(context.db, householdId, async (tx) => {
+  const failure = { logger: context.logger, event: 'plan-steps.failed' };
+  await eachHousehold(await startedHouseholds(context.db), failure, (householdId) =>
+    inHousehold(context.db, householdId, async (tx) => {
       const planning = await planningOf(tx);
       const { calendar } = planning;
       const thisWeek = planWeek(householdDate(now, calendar.timeZone), calendar);
@@ -93,7 +97,7 @@ export async function queueDuePlanSteps(context: ScheduleContext): Promise<numbe
           queued++;
         }
       }
-    });
-  }
+    }),
+  );
   return queued;
 }

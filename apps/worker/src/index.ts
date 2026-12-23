@@ -103,19 +103,25 @@ export async function workQueues(context: WorkerContext) {
   // Unlike the features it serves, behind no flag: what was kept is deleted in time whatever is
   // switched off since (ADR-0012 §5).
   await queue.work<Jobs['expired-notifications']>('expired-notifications', () =>
-    deleteExpiredNotifications(context),
+    deleteExpiredNotifications({ ...context, logger: stdoutLogger() }),
   );
   // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-pushes']>('expired-pushes', () => forgetSentPushes(context));
-  await queue.work<Jobs['push-tick']>('push-tick', () => tickPushes({ ...context, queue }));
+  await queue.work<Jobs['push-tick']>('push-tick', () =>
+    tickPushes({ ...context, queue, logger: stdoutLogger() }),
+  );
   await queue.work<Jobs['notification-push']>('notification-push', async (jobs) => {
     for (const job of jobs) await deliverPush(context, job.data);
   });
-  await queue.work<Jobs['email-tick']>('email-tick', () => tickEmails({ ...context, queue }));
+  await queue.work<Jobs['email-tick']>('email-tick', () =>
+    tickEmails({ ...context, queue, logger: stdoutLogger() }),
+  );
   await queue.work<Jobs['morning-email']>('morning-email', async (jobs) => {
     for (const job of jobs) await deliverMorningEmail(context, job.data);
   });
-  await queue.work<Jobs['plan-tick']>('plan-tick', () => tickPlans({ ...context, queue }));
+  await queue.work<Jobs['plan-tick']>('plan-tick', () =>
+    tickPlans({ ...context, queue, logger: stdoutLogger() }),
+  );
   await queue.work<Jobs['plan-draft']>('plan-draft', async (jobs) => {
     for (const job of jobs) await draftScheduledPlan(context, job.data);
   });

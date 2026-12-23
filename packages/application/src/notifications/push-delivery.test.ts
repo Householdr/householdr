@@ -20,7 +20,7 @@ import { leaveHousehold } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { settableFlags } from '../testing';
+import { recordingLogger, settableFlags } from '../testing';
 import {
   deleteExpiredPushes,
   preparePush,
@@ -35,6 +35,7 @@ import {
 let db: Database;
 let close: () => Promise<void>;
 let queue: JobQueue;
+const logger = recordingLogger();
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
   queue = await jobQueue(db).start();
@@ -115,8 +116,8 @@ const choose = (account: string, fields: Partial<typeof notificationPreferences.
 describe('queueDuePushes (ADR-0014 §7)', () => {
   it('queues each notification whose push is due, once, by its key', async () => {
     const { context, job } = await household();
-    await queueDuePushes({ ...context, queue });
-    await queueDuePushes({ ...context, queue });
+    await queueDuePushes({ ...context, queue, logger });
+    await queueDuePushes({ ...context, queue, logger });
     const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
       batchSize: 100,
     });
@@ -128,8 +129,8 @@ describe('queueDuePushes (ADR-0014 §7)', () => {
   it('queues none while push isn’t released or offered (CODE-20)', async () => {
     const { context, job } = await household();
     const off = { ...context, flags: settableFlags() };
-    await queueDuePushes({ ...off, queue });
-    await queueDuePushes({ ...context, pushOffered: false, queue });
+    await queueDuePushes({ ...off, queue, logger });
+    await queueDuePushes({ ...context, pushOffered: false, queue, logger });
     const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
       batchSize: 100,
     });
@@ -139,11 +140,40 @@ describe('queueDuePushes (ADR-0014 §7)', () => {
   it('queues none from a household that closed (ADR-0018 §2, clarification)', async () => {
     const { h, context, job } = await household();
     await h.inIt((tx) => tx.update(households).set({ closedAt: new Date() }));
-    await queueDuePushes({ ...context, queue });
+    await queueDuePushes({ ...context, queue, logger });
     const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
       batchSize: 100,
     });
     expect(waiting.filter((j) => j.data.notification === job.notification)).toEqual([]);
+  });
+});
+
+describe('queueDuePushes after an error in one household (CODE-3)', () => {
+  it('goes on to the others, logs it by the household’s ID, and fails at the end', async () => {
+    const [one, two, three] = [await household(), await household(), await household()];
+    const [first, last] = [one.h.householdId, two.h.householdId];
+    // Whichever comes first, one that fails comes before another.
+    const failing: Pick<JobQueue, 'send'> = {
+      send: (...args: unknown[]) => {
+        const { household: of } = args[1] as Jobs['notification-push'];
+        if (of === first || of === last) throw new Error('Not queued.');
+        return (queue.send as (...sent: unknown[]) => Promise<string | null>)(...args);
+      },
+    };
+    const own = recordingLogger();
+    const context = { ...three.context, queue: failing as JobQueue, logger: own };
+    await expect(queueDuePushes(context)).rejects.toThrow(/^pushes\.failed: 2 of \d+ households$/);
+    const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
+      batchSize: 100,
+    });
+    expect(waiting.map((j) => j.data)).toContainEqual(three.job);
+    expect(own.lines.map(({ level, event }) => [level, event])).toEqual([
+      ['error', 'pushes.failed'],
+      ['error', 'pushes.failed'],
+    ]);
+    expect(new Set(own.lines.map(({ fields }) => fields.household))).toEqual(
+      new Set([first, last]),
+    );
   });
 });
 
@@ -174,7 +204,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     async (how) => {
       const { h, account, context, job } = await household();
       const queued = async () => {
-        await queueDuePushes({ ...context, queue });
+        await queueDuePushes({ ...context, queue, logger });
         const jobs = await queue.fetch<Jobs['notification-push']>('notification-push', {
           batchSize: 100,
         });
