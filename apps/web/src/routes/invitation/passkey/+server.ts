@@ -9,7 +9,7 @@ import type { RequestHandler } from './$types';
  * Creates the account with the passkey the browser made for the challenge it was given, joins the
  * household as the invited profile, and signs in with the new session (ADR-0010 §1, §5).
  */
-export const POST: RequestHandler = async ({ request, url, cookies }) => {
+export const POST: RequestHandler = async ({ request, url, cookies, getClientAddress }) => {
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
   const result = await joinWithPasskey(
@@ -18,7 +18,7 @@ export const POST: RequestHandler = async ({ request, url, cookies }) => {
     cookies.get(invitationCookie.name),
     request.headers,
     body,
-    { userAgent: request.headers.get('user-agent') },
+    { address: getClientAddress(), userAgent: request.headers.get('user-agent') },
   );
   if (!result.ok) {
     const fields = result.error === 'invalid' ? { fields: result.fields } : {};

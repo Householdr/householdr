@@ -143,6 +143,18 @@
           {m['notification-settings.membership-ended-why']()}
         </p>
       </div>
+      {#if data.flags['profile-corrections']}
+        <div class="flex flex-col gap-1">
+          <p class="text-sm font-medium">{m['notification-settings.guardianship-ended']()}</p>
+          <p class="text-sm text-muted-foreground">
+            {m['notification-settings.guardianship-ended-who']()}
+          </p>
+          <p>{m['notification-settings.app']()}</p>
+          <p class="text-sm text-muted-foreground">
+            {m['notification-settings.guardianship-ended-why']()}
+          </p>
+        </div>
+      {/if}
       <div class="flex flex-col gap-1">
         <p class="text-sm font-medium">{m['notification-settings.security']()}</p>
         <p>{m['notification-settings.security-channel']()}</p>

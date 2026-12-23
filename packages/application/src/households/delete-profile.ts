@@ -16,6 +16,7 @@ import { dropDeletedShares, keepDefaultShare } from '../shares/share-changes';
 import { changeLog } from './change-log';
 import { lockedProfile } from './correct-profile';
 import { endMembership } from './end-membership';
+import { anotherGuardianHasASay } from './guardians';
 import { detachConsents } from './parental-consent';
 import { whom, type RemovingContext } from './remove-member';
 
@@ -35,6 +36,8 @@ type ProfileToDeleteResult =
       consent: boolean;
       /** Whether that record keeps a birth date too: an adult's profile has none any more. */
       birthDate: boolean;
+      /** Whether another guardian has a say, so this head can't delete it (ADR-0029). */
+      guarded: boolean;
       /** Whether the head has to confirm it is them first (ADR-0010 §6). */
       confirm: boolean;
       /** Whether the activity log shows it: once the household has started (ADR-0018 §5). */
@@ -73,6 +76,7 @@ export async function profileToDelete(
         name: row.name,
         consent: consents.length > 0,
         birthDate: row.birthDate !== null,
+        guarded: await anotherGuardianHasASay(tx, { child: row.id, actor: context.member.id }),
         confirm: !context.recentSignIn,
         logged: household.firstPlanWeek !== null,
       };
@@ -83,18 +87,20 @@ export async function profileToDelete(
 type DeleteProfileResult =
   | { ok: true }
   | NotDeletable
+  /** Another guardian of the child has a say (ADR-0029). */
+  | { ok: false; error: 'guarded' }
   /** The head's sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
   | { ok: false; error: 'not-recent' };
 
 /**
- * A head deletes a profile without an account (ADR-0012 §6). The membership ends as when they
- * remove the member, which needs a recent sign-in (ADR-0010 §6) and is in the activity log once the
- * household has started (ADR-0018 §5). What the profile says about the person goes: with nothing in
- * the household's history, all of it, and otherwise all but the record the others' balances depend
- * on (ADR-0002 §7): without a name, birth date, guardians or notifications, as an adult's whatever
- * their role was, and with their shares only until the weeks they were in are settled. A child's
- * consent records are detached from the profile, to be kept for their year (ADR-0012 §2, §5,
- * clarifications).
+ * A head deletes a profile without an account (ADR-0012 §6), unless another guardian of the child
+ * has a say (ADR-0029). The membership ends as when they remove the member, which needs a recent
+ * sign-in (ADR-0010 §6) and is in the activity log once the household has started (ADR-0018 §5).
+ * What the profile says about the person goes: with nothing in the household's history, all of it,
+ * and otherwise all but the record the others' balances depend on (ADR-0002 §7): without a name,
+ * birth date, guardians or notifications, as an adult's whatever their role was, and with their
+ * shares only until the weeks they were in are settled. A child's consent records are detached from
+ * the profile, to be kept for their year (ADR-0012 §2, §5, clarifications).
  */
 export async function deleteProfile(
   context: RemovingContext,
@@ -111,6 +117,9 @@ export async function deleteProfile(
     if (!row) return { ok: false, error: 'not-found' };
     if (!can(context.member, { action: 'profile.delete', member: seen(row) })) {
       return { ok: false, error: 'not-allowed' };
+    }
+    if (await anotherGuardianHasASay(tx, { child: row.id, actor: context.member.id })) {
+      return { ok: false, error: 'guarded' };
     }
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     const now = context.clock.now();

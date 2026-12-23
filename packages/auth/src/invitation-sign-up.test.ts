@@ -39,7 +39,7 @@ afterAll(() => test.close());
 
 const site = 'https://householdr.example.org';
 const firefoxOnLinux = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
-const client = { userAgent: firefoxOnLinux };
+const client = { address: '192.0.2.1', userAgent: firefoxOnLinux };
 let next = 0;
 const newAddress = () => `sam-${String(++next)}@example.org`;
 const fields = { name: 'Sam', language: 'en', terms: true };

@@ -55,6 +55,13 @@ describe('recipients (ADR-0014 §2)', () => {
     ]);
   });
 
+  it('tells the guardians of a profile that became an adult’s, but the head who made it one', () => {
+    const guardians = new Set(['robin', 'alex']);
+    expect(recipients({ kind: 'guardianship.ended', guardians }, household, 'robin')).toEqual([
+      'alex',
+    ]);
+  });
+
   it('tells only the adult a head asks to become head', () => {
     expect(recipients({ kind: 'head.proposed', member: 'alex' }, household, undefined)).toEqual([
       'alex',

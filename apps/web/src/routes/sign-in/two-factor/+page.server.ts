@@ -16,10 +16,15 @@ type Field = 'code' | 'recoveryCode';
  * Signs in with the code in `field`, and goes where a password sign-in goes. Codes never come back
  * into the page (ADR-0011 §6, clarification).
  */
-async function signInWith(field: Field, { request, cookies }: RequestEvent) {
+async function signInWith(field: Field, { request, cookies, getClientAddress }: RequestEvent) {
   const form = await request.formData();
   const context = await authContext();
-  const result = await signInWithCode(context, request.headers, { [field]: form.get(field) });
+  const result = await signInWithCode(
+    context,
+    request.headers,
+    { [field]: form.get(field) },
+    { address: getClientAddress(), userAgent: request.headers.get('user-agent') },
+  );
   if (result.ok) {
     for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
     // The account's household, or the list of them (ADR-0005 §1).

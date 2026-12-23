@@ -8,7 +8,7 @@ import type { RequestHandler } from './$types';
  * Creates the household, its head's account and the passkey the browser made for the challenge
  * it was given, and signs in with the new session (ADR-0007 §2, ADR-0010 §1, §3).
  */
-export const POST: RequestHandler = async ({ request, url, cookies }) => {
+export const POST: RequestHandler = async ({ request, url, cookies, getClientAddress }) => {
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
   const result = await createHouseholdWithPasskey(
@@ -16,7 +16,7 @@ export const POST: RequestHandler = async ({ request, url, cookies }) => {
     cookies.get(signUpCookie.name),
     request.headers,
     body,
-    { userAgent: request.headers.get('user-agent') },
+    { address: getClientAddress(), userAgent: request.headers.get('user-agent') },
   );
   if (!result.ok) {
     const fields = result.error === 'invalid' ? { fields: result.fields } : {};

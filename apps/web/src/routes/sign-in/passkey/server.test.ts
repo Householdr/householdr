@@ -86,6 +86,7 @@ const call = async (
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     cookies: { set },
+    getClientAddress: () => '198.51.100.7',
   };
   try {
     // A stand-in for SvelteKit's event, with what the endpoints read.
@@ -120,6 +121,12 @@ describe('signing in with a passkey through the endpoints', () => {
     });
     expect(finished?.status).toBe(200);
     expect(await finished?.json()).toEqual({ ok: true });
+    // Recorded as from where the request came (ADR-0012 §2).
+    const { rows: records } = await test.context.db.$client.query(
+      'select ip_address, browser from auth.security_records where account_id = $1',
+      [person.session.accountId],
+    );
+    expect(records).toContainEqual({ ip_address: '198.51.100.7', browser: 'Firefox' });
     expect(set).toHaveBeenCalledWith(
       sessionCookie,
       expect.any(String),
