@@ -22,7 +22,7 @@ import { undoCompletion } from '../completions/undo-completion';
 import { addAdult } from '../households/add-adult';
 import { addChild } from '../households/add-child';
 import { invite } from '../households/invitations';
-import { leaveHousehold } from '../households/leave';
+import { leaveHousehold, leaveOptions } from '../households/leave';
 import { removeMember } from '../households/remove-member';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { forgetListedReminders } from '../notifications/expired';
@@ -229,9 +229,25 @@ describe('two changes to one member at the same moment never deadlock', () => {
 });
 
 describe('the last head and another adult leaving at the same moment (ADR-0018 ยง2, clarification)', () => {
+  // From pages opened before either left, unless said otherwise.
   const robinLeaves = (h: PlannedHousehold, successor = '') =>
-    leaveHousehold(h.head, { shownAs: 'name', successor });
-  const alexLeaves = (h: PlannedHousehold) => leaveHousehold(h.adult, { shownAs: 'name' });
+    leaveHousehold(h.head, { shownAs: 'name', successor, expected: h.alex });
+  const alexLeaves = (h: PlannedHousehold, expected = '') =>
+    leaveHousehold(h.adult, { shownAs: 'name', expected });
+  const changed = { status: 'fulfilled', value: { ok: false, error: 'changed' } };
+  /** Alex leaves from the page as it is shown again, as head by now. */
+  const alexLeavesAgain = async (h: PlannedHousehold) => {
+    const options = await leaveOptions(h.adult);
+    return alexLeaves(h, options.ok ? options.expected : '');
+  };
+  /** Who is in the household now. */
+  const current = (h: PlannedHousehold) =>
+    h.inIt((tx) =>
+      tx
+        .select({ name: members.name, role: members.role })
+        .from(members)
+        .where(isNull(members.leftAt)),
+    );
   /** What `first` and then `second` come to, their pages being open, and who and what is left. */
   const bothLeaving = async (
     h: PlannedHousehold,
@@ -239,12 +255,7 @@ describe('the last head and another adult leaving at the same moment (ADR-0018 ย
     second = () => alexLeaves(h),
   ) => {
     const both = await overlapping(h, holdHousehold, first, second);
-    const left = await h.inIt((tx) =>
-      tx
-        .select({ name: members.name, role: members.role })
-        .from(members)
-        .where(isNull(members.leftAt)),
-    );
+    const left = await current(h);
     const [household] = await h.inIt((tx) =>
       tx.select({ closedAt: households.closedAt }).from(households),
     );
@@ -272,20 +283,23 @@ describe('the last head and another adult leaving at the same moment (ADR-0018 ย
   };
 
   it('passes the role on to the adult with an account who stays', async () => {
-    expect(await bothLeaving(await withSam())).toMatchObject({
-      both: [done, done],
-      left: [{ name: 'Sam', role: 'head' }],
-      closed: false,
-    });
+    const h = await withSam();
+    const both = await bothLeaving(h);
+    // Alex's page didn't say so, as Robin was still head: it does now.
+    expect(both).toMatchObject({ both: [done, changed], closed: false });
+    expect(both.left).toContainEqual({ name: 'Alex', role: 'head' });
+    expect(await alexLeavesAgain(h)).toEqual({ ok: true });
+    expect(await current(h)).toEqual([{ name: 'Sam', role: 'head' }]);
   });
 
   it('passes it on from whom the last head named, who leaves right after them', async () => {
     const h = await withSam();
     expect(await bothLeaving(h, () => robinLeaves(h, h.alex))).toMatchObject({
-      both: [done, done],
-      left: [{ name: 'Sam', role: 'head' }],
+      both: [done, changed],
       closed: false,
     });
+    expect(await alexLeavesAgain(h)).toEqual({ ok: true });
+    expect(await current(h)).toEqual([{ name: 'Sam', role: 'head' }]);
   });
 
   it('keeps the last head, to choose again, when whom they name leaves right before them', async () => {
@@ -306,11 +320,29 @@ describe('the last head and another adult leaving at the same moment (ADR-0018 ย
 
   it('closes the household when no adult with an account stays', async () => {
     // Kim, who stays, has none.
-    expect(await bothLeaving(await withKim())).toMatchObject({
+    const h = await withKim();
+    const leaving = bothLeaving(
+      h,
+      () => robinLeaves(h),
+      () => alexLeaves(h, 'closes'),
+    );
+    expect(await leaving).toMatchObject({
       both: [done, { status: 'fulfilled', value: { ok: true, closed: true } }],
       left: [{ name: 'Kim', role: 'adult' }],
       closed: true,
     });
+  });
+
+  it('closes nothing before whoever leaves last was warned of it', async () => {
+    const h = await withKim();
+    const both = await bothLeaving(h);
+    expect(both).toMatchObject({
+      both: [done, changed],
+      closed: false,
+    });
+    expect(both.left).toContainEqual({ name: 'Alex', role: 'head' });
+    // Once warned, it goes through.
+    expect(await alexLeavesAgain(h)).toEqual({ ok: true, closed: true });
   });
 });
 

@@ -384,7 +384,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
       thisWeek: weekPlan(current.start),
       nextWeek: weekPlan(next.start),
       mayPublish,
-      swaps: await pendingSwaps(tx, context.member),
+      swaps: await pendingSwaps(tx, context.member, today),
       mayAddOneOffs: can(context.member, { action: 'oneOff.add' }),
     };
   });

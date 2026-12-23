@@ -2654,6 +2654,10 @@
     "note": "Leaving didn't go through because the member the last head chose to become head has left, or can no longer become head, meanwhile (ADR-0018 §2, clarification).",
     "needsReview": ["nl"]
   },
+  "leave.changed": {
+    "note": "Leaving didn't go through because it would now do something else than the page said: close the household, no longer close it, or make someone else head (ADR-0018 §2, clarification). The page below shows how it is now.",
+    "needsReview": ["nl"]
+  },
   "leave.last-head": {
     "note": "Above the choice of who becomes head, for the household's last head: the head role passes as they leave (ADR-0018 §2, clarification). Plain, without blame.",
     "needsReview": ["nl"]
@@ -3507,7 +3511,7 @@
     "needsReview": ["nl"]
   },
   "plan.swap-balance": {
-    "note": "What the swap does to a member's balance, which the other sees before accepting (ADR-0002 §5): {now} and {after} are points, such as '20 points'.",
+    "note": "What the swap does to the reader's own balance, which they see before it is accepted (ADR-0002 §5): {now} and {after} are points, such as '+20 points'.",
     "needsReview": ["nl"]
   },
   "plan.swap-accept": {
@@ -3808,6 +3812,10 @@
   },
   "profile.is-adult": {
     "note": "Problem next to a child's birth date that makes them 18 or older. 'Adult' is household.adult.",
+    "needsReview": ["nl"]
+  },
+  "profile.under-age": {
+    "note": "Problem next to the role when a head chooses Adult for a child whose birth date, as saved, says they are under 18 (ADR-0012 §6, clarification). {date} is that birth date, such as “1 March 2016”: its field is hidden while Adult is chosen.",
     "needsReview": ["nl"]
   },
   "profile.invalid-consent": {
