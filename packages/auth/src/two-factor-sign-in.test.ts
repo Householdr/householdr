@@ -128,6 +128,7 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
       test.context,
       headersWith(...(await passwordStep(person.email))),
       { code: totpCode(person.key) },
+      client,
     );
     if (!result.ok) throw new Error(result.error);
     const session = await sessionOf(result.cookies);
@@ -147,9 +148,14 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     const person = await withTwoFactor();
     const code = totpCode(person.key);
     expect(
-      await signInWithCode(test.context, headersWith(...(await passwordStep(person.email))), {
-        code: ` ${code.slice(0, 3)} ${code.slice(3)} `,
-      }),
+      await signInWithCode(
+        test.context,
+        headersWith(...(await passwordStep(person.email))),
+        {
+          code: ` ${code.slice(0, 3)} ${code.slice(3)} `,
+        },
+        client,
+      ),
     ).toMatchObject({ ok: true });
   });
 
@@ -157,14 +163,16 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     const person = await withTwoFactor();
     const headers = headersWith(...(await passwordStep(person.email)));
     for (const input of [{ code: '12345' }, { code: 'abcdef' }, {}, { recoveryCode: 'short' }]) {
-      expect(await signInWithCode(test.context, headers, input)).toEqual({
+      expect(await signInWithCode(test.context, headers, input, client)).toEqual({
         ok: false,
         error: 'incorrect',
       });
     }
     // The right password left counts of 0; nothing more was counted.
     for (const row of await test.context.db.select().from(rateLimits)) expect(row.count).toBe(0);
-    expect(await signInWithCode(test.context, headers, { code: wrongCode(person.key) })).toEqual({
+    expect(
+      await signInWithCode(test.context, headers, { code: wrongCode(person.key) }, client),
+    ).toEqual({
       ok: false,
       error: 'incorrect',
     });
@@ -175,20 +183,40 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     const person = await withTwoFactor();
     const code = totpCode(person.key);
     const [first, second] = await Promise.all([
-      signInWithCode(test.context, headersWith(...(await passwordStep(person.email))), { code }),
-      signInWithCode(test.context, headersWith(...(await passwordStep(person.email))), { code }),
+      signInWithCode(
+        test.context,
+        headersWith(...(await passwordStep(person.email))),
+        { code },
+        client,
+      ),
+      signInWithCode(
+        test.context,
+        headersWith(...(await passwordStep(person.email))),
+        { code },
+        client,
+      ),
     ]);
     expect([first.ok, second.ok].sort()).toEqual([false, true]);
     expect(
-      await signInWithCode(test.context, headersWith(...(await passwordStep(person.email))), {
-        code,
-      }),
+      await signInWithCode(
+        test.context,
+        headersWith(...(await passwordStep(person.email))),
+        {
+          code,
+        },
+        client,
+      ),
     ).toEqual({ ok: false, error: 'incorrect' });
     // The app's next code works.
     expect(
-      await signInWithCode(test.context, headersWith(...(await passwordStep(person.email))), {
-        code: totpCode(person.key, Temporal.Now.instant().add({ seconds: 30 })),
-      }),
+      await signInWithCode(
+        test.context,
+        headersWith(...(await passwordStep(person.email))),
+        {
+          code: totpCode(person.key, Temporal.Now.instant().add({ seconds: 30 })),
+        },
+        client,
+      ),
     ).toMatchObject({ ok: true });
   });
 
@@ -205,26 +233,41 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     const [code = '', other = ''] = person.recoveryCodes;
     const typed = code.replace('-', '').toUpperCase();
     expect(
-      await signInWithCode(test.context, headersWith(...(await passwordStep(person.email))), {
-        recoveryCode: typed,
-      }),
+      await signInWithCode(
+        test.context,
+        headersWith(...(await passwordStep(person.email))),
+        {
+          recoveryCode: typed,
+        },
+        client,
+      ),
     ).toMatchObject({ ok: true });
     expect(
-      await signInWithCode(test.context, headersWith(...(await passwordStep(person.email))), {
-        recoveryCode: code,
-      }),
+      await signInWithCode(
+        test.context,
+        headersWith(...(await passwordStep(person.email))),
+        {
+          recoveryCode: code,
+        },
+        client,
+      ),
     ).toEqual({ ok: false, error: 'incorrect' });
     expect(
-      await signInWithCode(test.context, headersWith(...(await passwordStep(person.email))), {
-        recoveryCode: other,
-      }),
+      await signInWithCode(
+        test.context,
+        headersWith(...(await passwordStep(person.email))),
+        {
+          recoveryCode: other,
+        },
+        client,
+      ),
     ).toMatchObject({ ok: true });
   });
 
   it('says the step is over without one, or once it is used', async () => {
     const person = await withTwoFactor();
     expect(
-      await signInWithCode(test.context, headersWith(), { code: totpCode(person.key) }),
+      await signInWithCode(test.context, headersWith(), { code: totpCode(person.key) }, client),
     ).toEqual({ ok: false, error: 'expired' });
     const forged: Cookie = {
       name: '__Host-householdr.two_factor',
@@ -232,14 +275,29 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
       options: { path: '/' },
     };
     expect(
-      await signInWithCode(test.context, headersWith(forged), { code: totpCode(person.key) }),
+      await signInWithCode(
+        test.context,
+        headersWith(forged),
+        { code: totpCode(person.key) },
+        client,
+      ),
     ).toEqual({ ok: false, error: 'expired' });
     const headers = headersWith(...(await passwordStep(person.email)));
     expect(
-      await signInWithCode(test.context, headers, { recoveryCode: person.recoveryCodes[0] ?? '' }),
+      await signInWithCode(
+        test.context,
+        headers,
+        { recoveryCode: person.recoveryCodes[0] ?? '' },
+        client,
+      ),
     ).toMatchObject({ ok: true });
     expect(
-      await signInWithCode(test.context, headers, { recoveryCode: person.recoveryCodes[1] ?? '' }),
+      await signInWithCode(
+        test.context,
+        headers,
+        { recoveryCode: person.recoveryCodes[1] ?? '' },
+        client,
+      ),
     ).toEqual({ ok: false, error: 'expired' });
   });
 
@@ -248,7 +306,9 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     const step = headersWith(...(await passwordStep(person.email)));
     await storePassword(person.accountId, 'a whole new password');
     expect(await codeAwaited(test.context, step)).toBe(false);
-    expect(await signInWithCode(test.context, step, { code: totpCode(person.key) })).toEqual({
+    expect(
+      await signInWithCode(test.context, step, { code: totpCode(person.key) }, client),
+    ).toEqual({
       ok: false,
       error: 'expired',
     });
@@ -263,7 +323,9 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     expect(await internal.internalAdapter.consumeVerificationValue(bound)).not.toBeNull();
     const step = headersWith(...cookies);
     expect(await codeAwaited(test.context, step)).toBe(false);
-    expect(await signInWithCode(test.context, step, { code: totpCode(person.key) })).toEqual({
+    expect(
+      await signInWithCode(test.context, step, { code: totpCode(person.key) }, client),
+    ).toEqual({
       ok: false,
       error: 'expired',
     });
@@ -282,7 +344,7 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
       // The step's password was still the account's, and the code waits to be counted.
       await holding.query('begin');
       await holding.query('lock table auth.rate_limits in exclusive mode');
-      finishing = signInWithCode(test.context, step, input(person));
+      finishing = signInWithCode(test.context, step, input(person), client);
       await expect.poll(() => lockWaits(test.context.db), { timeout: 4_000 }).toBe(1);
       await storePassword(person.accountId, 'a whole new password');
       await holding.query('commit');
@@ -300,11 +362,18 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     const person = await withTwoFactor();
     const other = await withTwoFactor();
     const headers = headersWith(other.cookie, ...(await passwordStep(person.email)));
-    expect(await signInWithCode(test.context, headers, { code: totpCode(other.key) })).toEqual({
+    expect(
+      await signInWithCode(test.context, headers, { code: totpCode(other.key) }, client),
+    ).toEqual({
       ok: false,
       error: 'incorrect',
     });
-    const result = await signInWithCode(test.context, headers, { code: totpCode(person.key) });
+    const result = await signInWithCode(
+      test.context,
+      headers,
+      { code: totpCode(person.key) },
+      client,
+    );
     if (!result.ok) throw new Error(result.error);
     expect((await sessionOf(result.cookies))?.accountId).toBe(person.accountId);
   });
@@ -327,7 +396,12 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
       options as Parameters<typeof authenticator.authenticate>[0],
       origin,
     );
-    const result = await signInWithPasskey(test.context, headersWith(...cookies), { response });
+    const result = await signInWithPasskey(
+      test.context,
+      headersWith(...cookies),
+      { response },
+      client,
+    );
     if (!result.ok) throw new Error(result.error);
     expect((await sessionOf(result.cookies))?.accountId).toBe(person.accountId);
   });
@@ -339,27 +413,31 @@ describe('the waits after wrong codes (ADR-0010 §2, clarification)', () => {
     const first = headersWith(...(await passwordStep(person.email)));
     for (let i = 0; i < 5; i++) {
       expect(
-        await signInWithCode(test.context, first, { code: wrongCode(person.key) }),
+        await signInWithCode(test.context, first, { code: wrongCode(person.key) }, client),
       ).toMatchObject({ error: 'incorrect' });
     }
     // The library allows 5 tries per step; the next needs the password again, and isn't counted.
-    expect(await signInWithCode(test.context, first, { code: totpCode(person.key) })).toEqual({
+    expect(
+      await signInWithCode(test.context, first, { code: totpCode(person.key) }, client),
+    ).toEqual({
       ok: false,
       error: 'expired',
     });
     const second = headersWith(...(await passwordStep(person.email)));
     expect(
-      await signInWithCode(test.context, second, { code: wrongCode(person.key) }),
+      await signInWithCode(test.context, second, { code: wrongCode(person.key) }, client),
     ).toMatchObject({ error: 'incorrect' });
     // Even the right code is turned away during the wait.
-    expect(await signInWithCode(test.context, second, { code: totpCode(person.key) })).toEqual({
+    expect(
+      await signInWithCode(test.context, second, { code: totpCode(person.key) }, client),
+    ).toEqual({
       ok: false,
       error: 'wait',
       until: later(1),
     });
     test.context.clock.advance({ seconds: 1 });
     expect(
-      await signInWithCode(test.context, second, { code: totpCode(person.key) }),
+      await signInWithCode(test.context, second, { code: totpCode(person.key) }, client),
     ).toMatchObject({ ok: true });
   });
 
@@ -369,14 +447,19 @@ describe('the waits after wrong codes (ADR-0010 §2, clarification)', () => {
       const headers = headersWith(...(await passwordStep(person.email)));
       for (let i = 0; i < 3; i++) {
         expect(
-          await signInWithCode(test.context, headers, { recoveryCode: 'aaaaa-aaaaa' }),
+          await signInWithCode(test.context, headers, { recoveryCode: 'aaaaa-aaaaa' }, client),
         ).toMatchObject({ error: 'incorrect' });
       }
     }
     expect(
-      await signInWithCode(test.context, headersWith(...(await passwordStep(person.email))), {
-        recoveryCode: person.recoveryCodes[0] ?? '',
-      }),
+      await signInWithCode(
+        test.context,
+        headersWith(...(await passwordStep(person.email))),
+        {
+          recoveryCode: person.recoveryCodes[0] ?? '',
+        },
+        client,
+      ),
     ).toEqual({ ok: false, error: 'wait', until: later(1) });
   });
 
@@ -387,7 +470,7 @@ describe('the waits after wrong codes (ADR-0010 §2, clarification)', () => {
   const fiveWrongCodes = async (person: { accountId: string; key: string }, headers: Headers) => {
     for (let i = 0; i < 5; i++) {
       expect(
-        await signInWithCode(test.context, headers, { code: wrongCode(person.key) }),
+        await signInWithCode(test.context, headers, { code: wrongCode(person.key) }, client),
       ).toMatchObject({ error: 'incorrect' });
     }
     const stored = await test.context.db
@@ -407,9 +490,14 @@ describe('the waits after wrong codes (ADR-0010 §2, clarification)', () => {
     ]);
     await fiveWrongCodes(person, headersWith(...first));
     expect(
-      await signInWithCode(test.context, headersWith(...second), {
-        recoveryCode: person.recoveryCodes[0] ?? '',
-      }),
+      await signInWithCode(
+        test.context,
+        headersWith(...second),
+        {
+          recoveryCode: person.recoveryCodes[0] ?? '',
+        },
+        client,
+      ),
     ).toMatchObject({ ok: true });
     await fiveWrongCodes(person, headersWith(...third));
   });

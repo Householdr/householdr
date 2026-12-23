@@ -67,6 +67,7 @@ const call = async (
     locals: { flags, session: null },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
+    getClientAddress: () => '192.0.2.1',
     cookies: {
       get: (name: string) => cookies.find((cookie) => cookie.name === name)?.value,
       set,

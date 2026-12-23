@@ -81,7 +81,7 @@ const withPasskey = async (authenticator: TestAuthenticator = testAuthenticator(
 const signedInWith = async (authenticator: TestAuthenticator, origin = site) => {
   const challenge = await passkeyChallenge(context, new Headers());
   const response = authenticator.authenticate(challenge.options as Options, origin);
-  return signInWithPasskey(context, headersWith(...challenge.cookies), { response });
+  return signInWithPasskey(context, headersWith(...challenge.cookies), { response }, client);
 };
 
 describe('signing in with a passkey (ADR-0010 §2)', () => {
@@ -130,16 +130,20 @@ describe('signing in with a passkey (ADR-0010 §2)', () => {
     const challenge = await passkeyChallenge(context, new Headers());
     const response = person.authenticator.authenticate(challenge.options as Options, site);
     const headers = headersWith(...challenge.cookies);
-    expect(await signInWithPasskey(context, headers, { response })).toMatchObject({ ok: true });
-    expect(await signInWithPasskey(context, headers, { response })).toEqual({
+    expect(await signInWithPasskey(context, headers, { response }, client)).toMatchObject({
+      ok: true,
+    });
+    expect(await signInWithPasskey(context, headers, { response }, client)).toEqual({
       ok: false,
       error: 'failed',
     });
-    expect(await signInWithPasskey(context, headersWith(), { response })).toEqual({
+    expect(await signInWithPasskey(context, headersWith(), { response }, client)).toEqual({
       ok: false,
       error: 'failed',
     });
-    expect(await signInWithPasskey(context, headers, { response: 'not a passkey' })).toEqual({
+    expect(
+      await signInWithPasskey(context, headers, { response: 'not a passkey' }, client),
+    ).toEqual({
       ok: false,
       error: 'failed',
     });
