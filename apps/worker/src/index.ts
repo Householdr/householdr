@@ -7,7 +7,13 @@ import {
   webPush,
   type VapidSettings,
 } from '@householdr/adapters';
-import { connect, deleteExpiredNotifications, jobQueue, type Jobs } from '@householdr/application';
+import {
+  connect,
+  deleteExpiredNotifications,
+  forgetListedReminders,
+  jobQueue,
+  type Jobs,
+} from '@householdr/application';
 import { createAuth, deleteExpiredSignUpLinks } from '@householdr/auth';
 import { deliverAccountEmail, type DeliveryContext } from './account-emails';
 import { serveHealth } from './health';
@@ -109,9 +115,10 @@ export async function workQueues(context: WorkerContext) {
   );
   // Unlike the features it serves, behind no flag: what was kept is deleted in time whatever is
   // switched off since (ADR-0012 §5).
-  await queue.work<Jobs['expired-notifications']>('expired-notifications', () =>
-    deleteExpiredNotifications(context),
-  );
+  await queue.work<Jobs['expired-notifications']>('expired-notifications', async () => {
+    await deleteExpiredNotifications(context);
+    await forgetListedReminders(context);
+  });
   // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-pushes']>('expired-pushes', () => forgetSentPushes(context));
   await queue.work<Jobs['push-tick']>('push-tick', () => tickPushes({ ...context, queue }));

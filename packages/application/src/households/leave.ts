@@ -1,6 +1,6 @@
-import { households, inHousehold, members } from '@householdr/db';
+import { assignments, households, inHousehold, members, occurrences } from '@householdr/db';
 import { can, supportServiceIn, type SupportService } from '@householdr/domain';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { notifyMembershipEnded, notifyNamedHead } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
@@ -84,6 +84,12 @@ export async function leaveHousehold(
     });
     if (closes) {
       await tx.update(households).set({ closedAt: new Date(now.epochMilliseconds) });
+      // The clean-up of what the morning e-mails' lists keep visits it no more (ADR-0012 §1).
+      await tx.update(occurrences).set({ listedFor: null }).where(isNotNull(occurrences.listedFor));
+      await tx
+        .update(assignments)
+        .set({ unlistedOn: null })
+        .where(isNotNull(assignments.unlistedOn));
       return { ok: true, closed: true };
     }
     if (next) {

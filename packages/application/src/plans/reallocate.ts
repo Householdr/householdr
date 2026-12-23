@@ -27,7 +27,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
 import { balancesOf } from '../ledger/balances';
 import { notifyPlanChanged } from '../notifications/notify';
-import { settleEarlyReminders } from '../notifications/reminders';
+import { settleQuietMoves } from '../notifications/reminders';
 import { fairPortions } from './fair-portions';
 import { awayIn, type Planning } from './planning';
 
@@ -135,7 +135,8 @@ interface Rule {
 /**
  * Runs the allocator on member `memberId`'s open occurrences in published plan `plan` that `rule`
  * takes from them, among the others, with the members' loads in the plan as its starting point,
- * and tells whoever gets one if `telling` says so. If not, no reminder comes at that moment either.
+ * and tells whoever gets one if `telling` says so. If not, no reminder comes at that moment either,
+ * and no e-mail lists it that day.
  */
 async function reallocateIn(
   tx: Transaction,
@@ -239,6 +240,8 @@ async function reallocateIn(
         memberId: given.member,
         cost: given.cost,
         reason: 're-allocated: member unavailable',
+        // Work that changes hands without notice isn't e-mailed that day (ADR-0014 §2).
+        unlistedOn: telling ? null : householdDate(now, timeZone).toString(),
         version: nextVersion(assignments),
       })
       .where(eq(assignments.id, idOf(given.occurrence)));
@@ -253,7 +256,7 @@ async function reallocateIn(
     });
   } else {
     const moved = allocation.assignments.map(({ occurrence }) => idOf(occurrence));
-    await settleEarlyReminders(tx, now, moved);
+    await settleQuietMoves(tx, now, moved);
   }
   if (rule.nobody === 'unassigned') {
     unassign.push(...allocation.unassigned.map(({ occurrence }) => idOf(occurrence)));
@@ -266,6 +269,7 @@ async function reallocateIn(
         cost: null,
         reason: null,
         unassignedCause: 'nobody eligible',
+        unlistedOn: null,
         version: nextVersion(assignments),
       })
       .where(eq(assignments.id, id));

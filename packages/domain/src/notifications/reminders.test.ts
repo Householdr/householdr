@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dueReminders,
   earlyReminders,
+  listedInMorning,
   reminderPush,
   reminderPushTimes,
   type HouseholdReminders,
@@ -188,6 +189,38 @@ describe('earlyReminders (ADR-0014 §2, clarification)', () => {
     for (const rest of [{ settled: ['start' as const] }, { isOpen: false }, { member: 'cat' }]) {
       expect(earlyReminders(household([{ ...early, ...rest }]), night)).toEqual([]);
     }
+  });
+});
+
+describe('listedInMorning (ADR-0014 §5, clarification)', () => {
+  const now = local('2026-10-12T07:30');
+  const next = local('2026-10-13T07:30');
+  const listed = (occurrences: RemindedOccurrence[], rest?: Partial<HouseholdReminders>) =>
+    listedInMorning(household(occurrences, rest), 'ann', { now, next }).map(({ id }) => id);
+
+  it('gives theirs whose first reminder is due before the next e-mail, soonest first', () => {
+    // Before Wednesday's quiet hours end, so due on Tuesday evening; and Tuesday's as they end.
+    const early = occurrence('early', '2026-10-13T05:00', '2026-10-13T06:00');
+    const wednesday = occurrence('wednesday', '2026-10-14T05:00', '2026-10-14T06:00');
+    const asItComes = occurrence('as it comes', '2026-10-13T07:30', '2026-10-13T09:00');
+    expect(listed([early, wednesday, asItComes, bin])).toEqual(['bin', 'early']);
+  });
+
+  it('gives one due before and still open, whether or not it was reminded of', () => {
+    const open = occurrence('open', '2026-10-11T14:00', '2026-10-13T18:00');
+    const closed = occurrence('closed', '2026-10-11T14:00', '2026-10-12T07:30');
+    expect(listed([open, { ...open, id: 'settled', settled: ['start'] }, closed])).toEqual([
+      'open',
+      'settled',
+    ]);
+  });
+
+  it('gives none done, someone else’s, or due while the household is away', () => {
+    expect(listed([{ ...bin, isOpen: false }])).toEqual([]);
+    expect(listed([{ ...bin, member: 'bob' }])).toEqual([]);
+    expect(listed([bin], { members: [bob] })).toEqual([]);
+    const away = [{ from: day('2026-10-12'), to: day('2026-10-12') }];
+    expect(listed([bin], { awayPeriods: away })).toEqual([]);
   });
 });
 

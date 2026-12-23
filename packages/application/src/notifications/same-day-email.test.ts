@@ -238,6 +238,22 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
     expect(await nextMorning(h, context, h.alex)).toEqual([]);
   });
 
+  it('waits for the morning with a task that morning’s e-mail listed for them', async () => {
+    const { h, context } = await household();
+    const listing = { ...context, flags: settableFlags({ ...flags, reminders: true }) };
+    await give(h, h.alex, 'Cook', monday);
+    await h.inIt((tx) => tx.update(members).set({ remindersEmailAfter: new Date(0) }));
+    const job = { household: h.householdId, member: h.alex };
+    expect((await prepareMorningEmail(listing, job))?.reminders).toEqual([cookOn(monday)]);
+    // Taken from them and, once those changes are gathered, given back.
+    h.clock.advance({ minutes: 5 });
+    await give(h, h.robin, 'Cook', monday);
+    h.clock.advance({ minutes: 5 });
+    await give(h, h.alex, 'Cook', monday);
+    h.clock.advance({ minutes: 5 });
+    expect(await prepareSameDayEmail(listing, await jobOf(h, h.alex, 'plan.changed'))).toBeNull();
+  });
+
   it('waits for the morning with a task for later, or one at no set times', async () => {
     const { h, context } = await household();
     await give(h, h.alex, 'Cook', tuesday);

@@ -161,6 +161,26 @@ export function earlyReminders(
     .map(({ occurrence, kind }) => ({ occurrence: occurrence.id, kind }));
 }
 
+/**
+ * The occurrences the morning e-mail lists for the member with ID `member` when it is made at `now`
+ * (ADR-0014 §5, clarification), soonest first: theirs whose first reminder is due before the `next`
+ * one comes, if they may be reminded of it then, or now if it was due already.
+ */
+export function listedInMorning(
+  household: HouseholdReminders,
+  member: string,
+  { now, next }: { now: Temporal.Instant; next: Temporal.Instant },
+): RemindedOccurrence[] {
+  const quiet = household.members.find(({ id }) => id === member)?.quiet;
+  if (!quiet) return [];
+  return household.occurrences
+    .filter((occurrence) => {
+      const due = reminderTime(occurrence.start, quiet, household.timeZone);
+      return isAfter(next, due) && mayRemind(occurrence, member, household, later(due, now));
+    })
+    .toSorted((a, b) => Temporal.Instant.compare(a.start, b.start));
+}
+
 /** A notification of reminders whose push hasn't gone out. */
 interface PendingReminder {
   notifiedAt: Temporal.Instant;

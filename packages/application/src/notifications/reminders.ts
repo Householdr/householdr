@@ -18,17 +18,16 @@ import {
 } from '@householdr/db';
 import {
   channelsFor,
-  defaultPreferences,
   dueReminders,
   earlyReminders,
   householdDate,
   reminderPushTimes,
   type HouseholdReminders,
 } from '@householdr/domain';
-import { and, asc, desc, eq, gt, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { planningOf } from '../plans/planning';
 import type { Logger } from '../ports';
-import { savedOf } from './preferences';
+import { quietHoursOf, savedOf } from './preferences';
 import type { PushDeliveryContext } from './push-context';
 import { isReleased } from './released';
 import { workingPush } from './working-push';
@@ -42,9 +41,15 @@ const ahead = Temporal.Duration.from({ hours: 72 });
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
-/** The household's reminders, with the assignment that gives each occurrence to whoever has it. */
+/**
+ * The household's reminders, with the assignment that gives each occurrence to whoever has it, and
+ * the day whose morning e-mail leaves it out, if any.
+ */
 interface PlannedReminders extends HouseholdReminders {
-  occurrences: (HouseholdReminders['occurrences'][number] & { assignment: string })[];
+  occurrences: (HouseholdReminders['occurrences'][number] & {
+    assignment: string;
+    unlistedOn: string | null;
+  })[];
 }
 
 /**
@@ -68,6 +73,7 @@ export async function remindersOf(
     .selectDistinctOn([occurrences.id], {
       id: occurrences.id,
       assignment: assignments.id,
+      unlistedOn: assignments.unlistedOn,
       start: occurrences.windowStart,
       end: occurrences.windowEnd,
       status: occurrences.status,
@@ -99,13 +105,9 @@ export async function remindersOf(
       asc(plans.weekStart),
     );
   const quietOf = new Map(
-    rows.flatMap(({ member, account, quietStart, quietEnd }) => {
-      if (!member || !account) return [];
-      // The defaults, for an account that never saved its own.
-      if (!quietStart || !quietEnd) return [[member, defaultPreferences.quietHours] as const];
-      const [start, end] = [Temporal.PlainTime.from(quietStart), Temporal.PlainTime.from(quietEnd)];
-      return [[member, { start, end }] as const];
-    }),
+    rows.flatMap(({ member, account, quietStart, quietEnd }) =>
+      member && account ? [[member, quietHoursOf({ quietStart, quietEnd })] as const] : [],
+    ),
   );
   if (rows.length === 0) {
     return { timeZone, awayPeriods: [], members: [], occurrences: [] };
@@ -131,15 +133,18 @@ export async function remindersOf(
       quiet,
       cannotUntil: untilOf.get(id) ?? null,
     })),
-    occurrences: rows.map(({ id, assignment, start, end, status, member, settled }) => ({
-      id,
-      assignment,
-      start: asInstant(start),
-      end: asInstant(end),
-      isOpen: status === 'open',
-      member,
-      settled,
-    })),
+    occurrences: rows.map(
+      ({ id, assignment, unlistedOn, start, end, status, member, settled }) => ({
+        id,
+        assignment,
+        unlistedOn,
+        start: asInstant(start),
+        end: asInstant(end),
+        isOpen: status === 'open',
+        member,
+        settled,
+      }),
+    ),
   };
 }
 
@@ -225,10 +230,11 @@ async function remindHousehold(context: RemindersContext, household: string) {
 
 /**
  * Settles, inside `tx`, the reminders of assignments `moved` that `earlyReminders` gives, as work
- * changes hands without notice (ADR-0014 §2, clarification). The others come as for any task. Its
- * caller holds the household's planning lock.
+ * changes hands without notice (ADR-0014 §2, clarification). The others come as for any task. One
+ * that a morning e-mail listed for whoever gets it now, before they last lost it, is listed again,
+ * unless theirs has come today (§5, clarification). Its caller holds the household's planning lock.
  */
-export async function settleEarlyReminders(
+export async function settleQuietMoves(
   tx: Transaction,
   now: Temporal.Instant,
   moved: readonly string[],
@@ -238,6 +244,22 @@ export async function settleEarlyReminders(
   // Those whoever got them has now: one moved in next week's plan alone isn't theirs yet.
   const theirs = reminders.occurrences.filter(({ assignment }) => moved.includes(assignment));
   await settle(tx, reminders, earlyReminders({ ...reminders, occurrences: theirs }, now));
+  const awaitsToday = tx
+    .select({ id: members.id })
+    .from(members)
+    .where(or(isNull(members.remindersEmailAfter), lte(members.remindersEmailAfter, asDate(now))));
+  await tx
+    .update(occurrences)
+    .set({ listedFor: null })
+    .where(
+      and(
+        inArray(
+          occurrences.id,
+          theirs.map(({ id }) => id),
+        ),
+        inArray(occurrences.listedFor, awaitsToday),
+      ),
+    );
 }
 
 /**

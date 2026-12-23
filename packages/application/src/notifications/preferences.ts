@@ -12,6 +12,7 @@ import {
   channelsWith,
   defaultPreferences,
   type NotificationPreferences,
+  type QuietHours,
 } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -75,6 +76,18 @@ export const mayChoose = ({ account }: AccountContext) =>
     guardians: [],
   });
 
+/** The quiet hours of preferences as stored, or the defaults for an account that never saved. */
+export function quietHoursOf(row: {
+  quietStart: string | null;
+  quietEnd: string | null;
+}): QuietHours {
+  if (!row.quietStart || !row.quietEnd) return defaultPreferences.quietHours;
+  return {
+    start: Temporal.PlainTime.from(row.quietStart),
+    end: Temporal.PlainTime.from(row.quietEnd),
+  };
+}
+
 /** The preferences as stored, or the defaults with version 0 for an account that never saved. */
 export async function savedOf(
   db: Database | Transaction,
@@ -87,10 +100,7 @@ export async function savedOf(
   if (!row) return { ...defaultPreferences, version: 0 };
   return {
     channels: channelsWith(row.channels),
-    quietHours: {
-      start: Temporal.PlainTime.from(row.quietStart),
-      end: Temporal.PlainTime.from(row.quietEnd),
-    },
+    quietHours: quietHoursOf(row),
     emailFallback: row.emailFallback,
     version: row.version,
   };

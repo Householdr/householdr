@@ -145,3 +145,33 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
       return { ...about, member: about.member === null ? null : cut(about.member, nameLength) };
   }
 }
+
+/** The day and time of `at` in `timeZone`, in `locale`, such as “Tuesday, 13 October at 18:00”. */
+const dayAndTime = (at: Temporal.Instant, timeZone: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  }).format(at.epochMilliseconds);
+
+/**
+ * A task at set times with its window, in the household's `timeZone`, for an account of `culture`:
+ * a line of an e-mail (ADR-0014 §5, clarification), its name cut.
+ */
+export function taskWindow(
+  { name, start, end }: { name: string; start: Temporal.Instant; end: Temporal.Instant },
+  { timeZone, culture }: { timeZone: string; culture: string },
+) {
+  const locale = localeOf(culture);
+  return m['email.same-day.task'](
+    {
+      task: cut(name, nameLength),
+      from: dayAndTime(start, timeZone, locale),
+      to: dayAndTime(end, timeZone, locale),
+    },
+    { locale: baseLocale },
+  );
+}

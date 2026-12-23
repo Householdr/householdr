@@ -3,6 +3,7 @@ import {
   channelsFor,
   emailTime,
   isTooLate,
+  mornings,
   pushTime,
   readyAt,
   reminderTime,
@@ -18,6 +19,26 @@ const at = (text: string) => Temporal.Instant.from(text);
 const brussels = 'Europe/Brussels';
 /** The default quiet hours, 21:30 to 07:30 (ADR-0014 §4). */
 const night = { start: time('21:30'), end: time('07:30') };
+
+describe('mornings (ADR-0014 §5, clarification)', () => {
+  it('gives today’s e-mail, the start of tomorrow, and the next e-mail, at any time of the day', () => {
+    // 00:00, 07:30 and 23:59 in Brussels, on the day before clocks go back.
+    for (const now of ['2026-10-23T22:00:00Z', '2026-10-24T05:30:00Z', '2026-10-24T21:59:00Z']) {
+      expect(mornings(at(now), night, brussels)).toEqual({
+        today: at('2026-10-24T05:30:00Z'),
+        tomorrow: at('2026-10-24T22:00:00Z'),
+        next: at('2026-10-25T06:30:00Z'),
+      });
+    }
+  });
+
+  it('begins tomorrow at the first time that exists', () => {
+    // Clocks go forward at midnight in Beirut on 29 March 2026.
+    const { tomorrow, next } = mornings(at('2026-03-28T10:00:00Z'), night, 'Asia/Beirut');
+    expect(tomorrow).toEqual(at('2026-03-28T22:00:00Z'));
+    expect(next).toEqual(at('2026-03-29T04:30:00Z'));
+  });
+});
 
 describe('pushTime (ADR-0014 §4, clarification)', () => {
   it('sends a push outside quiet hours at once', () => {

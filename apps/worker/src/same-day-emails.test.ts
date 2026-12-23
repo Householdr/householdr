@@ -64,7 +64,7 @@ describe('sameDayEmail (ADR-0014 §5–§6, clarifications)', () => {
           '- Put the bins out: from Tuesday, 13 October at 18:00 until Wednesday, 14 October at 07:00.',
         ].join('\n'),
         `Open the plan:\n${origin}/households/h-1/plan`,
-        'You get this e-mail because you chose e-mail for these notifications, or because push notifications don’t reach you.',
+        'You get this e-mail because you chose e-mail for what it tells you, or because push notifications don’t reach you.',
         `Choose how you get notifications:\n${origin}/notification-settings`,
         `Stop these e-mails:\n${origin}/unsubscribe/a-token`,
       ].join('\n\n'),

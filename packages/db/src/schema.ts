@@ -171,6 +171,13 @@ export const members = pgTable(
      * §2, clarification).
      */
     namedHead: boolean().notNull().default(false),
+    /**
+     * From when their next morning e-mail may list the day's reminders (ADR-0014 §5,
+     * clarification): the start of the day after the last was decided, or a few minutes on if it
+     * failed; none until the first is planned, nor while reminders aren't released. Never when one
+     * was sent (ADR-0012 §2).
+     */
+    remindersEmailAfter: timestamp({ withTimezone: true }),
     /** For versioned updates (CODE-14, ADR-0023 §1). */
     version: integer().notNull().default(1),
   },
@@ -973,6 +980,12 @@ export const occurrences = pgTable(
      * is decided twice (ADR-0014 §7). Never when, nor whom it went to.
      */
     settledReminders: text().array().$type<ReminderKind[]>().notNull().default([]),
+    /**
+     * For a fixed task's, the member whose morning e-mail listed it last, so that it lists each
+     * once (ADR-0014 §5, clarification): until they no longer have it, their membership ends or its
+     * window has closed.
+     */
+    listedFor: uuid().references(() => members.id, { onDelete: 'set null' }),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -993,6 +1006,10 @@ export const occurrences = pgTable(
     index('occurrences_household_status').on(t.householdId, t.status),
     // Those whose window is still open, which the reminders' tick reads every minute.
     index('occurrences_window_end').on(t.householdId, t.windowEnd),
+    // The few that a morning e-mail listed, also for a member who is deleted.
+    index('occurrences_listed_for')
+      .on(t.listedFor)
+      .where(sql`${t.listedFor} is not null`),
     check('occurrences_window', sql`${t.windowStart} < ${t.windowEnd}`),
     check('occurrences_settled_reminders', sql`${t.settledReminders} <@ array['start', 'nudge']`),
     check('occurrences_status', sql`${t.status} in ('open', 'done', 'missed', 'away')`),
@@ -1026,6 +1043,11 @@ export const assignments = pgTable(
     cost: doublePrecision(),
     reason: text().$type<Reason>(),
     unassignedCause: text().$type<UnassignedCause>(),
+    /**
+     * The day it went to its member without notice, in the household's time zone, whose morning
+     * e-mail leaves it out (ADR-0014 §2, clarification); forgotten once that day is over.
+     */
+    unlistedOn: date(),
     /** For versioned updates (CODE-14, ADR-0019 §5). */
     version: integer().notNull().default(1),
   },
@@ -1037,6 +1059,10 @@ export const assignments = pgTable(
     unique('assignments_household_id').on(t.householdId, t.id),
     // The plans an occurrence is in, which tell whether it was planned before.
     index('assignments_occurrence_plans').on(t.occurrenceId),
+    // The few that a day's morning e-mails leave out.
+    index('assignments_unlisted')
+      .on(t.householdId)
+      .where(sql`${t.unlistedOn} is not null`),
     // A plan of the household's own, whose assignments go with it.
     foreignKey({
       name: 'assignments_plan',
