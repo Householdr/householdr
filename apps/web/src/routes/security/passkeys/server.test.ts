@@ -47,7 +47,6 @@ const on = {
   passkeys: true,
   'two-factor': false,
   leaving: false,
-  'page-transitions': false,
   notifications: false,
   'notification-preferences': false,
   'push-notifications': false,

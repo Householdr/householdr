@@ -9,7 +9,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     passkeys: false,
     'two-factor': false,
     leaving: false,
-    'page-transitions': false,
     notifications: false,
     'notification-preferences': false,
     'push-notifications': false,

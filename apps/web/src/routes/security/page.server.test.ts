@@ -76,7 +76,6 @@ const on = {
   passkeys: false,
   'two-factor': false,
   leaving: false,
-  'page-transitions': false,
   notifications: false,
   'notification-preferences': false,
   'push-notifications': false,
