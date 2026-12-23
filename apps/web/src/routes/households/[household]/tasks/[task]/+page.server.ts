@@ -1,15 +1,16 @@
-import { editTask, taskToEdit, type EditableTask } from '@householdr/application';
+import { editTask, taskToEdit } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import {
   changedSchedule,
-  scheduleData,
   scheduleFields,
   scheduleValues,
   sentSchedule,
 } from '#lib/task-schedule.js';
 import { rulesInput, rulesValues, sentRules } from '#lib/task-rules.js';
-import { windowData, windowInput, windowValues } from '#lib/task-window.js';
+import { shownTask } from '#lib/task-shown.js';
+import { windowInput } from '#lib/task-window.js';
+import { areaNameText, byName, changedName, nameOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -23,30 +24,12 @@ async function householdContext(locals: App.Locals) {
   return { db, clock, ...locals.membership };
 }
 
-/**
- * A task as the page shows it, its first time as `YYYY-MM-DD`, and its interval, if it is counted
- * from when it was last done, its set times, if any, as its form's fields have them, and an
- * advanced schedule's days as `YYYY-MM-DD`.
- */
-const shown = (task: EditableTask) => ({
-  ...task,
-  start: task.start.toString(),
-  everyCount: task.every ? String(task.every.count) : '',
-  everyUnit: task.every?.unit ?? 'weeks',
-  window: task.window && windowData(task.window),
-  schedule: task.schedule && scheduleData(task.schedule),
-  sharedWith: task.sharedWith.map(({ name }) => name),
-  // Its link is the form's to show, by the task's id.
-  linkedTo: undefined,
-  ...windowValues(task.window),
-});
-
 /** The task, for a head to change (ADR-0001 §2), from the version it is at now (ADR-0019 §5). */
 export const load = (async ({ locals, params }) => {
   const result = await taskToEdit(await householdContext(locals), { taskId: params.task });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
   const { earliest, latest } = result.starts;
-  const task = shown(result.task);
+  const task = shownTask(result.task);
   const today = result.today.toString();
   return {
     household: result.household,
@@ -55,10 +38,10 @@ export const load = (async ({ locals, params }) => {
     starts: { earliest: earliest.toString(), latest: latest.toString() },
     dates: { earliest: result.dates.earliest.toString(), latest: result.dates.latest.toString() },
     today,
-    shareable: result.shareable,
+    shareable: byName(result.shareable.map((task) => ({ id: task.id, name: nameOf(task) }))),
     members: result.members,
-    linkable: result.linkable,
-    areas: result.areas,
+    linkable: byName(result.linkable.map((task) => ({ id: task.id, name: nameOf(task) }))),
+    areas: byName(result.areas.map((area) => ({ id: area.id, name: areaNameText(area) }))),
     // Who does it, as its form's fields have it (ADR-0001 §3).
     who: rulesValues(result.task),
   };
@@ -101,6 +84,9 @@ export const actions = {
     if (changed) return { values: { ...values, ...changed } };
     const result = await editTask(context, {
       ...values,
+      // The name it showed, sent back unchanged, keeps a template's copy following its template in
+      // every language; any change makes it the household's own (ADR-0016 §6).
+      name: changedName(form, values.name),
       taskId: params.task,
       duration: Number(values.duration),
       // Only the fields that were sent: a form without scripts sends both kinds (ADR-0004 §8).
@@ -125,7 +111,7 @@ export const actions = {
     // Their input stays, at the current version, so saving again keeps it (ADR-0019 §5).
     return fail(409, {
       values: { ...values, version: result.current.version },
-      conflict: { current: shown(result.current) },
+      conflict: { current: shownTask(result.current) },
     });
   },
 } satisfies Actions;

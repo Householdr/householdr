@@ -13,6 +13,7 @@ import {
 } from './auth-schema';
 import {
   absences,
+  areas,
   assignments,
   awayPeriods,
   comparisons,
@@ -440,8 +441,20 @@ describe('schedules and tasks (ADR-0001 §1, ADR-0004)', () => {
     expect(row).toMatchObject({ ...vacuum, version: 1 });
   });
 
+  it('starts every task at a burden above nothing, 1.0 unless it is given one (ADR-0003 §2)', async () => {
+    const [row] = await addTask();
+    expect(row).toMatchObject({ prior: 1 });
+    expect(
+      await refusal(addTask({ name: null, template: 'clean-oven', prior: 1.5 })),
+    ).toBeUndefined();
+    for (const prior of [0, -1]) expect(await refusal(addTask({ prior }))).toBe('tasks_prior');
+  });
+
   it('needs a name, a duration from a minute to a day, a timing and an on-miss policy', async () => {
     expect(await refusal(addTask({ name: '' }))).toBe('tasks_name');
+    // Without a name of its own, a task follows its template's (ADR-0016 §6).
+    expect(await refusal(addTask({ name: null, template: 'clean-oven' }))).toBeUndefined();
+    expect(await refusal(addTask({ name: null }))).toBe('tasks_name');
     for (const duration of [1, 1440]) expect(await refusal(addTask({ duration }))).toBeUndefined();
     for (const duration of [0, -30, 1441]) {
       expect(await refusal(addTask({ duration }))).toBe('tasks_duration');
@@ -1226,5 +1239,33 @@ describe('push_subscriptions (ADR-0014 §7, clarification)', () => {
     const { account } = await subscribed();
     await db.delete(accounts).where(eq(accounts.id, account.id));
     expect(await left(account.id)).toEqual([]);
+  });
+});
+
+describe('areas (ADR-0001 §1, ADR-0007 §6)', () => {
+  type NewArea = Omit<typeof areas.$inferInsert, 'householdId'>;
+  /** Areas in a household of their own. */
+  const addAreas = (...list: NewArea[]) => {
+    const id = newId();
+    return inHousehold(db, id, async (tx) => {
+      await tx.insert(households).values(household(id));
+      for (const area of list) await tx.insert(areas).values({ householdId: id, ...area });
+    });
+  };
+
+  it('has a name of its own, or follows its catalogue area’s', async () => {
+    expect(await refusal(addAreas({ name: 'Zolder' }))).toBeUndefined();
+    expect(await refusal(addAreas({ name: null, template: 'kitchen' }))).toBeUndefined();
+    expect(await refusal(addAreas({ name: 'Kookhoek', template: 'kitchen' }))).toBeUndefined();
+    expect(await refusal(addAreas({ name: null }))).toBe('areas_name');
+    expect(await refusal(addAreas({ name: '' }))).toBe('areas_name');
+  });
+
+  it('has each catalogue area once', async () => {
+    expect(
+      await refusal(
+        addAreas({ name: null, template: 'kitchen' }, { name: null, template: 'kitchen' }),
+      ),
+    ).toBe('areas_household_template');
   });
 });

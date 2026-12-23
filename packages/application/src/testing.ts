@@ -1,5 +1,6 @@
-import { inHousehold, parentalConsents, type Database } from '@householdr/db';
-import { sql } from 'drizzle-orm';
+import { areas, inHousehold, parentalConsents, tasks, type Database } from '@householdr/db';
+import type { CatalogueArea, TemplateKey } from '@householdr/domain';
+import { eq, sql } from 'drizzle-orm';
 import { defaultFlags } from './flags/values';
 import type { FlagKey } from './flags/registry';
 import type {
@@ -94,6 +95,68 @@ export function keptConsents(db: Database, householdId: string) {
       })
       .from(parentalConsents),
   );
+}
+
+/** Who a household's rows are written for in a test: its database and the household. */
+interface InHousehold {
+  db: Database;
+  householdId: string;
+}
+
+/**
+ * Makes task `taskId` a copy of `template` that follows its template's name, as adding it from the
+ * catalogue does (ADR-0007 §6, ADR-0016 §6).
+ */
+export async function followTemplate(
+  context: InHousehold,
+  taskId: string,
+  template: TemplateKey,
+): Promise<void> {
+  await inHousehold(context.db, context.householdId, (tx) =>
+    tx.update(tasks).set({ name: null, template }).where(eq(tasks.id, taskId)),
+  );
+}
+
+/**
+ * The catalogue's area names in every language, as a page passes them in: the household's language
+ * picks the names it reads its areas by (ADR-0007 §6, clarification). Invented for tests, apart
+ * from the messages.
+ */
+export const areaNamesByLanguage: Record<'en' | 'nl', Record<CatalogueArea, string>> = {
+  en: {
+    kitchen: 'Kitchen',
+    bathroom: 'Bathroom',
+    'living-spaces': 'Living spaces',
+    bedrooms: 'Bedrooms',
+    laundry: 'Laundry',
+    waste: 'Waste',
+    outdoor: 'Outdoor',
+    pets: 'Pets',
+    admin: 'Admin',
+  },
+  nl: {
+    kitchen: 'Keuken',
+    bathroom: 'Badkamer',
+    'living-spaces': 'Leefruimtes',
+    bedrooms: 'Slaapkamers',
+    laundry: 'Was en strijk',
+    waste: 'Afval',
+    outdoor: 'Buiten',
+    pets: 'Huisdieren',
+    admin: 'Administratie',
+  },
+};
+
+/** Adds the catalogue's area `area` to the household, following the reader, and gives its id. */
+export async function catalogueArea(context: InHousehold, area: CatalogueArea): Promise<string> {
+  const [row] = await inHousehold(context.db, context.householdId, (tx) =>
+    tx
+      .insert(areas)
+      .values({ householdId: context.householdId, name: null, template: area })
+      .returning({ id: areas.id }),
+  );
+  if (!row) throw new Error('No area');
+  return row.id;
 }
 
 /**

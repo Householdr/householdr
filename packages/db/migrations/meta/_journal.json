@@ -407,6 +407,20 @@
       "when": 1797936010082,
       "tag": "0057_one-password-row",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797940883216,
+      "tag": "0058_template-names",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797940888731,
+      "tag": "0059_task-prior",
+      "breakpoints": true
     }
   ]
 }

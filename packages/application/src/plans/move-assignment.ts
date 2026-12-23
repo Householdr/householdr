@@ -17,6 +17,7 @@ import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { householdBurdens } from '../burdens/household-burdens';
 import { planningOf } from './planning';
+import { loggedTaskName, taskNameOf, type TaskName } from '../tasks/task-name';
 
 /** What moving sends (CODE-12): the assignment, the version of it the head saw, and to whom. */
 const moveInput = v.object({
@@ -67,7 +68,8 @@ export async function moveAssignment(
         memberId: assignments.memberId,
         version: assignments.version,
         status: occurrences.status,
-        task: tasks.name,
+        name: tasks.name,
+        template: tasks.template,
         taskId: tasks.id,
         duration: tasks.duration,
       })
@@ -104,7 +106,7 @@ export async function moveAssignment(
       .returning({ id: assignments.id });
     if (moved.length === 0) return { ok: false, error: 'conflict' };
     if (published) {
-      await logMove(tx, context, { from: row.memberId, to: member, task: row.task });
+      await logMove(tx, context, { from: row.memberId, to: member, task: taskNameOf(row) });
     } else {
       // A head publishes the draft as it is now (ADR-0019 §5).
       await tx
@@ -124,7 +126,7 @@ export async function moveAssignment(
 async function logMove(
   tx: Transaction,
   context: HouseholdContext,
-  { from, to, task }: { from: string | null; to: string; task: string },
+  { from, to, task }: { from: string | null; to: string; task: TaskName },
 ) {
   const actorId = context.member.id;
   const at = new Date(context.clock.now().epochMilliseconds);
@@ -134,7 +136,7 @@ async function logMove(
     actorId,
     action,
     subjectId,
-    taskName: task,
+    ...loggedTaskName(task),
   });
   const entries = [
     ...(from !== null && from !== actorId ? [entry('assignment.taken', from)] : []),

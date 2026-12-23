@@ -171,6 +171,7 @@ export type { Rule, Schedule, Season } from './schedules/schedule';
 export {
   dueDate,
   dueness,
+  firstDueDate,
   sinceLastDoneOccurrence,
   spreadFirstDueDates,
   type AwayPeriod,
@@ -204,3 +205,16 @@ export {
   taskDuration,
   taskInterval,
 } from './tasks/task';
+export {
+  appliesToHome,
+  catalogueAreas,
+  homeFeatures,
+  isTemplateKey,
+  templateKeys,
+  templates,
+  type CatalogueArea,
+  type HomeFeature,
+  type TaskTemplate,
+  type TemplateKey,
+  type TemplateSchedule,
+} from './templates/catalogue';

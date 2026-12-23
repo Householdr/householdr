@@ -160,6 +160,7 @@ test('lists the households of an account in several', async ({ page, accounts, a
   await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, '/');
   await expect(page).toHaveTitle('Your households · Householdr');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your households');
   await expect(page.getByRole('listitem')).toHaveText([/Ash Lane\s*Head/, /Birch Court\s*Head/]);
   await expectAccessible(page);
   await page.getByRole('link', { name: 'Birch Court' }).click();

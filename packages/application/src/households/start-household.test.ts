@@ -7,6 +7,7 @@ import {
   type JobQueue,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
+import { catalogueAreas } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
@@ -14,6 +15,7 @@ import { queueDuePlanSteps } from '../plans/plan-schedule';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
+import { addTemplates } from '../tasks/add-templates';
 import { recordingLogger, settableClock, settableFlags } from '../testing';
 import { householdActivity } from './activity';
 import { viewHousehold } from './membership';
@@ -134,6 +136,21 @@ describe('startHousehold now (ADR-0007 §3)', () => {
     expect((await h.occurrences()).map((o) => [o.task, o.date])).toEqual(
       plan?.rows.map((row) => [row.task, row.date]),
     );
+  });
+
+  it('plans a template’s copy last done long ago, overdue, in the days left (ADR-0004 §8, clarification)', async () => {
+    const h = await inSetup();
+    const areaNames = { en: Object.fromEntries(catalogueAreas.map((area) => [area, area])) };
+    const result = await addTemplates(h.head, {
+      templates: [{ template: 'clean-fridge', lastDone: '2025-10-08' }],
+      areaNames,
+    });
+    if (!result.ok) throw new Error(`Not added: ${result.error}`);
+    await started(h, 'now');
+    // Monthly, due since 8 November 2025: the days before today don't pause it, and a chore that
+    // is due stays due, so someone gets it in the days left.
+    const copy = (await h.plan(thisWeek))?.rows.find((row) => row.task === 'clean-fridge');
+    expect(copy).toMatchObject({ date: '2025-11-08', member: expect.any(String) as string });
   });
 
   it('places a floating task only while the days left are below the scaled average', async () => {

@@ -39,14 +39,16 @@ export async function readOneOff(tx: Transaction, taskId: string) {
     .from(tasks)
     .where(and(eq(tasks.id, taskId), isNotNull(tasks.once), eq(tasks.removed, false)));
   if (!row?.once || !row.addedBy) return undefined;
+  if (row.name === null) throw new Error(`One-off task ${taskId} has no name.`);
   const [done] = await tx
     .select({ id: occurrences.id })
     .from(occurrences)
     .where(and(eq(occurrences.taskId, taskId), eq(occurrences.status, 'done')))
     .limit(1);
-  const { once, deadline, addedBy, ...rest } = row;
+  const { once, deadline, addedBy, name, ...rest } = row;
   const oneOff: EditableOneOff = {
     ...rest,
+    name,
     date: Temporal.PlainDate.from(once),
     ...(deadline !== null && { deadline: Temporal.PlainDate.from(deadline) }),
   };

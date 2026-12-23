@@ -116,8 +116,8 @@ describe('answerComparison (ADR-0003 §3a)', () => {
     const { dishes, ironing } = head;
     expect(await answerComparison(head, { tasks: [dishes, ironing], harder: ironing })).toEqual({
       ok: true,
-      harder: 'Ironing',
-      easier: 'Dishes',
+      harder: { name: 'Ironing' },
+      easier: { name: 'Dishes' },
     });
     expect(await answersIn(head.householdId)).toEqual([
       {
@@ -158,8 +158,8 @@ describe('answerComparison (ADR-0003 §3a)', () => {
         const easier = harder === ironing ? dishes : ironing;
         expect(await answerComparison(head, { tasks, harder })).toEqual({
           ok: true,
-          harder: harder === ironing ? 'Ironing' : 'Dishes',
-          easier: easier === ironing ? 'Ironing' : 'Dishes',
+          harder: { name: harder === ironing ? 'Ironing' : 'Dishes' },
+          easier: { name: easier === ironing ? 'Ironing' : 'Dishes' },
         });
         expect((await answersIn(head.householdId)).at(-1)).toMatchObject({
           harderTaskId: harder,

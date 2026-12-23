@@ -28,7 +28,7 @@ import {
   writeRules,
 } from './task-rules';
 
-type EditTaskResult =
+export type EditTaskResult =
   | { ok: true }
   /** Only heads change tasks, once signed in with two factors (ADR-0001 §2, ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' }
@@ -53,7 +53,10 @@ type EditTaskResult =
  * any time that week or at set times (§4, clarification). Its minimum age, constraints and link
  * are replaced by those sent, for members and other tasks of the household (ADR-0001 §3, §7, with
  * their clarifications). Saved
- * unchanged, the task keeps its version.
+ * unchanged, the task keeps its version. Without a name, a template's copy keeps following its
+ * template's (ADR-0016 §6); with one, that is its name from then on. A task with a name of its own
+ * needs one, so a form loaded while it still followed its template hears of the new name (ADR-0019
+ * §5).
  */
 export async function editTask(context: HouseholdContext, input: unknown): Promise<EditTaskResult> {
   if (!can(context.member, { action: 'household.tasks' })) {
@@ -80,7 +83,11 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
       start: current.start,
       ...(current.schedule && { schedule: scheduleOfAdvanced(current.schedule) }),
     };
-    const parsed = v.safeParse(taskInput(today, kept), input);
+    // Without a name, a copy keeps following its template's; the form's checks still need one.
+    const follows =
+      current.name === undefined && v.is(v.looseObject({ name: v.optional(v.undefined()) }), input);
+    const sent = follows ? { ...input, name: current.template } : input;
+    const parsed = v.safeParse(taskInput(today, kept), sent);
     const seen = v.safeParse(v.looseObject({ version }), input);
     const memberIds = new Set((await constrainedMembers(tx)).map(({ id }) => id));
     const linkable = new Set((await linkableTasks(tx, taskId)).map(({ id }) => id));
@@ -96,6 +103,7 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
       return { ok: false, error: 'invalid', fields: refusedFields(issues) };
     }
     const next = parsed.output;
+    const name = follows ? null : next.name;
     const areaId = next.areaId ?? null;
     // In one of the household's areas, if any (ADR-0001 §1, clarification).
     if (areaId !== null && !(await areasOf(tx)).some(({ id }) => id === areaId)) {
@@ -134,7 +142,7 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
       !sameWho ||
       areaId !== (current.areaId ?? null) ||
       !sameWindow ||
-      next.name !== current.name ||
+      name !== (current.name ?? null) ||
       next.duration !== current.duration ||
       columns.onMiss !== current.onMiss;
     // Nothing to write, so the task keeps its version, even when the form's is older: what it
@@ -180,7 +188,7 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
     }
     await tx
       .update(tasks)
-      .set({ name: next.name, duration: next.duration, areaId, scheduleId, ...columns })
+      .set({ name, duration: next.duration, areaId, scheduleId, ...columns })
       .where(eq(tasks.id, taskId));
     if (!sameWho) await writeRules(tx, context.householdId, taskId, rules.output);
     if (schedule && scheduleId !== schedule.id) {
