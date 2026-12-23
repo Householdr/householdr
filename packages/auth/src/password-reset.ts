@@ -4,7 +4,6 @@ import {
   accounts,
   countAllowed,
   forgetCount,
-  sessions,
   withdrawAttempt,
   type CountedAttempt,
   type JobQueue,
@@ -157,12 +156,12 @@ export async function setNewPassword(
       await forgetEmailChanges(tx, accountId);
       // From here on no session starts, and a change that puts one in place of another is done.
       await holdAccount(tx, accountId);
-      // The library works through this transaction too: a link that is gone undoes all of it.
+      // The library works through this transaction too, and ends every session as it writes the
+      // password. A link that is gone undoes all of it.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
       await passwordResetInTheMaking.run(reset, () =>
         auth.api.resetPassword({ body: { token, newPassword: password } }),
       );
-      await tx.delete(sessions).where(eq(sessions.userId, accountId));
       await queueAccountEmail(tx, context.queue, accountId, 'password-changed');
     });
   } catch (error) {
