@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { channelsFor, emailTime, isTooLate, pushTime, underCeiling, type Reach } from './timing';
+import {
+  channelsFor,
+  emailTime,
+  isTooLate,
+  mornings,
+  pushTime,
+  readyAt,
+  reminderTime,
+  underCeiling,
+  type Reach,
+} from './timing';
 
 // When a push goes out, how many a day, and by which channels (ADR-0014 §3–§5, clarifications).
 // Fixed dates and zones (TEST-2), across midnight and daylight-saving changes.
@@ -9,6 +19,26 @@ const at = (text: string) => Temporal.Instant.from(text);
 const brussels = 'Europe/Brussels';
 /** The default quiet hours, 21:30 to 07:30 (ADR-0014 §4). */
 const night = { start: time('21:30'), end: time('07:30') };
+
+describe('mornings (ADR-0014 §5, clarification)', () => {
+  it('gives today’s e-mail, the start of tomorrow, and the next e-mail, at any time of the day', () => {
+    // 00:00, 07:30 and 23:59 in Brussels, on the day before clocks go back.
+    for (const now of ['2026-10-23T22:00:00Z', '2026-10-24T05:30:00Z', '2026-10-24T21:59:00Z']) {
+      expect(mornings(at(now), night, brussels)).toEqual({
+        today: at('2026-10-24T05:30:00Z'),
+        tomorrow: at('2026-10-24T22:00:00Z'),
+        next: at('2026-10-25T06:30:00Z'),
+      });
+    }
+  });
+
+  it('begins tomorrow at the first time that exists', () => {
+    // Clocks go forward at midnight in Beirut on 29 March 2026.
+    const { tomorrow, next } = mornings(at('2026-03-28T10:00:00Z'), night, 'Asia/Beirut');
+    expect(tomorrow).toEqual(at('2026-03-28T22:00:00Z'));
+    expect(next).toEqual(at('2026-03-29T04:30:00Z'));
+  });
+});
 
 describe('pushTime (ADR-0014 §4, clarification)', () => {
   it('sends a push outside quiet hours at once', () => {
@@ -172,6 +202,32 @@ describe('underCeiling (ADR-0014 §4, clarification)', () => {
     expect(underCeiling(fifth, at('2026-10-08T17:00:00Z'), brussels)).toBe(false);
   });
 
+  it('leaves room for the reminders still to come that day (ADR-0014 §4, clarification)', () => {
+    const now = at('2026-10-08T16:00:00Z');
+    const tonight = at('2026-10-08T19:29:00Z');
+    // Four went out today: a fifth would take the reminder's place.
+    expect(underCeiling(sent, now, brussels, [tonight])).toBe(false);
+    expect(underCeiling(sent.slice(0, -1), now, brussels, [tonight])).toBe(true);
+    // Midnight in Brussels, so tomorrow's.
+    expect(underCeiling(sent, now, brussels, [at('2026-10-08T22:00:00Z')])).toBe(true);
+  });
+
+  it('leaves room until the day ends, also when clocks change', () => {
+    const four = (day: string) => [6, 7, 8, 9].map((hour) => at(`${day}T0${String(hour)}:00:00Z`));
+    // 23:30 on 25 October 2026 in Brussels, a day of 25 hours.
+    expect(
+      underCeiling(four('2026-10-25'), at('2026-10-25T12:00:00Z'), brussels, [
+        at('2026-10-25T22:30:00Z'),
+      ]),
+    ).toBe(false);
+    // 00:10 on 30 March, after a day of 23 hours: the next day's.
+    expect(
+      underCeiling(four('2026-03-29'), at('2026-03-29T12:00:00Z'), brussels, [
+        at('2026-03-29T22:10:00Z'),
+      ]),
+    ).toBe(true);
+  });
+
   it('counts the calendar day in the zone of the household the push comes from', () => {
     const fifth = [...sent, at('2026-10-08T16:00:00Z')];
     // 22:30 UTC is the 9th in Brussels: a new day.
@@ -196,6 +252,17 @@ describe('isTooLate (ADR-0014 §4, clarification)', () => {
   });
 });
 
+describe('readyAt (ADR-0014 §4, §5, clarifications)', () => {
+  const made = at('2026-10-13T05:27:00Z');
+  it('is when the 5 minutes of a changed plan are over', () => {
+    expect(readyAt('plan.changed', made)).toEqual(at('2026-10-13T05:32:00Z'));
+  });
+  it('is at once for any other notification', () => {
+    expect(readyAt('swap.proposed', made)).toEqual(made);
+    expect(readyAt('plan.published', made)).toEqual(made);
+  });
+});
+
 describe('channelsFor (ADR-0014 §3, §5)', () => {
   const adult: Reach = { choice: 'push', child: false, hasPush: true, emailFallback: true };
 
@@ -214,6 +281,9 @@ describe('channelsFor (ADR-0014 §3, §5)', () => {
     expect(channelsFor('plan.published', without)).toEqual({ push: false, email: true });
     // A draft ready for review has no e-mail in the catalogue (§2).
     expect(channelsFor('plan.drafted', without)).toEqual({ push: false, email: false });
+    // Being named head falls back, as the catalogue says.
+    expect(channelsFor('head.named', without)).toEqual({ push: false, email: true });
+    expect(channelsFor('reminder.due', without)).toEqual({ push: false, email: true });
     expect(channelsFor('plan.published', { ...without, emailFallback: false })).toEqual({
       push: false,
       email: false,
@@ -234,5 +304,39 @@ describe('channelsFor (ADR-0014 §3, §5)', () => {
       push: false,
       email: false,
     });
+  });
+});
+
+describe('reminderTime (ADR-0014 §4, clarification)', () => {
+  it('is when the window opens, outside quiet hours', () => {
+    expect(reminderTime(at('2026-10-13T16:00:00Z'), night, brussels)).toEqual(
+      at('2026-10-13T16:00:00Z'),
+    );
+    // 07:30, as they end.
+    expect(reminderTime(at('2026-10-13T05:30:00Z'), night, brussels)).toEqual(
+      at('2026-10-13T05:30:00Z'),
+    );
+  });
+
+  it('is the last minute before quiet hours for a window that opens in them, across midnight', () => {
+    // 22:00, and 05:00 the next day: 21:29.
+    expect(reminderTime(at('2026-10-13T20:00:00Z'), night, brussels)).toEqual(
+      at('2026-10-13T19:29:00Z'),
+    );
+    expect(reminderTime(at('2026-10-14T03:00:00Z'), night, brussels)).toEqual(
+      at('2026-10-13T19:29:00Z'),
+    );
+    const nap = { start: time('13:00'), end: time('15:00') };
+    expect(reminderTime(at('2026-10-13T12:00:00Z'), nap, brussels)).toEqual(
+      at('2026-10-13T10:59:00Z'),
+    );
+  });
+
+  it('comes before quiet hours whose beginning a daylight-saving change skips', () => {
+    // Clocks go from 02:00 to 03:00 on 29 March 2026; the window opens at 05:00.
+    const late = { start: time('02:30'), end: time('07:30') };
+    expect(reminderTime(at('2026-03-29T03:00:00Z'), late, brussels)).toEqual(
+      at('2026-03-29T00:29:00Z'),
+    );
   });
 });

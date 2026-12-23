@@ -1,4 +1,4 @@
-import type { ChannelChoice, NotificationKind } from '@householdr/domain';
+import type { ChannelChoice, NotificationCategory } from '@householdr/domain';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -304,7 +304,7 @@ export const notificationPreferences = auth.table(
       .primaryKey()
       .references(() => accounts.id, { onDelete: 'cascade' }),
     /** The channel chosen for each category; a category added since takes its default. */
-    channels: jsonb().$type<Partial<Record<NotificationKind, ChannelChoice>>>().notNull(),
+    channels: jsonb().$type<Partial<Record<NotificationCategory, ChannelChoice>>>().notNull(),
     /** Quiet hours, from the start up to the end, as times of day (ADR-0014 §4). */
     quietStart: time().notNull(),
     quietEnd: time().notNull(),
@@ -317,7 +317,7 @@ export const notificationPreferences = auth.table(
     check(
       'notification_preferences_channels',
       sql`jsonb_typeof(${t.channels}) = 'object'
-        and ${t.channels} - array['plan.published', 'plan.drafted'] = '{}'::jsonb
+        and ${t.channels} - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head'] = '{}'::jsonb
         and not jsonb_path_exists(${t.channels}, '$.* ? (!(@ == "push-and-email" || @ == "push" || @ == "email" || @ == "app"))')`,
     ),
     // Equal times could mean none or all day (ADR-0014 §3, clarification).
@@ -357,9 +357,9 @@ export const pushSubscriptions = auth.table(
 );
 
 /**
- * When a push was sent to an account, which the daily ceiling counts across its households
- * (ADR-0014 §4, clarification): nothing about what was sent or from where, and forgotten after two
- * days (ADR-0012 §2, clarification).
+ * When a push or a same-day e-mail to an account took its place in the daily ceiling, just before
+ * it was sent, counted across its households (ADR-0014 §4–§5, clarifications): nothing about what
+ * was sent, how or from where, and forgotten after two days (ADR-0012 §2, clarifications).
  */
 export const sentPushes = auth.table(
   'sent_pushes',

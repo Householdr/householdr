@@ -1,6 +1,7 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
   accounts,
+  assignments,
   households,
   members,
   notificationPreferences,
@@ -15,18 +16,17 @@ import {
 import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { reportUnavailable } from '../availability/unavailability';
 import { leaveHousehold } from '../households/leave';
+import { answerHeadRole } from '../households/succession';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
+import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { recordingLogger, settableFlags } from '../testing';
-import {
-  deleteExpiredPushes,
-  preparePush,
-  pushSent,
-  queueDuePushes,
-  type PushDeliveryContext,
-} from './push-delivery';
+import type { PushDeliveryContext } from './push-context';
+import { placeOf } from './testing';
+import { deleteExpiredPushes, preparePush, pushSent, queueDuePushes } from './push-delivery';
 
 // Deciding and recording each notification's push (ADR-0014 §3–§5, §7, clarifications), on a real
 // database (TEST-11). Invented households, endpoints and keys (TEST-8).
@@ -112,6 +112,34 @@ const choose = (account: string, fields: Partial<typeof notificationPreferences.
     ...fields,
   });
 
+/** Alex's occurrences in the plan, soonest first, to offer Robin. */
+const alexs = (h: PlannedHousehold) =>
+  h.inIt((tx) =>
+    tx
+      .select({ id: assignments.id })
+      .from(assignments)
+      .where(eq(assignments.memberId, h.alex))
+      .orderBy(assignments.windowStart),
+  );
+
+/** Alex is the household's last head, and leaves naming Robin head (ADR-0018 §2, clarification). */
+const namesRobin = async (h: PlannedHousehold) => {
+  await h.inIt(async (tx) => {
+    await tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex));
+    await tx.update(members).set({ role: 'adult' }).where(eq(members.id, h.robin));
+  });
+  const alex = { ...h.adult, member: { ...h.adult.member, role: 'head' as const } };
+  expect(await leaveHousehold(alex, { shownAs: 'name', successor: h.robin })).toEqual({ ok: true });
+  const [named] = await h.inIt((tx) =>
+    tx
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(eq(notifications.kind, 'head.named')),
+  );
+  if (!named) throw new Error('Robin isn’t told');
+  return { household: h.householdId, notification: named.id };
+};
+
 describe('queueDuePushes (ADR-0014 §7)', () => {
   it('queues each notification whose push is due, once, by its key', async () => {
     const { context, job } = await household();
@@ -134,6 +162,19 @@ describe('queueDuePushes (ADR-0014 §7)', () => {
       batchSize: 100,
     });
     expect(waiting.filter((j) => j.data.notification === job.notification)).toEqual([]);
+  });
+
+  it('queues a naming as head in a household still in setup, which has no plans (ADR-0010 §3)', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const context = { db, clock: h.clock, flags: settableFlags({ 'push-notifications': true }) };
+    const job = await namesRobin(h);
+    await queueDuePushes({ ...context, pushOffered: true, queue, logger });
+    const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
+      batchSize: 100,
+    });
+    expect(
+      waiting.filter((j) => j.data.notification === job.notification).map((j) => j.data),
+    ).toEqual([job]);
   });
 
   it('queues none from a household that closed (ADR-0018 §2, clarification)', async () => {
@@ -177,20 +218,141 @@ describe('queueDuePushes after an error in one household (CODE-3)', () => {
 });
 
 describe('preparePush (ADR-0014 §3–§5, §7)', () => {
+  it('sends none of a kind not yet released, and says who offers what once it is (CODE-20)', async () => {
+    const { h, context } = await household();
+    await publishPlan(h.scheduler, { week });
+    // Monday 12 October, 10:00 in Brussels: Alex offers Robin two of their dishes.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+    const [first, second] = await alexs(h);
+    if (!first || !second) throw new Error('Alex has too little');
+    const jobOf = async (give: string) => {
+      const proposed = await proposeSwap(h.adult, { from: h.alex, give, to: h.robin });
+      if (!proposed.ok) throw new Error(proposed.error);
+      const [row] = await h.inIt((tx) =>
+        tx
+          .select({ id: notifications.id })
+          .from(notifications)
+          .where(eq(notifications.swapId, proposed.swapId)),
+      );
+      if (!row) throw new Error('No notification');
+      return { household: h.householdId, notification: row.id };
+    };
+    const unreleased = await jobOf(first.id);
+    expect(await preparePush(context, unreleased)).toBeNull();
+    expect(await dueAt(h, unreleased.notification)).toBeNull();
+    const released = {
+      ...context,
+      flags: settableFlags({ 'push-notifications': true, 'plan-change-notifications': true }),
+    };
+    expect(await preparePush(released, await jobOf(second.id))).toMatchObject({
+      about: { kind: 'swap.proposed', member: 'Alex', give: { name: 'Dishes' }, take: null },
+    });
+  });
+
+  it('drops a push held in quiet hours for an offer that has closed since (clarification)', async () => {
+    const { h, context } = await household();
+    await publishPlan(h.scheduler, { week });
+    // Monday 12 October, 22:00 in Brussels, in Robin's quiet hours: Alex offers Robin a dish.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T20:00:00Z')));
+    const [first] = await alexs(h);
+    if (!first) throw new Error('Alex has nothing');
+    const proposed = await proposeSwap(h.adult, { from: h.alex, give: first.id, to: h.robin });
+    if (!proposed.ok) throw new Error(proposed.error);
+    const [row] = await h.inIt((tx) =>
+      tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(eq(notifications.swapId, proposed.swapId)),
+    );
+    if (!row) throw new Error('No notification');
+    const job = { household: h.householdId, notification: row.id };
+    const released = {
+      ...context,
+      flags: settableFlags({ 'push-notifications': true, 'plan-change-notifications': true }),
+    };
+    expect(await preparePush(released, job)).toBeNull();
+    expect(await dueAt(h, row.id)).toBe('2026-10-13T05:30:00.000Z');
+    // Overnight, Alex leaves, which closes the offer. Its push isn't sent as the quiet hours end:
+    // it would ask nothing, and would show that Alex left (ADR-0018 §8).
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    expect(await preparePush(released, job)).toBeNull();
+    expect(await dueAt(h, row.id)).toBeNull();
+  });
+
+  it('pushes a naming as head at once, and drops one held in quiet hours once answered', async () => {
+    const released = (context: PushDeliveryContext) => ({
+      ...context,
+      flags: settableFlags({ 'push-notifications': true, 'membership-notifications': true }),
+    });
+    // Monday 12 October, 10:00 in Brussels: Alex leaves, naming Robin head. No push while its
+    // kind isn't released (CODE-20).
+    const unreleased = await household();
+    const at10 = Temporal.Instant.from('2026-10-12T08:00:00Z');
+    unreleased.h.clock.advance(unreleased.h.clock.now().until(at10));
+    expect(await preparePush(unreleased.context, await namesRobin(unreleased.h))).toBeNull();
+    const sent = await household();
+    sent.h.clock.advance(sent.h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+    expect(await preparePush(released(sent.context), await namesRobin(sent.h))).toMatchObject({
+      about: { kind: 'head.named' },
+    });
+    // At 22:00, in Robin's quiet hours, it waits; Robin takes the role on before they end, so it
+    // asks nothing any more and isn't pushed.
+    const night = await household();
+    night.h.clock.advance(night.h.clock.now().until(Temporal.Instant.from('2026-10-12T20:00:00Z')));
+    const held = await namesRobin(night.h);
+    expect(await preparePush(released(night.context), held)).toBeNull();
+    expect(await dueAt(night.h, held.notification)).toBe('2026-10-13T05:30:00.000Z');
+    expect(await answerHeadRole(night.h.head, { answer: 'take on' })).toEqual({ ok: true });
+    night.h.clock.advance(night.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    expect(await preparePush(released(night.context), held)).toBeNull();
+    expect(await dueAt(night.h, held.notification)).toBeNull();
+  });
+
+  it('pushes a changed plan once its 5 minutes are over, saying how many tasks (clarification)', async () => {
+    const { h, context } = await household();
+    await publishPlan(h.scheduler, { week });
+    // Monday 12 October, 10:00 in Brussels: Alex can't this week, so Robin gets their dishes.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+    const left = (await alexs(h)).length;
+    expect(await reportUnavailable(h.adult, { member: h.alex, lastDay: '2026-10-18' })).toEqual({
+      ok: true,
+    });
+    const [changed] = await h.inIt((tx) =>
+      tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(eq(notifications.kind, 'plan.changed')),
+    );
+    if (!changed) throw new Error('No notification');
+    expect(await dueAt(h, changed.id)).toBe('2026-10-12T08:05:00.000Z');
+    const released = {
+      ...context,
+      flags: settableFlags({ 'push-notifications': true, 'plan-change-notifications': true }),
+    };
+    h.clock.advance({ minutes: 5 });
+    expect(
+      await preparePush(released, { household: h.householdId, notification: changed.id }),
+    ).toMatchObject({ about: { kind: 'plan.changed', count: left } });
+  });
+
   it('gives the push to send to each of the member’s devices, once', async () => {
     const { h, account, phone, context, job } = await household();
     const laptop = await signedIn(account);
     const prepared = await preparePush(context, job);
     expect(prepared).toEqual({
       account,
+      place: { id: expect.any(String) as unknown },
       culture: 'en-BE',
       targets: expect.arrayContaining([
         { endpoint: phone.endpoint, ...keys },
         { endpoint: laptop.endpoint, ...keys },
       ]) as unknown,
       household: 'Ash Lane',
-      kind: 'plan.drafted',
-      week: { first: Temporal.PlainDate.from(week), last: Temporal.PlainDate.from('2026-10-18') },
+      about: {
+        kind: 'plan.drafted',
+        week: { first: Temporal.PlainDate.from(week), last: Temporal.PlainDate.from('2026-10-18') },
+      },
     });
     expect(prepared?.targets).toHaveLength(2);
     // Taken off the notification before it is sent, so it never goes twice.
@@ -271,7 +433,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     h.clock.advance({ minutes: 74 });
     expect(await preparePush(context, job)).toBeNull();
     h.clock.advance({ minutes: 1 });
-    expect(await preparePush(context, job)).toMatchObject({ kind: 'plan.drafted' });
+    expect(await preparePush(context, job)).toMatchObject({ about: { kind: 'plan.drafted' } });
   });
 
   it('drops a push a day after its notification (ADR-0014 §4, clarification)', async () => {
@@ -300,7 +462,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     await db
       .insert(sentPushes)
       .values(times.map((at) => ({ accountId: account, sentAt: new Date(at) })));
-    expect(await preparePush(context, job)).toMatchObject({ kind: 'plan.drafted' });
+    expect(await preparePush(context, job)).toMatchObject({ about: { kind: 'plan.drafted' } });
   });
 
   it('gives none while push isn’t released or offered, and none comes once it is (CODE-20)', async () => {
@@ -325,10 +487,11 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
 describe('pushSent (ADR-0014 §4, §7)', () => {
   it('keeps when a push was sent, for the ceiling, and nothing else', async () => {
     const { account, phone, context, job } = await household();
-    await preparePush(context, job);
+    const prepared = await preparePush(context, job);
     await pushSent(context, {
       ...job,
       account,
+      place: placeOf(prepared),
       outcomes: [{ endpoint: phone.endpoint, outcome: 'sent' }],
     });
     const kept = await db.select().from(sentPushes).where(eq(sentPushes.accountId, account));
@@ -338,10 +501,11 @@ describe('pushSent (ADR-0014 §4, §7)', () => {
   it('deletes a subscription the push service no longer knows', async () => {
     const { account, phone, context, job } = await household();
     const laptop = await signedIn(account);
-    await preparePush(context, job);
+    const prepared = await preparePush(context, job);
     await pushSent(context, {
       ...job,
       account,
+      place: placeOf(prepared),
       outcomes: [
         { endpoint: phone.endpoint, outcome: 'gone' },
         { endpoint: laptop.endpoint, outcome: 'sent' },
@@ -356,14 +520,32 @@ describe('pushSent (ADR-0014 §4, §7)', () => {
 
   it('tries again in 5 minutes when no device took it', async () => {
     const { h, account, phone, context, job } = await household();
-    await preparePush(context, job);
+    const prepared = await preparePush(context, job);
     await pushSent(context, {
       ...job,
       account,
+      place: placeOf(prepared),
       outcomes: [{ endpoint: phone.endpoint, outcome: 'failed' }],
     });
     expect(await dueAt(h, job.notification)).toBe('2026-10-08T08:05:00.000Z');
     expect(await db.select().from(sentPushes).where(eq(sentPushes.accountId, account))).toEqual([]);
+  });
+
+  it('gives its place in the ceiling back when its notification went meanwhile, as with its draft', async () => {
+    const { h, account, phone, context, job } = await household();
+    const place = placeOf(await preparePush(context, job));
+    // Another's, which stays.
+    const later = new Date('2026-10-08T08:01:00Z');
+    await db.insert(sentPushes).values({ accountId: account, sentAt: later });
+    await h.inIt((tx) => tx.delete(notifications).where(eq(notifications.id, job.notification)));
+    await pushSent(context, {
+      ...job,
+      account,
+      place,
+      outcomes: [{ endpoint: phone.endpoint, outcome: 'failed' }],
+    });
+    const kept = await db.select().from(sentPushes).where(eq(sentPushes.accountId, account));
+    expect(kept.map((row) => row.sentAt)).toEqual([later]);
   });
 });
 

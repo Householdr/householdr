@@ -16,6 +16,7 @@ import * as v from 'valibot';
 import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { householdBurdens } from '../burdens/household-burdens';
+import { notifyPlanChanged } from '../notifications/notify';
 import { planningOf } from './planning';
 import { loggedTaskName, taskNameOf, type TaskName } from '../tasks/task-name';
 
@@ -44,8 +45,9 @@ type MoveAssignmentResult =
  * pre-assignment that drafting it again keeps (ADR-0001 §7); in a published plan whose week isn't
  * over, as a reassignment, the explicit event that changes a frozen plan. Either way its reason is
  * "assigned by head", and it costs the member its minutes times their own burden (ADR-0003 §1). A reassignment after publishing is
- * logged, naming whom it was taken from and given to (ADR-0018 §5); one in a draft isn't, as only
- * heads see a draft (ADR-0006 §2, clarification).
+ * logged, naming whom it was taken from and given to (ADR-0018 §5), and both are told their plan
+ * changed (ADR-0014 §2, clarification); one in a draft isn't either, as only heads see a draft
+ * (ADR-0006 §2, clarification).
  */
 export async function moveAssignment(
   context: HouseholdContext,
@@ -64,6 +66,7 @@ export async function moveAssignment(
       .select({
         planId: plans.id,
         planStatus: plans.status,
+        weekStart: plans.weekStart,
         weekEnd: plans.weekEnd,
         memberId: assignments.memberId,
         version: assignments.version,
@@ -100,6 +103,7 @@ export async function moveAssignment(
         cost: row.duration * burdenOf(row.taskId, member),
         reason: 'assigned by head',
         unassignedCause: null,
+        unlistedOn: null,
         version: nextVersion(assignments),
       })
       .where(atVersion(assignments, assignment, version))
@@ -107,6 +111,13 @@ export async function moveAssignment(
     if (moved.length === 0) return { ok: false, error: 'conflict' };
     if (published) {
       await logMove(tx, context, { from: row.memberId, to: member, task: taskNameOf(row) });
+      const changes = [row.memberId, member].flatMap((changed) =>
+        changed === null ? [] : [{ member: changed, assignment }],
+      );
+      await notifyPlanChanged(tx, context.householdId, context.clock.now(), context.member.id, {
+        week: Temporal.PlainDate.from(row.weekStart),
+        changes,
+      });
     } else {
       // A head publishes the draft as it is now (ADR-0019 §5).
       await tx

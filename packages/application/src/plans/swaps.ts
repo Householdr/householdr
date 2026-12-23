@@ -11,12 +11,13 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { can, householdDate, swapEffect, type Member } from '@householdr/domain';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { balancesOf } from '../ledger/balances';
 import { householdBurdens } from '../burdens/household-burdens';
+import { notify } from '../notifications/notify';
 import { planningOf } from './planning';
 
 const id = v.pipe(v.string(), v.uuid());
@@ -46,7 +47,8 @@ async function memberOf(tx: Transaction, memberId: string): Promise<Member | und
 
 /**
  * Assignments `ids` as a swap needs them: whose they are, whether their occurrence is still open,
- * whether their plan is published and its week not over at `today`, and their task's minutes.
+ * whether their plan is published and its week not over at `today`, the week, and their task's
+ * minutes.
  */
 async function swappable(tx: Transaction, ids: string[], today: Temporal.PlainDate) {
   const rows = await tx
@@ -56,6 +58,7 @@ async function swappable(tx: Transaction, ids: string[], today: Temporal.PlainDa
       memberId: assignments.memberId,
       open: occurrences.status,
       planStatus: plans.status,
+      weekStart: plans.weekStart,
       weekEnd: plans.weekEnd,
       duration: tasks.duration,
       taskId: tasks.id,
@@ -112,10 +115,10 @@ type ProposeSwapResult =
 /**
  * Proposes a swap (ADR-0002 §5): an open occurrence of member `from`'s, in a published plan whose
  * week isn't over, to member `to`, for an open occurrence of theirs in the same plan (a trade) or
- * nothing (a hand-off). `to` accepts or declines it. A head proposing for a profile without an
- * account is logged (ADR-0018 §5). It holds the household's planning lock, as leaving does, so
- * that a member leaving at the same moment leaves first and isn't offered a swap that would wait
- * for them (ADR-0019 §6).
+ * nothing (a hand-off). `to` accepts or declines it, and is told (ADR-0014 §2, clarification). A
+ * head proposing for a profile without an account is logged (ADR-0018 §5). It holds the
+ * household's planning lock, as leaving does, so that a member leaving at the same moment leaves
+ * first and isn't offered a swap that would wait for them (ADR-0019 §6).
  */
 export async function proposeSwap(
   context: HouseholdContext,
@@ -156,6 +159,11 @@ export async function proposeSwap(
       .onConflictDoNothing()
       .returning({ id: swaps.id });
     if (!added) return { ok: false, error: 'already-proposed' };
+    await notify(tx, context.householdId, context.clock.now(), context.member.id, {
+      event: { kind: 'swap.proposed', to },
+      week: Temporal.PlainDate.from(given.weekStart),
+      swap: added.id,
+    });
     await logForProfile(tx, context, 'swap.proposed', proposer);
     return { ok: true, swapId: added.id };
   });
@@ -172,11 +180,14 @@ type AnswerSwapResult =
   | { ok: false; error: 'gone' };
 
 /**
- * Accepts or declines a swap proposed to a member (ADR-0002 §5). Accepting reassigns the
- * occurrences, each to its new member at their own cost, with the reason "swapped"; what each owes
- * doesn't change, as it follows the allocation. One that can no longer go through, as an occurrence
- * in it was done, moved or its week ended, becomes void instead. A head answering for a profile
- * without an account is logged (ADR-0018 §5).
+ * Accepts or declines a swap proposed to a member (ADR-0002 §5), and tells its proposer (ADR-0014
+ * §2, clarification). Accepting reassigns the occurrences, each to its new member at their own
+ * cost, with the reason "swapped"; what each owes doesn't change, as it follows the allocation. One
+ * that can no longer go through, as an occurrence in it was done, moved or its week ended, becomes
+ * void instead, as does any other waiting swap with an occurrence that accepting moved; each tells
+ * its proposer that it no longer applies, never why (ADR-0019 §6; ADR-0014 §2, clarification),
+ * unless it only lapsed with its week or its plan: nothing in it changed, so it tells nobody. A
+ * head answering for a profile without an account is logged (ADR-0018 §5).
  */
 export async function answerSwap(
   context: HouseholdContext,
@@ -198,11 +209,35 @@ export async function answerSwap(
     if (!answerer || !can(context.member, { action: 'swaps.act', member: answerer })) {
       return { ok: false, error: 'not-allowed' };
     }
-    const at = new Date(context.clock.now().epochMilliseconds);
+    const now = context.clock.now();
+    const at = new Date(now.epochMilliseconds);
     const answered = (status: 'accepted' | 'declined' | 'void') =>
       tx.update(swaps).set({ status, answeredAt: at }).where(eq(swaps.id, swap.id));
+    /**
+     * Tells the proposer of `answering`, this swap unless another, that it was answered, and gave
+     * them `given`, if anything.
+     */
+    const tell = async (
+      kind: 'swap.accepted' | 'swap.declined' | 'swap.closed',
+      answering: { id: string; give: string; fromMember: string } = swap,
+      given: readonly string[] = [],
+    ) => {
+      const [plan] = await tx
+        .select({ weekStart: plans.weekStart })
+        .from(assignments)
+        .innerJoin(plans, eq(plans.id, assignments.planId))
+        .where(eq(assignments.id, answering.give));
+      if (!plan) throw new Error('A swap’s occurrence without its plan.');
+      await notify(tx, context.householdId, now, context.member.id, {
+        event: { kind, from: answering.fromMember },
+        week: Temporal.PlainDate.from(plan.weekStart),
+        swap: answering.id,
+        given,
+      });
+    };
     if (!accept) {
       await answered('declined');
+      await tell('swap.declined');
       await logForProfile(tx, context, 'swap.answered', answerer);
       return { ok: true };
     }
@@ -216,6 +251,17 @@ export async function answerSwap(
       (swap.take === null || (taken?.live === true && taken.memberId === swap.toMember));
     if (!still) {
       await answered('void');
+      // Its proposer is told only when one of its occurrences changed since: done, moved or gone
+      // (ADR-0014 §2, clarification). One that lapsed as its week ended or its plan settled closes
+      // silently: nothing in it changed, so "one of its tasks changed" would be untrue.
+      const changed = (row: typeof given, member: string) =>
+        row === undefined || row.open === 'done' || row.memberId !== member;
+      if (
+        changed(given, swap.fromMember) ||
+        (swap.take !== null && changed(taken, swap.toMember))
+      ) {
+        await tell('swap.closed');
+      }
       return { ok: false, error: 'gone' };
     }
     // Each at their own cost: their own burden (ADR-0003 §1).
@@ -223,7 +269,13 @@ export async function answerSwap(
     const reassign = (assignment: string, member: string, cost: number) =>
       tx
         .update(assignments)
-        .set({ memberId: member, cost, reason: 'swapped', version: nextVersion(assignments) })
+        .set({
+          memberId: member,
+          cost,
+          reason: 'swapped',
+          unlistedOn: null,
+          version: nextVersion(assignments),
+        })
         .where(eq(assignments.id, assignment));
     await reassign(
       swap.give,
@@ -238,16 +290,20 @@ export async function answerSwap(
       );
     }
     await answered('accepted');
-    // Another swap that offered either occurrence can no longer go through.
+    await tell('swap.accepted', swap, swap.take ? [swap.take] : []);
+    // Another swap with either occurrence in it can no longer go through.
     const moved = swap.take ? [swap.give, swap.take] : [swap.give];
-    await tx
+    const closed = await tx
       .update(swaps)
       .set({ status: 'void', answeredAt: at })
-      .where(and(eq(swaps.status, 'pending'), inArray(swaps.give, moved)));
-    await tx
-      .update(swaps)
-      .set({ status: 'void', answeredAt: at })
-      .where(and(eq(swaps.status, 'pending'), inArray(swaps.take, moved)));
+      .where(
+        and(
+          eq(swaps.status, 'pending'),
+          or(inArray(swaps.give, moved), inArray(swaps.take, moved)),
+        ),
+      )
+      .returning({ id: swaps.id, give: swaps.give, fromMember: swaps.fromMember });
+    for (const other of closed) await tell('swap.closed', other);
     await logForProfile(tx, context, 'swap.answered', answerer);
     return { ok: true };
   });

@@ -61,7 +61,7 @@ export async function publishPlan(
       .where(and(eq(plans.id, plan.id), eq(plans.status, 'draft')));
     // Each member with an occurrence in it hears of it (ADR-0006 §5, ADR-0014 §2).
     const given = await tx
-      .selectDistinct({ memberId: assignments.memberId })
+      .select({ id: assignments.id, memberId: assignments.memberId })
       .from(assignments)
       .where(and(eq(assignments.planId, plan.id), isNotNull(assignments.memberId)));
     const assigned = new Set(given.flatMap(({ memberId }) => (memberId ? [memberId] : [])));
@@ -69,6 +69,7 @@ export async function publishPlan(
     await notify(tx, context.householdId, now, actor, {
       event: { kind: 'plan.published', assigned },
       week: week.start,
+      given: given.map(({ id }) => id),
     });
     return { ok: true };
   });

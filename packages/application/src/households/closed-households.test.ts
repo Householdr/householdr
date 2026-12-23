@@ -9,6 +9,7 @@ import {
   ledgerEntries,
   members,
   notifications,
+  occurrences,
   parentalConsents,
   profileGuardians,
   shareChanges,
@@ -160,10 +161,20 @@ const full = async () => {
       .insert(ledgerEntries)
       .values({ ...own, kind: 'settlement', week, change: 12.5, at: then });
     await tx.insert(notifications).values({ ...own, kind: 'plan.published', week, at: then });
-    await tx.insert(swaps).values({
-      ...{ householdId, fromMember: h.robin, toMember: kim.id, give: give.id },
-      ...{ status: 'declined', proposedAt: then, answeredAt: then },
-    });
+    const [swap] = await tx
+      .insert(swaps)
+      .values({
+        ...{ householdId, fromMember: h.robin, toMember: kim.id, give: give.id },
+        ...{ status: 'declined', proposedAt: then, answeredAt: then },
+      })
+      .returning({ id: swaps.id });
+    if (!swap) throw new Error('No swap');
+    // Those that name a swap or a member, and an occurrence listed for one, go too.
+    await tx.insert(notifications).values([
+      { ...own, kind: 'swap.proposed', week, swapId: swap.id, at: then },
+      { ...own, kind: 'membership.ended', subjectId: h.alex, at: then },
+    ]);
+    await tx.update(occurrences).set({ listedFor: kim.id });
     await tx.insert(activityLog).values({
       ...{ householdId, at: then, actorId: h.robin, subjectId: kim.id, action: 'share.changed' },
     });

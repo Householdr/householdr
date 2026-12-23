@@ -1194,6 +1194,62 @@ describe('notifications (ADR-0014 §7)', () => {
     );
   });
 
+  it('keeps what a change gave a member only for one that may give a task (ADR-0014 §5)', async () => {
+    const n = await notified();
+    const given = { [n.member.id]: 1 };
+    expect(await refusal(add(n, { kind: 'plan.published', given }))).toBeUndefined();
+    expect(await refusal(add(n, { kind: 'plan.drafted', given }))).toBe('notifications_given');
+  });
+
+  it('names the member of a notice that one is no longer in the household, kept in the app', async () => {
+    const n = await notified();
+    const ended = { kind: 'membership.ended' as const, week: null, subjectId: n.member.id };
+    expect(await refusal(add(n, ended))).toBeUndefined();
+    expect(await refusal(add(n, { ...ended, subjectId: null }))).toBeUndefined();
+    expect(await refusal(add(n, { subjectId: n.member.id }))).toBe('notifications_subject_id');
+    expect(await refusal(add(n, { ...ended, week: '2026-10-12' }))).toBe('notifications_week');
+    // Being named head is about no plan either, and its push and e-mail may go.
+    const named = { kind: 'head.named' as const, week: null, pushAfter: new Date() };
+    expect(await refusal(add(n, { ...named, emailAfter: new Date() }))).toBeUndefined();
+    expect(await refusal(add(n, { ...named, week: '2026-10-12' }))).toBe('notifications_week');
+    // Never pushed or e-mailed, so that leaving stays quiet (ADR-0018 §8).
+    expect(await refusal(add(n, { ...ended, pushAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
+    expect(await refusal(add(n, { ...ended, emailAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
+    expect(await refusal(add(n, { ...ended, sameDayAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
+  });
+
+  it('names the occurrences of a reminder, and of nothing else (ADR-0014 §4)', async () => {
+    const n = await notified();
+    const reminder = { kind: 'reminder.due' as const, week: null, pushAfter: new Date() };
+    const reminded = [crypto.randomUUID()];
+    expect(await refusal(add(n, { ...reminder, reminded }))).toBeUndefined();
+    expect(await refusal(add(n, reminder))).toBe('notifications_reminded');
+    expect(await refusal(add(n, { reminded }))).toBe('notifications_reminded');
+    expect(await refusal(add(n, { ...reminder, reminded, week: '2026-10-12' }))).toBe(
+      'notifications_week',
+    );
+  });
+
+  it('keeps a notice whose member’s profile goes, naming nobody then', async () => {
+    const n = await notified();
+    const [other] = await inHousehold(db, n.id, (tx) =>
+      tx.insert(members).values({ householdId: n.id, name: 'Alex', role: 'adult' }).returning(),
+    );
+    if (!other) throw new Error('No member');
+    await add(n, { kind: 'membership.ended', week: null, subjectId: other.id });
+    const left = await inHousehold(db, n.id, async (tx) => {
+      await tx.delete(members).where(eq(members.id, other.id));
+      return tx.select({ subjectId: notifications.subjectId }).from(notifications);
+    });
+    expect(left).toEqual([{ subjectId: null }]);
+  });
+
   it('go with their plan, their member’s profile and their household', async () => {
     for (const gone of [plans, members, households]) {
       const n = await notified();
@@ -1229,6 +1285,8 @@ describe('notification_preferences (ADR-0014 §3, clarifications)', () => {
   it('keeps a known choice for each category it names, and only those', async () => {
     expect(await refusal(save({}))).toBeUndefined();
     expect(await refusal(save({ channels: {} }))).toBeUndefined();
+    expect(await refusal(save({ channels: { head: 'email' } }))).toBeUndefined();
+    expect(await refusal(save({ channels: { reminders: 'app' } }))).toBeUndefined();
     const unknown = { 'plan.lost': 'push' } as Preferences['channels'];
     expect(await refusal(save({ channels: unknown }))).toBe('notification_preferences_channels');
     const wrong = { 'plan.published': 'sms' } as unknown as Preferences['channels'];

@@ -3,6 +3,7 @@ import { can, type Role } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { asMember, profile } from '../availability/whose';
+import { notifyMembershipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import { changeLog } from './change-log';
 import type { HouseholdContext } from './context';
@@ -87,8 +88,9 @@ type RemoveMemberResult =
  * A head removes a member who isn't a head (ADR-0005 §4, ADR-0018 §4, with their clarifications):
  * the membership ends as it does when someone leaves, and they show as "Former member" until they
  * choose otherwise (ADR-0018 §2, clarification). It needs a recent sign-in (ADR-0010 §6), and is
- * shown in the activity log once the household has started (ADR-0018 §5). A child's account, its
- * guardians and its other households stay as they are (ADR-0010 §10).
+ * shown in the activity log once the household has started (ADR-0018 §5). The other heads see in
+ * their lists that the member is no longer in the household (ADR-0014 §2, clarification). A
+ * child's account, its guardians and its other households stay as they are (ADR-0010 §10).
  */
 export async function removeMember(
   context: RemovingContext,
@@ -109,9 +111,12 @@ export async function removeMember(
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     // Logged first, while the profile is there to be named.
     await log('member.removed', row.id);
-    await endMembership(tx, { householdId, planning, now: context.clock.now() }, row.id, {
+    const now = context.clock.now();
+    await endMembership(tx, { householdId, planning, now }, row.id, {
       showsName: false,
+      removedBy: context.member.id,
     });
+    await notifyMembershipEnded(tx, { householdId, at: now, actor: context.member.id }, row.id);
     return { ok: true };
   });
 }

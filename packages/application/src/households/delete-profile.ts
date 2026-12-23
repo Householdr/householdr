@@ -9,6 +9,7 @@ import {
 import { can } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { notifyMembershipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import { basisOf, seen } from '../shares/member-share';
 import { dropDeletedShares, keepDefaultShare } from '../shares/share-changes';
@@ -124,7 +125,10 @@ export async function deleteProfile(
       set: row.sharePercent,
       ended: true,
     });
-    await endMembership(tx, { householdId, planning, now }, row.id, { showsName: false });
+    await endMembership(tx, { householdId, planning, now }, row.id, {
+      showsName: false,
+      removedBy: context.member.id,
+    });
     // Only a profile with history is still there. An adult's record says nothing about its age.
     await tx
       .update(members)
@@ -133,6 +137,7 @@ export async function deleteProfile(
     await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, row.id));
     await tx.delete(notifications).where(eq(notifications.memberId, row.id));
     await dropDeletedShares(tx, planning, now);
+    await notifyMembershipEnded(tx, { householdId, at: now, actor: context.member.id }, row.id);
     return { ok: true };
   });
 }

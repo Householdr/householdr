@@ -1,7 +1,8 @@
-import { households, inHousehold, members } from '@householdr/db';
+import { assignments, households, inHousehold, members, occurrences } from '@householdr/db';
 import { can, supportServiceIn, type SupportService } from '@householdr/domain';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import { notifyMembershipEnded, notifyNamedHead } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import { endMembership } from './end-membership';
 import { isCurrentMember } from './former-members';
@@ -40,7 +41,9 @@ type LeaveHouseholdResult =
  * longest in the household. With no other adult with an account to become head, leaving closes
  * the household at that moment: nobody can open it any more, and nothing is planned or sent for it
  * (ADR-0018 §2, clarification). The household sees only that they are no longer in it, and who its
- * heads are: nothing is logged and nobody is told (ADR-0018 §7–§8).
+ * heads are: nothing is logged, and only its heads are told, in the app, that the membership ended;
+ * not even whoever gets a task of theirs is (ADR-0018 §7–§8; ADR-0014 §2, clarification). An adult
+ * they named head is told so, as the membership change a head needs.
  */
 export async function leaveHousehold(
   context: HouseholdContext,
@@ -81,6 +84,12 @@ export async function leaveHousehold(
     });
     if (closes) {
       await tx.update(households).set({ closedAt: new Date(now.epochMilliseconds) });
+      // The clean-up of what the morning e-mails' lists keep visits it no more (ADR-0012 §1).
+      await tx.update(occurrences).set({ listedFor: null }).where(isNotNull(occurrences.listedFor));
+      await tx
+        .update(assignments)
+        .set({ unlistedOn: null })
+        .where(isNotNull(assignments.unlistedOn));
       return { ok: true, closed: true };
     }
     if (next) {
@@ -89,6 +98,10 @@ export async function leaveHousehold(
         .set({ role: 'head', namedHead: next.named, version: sql`${members.version} + 1` })
         .where(eq(members.id, next.id));
     }
+    // To the heads it has now, the one who just took the role included.
+    await notifyMembershipEnded(tx, { householdId, at: now }, self.id);
+    // Only one they named is asked, so told (ADR-0014 §2, clarification).
+    if (next?.named) await notifyNamedHead(tx, { householdId, at: now }, next.id);
     return { ok: true };
   });
 }

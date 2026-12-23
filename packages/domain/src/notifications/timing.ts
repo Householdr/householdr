@@ -1,19 +1,35 @@
-import type { ChannelChoice, QuietHours } from './preferences';
+import {
+  categoryOf,
+  type ChannelChoice,
+  type ChosenKind,
+  type NotificationCategory,
+  type QuietHours,
+} from './preferences';
 import type { NotificationKind } from './recipients';
 
-/** The most pushes an account gets in a day, across its households (ADR-0014 §4). */
+/**
+ * The most pushes and same-day e-mails an account gets in a day, across its households (ADR-0014
+ * §4–§5).
+ */
 const dailyPushes = 5;
 
 /** How long after its notification a push may still go out (ADR-0014 §4, clarification). */
 const pushWindow = Temporal.Duration.from({ hours: 24 });
 
+/** How long changes to a member's plan gather into one notification (ADR-0014 §4, clarification). */
+const coalescing = Temporal.Duration.from({ minutes: 5 });
+
 /**
  * The categories whose pushes are e-mailed instead to a member without push, the rows marked
  * *Fallback* in the catalogue (ADR-0014 §2, §5).
  */
-const fallsBack: Readonly<Record<NotificationKind, boolean>> = {
+const fallsBack: Readonly<Record<NotificationCategory, boolean>> = {
   'plan.published': true,
+  reminders: true,
+  'plan.changed': true,
+  swaps: true,
   'plan.drafted': false,
+  head: true,
 };
 
 /** Whether `time` falls in `quiet`, from its start up to its end, across midnight too. */
@@ -52,6 +68,30 @@ export function pushTime(
 }
 
 /**
+ * When the first reminder of a fixed task whose window opens at `start` is due (ADR-0014 §4,
+ * clarification): then, or at the last minute before the quiet hours it opens in begin, read in
+ * `timeZone`, the household's zone ("bin out tonight"). A beginning that a daylight-saving change
+ * skips counts as an hour earlier, so the reminder still comes before the quiet hours do.
+ */
+export function reminderTime(
+  start: Temporal.Instant,
+  quiet: QuietHours,
+  timeZone: string,
+): Temporal.Instant {
+  const local = start.toZonedDateTimeISO(timeZone);
+  const time = local.toPlainTime();
+  if (!isQuiet(time, quiet)) return start;
+  // Before the time of day they begin at, it opens in those that began the day before.
+  const beganYesterday = Temporal.PlainTime.compare(time, quiet.start) < 0;
+  const day = beganYesterday ? local.toPlainDate().subtract({ days: 1 }) : local.toPlainDate();
+  return day
+    .toPlainDateTime(quiet.start)
+    .toZonedDateTime(timeZone, { disambiguation: 'earlier' })
+    .toInstant()
+    .subtract({ minutes: 1 });
+}
+
+/**
  * When the morning e-mail with a notification made at `at` comes (ADR-0014 §5, clarification): the
  * first time the member's quiet hours end from then on, read in `timeZone`, the zone of the
  * household it comes from, so it never comes before a push would. Those ends are once a day, so
@@ -75,21 +115,43 @@ export function emailTime(
 }
 
 /**
- * Whether one more push may go to an account at `at`, given when its pushes were `sent`: fewer
- * than 5 since the day began in `timeZone`, the zone of the household it comes from, whatever
- * household they came from (ADR-0014 §4, clarification).
+ * The mornings around `now`, read in `timeZone`, the household's zone, for the day's reminders in
+ * the morning e-mail (ADR-0014 §5, clarification): when today's e-mail comes, when tomorrow begins,
+ * and when the next e-mail after today's comes.
+ */
+export function mornings(now: Temporal.Instant, quiet: QuietHours, timeZone: string) {
+  const midnight = now.toZonedDateTimeISO(timeZone).startOfDay();
+  const tomorrow = midnight.add({ days: 1 }).startOfDay().toInstant();
+  return {
+    today: emailTime(midnight.toInstant(), quiet, timeZone),
+    tomorrow,
+    next: emailTime(tomorrow, quiet, timeZone),
+  };
+}
+
+/**
+ * Whether one more push, or same-day e-mail, may go to an account at `at`, given when those before
+ * it were `sent`: fewer than 5 since the day began in `timeZone`, the zone of the household it
+ * comes from, whatever household they came from (ADR-0014 §4–§5, clarifications). One that isn't a
+ * fixed-task reminder leaves room for the pushes of `reminders` still to go out that day, given
+ * when they do, as `reminderPushTimes` gives them for each of the account's households (§4,
+ * clarification): only reminders that are pushed to it, not those it gets by e-mail or in the app.
  */
 export function underCeiling(
   sent: readonly Temporal.Instant[],
   at: Temporal.Instant,
   timeZone: string,
+  reminders: readonly Temporal.Instant[] = [],
 ): boolean {
-  const dayBegan = at.toZonedDateTimeISO(timeZone).startOfDay().toInstant();
+  const local = at.toZonedDateTimeISO(timeZone);
+  const dayBegan = local.startOfDay().toInstant();
+  const dayEnds = local.add({ days: 1 }).startOfDay().toInstant();
   const today = sent.filter(
     (time) =>
       Temporal.Instant.compare(time, dayBegan) >= 0 && Temporal.Instant.compare(time, at) <= 0,
   );
-  return today.length < dailyPushes;
+  const toCome = reminders.filter((time) => Temporal.Instant.compare(time, dayEnds) < 0);
+  return today.length + toCome.length < dailyPushes;
 }
 
 /**
@@ -101,9 +163,48 @@ export function isTooLate(notifiedAt: Temporal.Instant, at: Temporal.Instant): b
   return Temporal.Instant.compare(at, notifiedAt.add(pushWindow)) >= 0;
 }
 
+/**
+ * When a notification of changes to a member's plan, first made at `first`, stops gathering more
+ * (ADR-0014 §4, clarification): 5 minutes on, when its push and e-mail are due.
+ */
+export function gatheredAt(first: Temporal.Instant): Temporal.Instant {
+  return first.add(coalescing);
+}
+
+/**
+ * When a notification of `kind` made at `at` counts as made, for when its e-mail comes and how long
+ * it may wait (ADR-0014 §4, §5, clarifications): a changed plan's once its 5 minutes are over, as
+ * its push and e-mail are due then, so it never makes a second e-mail that morning; any other's at
+ * once.
+ */
+export function readyAt(kind: NotificationKind, at: Temporal.Instant): Temporal.Instant {
+  return kind === 'plan.changed' ? gatheredAt(at) : at;
+}
+
+/** Whether a change at `at` joins the notification of changes first made at `first`. */
+export function joinsChanges(first: Temporal.Instant, at: Temporal.Instant): boolean {
+  return (
+    Temporal.Instant.compare(at, first) >= 0 && Temporal.Instant.compare(at, gatheredAt(first)) < 0
+  );
+}
+
+/**
+ * The assignments that changed for a member once those of `changed` change for them too, after
+ * the `gathered` ones (ADR-0014 §4, clarification). Each change gives a member an assignment or
+ * takes it off them, so a second change to one undoes the first: taken and given back, it comes to
+ * nothing. An empty answer is a notification that comes to nothing.
+ */
+export function netChanges(gathered: Iterable<string>, changed: Iterable<string>): string[] {
+  const net = new Set(gathered);
+  for (const assignment of new Set(changed)) {
+    if (!net.delete(assignment)) net.add(assignment);
+  }
+  return [...net];
+}
+
 /** What decides how a member gets a notification. */
 export interface Reach {
-  /** What the member chose for its category (ADR-0014 §3). */
+  /** What the member chose for its category (ADR-0014 §3), `categoryOf` its kind. */
   choice: ChannelChoice;
   /** Children get no chore e-mail (ADR-0014 §3, ADR-0012 §7). */
   child: boolean;
@@ -119,12 +220,10 @@ export interface Reach {
  * it; e-mailed if they chose e-mail, or chose push without having it, for a row that falls back,
  * with the fallback on. Never e-mailed to a child.
  */
-export function channelsFor(
-  kind: NotificationKind,
-  reach: Reach,
-): { push: boolean; email: boolean } {
+export function channelsFor(kind: ChosenKind, reach: Reach): { push: boolean; email: boolean } {
   const wantsPush = reach.choice === 'push' || reach.choice === 'push-and-email';
   const wantsEmail = reach.choice === 'email' || reach.choice === 'push-and-email';
-  const fallback = wantsPush && !reach.hasPush && reach.emailFallback && fallsBack[kind];
+  const fallback =
+    wantsPush && !reach.hasPush && reach.emailFallback && fallsBack[categoryOf(kind)];
   return { push: wantsPush && reach.hasPush, email: !reach.child && (wantsEmail || fallback) };
 }

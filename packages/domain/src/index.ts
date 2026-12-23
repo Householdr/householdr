@@ -67,10 +67,15 @@ export { isAdultOn } from './members/age';
 export { headCandidates, type HeadCandidate } from './members/succession';
 export {
   areQuietHours,
+  categoryOf,
   channelChoices,
   channelsWith,
   defaultPreferences,
+  isChosen,
+  notificationCategories,
   type ChannelChoice,
+  type ChosenKind,
+  type NotificationCategory,
   type NotificationPreferences,
   type QuietHours,
   withoutEmail,
@@ -79,11 +84,31 @@ export { isKnownPushService } from './notifications/push-services';
 export {
   channelsFor,
   emailTime,
+  gatheredAt,
+  netChanges,
   isTooLate,
+  joinsChanges,
+  mornings,
   pushTime,
+  readyAt,
+  reminderTime,
   underCeiling,
   type Reach,
 } from './notifications/timing';
+export {
+  dueReminders,
+  earlyReminders,
+  listedInMorning,
+  reminderPush,
+  reminderPushTimes,
+  type HouseholdReminders,
+  type RemindedMember,
+  type RemindedOccurrence,
+  type ReminderKind,
+  type ReminderPush,
+} from './notifications/reminders';
+export { mayNeedSameDay, sameDayTasks } from './notifications/same-day';
+export { leadsTo, type NotificationPage } from './notifications/leads-to';
 export {
   recipients,
   type Notifiable,

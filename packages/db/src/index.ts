@@ -15,6 +15,7 @@ export {
   closedHouseholds,
   deletedProfileHouseholds,
   invitationHousehold,
+  openHouseholds,
   startedHouseholds,
 } from './lookups';
 export { migrate } from './migrate';

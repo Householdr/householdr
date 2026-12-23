@@ -13,9 +13,10 @@ import {
   draftPlan,
   membership,
   publishPlan,
+  queueDueReminders,
   settlePlanWeek,
 } from '@householdr/application';
-import { settableClock } from '@householdr/application/testing';
+import { recordingLogger, settableClock, settableFlags } from '@householdr/application/testing';
 import {
   absences,
   accountEmails,
@@ -33,7 +34,7 @@ import {
   type Database,
   type JobQueue,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   forgetAccountEmail,
@@ -214,7 +215,14 @@ export async function testAccounts(url: string) {
      */
     addTask: async (
       householdId: string,
-      task: { name: string; duration: number; frequency: string; onMiss?: string },
+      task: {
+        name: string;
+        duration: number;
+        frequency: string;
+        onMiss?: string;
+        /** Its times on its day (ADR-0004 §4), for a task at set times. */
+        window?: { from: string; to: string };
+      },
     ) => {
       const [found] = await inHousehold(db, householdId, (tx) =>
         tx
@@ -226,7 +234,18 @@ export async function testAccounts(url: string) {
       const head = { id: found.id, role: 'head' as const, hasAccount: true, twoFactor: true };
       const clock = { now: () => Temporal.Now.instant() };
       const context = { db, clock, householdId, member: head };
-      const result = await addTask(context, { onMiss: 'roll over', ...task });
+      const { window, ...fields } = task;
+      const result = await addTask(context, {
+        onMiss: 'roll over',
+        ...fields,
+        ...(window && {
+          when: 'set',
+          fromDay: 0,
+          fromTime: window.from,
+          toDay: 0,
+          toTime: window.to,
+        }),
+      });
       if (!result.ok) throw new Error(`No task: ${result.error}`);
     },
     /**
@@ -347,6 +366,22 @@ export async function testAccounts(url: string) {
       if (!drafted.ok) throw new Error(`No draft: ${drafted.error}`);
       const published = await publishPlan(scheduler, { week });
       if (!published.ok) throw new Error(`Not published: ${published.error}`);
+    },
+    /** Writes the reminders due now, as the worker's tick does (ADR-0014 §4, §7), without push. */
+    remind: async () => {
+      const queue = await startTestQueue(db);
+      try {
+        await queueDueReminders({
+          db,
+          clock: { now: () => Temporal.Now.instant() },
+          flags: settableFlags({ reminders: true }),
+          pushOffered: false,
+          queue,
+          logger: recordingLogger(),
+        });
+      } finally {
+        await queue.stop({ graceful: false });
+      }
     },
     /**
      * Takes household `householdId` out of setup from last plan week on, gives it `tasks` and

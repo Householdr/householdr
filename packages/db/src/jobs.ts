@@ -27,7 +27,10 @@ export interface Jobs {
    * §6, clarifications).
    */
   'closed-households': Record<string, never>;
-  /** Forgets when pushes were sent, two days on: carries nothing (ADR-0014 §4, clarification). */
+  /**
+   * Forgets when pushes and same-day e-mails took their place in the daily ceiling, two days on:
+   * carries nothing (ADR-0014 §4–§5, clarifications).
+   */
   'expired-pushes': Record<string, never>;
   /**
    * Deletes the account e-mails older than 3 days, every hour: carries nothing (ADR-0012 §5,
@@ -42,14 +45,25 @@ export interface Jobs {
   'push-tick': Record<string, never>;
   /** A notification's push: its household's id, and its own (ADR-0014 §7). */
   'notification-push': { household: string; notification: string };
-  /** Queues the morning e-mails that are due, household by household: carries nothing (ADR-0014 §5). */
+  /**
+   * Queues the morning and same-day e-mails that are due, household by household: carries nothing
+   * (ADR-0014 §5).
+   */
   'email-tick': Record<string, never>;
   /**
    * A member's morning e-mail from a household: the household's id, and the member's
    * (ADR-0014 §5, clarification).
    */
   'morning-email': { household: string; member: string };
-  /** Queues the plan steps that are due, household by household: carries nothing (ADR-0008 §10). */
+  /**
+   * The e-mail of its own of a notification that may need the same day: its household's id, and
+   * its own (ADR-0014 §5, clarification).
+   */
+  'same-day-email': { household: string; notification: string };
+  /**
+   * Queues the plan steps that are due, and writes the reminders that are, household by household:
+   * carries nothing (ADR-0008 §10, ADR-0014 §7).
+   */
   'plan-tick': Record<string, never>;
   /** Drafts a household's plan: its id, and the first day of the plan week (ADR-0006 §2). */
   'plan-draft': PlanJob;
@@ -74,6 +88,13 @@ interface PlanJob {
 }
 
 export type QueueName = keyof Jobs;
+
+/**
+ * How long a queue whose finished jobs tell when something was sent to a member keeps them: a day,
+ * well within the two days such times are kept (ADR-0012 §2, clarifications, SEC-10), as pg-boss
+ * may take up to a day more to delete them.
+ */
+const sentJobsKept = 24 * 60 * 60;
 
 /**
  * A failed build is tried again after at most 2, 4 and 8 minutes. A try that takes longer than
@@ -113,12 +134,15 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'push-tick': { policy: 'exclusive', retryLimit: 0 },
   // One job for a notification's push at a time, by its key (ADR-0014 §7); one that fails is
   // queued again by a later tick, while it is still due.
-  'notification-push': { policy: 'exclusive', retryLimit: 0 },
+  'notification-push': { policy: 'exclusive', retryLimit: 0, deleteAfterSeconds: sentJobsKept },
   // One tick at a time; a failed one waits for the next.
   'email-tick': { policy: 'exclusive', retryLimit: 0 },
   // One job for a member's morning e-mail at a time, by its key; one that fails is queued again by
   // a later tick, while it is still due.
-  'morning-email': { policy: 'exclusive', retryLimit: 0 },
+  'morning-email': { policy: 'exclusive', retryLimit: 0, deleteAfterSeconds: sentJobsKept },
+  // One job for a notification's same-day e-mail at a time, by its key; one that fails is queued
+  // again by a later tick, while it is still due.
+  'same-day-email': { policy: 'exclusive', retryLimit: 0, deleteAfterSeconds: sentJobsKept },
   // One tick at a time; a failed one waits for the next.
   'plan-tick': { policy: 'exclusive', retryLimit: 0 },
   // One job for a household's week at a time, by its key (ADR-0008 §10); a failed one is queued
@@ -132,7 +156,7 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
 /**
  * What a job of the queues with one is known by while it waits or runs, so it is never queued twice
  * (ADR-0008 §10, ADR-0014 §7): the household, the week and, by its queue, the step; the
- * notification, for its push; or the member, for their morning e-mail.
+ * notification, for its push or its same-day e-mail; or the member, for their morning e-mail.
  */
 const keys: { [Q in QueueName]?: (data: Jobs[Q]) => string } = {
   'plan-draft': ({ household, week }) => `${household}/${week}`,
@@ -141,11 +165,12 @@ const keys: { [Q in QueueName]?: (data: Jobs[Q]) => string } = {
   'plan-settle': ({ household, week }) => `${household}/${week}`,
   'notification-push': ({ notification }) => notification,
   'morning-email': ({ member }) => member,
+  'same-day-email': ({ notification }) => notification,
 };
 
 /**
- * The queues that get a job on a schedule, in cron's terms and UTC: the deletion jobs (ADR-0012 §5, §6,
- * ADR-0014 §4, §7), the plans' tick (ADR-0008 §10), the pushes' (ADR-0014 §7) and the morning
+ * The queues that get a job on a schedule, in cron's terms and UTC: the deletion jobs (ADR-0012 §5,
+ * §6, ADR-0014 §4, §7), the plans' tick (ADR-0008 §10), the pushes' (ADR-0014 §7) and the
  * e-mails' (§5).
  */
 const schedules: Partial<Record<QueueName, string>> = {
@@ -165,7 +190,7 @@ const schedules: Partial<Record<QueueName, string>> = {
   'expired-data-exports': '*/5 * * * *',
   // Every minute, which is as late as a push may come.
   'push-tick': '* * * * *',
-  // Every minute, which is as late as a morning e-mail may come.
+  // Every minute, which is as late as a morning or same-day e-mail may come.
   'email-tick': '* * * * *',
   // Every minute, which is as late as a draft or a publish may come (ADR-0008 §10).
   'plan-tick': '* * * * *',

@@ -6,6 +6,7 @@ import { workQueues } from './index';
 import { deliverMorningEmail } from './morning-emails';
 import { draftScheduledPlan, publishScheduledPlan } from './plans';
 import { deliverPush } from './pushes';
+import { deliverSameDayEmail } from './same-day-emails';
 
 // What waited while the worker was busy or away, on a real queue (TEST-11). What each job does is
 // tested with its use case.
@@ -24,6 +25,10 @@ vi.mock(import('./plans'), async (original) => ({
   publishScheduledPlan: vi.fn(),
 }));
 vi.mock(import('./pushes'), async (original) => ({ ...(await original()), deliverPush: vi.fn() }));
+vi.mock(import('./same-day-emails'), async (original) => ({
+  ...(await original()),
+  deliverSameDayEmail: vi.fn(),
+}));
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 beforeAll(async () => {
@@ -36,6 +41,7 @@ it.each([
   ['account-email', deliverAccountEmail],
   ['notification-push', deliverPush],
   ['morning-email', deliverMorningEmail],
+  ['same-day-email', deliverSameDayEmail],
   ['plan-draft', draftScheduledPlan],
   ['plan-publish', publishScheduledPlan],
 ] as const)('%s jobs that wait come one after the other, once each', async (name, deliver) => {

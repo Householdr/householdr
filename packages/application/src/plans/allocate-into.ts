@@ -7,6 +7,7 @@ import {
   type PlannedOccurrence,
 } from '@householdr/domain';
 import { eq, sum } from 'drizzle-orm';
+import { notifyPlanChanged } from '../notifications/notify';
 import { membersOf } from './allocation-members';
 import { awayIn, type Planning } from './planning';
 
@@ -23,7 +24,8 @@ interface Plan {
  * normal allocator on that occurrence only, with the members' loads in the plan as its starting
  * point, so no assignment already made changes. The occurrence is stored with its own window,
  * which lies within the plan's week. A draft that changes moves on to a new version, so a head
- * publishes it as it is now (ADR-0019 §5).
+ * publishes it as it is now (ADR-0019 §5). In a published plan, the member it goes to is told their
+ * plan changed, unless they are `actor`, who added it (ADR-0014 §2, clarification).
  */
 export async function allocateInto(
   tx: Transaction,
@@ -32,7 +34,14 @@ export async function allocateInto(
     planning,
     plan,
     now,
-  }: { householdId: string; planning: Planning; plan: Plan; now: Temporal.Instant },
+    actor,
+  }: {
+    householdId: string;
+    planning: Planning;
+    plan: Plan;
+    now: Temporal.Instant;
+    actor: string;
+  },
   occurrence: PlannedOccurrence,
   task: { id: string; duration: number },
 ) {
@@ -89,15 +98,25 @@ export async function allocateInto(
   if (!stored) throw new Error('No occurrence was written.');
   const [assigned] = allocation.assignments;
   const [unassigned] = allocation.unassigned;
-  await tx.insert(assignments).values({
-    householdId: householdId,
-    planId: plan.id,
-    occurrenceId: stored.id,
-    ...window,
-    ...(assigned
-      ? { memberId: assigned.member, cost: assigned.cost, reason: assigned.reason }
-      : { unassignedCause: unassigned?.cause }),
-  });
+  const [added] = await tx
+    .insert(assignments)
+    .values({
+      householdId: householdId,
+      planId: plan.id,
+      occurrenceId: stored.id,
+      ...window,
+      ...(assigned
+        ? { memberId: assigned.member, cost: assigned.cost, reason: assigned.reason }
+        : { unassignedCause: unassigned?.cause }),
+    })
+    .returning({ id: assignments.id });
+  if (!added) throw new Error('No assignment was written.');
+  if (plan.status === 'published' && assigned) {
+    await notifyPlanChanged(tx, householdId, now, actor, {
+      week: week.start,
+      changes: [{ member: assigned.member, assignment: added.id }],
+    });
+  }
   if (plan.status === 'draft') {
     await tx
       .update(plans)

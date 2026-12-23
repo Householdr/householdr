@@ -80,12 +80,16 @@ export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
 export { householdBalances, type MemberBalance, type SettledWeek } from './ledger/balances';
 export { settlePlanWeek } from './ledger/settle-plan-week';
-export { deleteExpiredNotifications } from './notifications/expired';
+export { deleteExpiredNotifications, forgetListedReminders } from './notifications/expired';
 export { unsubscribe, unsubscribeLinkWorks } from './notifications/unsubscribe';
+export { type NotificationAbout, type PlanDays, type TaskWindow } from './notifications/about';
+// The page a notification leads to, which the worker's push and the web app's list both need.
+export { leadsTo } from '@householdr/domain';
 export {
   householdNotifications,
   type HouseholdNotification,
 } from './notifications/household-notifications';
+export { isCategoryReleased, isReleased } from './notifications/released';
 export {
   changeNotificationPreferences,
   notificationPreferencesOf,
@@ -109,13 +113,20 @@ export {
   type PreparedEmail,
 } from './notifications/morning-email';
 export {
+  prepareSameDayEmail,
+  queueDueSameDayEmails,
+  sameDayEmailFailed,
+  type PreparedSameDayEmail,
+} from './notifications/same-day-email';
+export {
   deleteExpiredPushes,
   preparePush,
   pushSent,
   queueDuePushes,
   type PreparedPush,
-  type PushDeliveryContext,
 } from './notifications/push-delivery';
+export type { PushDeliveryContext } from './notifications/push-context';
+export { queueDueReminders } from './notifications/reminders';
 export {
   devicePushEndpoints,
   removePushSubscription,
@@ -165,10 +176,11 @@ export { taskToEdit, type EditableTask } from './tasks/task-to-edit';
 // occurrence went where it did, which the plan's page puts in words; and how fast balances even
 // out, which the balances page does; how long ago a day was, which pages say vaguely; and what a
 // notification says happened, which the notifications page puts in words, and the channels a
-// member chooses from, which their settings page does.
+// member chooses from for each category, which their settings page does.
 export type {
   ChannelChoice,
   Member,
+  NotificationCategory,
   NotificationKind,
   PastDay,
   Reason,

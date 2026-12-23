@@ -68,6 +68,35 @@ describe('the job queue', () => {
     });
   });
 
+  it.each(['notification-push', 'morning-email', 'same-day-email'] as const)(
+    'keeps a finished job of %s for a day, on a queue that exists too (ADR-0012 §2, SEC-10)',
+    async (name) => {
+      const day = 24 * 60 * 60;
+      expect(await queue.getQueue(name)).toMatchObject({ deleteAfterSeconds: day });
+      // An instance that has the queue from before, with pg-boss's default of 7 days.
+      await owner.execute(
+        sql`update pgboss.queue set deletion_seconds = ${7 * day} where name = ${name}`,
+      );
+      await migrate(owner, 'householdr_test_app');
+      expect(await queue.getQueue(name)).toMatchObject({ deleteAfterSeconds: day });
+      // Each job carries it, from when it is queued.
+      const id = crypto.randomUUID();
+      await db.transaction((tx) =>
+        queueJob(queue, tx, name, {
+          household: crypto.randomUUID(),
+          notification: id,
+          member: id,
+        }),
+      );
+      const jobs = await db.execute<{ kept: number }>(
+        sql`select deletion_seconds as kept from pgboss.job
+          where name = ${name} and singleton_key = ${id}`,
+      );
+      expect(jobs.rows).toEqual([{ kept: day }]);
+      await queue.deleteQueuedJobs(name);
+    },
+  );
+
   it('stops migrating at a queue whose policy changed, which pg-boss can’t change', async () => {
     await owner.execute(sql`update pgboss.queue set policy = 'standard' where name = 'plan-tick'`);
     try {
@@ -132,6 +161,17 @@ describe('the job queue', () => {
     await send();
     const waitingEmails = await queue.fetch('morning-email', { batchSize: 10 });
     expect(waitingEmails.map((job) => job.data)).toEqual([{ household, member }]);
+  });
+
+  it('queues a notification’s same-day e-mail once while it waits, by its key (ADR-0014 §5)', async () => {
+    const household = crypto.randomUUID();
+    const notification = crypto.randomUUID();
+    const send = () =>
+      db.transaction((tx) => queueJob(queue, tx, 'same-day-email', { household, notification }));
+    await send();
+    await send();
+    const waitingEmails = await queue.fetch('same-day-email', { batchSize: 10 });
+    expect(waitingEmails.map((job) => job.data)).toEqual([{ household, notification }]);
   });
 
   it('queues a household’s step for a week once while it waits, by its key (ADR-0008 §10)', async () => {

@@ -10,6 +10,7 @@ import {
   type PlanTask,
   type Reason,
   type RebalancePreset,
+  type ReminderKind,
   type Role,
   type TemplateKey,
   type Timing,
@@ -182,6 +183,13 @@ export const members = pgTable(
      * §2, clarification).
      */
     namedHead: boolean().notNull().default(false),
+    /**
+     * From when their next morning e-mail may list the day's reminders (ADR-0014 §5,
+     * clarification): the start of the day after the last was decided, or a few minutes on if it
+     * failed; none until the first is planned, nor while reminders aren't released. Never when one
+     * was sent (ADR-0012 §2).
+     */
+    remindersEmailAfter: timestamp({ withTimezone: true }),
     /**
      * Whether a head corrected someone else's profile, this one, before the household started: the
      * start entry lists it, and starting clears this (ADR-0018 §5, clarification).
@@ -1046,6 +1054,17 @@ export const occurrences = pgTable(
      * own week's work, until that plan's week begins, when it closes if nobody did it.
      */
     closedByPlan: uuid(),
+    /**
+     * For a fixed task's, which of its reminders were decided, whether one came or not, so none
+     * is decided twice (ADR-0014 §7). Never when, nor whom it went to.
+     */
+    settledReminders: text().array().$type<ReminderKind[]>().notNull().default([]),
+    /**
+     * For a fixed task's, the member whose morning e-mail listed it last, so that it lists each
+     * once (ADR-0014 §5, clarification): until they no longer have it, their membership ends or its
+     * window has closed.
+     */
+    listedFor: uuid().references(() => members.id, { onDelete: 'set null' }),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -1064,7 +1083,14 @@ export const occurrences = pgTable(
     }),
     // The open ones, which every draft reads as the pool from earlier weeks.
     index('occurrences_household_status').on(t.householdId, t.status),
+    // Those whose window is still open, which the reminders' tick reads every minute.
+    index('occurrences_window_end').on(t.householdId, t.windowEnd),
+    // The few that a morning e-mail listed, also for a member who is deleted.
+    index('occurrences_listed_for')
+      .on(t.listedFor)
+      .where(sql`${t.listedFor} is not null`),
     check('occurrences_window', sql`${t.windowStart} < ${t.windowEnd}`),
+    check('occurrences_settled_reminders', sql`${t.settledReminders} <@ array['start', 'nudge']`),
     check('occurrences_status', sql`${t.status} in ('open', 'done', 'missed', 'away')`),
     // A closed one names the plan that closed it; an open or done one may name the plan that will.
     check(
@@ -1096,6 +1122,11 @@ export const assignments = pgTable(
     cost: doublePrecision(),
     reason: text().$type<Reason>(),
     unassignedCause: text().$type<UnassignedCause>(),
+    /**
+     * The day it went to its member without notice, in the household's time zone, whose morning
+     * e-mail leaves it out (ADR-0014 §2, clarification); forgotten once that day is over.
+     */
+    unlistedOn: date(),
     /** For versioned updates (CODE-14, ADR-0019 §5). */
     version: integer().notNull().default(1),
   },
@@ -1107,6 +1138,10 @@ export const assignments = pgTable(
     unique('assignments_household_id').on(t.householdId, t.id),
     // The plans an occurrence is in, which tell whether it was planned before.
     index('assignments_occurrence_plans').on(t.occurrenceId),
+    // The few that a day's morning e-mails leave out.
+    index('assignments_unlisted')
+      .on(t.householdId)
+      .where(sql`${t.unlistedOn} is not null`),
     // A plan of the household's own, whose assignments go with it.
     foreignKey({
       name: 'assignments_plan',
@@ -1202,6 +1237,8 @@ export const swaps = pgTable(
       .on(t.householdId, t.give)
       .where(sql`${t.status} = 'pending'`),
     index('swaps_to_member').on(t.householdId, t.toMember, t.status),
+    // For the notifications about it to name its household too (CODE-17).
+    unique('swaps_household_id').on(t.householdId, t.id),
     check('swaps_status', sql`${t.status} in ('pending', 'accepted', 'declined', 'void')`),
     check('swaps_members', sql`${t.fromMember} <> ${t.toMember}`),
     check('swaps_answered', sql`(${t.status} = 'pending') = (${t.answeredAt} is null)`),
@@ -1363,8 +1400,29 @@ export const notifications = pgTable(
     kind: text().$type<NotificationKind>().notNull(),
     /** When it was created, with the change that caused it. */
     at: timestamp({ withTimezone: true }).notNull(),
-    /** For a plan's notification, the first day of its week: it goes with the plan. */
+    /**
+     * For a notification about a plan, a swap's included, the first day of its week: it goes with
+     * the plan.
+     */
     week: date(),
+    /** For a swap's notification, the swap: it goes with the swap. */
+    swapId: uuid(),
+    /**
+     * For a notification that a member's plan changed, the assignments that changed for them while
+     * it gathered changes, each once (ADR-0014 §4, clarification). Only how many is ever shown.
+     */
+    changed: uuid().array(),
+    /**
+     * For a reminder, the occurrences of fixed tasks it names, each once (ADR-0014 §4,
+     * clarification). One that is gone since, as its task was removed, isn't named any more.
+     */
+    reminded: uuid().array(),
+    /**
+     * For a notice that a member is no longer in the household, that member, whom it names as the
+     * household's history does when it is read; none once their profile is deleted, when it says
+     * "a former member" (ADR-0014 §2, ADR-0012 §6, clarifications).
+     */
+    subjectId: uuid().references(() => members.id, { onDelete: 'set null' }),
     /**
      * When its push is due, while one may still go out: from when it is made, or until quiet
      * hours end; empty once it went out or won't (ADR-0014 §4, §7, clarifications).
@@ -1375,6 +1433,26 @@ export const notifications = pgTable(
      * failed send is tried again; empty once it went or won't (ADR-0014 §5, clarification).
      */
     emailAfter: timestamp({ withTimezone: true }),
+    /**
+     * When to decide whether it needs the same day, so an e-mail of its own instead of its place
+     * in the morning's: from when it is ready, or until a failed send is tried again; empty once
+     * decided, and for a kind that never does (ADR-0014 §5, clarification).
+     */
+    sameDayAfter: timestamp({ withTimezone: true }),
+    /**
+     * For a plan published or changed, or a swap accepted, the assignments that change gave its
+     * member, each with the version it had then: only those still at it may need the same day, so
+     * never one that moved since, whatever moved it (ADR-0014 §2, §5, ADR-0018 §8). Written with
+     * the notification's own changes alone; nothing here tells of any other. Never shown.
+     */
+    given: jsonb().$type<Record<string, number>>(),
+    /**
+     * Whether it has a place in its account's daily ceiling, to be pushed and to be e-mailed the
+     * same day: one, if both (ADR-0014 §5, clarification). Never when, which is kept apart from
+     * what was sent, for two days (ADR-0012 §2, clarifications).
+     */
+    pushCounted: boolean().notNull().default(false),
+    emailCounted: boolean().notNull().default(false),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -1390,6 +1468,11 @@ export const notifications = pgTable(
       columns: [t.householdId, t.week],
       foreignColumns: [plans.householdId, plans.weekStart],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'notifications_swap',
+      columns: [t.householdId, t.swapId],
+      foreignColumns: [swaps.householdId, swaps.id],
+    }).onDelete('cascade'),
     // A member's list, newest first.
     index('notifications_member_at').on(t.householdId, t.memberId, t.at),
     // The pushes due, which the worker looks for every minute.
@@ -1400,12 +1483,44 @@ export const notifications = pgTable(
     index('notifications_email_after')
       .on(t.householdId, t.emailAfter)
       .where(sql`${t.emailAfter} is not null`),
-    check('notifications_kind', sql`${t.kind} in ('plan.drafted', 'plan.published')`),
-    // A plan's notifications, and only they, name its week. Both sides are true or false, never
-    // null, which a check would let through.
+    // The notifications that may need the same day, which the worker looks for every minute.
+    index('notifications_same_day_after')
+      .on(t.householdId, t.sameDayAfter)
+      .where(sql`${t.sameDayAfter} is not null`),
+    check(
+      'notifications_kind',
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'reminder.due')`,
+    ),
+    // The notifications about a plan, and only they, name its week; a swap's, and only they, name
+    // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,
+    // never null, which a check would let through.
     check(
       'notifications_week',
-      sql`(${t.kind} in ('plan.drafted', 'plan.published')) = (${t.week} is not null)`,
+      sql`(${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (${t.week} is not null)`,
+    ),
+    check(
+      'notifications_swap_id',
+      sql`(${t.kind} in ('swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (${t.swapId} is not null)`,
+    ),
+    check('notifications_changed', sql`(${t.kind} = 'plan.changed') = (${t.changed} is not null)`),
+    check(
+      'notifications_reminded',
+      sql`(${t.kind} = 'reminder.due') = (${t.reminded} is not null)`,
+    ),
+    // Only a notification of a change that may give a task names what it gave.
+    check(
+      'notifications_given',
+      sql`${t.given} is null or (jsonb_typeof(${t.given}) = 'object' and ${t.kind} in ('plan.published', 'plan.changed', 'swap.accepted'))`,
+    ),
+    // Only a notice that a member is no longer in the household names one, and it is in the list
+    // alone: never pushed or e-mailed, so that leaving stays quiet (ADR-0018 §8).
+    check(
+      'notifications_subject_id',
+      sql`${t.kind} = 'membership.ended' or ${t.subjectId} is null`,
+    ),
+    check(
+      'notifications_in_app_only',
+      sql`${t.kind} <> 'membership.ended' or (${t.pushAfter} is null and ${t.emailAfter} is null and ${t.sameDayAfter} is null)`,
     ),
   ],
 );

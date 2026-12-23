@@ -8,6 +8,7 @@ import {
   ledgerEntries,
   members,
   nextVersion,
+  occurrences,
   parentalConsents,
   plans,
   swaps,
@@ -19,10 +20,45 @@ import {
 } from '@householdr/db';
 import { householdDate } from '@householdr/domain';
 import { and, eq, gt, gte, inArray, lte, or, sql } from 'drizzle-orm';
+import { notify } from '../notifications/notify';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
 import { reallocateLeaver } from '../plans/reallocate';
 import { keepShareChange } from '../shares/share-changes';
+
+/**
+ * Tells the proposer of each of `closed`, swaps proposed to a member a head removed, that it no
+ * longer applies, in the neutral words of any swap that closes (ADR-0019 §6; ADR-0014 §2,
+ * clarification). The member a swap from the removed member was offered to is told nothing new:
+ * their entry says it no longer applies.
+ */
+async function tellClosed(
+  tx: Transaction,
+  { householdId, now, actor }: { householdId: string; now: Temporal.Instant; actor: string },
+  closed: readonly { id: string; give: string; from: string }[],
+) {
+  if (closed.length === 0) return;
+  const weeks = await tx
+    .select({ id: assignments.id, weekStart: plans.weekStart })
+    .from(assignments)
+    .innerJoin(plans, eq(plans.id, assignments.planId))
+    .where(
+      inArray(
+        assignments.id,
+        closed.map(({ give }) => give),
+      ),
+    );
+  const weekOf = new Map(weeks.map(({ id, weekStart }) => [id, weekStart]));
+  for (const swap of closed) {
+    const weekStart = weekOf.get(swap.give);
+    if (weekStart === undefined) throw new Error('A swap’s occurrence without its plan.');
+    await notify(tx, householdId, now, actor, {
+      event: { kind: 'swap.closed', from: swap.from },
+      week: Temporal.PlainDate.from(weekStart),
+      swap: swap.id,
+    });
+  }
+}
 
 /** When a membership ends, and in which household. */
 interface Ending {
@@ -39,7 +75,8 @@ interface Ending {
  * others, or are left unassigned, and a draft is drafted again without them. Every swap waiting for
  * an answer that they proposed, or that was proposed to them, is void: it can no longer go through,
  * and nobody is asked to answer for someone who left (ADR-0019 §6). Their fair portion of this week
- * counts up to now. Their comparison answers, invitation link and task constraints go (ADR-0001 §3,
+ * counts up to now. Whoever gets an occurrence of theirs is told only if head `removedBy` removed
+ * them. Their comparison answers, invitation link and task constraints go (ADR-0001 §3,
  * clarification), and their absences, times they couldn't and temporary shares that start after
  * now; the others go once this week is settled, which counts them. A profile with nothing to keep
  * is deleted instead. Its caller holds the household's planning lock, as drafting does, and decides
@@ -49,7 +86,7 @@ export async function endMembership(
   tx: Transaction,
   { householdId, planning, now }: Ending,
   memberId: string,
-  { showsName }: { showsName: boolean },
+  { showsName, removedBy }: { showsName: boolean; removedBy?: string },
 ) {
   const keep = await hasHistory(tx, memberId, householdDate(now, planning.calendar.timeZone));
   const leftAt = new Date(now.epochMilliseconds);
@@ -64,10 +101,12 @@ export async function endMembership(
       sharePercent: null,
       showsName,
       namedHead: false,
+      remindersEmailAfter: null,
       version: sql`${members.version} + 1`,
     })
     .where(eq(members.id, memberId));
-  await tx
+  await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
+  const closed = await tx
     .update(swaps)
     .set({ status: 'void', answeredAt: leftAt })
     .where(
@@ -75,7 +114,17 @@ export async function endMembership(
         eq(swaps.status, 'pending'),
         or(eq(swaps.fromMember, memberId), eq(swaps.toMember, memberId)),
       ),
+    )
+    .returning({ id: swaps.id, give: swaps.give, from: swaps.fromMember, to: swaps.toMember });
+  // Leaving, and deleting an account, close them silently: they send other members nothing
+  // (ADR-0018 §8; ADR-0014 §2, clarification). A head removing a member isn't leaving.
+  if (removedBy !== undefined) {
+    await tellClosed(
+      tx,
+      { householdId, now, actor: removedBy },
+      closed.filter(({ to }) => to === memberId),
     );
+  }
   // Before their work goes to others and the drafts are made again: a task bound only to them would
   // otherwise go to nobody. Each such task is at a new version, so a form a head loaded before is
   // told that the task changed (ADR-0019 §5).
@@ -94,7 +143,10 @@ export async function endMembership(
         ),
       );
   }
-  await reallocateLeaver(tx, { planning, now }, memberId);
+  // Leaving tells nobody, not even whoever gets their tasks (ADR-0018 §8); a head removing them
+  // tells those, as any re-allocation does (ADR-0014 §2, clarification).
+  const telling = removedBy === undefined ? undefined : { householdId, actor: removedBy };
+  await reallocateLeaver(tx, { planning, now }, memberId, telling);
   await redraftOpen(tx, { householdId, planning, now });
 
   // Burden evidence goes when the member leaves (ADR-0012 §5), as does an invitation link.

@@ -26,6 +26,8 @@ import {
 import { and, asc, eq, gt } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
 import { balancesOf } from '../ledger/balances';
+import { notifyPlanChanged } from '../notifications/notify';
+import { settleQuietMoves } from '../notifications/reminders';
 import { rulesByTask } from '../tasks/task-rules';
 import { allocationTasks } from './allocation-tasks';
 import { earlierLinks } from './earlier-links';
@@ -39,6 +41,15 @@ import { awayIn, type Planning } from './planning';
 interface Moment {
   planning: Planning;
   now: Temporal.Instant;
+}
+
+/**
+ * Whom re-allocating tells that their plan changed: whoever gets an occurrence, but `actor`, whose
+ * action it was (ADR-0014 §2, clarification).
+ */
+export interface Telling {
+  householdId: string;
+  actor: string;
 }
 
 /** A published plan, as re-allocating reads it. */
@@ -62,10 +73,16 @@ const planColumns = {
  * clarification): those with no part of what is left of their window in which they are available.
  * Each goes to one of the others available during what is left of it, by the allocator's usual
  * rule, counting what everyone has in the plan already, with the reason "re-allocated: member
- * unavailable" (ADR-0001 §7). Those nobody else can do stay theirs and follow their on-miss policy,
- * as does one whose window has passed. Nothing else in the plan changes: it stays frozen.
+ * unavailable" (ADR-0001 §7), and whoever gets one is told their plan changed (ADR-0014 §2,
+ * clarification). Those nobody else can do stay theirs and follow their on-miss policy, as does one
+ * whose window has passed. Nothing else in the plan changes: it stays frozen.
  */
-export async function reallocateUnavailable(tx: Transaction, moment: Moment, memberId: string) {
+export async function reallocateUnavailable(
+  tx: Transaction,
+  moment: Moment,
+  memberId: string,
+  telling: Telling,
+) {
   const { calendar } = moment.planning;
   const week = planWeek(householdDate(moment.now, calendar.timeZone), calendar);
   const [plan] = await tx
@@ -73,20 +90,26 @@ export async function reallocateUnavailable(tx: Transaction, moment: Moment, mem
     .from(plans)
     .where(and(eq(plans.weekStart, week.start.toString()), eq(plans.status, 'published')));
   if (!plan) return;
-  await reallocateIn(tx, moment, plan, memberId, {
+  const rule: Rule = {
     left: (window, availability) =>
       availability && windowToReallocate(availability, window, moment.now, calendar),
     nobody: 'stays',
-  });
+  };
+  await reallocateIn(tx, moment, plan, memberId, rule, telling);
 }
 
 /**
  * Re-allocates every open occurrence of member `memberId`, who left at `now`, in the published
  * plans of weeks not yet over (ADR-0005 §4, clarifications): each from what is left of its window,
  * as for "I can't today". One nobody else can do, or whose window has passed, is left unassigned,
- * charging nobody (ADR-0001 §7, clarification).
+ * charging nobody (ADR-0001 §7, clarification). Its receivers are told only with `telling`.
  */
-export async function reallocateLeaver(tx: Transaction, moment: Moment, memberId: string) {
+export async function reallocateLeaver(
+  tx: Transaction,
+  moment: Moment,
+  memberId: string,
+  telling: Telling | undefined,
+) {
   const { timeZone } = moment.planning.calendar;
   const today = householdDate(moment.now, timeZone);
   const published = await tx
@@ -97,11 +120,12 @@ export async function reallocateLeaver(tx: Transaction, moment: Moment, memberId
     .orderBy(asc(plans.weekStart));
   let given: ReadonlySet<string> = new Set();
   for (const plan of published) {
-    given = await reallocateIn(tx, moment, plan, memberId, {
+    const rule: Rule = {
       left: (window) => windowLeft(window, moment.now, moment.planning.calendar) ?? null,
       nobody: 'unassigned',
       givenBefore: given,
-    });
+    };
+    given = await reallocateIn(tx, moment, plan, memberId, rule, telling);
   }
 }
 
@@ -119,9 +143,11 @@ interface Rule {
 
 /**
  * Runs the allocator on member `memberId`'s open occurrences in published plan `plan` that `rule`
- * takes from them, among the others, with the members' loads in the plan as its starting point. Two
- * occurrences a same-person link pairs go to one member when both are taken, and otherwise each goes
- * on its own (ADR-0001 §7). Gives the occurrences that went to someone.
+ * takes from them, among the others, with the members' loads in the plan as its starting point,
+ * and tells whoever gets one if `telling` says so. If not, no reminder comes at that moment either,
+ * and no e-mail lists it that day. Two occurrences a same-person link pairs go to one member when
+ * both are taken, and otherwise each goes on its own (ADR-0001 §7). Gives the occurrences that went
+ * to someone.
  */
 async function reallocateIn(
   tx: Transaction,
@@ -129,6 +155,7 @@ async function reallocateIn(
   plan: Plan,
   memberId: string,
   rule: Rule,
+  telling: Telling | undefined,
 ): Promise<ReadonlySet<string>> {
   const { calendar } = planning;
   const { timeZone } = calendar;
@@ -235,9 +262,23 @@ async function reallocateIn(
         memberId: given.member,
         cost: given.cost,
         reason: 're-allocated: member unavailable',
+        // Work that changes hands without notice isn't e-mailed that day (ADR-0014 §2).
+        unlistedOn: telling ? null : householdDate(now, timeZone).toString(),
         version: nextVersion(assignments),
       })
       .where(eq(assignments.id, idOf(given.occurrence)));
+  }
+  if (telling) {
+    await notifyPlanChanged(tx, telling.householdId, now, telling.actor, {
+      week: week.start,
+      changes: allocation.assignments.map((given) => ({
+        member: given.member,
+        assignment: idOf(given.occurrence),
+      })),
+    });
+  } else {
+    const moved = allocation.assignments.map(({ occurrence }) => idOf(occurrence));
+    await settleQuietMoves(tx, now, moved);
   }
   if (rule.nobody === 'unassigned') {
     for (const { occurrence, cause } of allocation.unassigned) {
@@ -252,6 +293,7 @@ async function reallocateIn(
         cost: null,
         reason: null,
         unassignedCause: cause,
+        unlistedOn: null,
         version: nextVersion(assignments),
       })
       .where(eq(assignments.id, id));

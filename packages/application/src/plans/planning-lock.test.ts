@@ -9,6 +9,7 @@ import {
   taskConstraints,
   tasks,
   type Database,
+  type JobQueue,
   type Transaction,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
@@ -20,13 +21,16 @@ import { undoCompletion } from '../completions/undo-completion';
 import { addAdult } from '../households/add-adult';
 import { addChild } from '../households/add-child';
 import { invite } from '../households/invitations';
+import { leaveHousehold } from '../households/leave';
 import { removeMember } from '../households/remove-member';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
+import { forgetListedReminders } from '../notifications/expired';
+import { morningEmailFailed, queueDueEmails } from '../notifications/morning-email';
 import { changeShare } from '../shares/shares';
 import { addTask } from '../tasks/add-task';
 import { editTask } from '../tasks/edit-task';
 import { removeTask } from '../tasks/remove-task';
-import { lockWaits } from '../testing';
+import { lockWaits, recordingLogger, settableFlags } from '../testing';
 import { draftPlan } from './draft-plan';
 import { moveAssignment } from './move-assignment';
 import { planningOf } from './planning';
@@ -113,6 +117,50 @@ const holdAssignment = (id: string) => (tx: Transaction) =>
   tx.select().from(assignments).where(eq(assignments.id, id)).for('update');
 
 const done = { status: 'fulfilled', value: { ok: true } };
+
+describe('the morning e-mails’ lists wait for a change to the household (ADR-0014 §5)', () => {
+  const flags = settableFlags({ 'morning-email': true, reminders: true });
+  const lists = (h: PlannedHousehold) => ({
+    db,
+    clock: h.clock,
+    flags,
+    pushOffered: false,
+    logger: recordingLogger(),
+  });
+  /** `work` and Robin leaving, with an assignment and a member that both change. */
+  const leaving = async (work: (h: Awaited<ReturnType<typeof published>>) => Promise<unknown>) => {
+    const h = await published('robin');
+    return overlapping(
+      h,
+      holdHousehold,
+      () => leaveHousehold(h.head, { shownAs: 'name' }),
+      () => work(h),
+    );
+  };
+
+  it('planning the first ones', async () => {
+    const queue = { send: () => Promise.resolve(null) } as unknown as JobQueue;
+    const both = await leaving((h) => queueDueEmails({ ...lists(h), queue }));
+    expect(both.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
+  });
+
+  it('giving one back that couldn’t be sent', async () => {
+    const both = await leaving((h) =>
+      morningEmailFailed(lists(h), {
+        household: h.householdId,
+        member: h.robin,
+        taken: [],
+        listed: [h.chore.occurrenceId],
+      }),
+    );
+    expect(both.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
+  });
+
+  it('forgetting what they no longer need', async () => {
+    const both = await leaving((h) => forgetListedReminders(lists(h)));
+    expect(both.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled']);
+  });
+});
 
 describe('two changes to one member at the same moment never deadlock', () => {
   const moved = (h: Awaited<ReturnType<typeof published>>, to: string) =>

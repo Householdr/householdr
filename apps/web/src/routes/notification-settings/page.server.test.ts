@@ -53,7 +53,11 @@ const saved = (locals: object, fields: Record<string, string>) => {
 /** What the form sends, at version `version`. */
 const form = (version: string) => ({
   'plan.published': 'email',
+  reminders: 'app',
+  'plan.changed': 'app',
+  swaps: 'push-and-email',
   'plan.drafted': 'app',
+  head: 'push',
   quietStart: '22:00',
   quietEnd: '06:30',
   emailFallback: 'on',
@@ -66,12 +70,19 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     expect(await opened(locals)).toEqual({
       preferences: {
         'plan.published': 'push',
+        reminders: 'push',
+        'plan.changed': 'push',
+        swaps: 'push',
         'plan.drafted': 'push',
+        head: 'push',
         quietStart: '21:30',
         quietEnd: '07:30',
         emailFallback: true,
         version: 0,
       },
+      // The categories of changes to a member's plan wait for their notifications' release
+      // (CODE-20).
+      offered: ['plan.published', 'plan.drafted'],
       // No push on an instance without a VAPID key (ADR-0014 §7, clarification).
       push: null,
     });
@@ -82,13 +93,47 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     expect(await opened(locals)).toEqual({
       preferences: {
         'plan.published': 'email',
+        reminders: 'app',
+        'plan.changed': 'app',
+        swaps: 'push-and-email',
         'plan.drafted': 'app',
+        head: 'push',
         quietStart: '22:00',
         quietEnd: '06:30',
         emailFallback: false,
         version: 2,
       },
+      offered: ['plan.published', 'plan.drafted'],
       push: null,
+    });
+  });
+
+  it('offers the categories of plan changes once their notifications are released (CODE-20)', async () => {
+    const locals = {
+      flags: { ...on, 'plan-change-notifications': true },
+      session: await signedIn(),
+    };
+    expect(await opened(locals)).toMatchObject({
+      offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted'],
+    });
+  });
+
+  it('offers reminders once they are released (CODE-20)', async () => {
+    const locals = { flags: { ...on, reminders: true }, session: await signedIn() };
+    expect(await opened(locals)).toMatchObject({
+      offered: ['plan.published', 'reminders', 'plan.drafted'],
+    });
+  });
+
+  it('offers being named head, and shows that a member left as locked, once released (CODE-20)', async () => {
+    const session = await signedIn();
+    const off = { flags: { ...on, 'membership-notifications': false }, session };
+    expect(await opened(off)).toMatchObject({ membershipEnded: false });
+    const released = { flags: { ...on, 'membership-notifications': true }, session };
+    // That a member left is a fixed row, never a category to choose (ADR-0014 §2, §3).
+    expect(await opened(released)).toMatchObject({
+      offered: ['plan.published', 'plan.drafted', 'head'],
+      membershipEnded: true,
     });
   });
 

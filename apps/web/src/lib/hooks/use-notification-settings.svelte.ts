@@ -1,10 +1,14 @@
 import { clockTime } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
-import type { ChannelChoice, NotificationKind, PreferencesField } from '@householdr/application';
+import type {
+  ChannelChoice,
+  NotificationCategory,
+  PreferencesField,
+} from '@householdr/application';
 
 /** A category the account chooses a channel for: what it is, and who gets it (ADR-0014 §3). */
 interface Category {
-  field: NotificationKind;
+  field: NotificationCategory;
   name: string;
   who: string;
 }
@@ -23,9 +27,29 @@ export function useNotificationSettings(locale: string) {
       who: m['notification-settings.plan-published-who'](),
     },
     {
+      field: 'reminders',
+      name: m['notification-settings.reminders'](),
+      who: m['notification-settings.reminders-who'](),
+    },
+    {
+      field: 'plan.changed',
+      name: m['notification-settings.plan-changed'](),
+      who: m['notification-settings.plan-changed-who'](),
+    },
+    {
+      field: 'swaps',
+      name: m['notification-settings.swaps'](),
+      who: m['notification-settings.swaps-who'](),
+    },
+    {
       field: 'plan.drafted',
       name: m['notification-settings.plan-drafted'](),
       who: m['notification-settings.plan-drafted-who'](),
+    },
+    {
+      field: 'head',
+      name: m['notification-settings.head'](),
+      who: m['notification-settings.head-who'](),
     },
   ];
 
@@ -42,7 +66,11 @@ export function useNotificationSettings(locale: string) {
 
   const problems: Record<PreferencesField, () => string> = {
     'plan.published': m['notification-settings.invalid-channel'],
+    reminders: m['notification-settings.invalid-channel'],
+    'plan.changed': m['notification-settings.invalid-channel'],
+    swaps: m['notification-settings.invalid-channel'],
     'plan.drafted': m['notification-settings.invalid-channel'],
+    head: m['notification-settings.invalid-channel'],
     quietStart: m['notification-settings.invalid-time'],
     quietEnd: m['notification-settings.invalid-quiet-end'],
     emailFallback: m['notification-settings.invalid-fallback'],

@@ -3,6 +3,7 @@ import {
   accountDataHouseholds,
   accounts,
   activityLog,
+  assignments,
   inHousehold,
   invitations,
   ledgerEntries,
@@ -15,11 +16,12 @@ import {
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
+import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { householdActivity } from './activity';
@@ -353,6 +355,36 @@ describe('deleteProfile (ADR-0012 §6)', () => {
     expect(await h.inIt((tx) => tx.select().from(invitations))).toEqual([]);
     const left = await h.inIt((tx) => tx.select().from(notifications));
     expect(left.filter(({ memberId }) => memberId === h.kim)).toEqual([]);
+  });
+
+  it('tells whoever gets their work, whoever offered them a swap and the other heads, as removing them does (ADR-0014 §2)', async () => {
+    const h = await started();
+    await h.inIt((tx) => tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex)));
+    // All of what is left to do is Kim's, so that Alex gets some of it, but for two days' dishes:
+    // Alex and Robin each offer Kim theirs.
+    await h.inIt((tx) => tx.update(assignments).set({ memberId: h.kim }));
+    const last = await h.inIt((tx) =>
+      tx.select().from(assignments).orderBy(desc(assignments.windowStart)).limit(2),
+    );
+    for (const [i, context] of [h.adult, h.head].entries()) {
+      const give = last[i]?.id;
+      if (!give) throw new Error('No dishes');
+      const from = context.member.id;
+      await h.inIt((tx) =>
+        tx.update(assignments).set({ memberId: from }).where(eq(assignments.id, give)),
+      );
+      expect(await proposeSwap(context, { from, give, to: h.kim })).toMatchObject({ ok: true });
+    }
+    await h.inIt((tx) => tx.delete(notifications));
+    expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+    const told = await h.inIt((tx) => tx.select().from(notifications).orderBy(notifications.kind));
+    expect(told).toMatchObject([
+      // Named by the record that is left, which has no name: "A former member" (ADR-0012 §6).
+      { memberId: h.alex, kind: 'membership.ended', subjectId: h.kim },
+      { memberId: h.alex, kind: 'plan.changed' },
+      // Alex's offer no longer applies; Robin, who deletes the profile, isn't told of theirs.
+      { memberId: h.alex, kind: 'swap.closed' },
+    ]);
   });
 
   it('needs a recent sign-in, and changes nothing without one (ADR-0010 §6)', async () => {

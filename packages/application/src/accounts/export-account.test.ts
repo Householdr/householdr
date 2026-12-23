@@ -117,8 +117,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.members': {
     in: 'name role birth_date share_percent joined_at left_at shows_name named_head corrected_before_start',
-    out: 'id household_id account_id former_account_id version',
-    why: 'ids, and how updates are made',
+    out: 'id household_id account_id former_account_id reminders_email_after version',
+    why: 'ids, what the worker has still to do, and how updates are made',
   },
   'public.profile_guardians': {
     in: 'member_id',
@@ -153,8 +153,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.assignments': {
     in: 'plan_id occurrence_id window_start window_end cost reason',
-    out: 'id household_id member_id unassigned_cause version',
-    why: 'ids, nobody’s work, and how updates are made',
+    out: 'id household_id member_id unassigned_cause unlisted_on version',
+    why: 'ids, nobody’s work, what the worker has still to do, and how updates are made',
   },
   'public.completions': {
     in: 'occurrence_id logged_by at',
@@ -183,8 +183,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.notifications': {
     in: 'kind at week',
-    out: 'id household_id member_id push_after email_after',
-    why: 'ids, and what the worker still has to send',
+    out: 'id household_id member_id push_after email_after same_day_after given push_counted email_counted swap_id changed reminded subject_id',
+    why: 'ids, what the worker still has to send, and what each is about beyond its kind and week',
   },
   'public.activity_log': {
     in: 'at actor_id action set_before_start subject_id task_name task_template',
@@ -203,8 +203,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.occurrences': {
     in: 'task_id date',
-    out: 'id household_id window_start window_end status closed_by_plan',
-    why: 'the household’s: who did it is in the completions',
+    out: 'id household_id window_start window_end status closed_by_plan settled_reminders listed_for',
+    why: 'the household’s: who did it is in the completions; and what the worker has still to do',
   },
   'public.invitations': {
     out: 'member_id household_id token_hash expires_at',
