@@ -1,8 +1,8 @@
-import { headProposals, households, inHousehold, members, type Transaction } from '@householdr/db';
+import { headProposals, households, inHousehold } from '@householdr/db';
 import { can } from '@householdr/domain';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { notifyProposedHead } from '../notifications/notify';
+import { notifyHeadRole } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import { becomeAdult, isHeadNow } from './head-proposals';
 import type { RemovingContext } from './remove-member';
@@ -14,16 +14,6 @@ import { isLastHead, successors } from './succession';
  */
 type Outcome = 'at once' | 'successor';
 
-/** The proposal the head acting waits for to step down, if they made one: whom they asked. */
-async function waitingFor(tx: Transaction, self: string) {
-  const [waiting] = await tx
-    .select({ proposal: headProposals.id, name: members.name })
-    .from(headProposals)
-    .innerJoin(members, eq(members.id, headProposals.memberId))
-    .where(and(eq(headProposals.proposedBy, self), eq(headProposals.stepsDown, true)));
-  return waiting ?? null;
-}
-
 type StepDownOptionsResult =
   | {
       ok: true;
@@ -32,8 +22,6 @@ type StepDownOptionsResult =
       expected: Outcome;
       /** For the last head, who can become head, longest in the household first; else empty. */
       successors: { id: string; name: string }[];
-      /** For the last head, whom they asked already and wait for, if anyone. */
-      waiting: { proposal: string; name: string } | null;
       /** Whether the last head must first secure their account, as proposing needs (ADR-0010 §3). */
       needsTwoFactors: boolean;
       /** Whether they have to confirm it is them first (ADR-0010 §6). */
@@ -61,7 +49,6 @@ export async function stepDownOptions(context: RemovingContext): Promise<StepDow
         household: household.name,
         expected: last ? 'successor' : 'at once',
         successors: last ? await successors(tx) : [],
-        waiting: last ? await waitingFor(tx, self.id) : null,
         needsTwoFactors: last && !self.twoFactor,
         confirm: !context.recentSignIn,
       };
@@ -93,8 +80,9 @@ type StepDownResult =
  * The head acting steps down, and becomes an adult member (ADR-0018 §4, ADR-0010 §3,
  * clarifications): at once while another head remains, and for the household's last head once the
  * successor they propose accepts, so it is never without one. It does what the page said, or
- * changes nothing, as leaving does (ADR-0018 §2, clarification). It needs a recent sign-in, as
- * handing over the role does (ADR-0010 §6), and isn't logged, as it takes power from nobody else.
+ * changes nothing, as leaving does (ADR-0018 §2, clarification). Asking again replaces what the last
+ * head asked before. It needs a recent sign-in, as handing over the role does (ADR-0010 §6), and
+ * isn't logged, as it takes power from nobody else.
  */
 export async function stepDown(context: RemovingContext, input: unknown): Promise<StepDownResult> {
   const self = context.member;
@@ -117,22 +105,14 @@ export async function stepDown(context: RemovingContext, input: unknown): Promis
       return { ok: true, waits: false };
     }
     if (!self.twoFactor) return { ok: false, error: 'not-allowed' };
-    // They wait for one successor at a time, whom the page then shows instead of the choice.
-    if (await waitingFor(tx, self.id)) return { ok: false, error: 'changed' };
     const next = (await successors(tx)).find(({ id }) => id === successor);
     if (!next) return { ok: false, error: 'successor' };
-    // Someone they asked already without stepping down is asked anew: accepting now does more, so
-    // an answer to the earlier question no longer counts. They are told only once.
-    const earlier = await tx
-      .delete(headProposals)
-      .where(eq(headProposals.memberId, next.id))
-      .returning({ id: headProposals.id });
+    await tx.delete(headProposals).where(eq(headProposals.proposedBy, self.id));
     await tx
       .insert(headProposals)
       .values({ householdId, memberId: next.id, proposedBy: self.id, stepsDown: true });
-    if (earlier.length === 0) {
-      await notifyProposedHead(tx, { householdId, at: context.clock.now() }, next.id);
-    }
+    const at = context.clock.now();
+    await notifyHeadRole(tx, { householdId, at }, { kind: 'head.proposed', member: next.id });
     return { ok: true, waits: true };
   });
 }

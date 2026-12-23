@@ -160,13 +160,9 @@ Heads run the household; they don't run other adults.
 > head is logged as making someone a head (§5). Stepping down while another head remains changes
 > only their own role and isn't logged; everyone sees who the heads are (§7).
 
-> **Clarification (2026-12-23):** the page for stepping down says in plain words that another head
-> can then remove them from the household or unlink their account, which nobody can do to a head. As
-> with leaving (§2, clarification), stepping down **does what the page said**: if another head came
-> or went meanwhile, nothing happens and the page is shown again. The last head waits for **one**
-> successor at a time, who reads that this head steps down as they accept. That still happens if
-> another head has appeared by then. A last head without two factors can't propose a successor, so
-> can't step down until they set them up. They can still leave.
+> **Clarification (2026-12-23):** the page for stepping down says that a head can then remove them
+> or unlink their account. As with leaving (§2, clarification), stepping down does what the page
+> said, or shows it again. When the last head asks someone else, that replaces the earlier question.
 
 ### 5. Power is visible
 
@@ -208,9 +204,9 @@ Entries say who did what to whom, never a value hidden from the reader: no share
 > task's name, which every member sees in the task list anyway: "Sam added a one-off task: Fix the
 > shelf".
 
-> **Clarification (2026-12-23):** **making someone a head** is logged once they accept, as done by
-> the head who proposed them: "Robin made Alex head". It affects everyone, so it is logged before the
-> household starts as well. Proposing, declining and withdrawing aren't logged.
+> **Clarification (2026-12-23):** making someone a head is logged once they accept, as done by the
+> head who proposed them ("Robin made Alex head"), also before the household starts, as it affects
+> everyone.
 
 The log can't be edited or deleted by anyone in the household, and is kept as long as the ledger.
 Members notice what is done in their name; disputes have a record.

@@ -1607,7 +1607,6 @@
   "step-down.successor": "Wie wordt hoofd?",
   "step-down.nobody": "Geen enkele andere volwassene in het huishouden heeft een account, dus niemand kan hoofd worden. Je kunt iemand uitnodigen of het huishouden verlaten.",
   "step-down.two-factors": "Iemand vragen om hoofd te worden kan alleen met een account dat inlogt met twee factoren. Stel dat eerst in op de beveiligingspagina. Het huishouden verlaten kan ook zonder.",
-  "step-down.waiting": "Je hebt {name} gevraagd om hoofd te worden. Tot die aanvaardt, blijf je hoofd. Wil je iemand anders kiezen? Trek de vraag dan eerst in op de pagina van het huishouden.",
   "step-down.submit": "Stoppen als hoofd",
   "step-down.ask": "Vragen om hoofd te worden",
   "security.confirm-intro-head": "Iemand vragen om hoofd te worden en zelf stoppen als hoofd kunnen alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug naar je huishouden.",

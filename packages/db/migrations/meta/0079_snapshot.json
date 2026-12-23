@@ -1,5 +1,5 @@
 {
-  "id": "ea44c454-44c8-4042-a774-81ef9837a777",
+  "id": "f4b7758f-9517-4180-bdde-0579372568e5",
   "prevId": "42197d13-8c72-4def-b008-5e6e918d5054",
   "version": "7",
   "dialect": "postgresql",
@@ -1199,30 +1199,7 @@
           "notNull": true
         }
       },
-      "indexes": {
-        "head_proposals_steps_down": {
-          "name": "head_proposals_steps_down",
-          "columns": [
-            {
-              "expression": "household_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "proposed_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"head_proposals\".\"steps_down\"",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "head_proposals_household_id_households_id_fk": {
           "name": "head_proposals_household_id_households_id_fk",

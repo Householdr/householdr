@@ -145,11 +145,8 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > including the notice that an account was unlinked from a profile
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §5).
 
-> **Clarification (2026-12-23):** *asked to become head* goes to the adult a head proposes
-> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3, clarification), pushed with
-> the e-mail fallback, and doesn't say who asks: the household's page does, while the question is
-> open. A push or e-mail still waiting is dropped once the proposal is answered, withdrawn or lapses.
-> Nobody is told that a proposal was accepted, declined or withdrawn: everyone sees who the heads are.
+> **Clarification (2026-12-23):** *asked to become head* doesn't say who asks: the household's page
+> does. What is still waiting to be sent is dropped once the proposal is no longer open.
 
 ### 3. Preferences
 

@@ -213,13 +213,12 @@ describe('asking a member to become head (ADR-0010 §3)', () => {
 });
 
 describe('stepping down (ADR-0018 §4, clarification)', () => {
-  it('asks the last head who becomes head, and waits for their answer', async () => {
+  it('asks the last head who becomes head, whom the household then lists as asked', async () => {
     const { locals, householdId, sam } = await founded();
     expect(await stepDownPage(locals)).toEqual({
       household: 'Ash Lane',
       expected: 'successor',
       successors: [{ id: sam, name: 'Sam' }],
-      waitingFor: null,
       needsTwoFactors: false,
       confirm: false,
     });
@@ -236,7 +235,8 @@ describe('stepping down (ADR-0018 §4, clarification)', () => {
       status: 303,
       location: `/households/${householdId}?proposed`,
     });
-    expect(await stepDownPage(locals)).toMatchObject({ waitingFor: 'Sam' });
+    const { members } = await householdPage(locals);
+    expect(members.find(({ id }) => id === sam)?.headProposal).toEqual(expect.any(String));
   });
 
   it('is at once while another head remains', async () => {

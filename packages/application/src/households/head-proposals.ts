@@ -15,6 +15,18 @@ export async function dropHeadProposals(tx: Transaction, memberId: string) {
     .where(or(eq(headProposals.memberId, memberId), eq(headProposals.proposedBy, memberId)));
 }
 
+/**
+ * Makes adult `memberId` head, as the last head leaves (`named` if they chose them), a named one
+ * declines, or they accept a proposal: what still asked them to become head goes.
+ */
+export async function becomeHead(tx: Transaction, memberId: string, { named = false } = {}) {
+  await tx
+    .update(members)
+    .set({ role: 'head', namedHead: named, version: sql`${members.version} + 1` })
+    .where(eq(members.id, memberId));
+  await dropHeadProposals(tx, memberId);
+}
+
 /** Whether member `memberId` is a head now, whatever they were when the request came in. */
 export async function isHeadNow(tx: Transaction, memberId: string) {
   const [head] = await tx

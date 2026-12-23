@@ -29,9 +29,7 @@
   <p>{lastHead ? m['step-down.last-head']() : m['step-down.at-once']()}</p>
   <p>{m['step-down.after']()}</p>
 
-  {#if stepDown.step === 'waiting'}
-    <p class="wrap-break-word">{m['step-down.waiting']({ name: data.waitingFor ?? '' })}</p>
-  {:else if stepDown.step === 'nobody'}
+  {#if stepDown.step === 'nobody'}
     <p>{m['step-down.nobody']()}</p>
   {:else if stepDown.step === 'two factors'}
     <!-- The last head asks someone, which head powers are needed for (ADR-0010 §3). -->

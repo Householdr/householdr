@@ -20,12 +20,11 @@ async function steppingDownContext(locals: App.Locals) {
 export const load = (async ({ locals }) => {
   const result = await stepDownOptions(await steppingDownContext(locals));
   if (!result.ok) error(403);
-  const { household, expected, successors, waiting, needsTwoFactors, confirm } = result;
+  const { household, expected, successors, needsTwoFactors, confirm } = result;
   return {
     household,
     expected,
     successors,
-    waitingFor: waiting?.name ?? null,
     needsTwoFactors,
     confirm,
   };

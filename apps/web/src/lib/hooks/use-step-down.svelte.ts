@@ -15,7 +15,6 @@ const problems: Record<StepDownProblem, () => string> = {
 interface StepDownData {
   expected: 'at once' | 'successor';
   successors: { id: string; name: string }[];
-  waitingFor: string | null;
   needsTwoFactors: boolean;
   confirm: boolean;
 }
@@ -27,9 +26,8 @@ interface StepDownData {
 export function useStepDown(data: () => StepDownData) {
   /** The one thing the page asks for now. */
   const step = $derived.by(() => {
-    const { expected, successors, waitingFor, needsTwoFactors, confirm } = data();
+    const { expected, successors, needsTwoFactors, confirm } = data();
     if (expected === 'successor') {
-      if (waitingFor !== null) return 'waiting';
       if (successors.length === 0) return 'nobody';
       if (needsTwoFactors) return 'two factors';
     }

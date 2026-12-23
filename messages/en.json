@@ -1607,7 +1607,6 @@
   "step-down.successor": "Who becomes head?",
   "step-down.nobody": "No other adult in the household has an account, so nobody can become head. You can invite someone, or leave the household.",
   "step-down.two-factors": "Asking someone to become head needs an account that signs in with two factors. Set that up on the security page first. You can leave the household without it.",
-  "step-down.waiting": "You asked {name} to become head. You stay head until they accept. To choose someone else, withdraw the question on the household’s page first.",
   "step-down.submit": "Step down",
   "step-down.ask": "Ask them to become head",
   "security.confirm-intro-head": "Asking someone to become head and stepping down as head ask for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your household.",

@@ -4,7 +4,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf } from '../plans/planning';
 import { isCurrentMember } from './former-members';
-import { dropHeadProposals } from './head-proposals';
+import { becomeAdult, becomeHead } from './head-proposals';
 import type { HouseholdContext } from './context';
 
 // Who becomes head when the household's last head leaves (ADR-0018 §2, with its clarifications).
@@ -88,27 +88,19 @@ export async function answerHeadRole(
       .where(and(eq(members.id, self.id), eq(members.namedHead, true)))
       .for('update');
     if (!named) return { ok: false, error: 'not-allowed' };
-    const answered = { namedHead: false, version: sql`${members.version} + 1` };
     if (parsed.output.answer === 'take on') {
-      await tx.update(members).set(answered).where(eq(members.id, self.id));
+      await tx
+        .update(members)
+        .set({ namedHead: false, version: sql`${members.version} + 1` })
+        .where(eq(members.id, self.id));
       return { ok: true };
     }
     // The role passes on unless another head remains.
     const lastHead = await isLastHead(tx, named);
     const [next] = lastHead ? await successors(tx) : [];
     if (lastHead && !next) return { ok: false, error: 'only-adult' };
-    await tx
-      .update(members)
-      .set({ ...answered, role: 'adult' })
-      .where(eq(members.id, self.id));
-    await dropHeadProposals(tx, self.id);
-    if (next) {
-      await tx
-        .update(members)
-        .set({ role: 'head', version: sql`${members.version} + 1` })
-        .where(eq(members.id, next.id));
-      await dropHeadProposals(tx, next.id);
-    }
+    await becomeAdult(tx, self.id);
+    if (next) await becomeHead(tx, next.id);
     return { ok: true };
   });
 }

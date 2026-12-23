@@ -8,14 +8,14 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { can, hasTwoFactors } from '@householdr/domain';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { asMember, profile } from '../availability/whose';
-import { notifyProposedHead } from '../notifications/notify';
+import { notifyHeadRole } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import type { HouseholdContext } from './context';
 import { isCurrentMember } from './former-members';
-import { becomeAdult, dropHeadProposals, isHeadNow } from './head-proposals';
+import { becomeAdult, becomeHead, isHeadNow } from './head-proposals';
 import { whom, type RemovingContext } from './remove-member';
 import { signInMethods } from './sign-in-methods';
 
@@ -112,7 +112,10 @@ export async function proposeHead(
       })
       .onConflictDoNothing()
       .returning({ id: headProposals.id });
-    if (proposed) await notifyProposedHead(tx, { householdId, at: context.clock.now() }, row.id);
+    if (proposed) {
+      const at = context.clock.now();
+      await notifyHeadRole(tx, { householdId, at }, { kind: 'head.proposed', member: row.id });
+    }
     return { ok: true };
   });
 }
@@ -210,11 +213,7 @@ export async function answerHeadProposal(
     if (!hasTwoFactors(await signInMethods(tx, asked.accountId))) {
       return { ok: false, error: 'two-factors' };
     }
-    await tx
-      .update(members)
-      .set({ role: 'head', version: sql`${members.version} + 1` })
-      .where(eq(members.id, self.id));
-    await dropHeadProposals(tx, self.id);
+    await becomeHead(tx, self.id);
     if (asked.stepsDown) await becomeAdult(tx, asked.by);
     // Whether or not the household has started: it affects everyone (ADR-0018 §5, clarification).
     await tx.insert(activityLog).values({

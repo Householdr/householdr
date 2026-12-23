@@ -4671,10 +4671,6 @@
     "note": "For the last head without two factors (ADR-0010 §3). Followed by a link, household.two-factors-link.",
     "needsReview": ["nl"]
   },
-  "step-down.waiting": {
-    "note": "For the last head, while the successor they asked hasn't answered.",
-    "needsReview": ["nl"]
-  },
   "step-down.submit": {
     "note": "Button that makes the head an adult member at once.",
     "needsReview": ["nl"]

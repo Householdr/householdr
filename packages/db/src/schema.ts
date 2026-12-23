@@ -548,10 +548,6 @@ export const headProposals = pgTable(
     }).onDelete('cascade'),
     // A member is asked once at a time, whoever proposed them.
     unique('head_proposals_one_each').on(t.householdId, t.memberId),
-    // A head steps down for one successor.
-    uniqueIndex('head_proposals_steps_down')
-      .on(t.householdId, t.proposedBy)
-      .where(sql`${t.stepsDown}`),
     check('head_proposals_members', sql`${t.memberId} <> ${t.proposedBy}`),
   ],
 );

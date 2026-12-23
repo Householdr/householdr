@@ -390,7 +390,6 @@ describe('stepDown (ADR-0018 §4, clarification)', () => {
     expect(await stepDownOptions(recently(h.head))).toMatchObject({
       expected: 'at once',
       successors: [],
-      waiting: null,
       needsTwoFactors: false,
       confirm: false,
     });
@@ -408,21 +407,12 @@ describe('stepDown (ADR-0018 §4, clarification)', () => {
     expect(await stepDownOptions(recently(h.head))).toMatchObject({
       expected: 'successor',
       successors: [{ name: 'Alex' }, { name: 'Sam' }],
-      waiting: null,
     });
     const asks = { expected: 'successor', successor: h.sam.member.id };
     expect(await stepDown(recently(h.head), asks)).toEqual({ ok: true, waits: true });
     expect(await roles(h)).toEqual({ Robin: 'head', Alex: 'adult', Sam: 'adult' });
     expect(await told(h)).toEqual([h.sam.member.id]);
     const proposal = await waiting(h);
-    expect(await stepDownOptions(recently(h.head))).toMatchObject({
-      waiting: { proposal, name: 'Sam' },
-    });
-    // One successor at a time.
-    expect(await stepDown(recently(h.head), { expected: 'successor', successor: h.alex })).toEqual({
-      ok: false,
-      error: 'changed',
-    });
     expect(await viewHousehold(h.sam)).toMatchObject({ askedAsHead: { stepsDown: true } });
     expect(await answerHeadProposal(h.sam, { proposal, answer: 'accept' })).toEqual({ ok: true });
     expect(await roles(h)).toEqual({ Robin: 'adult', Alex: 'adult', Sam: 'head' });
@@ -438,15 +428,16 @@ describe('stepDown (ADR-0018 §4, clarification)', () => {
     expect(await roles(h)).toEqual({ Robin: 'head', Alex: 'adult', Sam: 'adult' });
   });
 
-  it('asks anew someone asked before, so an answer to the earlier question doesn’t count', async () => {
+  it('replaces what the last head asked before, which can’t be accepted any more', async () => {
     const { h, alex, proposal } = await proposed();
+    const gone = { ok: false, error: 'gone' };
+    // The same member: accepting now does more than the earlier question said.
     await stepDown(recently(h.head), { expected: 'successor', successor: h.alex });
-    expect(await answerHeadProposal(alex, { proposal, answer: 'accept' })).toEqual({
-      ok: false,
-      error: 'gone',
-    });
-    expect(await waiting(h)).not.toBe(proposal);
-    expect(await told(h)).toEqual([h.alex]);
+    expect(await answerHeadProposal(alex, { proposal, answer: 'accept' })).toEqual(gone);
+    const again = await waiting(h);
+    await stepDown(recently(h.head), { expected: 'successor', successor: h.sam.member.id });
+    expect(await answerHeadProposal(alex, { proposal: again, answer: 'accept' })).toEqual(gone);
+    expect(await proposals(h)).toMatchObject([{ memberId: h.sam.member.id, stepsDown: true }]);
   });
 
   it('does what the page said, or nothing', async () => {

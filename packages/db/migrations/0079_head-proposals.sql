@@ -15,7 +15,6 @@ ALTER TABLE "notifications" DROP CONSTRAINT "notifications_kind";--> statement-b
 ALTER TABLE "head_proposals" ADD CONSTRAINT "head_proposals_household_id_households_id_fk" FOREIGN KEY ("household_id") REFERENCES "public"."households"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "head_proposals" ADD CONSTRAINT "head_proposals_member" FOREIGN KEY ("household_id","member_id") REFERENCES "public"."members"("household_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "head_proposals" ADD CONSTRAINT "head_proposals_proposed_by" FOREIGN KEY ("household_id","proposed_by") REFERENCES "public"."members"("household_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "head_proposals_steps_down" ON "head_proposals" USING btree ("household_id","proposed_by") WHERE "head_proposals"."steps_down";--> statement-breakpoint
 ALTER TABLE "activity_log" ADD CONSTRAINT "activity_log_action" CHECK ("activity_log"."action" in ('household.name', 'household.timeZone', 'household.language',
         'household.country', 'household.started', 'completion.logged', 'completion.undone',
         'completion.picked-up', 'share.changed', 'temporary-share.added',
