@@ -66,6 +66,33 @@ describe('unit invariants (ADR-0001 §7)', () => {
     );
   });
 
+  it('joins some of a plan’s occurrences only by the plan’s own pairs, both parts being among them', async () => {
+    const some = occurrences.chain((plan) => fc.tuple(fc.constant(plan), fc.subarray(plan)));
+    await fc.assert(
+      fc.property(some, links, ([plan, list], l) => {
+        const units = allocationUnits(list, l, plan).map((unit) => unit.map((o) => o.id));
+        expect(units.flat().toSorted()).toEqual(list.map((o) => o.id).toSorted());
+        const pairs = linkedPairs(plan, l).map(([a, b]) => [a.id, b.id] as const);
+        for (const unit of units) {
+          // Everything in the unit is reached from its first occurrence over those pairs alone.
+          const reached = new Set(unit.slice(0, 1));
+          for (let step = 0; step < unit.length; step++) {
+            for (const [a, b] of pairs) {
+              if (unit.includes(a) && unit.includes(b) && (reached.has(a) || reached.has(b))) {
+                reached.add(a).add(b);
+              }
+            }
+          }
+          expect(reached.size).toBe(unit.length);
+        }
+        const unitOf = new Map(units.flatMap((ids, n) => ids.map((id) => [id, n])));
+        for (const [a, b] of pairs) {
+          if (unitOf.has(a) && unitOf.has(b)) expect(unitOf.get(a)).toBe(unitOf.get(b));
+        }
+      }),
+    );
+  });
+
   it('does not depend on the order of the input', async () => {
     await fc.assert(
       fc.property(

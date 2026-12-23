@@ -377,33 +377,118 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
       expect(await have(h, 'Dishes')).toEqual(moved('Sam'));
     });
 
-    it('never joins a linked occurrence to one it doesn’t belong with', async () => {
-      const h = await published(async (h, { dishes }) => {
-        const cook = await h.task('Cook', 30, 'daily', '2026-10-08');
-        await rules(h, cook, { constraints: [], linkedTo: dishes });
-        // Sam is only there on Thursday, and Robin only from Friday.
-        await h.absent(await add(h, 'Sam'), '2026-10-09', '2026-10-11');
-        await h.absent(h.robin, '2026-10-08', '2026-10-08');
-      });
-      const fromFriday = ['2026-10-09', '2026-10-10', '2026-10-11'];
-      for (const date of ['2026-10-08', ...fromFriday]) {
-        for (const task of ['Cook', 'Dishes']) {
-          await window(h, task, date, `${date}T14:00:00Z`, `${date}T20:00:00Z`);
-        }
+    it('gives two linked tasks to one person who can do both, or to nobody', async () => {
+      for (const samToo of [true, false]) {
+        const h = await published(async (h, { windows }) => {
+          // Robin may do only the plants, and would get them if they went on their own.
+          const plants = await h.task('Plants', 20, 'weekly', '2026-10-08');
+          await rules(h, plants, { constraints: [], linkedTo: windows });
+          await rules(h, windows, { constraints: [{ memberId: h.robin, constraint: 'excluded' }] });
+          if (samToo) await h.share(await add(h, 'Sam'), 10);
+        });
+        expect(await stop(h)).toEqual({ ok: true });
+        expect(await have(h, 'Plants')).toEqual(samToo ? moved('Sam') : nobody);
+        expect(await have(h, 'Windows')).toEqual(samToo ? moved('Sam') : nobody);
       }
-      // Thursday's dishes are done, so Thursday's cooking has no partner left to go with.
-      const rowOf = async (task: string, date: string) =>
-        (await h.plan(week))?.rows.find((row) => row.task === task && row.date === date);
-      const done = await rowOf('Dishes', '2026-10-08');
-      expect(await completeOccurrence(h.adult, { occurrence: done?.occurrence })).toMatchObject({
+    });
+
+    it.each(['done', 'someone else’s'])(
+      'pairs linked tasks as the whole plan does when one is %s',
+      async (dishesAre) => {
+        const members = { sam: '' };
+        const h = await published(async (h, { dishes }) => {
+          const cook = await h.task('Cook', 30, 'daily', '2026-10-08');
+          await rules(h, cook, { constraints: [], linkedTo: dishes });
+          // Only Sam may do the dishes, but isn't there on Thursday.
+          await rules(h, dishes, { constraints: [{ memberId: h.robin, constraint: 'excluded' }] });
+          members.sam = await add(h, 'Sam');
+          await h.share(members.sam, 10);
+          await h.absent(members.sam, '2026-10-08', '2026-10-08');
+        });
+        const fromFriday = ['2026-10-09', '2026-10-10', '2026-10-11'];
+        for (const date of ['2026-10-08', ...fromFriday]) {
+          for (const task of ['Cook', 'Dishes']) {
+            await window(h, task, date, `${date}T14:00:00Z`, `${date}T20:00:00Z`);
+          }
+        }
+        const rowOf = async (task: string, date: string) => {
+          const row = (await h.plan(week))?.rows.find((r) => r.task === task && r.date === date);
+          if (!row) throw new Error(`No ${task} on ${date}`);
+          return row;
+        };
+        const { occurrence } = await rowOf('Dishes', '2026-10-08');
+        if (dishesAre === 'done') {
+          expect(await completeOccurrence(h.adult, { occurrence })).toMatchObject({ ok: true });
+        } else {
+          await h.inIt((tx) =>
+            tx
+              .update(assignments)
+              .set({ memberId: members.sam })
+              .where(eq(assignments.occurrenceId, occurrence)),
+          );
+        }
+        expect(await stop(h)).toEqual({ ok: true });
+        // Thursday's cooking goes on its own, not with Friday's; the others go with their dishes.
+        expect((await rowOf('Cook', '2026-10-08')).member).toBe('Robin');
+        for (const date of fromFriday) {
+          expect((await rowOf('Cook', date)).member).toBe('Sam');
+          expect((await rowOf('Dishes', date)).member).toBe('Sam');
+        }
+      },
+    );
+  });
+
+  describe('a link into next week, when a member leaves', () => {
+    const nextWeek = '2026-10-12';
+    /** Alex has the bins out this week and in the next, both published, and only Sam may put them out. */
+    const bins = async (before: (h: PlannedHousehold, sam: string) => Promise<void>) => {
+      const h = await published(async (h) => {
+        const out = await h.task('Bins out', 5, 'weekly', '2026-10-08');
+        const back = await h.task('Bins in', 5, 'weekly', '2026-10-12');
+        await rules(h, out, {
+          constraints: [{ memberId: h.robin, constraint: 'excluded' }],
+          linkedTo: back,
+        });
+        const sam = await add(h, 'Sam');
+        // With so small a share, Sam wouldn't get the bins back in otherwise.
+        await h.share(sam, 1);
+        await before(h, sam);
+      });
+      const drafted = await draftPlan(h.head, { week: nextWeek });
+      if (!drafted.ok || !drafted.planned) throw new Error('Not drafted');
+      await everything(h, h.alex);
+      const plan = await h.plan(nextWeek);
+      expect(await publishPlan(h.head, { week: nextWeek, version: plan?.version })).toEqual({
         ok: true,
       });
-      expect(await stop(h)).toEqual({ ok: true });
-      expect((await rowOf('Cook', '2026-10-08'))?.member).toBe('Sam');
-      for (const date of fromFriday) {
-        expect((await rowOf('Cook', date))?.member).toBe('Robin');
-        expect((await rowOf('Dishes', date))?.member).toBe('Robin');
-      }
+      return h;
+    };
+    const leaves = async (h: PlannedHousehold) => {
+      expect(await leaveHousehold(h.adult, { shownAs: 'former member' })).toEqual({ ok: true });
+      const next = (await h.plan(nextWeek))?.rows.find((row) => row.task === 'Bins in');
+      return `${next?.member ?? '-'} (${next?.reason ?? next?.cause ?? ''})`;
+    };
+
+    it('goes to whoever gets the first part', async () => {
+      const h = await bins(() => Promise.resolve());
+      expect(await leaves(h)).toBe('Sam (re-allocated: member unavailable)');
+      expect(await have(h, 'Bins out')).toEqual(moved('Sam'));
+    });
+
+    it('is left when they are away for the second (ADR-0001 §7, clarification)', async () => {
+      const h = await bins(async (h, sam) => {
+        await h.absent(sam, '2026-10-12', '2026-10-18');
+      });
+      expect(await leaves(h)).toBe('- (linked member not eligible)');
+    });
+
+    it('goes on its own when the member had done the first part', async () => {
+      const h = await bins(() => Promise.resolve());
+      const out = (await h.plan(week))?.rows.find((row) => row.task === 'Bins out');
+      expect(await completeOccurrence(h.adult, { occurrence: out?.occurrence })).toMatchObject({
+        ok: true,
+      });
+      expect(await leaves(h)).toBe('Robin (re-allocated: member unavailable)');
     });
   });
 

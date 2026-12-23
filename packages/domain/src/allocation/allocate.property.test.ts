@@ -50,9 +50,22 @@ const household = (options: { constrained: boolean }): fc.Arbitrary<AllocationIn
         fc.tuple(fc.integer({ min: 0, max: 3 }), fc.integer({ min: 0, max: 7 * 24 - 2 })),
         { maxLength: 14 },
       ),
+      // Re-allocating only some of a plan's occurrences (ADR-0006 §3), or drafting them all.
+      taken: fc.option(fc.array(fc.boolean(), { minLength: 14, maxLength: 14 }), {
+        nil: undefined,
+      }),
     })
-    .map(({ size, members, tasks, occurrences }) => {
+    .map(({ size, members, tasks, occurrences, taken }) => {
       const ids = memberIds.slice(0, size);
+      const plan = occurrences.map(([t, hour], i) => {
+        const start = monday.toZonedDateTime({ timeZone: calendar.timeZone }).add({ hours: hour });
+        return {
+          id: `o${String(i)}`,
+          task: taskIds[t] ?? '',
+          date: start.toPlainDate(),
+          window: { start, end: start.add({ hours: 2 }) },
+        };
+      });
       return {
         week: monday,
         calendar,
@@ -83,17 +96,8 @@ const household = (options: { constrained: boolean }): fc.Arbitrary<AllocationIn
           ),
           ...(t.linkedTo ? { linkedTo: t.linkedTo } : {}),
         })),
-        occurrences: occurrences.map(([t, hour], i) => {
-          const start = monday
-            .toZonedDateTime({ timeZone: calendar.timeZone })
-            .add({ hours: hour });
-          return {
-            id: `o${String(i)}`,
-            task: taskIds[t] ?? '',
-            date: start.toPlainDate(),
-            window: { start, end: start.add({ hours: 2 }) },
-          };
-        }),
+        occurrences: taken ? plan.filter((_, i) => taken[i]) : plan,
+        ...(taken && { plan }),
         preAssigned: new Map(),
         carried: new Map(),
       };
@@ -125,7 +129,7 @@ describe('allocation invariants (ADR-0001 §7)', () => {
     await fc.assert(
       fc.property(household({ constrained: true }), (input) => {
         const assigned = new Map(allocate(input).assignments.map((a) => [a.occurrence, a.member]));
-        for (const unit of allocationUnits(input.occurrences, links(input))) {
+        for (const unit of allocationUnits(input.occurrences, links(input), input.plan)) {
           const holders = new Set(unit.map((part) => assigned.get(part.id)));
           expect(holders.size).toBe(1);
           const [holder] = holders;
@@ -161,6 +165,17 @@ describe('allocation invariants (ADR-0001 §7)', () => {
     );
   });
 
+  it('gives the same draft when told that its occurrences are the whole plan', async () => {
+    await fc.assert(
+      fc.property(household({ constrained: true }), (input) => {
+        const { occurrences } = input;
+        expect(allocate({ ...input, plan: occurrences })).toEqual(
+          allocate({ ...input, plan: undefined }),
+        );
+      }),
+    );
+  });
+
   it('keeps equal members within one unit of each other', async () => {
     await fc.assert(
       fc.property(household({ constrained: false }), (input) => {
@@ -169,7 +184,7 @@ describe('allocation invariants (ADR-0001 §7)', () => {
           loads.set(a.member, (loads.get(a.member) ?? 0) + a.cost);
         const largest = Math.max(
           0,
-          ...allocationUnits(input.occurrences, links(input)).map((unit) =>
+          ...allocationUnits(input.occurrences, links(input), input.plan).map((unit) =>
             unit.reduce(
               (sum, part) => sum + (input.tasks.find((t) => t.id === part.task)?.duration ?? 0),
               0,
