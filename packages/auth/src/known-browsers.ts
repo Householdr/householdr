@@ -4,7 +4,6 @@ import { and, eq, lte } from 'drizzle-orm';
 import { queueAccountEmail } from './account-emails';
 import type { CounterKey } from './counter-keys';
 import { recordSignIn } from './security-records';
-import type { Client } from './sign-in';
 
 /** How long a browser is known after its last sign-in to the account (ADR-0010 §2). */
 const kept = Temporal.Duration.from({ hours: 365 * 24 });
@@ -19,7 +18,7 @@ const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds
 export async function rememberBrowser(
   { db, clock, counterKey }: { db: Database | Transaction; clock: Clock; counterKey: CounterKey },
   accountId: string,
-  { browser }: Pick<Client, 'browser'>,
+  { browser }: { browser?: string },
 ): Promise<boolean> {
   if (!browser) return false;
   const browserHash = counterKey('sign-in:browser', `${accountId}:${browser}`);
@@ -45,7 +44,7 @@ export async function rememberBrowser(
 export async function finishSignIn(
   context: { db: Database; clock: Clock; counterKey: CounterKey; queue: JobQueue },
   accountId: string,
-  client: Client,
+  client: Parameters<typeof recordSignIn>[2] & { browser?: string },
 ) {
   await context.db.transaction(async (tx) => {
     const inTransaction = { ...context, db: tx };
