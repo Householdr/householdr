@@ -199,6 +199,14 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
       expect(await preparePush(context, job)).toBeNull();
       expect(await dueAt(h, job.notification)).toBeNull();
       expect(await queued()).toBe(0);
+      // The notification itself stays, for its 90 days.
+      const kept = await h.inIt((tx) =>
+        tx
+          .select({ id: notifications.id })
+          .from(notifications)
+          .where(eq(notifications.id, job.notification)),
+      );
+      expect(kept).toHaveLength(1);
     },
   );
 
