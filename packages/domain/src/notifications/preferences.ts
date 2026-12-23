@@ -18,6 +18,7 @@ export const notificationCategories = [
   'swaps',
   'plan.drafted',
   'head',
+  'came-of-age',
 ] as const;
 export type NotificationCategory = (typeof notificationCategories)[number];
 
@@ -25,16 +26,13 @@ export type NotificationCategory = (typeof notificationCategories)[number];
  * A kind of notification whose channels the member chooses (ADR-0014 §2, §3). The others keep the
  * catalogue's: that a member is no longer in the household is in heads' lists only, never pushed
  * or e-mailed, so that leaving stays quiet (ADR-0018 §8), and so is the end of a guardianship in
- * the guardians', and that a child turned 18 in the heads' and guardians' (§2, clarifications).
+ * the guardians' (§2, clarification).
  */
-export type ChosenKind = Exclude<
-  NotificationKind,
-  'membership.ended' | 'guardianship.ended' | 'member.came-of-age'
->;
+export type ChosenKind = Exclude<NotificationKind, 'membership.ended' | 'guardianship.ended'>;
 
 /** Whether the member chooses how they get notifications of `kind`. */
 export const isChosen = (kind: NotificationKind): kind is ChosenKind =>
-  kind !== 'membership.ended' && kind !== 'guardianship.ended' && kind !== 'member.came-of-age';
+  kind !== 'membership.ended' && kind !== 'guardianship.ended';
 
 /** The category of each kind of notification the member chooses for: its row of the catalogue. */
 const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {
@@ -50,6 +48,7 @@ const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {
   // The row of being asked to become head, or named head (ADR-0014 §2).
   'head.named': 'head',
   'head.proposed': 'head',
+  'member.came-of-age': 'came-of-age',
 };
 
 /** The category a notification of `kind` is chosen by. */
@@ -63,6 +62,7 @@ const defaultChannels: Readonly<Record<NotificationCategory, ChannelChoice>> = {
   swaps: 'push',
   'plan.drafted': 'push',
   head: 'push',
+  'came-of-age': 'push',
 };
 
 /**

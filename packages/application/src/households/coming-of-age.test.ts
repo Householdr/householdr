@@ -104,14 +104,16 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     await run('2026-10-08T00:03:00Z');
     expect(await kimNow(h)).toEqual(adult);
     expect(await guardians(h)).toEqual([]);
-    const notice = { kind: 'member.came-of-age', subject: h.kim, push: null, email: null };
-    // Robin is a head and a guardian, and still gets one.
+    const notice = { kind: 'member.came-of-age', subject: h.kim };
+    const at = new Date('2026-10-08T00:03:00Z');
+    // Robin is a head and a guardian, and still gets one, which may be pushed. Alex, a guardian who
+    // isn't a head, has it in the list only (ADR-0014 §2, clarification).
     const notices = await told(h);
     expect(notices).toHaveLength(2);
     expect(notices).toEqual(
       expect.arrayContaining([
-        { to: h.robin, ...notice },
-        { to: h.alex, ...notice },
+        { to: h.robin, ...notice, push: at, email: at },
+        { to: h.alex, ...notice, push: null, email: null },
       ]),
     );
     const listed = await householdNotifications({ ...h.head, flags: { isOn: () => false } });

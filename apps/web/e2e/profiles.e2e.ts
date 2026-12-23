@@ -274,6 +274,6 @@ test('a child who turned 18 is an adult, which the heads and guardians are told 
   await expect(page).toHaveURL(`/households/${id}`);
 
   await page.goto('/notification-settings');
-  await expect(page.getByText('A child turned 18')).toBeVisible();
+  await expect(page.getByLabel('A child turned 18')).toHaveValue('push');
   await expectAccessible(page, 'notification settings');
 });

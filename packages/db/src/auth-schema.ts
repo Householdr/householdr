@@ -470,7 +470,7 @@ export const notificationPreferences = auth.table(
     check(
       'notification_preferences_channels',
       sql`jsonb_typeof(${t.channels}) = 'object'
-        and ${t.channels} - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head'] = '{}'::jsonb
+        and ${t.channels} - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'] = '{}'::jsonb
         and not jsonb_path_exists(${t.channels}, '$.* ? (!(@ == "push-and-email" || @ == "push" || @ == "email" || @ == "app"))')`,
     ),
     // Equal times could mean none or all day (ADR-0014 §3, clarification).

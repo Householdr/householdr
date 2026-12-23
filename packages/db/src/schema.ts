@@ -1626,15 +1626,15 @@ export const notifications = pgTable(
       sql`${t.given} is null or (jsonb_typeof(${t.given}) = 'object' and ${t.kind} in ('plan.published', 'plan.changed', 'swap.accepted'))`,
     ),
     // Only a notice that a member is no longer in the household, that a guardianship ended, or that a
-    // child turned 18, names one, and all are in the list alone: never pushed or e-mailed, so that
-    // leaving stays quiet (ADR-0018 §8, ADR-0029).
+    // child turned 18, names one. The first two are in the list alone: never pushed or e-mailed, so
+    // that leaving stays quiet (ADR-0018 §8, ADR-0029).
     check(
       'notifications_subject_id',
       sql`${t.kind} in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or ${t.subjectId} is null`,
     ),
     check(
       'notifications_in_app_only',
-      sql`${t.kind} not in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or (${t.pushAfter} is null and ${t.emailAfter} is null and ${t.sameDayAfter} is null)`,
+      sql`${t.kind} not in ('membership.ended', 'guardianship.ended') or (${t.pushAfter} is null and ${t.emailAfter} is null and ${t.sameDayAfter} is null)`,
     ),
   ],
 );

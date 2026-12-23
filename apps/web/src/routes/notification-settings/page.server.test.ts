@@ -58,6 +58,7 @@ const form = (version: string) => ({
   swaps: 'push-and-email',
   'plan.drafted': 'app',
   head: 'push',
+  'came-of-age': 'app',
   quietStart: '22:00',
   quietEnd: '06:30',
   emailFallback: 'on',
@@ -75,13 +76,14 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         swaps: 'push',
         'plan.drafted': 'push',
         head: 'push',
+        'came-of-age': 'push',
         quietStart: '21:30',
         quietEnd: '07:30',
         emailFallback: true,
         version: 0,
       },
       // No reminders, as `on` leaves their switch out.
-      offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head'],
+      offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'],
       // No push on an instance without a VAPID key (ADR-0014 §7, clarification).
       push: null,
     });
@@ -97,12 +99,13 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         swaps: 'push-and-email',
         'plan.drafted': 'app',
         head: 'push',
+        'came-of-age': 'app',
         quietStart: '22:00',
         quietEnd: '06:30',
         emailFallback: false,
         version: 2,
       },
-      offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head'],
+      offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'],
       push: null,
     });
   });
@@ -110,7 +113,15 @@ describe('the notification settings page (ADR-0014 §3)', () => {
   it('offers reminders while they are switched on (ADR-0015 §4)', async () => {
     const locals = { flags: { ...on, reminders: true }, session: await signedIn() };
     expect(await opened(locals)).toMatchObject({
-      offered: ['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head'],
+      offered: [
+        'plan.published',
+        'reminders',
+        'plan.changed',
+        'swaps',
+        'plan.drafted',
+        'head',
+        'came-of-age',
+      ],
     });
   });
 

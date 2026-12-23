@@ -1,5 +1,5 @@
 {
-  "id": "f1150c90-9bff-4129-9d7a-2d87b0501e5d",
+  "id": "03d7a786-25b7-4150-a532-19fa76fecde4",
   "prevId": "a5b098ab-1b05-4c68-b999-24608b613af4",
   "version": "7",
   "dialect": "postgresql",
@@ -2324,7 +2324,7 @@
         },
         "notifications_in_app_only": {
           "name": "notifications_in_app_only",
-          "value": "\"notifications\".\"kind\" not in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or (\"notifications\".\"push_after\" is null and \"notifications\".\"email_after\" is null and \"notifications\".\"same_day_after\" is null)"
+          "value": "\"notifications\".\"kind\" not in ('membership.ended', 'guardianship.ended') or (\"notifications\".\"push_after\" is null and \"notifications\".\"email_after\" is null and \"notifications\".\"same_day_after\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -4839,7 +4839,7 @@
       "checkConstraints": {
         "notification_preferences_channels": {
           "name": "notification_preferences_channels",
-          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
+          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
         },
         "notification_preferences_quiet_hours": {
           "name": "notification_preferences_quiet_hours",
