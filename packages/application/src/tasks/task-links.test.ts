@@ -239,7 +239,7 @@ describe('same-person links (ADR-0001 §7, clarification)', () => {
     ]);
   });
 
-  it('join one that floated to a later week to an occurrence of that week', async () => {
+  it('join one that floated to a later week to an occurrence of that week, also once it rolls over', async () => {
     const h = await plannedHousehold(db);
     // The garden keeps the first week busy, so the fridge is planned the week after.
     const garden = await h.task('Garden', 120, 'biweekly', '2026-10-12');
@@ -259,11 +259,16 @@ describe('same-person links (ADR-0001 §7, clarification)', () => {
     );
     expect(await draftPlan(h.scheduler, { week: week2 })).toMatchObject({ ok: true });
     expect((await h.plan(week1))?.rows.some((row) => row.task === 'Fridge')).toBe(false);
-    const rows = (await h.plan(week2))?.rows.filter((row) => row.member === 'Alex') ?? [];
-    expect(rows.map((row) => `${row.task} ${row.date}`).toSorted()).toEqual([
-      'Dishes 2026-10-19',
-      'Fridge 2026-10-18',
-    ]);
+    const alexHas = async (week: string) =>
+      ((await h.plan(week))?.rows ?? [])
+        .filter((row) => row.member === 'Alex')
+        .map((row) => `${row.task} ${row.date}`)
+        .toSorted();
+    expect(await alexHas(week2)).toEqual(['Dishes 2026-10-19', 'Fridge 2026-10-18']);
+    // Rolled over, it keeps that week's dishes as its partner, and takes none of the next one's.
+    const week3 = '2026-10-26';
+    expect(await draftPlan(h.scheduler, { week: week3 })).toMatchObject({ ok: true });
+    expect(await alexHas(week3)).toEqual(['Fridge 2026-10-18']);
   });
 
   it('carry over from last week only, whatever else rolled over from before', async () => {
