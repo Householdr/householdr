@@ -5,12 +5,12 @@ import { authContext } from '#lib/server/auth.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * The household's context for the head removing one of its members; the guard has checked that
- * they are one of its members (ADR-0017 §2), and whether their sign-in is recent, which removing a
- * member needs (ADR-0010 §6). The page exists only while its release flag is on (CODE-20).
+ * The household's context for the head removing one of its members; the guard has checked that they
+ * are one of its members (ADR-0017 §2), and whether their sign-in is recent, which removing a
+ * member needs (ADR-0010 §6).
  */
 async function removingContext(locals: App.Locals) {
-  if (!locals.flags['removing-members'] || !locals.membership || !locals.session) error(404);
+  if (!locals.membership || !locals.session) error(404);
   const context = await authContext();
   const recentSignIn = await signedInRecently(context, locals.session);
   return { db: context.db, clock: context.clock, ...locals.membership, recentSignIn };

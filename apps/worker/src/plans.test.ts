@@ -9,12 +9,7 @@ import {
   type Database,
   type Jobs,
 } from '@householdr/application';
-import {
-  recordingLogger,
-  recordingMailer,
-  settableClock,
-  settableFlags,
-} from '@householdr/application/testing';
+import { recordingMailer, settableClock, settableFlags } from '@householdr/application/testing';
 import {
   createTestAccount,
   setTestTimeZone,
@@ -23,12 +18,7 @@ import {
 } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { workQueues, type WorkerContext } from './index';
-import {
-  closeScheduledOccurrences,
-  draftScheduledPlan,
-  settleScheduledWeek,
-  tickPlans,
-} from './plans';
+import { closeScheduledOccurrences, draftScheduledPlan, settleScheduledWeek } from './plans';
 
 // The plans' jobs, from the tick to a published plan (ADR-0006 §2, ADR-0008 §10), on a real
 // database and queue (TEST-11), behind the plans' flag (CODE-20).
@@ -88,7 +78,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       mailer: recordingMailer(),
       push: null,
       origin: 'https://householdr.example.org',
-      flags: settableFlags({ plans: true }),
+      flags: settableFlags(),
     };
     const { head } = await started(context.db, clock);
     const queue = await workQueues(context);
@@ -134,7 +124,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       mailer: recordingMailer(),
       push: null,
       origin: 'https://householdr.example.org',
-      flags: settableFlags({ plans: true }),
+      flags: settableFlags(),
     });
     try {
       await queue.drain('plan-tick');
@@ -155,28 +145,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     }
   }, 30_000);
 
-  it('do nothing while the plans’ flag is off (CODE-20)', async () => {
-    const clock = settableClock(Temporal.Instant.from(draftTime));
-    const off = { ...test.context, clock, flags: settableFlags() };
-    const { householdId, head } = await started(off.db, clock);
-    const queue = await workQueues({
-      ...off,
-      mailer: recordingMailer(),
-      push: null,
-      origin: 'https://householdr.example.org',
-    });
-    try {
-      await tickPlans({ ...off, queue, logger: recordingLogger() });
-      const waiting = await queue.fetch<Jobs['plan-draft']>('plan-draft', { batchSize: 100 });
-      expect(waiting.filter((job) => job.data.household === householdId)).toEqual([]);
-      await draftScheduledPlan(off, { household: householdId, week: '2026-10-12' });
-      expect(await nextWeek(head)).toBeNull();
-    } finally {
-      await queue.stop({ graceful: false });
-    }
-  });
-
-  it('close what a week no longer carries over, once it begins, while the flag is on', async () => {
+  it('close what a week no longer carries over, once it begins', async () => {
     // Vacuuming on Wednesdays from 14 October: week 2's replaces week 1's.
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
     const { householdId, head } = await started(test.context.db, clock);
@@ -199,11 +168,9 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     clock.advance({ hours: 2 * 24 });
     const job = { household: householdId, week: '2026-10-19' };
     const complete = () => completeOccurrence(head, { occurrence: vacuum.occurrence });
-    await closeScheduledOccurrences({ ...test.context, clock, flags: settableFlags() }, job);
     // Still open, though no plan of this week has it.
     expect(await complete()).toEqual({ ok: false, error: 'not-this-week' });
-    const on = settableFlags({ plans: true });
-    await closeScheduledOccurrences({ ...test.context, clock, flags: on }, job);
+    await closeScheduledOccurrences({ ...test.context, clock }, job);
     expect(await complete()).toEqual({ ok: false, error: 'closed' });
   });
 
@@ -215,7 +182,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       mailer: recordingMailer(),
       push: null,
       origin: 'https://householdr.example.org',
-      flags: settableFlags({ plans: true, balances: true }),
+      flags: settableFlags(),
     };
     const { householdId, head } = await started(context.db, clock);
     const scheduler = { db: head.db, clock, householdId, member: 'scheduler' as const };
@@ -249,7 +216,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     }
   }, 30_000);
 
-  it('settle a week once it is over, while the balances’ flag is on', async () => {
+  it('settle a week once it is over', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
     const { householdId, head } = await started(test.context.db, clock);
     await addTask(head, {
@@ -269,10 +236,8 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       const result = await householdBalances(head);
       return result.ok ? result.members.map((m) => [m.balance, m.history.length]) : result.error;
     };
-    await settleScheduledWeek({ ...test.context, clock, flags: settableFlags() }, job);
     expect(await balance()).toEqual([[0, 0]]);
-    const on = settableFlags({ balances: true });
-    await settleScheduledWeek({ ...test.context, clock, flags: on }, job);
+    await settleScheduledWeek({ ...test.context, clock }, job);
     expect(await balance()).toEqual([[-30, 1]]);
   });
 });
@@ -297,13 +262,13 @@ describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
   it('is what the worker does with the scheduled job, whatever the flags', async () => {
     const clock = settableClock(Temporal.Instant.from(draftTime));
     const { householdId } = await started(test.context.db, clock);
-    const on = { ...test.context, clock, flags: settableFlags({ plans: true }) };
+    const context = { ...test.context, clock };
     // Robin hears that the scheduler's draft is ready.
-    await draftScheduledPlan(on, { household: householdId, week: '2026-10-12' });
+    await draftScheduledPlan(context, { household: householdId, week: '2026-10-12' });
     expect(await kept(householdId)).toBe(1);
     clock.advance({ hours: 91 * 24 });
     const queue = await workQueues({
-      ...on,
+      ...context,
       flags: settableFlags(),
       mailer: recordingMailer(),
       push: null,

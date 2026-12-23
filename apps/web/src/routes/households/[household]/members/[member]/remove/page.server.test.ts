@@ -67,7 +67,6 @@ const founded = async (minutesAgo = 1) => {
   const sam = await addAdult({ db, clock, householdId, member: head }, { name: 'Sam' });
   if (!sam.ok) throw new Error('No Sam');
   const locals = {
-    flags: { 'removing-members': true },
     session,
     membership: { householdId, member: head },
   };
@@ -123,7 +122,7 @@ describe('removing a member (ADR-0005 §4, ADR-0018 §4)', () => {
     expect(await opened(locals, sam)).toMatchObject({ name: 'Sam' });
   });
 
-  it('is only for heads, never on themselves, and not found while its flag is off', async () => {
+  it('is only for heads, and never on themselves', async () => {
     const { locals, householdId, sam } = await founded();
     const head = locals.membership.member;
     const adult = { ...locals, membership: { householdId, member: { ...head, role: 'adult' } } };
@@ -131,8 +130,12 @@ describe('removing a member (ADR-0005 §4, ADR-0018 §4)', () => {
     expect(await remove(adult, householdId, sam)).toBe(403);
     expect(await opened(locals, head.id)).toBe(403);
     expect(await opened(locals, crypto.randomUUID())).toBe(404);
-    const off = { ...locals, flags: { 'removing-members': false } };
-    expect(await opened(off, sam)).toBe(404);
-    expect(await remove(off, householdId, sam)).toBe(404);
+  });
+
+  it('is not found outside a household', async () => {
+    const { locals, householdId, sam } = await founded();
+    const outside = { ...locals, membership: null };
+    expect(await opened(outside, sam)).toBe(404);
+    expect(await remove(outside, householdId, sam)).toBe(404);
   });
 });

@@ -42,13 +42,6 @@ function twoFactorSession(locals: App.Locals): Session {
   return locals.session;
 }
 
-/** Setting a password exists while signing in and setting it here are released (CODE-20). */
-function passwordSession(locals: App.Locals): Session {
-  if (!locals.flags['sign-in'] || !locals.flags['password-change']) error(404);
-  if (!locals.session) error(401);
-  return locals.session;
-}
-
 /** Changing the address exists while signing in and changing it here are released (CODE-20). */
 function emailSession(locals: App.Locals): Session {
   if (!locals.flags['sign-in'] || !locals.flags['email-change']) error(404);
@@ -57,10 +50,11 @@ function emailSession(locals: App.Locals): Session {
 }
 
 /**
- * The session that confirms it's you, for what still asks for a sign-in in the last 10 minutes
- * (ADR-0010 §6): removing a member, or deleting a profile.
+ * The session that sets a password (ADR-0010 §2), or confirms it's you, for what still asks for a
+ * sign-in in the last 10 minutes (ADR-0010 §6): removing a member, deleting a profile, or a copy of
+ * the account's data.
  */
-function confirmingSession(locals: App.Locals): Session {
+function formSession(locals: App.Locals): Session {
   if (!locals.flags['sign-in']) error(404);
   if (!locals.session) error(401);
   return locals.session;
@@ -81,7 +75,7 @@ const listed = (passkeys: Awaited<ReturnType<typeof accountPasskeys>>, now: Temp
 const shown = ({ uri, key }: TwoFactorSetup) => ({ qr: qrCode(uri), key });
 
 /** The pages that send someone here to confirm it's them, and come back after (ADR-0010 §6). */
-const confirmingFor = ['remove-member', 'delete-profile'] as const;
+const confirmingFor = ['remove-member', 'delete-profile', 'data-export'] as const;
 
 export const load = (async ({ locals, url }) => {
   const session = signedIn(locals);
@@ -95,10 +89,7 @@ export const load = (async ({ locals, url }) => {
   const asked = url.searchParams.get('confirm');
   const confirmFor = confirmingFor.find((page) => page === asked) ?? null;
   // The address the account signs in with and gets its e-mails at (ADR-0010 §1, §2).
-  const address =
-    locals.flags['email-change'] || locals.flags['password-change']
-      ? await accountAddress(context, session)
-      : '';
+  const address = await accountAddress(context, session);
   return {
     devices: devices.map(({ lastUsed, ...device }) => ({
       ...device,
@@ -108,12 +99,7 @@ export const load = (async ({ locals, url }) => {
     email: locals.flags['email-change'] ? { address } : null,
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14).
-    password: locals.flags['password-change']
-      ? {
-          set: await accountHasPassword(context, session),
-          address,
-        }
-      : null,
+    password: { set: await accountHasPassword(context, session), address },
     // Nothing about it for an account without a password, whose passkeys are two factors.
     twoFactor: locals.flags['two-factor'] ? twoFactor : null,
     // What the account can confirm a change with (ADR-0028 §3): its password, with a code while
@@ -159,10 +145,10 @@ export const actions = {
     return { done: 'signed-out-others' as const };
   },
   // Confirms it's you with your password, and a code while two-factor is on, for what still asks for
-  // a sign-in in the last 10 minutes: removing a member, or deleting a profile (ADR-0010 §6).
-  // Neither ever comes back into the page (ADR-0011 §6, clarification).
+  // a sign-in in the last 10 minutes: removing a member, deleting a profile, or a copy of the
+  // account's data (ADR-0010 §6). Neither ever comes back into the page (ADR-0011 §6, clarification).
   confirm: async ({ locals, request, cookies, getClientAddress, url }) => {
-    const session = confirmingSession(locals);
+    const session = formSession(locals);
     const context = await authContext();
     const form = await request.formData();
     const result = await confirmWithPassword(
@@ -207,7 +193,7 @@ export const actions = {
   // Sets a new password, or a first one, with a factor (ADR-0010 §2, ADR-0028 §3). It never comes
   // back into the page (ADR-0011 §6, clarification).
   password: async ({ locals, request, getClientAddress }) => {
-    const session = passwordSession(locals);
+    const session = formSession(locals);
     const context = await authContext();
     const form = await request.formData();
     const factor = factorOf(form, request, getClientAddress());

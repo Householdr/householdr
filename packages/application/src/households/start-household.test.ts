@@ -10,7 +10,7 @@ import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { addTemplates } from '../tasks/add-templates';
-import { recordingLogger, settableClock, settableFlags } from '../testing';
+import { recordingLogger, settableClock } from '../testing';
 import { householdActivity } from './activity';
 import { correctProfile } from './correct-profile';
 import { viewHousehold } from './membership';
@@ -215,7 +215,6 @@ describe('startHousehold on the week start day (ADR-0007 §3)', () => {
         db,
         clock,
         queue,
-        flags: settableFlags(),
         logger: recordingLogger(),
       });
       const jobs = await queue.fetch<{ household: string; week: string }>('plan-draft', {

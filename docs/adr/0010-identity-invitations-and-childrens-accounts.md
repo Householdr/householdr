@@ -219,6 +219,13 @@ Rules:
   settings, deleting the account, approving a device (§4), and, for heads, removing a member or
   handing over the head role.
 
+  > **Clarification (2026-12-23):** asking for *Download my data*
+  > ([ADR-0012](0012-privacy-and-data-protection.md) §6) and downloading the file need a recent
+  > sign-in too, as other sensitive actions do. When the last one is more than 10 minutes old, the
+  > account's page asks to confirm identity first, in the same way.
+  > [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3 leaves this as it is: neither
+  > changes how the account signs in.
+
 ### 7. Children
 
 A child can take part in three ways, in increasing independence:

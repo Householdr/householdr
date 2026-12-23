@@ -75,14 +75,7 @@ const on = {
   onboarding: false,
   passkeys: false,
   'two-factor': false,
-  availability: false,
-  unavailability: false,
   leaving: false,
-  'removing-members': false,
-  plans: false,
-  completions: false,
-  balances: false,
-  'page-transitions': false,
   notifications: false,
   'notification-preferences': false,
   'push-notifications': false,
@@ -90,11 +83,9 @@ const on = {
   'plan-change-notifications': false,
   'membership-notifications': false,
   reminders: false,
-  'plan-moves': false,
   swaps: false,
   'profile-corrections': false,
   'profile-deletion': false,
-  'password-change': false,
   'email-change': false,
   'data-export': false,
 };
@@ -239,10 +230,26 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
     });
   });
 
+  it('is there for a copy of the account’s data too, and says what it confirmed for', async () => {
+    const session = await signedIn();
+    await signedInLongAgo(session.id);
+    const forExport = 'https://householdr.example.org/security?confirm=data-export';
+    expect(await loadFor({ session }, forExport)).toMatchObject({
+      confirming: true,
+      confirmFor: 'data-export',
+    });
+    const address = `${forExport}&/confirm`;
+    const { thrown } = await submit('confirm', session, { password }, on, new Headers(), address);
+    expect(isRedirect(thrown) && thrown).toMatchObject({
+      status: 303,
+      location: '/security?confirm=data-export&confirmed',
+    });
+  });
+
   it('isn’t there for anything else that needs it no more (ADR-0028 §3)', async () => {
     const session = await signedIn();
     await signedInLongAgo(session.id);
-    const flags = { ...on, 'email-change': true, 'password-change': true };
+    const flags = { ...on, 'email-change': true };
     expect(await loadFor({ session, flags })).toMatchObject({
       confirming: false,
       confirmFor: null,
@@ -819,7 +826,6 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
 });
 
 describe('the security page’s password (ADR-0010 §2, §6)', () => {
-  const withPassword = { ...on, 'password-change': true };
   const newPassword = 'a kettle of tea on a quiet morning';
 
   /** Makes the session's sign-in older than 10 minutes, by the context's clock. */
@@ -848,25 +854,24 @@ describe('the security page’s password (ADR-0010 §2, §6)', () => {
     return result.ok;
   };
 
-  it('shows whether the account has a password, while its flag is on', async () => {
+  it('shows whether the account has a password', async () => {
     const session = await signedIn();
-    const { set, address } = (await loadFor({ session, flags: withPassword })).password ?? {};
+    const { set, address } = (await loadFor({ session })).password;
     expect(set).toBe(true);
     expect(address).toMatch(/^person-\d+@example\.org$/);
-    expect((await loadFor({ session })).password).toBeNull();
   });
 
   it('sets the new password, which then signs in', async () => {
     const session = await signedIn();
     const fields = { password: newPassword, ...factor };
-    const { returned } = await submit('password', session, fields, withPassword);
+    const { returned } = await submit('password', session, fields);
     expect(returned).toEqual({ password: 'saved' });
     expect(await signsIn(session, newPassword)).toBe(true);
   });
 
   it('gives the reason a password is refused', async () => {
     const session = await signedIn();
-    const { returned } = await submit('password', session, { password: 'too short' }, withPassword);
+    const { returned } = await submit('password', session, { password: 'too short' });
     expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
       400,
       { password: 'too-short' },
@@ -876,13 +881,13 @@ describe('the security page’s password (ADR-0010 §2, §6)', () => {
 
   it('asks for the current password, however recent the sign-in (ADR-0028 §3)', async () => {
     const session = await signedIn();
-    const without = await submit('password', session, { password: newPassword }, withPassword);
+    const without = await submit('password', session, { password: newPassword });
     expect(isActionFailure(without.returned) && without.returned.data).toEqual({
       change: 'password',
       factor: 'factor',
     });
     const fields = { password: newPassword, 'factor-password': 'not the password' };
-    const wrong = await submit('password', session, fields, withPassword);
+    const wrong = await submit('password', session, fields);
     expect(isActionFailure(wrong.returned) && [wrong.returned.status, wrong.returned.data]).toEqual(
       [403, { change: 'password', factor: 'incorrect' }],
     );
@@ -891,20 +896,15 @@ describe('the security page’s password (ADR-0010 §2, §6)', () => {
     expect(await signsIn(session, password)).toBe(true);
 
     await signedInLongAgo(session.id);
-    const old = await submit(
-      'password',
-      session,
-      { password: newPassword, ...factor },
-      withPassword,
-    );
+    const old = await submit('password', session, { password: newPassword, ...factor });
     expect(old.returned).toEqual({ password: 'saved' });
   });
 
   it('says how long to wait after too many wrong passwords (ADR-0017 §5)', async () => {
     const session = await signedIn();
     const fields = { password: newPassword, 'factor-password': 'not the password' };
-    for (let i = 0; i < 6; i++) await submit('password', session, fields, withPassword);
-    const { returned } = await submit('password', session, fields, withPassword);
+    for (let i = 0; i < 6; i++) await submit('password', session, fields);
+    const { returned } = await submit('password', session, fields);
     expect(isActionFailure(returned) && returned).toMatchObject({
       status: 429,
       data: { change: 'password', factor: 'wait', seconds: expect.any(Number) as number },
@@ -912,13 +912,14 @@ describe('the security page’s password (ADR-0010 §2, §6)', () => {
   });
 
   it('refuses a request without a session', async () => {
-    const { thrown } = await submit('password', null, { password: newPassword }, withPassword);
+    const { thrown } = await submit('password', null, { password: newPassword });
     expect(isHttpError(thrown) && thrown.status).toBe(401);
   });
 
-  it('isn’t there while its flag is off (CODE-20)', async () => {
+  it('isn’t there while signing in is off (CODE-20)', async () => {
     const session = await signedIn();
-    const { thrown } = await submit('password', session, { password: newPassword });
+    const off = { ...on, 'sign-in': false };
+    const { thrown } = await submit('password', session, { password: newPassword }, off);
     expect(isHttpError(thrown) && thrown.status).toBe(404);
   });
 });

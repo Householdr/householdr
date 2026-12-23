@@ -216,10 +216,13 @@ describe('deleteClosedHouseholds (ADR-0012 §6, ADR-0018 §2, clarifications)', 
     expect(await exists(other)).toBe(true);
     expect(await rowsOf(other.householdId)).toEqual(others);
     expect((await consentsOf(other)).map(({ member }) => member)).toEqual([other.lou]);
-    // The account isn't the household's, and its export goes on without it (SEC-12).
+    // The account isn't the household's. Its export goes on with the consent it gave, and nothing
+    // else of it (SEC-12, ADR-0012 §6, clarification).
     const templateName = (template: string) => template;
     const file = await accountExport({ db, clock: h.clock, templateName }, h.accountId);
-    expect(file?.households).toEqual([]);
+    expect(file?.households).toMatchObject([
+      { name: null, memberships: [], guardianOf: [], consentsGiven: [{ child: { member: true } }] },
+    ]);
   });
 
   it('keeps each child’s consent record, with their name and birth date, for its year', async () => {

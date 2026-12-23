@@ -8,7 +8,6 @@ test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, {
     'sign-in': true,
     onboarding: true,
-    plans: true,
   });
 });
 

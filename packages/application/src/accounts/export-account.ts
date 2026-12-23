@@ -26,12 +26,12 @@ export interface ExportContext {
 }
 
 /**
- * Everything about account `account` across its households, as *Download my data* holds it (ADR-0012
- * §6, clarification), or null if the account is gone. It covers every household it is in or has
- * left, and one closed for deletion until it is deleted, so it never depends on anyone else
+ * Everything about account `account` across its households, as *Download my data* holds it
+ * (ADR-0012 §6, clarification), or null if the account is gone. It covers every household it is in
+ * or has left, and one closed for deletion until it is deleted, so it never depends on anyone else
  * (ADR-0018 §2). It holds nothing secret, no ids, which mean nothing outside the database, and of
- * other people only the name their household shows. A table or column added since is in it, or in
- * the list its test keeps of what is left out and why (SEC-12).
+ * other people only the name their household shows, while the account is in it. A table or column
+ * added since is in it, or in the list its test keeps of what is left out and why (SEC-12).
  */
 export async function accountExport({ db, clock, templateName }: ExportContext, account: string) {
   const now = clock.now();
@@ -44,13 +44,18 @@ export async function accountExport({ db, clock, templateName }: ExportContext, 
     const household = await inHousehold(db, id, (tx) =>
       householdExport(tx, { account, twoFactor, templateName }, now),
     );
-    // Deleted since it was found.
+    // Deleted since it was found, with no consent kept.
     if (household) households.push(household);
   }
   return {
     madeAt: now.toString(),
     ...about,
-    households: households.sort((a, b) => a.name.localeCompare(b.name)),
+    // By name, with what is left of deleted ones last.
+    households: households.sort(
+      (a, b) =>
+        Number(a.name === null) - Number(b.name === null) ||
+        (a.name ?? '').localeCompare(b.name ?? ''),
+    ),
   };
 }
 
