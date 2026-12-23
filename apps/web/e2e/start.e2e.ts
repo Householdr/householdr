@@ -64,6 +64,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // Once started, Start is gone, and the activity log says who started it.
       await page.getByRole('link', { name: 'Back to Ash Lane' }).click();
+      await expect(page.getByRole('heading', { name: 'Ash Lane', exact: true })).toBeVisible();
       await expect(page.getByRole('region', { name: 'Ready to start?' })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Start the household' })).toHaveCount(0);
       await page.getByRole('link', { name: 'Activity' }).click();
