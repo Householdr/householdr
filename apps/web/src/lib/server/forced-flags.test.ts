@@ -33,6 +33,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'profile-deletion': false,
     'password-change': false,
     'email-change': false,
+    'data-export': false,
   };
 
   it('turns the flags a test names on or off, and leaves the rest', () => {

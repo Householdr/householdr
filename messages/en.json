@@ -1320,5 +1320,19 @@
   "delete-profile.intro": "{name} leaves {household} at once, and their name and everything else on their profile is deleted. This can’t be undone.",
   "delete-profile.history": "If {name} was in a plan, what they did stays in the household’s history without their name, as “Former member”, because the others’ balances depend on it. What they still had to do goes to the others.",
   "delete-profile.consent": "The agreement someone with parental responsibility gave for {name} is kept for a year as proof, with {name}’s name and birth date. Nobody in the household sees it.",
-  "delete-profile.consent-name": "The agreement someone with parental responsibility gave for {name} is kept for a year as proof, with {name}’s name. Nobody in the household sees it."
+  "delete-profile.consent-name": "The agreement someone with parental responsibility gave for {name} is kept for a year as proof, with {name}’s name. Nobody in the household sees it.",
+  "account.data-title": "Your data",
+  "account.data-intro": "Get a copy of everything Householdr keeps about you, from every household you’re in or have left, in one JSON file.",
+  "account.data-ask": "Ask for a copy of your data",
+  "account.data-preparing": "Your copy is being made. You get an e-mail when it’s ready.",
+  "account.data-ready": "Your copy is ready. You can download it here for 24 hours from when it was made.",
+  "account.data-download": "Download your data",
+  "account.data-again": "Ask for a new copy",
+  "account.data-failed": "No new copy is being made",
+  "account.data-later": "You asked for several copies in a short time. Try again later.",
+  "email.data-export-ready.subject": "Your Householdr data is ready to download",
+  "email.data-export-ready.done": "The copy of your data that you asked for is ready.",
+  "email.data-export-ready.action": "Download it from your account",
+  "email.data-export-ready.expiry": "You need to be signed in. It’s there for 24 hours, then it’s deleted.",
+  "email.data-export-ready.not-you": "Wasn’t it you? Then someone else is signed in to your account. Sign out all other devices on its security page, and change your password if you have one."
 }

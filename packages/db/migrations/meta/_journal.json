@@ -449,6 +449,13 @@
       "when": 1797985657922,
       "tag": "0063_profile-deletion",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797986794488,
+      "tag": "0064_data-exports",
+      "breakpoints": true
     }
   ]
 }

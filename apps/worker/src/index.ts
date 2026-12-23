@@ -8,7 +8,9 @@ import {
   type VapidSettings,
 } from '@householdr/adapters';
 import {
+  buildDataExport,
   connect,
+  deleteExpiredExports,
   deleteExpiredNotifications,
   jobQueue,
   type Jobs,
@@ -162,6 +164,21 @@ export async function workQueues(context: WorkerContext) {
   // Like the other deletions, behind no flag (ADR-0012 §5, clarification).
   await queue.work<Jobs['expired-account-emails']>('expired-account-emails', () =>
     deleteOldAccountEmails(context),
+  );
+  // With each job's tries, so the last one can give up.
+  await queue.work<Jobs['data-export'], unknown, { includeMetadata: true }>(
+    'data-export',
+    { includeMetadata: true },
+    async (jobs) => {
+      for (const job of jobs) {
+        const last = job.retryCount >= job.retryLimit;
+        await buildDataExport({ ...context, queue }, job.data.id, { last });
+      }
+    },
+  );
+  // Like the other deletions, behind no flag (ADR-0012 §5).
+  await queue.work<Jobs['expired-data-exports']>('expired-data-exports', () =>
+    deleteExpiredExports(context),
   );
   // Unlike the features it serves, behind no flag: what was kept is deleted in time whatever is
   // switched off since (ADR-0012 §5).

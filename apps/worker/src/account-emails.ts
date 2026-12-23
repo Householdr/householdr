@@ -89,6 +89,13 @@ const links = {
     m['email.email-change.expiry'],
     m['email.email-change.not-you'],
   ],
+  'data-export-ready': [
+    m['email.data-export-ready.subject'],
+    m['email.data-export-ready.done'],
+    m['email.data-export-ready.action'],
+    m['email.data-export-ready.expiry'],
+    m['email.data-export-ready.not-you'],
+  ],
 } as const;
 
 /**

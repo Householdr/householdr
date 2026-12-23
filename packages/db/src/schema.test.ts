@@ -6,6 +6,7 @@ import {
   accountEmails,
   accounts,
   credentials,
+  dataExports,
   notificationPreferences,
   pushSubscriptions,
   sessions,
@@ -1073,6 +1074,25 @@ describe('accounts and sessions (ADR-0010)', () => {
     expect(await refusal(email({ email: 'kim@example.org' }, 'newsletter'))).toBe(
       'account_emails_kind',
     );
+  });
+});
+
+describe('data_exports (ADR-0012 §6, clarification)', () => {
+  it('holds one per account, downloaded only once it is built, and goes with the account', async () => {
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'Robin', email: 'export@example.org', culture: 'en-BE' })
+      .returning();
+    if (!account) throw new Error('No account');
+    const add = (fields: Partial<typeof dataExports.$inferInsert>) =>
+      db
+        .insert(dataExports)
+        .values({ accountId: account.id, expiresAt: new Date('2026-10-09T08:00:00Z'), ...fields });
+    expect(await refusal(add({ downloaded: true }))).toBe('data_exports_downloaded');
+    expect(await refusal(add({}))).toBeUndefined();
+    expect(await refusal(add({}))).toBe('data_exports_accountId_unique');
+    await db.delete(accounts).where(eq(accounts.id, account.id));
+    expect(await db.$count(dataExports, eq(dataExports.accountId, account.id))).toBe(0);
   });
 });
 

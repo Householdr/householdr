@@ -1,17 +1,26 @@
+import { buildDataExport, jobQueue, type JobQueue } from '@householdr/application';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
+import { GET } from './export/+server';
 
 // The account page maps the account's own details to the page and its form to the use case
 // (TEST-4), against a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
-vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
+let queue: JobQueue;
+vi.mock('#lib/server/auth.js', () => ({
+  authContext: () => Promise.resolve({ ...test.context, queue }),
+}));
 beforeAll(async () => {
   test = await testSignInContext();
+  queue = await jobQueue(test.context.db).start();
 });
-afterAll(() => test.close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await test.close();
+});
 
 const on = { 'sign-in': true, 'account-page': true };
 
@@ -53,10 +62,14 @@ describe('the account page (ADR-0012 §6)', () => {
   it('shows the name and e-mail address, saves a corrected name, and shows it', async () => {
     const { session, email } = await signedIn();
     const locals = { flags: on, session };
-    expect(await opened(locals)).toEqual({ details: { name: 'Robin', email, version: 1 } });
+    expect(await opened(locals)).toEqual({
+      details: { name: 'Robin', email, version: 1 },
+      dataExport: null,
+    });
     expect(await named(locals, { name: 'Robin Peeters', version: '1' })).toEqual({ saved: true });
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin Peeters', email, version: 2 },
+      dataExport: null,
     });
   });
 
@@ -93,4 +106,84 @@ describe('the account page (ADR-0012 §6)', () => {
     expect(await opened({ flags, session })).toBe(404);
     expect(await named({ flags, session }, { name: 'Rob', version: '1' })).toBe(404);
   });
+});
+
+describe('Download my data on the account page (ADR-0012 §6, clarification)', () => {
+  const withExport = { ...on, 'data-export': true };
+  const asked = (locals: object) =>
+    outcome(() => actions.export({ locals } as unknown as Parameters<typeof actions.export>[0]));
+  const download = (locals: object) =>
+    outcome(async () => GET({ locals } as unknown as Parameters<typeof GET>[0]));
+  /** Builds the export the account asked for, as the worker does. */
+  const built = async (account: string) => {
+    const { rows } = await test.context.db.$client.query<{ id: string }>(
+      'select id from auth.data_exports where account_id = $1',
+      [account],
+    );
+    const [row] = rows;
+    if (!row) throw new Error('No export');
+    await buildDataExport({ ...test.context, queue }, row.id);
+  };
+
+  it('is asked for, prepared, downloaded as a file no cache keeps, and can be asked for again', async () => {
+    const { session, email } = await signedIn();
+    const locals = { flags: withExport, session };
+    expect(await opened(locals)).toMatchObject({ dataExport: 'none' });
+    expect(await download(locals)).toBe('/account');
+    expect(await asked(locals)).toEqual({ exportLater: false });
+    // Again, as from another device: there is one already.
+    expect(await asked(locals)).toEqual({ exportLater: false });
+    expect(await opened(locals)).toMatchObject({ dataExport: 'preparing' });
+    expect(await download(locals)).toBe('/account');
+
+    await built(session.accountId);
+    expect(await opened(locals)).toMatchObject({ dataExport: 'ready' });
+    const response = await download(locals);
+    if (!(response instanceof Response)) throw new Error('No file');
+    expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8');
+    expect(response.headers.get('content-disposition')).toBe(
+      'attachment; filename="householdr-data.json"',
+    );
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(await response.json()).toMatchObject({ account: { name: 'Robin', email } });
+    expect(await opened(locals)).toMatchObject({ dataExport: 'downloaded' });
+  });
+
+  it('gives nobody another account’s', async () => {
+    const { session } = await signedIn();
+    await asked({ flags: withExport, session });
+    await built(session.accountId);
+    const other = await signedIn();
+    expect(await download({ flags: withExport, session: other.session })).toBe('/account');
+    expect(await opened({ flags: withExport, session: other.session })).toMatchObject({
+      dataExport: 'none',
+    });
+  });
+
+  it('says to try later once the account has asked too often (ADR-0017 §5)', async () => {
+    const { session } = await signedIn();
+    const locals = { flags: withExport, session };
+    for (let time = 0; time < 3; time++) {
+      await asked(locals);
+      await built(session.accountId);
+      await download(locals);
+    }
+    expect(await asked(locals)).toEqual({ status: 429, data: { exportLater: true } });
+  });
+
+  it('sends whoever isn’t signed in to sign in', async () => {
+    const locals = { flags: withExport, session: null };
+    expect(await asked(locals)).toBe('/sign-in');
+    expect(await download(locals)).toBe('/sign-in');
+  });
+
+  it.each(['data-export', 'account-page', 'sign-in'])(
+    'doesn’t exist without %s (CODE-20)',
+    async (flag) => {
+      const { session } = await signedIn();
+      const locals = { flags: { ...withExport, [flag]: false }, session };
+      expect(await asked(locals)).toBe(404);
+      expect(await download(locals)).toBe(404);
+    },
+  );
 });
