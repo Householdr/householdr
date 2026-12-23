@@ -15,6 +15,7 @@ import { cookiesFrom, type Cookie } from './cookies';
 import { addressPrefix } from './counter-keys';
 import { deviceOf, type DeviceNames } from './device';
 import { AccountGone, holdAccount, whileSignedIn } from './holds';
+import { rememberBrowser } from './known-browsers';
 import { signedInRecently } from './passkeys';
 import { recordDeviceApproval, recordSignIn } from './security-records';
 import type { Session } from './sessions';
@@ -124,9 +125,12 @@ export async function askToSignIn(
   return { ok: true, cookie };
 }
 
+/** What 32 random bytes look like in base64url. */
+const madeHere = /^[\w-]{43}$/;
+
 /** A browser's secret, if it could be one. */
 const usable = (secret: string | undefined) =>
-  secret && /^[\w-]{43}$/.test(secret) ? secret : undefined;
+  secret && madeHere.test(secret) ? secret : undefined;
 
 /** The request of the browser with `secret` that still waits to be approved or collected, if any. */
 async function openRequest(
@@ -324,6 +328,8 @@ export async function collectSession(
         returnHeaders: true,
       });
       await recordSignIn({ ...context, db: tx }, accountId, client);
+      // The approval's e-mail told the account's holder already.
+      await rememberBrowser({ ...context, db: tx }, accountId, client);
       return { ok: true, cookies: cookiesFrom(headers) };
     });
   } catch (error) {

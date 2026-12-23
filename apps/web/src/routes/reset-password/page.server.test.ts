@@ -17,6 +17,7 @@ import {
 } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { browserCookie } from '#lib/server/client.js';
 import { actions, load } from './+page.server';
 
 // The new-password route maps the results of `auth` to a redirect or form errors (TEST-4), against
@@ -110,18 +111,20 @@ const submit = async (
   body.set('password', typed);
   if (code !== undefined) body.set('code', code);
   const remove = vi.fn();
+  const set = vi.fn();
   const event = {
     locals: { flags },
     request: new Request('https://householdr.example.org/reset-password', {
       method: 'POST',
       body,
     }),
-    cookies: { get: (name: string) => (name === cookie ? token : undefined), delete: remove },
+    cookies: { get: (name: string) => (name === cookie ? token : undefined), set, delete: remove },
+    getClientAddress: () => '192.0.2.1',
   } as unknown as Parameters<typeof actions.default>[0];
   try {
-    return { returned: await actions.default(event), remove };
+    return { returned: await actions.default(event), remove, set };
   } catch (thrown) {
-    return { thrown, remove };
+    return { thrown, remove, set };
   }
 };
 
@@ -165,11 +168,17 @@ describe('the new-password page (ADR-0010 §8)', () => {
 
   it('saves the new password, forgets the link and goes to the sign-in page', async () => {
     const { email, token } = await linked();
-    const { thrown, remove } = await submit(token, newPassword);
+    const { thrown, remove, set } = await submit(token, newPassword);
     expect(isRedirect(thrown) && thrown).toMatchObject({
       status: 303,
       location: '/sign-in?password=changed',
     });
+    // Its browser is recognised from now on (ADR-0010 §2, clarification).
+    expect(set).toHaveBeenCalledExactlyOnceWith(
+      browserCookie.name,
+      expect.any(String),
+      browserCookie.options,
+    );
     expect(remove).toHaveBeenCalledExactlyOnceWith(cookie, expect.objectContaining({ path: '/' }));
     expect(await signsIn(email, newPassword)).toBe(true);
     expect(await signsIn(email, password)).toBe(false);

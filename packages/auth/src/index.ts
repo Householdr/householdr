@@ -33,6 +33,7 @@ export {
   findAskingDevice,
   type AskingDevice,
 } from './device-sign-in';
+export { forgetOldBrowsers } from './known-browsers';
 export { factorChallenge, type Factor, type FactorChange, type FactorFailure } from './factor';
 export { confirmWithPasskey, passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
 export { type Terms } from './passkey-sign-up';

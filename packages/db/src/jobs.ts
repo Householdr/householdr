@@ -37,7 +37,10 @@ export interface Jobs {
    * clarification).
    */
   'expired-account-emails': Record<string, never>;
-  /** Deletes the security records older than 90 days, every night: carries nothing (ADR-0012 §5). */
+  /**
+   * Deletes the security records older than 90 days, and the browsers that last signed in a year ago,
+   * every night: carries nothing (ADR-0012 §5).
+   */
   'expired-security-records': Record<string, never>;
   /** Deletes requests to sign in from another device, 7 days on: carries nothing (ADR-0012 §5). */
   'expired-device-requests': Record<string, never>;

@@ -221,7 +221,7 @@ describe('the passkey e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
   });
 });
 
-describe('the two-factor e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
+describe('the e-mails about two-factor and new devices (ADR-0010 §2, ADR-0014 §2)', () => {
   it('say what changed and what to do if it wasn’t you, with no link and no code', () => {
     const on = written({ kind: 'two-factor-on', to: 'robin@example.org' });
     expect(on.subject).toBe('Two-factor authentication was turned on for your Householdr account');
@@ -239,7 +239,11 @@ describe('the two-factor e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
     expect(approved.subject).toBe('A new device can sign in to your Householdr account');
     expect(approved.text).toContain('on a device that was signed in already');
     expect(approved.text).toContain('On the security page, sign out all other devices');
-    for (const mail of [on, off, codes, approved]) {
+    const browser = written({ kind: 'new-browser', to: 'robin@example.org' });
+    expect(browser.subject).toBe('New sign-in to your Householdr account');
+    expect(browser.text).toContain('in a browser that wasn’t used for it before');
+    expect(browser.text).toContain('“Forgot your password?”');
+    for (const mail of [on, off, codes, approved, browser]) {
       expect(mail.html).not.toContain('<a ');
       expect(mail.text).not.toMatch(/[a-z0-9]{5}-[a-z0-9]{5}/);
     }

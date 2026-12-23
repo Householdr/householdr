@@ -1,6 +1,7 @@
 import { recoversPasskey, resetLink, setNewPassword } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { clientOf, keepBrowser } from '#lib/server/client.js';
 import { resetCookie } from '#lib/server/reset-link.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -31,20 +32,24 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
 
 export const actions = {
   // Sets the new password with the link's token, and a code if two-factor is on (ADR-0010 §8).
-  default: async ({ locals, request, cookies }) => {
+  default: async ({ locals, request, cookies, getClientAddress }) => {
     needsFlag(locals);
     const form = await request.formData();
     const token = cookies.get(resetCookie.name);
     const context = await authContext();
-    const result = await setNewPassword(context, {
-      token,
-      password: form.get('password'),
-      code: form.get('code'),
-    });
+    const client = clientOf({ request, cookies, getClientAddress });
+    const result = await setNewPassword(
+      context,
+      { token, password: form.get('password'), code: form.get('code') },
+      client,
+    );
     if (result.ok || result.error === 'expired') {
       cookies.delete(resetCookie.name, resetCookie.options);
     }
-    if (result.ok) redirect(303, '/sign-in?password=changed');
+    if (result.ok) {
+      keepBrowser(cookies, client);
+      redirect(303, '/sign-in?password=changed');
+    }
     if (result.error === 'wait') {
       const seconds = result.until.since(context.clock.now()).total('seconds');
       return fail(429, { error: result.error, seconds: Math.ceil(seconds) });

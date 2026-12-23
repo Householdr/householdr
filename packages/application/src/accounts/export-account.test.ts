@@ -93,6 +93,10 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'id account_id approved_by',
     why: 'ids; the account itself approved it',
   },
+  'auth.known_browsers': {
+    out: 'id account_id browser_hash used_at',
+    why: 'a hash that says nothing without the browser’s own cookie',
+  },
   'auth.device_requests': {
     out: 'id device_hash code_hash browser system created_at expires_at account_id approved_by_session used_at',
     why: 'hashes of what no longer works; the device is in its security records',

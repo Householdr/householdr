@@ -502,6 +502,18 @@
     "note": "For someone who didn't approve a device. The quoted text is the security page's button, and must match it.",
     "needsReview": ["nl"]
   },
+  "email.new-browser.subject": {
+    "note": "Subject of the e-mail sent when a browser that hadn't signed in to the account before does (ADR-0010 §2).",
+    "needsReview": ["nl"]
+  },
+  "email.new-browser.done": {
+    "note": "First lines of the e-mail: what happened, and why it can be the person's own usual device.",
+    "needsReview": ["nl"]
+  },
+  "email.new-browser.not-you": {
+    "note": "For someone who didn't sign in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "needsReview": ["nl"]
+  },
   "sign-in.forgot-password": {
     "note": "Link on the sign-in page to ask for a password reset. The password-changed e-mail quotes it, so keep both the same.",
     "needsReview": ["nl"]
