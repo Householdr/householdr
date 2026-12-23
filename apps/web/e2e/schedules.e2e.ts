@@ -157,16 +157,9 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a head keeps a rule to part of the year, which the list says in words (ADR-0004 §2)', async ({
       page,
-      context,
-      baseURL,
       accounts,
       account,
     }) => {
-      await forceFlags(context, baseURL, {
-        'sign-in': true,
-        onboarding: true,
-        'schedule-seasons': true,
-      });
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
