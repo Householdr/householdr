@@ -47,7 +47,6 @@ const on = {
   passkeys: true,
   'two-factor': false,
   leaving: false,
-  'page-transitions': false,
   notifications: false,
   'notification-preferences': false,
   'push-notifications': false,
@@ -59,7 +58,6 @@ const on = {
   swaps: false,
   'profile-corrections': false,
   'profile-deletion': false,
-  'password-change': false,
   'email-change': false,
   'data-export': false,
 };

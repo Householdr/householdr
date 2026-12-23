@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   deviceOf,
   expect,
@@ -16,6 +17,9 @@ const flags = { 'sign-in': true };
 const firefoxOnLinux = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
 const safariOnIphone =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1';
+
+/** The section with the signed-in devices, whose status says what became of them. */
+const signedIn = (page: Page) => page.getByRole('region', { name: 'Signed-in devices' });
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -50,7 +54,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page);
 
       await other.getByRole('button', { name: 'Sign out' }).click();
-      await expect(page.getByRole('status')).toHaveText('That device is signed out.');
+      await expect(signedIn(page).getByRole('status')).toHaveText('That device is signed out.');
       await expect(other).toHaveCount(0);
       if (javaScriptEnabled) {
         await expect(page.getByRole('heading', { name: 'Signed-in devices' })).toBeFocused();
@@ -85,7 +89,7 @@ test('signs every other device out at once', async ({ page, browser, account }) 
   await expect(page.getByRole('listitem')).toHaveCount(3);
 
   await page.getByRole('button', { name: 'Sign out all other devices' }).click();
-  await expect(page.getByRole('status')).toHaveText('All other devices are signed out.');
+  await expect(signedIn(page).getByRole('status')).toHaveText('All other devices are signed out.');
   await expect(page.getByRole('listitem')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Sign out all other devices' })).toHaveCount(0);
   for (const other of others) {
