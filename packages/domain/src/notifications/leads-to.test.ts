@@ -6,6 +6,7 @@ describe('leadsTo (ADR-0014 §6, clarification)', () => {
     expect(leadsTo('membership.ended')).toBe('household');
     expect(leadsTo('guardianship.ended')).toBe('household');
     expect(leadsTo('head.named')).toBe('household');
+    expect(leadsTo('head.proposed')).toBe('household');
   });
 
   it('leads one about a plan or a swap in it to the plan', () => {

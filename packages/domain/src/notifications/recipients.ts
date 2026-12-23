@@ -5,8 +5,8 @@ import type { Role } from '../permissions/household';
  * §2): a week's draft is ready for the heads to review, a week's plan is published, a member's plan
  * changed, a swap is proposed, accepted, declined, or closed as it no longer applies, a member is
  * no longer in the household, as they left or were removed, the household's last head named an
- * adult head as they left, a child's profile became an adult's, which ends its guardianship
- * (ADR-0029), or fixed tasks of a member's are due soon.
+ * adult head as they left, a head proposed an adult as head, a child's profile became an adult's,
+ * which ends its guardianship (ADR-0029), or fixed tasks of a member's are due soon.
  */
 export type NotificationKind =
   | 'plan.drafted'
@@ -19,6 +19,7 @@ export type NotificationKind =
   | 'membership.ended'
   | 'head.named'
   | 'guardianship.ended'
+  | 'head.proposed'
   | 'reminder.due';
 
 /** A member of the household, as notifications see them. */
@@ -58,6 +59,11 @@ export type NotificationEvent =
       member: string;
     }
   | {
+      kind: 'head.proposed';
+      /** The adult a head asks to become head. */
+      member: string;
+    }
+  | {
       kind: 'guardianship.ended';
       /** The members who were the profile's guardians. */
       guardians: ReadonlySet<string>;
@@ -67,9 +73,9 @@ export type NotificationEvent =
  * The members told about `event` (ADR-0014 §2, ADR-0006 §5, clarifications): heads for a draft
  * ready for review, each member with an occurrence in a published plan, each member whose plan
  * changed, the member a swap is proposed to, the member who proposed it once it is answered or
- * closed, heads for a member no longer in the household, the adult named head, and the guardians of
- * a child's profile that became an adult's. Only members with an account, who can read it, and never
- * `actor`, whose own action it was: a head who removed the member.
+ * closed, heads for a member no longer in the household, the adult named or proposed as head, and
+ * the guardians of a child's profile that became an adult's. Only members with an account, who can
+ * read it, and never `actor`, whose own action it was: a head who removed the member.
  */
 export function recipients(
   event: NotificationEvent,
@@ -92,6 +98,7 @@ export function recipients(
       case 'swap.closed':
         return member.id === event.from;
       case 'head.named':
+      case 'head.proposed':
         return member.id === event.member;
       case 'guardianship.ended':
         return event.guardians.has(member.id);

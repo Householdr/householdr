@@ -46,6 +46,7 @@ const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {
   'swap.closed': 'swaps',
   // The row of being asked to become head, or named head (ADR-0014 §2).
   'head.named': 'head',
+  'head.proposed': 'head',
 };
 
 /** The category a notification of `kind` is chosen by. */

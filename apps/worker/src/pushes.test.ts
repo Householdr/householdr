@@ -222,6 +222,12 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       body: 'You’re head now: the household’s last head named you when they left.',
       path: '/households/h-1',
     });
+    // Asked to become head, never by whom.
+    expect(pushContent({ ...push, about: { kind: 'head.proposed' } }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'You were asked to become head of the household.',
+      path: '/households/h-1',
+    });
   });
 
   it('says how many of the member’s tasks changed, never why', () => {

@@ -15,13 +15,14 @@ const pages: Record<NotificationKind, NotificationPage> = {
   'membership.ended': 'household',
   'head.named': 'household',
   'guardianship.ended': 'household',
+  'head.proposed': 'household',
   'reminder.due': 'plan',
 };
 
 /**
  * The page a notification of `kind` leads to, from its list and its push alike (ADR-0014 §6,
- * clarification): the household's page for one about its members or its heads, where its
- * members are and a named head is asked whether they take it on (ADR-0010 §3); the plan for the
+ * clarification): the household's page for one about its members or its heads, where its members
+ * are and a named or proposed head is asked whether they take it on (ADR-0010 §3); the plan for the
  * others.
  */
 export function leadsTo(kind: NotificationKind): NotificationPage {

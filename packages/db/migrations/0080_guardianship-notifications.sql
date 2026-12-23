@@ -1,6 +1,6 @@
 ALTER TABLE "notifications" DROP CONSTRAINT "notifications_kind";--> statement-breakpoint
 ALTER TABLE "notifications" DROP CONSTRAINT "notifications_subject_id";--> statement-breakpoint
 ALTER TABLE "notifications" DROP CONSTRAINT "notifications_in_app_only";--> statement-breakpoint
-ALTER TABLE "notifications" ADD CONSTRAINT "notifications_kind" CHECK ("notifications"."kind" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'guardianship.ended', 'reminder.due'));--> statement-breakpoint
+ALTER TABLE "notifications" ADD CONSTRAINT "notifications_kind" CHECK ("notifications"."kind" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'reminder.due'));--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_subject_id" CHECK ("notifications"."kind" in ('membership.ended', 'guardianship.ended') or "notifications"."subject_id" is null);--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_in_app_only" CHECK ("notifications"."kind" not in ('membership.ended', 'guardianship.ended') or ("notifications"."push_after" is null and "notifications"."email_after" is null and "notifications"."same_day_after" is null));
