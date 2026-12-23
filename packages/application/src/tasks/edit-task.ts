@@ -155,7 +155,7 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
     if (sharing) {
       scheduleId = sharing.id;
     } else if (dates && schedule && !sameRepeat && !ownDates) {
-      // The schedule has its own version (ADR-0019 §5); another task on it may just have changed it.
+      // The schedule has its own version (ADR-0019 §5).
       const [rewritten] = await tx
         .update(schedules)
         .set({ ...storedSchedule(dates), version: nextVersion(schedules) })

@@ -1,9 +1,10 @@
 import { occurrences, schedules, tasks, type Database, type Transaction } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { lockWaits } from '../testing';
 import { addTask } from './add-task';
 import { addArea, listAreas, removeArea } from './areas';
 import { editTask } from './edit-task';
@@ -293,19 +294,7 @@ describe('tasks that share a schedule (ADR-0004 §1, clarification)', () => {
 });
 
 /** Waits until `count` connections to this database wait for another one's lock. */
-const blocked = (count: number) =>
-  expect
-    .poll(
-      async () => {
-        const { rows } = await db.execute(
-          sql`select pid from pg_stat_activity
-          where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
-        );
-        return rows.length;
-      },
-      { timeout: 4_000 },
-    )
-    .toBe(count);
+const blocked = (count: number) => expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(count);
 
 describe('new dates for tasks that share them, at the same moment as another change (TEST-10)', () => {
   /**
