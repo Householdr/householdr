@@ -123,6 +123,7 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
       { email, reason: 'misuse', caseNumber: 'Robin, who called' },
       { email, reason: 'misuse' },
       { email: 'nobody', reason: 'misuse', caseNumber: '1' },
+      { account: 'not-an-id', reason: 'misuse', caseNumber: '1' },
       { account: id, email, reason: 'misuse', caseNumber: '1' },
       { reason: 'misuse', caseNumber: '1' },
     ]) {

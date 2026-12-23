@@ -410,11 +410,12 @@ These are excluded on purpose, however often they are requested:
   > entry in the activity log (§5), as nobody in the household did it. While a household is paused, no
   > other invitation to it works.
 
-  > **Clarification (2026-12-23):** suspending an account is built, with its commands for the
-  > operator. This replaces "isn't built yet" and "isn't built before that" in the clarifications
-  > above. What was still to decide there is in
-  > [ADR-0030](0030-recovery-codes-for-every-account.md) §3 and §4. Suspending a whole household still
-  > isn't built.
+  > **Clarification (2026-12-23):** the operator's commands for suspending an account, lifting that,
+  > inviting the head of a paused household again and closing one are built. This replaces "isn't
+  > built yet" and "isn't built before that" in the clarifications above. What was still to decide
+  > there is in [ADR-0030](0030-recovery-codes-for-every-account.md) §3 and §4. The commands of §2,
+  > clarification, for someone who is suspended aren't built yet, nor is suspending a whole
+  > household.
 
 ## Alternatives considered
 
