@@ -139,4 +139,23 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
       { name: 'started_households', result: 'SETOF uuid' },
     ]);
   });
+
+  it('run only for who was granted them, and find their tables in our schema alone', async () => {
+    // Every one in the database that runs with its owner's rights, so a new one is covered by itself.
+    const { rows } = await db.execute<{ name: string; anyone: boolean; settings: string[] }>(sql`
+      select p.oid::regprocedure::text as name,
+        has_function_privilege('public', p.oid, 'execute') as anyone,
+        p.proconfig as settings
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where p.prosecdef and n.nspname not in ('pg_catalog', 'information_schema')`);
+    expect(rows).not.toEqual([]);
+    expect(rows).toEqual(
+      rows.map(({ name }) => ({
+        name,
+        anyone: false,
+        // Temporary tables last, or a caller's own would be read as ours.
+        settings: ['search_path=public, pg_temp'],
+      })),
+    );
+  });
 });
