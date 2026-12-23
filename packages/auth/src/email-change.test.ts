@@ -21,7 +21,14 @@ import { requestPasswordReset, setNewPassword, type PasswordResetContext } from 
 import { currentSession } from './sessions';
 import { signInWithPassword } from './sign-in';
 import { deleteExpiredLinks } from './sign-up';
-import { createTestAccount, testPasswordFactor, testSignInContext } from './testing';
+import {
+  addTestPasskey,
+  createTestAccount,
+  testAuthenticator,
+  testPasskeyFactor,
+  testPasswordFactor,
+  testSignInContext,
+} from './testing';
 
 // Changing the account's e-mail address (ADR-0010 §1, §2, §6, ADR-0014 §2, ADR-0018 §1), on a real
 // database (TEST-11). Invented accounts and addresses (TEST-8).
@@ -60,7 +67,7 @@ const signedIn = async () => {
   const headers = new Headers({ cookie: `${cookie.name}=${encodeURIComponent(cookie.value)}` });
   const { session } = await currentSession(test.context.auth, headers);
   if (!session) throw new Error('No session');
-  return { session, email };
+  return { session, email, cookie };
 };
 
 /** The address of the account `accountId` now. */
@@ -242,16 +249,17 @@ describe('requestEmailChange (ADR-0010 §1, §2, ADR-0028 §3)', () => {
   });
 
   it('takes 12 requests a day from one account, an hour apart (ADR-0017 §5, clarification)', async () => {
-    const { session } = await signedIn();
+    const { session, cookie } = await signedIn();
+    // A passkey as the factor of all 15 requests: checking a password is slow by design.
+    const authenticator = testAuthenticator();
+    const added = await addTestPasskey(context, session, cookie, client, factor, authenticator);
+    if (!added.ok) throw new Error(`No passkey: ${added.error}`);
     const start = context.clock.now();
-    /** Asks for a new address `hours` after the start, just signed in then (ADR-0010 §6). */
+    /** Asks for a new address `hours` after the start. */
     const askAfter = async (hours: number, seconds = 0) => {
       const then = start.add({ hours, seconds });
-      await test.context.db
-        .update(sessions)
-        .set({ createdAt: new Date(then.epochMilliseconds) })
-        .where(eq(sessions.id, session.id));
-      return requestEmailChange(at(then), session, { email: newAddress() }, factor);
+      const passkey = await testPasskeyFactor(context, session, cookie, 'email', authenticator);
+      return requestEmailChange(at(then), session, { email: newAddress() }, passkey);
     };
     for (let hour = 0; hour < 12; hour++) expect((await askAfter(hour)).ok).toBe(true);
     expect(await askAfter(12)).toEqual({ ok: false, error: 'later' });
