@@ -9,13 +9,11 @@ import {
 } from './fixtures';
 
 // A head changes the household's settings (ADR-0007 §2) from what they saw (ADR-0019 §5), and the
-// activity log shows every member that they did (ADR-0018 §5). Behind their flags (CODE-20).
+// activity log shows every member that they did (ADR-0018 §5).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  'household-settings': true,
-  'activity-log': true,
 };
 
 /**

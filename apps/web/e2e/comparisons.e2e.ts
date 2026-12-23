@@ -4,9 +4,9 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 
 // The comparison game: a member says which of two tasks is harder for them, shown in a random
 // order, and sees what their answers change as an order of their tasks, without figures, which
-// nobody else sees (ADR-0003 §3a, §5 and clarifications). Behind its flag (CODE-20).
+// nobody else sees (ADR-0003 §3a, §5 and clarifications).
 
-const flags = { 'sign-in': true, onboarding: true, comparisons: true };
+const flags = { 'sign-in': true, onboarding: true };
 const title = 'What’s hard for you';
 const order = 'What’s hard for you, hardest first';
 const noAnswers =
@@ -160,20 +160,6 @@ test('another member sees none of a member’s answers, and the other way round'
 
   await page.reload();
   await expect(yours.getByRole('listitem')).toHaveText(before);
-});
-
-test('the game isn’t there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, comparisons: false });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: title })).toHaveCount(0);
-  expect((await page.goto(`/households/${id}/comparisons`))?.status()).toBe(404);
 });
 
 test('a household’s game is not found for anyone outside it', async ({

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Heads put a task on an advanced schedule of rules and dates, which the list says in words
-// (ADR-0004 §3, clarifications). Behind the tasks' flag (CODE-20).
+// (ADR-0004 §3, clarifications).
 
 /** The form that adds a task, apart from the one for one-off tasks beside it (ADR-0006 §3). */
 const adding = (page: Page) => page.getByRole('region', { name: 'Add a task' });
@@ -12,7 +12,7 @@ const fromNow = (days: number) =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true, tasks: true });
+  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
 });
 
 for (const javaScriptEnabled of [true, false]) {

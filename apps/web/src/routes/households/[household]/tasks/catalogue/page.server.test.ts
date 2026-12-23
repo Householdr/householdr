@@ -44,8 +44,6 @@ const founded = async () => {
   return { householdId: result.householdId, member: { ...member, twoFactor: true } };
 };
 
-const on = { flags: { tasks: true, templates: true } };
-
 const opened = async (locals: object, answers = '') => {
   const url = new URL(`https://householdr.example.org/${answers}`);
   try {
@@ -65,7 +63,7 @@ const shown = async (locals: object, answers?: string) => {
 
 /** Sends the form with `fields`, each name once or, for the ticks, any number of times. */
 const sent = async (
-  locals: { flags: Record<string, boolean>; membership: { householdId: string } },
+  locals: { membership: { householdId: string } },
   fields: [string, string][],
 ) => {
   const body = new FormData();
@@ -85,7 +83,7 @@ const sent = async (
 describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
   it('shows a head every template by area, in the reader’s language, with how often and how long', async () => {
     const membership = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     const page = await shown(locals);
     // The test clock reads 10:00 on 8 October 2026 in Brussels.
     expect(page).toMatchObject({ household: 'Ash Lane', today: '2026-10-08' });
@@ -124,7 +122,7 @@ describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
 
   it('reads the answers about the home from its address (ADR-0007 §2 step 3)', async () => {
     const membership = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     const preselected = async (answers?: string) => {
       const page = await shown(locals, answers);
       const offers = page.areas.flatMap(({ templates }) => templates);
@@ -150,7 +148,7 @@ describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
 
   it('adds the ticked templates, then leads to the task list, which no longer lists them here', async () => {
     const membership = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     const result = await sent(locals, [
       ['template', 'cook-dinner'],
       ['template', 'clean-oven'],
@@ -175,7 +173,7 @@ describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
 
   it('leads to step 5 in setup when a task it adds follows an outside calendar (ADR-0007 §2)', async () => {
     const membership = await founded();
-    const result = await sent({ ...on, membership }, [
+    const result = await sent({ membership }, [
       ['template', 'cook-dinner'],
       ['template', 'bin-paper'],
     ]);
@@ -187,7 +185,7 @@ describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
 
   it('keeps what was ticked and typed, and says why it won’t do (UI-10)', async () => {
     const membership = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     const refused = async (fields: [string, string][]) => {
       const result = await sent(locals, fields);
       return isActionFailure(result) ? result.data : result;
@@ -237,7 +235,7 @@ describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
 
   it('matches the catalogue’s areas by the household’s language, not the head’s (ADR-0007 §6, clarification)', async () => {
     const membership = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     const context = { db: test.context.db, clock: test.context.clock, ...membership };
     await addArea(context, { name: 'Kitchen', areaNames: catalogueAreaNames() });
     // The household reads the catalogue's kitchen as "Kitchen", whoever adds it.
@@ -249,17 +247,14 @@ describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
     expect(areas.ok && areas.areas.map(({ name }) => name)).toEqual(['Kitchen']);
   });
 
-  it('is there for heads only, and only with its flag and the tasks’', async () => {
+  it('is there for heads only', async () => {
     const founding = await founded();
     const adult = { ...founding, member: { ...founding.member, role: 'adult' } };
-    expect(await opened({ ...on, membership: adult })).toBe(403);
-    expect(await sent({ ...on, membership: adult }, [['template', 'mop']])).toBe(403);
-    for (const flags of [
-      { tasks: true, templates: false },
-      { tasks: false, templates: true },
-    ]) {
-      expect(await opened({ flags, membership: founding })).toBe(404);
-      expect(await sent({ flags, membership: founding }, [['template', 'mop']])).toBe(404);
-    }
+    expect(await opened({ membership: adult })).toBe(403);
+    expect(await sent({ membership: adult }, [['template', 'mop']])).toBe(403);
+  });
+
+  it('is not found outside a household', async () => {
+    expect(await opened({ membership: null })).toBe(404);
   });
 });

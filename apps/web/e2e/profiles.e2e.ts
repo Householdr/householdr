@@ -8,7 +8,6 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 const flags = {
   'sign-in': true,
   onboarding: true,
-  'activity-log': true,
   'profile-corrections': true,
 };
 

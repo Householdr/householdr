@@ -44,8 +44,6 @@ const founded = async () => {
   return { householdId: result.householdId, member: { ...member, twoFactor: true } };
 };
 
-const on = { flags: { tasks: true } };
-
 const opened = async (locals: object) => {
   try {
     return await load({ locals } as unknown as Parameters<typeof load>[0]);
@@ -84,7 +82,7 @@ const areaOf = async (locals: object, name: string) => {
 describe('a household’s areas page (ADR-0001 §1, clarification)', () => {
   it('adds, renames and removes areas, and shows them', async () => {
     const membership = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     expect(await opened(locals)).toEqual({ household: 'Ash Lane', areas: [], mayChange: true });
     expect(await sent('add', locals, { name: 'Kitchen' })).toEqual({ added: 'Kitchen' });
     const page = await opened(locals);
@@ -100,7 +98,7 @@ describe('a household’s areas page (ADR-0001 §1, clarification)', () => {
 
   it('keeps what was typed, and says why it won’t do (UI-10)', async () => {
     const membership = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     await sent('add', locals, { name: 'Kitchen' });
     const kitchen = await areaOf(locals, 'Kitchen');
     const taken = await sent('add', locals, { name: 'kitchen' });
@@ -125,7 +123,7 @@ describe('a household’s areas page (ADR-0001 §1, clarification)', () => {
 
   it('keeps a catalogue area following the reader until it is renamed (ADR-0007 §6)', async () => {
     const membership = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     const areaId = await catalogueArea({ db: test.context.db, ...membership }, 'kitchen');
     const nameIn = async (locale: 'en' | 'nl') => {
       const shown = await inLanguage(locale, () => opened(locals));
@@ -144,7 +142,7 @@ describe('a household’s areas page (ADR-0001 §1, clarification)', () => {
 
   it('never puts an old name back when saved unchanged after another head renamed it', async () => {
     const membership = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     await sent('add', locals, { name: 'Shed' });
     const kitchen = await catalogueArea({ db: test.context.db, ...membership }, 'kitchen');
     for (const [areaId, was, now] of [
@@ -161,7 +159,7 @@ describe('a household’s areas page (ADR-0001 §1, clarification)', () => {
 
   it('keeps names apart from the catalogue areas as the household reads them, not the head (ADR-0007 §6, clarification)', async () => {
     const membership = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     const kitchen = await catalogueArea({ db: test.context.db, ...membership }, 'kitchen');
     // A head reading in Dutch, in a household in English, who reads that area as "Keuken".
     const taken = await inLanguage('nl', () => sent('add', locals, { name: 'kitchen' }));
@@ -182,11 +180,15 @@ describe('a household’s areas page (ADR-0001 §1, clarification)', () => {
     expect(isActionFailure(renamed) && renamed.data).toMatchObject({ problem: 'taken' });
   });
 
-  it('shows other members the areas but changes none of theirs, and is there only with its flag', async () => {
+  it('shows other members the areas but changes none of theirs', async () => {
     const founding = await founded();
     const adult = { ...founding, member: { ...founding.member, role: 'adult' } };
-    expect(await opened({ ...on, membership: adult })).toMatchObject({ mayChange: false });
-    expect(await sent('add', { ...on, membership: adult }, { name: 'Garden' })).toBe(403);
-    expect(await opened({ flags: { tasks: false }, membership: founding })).toBe(404);
+    expect(await opened({ membership: adult })).toMatchObject({ mayChange: false });
+    expect(await sent('add', { membership: adult }, { name: 'Garden' })).toBe(403);
+  });
+
+  it('is not found outside a household', async () => {
+    expect(await opened({ membership: null })).toBe(404);
+    expect(await sent('add', { membership: null }, { name: 'Garden' })).toBe(404);
   });
 });

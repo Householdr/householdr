@@ -6,7 +6,7 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // the first plan comes; the activity log shows who started it, with what was set for others
 // before, never a value (ADR-0018 §5). Behind the plans' release flag (CODE-20).
 
-const flags = { 'sign-in': true, onboarding: true, plans: true, 'activity-log': true };
+const flags = { 'sign-in': true, onboarding: true, plans: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);

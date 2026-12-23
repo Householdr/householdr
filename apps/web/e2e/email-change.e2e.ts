@@ -247,8 +247,7 @@ test('the account page links to the e-mail address while its flag is on (CODE-20
   baseURL,
   account,
 }) => {
-  const withAccountPage = { ...flags, 'account-page': true };
-  await forceFlags(context, baseURL, withAccountPage);
+  await forceFlags(context, baseURL, flags);
   await signInWithForm(page, account);
   await page.goto('/account');
   const change = page.getByRole('link', { name: 'Change your e-mail address' });
@@ -261,7 +260,7 @@ test('the account page links to the e-mail address while its flag is on (CODE-20
       .getByLabel('New e-mail address'),
   ).toBeVisible();
 
-  await forceFlags(context, baseURL, { ...withAccountPage, 'email-change': false });
+  await forceFlags(context, baseURL, { ...flags, 'email-change': false });
   await page.goto('/account');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Change your e-mail address' })).toHaveCount(0);

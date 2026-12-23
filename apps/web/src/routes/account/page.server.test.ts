@@ -22,7 +22,7 @@ afterAll(async () => {
   await test.close();
 });
 
-const on = { 'sign-in': true, 'account-page': true };
+const on = { 'sign-in': true };
 
 /** A signed-in account of its own, and its address. */
 const signedIn = async () => {
@@ -98,10 +98,8 @@ describe('the account page (ADR-0012 §6)', () => {
     );
   });
 
-  it.each([
-    ['its flag', { 'sign-in': true, 'account-page': false }],
-    ['signing in', { 'sign-in': false, 'account-page': true }],
-  ])('doesn’t exist without %s (CODE-20)', async (_, flags) => {
+  it('doesn’t exist without sign-in (CODE-20)', async () => {
+    const flags = { 'sign-in': false };
     const { session } = await signedIn();
     expect(await opened({ flags, session })).toBe(404);
     expect(await named({ flags, session }, { name: 'Rob', version: '1' })).toBe(404);
@@ -196,13 +194,10 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
     expect(await download(locals)).toBe('/sign-in');
   });
 
-  it.each(['data-export', 'account-page', 'sign-in'])(
-    'doesn’t exist without %s (CODE-20)',
-    async (flag) => {
-      const { session } = await signedIn();
-      const locals = { flags: { ...withExport, [flag]: false }, session };
-      expect(await asked(locals)).toBe(404);
-      expect(await download(locals)).toBe(404);
-    },
-  );
+  it.each(['data-export', 'sign-in'])('doesn’t exist without %s (CODE-20)', async (flag) => {
+    const { session } = await signedIn();
+    const locals = { flags: { ...withExport, [flag]: false }, session };
+    expect(await asked(locals)).toBe(404);
+    expect(await download(locals)).toBe(404);
+  });
 });

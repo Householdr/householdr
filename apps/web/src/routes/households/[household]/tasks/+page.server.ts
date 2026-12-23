@@ -8,12 +8,11 @@ import { areaNameText, byName, nameOf, namesOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * The household's context for the member opening its tasks; the guard has checked that they are
- * one of its members (ADR-0017 §2). The page exists only while the tasks' release flag is on
- * (CODE-20).
+ * The household's context for the member opening its tasks; the guard has checked that they are one
+ * of its members (ADR-0017 §2).
  */
 async function householdContext(locals: App.Locals) {
-  if (!locals.flags.tasks || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }
@@ -55,8 +54,7 @@ export const load = (async ({ locals, url }) => {
     shareable: byName(result.shareable.map((task) => ({ id: task.id, name: nameOf(task) }))),
     areas: byName(result.areas.map((area) => ({ id: area.id, name: areaNameText(area) }))),
     removed: url.searchParams.get('task') === 'removed',
-    // Only while the catalogue is there to lead here (CODE-20).
-    added: locals.flags.templates ? addedCount(url) : 0,
+    added: addedCount(url),
   };
 }) satisfies PageServerLoad;
 

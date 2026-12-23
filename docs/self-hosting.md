@@ -3,12 +3,12 @@
 You can run your own Householdr for your household, family or friends
 ([ADR-0021](adr/0021-self-hosted-edition.md) §5).
 
-> **No features are released yet.** Every feature sits behind a release flag that is still off, and a
-> self-hosted instance runs on the flags' defaults
-> ([ADR-0015](adr/0015-feature-flags-and-experiments.md) §4). So an instance installs and runs, but
-> nobody can sign up to it yet. A feature reaches a release once its flag is removed or defaults to
-> on, and the release notes say so. Until the first release is published, there are no images to
-> pull either.
+> **Nobody can sign up yet.** A feature sits behind a release flag until it is released, and some flags
+> are still off, those of signing up and signing in among them. A self-hosted instance runs on the
+> flags' defaults ([ADR-0015](adr/0015-feature-flags-and-experiments.md) §4), so it installs and runs,
+> but nobody can use it yet. A feature reaches a release once its flag is removed or defaults to on,
+> and the release notes say so. Until the first release is published, there are no images to pull
+> either.
 
 An instance is four containers, started with Docker Compose from [`compose.yaml`](../compose.yaml):
 

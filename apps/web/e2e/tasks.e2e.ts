@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // A household's tasks: every member sees them, and heads add custom tasks on a simple frequency
-// (ADR-0001 §1, ADR-0004 §3, ADR-0007 §2). Behind the tasks' flag (CODE-20).
+// (ADR-0001 §1, ADR-0004 §3, ADR-0007 §2).
 
 const rollOver = { name: 'It moves on to the next week' };
 const lapse = { name: 'It’s dropped: the moment has passed' };
@@ -11,7 +11,7 @@ const lapse = { name: 'It’s dropped: the moment has passed' };
 const adding = (page: Page) => page.getByRole('region', { name: 'Add a task' });
 
 test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true, tasks: true });
+  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
 });
 
 for (const javaScriptEnabled of [true, false]) {
@@ -239,20 +239,6 @@ test('adding tasks waits for a second factor (ADR-0010 §3)', async ({
   await accounts.addSecondFactor(account.email);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Add a task' })).toBeVisible();
-});
-
-test('the tasks aren’t there while their flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true, tasks: false });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Tasks', exact: true })).toHaveCount(0);
-  expect((await page.goto(`/households/${id}/tasks`))?.status()).toBe(404);
 });
 
 test('a household’s tasks are not found for anyone outside it', async ({

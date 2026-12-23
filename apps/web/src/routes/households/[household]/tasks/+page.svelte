@@ -92,7 +92,7 @@
   </a>
 
   <!-- Heads add tasks from the catalogue too, any time (ADR-0007 §2, §6). -->
-  {#if data.flags.templates && data.mayChangeTasks}
+  {#if data.mayChangeTasks}
     <a
       href={resolve('/households/[household]/tasks/catalogue', params)}
       class="flex min-h-11 items-center self-start underline underline-offset-4"

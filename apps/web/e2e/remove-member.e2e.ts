@@ -7,7 +7,6 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 const flags = {
   'sign-in': true,
   onboarding: true,
-  'activity-log': true,
   'removing-members': true,
 };
 

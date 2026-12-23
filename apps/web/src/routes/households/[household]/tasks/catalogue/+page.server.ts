@@ -12,11 +12,10 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * The household's context for the head choosing from the catalogue; the guard has checked that
- * they are one of its members (ADR-0017 §2). The page exists only while the templates' release
- * flag is on, with the tasks' (CODE-20).
+ * they are one of its members (ADR-0017 §2).
  */
 async function householdContext(locals: App.Locals) {
-  if (!locals.flags.templates || !locals.flags.tasks || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }

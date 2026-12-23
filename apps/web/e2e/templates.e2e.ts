@@ -6,10 +6,9 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // template catalogue, grouped by the area each joins, and adds them; one counted from when it was
 // last done asks when that was (ADR-0004 §8, ADR-0007 §2, §6). A template the household has a copy
 // of isn't offered, nor added, again (ADR-0007 §2, clarification). Then step 5: the days of the
-// tasks that follow an outside calendar, such as the waste collection's (§2, §6). Behind the
-// templates' flag, with the tasks' (CODE-20).
+// tasks that follow an outside calendar, such as the waste collection's (§2, §6).
 
-const flags = { 'sign-in': true, onboarding: true, tasks: true, templates: true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);

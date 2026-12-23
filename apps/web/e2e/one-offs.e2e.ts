@@ -2,14 +2,12 @@ import type { Page } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // One-off tasks: every member with an account adds them on the tasks page, and changes or removes
-// those they added until they are done (ADR-0004 §4, ADR-0006 §3, clarifications). Behind the
-// tasks' flag (CODE-20).
+// those they added until they are done (ADR-0004 §4, ADR-0006 §3, clarifications).
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, {
     'sign-in': true,
     onboarding: true,
-    tasks: true,
     plans: true,
   });
 });
@@ -117,20 +115,4 @@ test('the plan leads to adding a one-off task for this week (ADR-0006 §3)', asy
   await page.getByRole('link', { name: 'Add a one-off task for this week' }).click();
   await expect(page).toHaveURL(`/households/${id}/tasks#add-one-off`);
   await expect(adding(page).getByLabel('When')).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
-});
-
-test('a one-off task’s page isn’t there while the tasks’ flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await forceFlags(context, baseURL, { tasks: false, plans: true });
-  const oneOff = `/households/${id}/tasks/one-off/${crypto.randomUUID()}`;
-  expect((await page.goto(oneOff))?.status()).toBe(404);
-  await page.goto(`/households/${id}/plan`);
-  await expect(page.getByRole('link', { name: 'Add a one-off task for this week' })).toHaveCount(0);
 });

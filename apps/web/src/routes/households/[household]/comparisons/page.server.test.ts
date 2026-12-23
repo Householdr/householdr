@@ -65,8 +65,6 @@ const founded = async (...names: string[]) => {
   return { membership: { householdId: result.householdId, member }, tasks };
 };
 
-const on = { flags: { comparisons: true } };
-
 /** Opens the page, after `skipped` pairs if given. */
 const opened = async (locals: object, skipped?: string) => {
   const url = new URL('https://householdr.example.org/');
@@ -102,7 +100,7 @@ const pairOf = (page: Awaited<ReturnType<typeof opened>>) =>
 describe('the comparison game’s page (ADR-0003 §3a, §5)', () => {
   it('asks about two tasks, and shows that nothing was answered yet', async () => {
     const { membership: member, tasks } = await founded('Dishes', 'Ironing');
-    expect(await opened({ ...on, membership: member })).toEqual({
+    expect(await opened({ membership: member })).toEqual({
       household: 'Ash Lane',
       pair: [
         { id: tasks.Dishes, name: 'Dishes' },
@@ -123,7 +121,7 @@ describe('the comparison game’s page (ADR-0003 §3a, §5)', () => {
     const { Dishes = '', Ironing = '' } = tasks;
     const shown = async (chosen: number) => {
       draw = chosen;
-      const page = await opened({ ...on, membership: member });
+      const page = await opened({ membership: member });
       if (typeof page === 'number' || !page.pair) throw new Error('No pair');
       return page.pair.map((task) => task.id);
     };
@@ -133,31 +131,31 @@ describe('the comparison game’s page (ADR-0003 §3a, §5)', () => {
     for (const pair of [kept, swapped]) {
       // As the page sends it, in the order shown, and in the other order, as a changed page might.
       for (const sent of [pair, pair.toReversed()]) {
-        expect(await answer({ ...on, membership: member }, sent, Ironing)).toEqual({
+        expect(await answer({ membership: member }, sent, Ironing)).toEqual({
           answered: { harder: 'Ironing', easier: 'Dishes' },
         });
       }
     }
-    expect(await answer({ ...on, membership: member }, swapped, Dishes)).toEqual({
+    expect(await answer({ membership: member }, swapped, Dishes)).toEqual({
       answered: { harder: 'Dishes', easier: 'Ironing' },
     });
-    expect(await opened({ ...on, membership: member })).toMatchObject({
+    expect(await opened({ membership: member })).toMatchObject({
       hardestFirst: [{ name: 'Ironing' }, { name: 'Dishes' }],
     });
   });
 
   it('asks nothing while the household has fewer than two tasks', async () => {
     const { membership: member } = await founded('Dishes');
-    expect(await opened({ ...on, membership: member })).toMatchObject({ pair: null });
+    expect(await opened({ membership: member })).toMatchObject({ pair: null });
   });
 
   it('saves an answer, says which, and shows what it changes as an order, without figures', async () => {
     const { membership: member, tasks } = await founded('Dishes', 'Ironing');
     const { Dishes = '', Ironing = '' } = tasks;
-    expect(await answer({ ...on, membership: member }, [Dishes, Ironing], Ironing)).toEqual({
+    expect(await answer({ membership: member }, [Dishes, Ironing], Ironing)).toEqual({
       answered: { harder: 'Ironing', easier: 'Dishes' },
     });
-    const page = await opened({ ...on, membership: member });
+    const page = await opened({ membership: member });
     expect(page).toMatchObject({ answered: true });
     // Exactly the tasks, by name: nothing else about them reaches the page (ADR-0003 §5,
     // clarification).
@@ -171,7 +169,7 @@ describe('the comparison game’s page (ADR-0003 §3a, §5)', () => {
     const { membership: member, tasks } = await founded('Dishes', 'Oven');
     const { Dishes = '', Oven = '' } = tasks;
     await followTemplate({ db: test.context.db, ...member }, Oven, 'clean-oven');
-    const locals = { ...on, membership: member };
+    const locals = { membership: member };
     expect(await inLanguage('en', () => answer(locals, [Dishes, Oven], Oven))).toEqual({
       answered: { harder: 'Clean the oven', easier: 'Dishes' },
     });
@@ -199,14 +197,14 @@ describe('the comparison game’s page (ADR-0003 §3a, §5)', () => {
   it('asks another pair after a skip, and refuses a skip that isn’t a number', async () => {
     const { membership: member } = await founded('Dishes', 'Ironing', 'Vacuum');
     const asked = [
-      pairOf(await opened({ ...on, membership: member })),
-      pairOf(await opened({ ...on, membership: member }, '1')),
-      pairOf(await opened({ ...on, membership: member }, '2')),
+      pairOf(await opened({ membership: member })),
+      pairOf(await opened({ membership: member }, '1')),
+      pairOf(await opened({ membership: member }, '2')),
     ];
     expect(new Set(asked.map(String)).size).toBe(3);
-    expect(await opened({ ...on, membership: member }, '1')).toMatchObject({ skipped: 1 });
+    expect(await opened({ membership: member }, '1')).toMatchObject({ skipped: 1 });
     for (const skipped of ['-1', 'one', '1.5']) {
-      expect(await opened({ ...on, membership: member }, skipped)).toBe(400);
+      expect(await opened({ membership: member }, skipped)).toBe(400);
     }
   });
 
@@ -221,13 +219,13 @@ describe('the comparison game’s page (ADR-0003 §3a, §5)', () => {
       [[Dishes], Dishes],
       [[Dishes, Ironing], ''],
     ] as const) {
-      const refused = await answer({ ...on, membership: member }, [...pair], harder);
+      const refused = await answer({ membership: member }, [...pair], harder);
       expect(isActionFailure(refused) && refused).toMatchObject({
         status: 400,
         data: { refused: true },
       });
     }
-    expect(await opened({ ...on, membership: member })).toMatchObject({ answered: false });
+    expect(await opened({ membership: member })).toMatchObject({ answered: false });
   });
 
   it('shows each member only their own answers, heads’ included', async () => {
@@ -235,10 +233,10 @@ describe('the comparison game’s page (ADR-0003 §3a, §5)', () => {
     const { Dishes = '', Ironing = '' } = tasks;
     // Another member of the household, as the guard would find them.
     const adult = { ...head, member: { ...head.member, id: crypto.randomUUID(), role: 'adult' } };
-    expect(await answer({ ...on, membership: head }, [Dishes, Ironing], Ironing)).toMatchObject({
+    expect(await answer({ membership: head }, [Dishes, Ironing], Ironing)).toMatchObject({
       answered: {},
     });
-    expect(await opened({ ...on, membership: adult })).toMatchObject({
+    expect(await opened({ membership: adult })).toMatchObject({
       answered: false,
       hardestFirst: [{ name: 'Dishes' }, { name: 'Ironing' }],
     });
@@ -248,17 +246,14 @@ describe('the comparison game’s page (ADR-0003 §3a, §5)', () => {
     const { membership: member, tasks } = await founded('Dishes', 'Ironing');
     const { Dishes = '', Ironing = '' } = tasks;
     const profile = { ...member, member: { ...member.member, hasAccount: false } };
-    expect(await opened({ ...on, membership: profile })).toBe(403);
-    expect(await answer({ ...on, membership: profile }, [Dishes, Ironing], Ironing)).toBe(403);
+    expect(await opened({ membership: profile })).toBe(403);
+    expect(await answer({ membership: profile }, [Dishes, Ironing], Ironing)).toBe(403);
   });
 
-  it('is not found until the game’s flag is on (CODE-20), or outside a household', async () => {
-    const { membership: member, tasks } = await founded('Dishes', 'Ironing');
+  it('is not found outside a household', async () => {
+    const { tasks } = await founded('Dishes', 'Ironing');
     const { Dishes = '', Ironing = '' } = tasks;
-    const off = { flags: { comparisons: false } };
-    expect(await opened({ ...off, membership: member })).toBe(404);
-    expect(await answer({ ...off, membership: member }, [Dishes, Ironing], Ironing)).toBe(404);
-    expect(await opened({ ...on, membership: null })).toBe(404);
-    expect(await answer({ ...on, membership: null }, [Dishes, Ironing], Ironing)).toBe(404);
+    expect(await opened({ membership: null })).toBe(404);
+    expect(await answer({ membership: null }, [Dishes, Ironing], Ironing)).toBe(404);
   });
 });
