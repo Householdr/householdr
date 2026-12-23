@@ -4,9 +4,9 @@ import { forgetMail, mailTo } from './mail';
 
 // Download my data on the account's own page (ADR-0012 §6, clarification): asked for, built by the
 // worker, announced by e-mail (ADR-0014 §2) and downloaded while signed in, after a recent sign-in
-// (ADR-0010 §6, clarification). Behind its release flag (CODE-20).
+// (ADR-0010 §6, clarification).
 
-const flags = { 'sign-in': true, onboarding: true, 'data-export': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -128,19 +128,3 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
-
-test('it isn’t there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, 'data-export': false });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await page.goto('/account');
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Your data' })).toHaveCount(0);
-  expect((await page.goto('/account/export'))?.status()).toBe(404);
-});

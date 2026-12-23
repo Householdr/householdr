@@ -1,6 +1,8 @@
-import { calendarDays, signed } from '#lib/intl.js';
+import { balancePoints } from '#lib/balance-points.js';
+import { calendarDays } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { RebalancePreset } from '@householdr/application';
+import { wholePoints } from '@householdr/domain';
 
 /**
  * A member's balance and its history, as page data: weeks as `YYYY-MM-DD`, points as numbers. A
@@ -51,10 +53,7 @@ export function useBalances(
   },
 ) {
   /** Points in words, whole, a half rounded away from 0 so a change and its opposite look alike. */
-  const points = (value: number, locale: string) => {
-    const whole = Math.sign(value) * Math.round(Math.abs(value));
-    return m['balances.points']({ count: whole, points: signed(whole, locale) });
-  };
+  const points = (value: number, locale: string) => balancePoints(wholePoints(value), locale);
 
   const shown = (list: BalanceData[]): ShownBalance[] => {
     const { you, locale } = data();

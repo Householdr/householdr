@@ -46,6 +46,10 @@ touches it, and how people exercise their rights.
   sent anywhere else ([ADR-0015](0015-feature-flags-and-experiments.md)).
 - **Only strictly necessary cookies** (the session, and the culture before sign-in), so no cookie
   banner is needed.
+
+  > **Clarification (2026-12-23):** signing in with another device
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4) needs one more, only on the
+  > device that asks (§2, clarification).
 - **Data stays in the EU/EEA.** The hosting ADR picks a provider within that constraint.
 
 ### 2. What is stored, why, and on what basis
@@ -187,6 +191,18 @@ touches it, and how people exercise their rights.
 > when it is deleted. A profile that was made an adult's before has none any more, as adults have no
 > birth date, so the record then keeps the name only.
 
+> **Clarification (2026-12-23):** a browser that asks to be signed in from another device
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4) gets a **cookie** with a random
+> value, for an hour. It ties the request to that browser and counts its requests
+> ([ADR-0017](0017-security-baseline.md) §5, clarification). We keep only a keyed hash of it.
+
+> **Clarification (2026-12-23):** the **operator's log** of suspended accounts
+> ([ADR-0018](0018-household-safety.md) §8, clarification) keeps the account's id, when it was
+> suspended and when that ended, a reason from a fixed list and a case number, without free text. It
+> accounts for a decision about someone, on the basis of legitimate interest (f). Only the operator
+> sees it. As an exception to §6, it isn't in *Download my data*: the account's holder gets it on
+> request.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -306,6 +322,10 @@ by the fewest people possible, and every such access is logged with its reason.
 > ([ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3). The link to confirm the new
 > address, and its e-mail if that wasn't sent yet, are then deleted at once.
 
+> **Clarification (2026-12-23):** the **operator's log** of suspended accounts (§2, clarification) is
+> kept until **1 year after the suspension ended**: when it was lifted, or when the account was
+> deleted. The account's id leaves the log with the account; the case number stays.
+
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
 ### 6. People's rights, built into the product
@@ -345,6 +365,10 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
   > depend on. The household sees a former member without a name, so the page doesn't give one
   > either. The profile of a former member who had an account is never a head's to delete: how the
   > history shows them stays that person's choice ([ADR-0018](0018-household-safety.md) §2).
+
+  > **Clarification (2026-12-23):** a head turns a child's profile without an account into an
+  > adult's only once the **birth date kept** for the child says they are 18 or older. Until then it
+  > is refused, whatever date is sent with it.
 
 > **Clarification (2026-12-22):** *Download my data* holds everything about the account, as
 > above, and any data about the account that is added later (§2). Today that is:
@@ -425,6 +449,10 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   ([ADR-0014](0014-notifications-and-reminders.md) §2). Other members aren't told, but starting,
 >   confirming, cancelling and restoring it are each an entry in the household's activity log
 >   ([ADR-0018](0018-household-safety.md) §5), which every member sees while it is open.
+
+> **Clarification (2026-12-23):** when a suspension pauses a household whose deletion had already
+> started ([ADR-0018](0018-household-safety.md) §8, clarification), its 14 days stand still until one
+> of its heads can act as head again, not only until it resumes. Its heads can restore it then.
 
 ### 7. Children
 

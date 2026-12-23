@@ -133,6 +133,12 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > words as for any swap that no longer applies, and names nobody. A head who proposed it themselves
 > isn't told, as it was their own action.
 
+> **Clarification (2026-12-23):** while the operator has **suspended** an account
+> ([ADR-0018](0018-household-safety.md) §8, clarification), nothing is sent to it, by push or by
+> e-mail, and what was waiting to be sent is dropped. That is an exception to the rows marked **No**,
+> including the notice that an account was unlinked from a profile
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §5).
+
 ### 3. Preferences
 
 - Each member chooses, for each category, **how they receive it**: by push, by e-mail, both, or only

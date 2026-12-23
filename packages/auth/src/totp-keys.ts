@@ -11,8 +11,16 @@ export interface TotpKeys {
 const version = /^\d+$/;
 
 /**
+ * The fewest characters of a key. The library encrypts with XChaCha20-Poly1305, under the SHA-256 of
+ * the key: 256 bits, however few of them were random. 32 random bytes fill them, and take 43
+ * characters in base64, without its padding.
+ */
+const shortest = 43;
+
+/**
  * The keys of `TOTP_ENCRYPTION_KEYS`, written `version:key` and separated by commas, with the
- * version `TOTP_ENCRYPTION_KEY_CURRENT` names as current. Errors never repeat a key.
+ * version `TOTP_ENCRYPTION_KEY_CURRENT` names as current. A short key could be guessed, and is
+ * refused, one that only decrypts included. Errors never repeat a key.
  */
 export function totpKeys(list: string, current: string): TotpKeys {
   const keys = new Map<number, string>();
@@ -27,6 +35,12 @@ export function totpKeys(list: string, current: string): TotpKeys {
     }
     if (keys.has(Number(number)))
       throw new Error(`TOTP_ENCRYPTION_KEYS has version ${number} twice.`);
+    if (key.length < shortest) {
+      throw new Error(
+        `Give each key in TOTP_ENCRYPTION_KEYS at least ${String(shortest)} characters. Generate one ` +
+          'with: openssl rand -base64 32 (.env.example).',
+      );
+    }
     keys.set(Number(number), key);
   }
   const chosen = current.trim();

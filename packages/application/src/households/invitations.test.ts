@@ -16,7 +16,7 @@ import { addAdult } from './add-adult';
 import { createHousehold } from './create-household';
 import { endMembership } from './end-membership';
 import { acceptInvitation, invite, openInvitation, revokeInvitation } from './invitations';
-import { leaveHousehold } from './leave';
+import { leaveHousehold, leaveOptions } from './leave';
 import { membership, viewHousehold } from './membership';
 
 // Invitation links (ADR-0010 §5), on a real database (TEST-11).
@@ -300,7 +300,7 @@ describe('accepting as the last adult with an account leaves (ADR-0018 §2, clar
     };
     const start = {
       accepting: () => (both.accepting = acceptInvitation({ db, clock }, sam.id, token)),
-      leaving: () => (both.leaving = leaveHousehold(head, { shownAs: 'name' })),
+      leaving: () => (both.leaving = leaveHousehold(head, { shownAs: 'name', expected: 'closes' })),
     };
     let settled!: Promise<unknown>;
     await inHousehold(db, head.householdId, async (tx) => {
@@ -327,16 +327,22 @@ describe('accepting as the last adult with an account leaves (ADR-0018 §2, clar
       left: await both.leaving,
       kim: rows[0],
       sam: sam.id,
-      householdId: head.householdId,
+      head,
       open: await openInvitation({ db, clock }, token),
     };
   };
 
   it('makes who accepted first the head, and the household stays open', async () => {
-    const { accepted, left, kim, sam, householdId } = await overlapping('accepting');
+    const { accepted, left, kim, sam, head } = await overlapping('accepting');
+    const { householdId } = head;
     expect(accepted).toEqual({ ok: true, householdId });
-    expect(left).toEqual({ ok: true });
-    expect(kim).toEqual({ role: 'head', account: sam, closedAt: null });
+    // Robin was told that it closes, so is told first that it doesn't any more.
+    expect(left).toEqual({ ok: false, error: 'changed' });
+    expect(kim).toEqual({ role: 'adult', account: sam, closedAt: null });
+    const options = await leaveOptions(head);
+    if (!options.ok) throw new Error(options.error);
+    const { expected } = options;
+    expect(await leaveHousehold(head, { shownAs: 'name', expected })).toEqual({ ok: true });
     expect(await membership({ db }, sam, householdId)).toMatchObject({ role: 'head' });
   });
 
