@@ -51,7 +51,6 @@ const on = {
   reminders: true,
   'account-unlinking': false,
   'head-proposals': false,
-  'email-change': false,
   'account-deletion': false,
 };
 let next = 0;

@@ -64,13 +64,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'email-change': {
-    kind: 'release',
-    description:
-      'Changing the account’s e-mail address on the security page, with one of its factors, confirmed by a link to the new one; the change is one-way (ADR-0010 §1, §2, ADR-0028 §1, §3). Held back until the operator can suspend an account (ADR-0018 §8, clarification): the notice to the previous address tells a head that their way back is a suspension (ADR-0028 §2).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   reminders: {
     kind: 'kill-switch',
     description:

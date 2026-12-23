@@ -346,71 +346,69 @@
     </section>
   {/if}
 
-  {#if data.email}
-    <section aria-labelledby="email" class="flex flex-col gap-4">
-      <h2 id="email" tabindex="-1" bind:this={emailHeading} class="text-lg font-semibold">
-        {m['security.email']()}
-      </h2>
-      <p class="wrap-break-word">{m['security.email-intro']({ email: data.email.address })}</p>
-      {#key form}
-        {#key passkeys.attempts}
-          {#if emailProblem}
-            <ErrorSummary
-              heading={m['security.email-failed']()}
-              message={emailProblem}
-              fields={emailFieldProblem ? [{ id: 'new-email', problem: emailFieldProblem }] : []}
-            />
-          {:else if emailFactor}
-            <ErrorSummary
-              heading={m['security.email-failed']()}
-              message={emailFactor.message}
-              fields={factorField('email-factor', emailFactor)}
-            />
-          {/if}
-        {/key}
-      {/key}
-      <form
-        method="POST"
-        action="?/email"
-        use:enhance={afterChange(() => emailHeading)}
-        class="flex flex-col gap-4"
-      >
-        <div class="flex flex-col gap-2">
-          <Label for="new-email">{m['security.new-email']()}</Label>
-          <Input
-            id="new-email"
-            name="email"
-            type="email"
-            autocomplete="email"
-            required
-            maxlength={254}
-            value={form?.typed ?? ''}
-            aria-invalid={emailFieldProblem ? true : undefined}
-            aria-describedby={emailFieldProblem
-              ? 'new-email-hint new-email-problem'
-              : 'new-email-hint'}
+  <section aria-labelledby="email" class="flex flex-col gap-4">
+    <h2 id="email" tabindex="-1" bind:this={emailHeading} class="text-lg font-semibold">
+      {m['security.email']()}
+    </h2>
+    <p class="wrap-break-word">{m['security.email-intro']({ email: data.password.address })}</p>
+    {#key form}
+      {#key passkeys.attempts}
+        {#if emailProblem}
+          <ErrorSummary
+            heading={m['security.email-failed']()}
+            message={emailProblem}
+            fields={emailFieldProblem ? [{ id: 'new-email', problem: emailFieldProblem }] : []}
           />
-          <p id="new-email-hint" class="text-sm text-muted-foreground">
-            {m['security.new-email-hint']()}
-          </p>
-          <FieldProblem id="new-email-problem" problem={emailFieldProblem} />
-        </div>
-        <FactorFields
-          id="email-factor"
-          password={data.factor.password}
-          code={data.factor.code}
-          passkey={withPasskey}
-          submit={m['security.change-email']()}
-          onpasskey={confirmWith('email')}
-          problem={emailFactor?.message}
-          field={emailFactor?.field}
+        {:else if emailFactor}
+          <ErrorSummary
+            heading={m['security.email-failed']()}
+            message={emailFactor.message}
+            fields={factorField('email-factor', emailFactor)}
+          />
+        {/if}
+      {/key}
+    {/key}
+    <form
+      method="POST"
+      action="?/email"
+      use:enhance={afterChange(() => emailHeading)}
+      class="flex flex-col gap-4"
+    >
+      <div class="flex flex-col gap-2">
+        <Label for="new-email">{m['security.new-email']()}</Label>
+        <Input
+          id="new-email"
+          name="email"
+          type="email"
+          autocomplete="email"
+          required
+          maxlength={254}
+          value={form?.typed ?? ''}
+          aria-invalid={emailFieldProblem ? true : undefined}
+          aria-describedby={emailFieldProblem
+            ? 'new-email-hint new-email-problem'
+            : 'new-email-hint'}
         />
-      </form>
-      <p role="status" class="wrap-break-word">
-        {form?.email === 'sent' ? m['security.email-sent']({ email: form.to }) : ''}
-      </p>
-    </section>
-  {/if}
+        <p id="new-email-hint" class="text-sm text-muted-foreground">
+          {m['security.new-email-hint']()}
+        </p>
+        <FieldProblem id="new-email-problem" problem={emailFieldProblem} />
+      </div>
+      <FactorFields
+        id="email-factor"
+        password={data.factor.password}
+        code={data.factor.code}
+        passkey={withPasskey}
+        submit={m['security.change-email']()}
+        onpasskey={confirmWith('email')}
+        problem={emailFactor?.message}
+        field={emailFactor?.field}
+      />
+    </form>
+    <p role="status" class="wrap-break-word">
+      {form?.email === 'sent' ? m['security.email-sent']({ email: form.to }) : ''}
+    </p>
+  </section>
 
   <section aria-labelledby="password" class="flex flex-col gap-4">
     <h2 id="password" tabindex="-1" bind:this={passwordHeading} class="text-lg font-semibold">

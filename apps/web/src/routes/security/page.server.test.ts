@@ -82,7 +82,6 @@ const on = {
   reminders: true,
   'account-unlinking': false,
   'head-proposals': false,
-  'email-change': false,
   'account-deletion': false,
 };
 type Locals = App.Locals;
@@ -261,13 +260,12 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
   it('isn’t there for anything else that needs it no more (ADR-0028 §3)', async () => {
     const session = await signedIn();
     await signedInLongAgo(session.id);
-    const flags = { ...on, 'email-change': true };
-    expect(await loadFor({ session, flags })).toMatchObject({
+    expect(await loadFor({ session })).toMatchObject({
       confirming: false,
       confirmFor: null,
     });
     const other = 'https://householdr.example.org/security?confirm=delete-everything';
-    expect(await loadFor({ session, flags }, other)).toMatchObject({
+    expect(await loadFor({ session }, other)).toMatchObject({
       confirming: false,
       confirmFor: null,
     });
@@ -985,8 +983,6 @@ describe('the security page’s password (ADR-0010 §2, §6)', () => {
 });
 
 describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => {
-  const withEmail = { ...on, 'email-change': true };
-
   /** Makes the session's sign-in 11 minutes old, no longer recent (ADR-0010 §6). */
   const signedInLongAgo = async (sessionId: string) => {
     const at = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
@@ -1005,21 +1001,18 @@ describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => 
       )
     ).rows;
 
-  it('shows the account’s address, while its flag is on', async () => {
+  it('shows the account’s address', async () => {
     const session = await signedIn();
-    const { address } = (await loadFor({ session, flags: withEmail })).email ?? {};
+    const { address } = (await loadFor({ session })).password;
     expect(address).toMatch(/^person-\d+@example\.org$/);
-    expect((await loadFor({ session })).email).toBeNull();
   });
 
   it('sends the new address a link, and says so as it would for any address', async () => {
     const session = await signedIn();
-    const { returned } = await submit(
-      'email',
-      session,
-      { email: ' Someone.New@Example.org ', ...factor },
-      withEmail,
-    );
+    const { returned } = await submit('email', session, {
+      email: ' Someone.New@Example.org ',
+      ...factor,
+    });
     expect(returned).toEqual({ email: 'sent', to: 'someone.new@example.org' });
     expect(await waiting(session)).toEqual([
       { kind: 'email-change', email: 'someone.new@example.org' },
@@ -1028,7 +1021,7 @@ describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => 
 
   it('gives the reason no link was sent, keeping what was typed', async () => {
     const session = await signedIn();
-    const { returned } = await submit('email', session, { email: 'not an address' }, withEmail);
+    const { returned } = await submit('email', session, { email: 'not an address' });
     expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
       400,
       { email: 'invalid', typed: 'not an address' },
@@ -1038,16 +1031,14 @@ describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => 
   it('says to try again later over the account’s limit, keeping what was typed (ADR-0017 §5)', async () => {
     const session = await signedIn();
     for (const n of ['1', '2', '3']) {
-      const { returned } = await submit(
-        'email',
-        session,
-        { email: `new-${n}@example.org`, ...factor },
-        withEmail,
-      );
+      const { returned } = await submit('email', session, {
+        email: `new-${n}@example.org`,
+        ...factor,
+      });
       expect(returned).toMatchObject({ email: 'sent' });
     }
     const fields = { email: 'new-4@example.org', ...factor };
-    const { returned } = await submit('email', session, fields, withEmail);
+    const { returned } = await submit('email', session, fields);
     expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
       429,
       { email: 'later', typed: 'new-4@example.org' },
@@ -1058,13 +1049,13 @@ describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => 
 
   it('asks for a factor, keeping what was typed, however recent the sign-in (ADR-0028 §3)', async () => {
     const session = await signedIn();
-    const { returned } = await submit('email', session, { email: 'new@example.org' }, withEmail);
+    const { returned } = await submit('email', session, { email: 'new@example.org' });
     expect(isActionFailure(returned) && [returned.status, returned.data]).toEqual([
       400,
       { change: 'email', factor: 'factor', typed: 'new@example.org' },
     ]);
     const fields = { email: 'new@example.org', 'factor-password': 'not the password' };
-    const wrong = await submit('email', session, fields, withEmail);
+    const wrong = await submit('email', session, fields);
     expect(isActionFailure(wrong.returned) && wrong.returned.data).toEqual({
       change: 'email',
       factor: 'incorrect',
@@ -1073,18 +1064,12 @@ describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => 
     expect(await waiting(session)).toEqual([]);
 
     await signedInLongAgo(session.id);
-    const old = await submit('email', session, { email: 'new@example.org', ...factor }, withEmail);
+    const old = await submit('email', session, { email: 'new@example.org', ...factor });
     expect(old.returned).toEqual({ email: 'sent', to: 'new@example.org' });
   });
 
   it('refuses a request without a session', async () => {
-    const { thrown } = await submit('email', null, { email: 'new@example.org' }, withEmail);
+    const { thrown } = await submit('email', null, { email: 'new@example.org' });
     expect(isHttpError(thrown) && thrown.status).toBe(401);
-  });
-
-  it('isn’t there while its flag is off (CODE-20)', async () => {
-    const session = await signedIn();
-    const { thrown } = await submit('email', session, { email: 'new@example.org' });
-    expect(isHttpError(thrown) && thrown.status).toBe(404);
   });
 });
