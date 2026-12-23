@@ -41,7 +41,9 @@
     <p>{m['leave.history']()}</p>
     <p>{m['leave.rejoin']()}</p>
   {/if}
-  <form method="POST" use:enhance class="flex flex-col gap-6">
+  <form method="POST" use:enhance={leave.send} class="flex flex-col gap-6">
+    <!-- What this page says leaving does: if that has changed, the page is shown again. -->
+    <input type="hidden" name="expected" value={data.expected} />
     {#if leave.successors}
       <fieldset class="flex min-w-0 flex-col gap-2">
         <legend class="mb-2 font-semibold">{m['leave.successor']()}</legend>

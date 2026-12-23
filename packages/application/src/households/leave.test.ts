@@ -71,8 +71,11 @@ const alexRow = async (h: PlannedHousehold) => {
   return row;
 };
 
-const leave = (context: HouseholdContext, shownAs = 'former member') =>
-  leaveHousehold(context, { shownAs });
+/** Leaves from a page opened just before. */
+const leave = async (context: HouseholdContext, shownAs = 'former member') => {
+  const options = await leaveOptions(context);
+  return leaveHousehold(context, { shownAs, expected: options.ok ? options.expected : '' });
+};
 
 /** The assignments of household `h`, earliest first. */
 const assignmentsOf = (h: PlannedHousehold) =>
@@ -488,13 +491,77 @@ describe('leaveHousehold, as the last head (ADR-0018 §2, clarification)', () =>
     const h = await published();
     await addMember(h, 'Kim', { account: false });
     expect(await leave(h.adult)).toEqual({ ok: true });
-    expect(await leave(h.head)).toEqual({ ok: true, closed: true });
+    expect(await leaveHousehold(h.head, { shownAs: 'name', expected: 'closes' })).toEqual({
+      ok: true,
+      closed: true,
+    });
     // Nobody opens it any more, it is in nobody's list, and the scheduler doesn't find it.
     const [household] = await h.inIt((tx) =>
       tx.select({ closedAt: households.closedAt }).from(households),
     );
     expect(household?.closedAt).toEqual(new Date(h.clock.now().epochMilliseconds));
     expect(await startedHouseholds(db)).not.toContain(h.householdId);
+  });
+
+  describe('does what the page said, or changes nothing', () => {
+    const changed = { ok: false, error: 'changed' };
+    /** What the page of Robin, the head, says leaving does now. */
+    const said = async (h: PlannedHousehold) => {
+      const options = await leaveOptions(h.head);
+      if (!options.ok) throw new Error(options.error);
+      return options.expected;
+    };
+    const send = (h: PlannedHousehold, expected: string, successor = '') =>
+      leaveHousehold(h.head, { shownAs: 'name', successor, expected });
+    const everyone = (h: PlannedHousehold) => h.inIt((tx) => tx.select().from(members));
+
+    it('when it closes the household by now', async () => {
+      const h = await published();
+      const before = await said(h);
+      expect(before).toBe(h.alex);
+      expect(await leave(h.adult)).toEqual({ ok: true });
+      const rows = await everyone(h);
+      expect(await send(h, before)).toEqual(changed);
+      // Nor when they had named who left.
+      expect(await send(h, before, h.alex)).toEqual(changed);
+      expect(await everyone(h)).toEqual(rows);
+      expect(await said(h)).toBe('closes');
+      expect(await send(h, 'closes')).toEqual({ ok: true, closed: true });
+    });
+
+    it('when it no longer closes the household', async () => {
+      const h = await published();
+      expect(await leave(h.adult)).toEqual({ ok: true });
+      expect(await said(h)).toBe('closes');
+      const sam = await addMember(h, 'Sam');
+      expect(await send(h, 'closes')).toEqual(changed);
+      expect(await said(h)).toBe(sam);
+      expect(await send(h, sam)).toEqual({ ok: true });
+      expect(await roles(h)).toEqual([{ name: 'Sam', role: 'head', namedHead: false }]);
+    });
+
+    it('when someone else becomes head by the rule, unless they name who does', async () => {
+      const h = await published();
+      const sam = await addMember(h, 'Sam');
+      const before = await said(h);
+      expect(await leave(h.adult)).toEqual({ ok: true });
+      expect(await send(h, before)).toEqual(changed);
+      expect(await send(h, before, sam)).toEqual({ ok: true });
+      expect(await roles(h)).toEqual([{ name: 'Sam', role: 'head', namedHead: true }]);
+    });
+
+    it('when another head stays by now, or none does any more', async () => {
+      const h = await published();
+      const before = await said(h);
+      const alexIs = (role: 'adult' | 'head') =>
+        h.inIt((tx) => tx.update(members).set({ role }).where(eq(members.id, h.alex)));
+      await alexIs('head');
+      expect(await send(h, before)).toEqual(changed);
+      expect(await said(h)).toBe('');
+      await alexIs('adult');
+      expect(await send(h, '')).toEqual(changed);
+      expect(await send(h, h.alex)).toEqual({ ok: true });
+    });
   });
 
   it('passes nothing on when another head stays, whoever they named', async () => {
@@ -525,7 +592,11 @@ describe('endOwnMembership, in another use case’s transaction', () => {
   it('ends the membership with that transaction, or not at all', async () => {
     const h = await published();
     const ending = (tx: Transaction) =>
-      endOwnMembership(tx, h.head, h.robin, { showsName: true, successor: null });
+      endOwnMembership(tx, h.head, h.robin, {
+        showsName: true,
+        successor: null,
+        expected: h.alex,
+      });
     await expect(
       h.inIt(async (tx) => {
         expect(await ending(tx)).toEqual({ ok: true });
@@ -544,7 +615,11 @@ describe('endOwnMembership, in another use case’s transaction', () => {
     const h = await published();
     await h.inIt(async (tx) => {
       const ending = (successor: string | null) =>
-        endOwnMembership(tx, h.head, h.robin, { showsName: false, successor });
+        endOwnMembership(tx, h.head, h.robin, {
+          showsName: false,
+          successor,
+          expected: h.alex,
+        });
       expect(await ending(crypto.randomUUID())).toEqual({ ok: false, error: 'successor' });
       expect(await ending(null)).toEqual({ ok: true });
     });
@@ -560,6 +635,7 @@ describe('leaveOptions (ADR-0018 §2, §8)', () => {
       household: 'Ash Lane',
       name: 'Alex',
       successors: null,
+      expected: '',
       support: { name: '1712', phone: '1712', website: 'https://www.1712.be' },
     });
   });

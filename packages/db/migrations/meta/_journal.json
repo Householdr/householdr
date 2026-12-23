@@ -554,6 +554,13 @@
       "when": 1798030121504,
       "tag": "0078_passkey-recovered-email",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798037949116,
+      "tag": "0079_security-records",
+      "breakpoints": true
     }
   ]
 }
