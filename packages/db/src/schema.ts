@@ -12,6 +12,7 @@ import {
   type RebalancePreset,
   type ReminderKind,
   type Role,
+  type SetupStep,
   type TemplateKey,
   type Timing,
   type UnassignedCause,
@@ -85,6 +86,11 @@ export const households = pgTable(
      */
     startedNow: boolean().notNull().default(false),
     /**
+     * While it is in setup, the first step that no head finished or skipped, where setting up
+     * resumes (ADR-0007 §2, clarification). Step 1 created it, and the last step ends setup.
+     */
+    setupStep: smallint().$type<SetupStep>().notNull().default(2),
+    /**
      * When it closed, as the last adult with an account left: nobody can open it any more, and
      * nothing is planned or sent for it (ADR-0018 §2, clarification). None while it is open.
      */
@@ -104,6 +110,7 @@ export const households = pgTable(
     check('households_language', sql`${t.language} ~ '^[a-z]{2,3}$'`),
     check('households_time_zone', sql`${t.timeZone} <> ''`),
     check('households_week_start_day', sql`${t.weekStartDay} between 1 and 7`),
+    check('households_setup_step', sql`${t.setupStep} between 2 and 7`),
     // A change of start day has both its date and its previous day, which differs from the current
     // one and is the weekday of the date (ADR-0006 §1, clarification). Both sides are true or false,
     // never null, which a check would let through.
@@ -453,6 +460,11 @@ export type ActivityAction =
    */
   | 'member.removed'
   /**
+   * Its subject became head: they accepted a head's proposal (ADR-0010 §3, ADR-0018 §5). It is by
+   * the head who proposed them.
+   */
+  | 'member.promoted'
+  /**
    * Once it has started, a head corrected the profile of its subject: a name, role or birth date,
    * never which or to what (ADR-0012 §6, ADR-0018 §5).
    */
@@ -487,7 +499,7 @@ const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given
 const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.picked-up',
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
-  'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected'`);
+  'member.promoted', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected'`);
 
 /**
  * What was set before the household started, which its start entry lists
@@ -508,6 +520,44 @@ const notMemberIds = `$.keyvalue() ? ((@.key != "shares" && @.key != "daysAway" 
   || @.value.type() != "array"
   || exists(@.value[*] ? (@.type() != "string"
     || !(@ like_regex "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))))`;
+
+/**
+ * A head's proposal that another adult with an account becomes head, while it waits for that
+ * adult's answer (ADR-0010 §3, clarification). It goes once it is answered or withdrawn, and when
+ * either of the two leaves, or stops being who it needs: a head who proposes, an adult who isn't
+ * one yet.
+ */
+export const headProposals = pgTable(
+  'head_proposals',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    householdId: uuid()
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    /** The adult asked to become head. */
+    memberId: uuid().notNull(),
+    /** The head who proposed them. */
+    proposedBy: uuid().notNull(),
+    /** Whether that head steps down the moment it is accepted, as they asked to. */
+    stepsDown: boolean().notNull(),
+  },
+  (t) => [
+    householdOnly(t.householdId),
+    foreignKey({
+      name: 'head_proposals_member',
+      columns: [t.householdId, t.memberId],
+      foreignColumns: [members.householdId, members.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'head_proposals_proposed_by',
+      columns: [t.householdId, t.proposedBy],
+      foreignColumns: [members.householdId, members.id],
+    }).onDelete('cascade'),
+    // A member is asked once at a time, whoever proposed them.
+    unique('head_proposals_one_each').on(t.householdId, t.memberId),
+    check('head_proposals_members', sql`${t.memberId} <> ${t.proposedBy}`),
+  ],
+);
 
 /**
  * The household's activity log (ADR-0018 §5): who did what to whom, for every member to see. An
@@ -558,7 +608,7 @@ export const activityLog = pgTable(
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
-        'swap.answered', 'profile.corrected')`,
+        'swap.answered', 'profile.corrected', 'member.promoted')`,
     ),
     // The actions about a task name it, and only they.
     check(
@@ -1489,7 +1539,7 @@ export const notifications = pgTable(
       .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'reminder.due')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'reminder.due')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
     // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,

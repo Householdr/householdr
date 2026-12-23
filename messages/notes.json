@@ -558,6 +558,10 @@
     "note": "Browser tab title of the new-password page. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
+  "reset.account": {
+    "note": "Below the title of the page to choose a new password or add a passkey: whose account it is for, by its e-mail address.",
+    "needsReview": ["nl"]
+  },
   "reset.password": {
     "note": "Label of the new password field.",
     "needsReview": ["nl"]
@@ -2154,6 +2158,14 @@
     "note": "When a task can no longer be marked done: its week is over, or it was taken out of the plan. The page shows the plan as it is now.",
     "needsReview": ["nl"]
   },
+  "plan.pick-up-not-for-you": {
+    "note": "Why a member can't mark someone else's task done as done by themselves: they are excluded from it, or under its minimum age. It doesn't say which.",
+    "needsReview": ["nl"]
+  },
+  "plan.pick-up-not-for": {
+    "note": "The same, for a head, with what they can do instead: {names} is a list of names, the reader as 'Name (you)'; {move} is the text of 'plan.move', which opens giving the task to someone else.",
+    "needsReview": ["nl"]
+  },
   "plan.week-over": {
     "note": "When undoing a task that was done comes after the end of its plan week (ADR-0006 §4).",
     "needsReview": ["nl"]
@@ -2355,7 +2367,7 @@
     "needsReview": ["nl"]
   },
   "notifications.swap-proposed-void": {
-    "note": "A notification for the member a swap was offered to, once it no longer applies because one of its tasks changed (ADR-0019 §6; ADR-0014 §2, clarification). {member} is the member who offered it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered. It never says why. A link to the plan, where it no longer shows.",
+    "note": "A notification for the member a swap was offered to, once it no longer applies (ADR-0019 §6; ADR-0014 §2, clarification). {member} is the member who offered it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered. It never says why. A link to the plan, where it no longer shows.",
     "needsReview": ["nl"]
   },
   "notifications.swap-accepted": {
@@ -2367,7 +2379,7 @@
     "needsReview": ["nl"]
   },
   "notifications.swap-closed": {
-    "note": "A notification for the member who offered a swap: it was closed as it no longer applies, because one of its tasks changed before it could go through, such as done or moved (ADR-0014 §2, ADR-0019 §6, clarifications). Neutral on purpose: it never says why, or who. {give} is the task offered, as the household wrote it. A link to the plan.",
+    "note": "A notification for the member who offered a swap: it was closed as it can no longer go through (ADR-0014 §2, ADR-0019 §6, clarifications). Neutral on purpose: it never says why, or who. {give} is the task offered, as the household wrote it. A link to the plan.",
     "needsReview": ["nl"]
   },
   "notifications.head-named": {
@@ -3179,7 +3191,7 @@
     "needsReview": ["nl"]
   },
   "task.who-hint": {
-    "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend.",
+    "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend. A task goes to someone else when it is swapped, picked up or moved. “Never theirs” is the text of 'task.constraint-excluded'.",
     "needsReview": ["nl"]
   },
   "task.minimum-age": {
@@ -3466,6 +3478,26 @@
     "note": "When a task can no longer be moved: it is done, or its plan week is over.",
     "needsReview": ["nl"]
   },
+  "plan.move-check": {
+    "note": "Heading of the warning a head gets when they move a task to someone its rules keep it from. They can go ahead.",
+    "needsReview": ["nl"]
+  },
+  "plan.move-excluded": {
+    "note": "The warning's reason: a head set the task as 'Never theirs' for {name} (task.constraint-excluded). {name} is a name, the reader as 'Name (you)'.",
+    "needsReview": ["nl"]
+  },
+  "plan.move-too-young": {
+    "note": "The warning's reason: the task has a minimum age (task.minimum-age) that the child {name} hasn't reached.",
+    "needsReview": ["nl"]
+  },
+  "plan.move-anyway": {
+    "note": "Button that moves the task despite the warning.",
+    "needsReview": ["nl"]
+  },
+  "plan.move-anyway-label": {
+    "note": "What a screen reader calls the button plan.move-anyway; it starts with the button's text.",
+    "needsReview": ["nl"]
+  },
   "activity.assignment-given": {
     "note": "Activity log entry: a head gave a member a task of the published plan (ADR-0006 §3, ADR-0018 §5). {actor} and {subject} are names, or “A former member”; {task} is the task's name as typed. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was given to the reader, '*' otherwise.",
     "needsReview": ["nl"]
@@ -3547,7 +3579,7 @@
     "needsReview": ["nl"]
   },
   "plan.swap-gone": {
-    "note": "When a task in the swap was done or moved since it was proposed: it is void now.",
+    "note": "When a swap can't go through any more, for any reason: it is void now. Never says why, as that could tell something about the other member.",
     "needsReview": ["nl"]
   },
   "plan.swap-answered-already": {
@@ -3560,6 +3592,14 @@
   },
   "plan.swap-not-swappable": {
     "note": "When the task can't be offered any more: done, or its week is over.",
+    "needsReview": ["nl"]
+  },
+  "plan.swap-not-for-you": {
+    "note": "Why a member can't get a task in a swap: they are excluded from it, or under its minimum age. Only they see this; it doesn't say which.",
+    "needsReview": ["nl"]
+  },
+  "plan.swap-not-for": {
+    "note": "The same, for a head acting for {name}, a profile without an account.",
     "needsReview": ["nl"]
   },
   "plan.reason.swapped": {
@@ -4520,6 +4560,203 @@
   },
   "calendar.back": {
     "note": "Link from one task’s collection days to the list of tasks that follow an outside calendar.",
+    "needsReview": ["nl"]
+  },
+  "household.propose-head": {
+    "note": "Link on the household's page, for heads, under an adult member with an account: to the page that asks {name} to become head (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
+  "household.head-proposed": {
+    "note": "On the household's page, which only heads see: this member was asked to become head and hasn't answered (ADR-0010 §3, clarification).",
+    "needsReview": ["nl"]
+  },
+  "household.head-proposed-steps-down": {
+    "note": "After household.head-proposed, when the household's last head asked this member: that head stays head until the member accepts (ADR-0018 §4). Heads see it, usually the one who asked.",
+    "needsReview": ["nl"]
+  },
+  "household.withdraw-head": {
+    "note": "Button for heads under household.head-proposed: {name} is no longer asked to become head.",
+    "needsReview": ["nl"]
+  },
+  "household.head-withdrawn": {
+    "note": "Status after household.withdraw-head.",
+    "needsReview": ["nl"]
+  },
+  "household.head-asked": {
+    "note": "Status on the household's page after a head proposed a member as head (household.propose-head). Doesn't name them; the list of members shows who.",
+    "needsReview": ["nl"]
+  },
+  "household.asked-title": {
+    "note": "Heading on the household's page for an adult whom a head asks to become head (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
+  "household.asked": {
+    "note": "Under household.asked-title. {name} is the head who asks.",
+    "needsReview": ["nl"]
+  },
+  "household.asked-steps-down": {
+    "note": "After household.asked, when the head who asks is the household's last and wants to step down (ADR-0018 §4, clarification).",
+    "needsReview": ["nl"]
+  },
+  "household.asked-two-factors": {
+    "note": "Instead of the accept button, for someone asked to become head whose account doesn't sign in with two factors yet (ADR-0010 §3). Followed by a link, household.two-factors-link.",
+    "needsReview": ["nl"]
+  },
+  "household.accept-head": {
+    "note": "Button that accepts household.asked. Beside it is household.decline-head.",
+    "needsReview": ["nl"]
+  },
+  "household.accepted-head": {
+    "note": "Status after household.accept-head.",
+    "needsReview": ["nl"]
+  },
+  "household.kept-role": {
+    "note": "Status after someone declined household.asked.",
+    "needsReview": ["nl"]
+  },
+  "household.proposal-gone": {
+    "note": "Status when someone answers household.asked after it was withdrawn or no longer holds. Says nothing about why.",
+    "needsReview": ["nl"]
+  },
+  "household.step-down": {
+    "note": "Link at the bottom of the household's page, for heads: to the page where they step down (ADR-0018 §4).",
+    "needsReview": ["nl"]
+  },
+  "household.stepped-down": {
+    "note": "Status on the household's page after a head stepped down.",
+    "needsReview": ["nl"]
+  },
+  "propose-head.page-title": {
+    "note": "Browser tab title of the page where a head proposes a member as head. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "propose-head.title": {
+    "note": "Heading of the page where a head proposes a member as head.",
+    "needsReview": ["nl"]
+  },
+  "propose-head.intro": { "note": "What proposing does (ADR-0010 §3).", "needsReview": ["nl"] },
+  "propose-head.means": {
+    "note": "What making someone head means, before proposing it (ADR-0018 §4).",
+    "needsReview": ["nl"]
+  },
+  "propose-head.logged": {
+    "note": "What others see once the member accepts, and what the head hears if they decline (ADR-0018 §5).",
+    "needsReview": ["nl"]
+  },
+  "propose-head.submit": {
+    "note": "Button that asks {name} to become head.",
+    "needsReview": ["nl"]
+  },
+  "step-down.page-title": {
+    "note": "Browser tab title of the page where a head steps down. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "step-down.title": {
+    "note": "Heading of the page where a head steps down (ADR-0018 §4).",
+    "needsReview": ["nl"]
+  },
+  "step-down.failed": {
+    "note": "Heading of the summary when stepping down didn't go through.",
+    "needsReview": ["nl"]
+  },
+  "step-down.changed": {
+    "note": "Why stepping down didn't go through: another head came or went meanwhile.",
+    "needsReview": ["nl"]
+  },
+  "step-down.successor-missing": {
+    "note": "Why stepping down didn't go through: the last head chose nobody, or someone who can't become head any more.",
+    "needsReview": ["nl"]
+  },
+  "step-down.at-once": {
+    "note": "What stepping down does while another head remains (ADR-0018 §4, clarification).",
+    "needsReview": ["nl"]
+  },
+  "step-down.last-head": {
+    "note": "What stepping down does for the household's last head (ADR-0018 §4, clarification).",
+    "needsReview": ["nl"]
+  },
+  "step-down.after": {
+    "note": "A plain warning on the page for stepping down: heads are protected from both, other members aren't (ADR-0018 §4).",
+    "needsReview": ["nl"]
+  },
+  "step-down.successor": {
+    "note": "The question above the adult members with an account, for the last head who steps down.",
+    "needsReview": ["nl"]
+  },
+  "step-down.nobody": {
+    "note": "For the last head, when there is nobody to name (ADR-0018 §4, clarification).",
+    "needsReview": ["nl"]
+  },
+  "step-down.two-factors": {
+    "note": "For the last head without two factors (ADR-0010 §3). Followed by a link, household.two-factors-link.",
+    "needsReview": ["nl"]
+  },
+  "step-down.submit": {
+    "note": "Button that makes the head an adult member at once.",
+    "needsReview": ["nl"]
+  },
+  "step-down.ask": {
+    "note": "Button for the last head: asks the chosen member, and they step down once that member accepts.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-head": {
+    "note": "On the security page, for a head sent there to confirm it's them before proposing a head or stepping down (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-head": {
+    "note": "Status on the security page after confirming, for security.confirm-intro-head.",
+    "needsReview": ["nl"]
+  },
+  "notifications.head-proposed": {
+    "note": "A notification for an adult whom a head asked to become head (ADR-0014 §2, ADR-0010 §3, clarifications). Past tense, as it stays in the list after the question was answered or withdrawn. Never says who asked. Pushed, or e-mailed. A link to the household's page, where they answer.",
+    "needsReview": ["nl"]
+  },
+  "activity.member-promoted": {
+    "note": "Activity log entry: {subject} became head, as proposed by {actor} (ADR-0018 §5). {who} picks the wording: 'you' when the reader proposed them, 'to-you' when the reader became head, '*' otherwise.",
+    "needsReview": ["nl"]
+  },
+  "setup.title": {
+    "note": "Heading of the part of a household's page that is about setting the household up, for its heads.",
+    "needsReview": ["nl"]
+  },
+  "setup.step": {
+    "note": "Above the title of a page that is a step of setting up a household.",
+    "needsReview": ["nl"]
+  },
+  "setup.back": {
+    "note": "Link to the step before this one, while setting up a household.",
+    "needsReview": ["nl"]
+  },
+  "setup.members": {
+    "note": "On a household's page while its heads set it up: the members and the forms to add them are further down. 'Continue' is setup.continue.",
+    "needsReview": ["nl"]
+  },
+  "setup.reached": {
+    "note": "On a household's page, when setting it up is further than step 2, which is this page's list of members.",
+    "needsReview": ["nl"]
+  },
+  "setup.resume": {
+    "note": "Link to the step where setting up a household resumes.",
+    "needsReview": ["nl"]
+  },
+  "setup.continue": {
+    "note": "Button that finishes or skips a step of setting up a household, and goes on to the next.",
+    "needsReview": ["nl"]
+  },
+  "setup.skip-questions": {
+    "note": "Link past the questions about the home (home.question) to the tasks, while setting up a household.",
+    "needsReview": ["nl"]
+  },
+  "setup.constraints": {
+    "note": "On the page of the members' shares, while setting up a household.",
+    "needsReview": ["nl"]
+  },
+  "setup.tasks": {
+    "note": "Link to the list of tasks, after setup.constraints.",
+    "needsReview": ["nl"]
+  },
+  "setup.optional": {
+    "note": "Next to the button that goes on to the next step of setting up a household (setup.continue).",
     "needsReview": ["nl"]
   }
 }

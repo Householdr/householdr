@@ -222,6 +222,20 @@ describe('listedInMorning (ADR-0014 §5, clarification)', () => {
     const away = [{ from: day('2026-10-12'), to: day('2026-10-12') }];
     expect(listed([bin], { awayPeriods: away })).toEqual([]);
   });
+
+  it("leaves out what would come while the member can't, until they can again (ADR-0005 §3)", () => {
+    const today = { members: [{ ...ann, cannotUntil: local('2026-10-13T00:00') }] };
+    const open = occurrence('open', '2026-10-11T14:00', '2026-10-13T18:00');
+    // Due on Monday evening, before quiet hours.
+    const early = occurrence('early', '2026-10-13T05:00', '2026-10-13T06:00');
+    expect(listed([open, bin, early], today)).toEqual([]);
+    const until = (time: string) => ({ members: [{ ...ann, cannotUntil: local(time) }] });
+    expect(listed([bin], until('2026-10-12T14:01'))).toEqual([]);
+    expect(listed([bin], until('2026-10-12T14:00'))).toEqual(['bin']);
+    const tomorrow = { now: next, next: local('2026-10-14T07:30') };
+    const later = listedInMorning(household([open, bin, early], today), 'ann', tomorrow);
+    expect(later.map(({ id }) => id)).toEqual(['open']);
+  });
 });
 
 describe('reminderPush (ADR-0014 §4, clarification)', () => {
