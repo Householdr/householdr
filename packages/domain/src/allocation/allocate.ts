@@ -85,9 +85,9 @@ export interface Allocation {
 const rotationPenalty = 0.1;
 
 /**
- * Who does what this week (ADR-0001 §7 with its clarification): head pre-assignments and links
- * from last week first, then bound units, then the rest, most constrained and longest first, each to
- * the eligible member with the lowest relative load.
+ * Who does what this week (ADR-0001 §7 with its clarifications): head pre-assignments, links from
+ * last week and units that go to a linked part's partner first, then bound units, then the rest,
+ * most constrained and longest first, each to the eligible member with the lowest relative load.
  */
 export function allocate(input: AllocationInput): Allocation {
   const tasks = new Map(input.tasks.map((t) => [t.id, t]));

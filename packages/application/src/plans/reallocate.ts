@@ -148,7 +148,8 @@ interface Rule {
  * and tells whoever gets one if `telling` says so. If not, no reminder comes at that moment either,
  * and no e-mail lists it that day. Two occurrences a same-person link pairs go to one member when
  * both are taken. When only one is, it goes to whoever has or did the other in this plan, if they
- * can take it, and otherwise on its own (ADR-0001 §7, clarification). Gives the occurrences that went to someone.
+ * can take it, and otherwise on its own (ADR-0001 §7, clarification). Gives the occurrences that
+ * went to someone.
  */
 async function reallocateIn(
   tx: Transaction,

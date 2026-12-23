@@ -60,8 +60,15 @@ const household = (options: { constrained: boolean }): fc.Arbitrary<AllocationIn
       taken: fc.option(fc.array(fc.boolean(), { minLength: 14, maxLength: 14 }), {
         nil: undefined,
       }),
+      // Who has or did parts linked to an occurrence, by its place: some aren't in the plan.
+      partners: fc.array(
+        fc.array(fc.constantFrom(...memberIds, 'unknown'), {
+          maxLength: options.constrained ? 2 : 0,
+        }),
+        { minLength: 14, maxLength: 14 },
+      ),
     })
-    .map(({ size, members, tasks, occurrences, taken }) => {
+    .map(({ size, members, tasks, occurrences, taken, partners }) => {
       const ids = memberIds.slice(0, size);
       const plan = occurrences.map(([t, hour], i) => {
         const start = monday.toZonedDateTime({ timeZone: calendar.timeZone }).add({ hours: hour });
@@ -107,6 +114,7 @@ const household = (options: { constrained: boolean }): fc.Arbitrary<AllocationIn
         ...(taken && { pairedAmong: plan }),
         preAssigned: new Map(),
         carried: new Map(),
+        partners: new Map(partners.map((who, i) => [`o${String(i)}`, who])),
       };
     });
 
