@@ -1,4 +1,4 @@
-import { assignments, inHousehold, nextVersion, plans } from '@householdr/db';
+import { announceChange, assignments, inHousehold, nextVersion, plans } from '@householdr/db';
 import { planWeek } from '@householdr/domain';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -71,6 +71,7 @@ export async function publishPlan(
       week: week.start,
       given: given.map(({ id }) => id),
     });
+    await announceChange(tx, 'plan', actor);
     return { ok: true };
   });
 }

@@ -1,4 +1,11 @@
-import { assignments, nextVersion, occurrences, plans, type Transaction } from '@householdr/db';
+import {
+  announceChange,
+  assignments,
+  nextVersion,
+  occurrences,
+  plans,
+  type Transaction,
+} from '@householdr/db';
 import {
   allocate,
   goneDays,
@@ -117,6 +124,7 @@ export async function allocateInto(
       changes: [{ member: assigned.member, assignment: added.id }],
     });
   }
+  await announceChange(tx, plan.status === 'draft' ? 'draft' : 'plan', actor);
   if (plan.status === 'draft') {
     await tx
       .update(plans)
