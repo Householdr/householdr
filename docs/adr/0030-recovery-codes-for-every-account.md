@@ -1,4 +1,4 @@
-# ADR-0030: Recovery codes for every account, and a new invitation ends one link
+# ADR-0030: Recovery codes for every account, and the way back without them
 
 - **Status:** Draft
 - **Date:** 2026-12-23
@@ -12,12 +12,15 @@
 - **Supersedes:**
   - in [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, that recovery codes come
     with two-factor only (§1);
+  - in ADR-0010 §5, that only heads make invitations (§6);
   - in ADR-0010 §8, that a new invitation closes the old account (§5), and that someone with only a
     recovery code left has lost everything (§2);
   - in [ADR-0018](0018-household-safety.md) §8, clarification of 2026-12-22, that an account is
-    closed, and its guardianships end, when the person is invited again (§5);
-  - in [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3, "Nothing of §8 changes",
-    and for 7 days after a recovery with a code, that a factor is enough for every change (§3).
+    closed, and its guardianships end, when the person is invited again (§5), and that a household
+    without another adult to run it stays paused and isn't closed (§7);
+  - in [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §2, that nobody can invite
+    someone again to a household they head (§6);
+  - in ADR-0028 §3, "Nothing of §8 changes", and for 7 days after a recovery with a code, that a factor is enough for every change (§3).
 
 ## Context
 
@@ -26,9 +29,14 @@ ADR-0010 §8. Someone who can't read that mailbox any more has no way back. Reco
 with two-factor on. What is left is a head's new invitation, which by ADR-0010 §8 closes the old
 account. But that account can be in other households, be the only head of one, or guard children.
 
+A household is **paused** while its only adults with an account are suspended (ADR-0018 §8,
+clarification of 2026-12-22). If its only head can't get their account back, nobody can invite them
+again, and the pause has no end.
+
 Jens decided on 2026-12-23: "We should provide the user with 10 recovery codes upon account creation.
-If a user doesn't have these codes to get back into their account, we end that link only." This ADR
-works out what that means.
+If a user doesn't have these codes to get back into their account, we end that link only." And that
+the operator invites the only head of a paused household again, once it is certain who they are, and
+closes the household if nobody has come forward after 6 months. This ADR works out what that means.
 
 ## Decision
 
@@ -101,10 +109,42 @@ the account's holder can undo a recovery they didn't make, as long as they read 
   anyone using it, it ends as any inactive account does (ADR-0012 §5).
 - Accepted with the old account itself, because the person got back in after all, the invitation is
   used up and nothing changes.
-- A head can't be invited again by another head (ADR-0018 §4).
+- A head can't be invited again by another head (ADR-0018 §4). For the only head of a paused household,
+  see §6.
 - **Guardianships don't move** to the new account. Another guardian can invite it as co-guardian
   (ADR-0010 §9). If there is none, the operator changes it on documented evidence (ADR-0018 §6). For a
   suspended account they end only when it is deleted.
+
+### 6. The only head of a paused household
+
+- When they can't get their account back, **the operator invites them again** to their profile, once
+  it is certain who they are, on documented evidence as in ADR-0018 §6. This is the only invitation the
+  operator makes. It is an ordinary one (ADR-0010 §5): one link, once, for 7 days.
+- Accepting it ends the old account's link to that profile (§5), without an e-mail to the suspended
+  account. The new account takes over the profile **with its head role**, and acts as head once it has
+  two factors (ADR-0010 §3). The household then resumes (ADR-0018 §8).
+- The activity log shows that the operator made the invitation, without a reason or the suspension.
+- It is for an account that someone else took. After a suspension for **misuse** the operator invites
+  nobody: only lifting the suspension opens the household again.
+
+### 7. When a pause ends without anyone
+
+- The operator reviews every suspension each month. At the first review after a household has been
+  paused for **6 months**, the operator **closes** it if nobody has come forward. No timer does it: it
+  is a command, which first shows in ids and counts what will be deleted.
+- **Someone came forward**, but it isn't certain yet who they are, or they object to the suspension:
+  the household stays paused while that is looked into, for **3 months more** at most. Then it closes.
+- **After a suspension for misuse** the same periods apply. The holder can ask the operator for their
+  data, or to leave or delete the account, at any time (ADR-0018 §2).
+- A closed household is **deleted 14 days later**, as any (ADR-0012 §6). Nobody in it can open it, so
+  only the **operator** can restore it in those days, when it has become certain who the head is or the
+  suspension proves unfounded. It is then paused as before, until the suspension is lifted or the
+  invitation of §6 is accepted.
+- **Nobody in the household is told** beforehand, by a message or on a page. The help pages say, for
+  everyone, how long a paused household is kept.
+- The **old account** loses only this household. It stays suspended, with its other households and
+  guardianships, until the operator lifts the suspension or deletes the account. Children's accounts
+  and their guardianships stay too, as when any household closes (ADR-0018 §2).
 
 ## Alternatives considered
 
@@ -123,6 +163,10 @@ the account's holder can undo a recovery they didn't make, as long as they read 
 - **The old account is closed**, as ADR-0010 §8 had it. It could close another household, or end a
   guardianship, that has nothing to do with this one.
 
+- **Closing a paused household by a timer.** Nobody would then look at whether someone is still trying
+  to come back.
+- **Keeping a paused household for good.** Personal data would be kept without an end or a purpose.
+
 ## Consequences
 
 - Sign-up gets one page more. The first plan in under five minutes (ADR-0007 §2) stays the target.
@@ -131,6 +175,10 @@ the account's holder can undo a recovery they didn't make, as long as they read 
 - Recovery codes move out of the two-factor record of the authentication library into a table of
   their own. Nobody can sign up yet, so no codes of members have to be moved. `docs/self-hosting.md`
   changes with it: without the two-factor keys, recovery codes can still be checked.
+- Suspension needs two commands more, to invite and to close or restore, which follow the app's own
+  rules. The operator's log (ADR-0012 §2) also keeps when each was used, with the household's id until
+  the household is deleted.
+- Children in a household that closes lose its history without notice, as when any last adult leaves.
 - A person can have two accounts for a while, with different addresses.
 - Once accepted, the status lines of ADR-0010, ADR-0018 and ADR-0028 name what is superseded, and
   ADR-0014 §2's security row and ADR-0012 §2 get their additions.
@@ -144,3 +192,7 @@ Each has the recommended answer in the decision above:
    (Yes, §3)
 3. Can the page at sign-up be passed **without confirming** that the codes were saved? (Yes, §4)
 4. Do guardianships **stay** with the old account? (Yes, §5)
+5. After a suspension for **misuse**, does the operator invite nobody again? (Yes, §6)
+6. If someone came forward and it stays uncertain who they are, does the household close after **3
+   months more**? (Yes, §7)
+7. Is **nobody in the household told** before it closes? (Yes, §7)
