@@ -90,7 +90,10 @@ describe('the password-changed e-mail (ADR-0010 §8)', () => {
     expect(subject).toBe('Your Householdr password was changed');
     expect(text).toContain('every device was signed out');
     expect(text).toContain('Secure your e-mail account first');
-    expect(text).toContain('make new recovery codes');
+    // Signing out other devices comes after the passkeys (ADR-0028 §2, clarification).
+    expect(text).toContain(
+      'remove any passkeys you don’t recognise, sign out all other devices and make new recovery codes.',
+    );
     expect(html).not.toContain('<a ');
   });
 });
@@ -130,10 +133,10 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
     // What to do, in ADR-0028 §2's order: get in, secure the account, then change the address back.
     const steps = [
       'sign in with a passkey if you still can, or use a device that is still signed in',
-      'sign out all other devices',
       'change your password',
       'remove any passkeys you don’t recognise',
       'turn two-factor off if you didn’t turn it on',
+      'sign out all other devices',
       'make new recovery codes',
       'Last, change the address back there',
     ].map((step) => text.indexOf(step));
@@ -203,11 +206,16 @@ describe('the e-mails about two-factor and new devices (ADR-0010 §2, ADR-0014 �
     const approved = written({ kind: 'device-approved', to: 'robin@example.org' });
     expect(approved.subject).toBe('A new device can sign in to your Householdr account');
     expect(approved.text).toContain('on a device that was signed in already');
-    expect(approved.text).toContain('On the security page, sign out all other devices');
+    expect(approved.text).toContain(
+      'remove any passkeys you don’t recognise, and sign out all other devices.',
+    );
     const browser = written({ kind: 'new-browser', to: 'robin@example.org' });
     expect(browser.subject).toBe('New sign-in to your Householdr account');
     expect(browser.text).toContain('in a browser we don’t recognise');
     expect(browser.text).toContain('“Forgot your password?”');
+    expect(browser.text).toContain(
+      'remove any passkeys you don’t recognise and sign out all other devices.',
+    );
     for (const mail of [on, off, codes, approved, browser]) {
       expect(mail.html).not.toContain('<a ');
       expect(mail.text).not.toMatch(/[A-Z2-9]{4}(-[A-Z2-9]{4}){3}/);
@@ -520,7 +528,7 @@ describe('Download my data (ADR-0012 §6, clarification)', () => {
           'The copy of your data that you asked for is ready.',
           'Download it from your account:\nhttps://householdr.example.org/account',
           'You need to be signed in. It’s there for 24 hours, then it’s deleted.',
-          'Wasn’t it you? Then someone else is signed in to your account. On the security page, sign out all other devices, change your password if you have one, remove any passkeys you don’t recognise, and turn two-factor off if you didn’t turn it on.',
+          'Wasn’t it you? Then someone else is signed in to your account. On the security page, change your password if you have one, remove any passkeys you don’t recognise, turn two-factor off if you didn’t turn it on, and sign out all other devices.',
         ].join('\n\n'),
       });
       expect(await dataExportOf(asking)).toEqual({ ok: true, state: 'ready', confirm: false });
@@ -561,7 +569,7 @@ describe('the passkey-recovered e-mail (ADR-0010 §8, ADR-0014 §2)', () => {
     expect(text).toContain('If you lost a device, remove its passkey on the security page.');
     expect(text).toContain('Secure your e-mail account first. Then sign in, or use “Forgot your');
     expect(text).toContain(
-      'remove the passkeys you don’t recognise, choose a new password and make new recovery codes.',
+      'remove the passkeys you don’t recognise, choose a new password, sign out all other devices and make new recovery codes.',
     );
     expect(html).not.toContain('<a ');
   });
