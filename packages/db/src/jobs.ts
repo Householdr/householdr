@@ -16,6 +16,11 @@ export interface Jobs {
   'expired-sign-up-links': Record<string, never>;
   /** Deletes the in-app notifications older than 90 days: carries nothing (ADR-0014 §7). */
   'expired-notifications': Record<string, never>;
+  /**
+   * Deletes the consent records of profiles deleted a year ago, every night: carries nothing
+   * (ADR-0012 §5, clarifications).
+   */
+  'expired-consents': Record<string, never>;
   /** Forgets when pushes were sent, two days on: carries nothing (ADR-0014 §4, clarification). */
   'expired-pushes': Record<string, never>;
   /**
@@ -92,6 +97,7 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   // A failed run waits for the next one.
   'expired-sign-up-links': { retryLimit: 0 },
   'expired-notifications': { retryLimit: 0 },
+  'expired-consents': { retryLimit: 0 },
   'expired-pushes': { retryLimit: 0 },
   'expired-account-emails': { retryLimit: 0 },
   'data-export': dataExport,
@@ -140,6 +146,8 @@ const schedules: Partial<Record<QueueName, string>> = {
   'expired-sign-up-links': '23 * * * *',
   // Every night, when little else runs.
   'expired-notifications': '41 3 * * *',
+  // Every night, off the other deletions.
+  'expired-consents': '11 4 * * *',
   // Every hour, off the full hour and the other deletions.
   'expired-pushes': '53 * * * *',
   // Every hour, off the full hour and the other deletions.

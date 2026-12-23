@@ -44,6 +44,16 @@ export async function invitationHousehold(
 }
 
 /**
+ * The ids of the households with a consent record of a deleted profile, found before one is set, for
+ * the job that deletes those records after their year (ADR-0012 §5, ADR-0008 §9, clarifications).
+ * Read each one with `inHousehold`, as usual.
+ */
+export async function deletedProfileHouseholds(db: Database): Promise<string[]> {
+  const { rows } = await db.execute<{ id: string }>(sql`select deleted_profile_households() as id`);
+  return rows.map((row) => row.id);
+}
+
+/**
  * The ids of the households past setup, which have a first plan week (ADR-0007 §2), found before
  * one is set, for the scheduler (ADR-0008 §10). Read each one with `inHousehold`, as usual.
  */

@@ -95,11 +95,12 @@ describe('the job queue', () => {
     await expect(migrate(owner, 'householdr_test_app')).resolves.toBeUndefined();
   });
 
-  it('sends a job to delete expired notifications every night (ADR-0014 §7), expired sign-up links and old account e-mails (ADR-0012 §5) and push times (ADR-0014 §4) every hour, expired data exports (ADR-0012 §5) every 5 minutes, and the plans’, pushes’ and morning e-mails’ ticks every minute (ADR-0008 §10, ADR-0014 §5, §7)', async () => {
+  it('sends a job to delete expired notifications (ADR-0014 §7) and consent records (ADR-0012 §5) every night, expired sign-up links and old account e-mails (ADR-0012 §5) and push times (ADR-0014 §4) every hour, expired data exports (ADR-0012 §5) every 5 minutes, and the plans’, pushes’ and morning e-mails’ ticks every minute (ADR-0008 §10, ADR-0014 §5, §7)', async () => {
     const schedules = await queue.getSchedules();
     expect(schedules.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
       expect.objectContaining({ name: 'email-tick', cron: '* * * * *' }),
       expect.objectContaining({ name: 'expired-account-emails', cron: '37 * * * *' }),
+      expect.objectContaining({ name: 'expired-consents', cron: '11 4 * * *' }),
       expect.objectContaining({ name: 'expired-data-exports', cron: '*/5 * * * *' }),
       expect.objectContaining({ name: 'expired-notifications', cron: '41 3 * * *' }),
       expect.objectContaining({ name: 'expired-pushes', cron: '53 * * * *' }),

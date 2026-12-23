@@ -5,6 +5,7 @@ import { inHousehold, type Database } from './connection';
 import {
   accountDataHouseholds,
   accountHouseholds,
+  deletedProfileHouseholds,
   invitationHousehold,
   startedHouseholds,
 } from './lookups';
@@ -165,6 +166,28 @@ describe('startedHouseholds (ADR-0007 §2, ADR-0008 §10)', () => {
   });
 });
 
+describe('deletedProfileHouseholds (ADR-0012 §5, ADR-0008 §9, clarifications)', () => {
+  it('finds the households with a consent record of a deleted profile, once each, and no others', async () => {
+    const robin = await newAccount();
+    const agreed = { givenBy: robin, givenAt: new Date(), text: 'I agree.', language: 'en' };
+    const [deleted, kept] = [await newHousehold(), await newHousehold()];
+    await newHousehold();
+    const gone = { householdId: deleted, childName: 'Kim', profileDeletedAt: new Date() };
+    await inHousehold(db, deleted, (tx) =>
+      tx.insert(parentalConsents).values([
+        { ...agreed, ...gone },
+        { ...agreed, ...gone },
+      ]),
+    );
+    await inHousehold(db, kept, async (tx) => {
+      const [kim] = await tx.select({ id: members.id }).from(members);
+      if (!kim) throw new Error('No profile');
+      await tx.insert(parentalConsents).values({ ...agreed, householdId: kept, memberId: kim.id });
+    });
+    expect(await deletedProfileHouseholds(db)).toEqual([deleted]);
+  });
+});
+
 describe('the lookup functions (ADR-0008 §9, clarification)', () => {
   it('are these, and no others, so a new one is reviewed', async () => {
     const { rows } = await db.execute<{ name: string }>(sql`
@@ -175,6 +198,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
     expect(rows.map((row) => row.name)).toEqual([
       'account_data_households',
       'account_households',
+      'deleted_profile_households',
       'invitation_household',
       'started_households',
     ]);
@@ -188,6 +212,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
     expect(rows.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
       { name: 'account_data_households', result: 'SETOF uuid' },
       { name: 'account_households', result: 'SETOF uuid' },
+      { name: 'deleted_profile_households', result: 'SETOF uuid' },
       { name: 'invitation_household', result: 'SETOF uuid' },
       { name: 'started_households', result: 'SETOF uuid' },
     ]);
