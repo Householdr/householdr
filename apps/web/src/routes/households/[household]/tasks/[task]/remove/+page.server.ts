@@ -27,6 +27,8 @@ const shown = (task: EditableTask) => ({
   window: task.window && windowData(task.window),
   schedule: task.schedule && scheduleData(task.schedule),
   sharedWith: namesOf(task.sharedWith),
+  // How hard it is for the household is the editing form's to show too (ADR-0003 §3c).
+  burden: undefined,
   // Its link is the form's to show, by the task's id.
   linkedTo: undefined,
 });

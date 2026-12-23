@@ -1,0 +1,50 @@
+import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+
+// A head says how hard a task is for the household (ADR-0003 §3c), behind the household-baseline
+// flag (CODE-20).
+
+const flags = { 'sign-in': true, onboarding: true, 'household-baseline': true };
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
+    test.use({ javaScriptEnabled });
+
+    test('a head says how hard a task is for the household', async ({
+      page,
+      context,
+      baseURL,
+      accounts,
+      account,
+    }) => {
+      await forceFlags(context, baseURL, flags);
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addTask(id, { name: 'Windows', duration: 20, frequency: 'weekly' });
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/tasks`);
+      await page.getByRole('link', { name: 'Edit Windows' }).click();
+      const field = page.getByLabel('How hard it is for your household');
+      await expect(field).toHaveValue('1');
+      await expect(field).toHaveAccessibleDescription(/^1 is an average task, 2 is twice as hard/);
+      if (javaScriptEnabled) await expectAccessible(page, 'the task');
+
+      await field.fill('1.5');
+      await page.getByRole('button', { name: 'Save the task' }).click();
+      await expect(page.getByRole('status')).toHaveText('The task is saved.');
+      await expect(field).toHaveValue('1.5');
+      await page.reload();
+      await expect(field).toHaveValue('1.5');
+
+      if (javaScriptEnabled) {
+        // At 320 px with text at 200%, the field and its hint stay on the screen (UI-16).
+        await page.setViewportSize({ width: 320, height: 800 });
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '200%';
+        });
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+          .toBe(320);
+      }
+    });
+  });
+}

@@ -5749,5 +5749,17 @@
   "whats-new.unread": {
     "note": "For screen readers only, right after the link's text “What’s new” (whats-new.title), in place of the marker “New” (whats-new.marker).",
     "needsReview": ["nl"]
+  },
+  "tasks.burden": {
+    "note": "Label of a number field on the page where a head changes a task (ADR-0003 §3c): a factor, 1 for an average task. Hard as in tiring or unpleasant, apart from how long it takes. Also its label in the task's details.",
+    "needsReview": ["nl"]
+  },
+  "tasks.burden-hint": {
+    "note": "Hint under the field tasks.burden. It always shows the same, whether or not members answered anything, as heads can't see that (ADR-0003 §5).",
+    "needsReview": ["nl"]
+  },
+  "tasks.invalid-burden": {
+    "note": "Why the field tasks.burden was refused. Write 0.2 with the decimal mark of the language.",
+    "needsReview": ["nl"]
   }
 }
