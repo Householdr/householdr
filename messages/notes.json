@@ -2591,7 +2591,7 @@
     "needsReview": ["nl"]
   },
   "leave.last-adult": {
-    "note": "Warning on the leave page for the last adult with an account: leaving closes the household at once, and it is deleted 14 days later (ADR-0018 §2, clarification).",
+    "note": "Warning on the leave page for the last adult with an account: leaving closes the household at once, nobody can restore it, and it is deleted 14 days later, which isn't time to change your mind (ADR-0018 §2, clarification).",
     "needsReview": ["nl"]
   },
   "leave.successor-gone": {
@@ -2615,7 +2615,7 @@
     "needsReview": ["nl"]
   },
   "leave.history": {
-    "note": "What stays and what moves when a member leaves: their history and frozen balance stay, their open tasks go to the others (ADR-0005 §4).",
+    "note": "What stays and what moves when a member leaves: their history stays, their balance is settled for this week up to the moment they leave and then stays as it is, and their open tasks go to others who can do them; one nobody can do goes to nobody (ADR-0005 §4).",
     "needsReview": ["nl"]
   },
   "leave.rejoin": {
@@ -2631,11 +2631,11 @@
     "needsReview": ["nl"]
   },
   "leave.successor-decline": {
-    "note": "Under that choice: a member the leaving head names is head at once, is told so by push, or an e-mail instead, and is asked whether they take it on; if they decline, the role goes to the adult with an account longest in the household after them (ADR-0014 §2, ADR-0018 §2, clarifications).",
+    "note": "Under that choice: a member the leaving head names is head at once, is told so by push, or an e-mail instead, as they chose in their settings and after their quiet hours, so it says no moment; they are asked whether they take it on, and if they decline, the role goes to the adult with an account longest in the household after them (ADR-0014 §2, ADR-0018 §2, clarifications).",
     "needsReview": ["nl"]
   },
   "leave.successor-only": {
-    "note": "In place of leave.successor-decline when {name} is the only member who can become head: they are told so as well, but can't decline it (ADR-0018 §2, clarification).",
+    "note": "In place of leave.successor-decline when {name} is the only member who can become head, so both choices lead to them: named, they are told so by push or e-mail as they chose; by the first choice (leave.successor-rule), nothing is sent. They can't decline it (ADR-0018 §2, clarification).",
     "needsReview": ["nl"]
   },
   "leave.shown-as": {
