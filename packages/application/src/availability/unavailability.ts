@@ -1,12 +1,22 @@
-import { inHousehold, unavailabilities, type Transaction } from '@householdr/db';
+import {
+  assignments,
+  inHousehold,
+  occurrences,
+  plans,
+  tasks,
+  unavailabilities,
+  type Transaction,
+} from '@householdr/db';
 import { can, suddenUnavailability } from '@householdr/domain';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, asc, eq, gt, lt } from 'drizzle-orm';
 import * as v from 'valibot';
+import { thisPlanWeek } from '../completions/completion-week';
 import { changeLog } from '../households/change-log';
 import type { HouseholdContext } from '../households/context';
 import { planningOf, weekInput } from '../plans/planning';
 import { releaseReminders } from '../notifications/reminders';
 import { reallocateUnavailable } from '../plans/reallocate';
+import { taskNameOf, type TaskName } from '../tasks/task-name';
 import { memberOf } from './whose';
 
 const id = v.pipe(v.string(), v.uuid());
@@ -93,7 +103,8 @@ export async function reportUnavailable(
 }
 
 type EndUnavailableResult =
-  | { ok: true }
+  /** With what they can still do today, each task once, soonest due first. */
+  | { ok: true; today: TaskName[] }
   /** No member with that id, or they can already: it ended, or someone ended it a moment ago. */
   | { ok: false; error: 'not-found' }
   /** Not a member whose availability the member acting manages (ADR-0005 §3, ADR-0018 §4). */
@@ -102,7 +113,8 @@ type EndUnavailableResult =
 /**
  * Says a member can after all (ADR-0005 §3, clarification): their "I can't today" ends now, and
  * counts up to now only. Nothing moved because of it moves back. Their reminders' pushes held by it
- * are due at once (ADR-0014 §4, clarification). Logged as reporting it is.
+ * are due at once (ADR-0014 §4, clarification). Logged as reporting it is. It returns which of their
+ * tasks they can still do today (ADR-0005 §3, clarification).
  */
 export async function endUnavailable(
   context: HouseholdContext,
@@ -117,12 +129,41 @@ export async function endUnavailable(
     if (!can(context.member, { action: 'availability.manage', member })) {
       return { ok: false, error: 'not-allowed' };
     }
-    const now = new Date(context.clock.now().epochMilliseconds);
+    const at = context.clock.now();
+    const now = new Date(at.epochMilliseconds);
     if (!(await endNow(tx, member.id, now))) return { ok: false, error: 'not-found' };
     await releaseReminders(tx, member.id, now);
     if (!member.hasAccount) await log('unavailable.ended', member.id);
-    return { ok: true };
+    return { ok: true, today: await stillToday(tx, member.id, at) };
   });
+}
+
+/**
+ * The tasks of member `memberId` in this week's published plan that are open and can still be done
+ * between `now` and the end of the day, each once, soonest due first (ADR-0005 §3, clarification).
+ */
+async function stillToday(tx: Transaction, memberId: string, now: Temporal.Instant) {
+  const { calendar } = await planningOf(tx);
+  const { today, start } = await thisPlanWeek(tx, now);
+  const tomorrow = today.add({ days: 1 }).toZonedDateTime(calendar.timeZone);
+  const rows = await tx
+    .select({ id: tasks.id, name: tasks.name, template: tasks.template })
+    .from(assignments)
+    .innerJoin(plans, eq(plans.id, assignments.planId))
+    .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+    .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+    .where(
+      and(
+        eq(assignments.memberId, memberId),
+        eq(plans.weekStart, start.toString()),
+        eq(plans.status, 'published'),
+        eq(occurrences.status, 'open'),
+        lt(assignments.windowStart, new Date(tomorrow.epochMilliseconds)),
+        gt(assignments.windowEnd, new Date(now.epochMilliseconds)),
+      ),
+    )
+    .orderBy(asc(assignments.windowEnd), asc(tasks.name), asc(tasks.id));
+  return [...new Map(rows.map((row) => [row.id, taskNameOf(row)])).values()];
 }
 
 /**

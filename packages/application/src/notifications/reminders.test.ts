@@ -529,7 +529,7 @@ describe('queueDueReminders (ADR-0014 §4, §7)', () => {
     await queueDueReminders(context);
     expect(await preparePush(context, await jobFor(h))).toBeNull();
     goTo(h, at('2026-10-11T19:33:00Z'));
-    expect(await endUnavailable(h.head, { member: h.robin })).toEqual({ ok: true });
+    expect(await endUnavailable(h.head, { member: h.robin })).toMatchObject({ ok: true });
     expect(await dueAt(h)).toBe('2026-10-11T19:33:00.000Z');
     expect(await preparePush(context, await jobFor(h))).toBeNull();
     expect(await dueAt(h)).toBe('2026-10-12T05:30:00.000Z');
@@ -623,7 +623,7 @@ describe('preparePush for a reminder (ADR-0014 §4, clarification)', () => {
     expect(await preparePush(context, await jobFor(h))).toBeNull();
     expect(await dueAt(h)).toBe('2026-10-12T16:30:00.000Z');
     goTo(h, opens.add({ minutes: 20 }));
-    expect(await endUnavailable(h.head, { member: h.robin })).toEqual({ ok: true });
+    expect(await endUnavailable(h.head, { member: h.robin })).toMatchObject({ ok: true });
     expect(await dueAt(h)).toBe('2026-10-12T15:20:00.000Z');
     expect(await preparePush(context, await jobFor(h))).toMatchObject({
       about: { tasks: [cookUntil(monday)] },
@@ -642,7 +642,7 @@ describe('preparePush for a reminder (ADR-0014 §4, clarification)', () => {
       },
       () => endUnavailable(h.head, { member: h.robin }),
     );
-    expect(ended).toEqual({ ok: true });
+    expect(ended).toMatchObject({ ok: true });
     expect(await dueAt(h)).toBe('2026-10-12T15:00:00.000Z');
   });
 
