@@ -19,9 +19,12 @@ import { undoCompletion } from '../completions/undo-completion';
 import { addAdult } from '../households/add-adult';
 import type { HouseholdContext } from '../households/context';
 import { draftPlan } from '../plans/draft-plan';
+import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
 import { answerSwap, proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { viewPlan } from '../plans/view-plan';
+import { reportUnavailable } from '../availability/unavailability';
 import { changeShare } from '../shares/shares';
 import { householdBalances } from './balances';
 import { settlePlanWeek } from './settle-plan-week';
@@ -71,6 +74,12 @@ const planned = async (h: PlannedHousehold, week: string) => {
   if (!drafted.ok || !drafted.planned) throw new Error(`Not drafted: ${JSON.stringify(drafted)}`);
   await publishPlan(h.scheduler, { week });
 };
+
+/** Robin, signed in with two factors, as only such a head changes shares (ADR-0010 §3). */
+const withTwoFactors = (h: PlannedHousehold): HouseholdContext => ({
+  ...h.head,
+  member: { ...h.head.member, twoFactor: true },
+});
 
 /** The open occurrences of `week`'s plan given to `name`. */
 const openFor = async (h: PlannedHousehold, name: string, week = week1) =>
@@ -385,13 +394,140 @@ describe('settlePlanWeek (ADR-0002 §1, §7)', () => {
   });
 });
 
-describe('settling with what applied to the week (ADR-0002 §1, clarifications)', () => {
-  /** Robin, signed in with two factors, as only such a head changes shares (ADR-0010 §3). */
-  const withTwoFactors = (h: PlannedHousehold): HouseholdContext => ({
-    ...h.head,
-    member: { ...h.head.member, twoFactor: true },
+describe('settling a week with a swap (ADR-0002 §1, §5)', () => {
+  /**
+   * Ash Lane with Sam too, a profile without an account, its plan published with the bins, 20
+   * points, for Alex. Since then, the bins cost Robin more.
+   */
+  const threeOfThem = async () => {
+    const h = await plannedHousehold(db);
+    const added = await addAdult(withTwoFactors(h), { name: 'Sam' });
+    if (!added.ok) throw new Error(added.error);
+    await h.task('Dishes', 20, 'daily', '2026-10-08');
+    const bins = await h.task('Bins', 20, 'weekly', '2026-10-14');
+    await planned(h, week1);
+    at(h, wednesday);
+    const [row] = await h.inIt((tx) =>
+      tx
+        .select({ id: assignments.id, occurrence: assignments.occurrenceId })
+        .from(assignments)
+        .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+        .where(eq(occurrences.taskId, bins)),
+    );
+    if (!row) throw new Error('No bins');
+    const inHands = { memberId: h.alex, cost: 20 };
+    await h.inIt((tx) => tx.update(assignments).set(inHands).where(eq(assignments.id, row.id)));
+    // Robin finds the bins harder than the dishes.
+    const dishes = (await h.inIt((tx) => tx.select({ id: tasks.id }).from(tasks))).find(
+      ({ id }) => id !== bins,
+    );
+    await answerComparison(h.head, { tasks: [bins, dishes?.id], harder: bins });
+    return { ...h, sam: added.memberId, bins: row };
+  };
+  type Three = Awaited<ReturnType<typeof threeOfThem>>;
+
+  /** Hands assignment `give` off from one to another, and gives what each saw it would change. */
+  const handedOff = async (h: Three, give: string, from: string, to: string) => {
+    const [by, answering] = [from, to].map((id) => (id === h.alex ? h.adult : h.head));
+    if (!by || !answering) throw new Error('Nobody');
+    const proposed = await proposeSwap(by, { from, give, to });
+    if (!proposed.ok) throw new Error(proposed.error);
+    const effect = async (context: HouseholdContext) => {
+      const view = await viewPlan(context);
+      const balance = view.ok ? view.swaps[0]?.balance : undefined;
+      return balance ? balance.after - balance.now : null;
+    };
+    const effects = { by: await effect(by), answering: await effect(answering) };
+    const accepted = await answerSwap(answering, { swap: proposed.swapId, accept: true });
+    expect(accepted).toEqual({ ok: true });
+    return effects;
+  };
+
+  /**
+   * Everyone does what they have after the swaps that `swapping` makes, and the week is settled:
+   * what that changed each balance by, beside the same week without a swap, in which the three with
+   * equal shares would each have done what the plan gave them.
+   */
+  const changedBy = async (h: Three, swapping: () => Promise<void>) => {
+    const without: Record<string, number> = { Sam: 0, ...(await loads(h, week1)) };
+    const owed = Object.values(without).reduce((sum, points) => sum + points, 0) / 3;
+    await swapping();
+    await everyoneDoesTheirs(h);
+    for (const occurrence of await openFor(h, 'Sam')) await complete(h.head, occurrence, [h.sam]);
+    await settle(h);
+    const changed = await changes(h);
+    const difference = (name: string) => (changed[name] ?? NaN) - ((without[name] ?? 0) - owed);
+    return { Alex: difference('Alex'), Robin: difference('Robin'), Sam: difference('Sam') };
+  };
+
+  /** What the bins cost whoever has them, and what they are charged at if not that. */
+  const costs = async (h: Three) => {
+    const [row] = await h.inIt((tx) =>
+      tx
+        .select({ cost: assignments.cost, charged: assignments.chargedCost })
+        .from(assignments)
+        .where(eq(assignments.id, h.bins.id)),
+    );
+    return row;
+  };
+
+  it('changes the balances of the two by what they were shown, and nobody else’s', async () => {
+    const h = await threeOfThem();
+    let shown: Awaited<ReturnType<typeof handedOff>> | undefined;
+    const changed = await changedBy(h, async () => {
+      shown = await handedOff(h, h.bins.id, h.alex, h.robin);
+    });
+    const { cost = null } = (await costs(h)) ?? {};
+    expect(cost).toBeGreaterThan(20);
+    expect(changed.Alex).toBeCloseTo(-20, 9);
+    expect(changed.Robin).toBeCloseTo(cost ?? 0, 9);
+    expect(changed.Sam).toBeCloseTo(0, 9);
+    expect(shown).toEqual({ by: -20, answering: wholePoints(cost ?? 0) });
   });
 
+  it('charges what the plan gave, also once it is swapped on', async () => {
+    const h = await threeOfThem();
+    const changed = await changedBy(h, async () => {
+      await handedOff(h, h.bins.id, h.alex, h.robin);
+      await handedOff(h, h.bins.id, h.robin, h.sam);
+    });
+    expect(await costs(h)).toEqual({ cost: 20, charged: 20 });
+    expect(changed.Alex).toBeCloseTo(-20, 9);
+    expect(changed.Robin).toBeCloseTo(0, 9);
+    expect(changed.Sam).toBeCloseTo(20, 9);
+  });
+
+  it('charges whoever a head moves it to after a swap at their own cost', async () => {
+    const h = await threeOfThem();
+    await handedOff(h, h.bins.id, h.alex, h.robin);
+    expect(await costs(h)).toMatchObject({ charged: 20 });
+    const [row] = await h.inIt((tx) =>
+      tx
+        .select({ version: assignments.version })
+        .from(assignments)
+        .where(eq(assignments.id, h.bins.id)),
+    );
+    expect(
+      await moveAssignment(h.head, {
+        assignment: h.bins.id,
+        version: row?.version,
+        member: h.sam,
+      }),
+    ).toEqual({ ok: true });
+    expect(await costs(h)).toEqual({ cost: 20, charged: null });
+  });
+
+  it('charges whoever gets it when who swapped it in can’t today at their own cost', async () => {
+    const h = await threeOfThem();
+    await handedOff(h, h.bins.id, h.alex, h.robin);
+    expect(await reportUnavailable(h.head, { member: h.robin, lastDay: '2026-10-18' })).toEqual({
+      ok: true,
+    });
+    expect(await costs(h)).toEqual({ cost: 20, charged: null });
+  });
+});
+
+describe('settling with what applied to the week (ADR-0002 §1, clarifications)', () => {
   it('uses the share of that week, kept from the next unpublished plan on', async () => {
     const h = await household();
     // On Wednesday of week 1, whose plan is published, Robin halves Alex's share.

@@ -165,6 +165,7 @@ export async function endPause(tx: Transaction, householdId: string, clock: Cloc
     .set({
       memberId: null,
       cost: null,
+      chargedCost: null,
       reason: null,
       unassignedCause: 'nobody eligible',
       version: sql`${assignments.version} + 1`,
