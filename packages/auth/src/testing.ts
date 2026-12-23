@@ -92,6 +92,14 @@ export async function startTestHousehold(db: Database, householdId: string, firs
 }
 
 /**
+ * Sets household `householdId`'s time zone, unchecked: with one that doesn't exist, whatever reads
+ * its week fails, for tests of what an error in one household does to the others.
+ */
+export async function setTestTimeZone(db: Database, householdId: string, timeZone: string) {
+  await inHousehold(db, householdId, (tx) => tx.update(households).set({ timeZone }));
+}
+
+/**
  * A fresh database for a test server of its own (TEST-11): where to connect, and how to drop it
  * afterwards.
  */

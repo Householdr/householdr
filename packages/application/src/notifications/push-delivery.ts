@@ -23,7 +23,8 @@ import {
   type NotificationKind,
 } from '@householdr/domain';
 import { and, eq, gt, gte, inArray, isNotNull, lt, lte } from 'drizzle-orm';
-import type { Clock, Flags, PushOutcome, PushTarget } from '../ports';
+import { eachHousehold } from '../households/each-household';
+import type { Clock, Flags, Logger, PushOutcome, PushTarget } from '../ports';
 import { savedOf } from './preferences';
 
 /**
@@ -75,13 +76,17 @@ export async function workingPush(
  * Queues a job for each notification whose push is due, household by household, while push is
  * offered and released (ADR-0014 §7, CODE-20). Each is keyed by its notification, so a tick that
  * runs twice queues it once (CODE-19). Notifications so far are all about plans, which only
- * households past setup have.
+ * households past setup have. One household's error doesn't keep the others' pushes from being
+ * queued (`eachHousehold`).
  */
-export async function queueDuePushes(context: PushDeliveryContext & { queue: JobQueue }) {
+export async function queueDuePushes(
+  context: PushDeliveryContext & { queue: JobQueue; logger: Logger },
+) {
   if (!context.pushOffered || !context.flags.isOn('push-notifications')) return;
   const now = asDate(context.clock.now());
-  for (const household of await startedHouseholds(context.db)) {
-    await inHousehold(context.db, household, async (tx) => {
+  const failure = { logger: context.logger, event: 'pushes.failed' };
+  await eachHousehold(await startedHouseholds(context.db), failure, (household) =>
+    inHousehold(context.db, household, async (tx) => {
       const due = await tx
         .select({ id: notifications.id })
         .from(notifications)
@@ -89,8 +94,8 @@ export async function queueDuePushes(context: PushDeliveryContext & { queue: Job
       for (const { id } of due) {
         await queueJob(context.queue, tx, 'notification-push', { household, notification: id });
       }
-    });
-  }
+    }),
+  );
 }
 
 /** A push to send now: to whom, where, and what it says, for the worker to write. */

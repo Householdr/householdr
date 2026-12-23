@@ -9,6 +9,7 @@ import {
   type Flags,
   type JobQueue,
   type Jobs,
+  type Logger,
 } from '@householdr/application';
 
 /** What the plans' jobs need: the database, the time, and whether their flag is on (CODE-20). */
@@ -19,7 +20,7 @@ export interface PlansContext {
 }
 
 /** Queues the plan steps that are due, every minute (ADR-0008 §10). */
-export async function tickPlans(context: PlansContext & { queue: JobQueue }) {
+export async function tickPlans(context: PlansContext & { queue: JobQueue; logger: Logger }) {
   if (!context.flags.isOn('plans')) return;
   await queueDuePlanSteps(context);
 }
