@@ -8,7 +8,7 @@ import {
   type ActivityAction,
 } from '@householdr/db';
 import { can, countries, timeZonesOf } from '@householdr/domain';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { offeredLanguages } from './create-household';
 import { shownName } from './former-members';
@@ -153,6 +153,15 @@ export async function changeHouseholdSettings(
       .where(atVersion(households, householdId, wanted.version))
       .returning({ id: households.id });
     if (!updated) return conflict();
+    if (timeZone !== current.timeZone) {
+      // The day from which the next morning e-mail lists the day's reminders stays that day, so
+      // none comes twice (ADR-0014 §5, clarification).
+      const day = sql`${members.remindersEmailAfter} at time zone ${current.timeZone}`;
+      await tx
+        .update(members)
+        .set({ remindersEmailAfter: sql`(${day}) at time zone ${timeZone}` })
+        .where(isNotNull(members.remindersEmailAfter));
+    }
     const at = new Date(context.clock.now().epochMilliseconds);
     await tx.insert(activityLog).values(
       changed.map((field) => ({

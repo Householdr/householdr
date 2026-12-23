@@ -7,6 +7,7 @@ import {
   invitations,
   ledgerEntries,
   members,
+  occurrences,
   parentalConsents,
   plans,
   swaps,
@@ -91,9 +92,11 @@ export async function endMembership(
       sharePercent: null,
       showsName,
       namedHead: false,
+      remindersEmailAfter: null,
       version: sql`${members.version} + 1`,
     })
     .where(eq(members.id, memberId));
+  await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
   const closed = await tx
     .update(swaps)
     .set({ status: 'void', answeredAt: leftAt })

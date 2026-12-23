@@ -4,6 +4,7 @@ import {
   jobQueue,
   members,
   notificationPreferences,
+  notifications,
   occurrences,
   plans,
   tasks,
@@ -12,13 +13,15 @@ import {
   type Jobs,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { leaveHousehold } from '../households/leave';
+import { changeHouseholdSettings } from '../households/settings';
 import { draftPlan } from '../plans/draft-plan';
 import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
+import { answerSwap, proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
 import { recordingLogger, settableFlags } from '../testing';
@@ -30,6 +33,8 @@ import {
   type PreparedEmail,
 } from './morning-email';
 import { queueDueReminders } from './reminders';
+import { prepareSameDayEmail } from './same-day-email';
+import { forgetListedReminders } from './expired';
 
 // The day's reminders in a member's morning e-mail (ADR-0014 §5, clarification), on a real database
 // (TEST-11). Invented households (TEST-8). Times are Brussels', two hours ahead of UTC.
@@ -169,6 +174,31 @@ const giveTo = (h: PlannedHousehold, task: string, day: string, member: string) 
     await tx.update(assignments).set({ memberId: member }).where(eq(assignments.id, row.id));
   });
 
+/** Robin, the head, gives `task`'s only occurrence to `member`, who is told unless they are Robin. */
+const move = async (h: PlannedHousehold, task: string, member: string) => {
+  const [row] = await h.inIt((tx) =>
+    tx
+      .select({ assignment: assignments.id, version: assignments.version })
+      .from(assignments)
+      .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+      .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+      .where(eq(tasks.name, task)),
+  );
+  expect(await moveAssignment(h.head, { ...row, member })).toEqual({ ok: true });
+};
+
+/** Robin says Monday's cooking is done. */
+const cookedMonday = async (h: PlannedHousehold) => {
+  const [row] = await h.inIt((tx) =>
+    tx
+      .select({ occurrence: occurrences.id })
+      .from(occurrences)
+      .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+      .where(and(eq(tasks.name, 'Cook'), eq(occurrences.date, week))),
+  );
+  expect(await completeOccurrence(h.head, row)).toMatchObject({ ok: true });
+};
+
 describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarification)', () => {
   it('lists each fixed task whose first reminder is due before the next e-mail, once', async () => {
     // Bins are due at 21:29 the evening before they open at 05:00.
@@ -238,14 +268,7 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
   it('leaves out one done, given to someone else, or while the household is away', async () => {
     const done = await household([cook, paint]);
     await toMonday(done.h, done.context);
-    const [row] = await done.h.inIt((tx) =>
-      tx
-        .select({ occurrence: occurrences.id })
-        .from(occurrences)
-        .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
-        .where(and(eq(tasks.name, 'Cook'), eq(occurrences.date, week))),
-    );
-    expect(await completeOccurrence(done.h.head, row)).toMatchObject({ ok: true });
+    await cookedMonday(done.h);
     expect((await emailTo(done.h, done.context))?.reminders).toEqual([painting]);
 
     const moved = await household([cook, paint]);
@@ -298,6 +321,229 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     expect(await emails(h, context)).toEqual(new Map());
     goTo(h, '2026-10-13T07:30');
     expect(await emailTo(h, context)).toMatchObject({ reminders: [painting], notifications: [] });
+  });
+
+  /** Alex leaves, so whatever was theirs goes to Robin, who is told nothing. */
+  const alexLeaves = async (h: PlannedHousehold) => {
+    expect(await leaveHousehold(h.adult, { shownAs: 'former member' })).toEqual({ ok: true });
+  };
+
+  it('leaves out work that changes hands without notice, that day only (§2)', async () => {
+    for (const [left, comes] of [
+      // In the night before the e-mail, also when that comes late.
+      ['2026-10-12T00:10', '2026-10-12T07:30'],
+      ['2026-10-12T00:10', '2026-10-12T15:00'],
+      ['2026-10-12T14:00', '2026-10-12T15:00'],
+    ] as const) {
+      const { h, context } = await household([paint]);
+      await giveTo(h, 'Paint', week, h.alex);
+      goTo(h, '2026-10-09T07:30');
+      await emails(h, context);
+      goTo(h, left);
+      await alexLeaves(h);
+      goTo(h, comes);
+      expect(await emailTo(h, context)).toBeNull();
+      goTo(h, '2026-10-13T07:30');
+      expect((await emailTo(h, context))?.reminders).toEqual([painting]);
+      goTo(h, '2026-10-14T07:30');
+      expect(await emailTo(h, context)).toBeNull();
+    }
+  });
+
+  it('lists work that came back without notice the next day, unless theirs had it that day', async () => {
+    for (const [left, again] of [
+      // Robin's e-mail of Monday listed it, and Tuesday's hasn't come yet.
+      ['2026-10-13T06:00', '2026-10-14T07:30'],
+      ['2026-10-12T12:00', null],
+    ] as const) {
+      const { h, context } = await household([paint]);
+      await toMonday(h, context);
+      expect((await emailTo(h, context))?.reminders).toEqual([painting]);
+      goTo(h, '2026-10-12T10:00');
+      await move(h, 'Paint', h.alex);
+      goTo(h, left);
+      await alexLeaves(h);
+      for (const day of ['2026-10-13T07:30', '2026-10-14T07:30']) {
+        goTo(h, day);
+        expect((await emailTo(h, context))?.reminders ?? []).toEqual(
+          day === again ? [painting] : [],
+        );
+      }
+    }
+  });
+
+  it('lists work a head moves on after that as any other, the same day', async () => {
+    const { h, context } = await household([paint]);
+    const [sam] = await h.inIt((tx) =>
+      tx
+        .insert(members)
+        .values({
+          householdId: h.householdId,
+          name: 'Sam',
+          role: 'adult',
+          joinedAt: new Date('2026-10-01T00:00:00Z'),
+        })
+        .returning({ id: members.id }),
+    );
+    if (!sam) throw new Error('No member');
+    await giveTo(h, 'Paint', week, h.alex);
+    goTo(h, '2026-10-09T07:30');
+    await emails(h, context);
+    goTo(h, '2026-10-12T00:10');
+    await alexLeaves(h);
+    await move(h, 'Paint', sam.id);
+    await move(h, 'Paint', h.robin);
+    goTo(h, '2026-10-12T07:30');
+    expect((await emailTo(h, context))?.reminders).toEqual([painting]);
+  });
+
+  it('lists work a swap moves on after that as any other, the same day', async () => {
+    const { h, context } = await household([paint]);
+    await giveTo(h, 'Paint', week, h.alex);
+    goTo(h, '2026-10-09T07:30');
+    await emails(h, context);
+    goTo(h, '2026-10-12T00:10');
+    const [paints] = await h.inIt((tx) =>
+      tx
+        .update(assignments)
+        .set({ unlistedOn: week })
+        .where(eq(assignments.memberId, h.alex))
+        .returning({ id: assignments.id }),
+    );
+    const proposed = await proposeSwap(h.adult, {
+      from: h.alex,
+      give: paints?.id,
+      to: h.robin,
+    });
+    if (!proposed.ok) throw new Error(`Not proposed: ${proposed.error}`);
+    expect(await answerSwap(h.head, { swap: proposed.swapId, accept: true })).toEqual({ ok: true });
+    goTo(h, '2026-10-12T07:30');
+    expect((await emailTo(h, context))?.reminders).toEqual([painting]);
+  });
+
+  it('counts one taken away as new once a later e-mail came without it', async () => {
+    const lost = async () => {
+      const { h, context } = await household([paint]);
+      const all = {
+        ...context,
+        flags: settableFlags({ ...released, 'plan-change-notifications': true }),
+      };
+      // Robin gets reminders in the app alone, so no e-mail lists it for them meanwhile.
+      await choose(h, 'app');
+      await giveTo(h, 'Paint', week, h.alex);
+      await toMonday(h, all);
+      expect((await emailTo(h, all, h.alex))?.reminders).toEqual([painting]);
+      goTo(h, '2026-10-12T10:00');
+      await move(h, 'Paint', h.robin);
+      goTo(h, '2026-10-13T07:30');
+      expect((await emailTo(h, all, h.alex))?.reminders).toEqual([]);
+      goTo(h, '2026-10-13T10:00');
+      await move(h, 'Paint', h.alex);
+      return { h, all };
+    };
+    // At once, as the plan change's own e-mail.
+    const now = await lost();
+    now.h.clock.advance({ minutes: 5 });
+    const [change] = await now.h.inIt((tx) =>
+      tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(and(eq(notifications.memberId, now.h.alex), eq(notifications.kind, 'plan.changed')))
+        .orderBy(desc(notifications.at))
+        .limit(1),
+    );
+    if (!change) throw new Error('No notification');
+    const job = { household: now.h.householdId, notification: change.id };
+    expect((await prepareSameDayEmail(now.all, job))?.tasks).toEqual([painting]);
+    // And in the next list.
+    const next = await lost();
+    goTo(next.h, '2026-10-14T07:30');
+    expect((await emailTo(next.h, next.all, next.h.alex))?.reminders).toEqual([painting]);
+  });
+
+  it('forgets who had one listed once its window closed or they left (ADR-0012 §1)', async () => {
+    const listedFor = (h: PlannedHousehold) =>
+      h.inIt((tx) =>
+        tx
+          .select({ member: occurrences.listedFor })
+          .from(occurrences)
+          .where(isNotNull(occurrences.listedFor)),
+      );
+    const closed = await household();
+    await toMonday(closed.h, closed.context);
+    await emails(closed.h, closed.context);
+    goTo(closed.h, '2026-10-12T18:59');
+    await forgetListedReminders(closed.context);
+    expect(await listedFor(closed.h)).toEqual([{ member: closed.h.robin }]);
+    goTo(closed.h, '2026-10-12T19:00');
+    await forgetListedReminders(closed.context);
+    expect(await listedFor(closed.h)).toEqual([]);
+
+    const { h, context } = await household([cook, paint]);
+    await giveTo(h, 'Cook', week, h.alex);
+    await giveTo(h, 'Paint', week, h.alex);
+    await toMonday(h, context);
+    await emails(h, context);
+    expect(await listedFor(h)).toEqual([{ member: h.alex }, { member: h.alex }]);
+    // Alex's cooking is done, so only the painting goes to Robin.
+    await cookedMonday(h);
+    await alexLeaves(h);
+    expect(await listedFor(h)).toEqual([]);
+    const [alex] = await h.inIt((tx) =>
+      tx.select({ after: members.remindersEmailAfter }).from(members).where(eq(members.id, h.alex)),
+    );
+    expect(alex).toEqual({ after: null });
+    // The day it was left out is forgotten once it is over.
+    const leftOut = () =>
+      h.inIt((tx) =>
+        tx
+          .select({ on: assignments.unlistedOn })
+          .from(assignments)
+          .where(isNotNull(assignments.unlistedOn)),
+      );
+    await forgetListedReminders(context);
+    expect(await leftOut()).toEqual([{ on: week }]);
+    goTo(h, '2026-10-13T00:00');
+    await forgetListedReminders(context);
+    expect(await leftOut()).toEqual([]);
+  });
+
+  it('starts again with the next morning when reminders were off meanwhile', async () => {
+    for (const off of [
+      { ...released, reminders: false },
+      { ...released, 'morning-email': false },
+    ]) {
+      const { h, context } = await household();
+      await toMonday(h, context);
+      await emails(h, context);
+      goTo(h, '2026-10-12T10:00');
+      await emails(h, { ...context, flags: settableFlags(off) });
+      goTo(h, '2026-10-13T12:00');
+      expect(await emails(h, context)).toEqual(new Map());
+      goTo(h, '2026-10-14T07:30');
+      expect((await emailTo(h, context))?.reminders).toEqual([cookOn('2026-10-14')]);
+    }
+  });
+
+  it('comes once that day when the household moves to a time zone further west', async () => {
+    // Tuesday's, from 08:00 to 09:00, is from 06:00 in the Azores, so due there on Monday evening.
+    const { h, context } = await household([cook, fixed('Water', '08:00', '09:00')]);
+    await toMonday(h, context);
+    expect((await emailTo(h, context))?.reminders).toHaveLength(2);
+    goTo(h, '2026-10-12T10:00');
+    const [{ version } = { version: 0 }] = await h.inIt((tx) =>
+      tx.select({ version: households.version }).from(households),
+    );
+    const west = { name: 'Ash Lane', country: 'PT', timeZone: 'Atlantic/Azores', language: 'en' };
+    expect(await changeHouseholdSettings(h.head, { ...west, version })).toEqual({ ok: true });
+    // 09:30 and 22:30 on Monday there.
+    for (const time of ['2026-10-12T11:30', '2026-10-13T00:30']) {
+      goTo(h, time);
+      expect(await emails(h, context)).toEqual(new Map());
+    }
+    // 07:30 on Tuesday there.
+    goTo(h, '2026-10-13T09:30');
+    expect((await emailTo(h, context))?.reminders).toContainEqual(cookOn('2026-10-13'));
   });
 
   it('comes in one e-mail with the notifications since the last one', async () => {

@@ -1,5 +1,13 @@
-import { inHousehold, notifications, openHouseholds } from '@householdr/db';
-import { lt } from 'drizzle-orm';
+import {
+  assignments,
+  households,
+  inHousehold,
+  notifications,
+  occurrences,
+  openHouseholds,
+} from '@householdr/db';
+import { householdDate } from '@householdr/domain';
+import { and, isNotNull, lt, lte } from 'drizzle-orm';
 import type { HouseholdsContext } from '../households/context';
 import type { Clock } from '../ports';
 
@@ -17,5 +25,34 @@ export async function deleteExpiredNotifications(context: HouseholdsContext & { 
     await inHousehold(context.db, householdId, (tx) =>
       tx.delete(notifications).where(lt(notifications.at, before)),
     );
+  }
+}
+
+/**
+ * Forgets, household by household, what the morning e-mails' lists of the day's reminders no longer
+ * need (ADR-0014 §5, clarification, ADR-0012 §1): for whom one listed an occurrence whose window
+ * has closed, and which assignments a day now over left out. Running twice forgets nothing more
+ * (CODE-19).
+ */
+export async function forgetListedReminders(context: HouseholdsContext & { clock: Clock }) {
+  const now = context.clock.now();
+  for (const householdId of await openHouseholds(context.db)) {
+    await inHousehold(context.db, householdId, async (tx) => {
+      const [household] = await tx.select({ timeZone: households.timeZone }).from(households);
+      if (!household) return;
+      await tx
+        .update(occurrences)
+        .set({ listedFor: null })
+        .where(
+          and(
+            isNotNull(occurrences.listedFor),
+            lte(occurrences.windowEnd, new Date(now.epochMilliseconds)),
+          ),
+        );
+      await tx
+        .update(assignments)
+        .set({ unlistedOn: null })
+        .where(lt(assignments.unlistedOn, householdDate(now, household.timeZone).toString()));
+    });
   }
 }

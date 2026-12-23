@@ -100,6 +100,7 @@ export async function moveAssignment(
         cost: row.duration * burdenOf(row.taskId, member),
         reason: 'assigned by head',
         unassignedCause: null,
+        unlistedOn: null,
         version: nextVersion(assignments),
       })
       .where(atVersion(assignments, assignment, version))

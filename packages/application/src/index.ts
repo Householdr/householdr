@@ -75,7 +75,7 @@ export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
 export { householdBalances, type MemberBalance, type SettledWeek } from './ledger/balances';
 export { settlePlanWeek } from './ledger/settle-plan-week';
-export { deleteExpiredNotifications } from './notifications/expired';
+export { deleteExpiredNotifications, forgetListedReminders } from './notifications/expired';
 export { unsubscribe, unsubscribeLinkWorks } from './notifications/unsubscribe';
 export { type NotificationAbout, type PlanDays } from './notifications/about';
 // The page a notification leads to, which the worker's push and the web app's list both need.

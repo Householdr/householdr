@@ -17,15 +17,17 @@ import {
   categoryOf,
   channelsFor,
   emailTime,
+  householdDate,
   isChosen,
   isTooLate,
   listedInMorning,
   mornings,
   readyAt,
+  type HouseholdReminders,
   type NotificationKind,
   type QuietHours,
 } from '@householdr/domain';
-import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
 import { aboutEach, closedQuestions, type NotificationAbout } from './about';
 import { planningOf } from '../plans/planning';
 import { quietHoursOf, savedOf, type SavedPreferences } from './preferences';
@@ -59,8 +61,9 @@ const listsReminders = ({ flags }: MorningEmailContext) =>
 
 /**
  * The household's members with an account for whom the day's reminders are due to be listed at
- * `now` (ADR-0014 §5, clarification): once a day, from when today's morning e-mail comes. A member
- * whose first list isn't planned yet gets it with the next one, never in the middle of a day.
+ * `now` (ADR-0014 §5, clarification): once a day, from when today's morning e-mail comes, however
+ * late the worker is. A member whose first list isn't planned yet gets it with the next one, never
+ * in the middle of a day.
  */
 async function membersToList(tx: Transaction, now: Temporal.Instant, timeZone: string) {
   const rows = await tx
@@ -102,13 +105,21 @@ async function membersToList(tx: Transaction, now: Temporal.Instant, timeZone: s
  * quiet hours ended since it came, in the household's time zone; or, once reminders are released,
  * the day's are due to be listed for them (`membersToList`). Each is keyed by its member, so a
  * tick that runs twice queues it once (CODE-19). It visits every household not closed: one still in
- * setup has no plans, but its last head may leave naming the next (ADR-0010 §3).
+ * setup has no plans, but its last head may leave naming the next (ADR-0010 §3). While the day's
+ * reminders aren't released, it forgets when each next list was to come, so that a release starts
+ * with a first one.
  */
 export async function queueDueEmails(context: MorningEmailContext & { queue: JobQueue }) {
-  if (!context.flags.isOn('morning-email')) return;
   const now = context.clock.now();
   for (const household of await openHouseholds(context.db)) {
     await inHousehold(context.db, household, async (tx) => {
+      if (!listsReminders(context)) {
+        await tx
+          .update(members)
+          .set({ remindersEmailAfter: null })
+          .where(isNotNull(members.remindersEmailAfter));
+      }
+      if (!context.flags.isOn('morning-email')) return;
       const [zone] = await tx.select({ timeZone: households.timeZone }).from(households);
       if (!zone) return;
       const waiting = await tx
@@ -188,13 +199,41 @@ async function claimList(tx: Transaction, memberId: string, { now, quiet, timeZo
 }
 
 /**
- * Takes the occurrences the morning e-mail lists for member `memberId` that none listed for them
- * before (ADR-0014 §5, clarification), as they are now, each with its window. It never says how one
- * came to be theirs (ADR-0018 §8).
+ * Forgets that a morning e-mail listed an occurrence for member `memberId` who no longer has it, as
+ * their list for the day is claimed: one that comes back to them wasn't in the last one (ADR-0014
+ * §5, clarification).
  */
-async function takeReminders(tx: Transaction, memberId: string, { now, quiet, timeZone }: Morning) {
+async function forgetLost(tx: Transaction, memberId: string, planned: HouseholdReminders) {
+  const theirs = planned.occurrences.filter(({ member }) => member === memberId);
+  await tx
+    .update(occurrences)
+    .set({ listedFor: null })
+    .where(
+      and(
+        eq(occurrences.listedFor, memberId),
+        notInArray(
+          occurrences.id,
+          theirs.map(({ id }) => id),
+        ),
+      ),
+    );
+}
+
+/**
+ * Takes the occurrences of `planned` that the morning e-mail lists for member `memberId` and none
+ * listed for them before (ADR-0014 §5, clarification), as they are now, each with its window. Work
+ * that changed hands without notice isn't e-mailed that day (§2, clarification).
+ */
+async function takeReminders(
+  tx: Transaction,
+  memberId: string,
+  planned: Awaited<ReturnType<typeof remindersOf>>,
+  { now, quiet, timeZone }: Morning,
+) {
   const { next } = mornings(now, quiet, timeZone);
-  const due = listedInMorning(await remindersOf(tx, now), memberId, { now, next });
+  const today = householdDate(now, timeZone).toString();
+  const mayList = planned.occurrences.filter(({ unlistedOn }) => unlistedOn !== today);
+  const due = listedInMorning({ ...planned, occurrences: mayList }, memberId, { now, next });
   if (due.length === 0) return [];
   const ids = due.map(({ id }) => id);
   const taken = await tx
@@ -320,8 +359,12 @@ export async function prepareMorningEmail(
         isReleased(kind, context.flags) &&
         isEmailed(kind),
     );
+    const planned = lists ? await remindersOf(tx, now) : null;
+    if (planned) await forgetLost(tx, job.member, planned);
     const reminders =
-      lists && isEmailed('reminder.due') ? await takeReminders(tx, job.member, morning) : [];
+      planned && isEmailed('reminder.due')
+        ? await takeReminders(tx, job.member, planned, morning)
+        : [];
     if (told.length === 0 && reminders.length === 0) return null;
     return {
       to: member.to,

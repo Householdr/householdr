@@ -1,5 +1,5 @@
 {
-  "id": "773db1f9-a98d-4a33-ae46-42b03031ed69",
+  "id": "5cdc9f2c-2734-49f6-8c01-9571f995bb88",
   "prevId": "8fb93fb4-60ee-440d-bab5-158069dd58f4",
   "version": "7",
   "dialect": "postgresql",
@@ -446,6 +446,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "unlisted_on": {
+          "name": "unlisted_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version": {
           "name": "version",
           "type": "integer",
@@ -466,6 +472,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "assignments_unlisted": {
+          "name": "assignments_unlisted",
+          "columns": [
+            {
+              "expression": "household_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"assignments\".\"unlisted_on\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2170,6 +2192,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "occurrences_listed_for": {
+          "name": "occurrences_listed_for",
+          "columns": [
+            {
+              "expression": "listed_for",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"occurrences\".\"listed_for\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

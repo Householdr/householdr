@@ -2243,7 +2243,7 @@
     "needsReview": ["nl"]
   },
   "email.morning.subject": {
-    "note": "Subject of the morning e-mail, once a day for each household, with the member's notifications from it that they get by e-mail (ADR-0014 §5). {household} is the household's name, as its members wrote it; {day} is the day, such as “Friday 9 October 2026”.",
+    "note": "Subject of the morning e-mail, once a day for each household, with the day's reminders of their tasks at set times, their notifications from it that they get by e-mail, or both (ADR-0014 §5): it has to fit each. {household} is the household's name, as its members wrote it; {day} is the day, such as “Friday 9 October 2026”.",
     "needsReview": ["nl"]
   },
   "email.morning.reminders": {
@@ -2255,11 +2255,11 @@
     "needsReview": ["nl"]
   },
   "email.morning.list": {
-    "note": "Link in the morning e-mail to the member's list of notifications from the household.",
+    "note": "Link in the morning e-mail to the member's list of notifications from the household. The day's reminders in the e-mail aren't in that list yet.",
     "needsReview": ["nl"]
   },
   "email.morning.why": {
-    "note": "Why the morning e-mail, or the one sent at once when a notification can't wait for it, came: the member chose e-mail for these notifications, or gets them by e-mail because push doesn't reach any of their devices (ADR-0014 §5). Calm, no blame.",
+    "note": "Why the morning e-mail, or the one sent at once when a notification can't wait for it, came: the member chose e-mail for what it holds, which is the day's reminders, notifications or both, or gets it by e-mail because push doesn't reach any of their devices (ADR-0014 §5). Calm, no blame.",
     "needsReview": ["nl"]
   },
   "email.morning.settings": {

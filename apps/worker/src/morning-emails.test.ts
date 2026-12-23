@@ -96,7 +96,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
   it('names the household and the day, says each notification as its list does, and links to it', () => {
     const { to, subject, text, unsubscribe } = morningEmail(prepared, 'h-1', origin);
     expect(to).toBe('robin@example.org');
-    expect(subject).toBe('Ash Lane: your notifications for Friday, 9 October 2026');
+    expect(subject).toBe('Ash Lane: your morning e-mail for Friday, 9 October 2026');
     expect(text).toBe(
       [
         'New for you in Ash Lane:',
@@ -104,8 +104,8 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
           '- The draft plan for 12–18 October 2026 is ready for you to check.',
           '- Your plan for 12–18 October 2026 is published.',
         ].join('\n'),
-        `See all your notifications from this household:\n${origin}/households/h-1/notifications`,
-        'You get this e-mail because you chose e-mail for these notifications, or because push notifications don’t reach you.',
+        `See your notifications from this household:\n${origin}/households/h-1/notifications`,
+        'You get this e-mail because you chose e-mail for what it tells you, or because push notifications don’t reach you.',
         `Choose how you get notifications:\n${origin}/notification-settings`,
         `Stop these e-mails:\n${origin}/unsubscribe/a-token`,
       ].join('\n\n'),
@@ -121,7 +121,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
       '<ul><li>The draft plan for 12–18 October 2026 is ready for you to check.</li><li>Your plan for 12–18 October 2026 is published.</li></ul>',
     );
     expect(html).toContain(
-      `<a href="${origin}/households/h-1/notifications">See all your notifications from this household</a>`,
+      `<a href="${origin}/households/h-1/notifications">See your notifications from this household</a>`,
     );
     expect(html).not.toMatch(/<img|<script|style=/);
   });
@@ -193,7 +193,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
 
   it('writes the day with the conventions of the account’s country', () => {
     const { subject } = morningEmail({ ...prepared, culture: 'en-US' }, 'h-1', origin);
-    expect(subject).toBe('Ash Lane: your notifications for Friday, October 9, 2026');
+    expect(subject).toBe('Ash Lane: your morning e-mail for Friday, October 9, 2026');
   });
 });
 

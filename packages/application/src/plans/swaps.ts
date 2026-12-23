@@ -268,7 +268,13 @@ export async function answerSwap(
     const reassign = (assignment: string, member: string, cost: number) =>
       tx
         .update(assignments)
-        .set({ memberId: member, cost, reason: 'swapped', version: nextVersion(assignments) })
+        .set({
+          memberId: member,
+          cost,
+          reason: 'swapped',
+          unlistedOn: null,
+          version: nextVersion(assignments),
+        })
         .where(eq(assignments.id, assignment));
     await reassign(
       swap.give,
