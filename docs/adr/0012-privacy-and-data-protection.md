@@ -149,8 +149,8 @@ touches it, and how people exercise their rights.
 > The second and the last are also forgotten at once when the household closes. All of these are
 > shown to nobody.
 >
-> The worker's **finished job** for a push, a same-day e-mail or a morning e-mail holds only ids and
-> its own times, and is deleted after a day or two.
+> The worker's **finished job** for a push, a same-day e-mail or a morning e-mail holds only ids,
+> its own times and, if it failed, a code that says why. It is deleted after a day or two.
 >
 > An **in-app notification** also keeps what it is about (the swap, the tasks, or the member no longer
 > in the household), and what the worker needs to send it: when its push and its e-mail are due, which
@@ -158,8 +158,8 @@ touches it, and how people exercise their rights.
 > the day's 5 (ADR-0014 §4, §5, clarifications).
 >
 > As an exception to §6 (clarification), none of this is in *Download my data*. What reminders keep
-> and what the worker needs only say what it has still to do, and the file has the member's
-> assignments already. Of a notification, it has the kind, the day and the week.
+> and what the worker needs only serve to decide what is still to be sent, and the file has the
+> member's assignments already. Of a notification, it has the kind, the day and the week.
 >
 > A **member's** record also keeps whether a head corrected their profile before the household
 > started, for the activity log's start entry ([ADR-0018](0018-household-safety.md) §5,
