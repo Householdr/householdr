@@ -20,7 +20,8 @@
     without another adult to run it stays paused and isn't closed (§7);
   - in [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §2, that nobody can invite
     someone again to a household they head (§6);
-  - in ADR-0028 §3, "Nothing of §8 changes", and for 7 days after a recovery with a code, that a factor is enough for every change (§3).
+  - in ADR-0028 §3, "Nothing of §8 changes", and for 7 days after a recovery with a code, that a factor
+    is enough for every change (§3).
 
 ## Context
 
@@ -30,13 +31,14 @@ with two-factor on. What is left is a head's new invitation, which by ADR-0010 �
 account. But that account can be in other households, be the only head of one, or guard children.
 
 A household is **paused** while its only adults with an account are suspended (ADR-0018 §8,
-clarification of 2026-12-22). If its only head can't get their account back, nobody can invite them
+clarifications). If its only head can't get their account back, nobody can invite them
 again, and the pause has no end.
 
 Jens decided on 2026-12-23: "We should provide the user with 10 recovery codes upon account creation.
 If a user doesn't have these codes to get back into their account, we end that link only." And that
 the operator invites the only head of a paused household again, once it is certain who they are, and
-closes the household if nobody has come forward after 6 months. This ADR works out what that means.
+closes the household if nobody has come forward after 6 months. This ADR works out what that means,
+and with it what ADR-0018 §8 still left to decide on 2026-12-23.
 
 ## Decision
 
@@ -131,7 +133,9 @@ the account's holder can undo a recovery they didn't make, as long as they read 
 
 - The operator reviews every suspension each month. At the first review after a household has been
   paused for **6 months**, the operator **closes** it if nobody has come forward. No timer does it: it
-  is a command, which first shows in ids and counts what will be deleted.
+  is a command, which first shows in ids and counts what will be deleted. A suspension lifted only so
+  that the owner can recover the account (ADR-0018 §8), and set again, doesn't start the 6 months
+  anew.
 - **Someone came forward**, but it isn't certain yet who they are, or they object to the suspension:
   the household stays paused while that is looked into, for **3 months more** at most. Then it closes.
 - **After a suspension for misuse** the same periods apply. The holder can ask the operator for their
