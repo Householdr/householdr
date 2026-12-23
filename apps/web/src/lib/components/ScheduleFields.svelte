@@ -5,7 +5,7 @@
   import { Label } from '#lib/components/ui/label/index.js';
   import { NativeSelect, NativeSelectOption } from '#lib/components/ui/native-select/index.js';
   import { useScheduleEditor } from '#lib/hooks/use-schedule-editor.svelte.js';
-  import { weekdayName } from '#lib/intl.js';
+  import { monthName, weekdayName } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import { whichWords } from '#lib/schedule-words.js';
   import { ruleField, ruleKinds, type ScheduleValues } from '#lib/task-schedule.js';
@@ -65,6 +65,23 @@
 
   /** The kind of a rule as its form shows it, for the server's choice when scripts don't run. */
   const kindOf = (index: number) => values.rules[index]?.kind;
+
+  /** The first and the last day of a rule's part of the year, with the words of their fields. */
+  const seasonEnds = [
+    {
+      day: 'seasonFromDay',
+      month: 'seasonFromMonth',
+      dayLabel: m['schedule.season-from-day'],
+      monthLabel: m['schedule.season-from-month'],
+    },
+    {
+      day: 'seasonToDay',
+      month: 'seasonToMonth',
+      dayLabel: m['schedule.season-to-day'],
+      monthLabel: m['schedule.season-to-month'],
+    },
+  ] as const;
+  const months = Array.from({ length: 12 }, (_, i) => i + 1);
 
   /** The two lists of dates, with the words of their fields. */
   const dateLists = [
@@ -201,6 +218,57 @@
           {m['schedule.start-hint']()}
         </p>
       </div>
+      {#if editor.applies(i, 'weeks', 'months', 'weekdays-of-month')}
+        <fieldset class="flex min-w-0 flex-col gap-3">
+          <legend class="mb-1 text-sm font-medium">{m['schedule.season-legend']()}</legend>
+          <label class="flex min-h-11 items-center gap-3">
+            <input
+              type="checkbox"
+              name={ruleField(i, 'seasonal')}
+              value="on"
+              checked={rule.seasonal === 'on'}
+              onchange={editor.chooseSeason(i)}
+              class="size-5 shrink-0 accent-primary"
+            />
+            {m['schedule.seasonal']()}
+          </label>
+          {#if editor.inSeason(i)}
+            {#each seasonEnds as end (end.day)}
+              <div class="flex flex-wrap gap-3">
+                <div class="flex flex-col gap-2">
+                  <Label for={ruleField(i, end.day)}>{end.dayLabel()}</Label>
+                  <Input
+                    id={ruleField(i, end.day)}
+                    name={ruleField(i, end.day)}
+                    type="number"
+                    inputmode="numeric"
+                    required={editor.running}
+                    min={1}
+                    max={31}
+                    step={1}
+                    class="w-24"
+                    value={rule[end.day]}
+                  />
+                </div>
+                <div class="flex flex-col gap-2">
+                  <Label for={ruleField(i, end.month)}>{end.monthLabel()}</Label>
+                  <NativeSelect
+                    id={ruleField(i, end.month)}
+                    name={ruleField(i, end.month)}
+                    value={rule[end.month]}
+                  >
+                    {#each months as month (month)}
+                      <NativeSelectOption value={String(month)}>
+                        {monthName(month, locale)}
+                      </NativeSelectOption>
+                    {/each}
+                  </NativeSelect>
+                </div>
+              </div>
+            {/each}
+          {/if}
+        </fieldset>
+      {/if}
       <!-- Sends the form without saving; leads back to the button that adds a rule. -->
       <Button
         type="submit"
