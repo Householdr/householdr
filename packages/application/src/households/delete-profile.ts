@@ -5,33 +5,57 @@ import {
   notifications,
   parentalConsents,
   profileGuardians,
+  type Transaction,
 } from '@householdr/db';
 import { can } from '@householdr/domain';
-import { eq } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { notifyMembershipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
-import { basisOf, seen } from '../shares/member-share';
+import { basisOf, seen, shareColumns } from '../shares/member-share';
 import { dropDeletedShares, keepDefaultShare } from '../shares/share-changes';
 import { changeLog } from './change-log';
-import { lockedProfile } from './correct-profile';
 import { endMembership } from './end-membership';
+import { isCurrentMember, isDeletableFormer } from './former-members';
 import { anotherGuardianHasASay } from './guardians';
 import { detachConsents } from './parental-consent';
 import { whom, type RemovingContext } from './remove-member';
 
+/**
+ * Member `id` of the household now, or a former member who never had an account (ADR-0012 §6,
+ * clarification), locked until the transaction ends.
+ */
+async function lockedDeletable(tx: Transaction, id: string) {
+  const [row] = await tx
+    .select({ ...shareColumns, former: sql<boolean>`${members.leftAt} is not null` })
+    .from(members)
+    .where(and(eq(members.id, id), or(isCurrentMember, isDeletableFormer)))
+    .for('update');
+  return row;
+}
+
 /** Why a profile isn't deleted, or shown to be. */
 type NotDeletable =
-  /** No such member in the household now. */
+  /** No such member in the household now, nor a former one whose profile they may delete. */
   | { ok: false; error: 'not-found' }
   /** Only a head with two factors deletes, and only a profile without an account (ADR-0012 §6). */
   | { ok: false; error: 'not-allowed' };
+
+/**
+ * What whoever may not delete `row` gets: for a former member's, the same as for one that isn't
+ * there, whichever it is.
+ */
+const notAllowed = ({ former }: { former: boolean }): NotDeletable => ({
+  ok: false,
+  error: former ? 'not-found' : 'not-allowed',
+});
 
 type ProfileToDeleteResult =
   | {
       ok: true;
       household: string;
-      name: string;
+      /** Null for a former member, whom the household sees as "Former member" (ADR-0018 §2). */
+      name: string | null;
       /** Whether a parental consent record is kept for a year after (ADR-0012 §5). */
       consent: boolean;
       /** Whether that record keeps a birth date too: an adult's profile has none any more. */
@@ -56,10 +80,10 @@ export async function profileToDelete(
     context.db,
     context.householdId,
     async (tx): Promise<ProfileToDeleteResult> => {
-      const row = await lockedProfile(tx, parsed.output.member);
+      const row = await lockedDeletable(tx, parsed.output.member);
       if (!row) return { ok: false, error: 'not-found' };
       if (!can(context.member, { action: 'profile.delete', member: seen(row) })) {
-        return { ok: false, error: 'not-allowed' };
+        return notAllowed(row);
       }
       const [household] = await tx
         .select({ name: households.name, firstPlanWeek: households.firstPlanWeek })
@@ -73,7 +97,7 @@ export async function profileToDelete(
       return {
         ok: true,
         household: household.name,
-        name: row.name,
+        name: row.former ? null : row.name,
         consent: consents.length > 0,
         birthDate: row.birthDate !== null,
         guarded: await anotherGuardianHasASay(tx, { child: row.id, actor: context.member.id }),
@@ -85,7 +109,8 @@ export async function profileToDelete(
 }
 
 type DeleteProfileResult =
-  | { ok: true }
+  /** `former` if it was a former member's. */
+  | { ok: true; former?: true }
   | NotDeletable
   /** Another guardian of the child has a say (ADR-0029). */
   | { ok: false; error: 'guarded' }
@@ -101,6 +126,9 @@ type DeleteProfileResult =
  * birth date, guardians or notifications, as an adult's whatever their role was, and with their
  * shares only until the weeks they were in are settled. A child's consent records are detached from
  * the profile, to be kept for their year (ADR-0012 §2, §5, clarifications).
+ *
+ * The profile of a former member who never had an account goes the same way, without a membership
+ * to end: the log says that a former member's was deleted, not whose (§6, clarification).
  */
 export async function deleteProfile(
   context: RemovingContext,
@@ -113,10 +141,10 @@ export async function deleteProfile(
     // Before the member's row, the order Start locks them in; it holds the planning lock too.
     const log = await changeLog(tx, context);
     const planning = await planningOf(tx, { lock: true });
-    const row = await lockedProfile(tx, parsed.output.member);
+    const row = await lockedDeletable(tx, parsed.output.member);
     if (!row) return { ok: false, error: 'not-found' };
     if (!can(context.member, { action: 'profile.delete', member: seen(row) })) {
-      return { ok: false, error: 'not-allowed' };
+      return notAllowed(row);
     }
     if (await anotherGuardianHasASay(tx, { child: row.id, actor: context.member.id })) {
       return { ok: false, error: 'guarded' };
@@ -124,7 +152,8 @@ export async function deleteProfile(
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     const now = context.clock.now();
     // Logged first, while the profile is there to be named.
-    await log('member.removed', row.id);
+    if (row.former) await log('profile.deleted', null);
+    else await log('member.removed', row.id);
     await detachConsents(tx, now, { householdId, memberId: row.id });
     // The default share goes with their role and birth date, and the settlement needs it still.
     await keepDefaultShare(tx, planning, now, {
@@ -134,10 +163,12 @@ export async function deleteProfile(
       set: row.sharePercent,
       ended: true,
     });
-    await endMembership(tx, { householdId, planning, now }, row.id, {
-      showsName: false,
-      removedBy: context.member.id,
-    });
+    if (!row.former) {
+      await endMembership(tx, { householdId, planning, now }, row.id, {
+        showsName: false,
+        removedBy: context.member.id,
+      });
+    }
     // Only a profile with history is still there. An adult's record says nothing about its age.
     await tx
       .update(members)
@@ -146,7 +177,9 @@ export async function deleteProfile(
     await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, row.id));
     await tx.delete(notifications).where(eq(notifications.memberId, row.id));
     await dropDeletedShares(tx, planning, now);
-    await notifyMembershipEnded(tx, { householdId, at: now, actor: context.member.id }, row.id);
-    return { ok: true };
+    if (!row.former) {
+      await notifyMembershipEnded(tx, { householdId, at: now, actor: context.member.id }, row.id);
+    }
+    return row.former ? { ok: true, former: true } : { ok: true };
   });
 }

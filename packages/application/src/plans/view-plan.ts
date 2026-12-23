@@ -24,17 +24,11 @@ import {
 } from '@householdr/domain';
 import { eq, inArray } from 'drizzle-orm';
 import { inPlanWeek } from '../completions/completion-week';
-import { byShownName, shownName } from '../households/former-members';
+import { byShownName, named, shownName, type Named } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from './planning';
 import { pendingSwaps, type PendingSwap } from './swaps';
 import { byName, taskNameOf, type TaskName } from '../tasks/task-name';
-
-/** A member a completion names, by id and name: none for a former member (ADR-0012 §6). */
-interface Named {
-  id: string;
-  name: string | null;
-}
 
 /** How an occurrence was completed, as the member viewing it may see it (ADR-0006 §4). */
 export interface PlanCompletion {
@@ -50,8 +44,8 @@ export interface PlanCompletion {
   at: Temporal.ZonedDateTime | null;
   /** Who did it, by name. */
   doers: Named[];
-  /** Who logged it, one of them or someone on their behalf. */
-  loggedBy: Named;
+  /** Who logged it, one of them or someone on their behalf; none if it was its only doer. */
+  loggedBy: Named | null;
   /** Whether the member viewing may undo it now: within its plan week (ADR-0006 §4). */
   mayUndo: boolean;
 }
@@ -246,14 +240,14 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
       tx,
       items.filter((row) => row.status === 'done').map((row) => row.occurrence),
     );
-    const named = new Map(people.map((person) => [person.id, person]));
+    const byId = new Map(people.map((person) => [person.id, person]));
     // Completions name members of the household only, whose profiles their keys keep.
     const personOf = (id: string) => {
-      const person = named.get(id);
+      const person = byId.get(id);
       if (!person) throw new Error('A completion names a member who is gone.');
       return person;
     };
-    const nameOf = (id: string): Named => ({ id, name: personOf(id).shownName });
+    const nameOf = (id: string) => named({ id, name: personOf(id).shownName });
     // As permissions see them: their own second factor plays no part in who sees what.
     const asMember = (id: string): Member => {
       const { role, accountId } = personOf(id);
@@ -276,7 +270,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
             ? at
             : null,
         doers: done.doers.map(nameOf),
-        loggedBy: nameOf(loggedBy),
+        loggedBy: done.doers.every((id) => id === loggedBy) ? null : nameOf(loggedBy),
         mayUndo: can(context.member, {
           action: 'completion.undo',
           loggedBy,

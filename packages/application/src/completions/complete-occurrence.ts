@@ -22,7 +22,7 @@ import type { HouseholdContext } from '../households/context';
 import { householdBurdens } from '../burdens/household-burdens';
 import { planningOf } from '../plans/planning';
 import { rulesAgainst } from '../tasks/rules-against';
-import { isCurrentMember } from '../households/former-members';
+import { isCurrentMember, named, type Named } from '../households/former-members';
 import { creditedMembers, thisPlanWeek } from './completion-week';
 
 const id = v.pipe(v.string(), v.uuid());
@@ -32,12 +32,6 @@ const completeInput = v.object({
   occurrence: id,
   doers: v.optional(v.pipe(v.array(id), v.minLength(1), v.maxLength(100))),
 });
-
-/** A member it names, by id and name: none for a former member (ADR-0012 §6). */
-interface Named {
-  id: string;
-  name: string | null;
-}
 
 type CompleteOccurrenceResult =
   | { ok: true; completionId: string }
@@ -222,5 +216,5 @@ async function alreadyDone(
     doers.length === doerIds.length &&
     doers.every((doer) => doerIds.includes(doer.id));
   if (same) return { ok: true, completionId: completion.id };
-  return { ok: false, error: 'already-done', doers };
+  return { ok: false, error: 'already-done', doers: doers.map(named) };
 }

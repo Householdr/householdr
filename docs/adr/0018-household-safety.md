@@ -197,6 +197,10 @@ Entries say who did what to whom, never a value hidden from the reader: no share
 > profile without an account) is recorded as one entry when it starts, listing what was set, with the
 > same limits.
 
+> **Clarification (2026-12-23):** a head **deleting a former member's profile**
+> ([ADR-0012](0012-privacy-and-data-protection.md) §6, clarification) is logged as that, without
+> saying whose it was.
+
 > **Clarification (2026-10-09):** **picking up** someone else's occurrence
 > ([ADR-0006](0006-plan-lifecycle-and-completion.md) §3) is logged too, like logging a completion on
 > their behalf: it changes whose work it was. The entry at Start also lists the founding head's own

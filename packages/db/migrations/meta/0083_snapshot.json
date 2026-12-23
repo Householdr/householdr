@@ -1,5 +1,5 @@
 {
-  "id": "fe810997-7b22-482d-8651-ece4dc18a585",
+  "id": "79eec2d0-3927-4c9c-b501-dab19efd0724",
   "prevId": "ddfe9b57-127d-45d2-abb1-2f7170512ef5",
   "version": "7",
   "dialect": "postgresql",
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -1787,6 +1787,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "had_account": {
+          "name": "had_account",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "named_head": {
           "name": "named_head",
           "type": "boolean",
@@ -2571,19 +2578,7 @@
           "name": "given_by",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "giver_name": {
-          "name": "giver_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "giver_email": {
-          "name": "giver_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "given_at": {
           "name": "given_at",
@@ -2676,10 +2671,6 @@
         "parental_consents_child": {
           "name": "parental_consents_child",
           "value": "(\"parental_consents\".\"member_id\" is not null and \"parental_consents\".\"child_name\" is null and \"parental_consents\".\"child_birth_date\" is null\n          and \"parental_consents\".\"profile_deleted_at\" is null)\n        or (\"parental_consents\".\"member_id\" is null and \"parental_consents\".\"child_name\" is not null and \"parental_consents\".\"child_name\" <> ''\n          and \"parental_consents\".\"profile_deleted_at\" is not null)"
-        },
-        "parental_consents_giver": {
-          "name": "parental_consents_giver",
-          "value": "(\"parental_consents\".\"given_by\" is not null and \"parental_consents\".\"giver_name\" is null and \"parental_consents\".\"giver_email\" is null)\n        or (\"parental_consents\".\"given_by\" is null and \"parental_consents\".\"giver_name\" is not null\n          and \"parental_consents\".\"giver_email\" is not null and \"parental_consents\".\"giver_email\" <> '')"
         },
         "parental_consents_text": {
           "name": "parental_consents_text",

@@ -15,6 +15,7 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
+import { deleteProfile } from '../households/delete-profile';
 import { leaveHousehold } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
@@ -200,6 +201,24 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
     expect(await erase(alex)).toEqual({ ok: true });
     expect(await memberOf(ash, ash.alex)).toMatchObject({ showsName: true, formerAccountId: null });
     expect(await memberOf(birch, there)).toMatchObject({ showsName: false });
+  });
+
+  it('leaves it known that they had an account, so no head deletes their profile (ADR-0012 §6)', async () => {
+    const [ash, birch] = [await published(), await published()];
+    const alex = await accountOf(ash, ash.alex);
+    const there = await add(birch, 'Lex', alex);
+    // One household they left before, and one they are in.
+    const leaving = { ...ash.adult, recentSignIn: true };
+    expect(await leaveHousehold(leaving, { shownAs: 'name' })).toMatchObject({ ok: true });
+    expect(await erase(alex, 'name')).toEqual({ ok: true });
+    for (const [h, id] of [
+      [ash, ash.alex],
+      [birch, there],
+    ] as const) {
+      expect(await memberOf(h, id)).toMatchObject({ formerAccountId: null, hadAccount: true });
+      const head = { ...h.head, recentSignIn: true };
+      expect(await deleteProfile(head, { member: id })).toEqual({ ok: false, error: 'not-found' });
+    }
   });
 
   it('passes the last head’s role by the rule, and closes a household nobody else can head', async () => {

@@ -264,6 +264,7 @@ describe('"I can\'t today" (ADR-0005 §3)', () => {
     expect(await send('available', locals, { member: sam })).toEqual({
       done: 'available',
       member: sam,
+      today: [],
     });
     // A second tap, or one after someone else's, finds it ended.
     expect(await send('available', locals, { member: sam })).toEqual({
