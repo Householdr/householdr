@@ -8,6 +8,7 @@ import {
   parentalConsents,
   profileGuardians,
   sessions,
+  suspensions,
   type Database,
   type Transaction,
 } from '@householdr/db';
@@ -226,6 +227,19 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
       const head = { ...h.head, recentSignIn: true };
       expect(await deleteProfile(head, { member: id })).toEqual({ ok: false, error: 'not-found' });
     }
+  });
+
+  it('passes the last head’s role to someone suspended if nobody else is left, as its page says', async () => {
+    const h = await published();
+    const [robin, alex] = [await accountOf(h, h.robin), await accountOf(h, h.alex)];
+    await db.insert(suspensions).values({
+      ...{ accountId: alex, reason: 'taken-over', caseNumber: '2026-1' },
+      suspendedAt: new Date('2026-10-09T07:00:00Z'),
+    });
+    expect((await pageOf(robin)).households).toMatchObject([{ closes: false, nextHead: 'Alex' }]);
+    expect(await erase(robin)).toEqual({ ok: true });
+    expect(await current(h)).toEqual([{ name: 'Alex', role: 'head' }]);
+    expect(await closedAt(h)).toBeNull();
   });
 
   it('passes the last head’s role by the rule, and closes a household nobody else can head', async () => {

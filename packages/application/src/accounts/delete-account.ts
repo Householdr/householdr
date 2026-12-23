@@ -91,7 +91,11 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
     .from(members)
     .innerJoin(households, eq(households.id, members.householdId))
     .where(eq(members.accountId, account));
-  const candidates = self && (await isLastHead(tx, self)) ? await successors(tx) : null;
+  // As ending the membership names them.
+  const candidates =
+    self && (await isLastHead(tx, self))
+      ? await successors(tx, { suspended: 'if nobody else' })
+      : null;
   const outcome = outcomeOf(candidates);
   const others = alias(profileGuardians, 'others');
   const alone = await tx
