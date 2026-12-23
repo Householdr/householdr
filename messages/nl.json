@@ -756,8 +756,8 @@
       }
     }
   ],
-  "balances.history": "Week per week",
-  "balances.week": "Week",
+  "balances.history": "Wat het veranderde",
+  "balances.when": "Wanneer",
   "balances.change": "Verschil",
   "balances.no-history": "Nog niets: een week telt mee zodra ze voorbij is.",
   "plan.joined-since": [
@@ -1903,5 +1903,51 @@
   "how-it-works.child-points": "Je krijgt punten voor de taken die je doet. Is er een niet gelukt? Dat is oké. Niemand krijgt straf: je haalt het later in.",
   "how-it-works.child-comparisons": "De app vraagt je welke van twee taken zwaarder is. Ze toont jouw antwoorden aan niemand anders, ook niet aan je ouders. Deel je een tablet? Dan kunnen anderen daar meekijken.",
   "how-it-works.child-privacy": "De app bewaart dingen zoals je naam, je verjaardag, je taken en je antwoorden. Iedereen thuis kan de planning zien en wat jij deed. Er is geen reclame.",
-  "how-it-works.child-install": "Wil je herinneringen? Vraag een volwassene om Householdr op je beginscherm te zetten."
+  "how-it-works.child-install": "Wil je herinneringen? Vraag een volwassene om Householdr op je beginscherm te zetten.",
+  "correct-balance.page-title": "Het saldo van {name} verbeteren · Householdr",
+  "correct-balance.title": "Het saldo van {name} verbeteren",
+  "correct-balance.now": "Het saldo is nu {points}.",
+  "correct-balance.intro": "Een verbetering verandert het saldo meteen, en de volgende plannen houden er rekening mee. Je kunt ze niet wijzigen of verwijderen: een vergissing zet je recht met een nieuwe verbetering.",
+  "correct-balance.direction": "Wat moet er veranderen?",
+  "correct-balance.up": "Punten bijtellen",
+  "correct-balance.down": "Punten aftrekken",
+  "correct-balance.points": "Hoeveel punten",
+  "correct-balance.points-hint": "Een geheel getal van 1 tot {max}. Door die grens kan een tikfout de plannen niet in de war sturen.",
+  "correct-balance.reason": "Waarom",
+  "correct-balance.not-logged": "Werk dat niet genoteerd was",
+  "correct-balance.logged-by-mistake": "Werk dat per vergissing genoteerd was",
+  "correct-balance.wrong-points": "De punten klopten niet",
+  "correct-balance.agreed": "Iets wat we samen afspraken",
+  "correct-balance.earlier-correction": "Een eerdere verbetering rechtzetten",
+  "correct-balance.next": "Bekijken wat er verandert",
+  "correct-balance.failed": "Het saldo is nog niet verbeterd",
+  "correct-balance.check": "Kijk deze velden na.",
+  "correct-balance.changed": "Het saldo is intussen veranderd. Kijk opnieuw na wat de verbetering nu doet.",
+  "correct-balance.invalid-direction": "Kies of je punten bijtelt of aftrekt.",
+  "correct-balance.invalid-points": "Vul een geheel getal van 1 tot {max} in.",
+  "correct-balance.invalid-reason": "Kies waarom.",
+  "correct-balance.confirm-title": "Klopt dit?",
+  "correct-balance.before": "Saldo nu",
+  "correct-balance.after": "Saldo erna",
+  "correct-balance.seen": "Iedereen in het huishouden ziet dit in de geschiedenis van het saldo, met je naam en waarom.",
+  "correct-balance.confirm": "Het saldo verbeteren",
+  "correct-balance.change": "Iets aanpassen",
+  "correct-balance.back": "Terug naar de saldo’s",
+  "correct-balance.done": "Het saldo is verbeterd.",
+  "balances.corrected-by": "Verbeterd door {name}",
+  "balances.corrected-by-you": "Verbeterd door jou",
+  "balances.corrected-by-former": "Verbeterd door een voormalig lid",
+  "activity.balance-corrected": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt het saldo van {subject} verbeterd.",
+        "who=yourself": "Je hebt je saldo verbeterd.",
+        "who=to-you": "{actor} heeft je saldo verbeterd.",
+        "who=themselves": "{actor} heeft het eigen saldo verbeterd.",
+        "who=*": "{actor} heeft het saldo van {subject} verbeterd."
+      }
+    }
+  ]
 }

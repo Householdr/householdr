@@ -243,6 +243,11 @@ touches it, and how people exercise their rights.
 > replaced or revoked. As an exception to §6, neither is in *Download my data*: they are about how the
 > profile is linked, not about the person.
 
+> **Clarification (2026-12-23):** a **ledger entry** for a head's correction
+> ([ADR-0002](0002-balance-ledger.md) §7, clarification) also keeps which head made it and why, from a
+> fixed list, never as text. It is a chore record like the rest of the ledger, and in the export of the
+> member whose balance it is. A head who leaves shows in it as they chose to appear (§6).
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't

@@ -1,6 +1,16 @@
 import { inHousehold, ledgerEntries, members, plans, type Transaction } from '@householdr/db';
-import { can, wholePoints, type RebalancePreset, type Role } from '@householdr/domain';
-import { asc, desc, eq, isNotNull, lt, sql } from 'drizzle-orm';
+import {
+  can,
+  householdDate,
+  pastDay,
+  wholePoints,
+  type CorrectionReason,
+  type PastDay,
+  type RebalancePreset,
+  type Role,
+} from '@householdr/domain';
+import { asc, desc, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { HouseholdContext } from '../households/context';
 import {
   isCurrentMember,
@@ -13,7 +23,8 @@ import { planningOf } from '../plans/planning';
 
 /**
  * Each member's balance in points, by member id: the sum of their ledger entries (ADR-0002 §7),
- * positive when ahead of their fair portion; with `before`, of the plan weeks before that day only.
+ * positive when ahead of their fair portion; with `before`, of the plan weeks before that day only,
+ * and every correction, which is of no week and counts at once (ADR-0002 §3, clarification).
  * A member without entries, such as one who just joined, has none here, which is a balance of 0
  * (ADR-0005 §4).
  */
@@ -27,13 +38,18 @@ export async function balancesOf(
       balance: sql<number>`sum(${ledgerEntries.change})`.mapWith(Number),
     })
     .from(ledgerEntries)
-    .where(before === undefined ? undefined : lt(ledgerEntries.week, before.toString()))
+    .where(
+      before === undefined
+        ? undefined
+        : or(isNull(ledgerEntries.week), lt(ledgerEntries.week, before.toString())),
+    )
     .groupBy(ledgerEntries.memberId);
   return new Map(rows.map((row) => [row.member, row.balance]));
 }
 
 /** A plan week a member's balance was settled for, and what that changed it by (ADR-0002 §1). */
-export interface SettledWeek {
+interface SettledWeek {
+  kind: 'settlement';
   /** Its first day, and the day after its last. */
   start: Temporal.PlainDate;
   end: Temporal.PlainDate;
@@ -41,14 +57,30 @@ export interface SettledWeek {
   change: number;
 }
 
+/** A head's correction of a member's balance: who, what and why (ADR-0002 §7). */
+interface Correction {
+  kind: 'correction';
+  id: string;
+  /** The day it was made, never the time (ADR-0018 §3), and how long ago that is. */
+  day: Temporal.PlainDate;
+  when: PastDay;
+  /** The head who made it; without a name, a former member. */
+  by: Named;
+  reason: CorrectionReason;
+  /** In whole points. */
+  change: number;
+}
+
+export type BalanceChange = SettledWeek | Correction;
+
 /** A member's balance and its history, as every member sees them (ADR-0002 §6). */
 export interface MemberBalance {
   id: string;
   name: string;
   /** In whole points: positive is ahead of their fair portion, negative behind. */
   balance: number;
-  /** What each settled week changed it by, newest first. */
-  history: SettledWeek[];
+  /** What each settled week and each correction changed it by, newest first. */
+  history: BalanceChange[];
 }
 
 /**
@@ -73,6 +105,8 @@ type HouseholdBalancesResult =
       members: MemberBalance[];
       /** The former members, in the order they left, the latest first. */
       former: FormerMemberBalance[];
+      /** Whether the viewer may correct the members' balances: a head, once the household started. */
+      mayCorrect: boolean;
     }
   | { ok: false; error: 'not-allowed' };
 
@@ -83,9 +117,9 @@ const roleOrder: Record<Role, number> = { head: 0, adult: 1, child: 2 };
  * children included, and after them the former members' frozen ones (ADR-0005 §4, clarification),
  * all in whole points (ADR-0002 §6, clarification). The balance and each week's change are rounded
  * separately, so the weeks may not add up to it exactly. The history is what each settled week
- * changed the balance by, and nothing else: what a member owed and did would tell their share and
- * how hard they find their tasks, which stay private (ADR-0018 §4, ADR-0003 §5), so neither is
- * kept. It goes back to the household's first settled week: the 3-month limit on detailed history
+ * changed the balance by, and the heads' corrections with who, what and why (§7), and nothing else:
+ * what a member owed and did would tell their share and how hard they find their tasks, which stay
+ * private (ADR-0018 §4, ADR-0003 §5), so neither is kept. It goes back to the household's first settled week: the 3-month limit on detailed history
  * is our hosted service's free plan's (ADR-0013 §3), which the core doesn't know about.
  */
 export async function householdBalances(
@@ -95,7 +129,8 @@ export async function householdBalances(
     return { ok: false, error: 'not-allowed' };
   }
   return inHousehold(context.db, context.householdId, async (tx) => {
-    const { rebalance } = await planningOf(tx);
+    const { rebalance, firstWeek, calendar } = await planningOf(tx);
+    const today = householdDate(context.clock.now(), calendar.timeZone);
     const people = await tx
       .select({ id: members.id, name: members.name, role: members.role })
       .from(members)
@@ -112,30 +147,47 @@ export async function householdBalances(
       .where(isNotNull(members.leftAt))
       .orderBy(desc(members.leftAt), asc(members.id));
     const balances = await balancesOf(tx);
-    const settled = await tx
+    const by = alias(members, 'by');
+    // Weeks are settled in order, so the order entries were posted in is also that of the weeks.
+    const entries = await tx
       .select({
+        id: ledgerEntries.id,
         member: ledgerEntries.memberId,
+        change: ledgerEntries.change,
+        at: ledgerEntries.at,
         start: plans.weekStart,
         end: plans.weekEnd,
-        change: ledgerEntries.change,
+        by: { id: by.id, name: shownName(by) },
+        reason: ledgerEntries.reason,
       })
       .from(ledgerEntries)
-      .innerJoin(plans, eq(plans.weekStart, ledgerEntries.week))
-      .where(eq(ledgerEntries.kind, 'settlement'))
-      .orderBy(desc(ledgerEntries.week));
+      .leftJoin(plans, eq(plans.weekStart, ledgerEntries.week))
+      .leftJoin(by, eq(by.id, ledgerEntries.correctedBy))
+      .orderBy(desc(ledgerEntries.at), desc(ledgerEntries.week), desc(ledgerEntries.id));
+    const shown = ({ id, at, start, end, by, reason, ...entry }: (typeof entries)[number]) => {
+      const change = wholePoints(entry.change);
+      if (start !== null && end !== null) {
+        return {
+          kind: 'settlement' as const,
+          start: Temporal.PlainDate.from(start),
+          end: Temporal.PlainDate.from(end),
+          change,
+        };
+      }
+      if (!by || !reason) throw new Error('A correction without who or why.');
+      const instant = Temporal.Instant.fromEpochMilliseconds(at.getTime());
+      const day = householdDate(instant, calendar.timeZone);
+      const when = pastDay(day, today, calendar);
+      return { kind: 'correction' as const, id, day, when, by: named(by), reason, change };
+    };
     const balanceOf = (id: string) => ({
       balance: wholePoints(balances.get(id) ?? 0),
-      history: settled
-        .filter((entry) => entry.member === id)
-        .map((entry) => ({
-          start: Temporal.PlainDate.from(entry.start),
-          end: Temporal.PlainDate.from(entry.end),
-          change: wholePoints(entry.change),
-        })),
+      history: entries.filter((entry) => entry.member === id).map(shown),
     });
     return {
       ok: true as const,
       rebalance,
+      mayCorrect: firstWeek !== undefined && can(context.member, { action: 'ledger.correct' }),
       members: people.map(({ id, name }) => ({ id, name, ...balanceOf(id) })),
       // After the current members, frozen, each theirs alone (ADR-0005 §4, clarifications).
       former: former.map(({ neverHadAccount, role, ...member }) => {

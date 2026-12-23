@@ -2,6 +2,7 @@ import {
   defaultPlanTimings,
   type CatalogueArea,
   type Constraint,
+  type CorrectionReason,
   defaultRebalance,
   type HouseholdCalendar,
   type Interval,
@@ -528,6 +529,8 @@ export type ActivityAction =
    * never which or to what (ADR-0012 §6, ADR-0018 §5).
    */
   | 'profile.corrected'
+  /** A head corrected the balance of its subject, never by how much or why (ADR-0002 §7, ADR-0018 §5). */
+  | 'balance.corrected'
   /**
    * A member added a one-off task, named by its name, which every member sees in the task list
    * anyway (ADR-0006 §3, ADR-0018 §5, clarifications).
@@ -559,7 +562,7 @@ const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.pi
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
   'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
-  'account.unlinked'`);
+  'account.unlinked', 'balance.corrected'`);
 
 /**
  * What was set before the household started, which its start entry lists
@@ -669,7 +672,7 @@ export const activityLog = pgTable(
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
-        'profile.deleted', 'account.unlinked', 'member.succeeded')`,
+        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected')`,
     ),
     // The actions about a task name it, and only they.
     check(
@@ -1440,18 +1443,19 @@ export const completionCredits = pgTable(
 );
 
 /**
- * What a ledger entry records (ADR-0002 §7). For now only a plan week's settlement; a head's
- * correction and a child's completion approved after its week was settled (ADR-0002 §1, ADR-0006
- * §4) come with the slices that build them.
+ * What a ledger entry records (ADR-0002 §7): a plan week's settlement, or a head's correction. A
+ * child's completion approved after its week was settled (ADR-0002 §1, ADR-0006 §4) comes with the
+ * slice that builds it.
  */
-export type LedgerKind = 'settlement';
+export type LedgerKind = 'settlement' | 'correction';
 
 /**
  * A change to a member's balance, in points (ADR-0002 §7): the balance is the sum of the member's
  * entries, and their history is the list of them. A settlement is one plan week's done − owed for a
  * member (§1), posted once the week is over: one per member and week. Neither what they owed nor
  * what they did is kept, as both would tell their share and how hard they find their tasks
- * (ADR-0018 §4, ADR-0003 §5). An entry never changes and is never deleted while the household
+ * (ADR-0018 §4, ADR-0003 §5). A correction is by a head, for one of a fixed list of reasons, and its
+ * id comes with the form, so that sending it twice posts it once (§7, clarification). An entry never changes and is never deleted while the household
  * exists: the app's role may only add and read them (`migrate.ts`).
  */
 export const ledgerEntries = pgTable(
@@ -1463,20 +1467,28 @@ export const ledgerEntries = pgTable(
       .references(() => households.id, { onDelete: 'cascade' }),
     memberId: uuid().notNull(),
     kind: text().$type<LedgerKind>().notNull(),
-    /** The first day of the plan week it settles. */
-    week: date().notNull(),
+    /** The first day of the plan week it settles; none for a correction, which is of no week. */
+    week: date(),
     /** What the balance changes by, in points: positive is ahead of the fair portion (§1). */
     change: doublePrecision().notNull(),
     /** When it was posted. */
     at: timestamp({ withTimezone: true }).notNull(),
+    /** For a correction: the head who made it, and why. */
+    correctedBy: uuid(),
+    reason: text().$type<CorrectionReason>(),
   },
   (t) => [
     householdOnly(t.householdId),
-    // A member of the entry's own household, and a plan week of it: foreign keys are checked past
+    // Members of the entry's own household, and a plan week of it: foreign keys are checked past
     // row-level security, so each includes the household.
     foreignKey({
       name: 'ledger_entries_member',
       columns: [t.householdId, t.memberId],
+      foreignColumns: [members.householdId, members.id],
+    }),
+    foreignKey({
+      name: 'ledger_entries_corrected_by',
+      columns: [t.householdId, t.correctedBy],
       foreignColumns: [members.householdId, members.id],
     }),
     foreignKey({
@@ -1490,7 +1502,19 @@ export const ledgerEntries = pgTable(
       .where(sql`${t.kind} = 'settlement'`),
     // The household's balances and their history, whatever the kind of entry.
     index('ledger_entries_member_week').on(t.householdId, t.memberId, t.week),
-    check('ledger_entries_kind', sql`${t.kind} in ('settlement')`),
+    check('ledger_entries_kind', sql`${t.kind} in ('settlement', 'correction')`),
+    // A settlement is of a week; a correction is by a head, with a reason, and of no week.
+    check(
+      'ledger_entries_correction',
+      sql`(${t.kind} = 'settlement') = (${t.week} is not null)
+        and (${t.kind} = 'correction') = (${t.correctedBy} is not null)
+        and (${t.kind} = 'correction') = (${t.reason} is not null)`,
+    ),
+    check(
+      'ledger_entries_reason',
+      sql`${t.reason} in ('not-logged', 'logged-by-mistake', 'wrong-points', 'agreed',
+        'earlier-correction')`,
+    ),
   ],
 );
 

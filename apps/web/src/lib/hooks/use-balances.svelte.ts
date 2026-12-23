@@ -1,7 +1,24 @@
 import { balancePoints } from '#lib/balance-points.js';
+import { correctionReasonWords } from '#lib/correction-reasons.js';
 import { calendarDays } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
-import type { RebalancePreset } from '@householdr/application';
+import { pastDayWords, type PastDayWords } from '#lib/past-day.js';
+import type { CorrectionReason, PastDay, RebalancePreset } from '@householdr/application';
+
+/** What changed a balance, as page data: days as `YYYY-MM-DD`, whole points as numbers. */
+type ChangeData =
+  /** A week, by its first and last day. */
+  | { kind: 'settlement'; start: string; last: string; change: number }
+  /** A head's correction, by the day it was made; by nobody named for a former member. */
+  | {
+      kind: 'correction';
+      id: string;
+      day: string;
+      when: PastDay;
+      by: { id: string | null; name: string | null };
+      reason: CorrectionReason;
+      change: number;
+    };
 
 /**
  * A member's balance and its history, as page data: weeks as `YYYY-MM-DD`, whole points as numbers. A
@@ -13,8 +30,8 @@ export interface BalanceData {
   /** The former member's profile the reader may delete, if they may (ADR-0012 §6, clarification). */
   deletes?: string | null;
   balance: number;
-  /** Newest first: each week's first and last day, and what it changed the balance by. */
-  history: { start: string; last: string; change: number }[];
+  /** Newest first. */
+  history: ChangeData[];
 }
 
 /** A member's balance as the page shows it, all in words. */
@@ -23,11 +40,16 @@ export interface ShownBalance {
   id: string;
   /** Their name, which says "you" for the reader, or "Former member". */
   heading: string;
+  /** Their name alone, or "Former member". */
+  name: string;
   /** The id of the profile the page links to for deleting it, or none. */
   deletes: string | null;
   balance: string;
-  /** Newest first. */
-  history: { start: string; week: string; change: string }[];
+  /** Newest first: a week, by its first day, or a correction, with when, by whom and why. */
+  history: (
+    | { id: string; week: string; correction?: never; change: string }
+    | { id: string; correction: { day: PastDayWords; by: string; reason: string }; change: string }
+  )[];
 }
 
 /** How fast the plans even balances out, by the household's rebalance rate (ADR-0002 §3). */
@@ -39,7 +61,7 @@ const rates: Record<RebalancePreset, () => string> = {
 
 /**
  * What the balances page needs besides its data (CODE-9): every member's balance and each week's
- * change in whole points with their sign, such as "-80 points" (ADR-0002 §6, clarification), and
+ * and correction's change in whole points with their sign, such as "-80 points" (ADR-0002 §6, clarification), and
  * weeks, in the page's language with the account's conventions (ADR-0008 §6, UI-22), and how fast
  * this household evens balances out (§3); and the former members' frozen ones, by name or as
  * "Former member", as each chose (ADR-0005 §4, ADR-0018 §2, clarifications).
@@ -53,11 +75,19 @@ export function useBalances(
     former: BalanceData[];
   },
 ) {
+  /** Who corrected a balance (ADR-0002 §7), as "you" for the reader. */
+  const correctedBy = ({ id, name }: { id: string | null; name: string | null }) => {
+    if (name === null) return m['balances.corrected-by-former']();
+    return id === data().you
+      ? m['balances.corrected-by-you']()
+      : m['balances.corrected-by']({ name });
+  };
   const shown = (list: BalanceData[]): ShownBalance[] => {
     const { you, locale } = data();
     return list.map(({ id, name, deletes = null, balance, history }, place) => ({
       id: id ?? `former-${String(place)}`,
       deletes,
+      name: name ?? m['balances.former-member'](),
       heading:
         name === null
           ? m['balances.former-member']()
@@ -65,11 +95,16 @@ export function useBalances(
             ? m['household.you']({ name })
             : name,
       balance: balancePoints(balance, locale),
-      history: history.map((week) => ({
-        start: week.start,
-        week: calendarDays(week.start, week.last, locale),
-        change: balancePoints(week.change, locale),
-      })),
+      history: history.map((entry) => {
+        const change = balancePoints(entry.change, locale);
+        if (entry.kind === 'settlement') {
+          const week = calendarDays(entry.start, entry.last, locale);
+          return { id: entry.start, week, change };
+        }
+        const day = pastDayWords(entry.when, entry.day, locale);
+        const reason = correctionReasonWords[entry.reason]();
+        return { id: entry.id, correction: { day, by: correctedBy(entry.by), reason }, change };
+      }),
     }));
   };
   const members = $derived(shown(data().members));

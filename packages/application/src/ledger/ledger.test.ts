@@ -365,6 +365,7 @@ describe('householdBalances (ADR-0002 §6)', () => {
           balance: -40,
           history: [
             {
+              kind: 'settlement',
               start: Temporal.PlainDate.from(week1),
               end: Temporal.PlainDate.from(week2),
               change: -40,
@@ -377,6 +378,7 @@ describe('householdBalances (ADR-0002 §6)', () => {
           balance: 20,
           history: [
             {
+              kind: 'settlement',
               start: Temporal.PlainDate.from(week1),
               end: Temporal.PlainDate.from(week2),
               change: 20,
@@ -385,9 +387,11 @@ describe('householdBalances (ADR-0002 §6)', () => {
         },
       ],
       former: [],
+      mayCorrect: false,
     };
-    // Each member, the head and an adult alike, sees the same (ADR-0012 §3).
-    expect(await householdBalances(h.head)).toEqual(expected);
+    // Each member, the head and an adult alike, sees the same (ADR-0012 §3), but only a head may
+    // correct them (§7).
+    expect(await householdBalances(h.head)).toEqual({ ...expected, mayCorrect: true });
     expect(await householdBalances(h.adult)).toEqual(expected);
     // A child too (ADR-0018 §5).
     const child = { ...h.adult, member: { ...h.adult.member, role: 'child' as const } };
@@ -415,6 +419,8 @@ describe('householdBalances (ADR-0002 §6)', () => {
       'former',
       'history',
       'id',
+      'kind',
+      'mayCorrect',
       'members',
       'name',
       'ok',
@@ -426,10 +432,12 @@ describe('householdBalances (ADR-0002 §6)', () => {
     expect(Object.keys(entry ?? {}).sort()).toEqual([
       'at',
       'change',
+      'correctedBy',
       'householdId',
       'id',
       'kind',
       'memberId',
+      'reason',
       'week',
     ]);
   });
@@ -490,7 +498,10 @@ describe('householdBalances (ADR-0002 §6)', () => {
     const result = await householdBalances(h.adult);
     if (!result.ok) throw new Error('Not shown');
     const alex = result.members.find((m) => m.id === h.alex);
-    expect(alex?.history.map((w) => w.start.toString())).toEqual([week2, week1]);
+    expect(alex?.history.map((w) => w.kind === 'settlement' && w.start.toString())).toEqual([
+      week2,
+      week1,
+    ]);
     const entries = await h.inIt((tx) =>
       tx
         .select({ change: ledgerEntries.change })
@@ -527,6 +538,7 @@ describe('householdBalances (ADR-0002 §6)', () => {
     expect(seen).toEqual({
       ok: true,
       rebalance: 'normal',
+      mayCorrect: true,
       members: [
         { id: birch.robin, name: 'Robin', balance: 0, history: [] },
         { id: birch.alex, name: 'Alex', balance: 0, history: [] },
