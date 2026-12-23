@@ -102,10 +102,11 @@ export const actions = {
       ...{ household: sent(form.get('household')), member, shownAs },
       version: Number(form.get('version')),
     });
-    if (result.ok) return { shown: { member, shownAs, problem: null } };
+    if (result.ok) return { shown: { member, shownAs, problem: null, now: null } };
     if (result.error === 'not-allowed') error(403);
     // The choice stays chosen, at the version the page loads now (UI-10, ADR-0019 §5).
     const status = { invalid: 400, 'not-found': 404, conflict: 409 }[result.error];
-    return fail(status, { shown: { member, shownAs, problem: result.error } });
+    const now = result.error === 'conflict' ? result.current.shownAs : null;
+    return fail(status, { shown: { member, shownAs, problem: result.error, now } });
   },
 } satisfies Actions;

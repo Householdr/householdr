@@ -11,6 +11,8 @@ interface Sent {
   member: string | null;
   shownAs: string | null;
   problem: 'invalid' | 'not-found' | 'conflict' | null;
+  /** After a conflict, the choice saved from the other device. */
+  now: string | null;
 }
 
 const problems = {
@@ -47,16 +49,20 @@ export function useFormerHouseholds(
       };
     }),
   );
+  /** How the household of the last choice shows the person when that is `shownAs`, in words. */
+  const shows = (shownAs: string | null) => {
+    const former = data().formerHouseholds.find(({ member }) => member === sent()?.member);
+    if (!former || shownAs === null) return '';
+    const { household } = former;
+    return shownAs === 'name'
+      ? m['account.former-shows-name']({ household })
+      : m['account.former-shows-former']({ household });
+  };
   const saved = $derived.by(() => {
     const last = sent();
-    if (!last || last.problem !== null) return '';
-    const former = data().formerHouseholds.find(({ member }) => member === last.member);
-    if (!former) return '';
-    const { household } = former;
-    return last.shownAs === 'name'
-      ? m['account.former-saved-name']({ household })
-      : m['account.former-saved-former']({ household });
+    return last?.problem === null ? shows(last.shownAs) : '';
   });
+  const now = $derived(shows(sent()?.now ?? null));
   const problem = $derived.by(() => {
     const code = sent()?.problem;
     return code ? problems[code]() : undefined;
@@ -69,6 +75,10 @@ export function useFormerHouseholds(
     /** What was saved, for the status; empty when nothing was. */
     get saved() {
       return saved;
+    },
+    /** After a conflict, what is saved now; empty otherwise. */
+    get now() {
+      return now;
     },
     /** Why the last choice wasn't saved, if it wasn't. */
     get problem() {

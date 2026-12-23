@@ -297,7 +297,7 @@ describe('the households the account has left (ADR-0018 §2, clarifications)', (
       formerHouseholds: [{ household: 'Ash Lane', name: 'Robin', shownAs: 'former member' }],
     });
     expect(await chosen(locals, sent)).toEqual({
-      shown: { member: sent.member, shownAs: 'name', problem: null },
+      shown: { member: sent.member, shownAs: 'name', problem: null, now: null },
     });
     expect(await opened(locals)).toMatchObject({ formerHouseholds: [{ shownAs: 'name' }] });
   });
@@ -305,12 +305,14 @@ describe('the households the account has left (ADR-0018 §2, clarifications)', (
   it('keep the choice sent when it is refused, with why', async () => {
     const { session, sent } = await withLeft();
     const locals = { flags: withFormer, session };
-    const refused = (status: number, problem: string, shownAs = 'name') => ({
+    const refused = (status: number, problem: string, shownAs = 'name', now?: string) => ({
       status,
-      data: { shown: { member: sent.member, shownAs, problem } },
+      data: { shown: { member: sent.member, shownAs, problem, now: now ?? null } },
     });
     expect(await chosen(locals, { ...sent, shownAs: 'x' })).toEqual(refused(400, 'invalid', 'x'));
-    expect(await chosen(locals, { ...sent, version: '9' })).toEqual(refused(409, 'conflict'));
+    expect(await chosen(locals, { ...sent, version: '9' })).toEqual(
+      refused(409, 'conflict', 'name', 'former member'),
+    );
     const other = await signedIn();
     expect(await chosen({ flags: withFormer, session: other.session }, sent)).toEqual(
       refused(404, 'not-found'),

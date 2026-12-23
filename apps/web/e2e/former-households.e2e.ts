@@ -70,9 +70,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(asName(page)).toBeChecked();
       if (javaScriptEnabled) {
         // The button stays, and the focus with it (UI-7).
-        await expect(
-          sectionOf(page).getByRole('button', { name: 'Save for Ash Lane' }),
-        ).toBeFocused();
+        const button = sectionOf(page).getByRole('button', { name: 'Save for Ash Lane' });
+        await expect(button).toBeFocused();
+        await expect(button).toHaveAccessibleDescription(/^You were in it until /);
         await expectAccessible(page, 'a choice saved');
       }
       // Opened again, not reloaded: without JavaScript a reload would send the form again.
@@ -113,6 +113,9 @@ for (const javaScriptEnabled of [true, false]) {
       const summary = page.getByRole('region', { name: 'Your choice wasn’t saved' });
       await expect(summary).toBeFocused();
       await expect(summary).toContainText('You changed this on another device a moment ago.');
+      await expect(sectionOf(page)).toContainText(
+        'The history of Ash Lane shows you under your name.',
+      );
       // The choice made here stays, and saving again keeps it.
       await expect(asFormer(page)).toBeChecked();
       if (javaScriptEnabled) await expectAccessible(page, 'a conflict');
@@ -124,7 +127,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(asFormer(page)).toBeChecked();
     });
 
-    test('a household that closed since is gone from the list', async ({
+    test('a household that closed since stays, and can still be changed', async ({
       page,
       browser,
       accounts,
@@ -145,16 +148,31 @@ for (const javaScriptEnabled of [true, false]) {
 
       await asName(page).check();
       await save(page);
-      const summary = page.getByRole('region', { name: 'Your choice wasn’t saved' });
-      await expect(summary).toBeFocused();
-      await expect(summary).toContainText('That household is no longer in the list');
-      await expect(choiceIn(page)).toHaveCount(0);
-      if (javaScriptEnabled) await expectAccessible(page, 'a household gone');
+      await expect(sectionOf(page).getByRole('status')).toHaveText(
+        'The history of Ash Lane shows you under your name.',
+      );
       await page.goto('/account');
-      await expect(sectionOf(page)).toHaveCount(0);
+      await expect(asName(page)).toBeChecked();
     });
   });
 }
+
+test('says so when the household is no longer in the list', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  await left(page, accounts, account, testInfo);
+  // As a page opened before the household was deleted sends it: one that isn't there.
+  await sectionOf(page)
+    .locator('input[name="household"]')
+    .evaluate((input: HTMLInputElement) => (input.value = crypto.randomUUID()));
+  await save(page);
+  const summary = page.getByRole('region', { name: 'Your choice wasn’t saved' });
+  await expect(summary).toBeFocused();
+  await expect(summary).toContainText('That household is no longer in the list');
+  await expectAccessible(page, 'a household gone');
+});
 
 test('a long name fits 320 px, also with text at 200% (UI-16)', async ({
   page,

@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { canForAccount, householdDate } from '@householdr/domain';
-import { and, desc, eq, exists, isNull } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { AccountContext } from '../notifications/preferences';
 
@@ -38,7 +38,7 @@ const isOwn = ({ account }: AccountContext) =>
     guardians: [],
   });
 
-/** The account's former memberships in the household of `tx`, none once it has closed. */
+/** The account's former memberships in the household of `tx`, the last one first. */
 async function formerIn(tx: Transaction, account: string): Promise<FormerHousehold[]> {
   const rows = await tx
     .select({
@@ -53,7 +53,7 @@ async function formerIn(tx: Transaction, account: string): Promise<FormerHouseho
     })
     .from(members)
     .innerJoin(households, eq(households.id, members.householdId))
-    .where(and(eq(members.formerAccountId, account), isNull(households.closedAt)))
+    .where(eq(members.formerAccountId, account))
     .orderBy(desc(members.leftAt), members.id);
   return rows.map(({ timeZone, leftAt, showsName, ...row }) => {
     if (!leftAt) throw new Error('A former member who hasn’t left.');
@@ -71,8 +71,8 @@ type FormerHouseholdsResult =
 
 /**
  * The households the account has left or was removed from, by name, with how the history of each
- * shows the person (ADR-0018 §2, clarifications). Of a household it gives nothing but its name. A
- * closed one is left out: nobody can open it any more.
+ * shows the person (ADR-0018 §2, clarifications), until the household is deleted. Of a household it
+ * gives nothing but its name.
  */
 export async function formerHouseholdsOf(context: AccountContext): Promise<FormerHouseholdsResult> {
   if (!isOwn(context)) return { ok: false, error: 'not-allowed' };
@@ -100,17 +100,18 @@ const choice = v.object({
 type ChangeShownAsResult =
   | { ok: true }
   | { ok: false; error: 'not-allowed' }
-  /** Not a household the account has left, or one that has closed or was deleted since. */
+  /** Not a household the account has left, or one that was deleted since. */
   | { ok: false; error: 'not-found' }
   /** Not a way to be shown. */
   | { ok: false; error: 'invalid' }
-  /** Changed from another device since the form was loaded, so nothing was (ADR-0019 §5). */
-  | { ok: false; error: 'conflict' };
+  /** Changed to the other from another device since the form was loaded, so nothing was (ADR-0019 §5). */
+  | { ok: false; error: 'conflict'; current: FormerHousehold };
 
 /**
  * Changes how the history of a household the account has left shows the person, as "Former member"
  * or under their name: the choice stays theirs after leaving or being removed (ADR-0018 §2,
- * clarifications). It is quiet: nothing is logged, and nobody in the household is told.
+ * clarifications). It is quiet: nothing is logged, and nobody in the household is told. Choosing what
+ * is saved already changes nothing, whatever the version (CODE-19).
  */
 export async function changeShownAs(
   context: AccountContext,
@@ -127,20 +128,13 @@ export async function changeShownAs(
     const changed = await tx
       .update(members)
       .set({ showsName: shownAs === 'name', version: nextVersion(members) })
-      .where(
-        and(
-          atVersion(members, member, version),
-          eq(members.formerAccountId, context.account),
-          exists(
-            tx.select({ id: households.id }).from(households).where(isNull(households.closedAt)),
-          ),
-        ),
-      )
+      .where(and(atVersion(members, member, version), eq(members.formerAccountId, context.account)))
       .returning({ id: members.id });
     if (changed.length > 0) return { ok: true };
-    const current = await formerIn(tx, context.account);
-    return current.some((former) => former.member === member)
-      ? { ok: false, error: 'conflict' }
-      : { ok: false, error: 'not-found' };
+    const former = await formerIn(tx, context.account);
+    const current = former.find((one) => one.member === member);
+    if (!current) return { ok: false, error: 'not-found' };
+    if (current.shownAs === shownAs) return { ok: true };
+    return { ok: false, error: 'conflict', current };
   });
 }

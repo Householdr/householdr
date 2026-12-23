@@ -3843,7 +3843,7 @@
     "needsReview": ["nl"]
   },
   "account.former-intro": {
-    "note": "Under the heading. Changing the choice is quiet: nothing is logged and nobody in the household is told.",
+    "note": "Under the heading. Changing the choice is quiet: nothing is logged and nobody in the household gets a message. That mustn't read as if nobody can notice.",
     "needsReview": ["nl"]
   },
   "account.former-legend": {
@@ -3858,12 +3858,12 @@
     "note": "Button that saves the choice for one household, {household} being its name.",
     "needsReview": ["nl"]
   },
-  "account.former-saved-former": {
-    "note": "Status once saved: shown as 'Former member', the same words the history uses.",
+  "account.former-shows-former": {
+    "note": "How the household shows them now, as a status once saved, and after a conflict to compare with the choice still in the form: as 'Former member', the same words the history uses.",
     "needsReview": ["nl"]
   },
-  "account.former-saved-name": {
-    "note": "Status once saved: shown under the name they had there.",
+  "account.former-shows-name": {
+    "note": "As account.former-shows-former, but under the name they had there.",
     "needsReview": ["nl"]
   },
   "account.former-failed": {
@@ -3875,7 +3875,7 @@
     "needsReview": ["nl"]
   },
   "account.former-gone": {
-    "note": "The household closed or was deleted since the page loaded, so it left the list. Doesn't say which happened.",
+    "note": "The household was deleted since the page loaded, so it left the list.",
     "needsReview": ["nl"]
   },
   "email.data-export-ready.subject": {

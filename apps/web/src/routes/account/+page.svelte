@@ -100,6 +100,10 @@
       {#key form}
         {#if former.problem}
           <ErrorSummary heading={m['account.former-failed']()} message={former.problem} />
+          <!-- The choice as saved now, to compare with the one still in the form (ADR-0019 §5). -->
+          {#if former.now}
+            <p class="rounded-lg border p-4 wrap-break-word">{former.now}</p>
+          {/if}
         {/if}
       {/key}
       <p role="status" class="wrap-break-word empty:hidden">{former.saved}</p>
@@ -139,7 +143,13 @@
               </label>
             {/each}
           </fieldset>
-          <Button type="submit" variant="outline" class="h-auto min-h-11 whitespace-normal">
+          <!-- Described by the day too, which tells two stays in one household apart. -->
+          <Button
+            type="submit"
+            variant="outline"
+            aria-describedby="until-{household.member}"
+            class="h-auto min-h-11 whitespace-normal"
+          >
             <span class="min-w-0 wrap-break-word">{household.save}</span>
           </Button>
         </form>

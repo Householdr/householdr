@@ -1,11 +1,4 @@
-import {
-  activityLog,
-  households,
-  inHousehold,
-  members,
-  notifications,
-  type Database,
-} from '@householdr/db';
+import { activityLog, households, members, notifications, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -99,9 +92,15 @@ describe('formerHouseholdsOf (ADR-0018 §2, clarifications)', () => {
     expect(await listed({ db, account: await accountOf(h, h.robin) })).toEqual([]);
   });
 
-  it('leaves out a closed household', async () => {
+  it('lists one that closed since like any other, until it is deleted', async () => {
     const { h, alex } = await leftBy();
+    const before = await listed(alex);
     await h.inIt((tx) => tx.update(households).set({ closedAt: new Date() }));
+    expect(await listed(alex)).toEqual(before);
+    expect(
+      await changeShownAs(alex, { household: h.householdId, ...before[0], shownAs: 'name' }),
+    ).toEqual({ ok: true });
+    await h.inIt((tx) => tx.delete(households));
     expect(await listed(alex)).toEqual([]);
   });
 
@@ -181,7 +180,15 @@ describe('changeShownAs (ADR-0018 §2, clarifications)', () => {
     expect(await changeShownAs(alex, choice(h, { shownAs: 'former member' }))).toEqual({
       ok: false,
       error: 'conflict',
+      current: (await listed(alex))[0],
     });
+    expect(await listed(alex)).toMatchObject([{ shownAs: 'name', version: 3 }]);
+  });
+
+  it('is done already when the choice sent is the one saved since', async () => {
+    const { h, alex } = await leftBy();
+    await changeShownAs(alex, choice(h));
+    expect(await changeShownAs(alex, choice(h))).toEqual({ ok: true });
     expect(await listed(alex)).toMatchObject([{ shownAs: 'name', version: 3 }]);
   });
 
@@ -197,7 +204,7 @@ describe('changeShownAs (ADR-0018 §2, clarifications)', () => {
     expect(await listed(alex)).toMatchObject([{ shownAs: 'former member', version: 2 }]);
   });
 
-  it('finds only the account’s own past membership, in a household that isn’t closed', async () => {
+  it('finds only the account’s own past membership', async () => {
     const { h, alex } = await leftBy();
     const other = await leftBy();
     const notFound = { ok: false, error: 'not-found' };
@@ -216,10 +223,8 @@ describe('changeShownAs (ADR-0018 §2, clarifications)', () => {
     ]) {
       expect(await changeShownAs(alex, choice(h, fields))).toEqual(notFound);
     }
-    await inHousehold(db, h.householdId, (tx) =>
-      tx.update(households).set({ closedAt: new Date() }),
-    );
-    expect(await changeShownAs(alex, choice(h))).toEqual(notFound);
     expect(await memberOf(h, h.alex)).toMatchObject({ showsName: false, version: 2 });
+    await h.inIt((tx) => tx.delete(households));
+    expect(await changeShownAs(alex, choice(h))).toEqual(notFound);
   });
 });
