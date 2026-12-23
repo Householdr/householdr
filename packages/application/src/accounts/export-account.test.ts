@@ -47,9 +47,9 @@ afterAll(() => close());
 
 /**
  * Every table, and what the export does with each of its columns: `in` it, or `out` of it and
- * `why`. A table that holds nothing about a person has no columns listed, only why.
+ * `why`.
  */
-const inventory: Record<string, { in?: string; out?: string; why?: string }> = {
+const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.accounts': {
     in: 'name email email_verified culture terms_version terms_accepted_at two_factor_enabled created_at',
     out: 'id image version updated_at',
@@ -91,9 +91,18 @@ const inventory: Record<string, { in?: string; out?: string; why?: string }> = {
     out: 'id identifier created_at updated_at',
     why: 'a new address to confirm, without its token; the rest are secrets that last minutes',
   },
-  'auth.two_factors': { why: 'secrets; whether two factors are on is the account’s' },
-  'auth.account_emails': { why: 'e-mails on their way, deleted once they are sent' },
-  'auth.rate_limits': { why: 'counts under keyed hashes, which name nobody' },
+  'auth.two_factors': {
+    out: 'id secret backup_codes user_id verified failed_verification_count locked_until created_at updated_at',
+    why: 'secrets; whether two factors are on is the account’s',
+  },
+  'auth.account_emails': {
+    out: 'id kind account_id email created_at',
+    why: 'e-mails on their way, deleted once they are sent',
+  },
+  'auth.rate_limits': {
+    out: 'key count changed_at expires_at',
+    why: 'counts under keyed hashes, which name nobody',
+  },
   'public.households': {
     in: 'name',
     out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now closed_at draft_hours publish_hours rebalance version',
@@ -190,10 +199,22 @@ const inventory: Record<string, { in?: string; out?: string; why?: string }> = {
     out: 'id household_id window_start window_end status closed_by_plan',
     why: 'the household’s: who did it is in the completions',
   },
-  'public.invitations': { why: 'for a profile without an account, and gone once one accepts it' },
-  'public.schedules': { why: 'the household’s, about no one' },
-  'public.areas': { why: 'the household’s, about no one' },
-  'public.away_periods': { why: 'the household’s days away, about no one in particular' },
+  'public.invitations': {
+    out: 'member_id household_id token_hash expires_at',
+    why: 'for a profile without an account, and gone once one accepts it',
+  },
+  'public.schedules': {
+    out: 'id household_id rules extra_dates exception_dates version',
+    why: 'the household’s, about no one',
+  },
+  'public.areas': {
+    out: 'id household_id name',
+    why: 'the household’s, about no one',
+  },
+  'public.away_periods': {
+    out: 'id household_id first_day last_day',
+    why: 'the household’s days away, about no one in particular',
+  },
 };
 
 describe('the data inventory (SEC-12, ADR-0012 §2, §6)', () => {
@@ -204,20 +225,13 @@ describe('the data inventory (SEC-12, ADR-0012 §2, §6)', () => {
       from information_schema.columns
       where table_schema in ('public', 'auth')
       group by 1`);
-    const words = (text = '') => text.split(' ').filter(Boolean);
-    const listed = Object.entries(inventory).map(([table, { in: kept, out }]) => [
+    const words = (text: string) => text.split(' ').filter(Boolean);
+    const listed = Object.entries(inventory).map(([table, { in: kept = '', out }]) => [
       table,
-      // Of a table that holds nothing about a person, the columns don't matter.
-      kept === undefined ? null : [...words(kept), ...words(out)].sort(),
+      [...words(kept), ...words(out)].sort(),
     ]);
-    const stored = rows.map(({ table, columns }) => [
-      table,
-      inventory[table] && inventory[table].in === undefined ? null : columns.toSorted(),
-    ]);
+    const stored = rows.map(({ table, columns }) => [table, columns.toSorted()]);
     expect(Object.fromEntries(listed)).toEqual(Object.fromEntries(stored));
-    expect(
-      Object.entries(inventory).filter(([, { out, in: kept, why }]) => (out ?? !kept) && !why),
-    ).toEqual([]);
   });
 });
 
@@ -239,6 +253,7 @@ interface Membership {
   assignments: unknown[];
   completions: unknown[];
   activity: unknown[];
+  swaps: unknown[];
   burdens: { answers: unknown[]; estimates: { task: string; burden: number }[] };
 }
 
@@ -431,7 +446,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         temporary: [{ firstDay: '2026-11-02', lastDay: '2026-11-08', percent: 30 }],
       },
       absences: [{ firstDay: '2026-12-24', lastDay: '2026-12-26' }],
-      unavailable: [{ from: then, until: '2026-10-08T22:00:00.000Z' }],
+      unavailable: [{ firstDay: '2026-10-08', lastDay: '2026-10-08' }],
       constraints: [{ task: 'Windows', constraint: 'excluded' }],
       oneOffTasksAdded: [{ task: 'Fix the shelf', date: '2026-10-20', deadline: '2026-10-22' }],
       completions: [
@@ -451,14 +466,14 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
           give: { task: 'Dishes', date: '2026-10-09' },
           take: null,
           status: 'declined',
-          // The other's act by its day, their own to the second (ADR-0018 §3).
+          // Days only: a head may have acted for either of them (ADR-0018 §3).
           proposedAt: '2026-10-08',
-          answeredAt: then,
+          answeredAt: '2026-10-08',
         },
       ],
-      ledger: [{ kind: 'settlement', week: thisWeek, points: 12.5, postedAt: then }],
+      ledger: [{ kind: 'settlement', week: thisWeek, points: 12.5, postedAt: '2026-10-08' }],
       burdens: { answers: [{ harder: 'Windows', easier: 'Dishes', answeredAt: then }] },
-      notifications: [{ kind: 'plan.published', week: thisWeek, at: '2026-10-08T08:00:00.000Z' }],
+      notifications: [{ kind: 'plan.published', week: thisWeek, at: '2026-10-08' }],
     });
     // The dishes from Thursday to Sunday, in this week's plan.
     expect(membership?.assignments).toHaveLength(4);
@@ -472,6 +487,70 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     const burden = (task: string) =>
       membership?.burdens.estimates.find((estimate) => estimate.task === task)?.burden;
     expect(burden('Windows')).toBeGreaterThan(burden('Dishes') ?? Infinity);
+  });
+
+  it('holds what a draft gives only for a current head, who sees it (ADR-0006 §2, clarification)', async () => {
+    const h = await published();
+    const week = '2026-10-12';
+    // Alex's share is all, then Robin's, so each has work in a draft in turn.
+    const drafts = async (member: string, name: string) => {
+      await draftPlan(h.head, { week });
+      const plan = await h.plan(week);
+      // The draft does give them something.
+      expect(plan?.rows.some((row) => row.member === name)).toBe(true);
+      const file = await exported(h, await accountOf(h, member));
+      return file.households[0]?.memberships[0]?.assignments.filter(
+        (assignment) => (assignment as { plan: string }).plan === 'draft',
+      );
+    };
+    expect(await drafts(h.alex, 'Alex')).toEqual([]);
+    await h.share(h.robin, 100);
+    await h.share(h.alex, 0);
+    expect(await drafts(h.robin, 'Robin')).not.toEqual([]);
+  });
+
+  it('holds a trade, one proposed to someone else and one that went void, by their days', async () => {
+    const h = await published();
+    const at = new Date('2026-10-08T06:07:08Z');
+    const { rows } = await h.inIt((tx) =>
+      tx.execute<{ id: string }>(sql`
+        select a.id from assignments a join occurrences o on o.id = a.occurrence_id
+        order by o.date limit 3`),
+    );
+    const [first = '', second = '', third = ''] = rows.map(({ id }) => id);
+    const swap = { householdId: h.householdId, proposedAt: at, answeredAt: at };
+    const mine = { ...swap, fromMember: h.alex, toMember: h.robin };
+    await h.inIt((tx) =>
+      tx.insert(swaps).values([
+        { ...mine, give: first, take: second, status: 'accepted' },
+        { ...mine, give: third, status: 'void' },
+        { ...mine, give: second, status: 'pending', answeredAt: null },
+      ]),
+    );
+    const file = await exported(h, await accountOf(h, h.alex));
+    const sides = { from: { me: true }, to: { name: 'Robin' }, proposedAt: '2026-10-08' };
+    const dishes = (date: string) => ({ task: 'Dishes', date });
+    const [membership] = file.households[0]?.memberships ?? [];
+    expect(membership?.swaps).toHaveLength(3);
+    expect(membership?.swaps).toEqual(
+      expect.arrayContaining([
+        {
+          ...sides,
+          give: dishes('2026-10-08'),
+          take: dishes('2026-10-09'),
+          status: 'accepted',
+          answeredAt: '2026-10-08',
+        },
+        {
+          ...sides,
+          give: dishes('2026-10-10'),
+          take: null,
+          status: 'void',
+          answeredAt: '2026-10-08',
+        },
+        { ...sides, give: dishes('2026-10-09'), take: null, status: 'pending', answeredAt: null },
+      ]),
+    );
   });
 
   it('holds nothing of anyone else’s but the name the household shows (ADR-0018 §1, §3)', async () => {

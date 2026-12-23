@@ -39,8 +39,15 @@ type MemberRow = typeof members.$inferSelect;
 /** What rendering a membership needs of its household. */
 interface Household {
   person: (memberId: string | null) => Person;
-  /** The day of a moment in the household's time zone, for what others did (ADR-0018 §3). */
+  /** The day of a moment, in the household's time zone. */
   day: (at: Date) => string;
+  /**
+   * When something happened. The exact time only of the account's `own`: a completion it is credited
+   * for (ADR-0012 §6, clarification), or something only it can have done, about nobody else. Of
+   * anything else the day, as it may tell when someone else did something, such as a head who acted
+   * for the member or published a plan (ADR-0018 §3).
+   */
+  when: (at: Date, own: boolean) => Date | string;
   today: Temporal.PlainDate;
 }
 
@@ -66,17 +73,19 @@ export async function householdExport(tx: Transaction, account: string, now: Tem
   );
   // More than one if it left and came back.
   const own = new Set(memberships.map(({ id }) => id));
+  const day = (at: Date) =>
+    householdDate(
+      Temporal.Instant.fromEpochMilliseconds(at.getTime()),
+      household.timeZone,
+    ).toString();
   const context: Household = {
     person: (id) => {
       if (id !== null && own.has(id)) return { me: true };
       const name = id === null ? null : names.get(id);
       return name ? { name } : { formerMember: true };
     },
-    day: (at) =>
-      householdDate(
-        Temporal.Instant.fromEpochMilliseconds(at.getTime()),
-        household.timeZone,
-      ).toString(),
+    day,
+    when: (at, exact) => (exact ? at : day(at)),
     today: householdDate(now, household.timeZone),
   };
   const guarded = await tx
@@ -122,7 +131,7 @@ async function membershipExport(tx: Transaction, context: Household, member: Mem
     // Until the household starts, when the start entry lists it (ADR-0018 §5, clarification).
     correctedBeforeStart: member.correctedBeforeStart,
     share: await shareOf(tx, member),
-    ...(await availabilityOf(tx, id)),
+    ...(await availabilityOf(tx, context, id)),
     constraints: await tx
       .select({ task: tasks.name, constraint: taskConstraints.constraint })
       .from(taskConstraints)
@@ -134,25 +143,29 @@ async function membershipExport(tx: Transaction, context: Household, member: Mem
       .from(tasks)
       .where(eq(tasks.addedBy, id))
       .orderBy(asc(tasks.once), asc(tasks.name)),
-    assignments: await assignmentsOf(tx, id),
+    assignments: await assignmentsOf(tx, member),
     completions: await completionsOf(tx, context, id),
     swaps: await swapsOf(tx, context, id),
-    ledger: await tx
-      .select({
-        kind: ledgerEntries.kind,
-        week: ledgerEntries.week,
-        points: ledgerEntries.change,
-        postedAt: ledgerEntries.at,
-      })
-      .from(ledgerEntries)
-      .where(eq(ledgerEntries.memberId, id))
-      .orderBy(asc(ledgerEntries.at)),
+    ledger: (
+      await tx
+        .select({
+          kind: ledgerEntries.kind,
+          week: ledgerEntries.week,
+          points: ledgerEntries.change,
+          postedAt: ledgerEntries.at,
+        })
+        .from(ledgerEntries)
+        .where(eq(ledgerEntries.memberId, id))
+        .orderBy(asc(ledgerEntries.at))
+    ).map((entry) => ({ ...entry, postedAt: context.when(entry.postedAt, false) })),
     burdens: await burdensOf(tx, context, member),
-    notifications: await tx
-      .select({ kind: notifications.kind, week: notifications.week, at: notifications.at })
-      .from(notifications)
-      .where(eq(notifications.memberId, id))
-      .orderBy(asc(notifications.at)),
+    notifications: (
+      await tx
+        .select({ kind: notifications.kind, week: notifications.week, at: notifications.at })
+        .from(notifications)
+        .where(eq(notifications.memberId, id))
+        .orderBy(asc(notifications.at))
+    ).map((notification) => ({ ...notification, at: context.when(notification.at, false) })),
     activity: await activityOf(tx, context, member),
   };
 }
@@ -178,24 +191,33 @@ async function shareOf(tx: Transaction, { id, sharePercent }: MemberRow) {
   };
 }
 
-/** The member's days away, and the times they couldn't. */
-async function availabilityOf(tx: Transaction, id: string) {
+/** The member's days away, and the days they couldn't, which a head may have reported for them. */
+async function availabilityOf(tx: Transaction, context: Household, id: string) {
+  const reported = await tx
+    .select({ from: unavailabilities.startsAt, until: unavailabilities.endsAt })
+    .from(unavailabilities)
+    .where(eq(unavailabilities.memberId, id))
+    .orderBy(asc(unavailabilities.startsAt));
   return {
     absences: await tx
       .select({ firstDay: absences.firstDay, lastDay: absences.lastDay })
       .from(absences)
       .where(eq(absences.memberId, id))
       .orderBy(asc(absences.firstDay)),
-    unavailable: await tx
-      .select({ from: unavailabilities.startsAt, until: unavailabilities.endsAt })
-      .from(unavailabilities)
-      .where(eq(unavailabilities.memberId, id))
-      .orderBy(asc(unavailabilities.startsAt)),
+    unavailable: reported.map(({ from, until }) => ({
+      firstDay: context.when(from, false),
+      // It ends as the day after begins, or when they could again.
+      lastDay: context.when(new Date(until.getTime() - 1), false),
+    })),
   };
 }
 
-/** What each plan gives the member, drafts included, with the points it costs them and why. */
-function assignmentsOf(tx: Transaction, id: string) {
+/**
+ * What each plan gives the member, with the points it costs them and why. A draft's only for a
+ * current head, as nobody else sees one until it is published (ADR-0006 §2, clarification).
+ */
+function assignmentsOf(tx: Transaction, { id, role, leftAt }: MemberRow) {
+  const seesDrafts = role === 'head' && leftAt === null;
   return tx
     .select({
       week: plans.weekStart,
@@ -211,7 +233,9 @@ function assignmentsOf(tx: Transaction, id: string) {
     .innerJoin(plans, eq(plans.id, assignments.planId))
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
     .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
-    .where(eq(assignments.memberId, id))
+    .where(
+      and(eq(assignments.memberId, id), seesDrafts ? undefined : eq(plans.status, 'published')),
+    )
     .orderBy(asc(assignments.windowStart), asc(tasks.name));
 }
 
@@ -247,7 +271,7 @@ async function completionsOf(tx: Transaction, context: Household, id: string) {
     return {
       task: first.task,
       date: first.date,
-      at: own ? first.at : context.day(first.at),
+      at: context.when(first.at, own !== undefined),
       loggedBy: context.person(first.loggedBy),
       doneBy: credits.map(({ doer }) => context.person(doer)),
       // Only their own: what it costs another tells how hard they find it (ADR-0003 §5).
@@ -256,7 +280,7 @@ async function completionsOf(tx: Transaction, context: Household, id: string) {
   });
 }
 
-/** The swaps proposed by or to the member: when, exactly for what they did themselves. */
+/** The swaps proposed by or to the member, which a head may have proposed or answered for them. */
 async function swapsOf(tx: Transaction, context: Household, id: string) {
   const given = alias(assignments, 'given');
   const givenOccurrence = alias(occurrences, 'given_occurrence');
@@ -283,18 +307,15 @@ async function swapsOf(tx: Transaction, context: Household, id: string) {
     .leftJoin(takenTask, eq(takenTask.id, takenOccurrence.taskId))
     .where(or(eq(swaps.fromMember, id), eq(swaps.toMember, id)))
     .orderBy(asc(swaps.proposedAt));
-  return rows.map(({ from, to, take, proposedAt, answeredAt, ...swap }) => {
-    const answered = swap.status === 'accepted' || swap.status === 'declined';
-    return {
-      from: context.person(from),
-      to: context.person(to),
-      ...swap,
-      // None for a hand-off.
-      take: take.task === null ? null : take,
-      proposedAt: from === id ? proposedAt : context.day(proposedAt),
-      answeredAt: answeredAt && (to === id && answered ? answeredAt : context.day(answeredAt)),
-    };
-  });
+  return rows.map(({ from, to, take, proposedAt, answeredAt, ...swap }) => ({
+    from: context.person(from),
+    to: context.person(to),
+    ...swap,
+    // None for a hand-off.
+    take: take.task === null ? null : take,
+    proposedAt: context.when(proposedAt, false),
+    answeredAt: answeredAt && context.when(answeredAt, false),
+  }));
 }
 
 /**
@@ -350,9 +371,7 @@ async function activityOf(tx: Transaction, context: Household, { id, leftAt }: M
     return [
       {
         action,
-        // The day of anything done by or to someone else, such as logging their completion, whose
-        // exact time is theirs (ADR-0018 §3).
-        at: byMe && (subjectId === null || subjectId === id) ? at : context.day(at),
+        at: context.when(at, byMe && (subjectId === null || subjectId === id)),
         ...(action === 'member.removed' && subjectId === id ? {} : { by: context.person(actorId) }),
         ...(subjectId !== null && { member: context.person(subjectId) }),
         ...(taskName !== null && { task: taskName }),
