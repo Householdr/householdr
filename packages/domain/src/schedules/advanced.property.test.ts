@@ -57,6 +57,33 @@ describe('advanced rule invariants (ADR-0004 §3)', () => {
     );
   });
 
+  it('with a season, give exactly the dates of the same rule that fall in it (ADR-0004 §2)', async () => {
+    const end = fc
+      .integer({ min: 0, max: 365 })
+      .map((n) => Temporal.PlainDate.from('2028-01-01').add({ days: n }).toPlainMonthDay());
+    const seasonal = rule.filter((r) => r.kind !== 'year');
+    await fc.assert(
+      fc.property(seasonal, end, end, (r, from, to) => {
+        const produced = (one: AdvancedRule) =>
+          expand(
+            { rules: [advancedRule(one)], extraDates: [], exceptionDates: [] },
+            r.start,
+            r.start.add({ years: 2 }),
+          ).map(String);
+        const key = (d: string) => d.slice(5);
+        const [first, last] = [from.toString(), to.toString()];
+        const within = (d: string) =>
+          first <= last ? first <= key(d) && key(d) <= last : first <= key(d) || key(d) <= last;
+        const inSeason = { ...r, season: { from, to } };
+        expect(produced(inSeason)).toEqual(produced(r).filter(within));
+        expect(advancedRuleOf(advancedRule(inSeason))).toEqual({
+          ...normal(r),
+          season: { from, to },
+        });
+      }),
+    );
+  });
+
   it('produce dates only from their first time on, on one of their weekdays', async () => {
     await fc.assert(
       fc.property(rule, (r) => {
