@@ -150,22 +150,28 @@
     {#if data.details}
       <fieldset class="flex min-w-0 flex-col gap-2">
         <legend class="mb-2 font-semibold">{m['profile.role']()}</legend>
-        {#each roles as role (role.value)}
-          <!-- The label around the radio makes the whole line its target (UI-8). -->
-          <label class="flex min-h-11 items-center gap-3">
-            <input
-              id={role.id}
-              type="radio"
-              name="role"
-              value={role.value}
-              required
-              checked={values.role === role.value}
-              class="size-5 shrink-0 accent-primary"
-              {...problemAttributes(role.id)}
-            />
-            <span>{role.label()}</span>
-          </label>
-        {/each}
+        <!--
+          Drawn again once saved: a birth date of 18 or older makes Adult of the Child chosen here,
+          which an unchanged value wouldn't show (ADR-0029).
+        -->
+        {#key data.profile.version}
+          {#each roles as role (role.value)}
+            <!-- The label around the radio makes the whole line its target (UI-8). -->
+            <label class="flex min-h-11 items-center gap-3">
+              <input
+                id={role.id}
+                type="radio"
+                name="role"
+                value={role.value}
+                required
+                checked={values.role === role.value}
+                class="size-5 shrink-0 accent-primary"
+                {...problemAttributes(role.id)}
+              />
+              <span>{role.label()}</span>
+            </label>
+          {/each}
+        {/key}
         <FieldProblem id="role-adult-problem" problem={problemOf('role-adult')} />
       </fieldset>
     {/if}

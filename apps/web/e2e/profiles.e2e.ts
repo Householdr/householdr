@@ -115,7 +115,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('radio', { name: 'Adult' })).toBeChecked();
 
       await page.goto(`/households/${id}/activity`);
-      await expect(page.getByText('You corrected Sammy’s profile.')).toBeVisible();
+      // As a child, then as an adult.
+      await expect(page.getByText('You corrected Sammy’s profile.')).toHaveCount(2);
     });
   });
 }
