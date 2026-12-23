@@ -1,4 +1,4 @@
-import { jobQueue, type JobQueue } from '@householdr/application';
+import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import {
   currentSession,
@@ -13,6 +13,7 @@ import {
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
+  startTestQueue,
 } from '@householdr/auth/testing';
 import { createHousehold } from '@householdr/application';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
@@ -28,7 +29,7 @@ let context: PasskeysContext;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(context) }));
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = { ...test.context, queue, logger: recordingLogger() };
 });
 afterAll(async () => {

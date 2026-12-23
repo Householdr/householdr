@@ -1,4 +1,4 @@
-import { jobQueue, type JobQueue } from '@householdr/application';
+import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import {
   accountPasskeys,
@@ -7,7 +7,12 @@ import {
   type Cookie,
   type PasskeysContext,
 } from '@householdr/auth';
-import { createTestAccount, testAuthenticator, testSignInContext } from '@householdr/auth/testing';
+import {
+  createTestAccount,
+  testAuthenticator,
+  testSignInContext,
+  startTestQueue,
+} from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { POST as add } from './+server';
@@ -22,7 +27,7 @@ let context: PasskeysContext;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(context) }));
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = { ...test.context, queue, logger: recordingLogger() };
 });
 afterAll(async () => {

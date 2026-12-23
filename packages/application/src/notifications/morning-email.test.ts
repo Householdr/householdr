@@ -2,7 +2,6 @@ import { createECDH, randomBytes } from 'node:crypto';
 import {
   accounts,
   households,
-  jobQueue,
   members,
   notificationPreferences,
   notifications,
@@ -12,7 +11,7 @@ import {
   type JobQueue,
   type Jobs,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
@@ -37,7 +36,7 @@ let queue: JobQueue;
 const logger = recordingLogger();
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
-  queue = await jobQueue(db).start();
+  queue = await startTestQueue(db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });

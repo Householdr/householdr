@@ -1,5 +1,5 @@
-import { households, jobQueue, type Database, type JobQueue, type Jobs } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { households, type Database, type JobQueue, type Jobs } from '@householdr/db';
+import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { recordingLogger, settableClock, settableFlags } from '../testing';
@@ -18,7 +18,7 @@ let queue: JobQueue;
 const logger = recordingLogger();
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
-  queue = await jobQueue(db).start();
+  queue = await startTestQueue(db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });

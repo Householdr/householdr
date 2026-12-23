@@ -1,6 +1,6 @@
 import { recordingLogger } from '@householdr/application/testing';
-import { jobQueue, type JobQueue } from '@householdr/application';
-import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import { type JobQueue } from '@householdr/application';
+import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
@@ -16,7 +16,7 @@ vi.mock('#lib/server/auth.js', () => ({
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });

@@ -119,12 +119,33 @@ function overPool(db: Database): Db {
 }
 
 /**
+ * What pg-boss reports, as an error: a worker's comes as an object with the error's fields, a
+ * message that names the queue, and more. Of those, only what says what went wrong is kept.
+ */
+function asError(reported: unknown): Error {
+  if (reported instanceof Error) return reported;
+  const { message, stack, code } = reported as Partial<NodeJS.ErrnoException>;
+  return Object.assign(new Error(message), { stack, code });
+}
+
+/**
  * The job queue over `db`, for the web app to queue jobs and for the worker to work them and send
  * the scheduled ones; `start` it before use. It never changes the schema: the migration step does
- * (ADR-0008 §10, clarification).
+ * (ADR-0008 §10, clarification). An error outside any job, as when the database is away, goes to
+ * `onError`: without a listener, it would end the process.
  */
-export function jobQueue(db: Database, { worker = false } = {}) {
-  return new PgBoss({ db: overPool(db), migrate: false, supervise: worker, schedule: worker });
+export function jobQueue(
+  db: Database,
+  { worker = false, onError }: { worker?: boolean; onError: (error: Error) => void },
+) {
+  return new PgBoss({
+    db: overPool(db),
+    migrate: false,
+    supervise: worker,
+    schedule: worker,
+  }).on('error', (reported: unknown) => {
+    onError(asError(reported));
+  });
 }
 
 /** The job queue, as `jobQueue` makes it. */
