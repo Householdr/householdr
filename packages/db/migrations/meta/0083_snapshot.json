@@ -1,5 +1,5 @@
 {
-  "id": "026d13c0-3853-433e-9ce8-0a609c9cfc8a",
+  "id": "79eec2d0-3927-4c9c-b501-dab19efd0724",
   "prevId": "ddfe9b57-127d-45d2-abb1-2f7170512ef5",
   "version": "7",
   "dialect": "postgresql",
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -1786,6 +1786,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "had_account": {
+          "name": "had_account",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "named_head": {
           "name": "named_head",
@@ -4079,7 +4086,7 @@
       "checkConstraints": {
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready', 'device-approved')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",
@@ -4426,188 +4433,6 @@
         "data_exports_downloaded": {
           "name": "data_exports_downloaded",
           "value": "not \"auth\".\"data_exports\".\"downloaded\" or \"auth\".\"data_exports\".\"file\" is not null"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "auth.device_requests": {
-      "name": "device_requests",
-      "schema": "auth",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "device_hash": {
-          "name": "device_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "code_hash": {
-          "name": "code_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "browser": {
-          "name": "browser",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "system": {
-          "name": "system",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "approved_by_session": {
-          "name": "approved_by_session",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "used_at": {
-          "name": "used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "device_requests_device": {
-          "name": "device_requests_device",
-          "columns": [
-            {
-              "expression": "device_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "device_requests_account": {
-          "name": "device_requests_account",
-          "columns": [
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "device_requests_session": {
-          "name": "device_requests_session",
-          "columns": [
-            {
-              "expression": "approved_by_session",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "device_requests_expires_at": {
-          "name": "device_requests_expires_at",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "device_requests_account_id_accounts_id_fk": {
-          "name": "device_requests_account_id_accounts_id_fk",
-          "tableFrom": "device_requests",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "device_requests_approved_by_session_sessions_id_fk": {
-          "name": "device_requests_approved_by_session_sessions_id_fk",
-          "tableFrom": "device_requests",
-          "tableTo": "sessions",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "approved_by_session"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "device_requests_codeHash_unique": {
-          "name": "device_requests_codeHash_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "code_hash"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "device_requests_approved": {
-          "name": "device_requests_approved",
-          "value": "(\"auth\".\"device_requests\".\"account_id\" is null) = (\"auth\".\"device_requests\".\"approved_by_session\" is null)"
-        },
-        "device_requests_used": {
-          "name": "device_requests_used",
-          "value": "\"auth\".\"device_requests\".\"used_at\" is null or \"auth\".\"device_requests\".\"account_id\" is not null"
         }
       },
       "isRLSEnabled": false
@@ -5031,13 +4856,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'sign-in'"
-        },
         "occurred_at": {
           "name": "occurred_at",
           "type": "timestamp with time zone",
@@ -5120,12 +4938,7 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "security_records_kind": {
-          "name": "security_records_kind",
-          "value": "\"auth\".\"security_records\".\"kind\" in ('sign-in', 'device-approval')"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "auth.sent_pushes": {
@@ -5257,13 +5070,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "approved": {
-          "name": "approved",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "user_id": {
           "name": "user_id",

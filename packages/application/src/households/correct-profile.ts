@@ -63,7 +63,7 @@ const detailsOf = (row: ShareRow, may: Correctable): ProfileDetails => ({
 const memberId = v.pipe(v.string(), v.uuid());
 
 /** Member `id` of the household now, locked until the transaction ends. */
-export async function lockedProfile(tx: Transaction, id: string): Promise<ShareRow | undefined> {
+async function lockedProfile(tx: Transaction, id: string): Promise<ShareRow | undefined> {
   const [row] = await tx
     .select(shareColumns)
     .from(members)

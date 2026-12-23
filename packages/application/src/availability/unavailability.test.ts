@@ -2,11 +2,15 @@ import { accounts, members, unavailabilities, type Database } from '@householdr/
 import { testDatabase } from '@householdr/db/testing';
 import type { Role } from '@householdr/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { completeOccurrence } from '../completions/complete-occurrence';
 import { householdActivity } from '../households/activity';
 import { membership, type HouseholdContext } from '../households/membership';
+import { draftPlan } from '../plans/draft-plan';
 import { fairPortions } from '../plans/fair-portions';
 import { planningOf } from '../plans/planning';
+import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { addTask } from '../tasks/add-task';
 import { viewAvailability } from './absences';
 import { endUnavailable, reportUnavailable } from './unavailability';
 
@@ -201,6 +205,7 @@ describe('endUnavailable (ADR-0005 §3, clarification)', () => {
     household.clock.advance({ hours: 3 });
     expect(await endUnavailable(household.adult, { member: household.alex })).toEqual({
       ok: true,
+      today: [],
     });
     expect(await stored(household)).toEqual([
       {
@@ -222,8 +227,51 @@ describe('endUnavailable (ADR-0005 §3, clarification)', () => {
     await reportUnavailable(household.adult, { member: household.alex, lastDay: '2026-10-08' });
     expect(await endUnavailable(household.adult, { member: household.alex })).toEqual({
       ok: true,
+      today: [],
     });
     expect(await stored(household)).toEqual([]);
+  });
+
+  it('says which of their tasks they can still do today, each once, soonest due first', async () => {
+    const h = await plannedHousehold(db);
+    const week = '2026-10-12';
+    const fixed = (name: string, fromTime: string, toTime: string) =>
+      addTask(h.head, {
+        name,
+        duration: 30,
+        frequency: 'daily',
+        start: week,
+        onMiss: 'lapse',
+        when: 'set',
+        fromDay: 0,
+        fromTime,
+        toDay: 0,
+        toTime,
+      });
+    await fixed('Breakfast', '07:00', '09:00');
+    await fixed('Cook', '17:00', '19:00');
+    await fixed('Feed the cat', '16:00', '17:00');
+    await h.task('Dishes', 20, 'daily', week);
+    await h.share(h.robin, 0);
+    await draftPlan(h.scheduler, { week });
+    await publishPlan(h.scheduler, { week });
+    // Tuesday at 10:00: Monday's dishes can still be done, tomorrow's not yet, and Robin did the
+    // cat's.
+    h.clock.advance(h.clock.now().until('2026-10-13T08:00:00Z'));
+    const plan = await h.plan(week);
+    expect(plan?.rows.every(({ member }) => member === 'Alex')).toBe(true);
+    const cat = plan?.rows.find((r) => r.task === 'Feed the cat' && r.date === '2026-10-13');
+    // Robin can't either, so nothing of Alex's goes to anyone else.
+    await reportUnavailable(h.head, { member: h.robin, lastDay: '2026-10-13' });
+    await reportUnavailable(h.adult, { member: h.alex, lastDay: '2026-10-13' });
+    expect(await completeOccurrence(h.head, { occurrence: cat?.occurrence })).toMatchObject({
+      ok: true,
+    });
+    expect(await endUnavailable(h.adult, { member: h.alex })).toEqual({
+      ok: true,
+      today: [{ name: 'Cook' }, { name: 'Dishes' }],
+    });
+    expect(await endUnavailable(h.head, { member: h.robin })).toEqual({ ok: true, today: [] });
   });
 
   it('is for whoever may say it, as reporting is (ADR-0018 §4)', async () => {
