@@ -3738,6 +3738,10 @@
     "note": "Problem next to a child's birth date that makes them 18 or older. 'Adult' is household.adult.",
     "needsReview": ["nl"]
   },
+  "profile.under-age": {
+    "note": "Problem next to the role when a head chooses Adult for a child whose birth date, as saved, says they are under 18 (ADR-0012 §6, clarification).",
+    "needsReview": ["nl"]
+  },
   "profile.invalid-consent": {
     "note": "Problem next to the unticked consent when a head changes an adult's profile to a child's; the box is household.child-consent (ADR-0010 §9).",
     "needsReview": ["nl"]

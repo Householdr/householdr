@@ -9,6 +9,8 @@ export type ProfileProblem =
   | 'name'
   /** Not a role a profile can be given: only an adult or a child (ADR-0010 §3, §7). */
   | 'role'
+  /** An adult's role for a child whose birth date says they are under 18 (ADR-0012 §6). */
+  | 'underAge'
   /** Not a day as `YYYY-MM-DD`, or one still to come in the household. */
   | 'birthDate'
   /** The birth date of someone 18 or older: an adult, who has none (ADR-0010 §7, ADR-0012 §2). */
@@ -46,7 +48,8 @@ export function problemsOf<Problem extends ProfileProblem>(
   const found = new Set(
     issues.map(({ path, message }) => {
       const key = path?.[0]?.key;
-      return key === 'birthDate' && message === 'adult' ? 'adult' : key;
+      if (key === 'birthDate' && message === 'adult') return 'adult';
+      return key === 'role' && message === 'underAge' ? 'underAge' : key;
     }),
   );
   return order.filter((problem) => found.has(problem));

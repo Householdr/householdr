@@ -27,6 +27,7 @@
       problem: data.own ? m['account.name-invalid'] : m['household.invalid-name'],
     },
     role: { id: 'role-adult', problem: m['profile.invalid-role'] },
+    underAge: { id: 'role-adult', problem: m['profile.under-age'] },
     birthDate: { id: 'birth-date', problem: m['household.invalid-birth-date'] },
     adult: { id: 'birth-date', problem: m['profile.is-adult'] },
     consent: { id: 'consent', problem: m['profile.invalid-consent'] },
