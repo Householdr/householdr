@@ -1,5 +1,6 @@
 import {
   accounts,
+  households,
   inHousehold,
   invitations,
   members,
@@ -15,6 +16,7 @@ import { addAdult } from './add-adult';
 import { createHousehold } from './create-household';
 import { endMembership } from './end-membership';
 import { acceptInvitation, invite, openInvitation, revokeInvitation } from './invitations';
+import { leaveHousehold } from './leave';
 import { membership, viewHousehold } from './membership';
 
 // Invitation links (ADR-0010 §5), on a real database (TEST-11).
@@ -279,6 +281,71 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
       await endMembership(tx, { householdId, planning, now }, kim, { showsName: false });
     });
     expect(await accepted).toEqual({ ok: false, error: 'expired' });
+  });
+});
+
+describe('accepting as the last adult with an account leaves (ADR-0018 §2, clarification)', () => {
+  /**
+   * What Sam accepting Kim's link and Robin, the only adult with an account, leaving come to, the
+   * one named `first` getting to the household before the other. Each waits for a profile only it
+   * needs, so the overlap is always the same (TEST-10).
+   */
+  const overlapping = async (first: 'accepting' | 'leaving') => {
+    const { head, kim, clock } = await household();
+    const { token } = await linkFor(head, kim);
+    const sam = await newAccount();
+    const both = {} as {
+      accepting: ReturnType<typeof acceptInvitation>;
+      leaving: ReturnType<typeof leaveHousehold>;
+    };
+    const start = {
+      accepting: () => (both.accepting = acceptInvitation({ db, clock }, sam.id, token)),
+      leaving: () => (both.leaving = leaveHousehold(head, { shownAs: 'name' })),
+    };
+    let settled!: Promise<unknown>;
+    await inHousehold(db, head.householdId, async (tx) => {
+      const needed = first === 'accepting' ? kim : head.member.id;
+      await tx.select().from(members).where(eq(members.id, needed)).for('update');
+      const one = start[first]();
+      settled = Promise.allSettled([one]);
+      await blocked(1);
+      const two = start[first === 'accepting' ? 'leaving' : 'accepting']();
+      settled = Promise.allSettled([one, two]);
+      // On the household, which the first one holds.
+      await blocked(2);
+    });
+    await settled;
+    const rows = await inHousehold(db, head.householdId, (tx) =>
+      tx
+        .select({ role: members.role, account: members.accountId, closedAt: households.closedAt })
+        .from(members)
+        .innerJoin(households, eq(households.id, members.householdId))
+        .where(eq(members.id, kim)),
+    );
+    return {
+      accepted: await both.accepting,
+      left: await both.leaving,
+      kim: rows[0],
+      sam: sam.id,
+      householdId: head.householdId,
+      open: await openInvitation({ db, clock }, token),
+    };
+  };
+
+  it('makes who accepted first the head, and the household stays open', async () => {
+    const { accepted, left, kim, sam, householdId } = await overlapping('accepting');
+    expect(accepted).toEqual({ ok: true, householdId });
+    expect(left).toEqual({ ok: true });
+    expect(kim).toEqual({ role: 'head', account: sam, closedAt: null });
+    expect(await membership({ db }, sam, householdId)).toMatchObject({ role: 'head' });
+  });
+
+  it('lets nobody in once the household closed first', async () => {
+    const { accepted, left, kim, open } = await overlapping('leaving');
+    expect(left).toEqual({ ok: true, closed: true });
+    expect(accepted).toEqual({ ok: false, error: 'expired' });
+    expect(kim).toEqual({ role: 'adult', account: null, closedAt: expect.any(Date) as Date });
+    expect(open).toBeNull();
   });
 });
 
