@@ -23,7 +23,7 @@ export interface DeliveryContext extends AccountEmailContext {
  * clarification). Nothing happens for a row that is gone. One whose preparing or sending fails is
  * kept for the job to try again, unless that was its `last` try: then it goes too, since what it
  * holds is kept only until it is sent (ADR-0012 §5, clarification). Either way it throws an error
- * without the address, which the job keeps for a week.
+ * without the address, which is logged.
  */
 export async function deliverAccountEmail(
   context: DeliveryContext,
@@ -51,9 +51,10 @@ const plainWord = /^\w+$/;
  */
 function withoutAddress(error: unknown) {
   const { code, responseCode } = Object(error) as { code?: unknown; responseCode?: unknown };
-  return Object.assign(new Error('The account e-mail could not be sent.'), {
+  const answer =
+    typeof responseCode === 'number' ? ` The server answered ${String(responseCode)}.` : '';
+  return Object.assign(new Error(`The account e-mail could not be sent.${answer}`), {
     ...(typeof code === 'string' && plainWord.test(code) && { code }),
-    ...(typeof responseCode === 'number' && { responseCode }),
   });
 }
 

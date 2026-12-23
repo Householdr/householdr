@@ -328,6 +328,14 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     expect(await waitingRows(account.id)).toBe(0);
   });
 
+  it('fails with the server’s answer, without the address (SEC-10)', async () => {
+    const account = await newAccount();
+    const id = await waitingAccountEmail(test.context.db, account.id);
+    await expect(deliverAccountEmail(refusing(), id, { last: true })).rejects.toThrow(
+      /^The account e-mail could not be sent\. The server answered 550\.$/,
+    );
+  });
+
   it('deletes the row when preparing it fails on its last try too', async () => {
     const account = await newAccount();
     const id = await waitingAccountEmail(test.context.db, account.id);
@@ -356,15 +364,10 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
       const job = await queue.send('account-email', { id }, { retryLimit: 0 });
       expect(await queue.drain('account-email')).toMatchObject({ processed: 1, failed: 1 });
       expect(await waitingRows(account.id)).toBe(0);
-      // The failed job keeps its error for a week: what failed, without the address it went to.
+      // The failed job is kept for a week: why it failed, without the address it went to.
       const [failed] = await queue.findJobs('account-email', { id: job ?? '' });
       expect(failed?.state).toBe('failed');
-      expect(failed?.output).toMatchObject({
-        message: 'The account e-mail could not be sent.',
-        code: 'EENVELOPE',
-        responseCode: 550,
-      });
-      expect(JSON.stringify(failed?.output)).not.toContain(account.email);
+      expect(failed?.output).toEqual({ name: 'JobFailed', code: 'EENVELOPE' });
     } finally {
       await queue.stop({ graceful: false });
     }
