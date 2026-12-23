@@ -11,9 +11,10 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'push-notifications': true,
     'morning-email': true,
     reminders: true,
+    'account-unlinking': false,
     'head-proposals': false,
     'email-change': false,
-    'device-sign-in': false,
+    'account-deletion': false,
   };
 
   it('turns the flags a test names on or off, and leaves the rest', () => {

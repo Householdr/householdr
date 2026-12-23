@@ -25,6 +25,7 @@ import {
   deleteExpiredLinks,
   deleteExpiredSecurityRecords,
   deleteOldDeviceRequests,
+  forgetOldBrowsers,
   deleteOldAccountEmails,
   sessionSecret,
 } from '@householdr/auth';
@@ -197,9 +198,10 @@ export async function workQueues(context: WorkerContext) {
     deleteOldAccountEmails(context),
   );
   // Like the other deletions, behind no flag (ADR-0012 §5).
-  await queue.work<Jobs['expired-security-records']>('expired-security-records', () =>
-    deleteExpiredSecurityRecords(context),
-  );
+  await queue.work<Jobs['expired-security-records']>('expired-security-records', async () => {
+    await deleteExpiredSecurityRecords(context);
+    await forgetOldBrowsers(context);
+  });
   // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-device-requests']>('expired-device-requests', () =>
     deleteOldDeviceRequests(context),

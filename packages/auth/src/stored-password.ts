@@ -1,8 +1,8 @@
-import { accounts, credentials, type Database } from '@householdr/db';
+import { accounts, credentials, type Database, type Transaction } from '@householdr/db';
 import { and, eq, inArray, type SQL } from 'drizzle-orm';
 
 interface Context {
-  db: Database;
+  db: Database | Transaction;
 }
 
 /** The query for the hash the password of the account `whose` condition finds is stored as. */

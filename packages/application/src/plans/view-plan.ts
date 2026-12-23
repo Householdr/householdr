@@ -24,6 +24,7 @@ import {
 } from '@householdr/domain';
 import { eq, inArray } from 'drizzle-orm';
 import { inPlanWeek } from '../completions/completion-week';
+import { isSinceUnlinked } from '../households/account-link';
 import { byShownName, named, shownName, type Named } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from './planning';
@@ -93,7 +94,8 @@ export interface PlannedAssignment extends PlanItem {
   /**
    * The points it costs the member viewing it, for their own only: another's cost would tell how
    * hard they find the task, which only they see (ADR-0003 §5). None for one carried over that
-   * was done in its own week after all, which is no longer this week's work (ADR-0002 §2).
+   * was done in its own week after all, which is no longer this week's work (ADR-0002 §2), nor in
+   * a plan drafted before another account was unlinked from them (ADR-0030 §3).
    */
   cost: number | null;
   reason: Reason;
@@ -201,6 +203,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         joinedAt: members.joinedAt,
         shownName: shownName(),
         leftAt: members.leftAt,
+        unlinkedAt: members.unlinkedAt,
       })
       .from(members);
     people.sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.name.localeCompare(b.name));
@@ -266,7 +269,11 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         when: pastDay(day, today, calendar),
         at:
           fixed ||
-          credited.some((member) => can(context.member, { action: 'exactTimes.view', member }))
+          credited.some(
+            (member) =>
+              can(context.member, { action: 'exactTimes.view', member }) &&
+              isSinceUnlinked(done.at, personOf(member.id).unlinkedAt),
+          )
             ? at
             : null,
         doers: done.doers.map(nameOf),
@@ -328,6 +335,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         const doneIn = Temporal.PlainDate.from(done.weekStart);
         return Temporal.PlainDate.compare(doneIn, Temporal.PlainDate.from(plan.weekStart)) < 0;
       };
+      const ownPoints = isSinceUnlinked(plan.draftedAt, personOf(context.member.id).unlinkedAt);
       return {
         start,
         end,
@@ -350,7 +358,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
                 if (row.reason === null) throw new Error('An assignment without a reason.');
                 return {
                   ...item(row, plan),
-                  cost: id === context.member.id && !doneBefore(row) ? row.cost : null,
+                  cost: id === context.member.id && ownPoints && !doneBefore(row) ? row.cost : null,
                   reason: row.reason,
                 };
               })

@@ -84,7 +84,9 @@ const withAlex = async (head: Awaited<ReturnType<typeof household>>) => {
     email: `alex-${crypto.randomUUID()}@example.org`,
     password: 'correct horse battery staple',
   });
-  expect(await acceptInvitation(test.context, alexAccount, link.token)).toMatchObject({ ok: true });
+  expect(await acceptInvitation({ ...test.context, queue }, alexAccount, link.token)).toMatchObject(
+    { ok: true },
+  );
   return alexAccount;
 };
 

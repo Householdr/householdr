@@ -5,7 +5,7 @@ import {
   invite,
   membership,
 } from '@householdr/application';
-import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
@@ -14,11 +14,16 @@ import { actions, load } from './+page.server';
 // to a redirect or a refusal (TEST-4), against a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
 beforeAll(async () => {
   test = await testSignInContext();
+  queue = await startTestQueue(test.context.db);
 });
-afterAll(() => test.close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await test.close();
+});
 
 /** Ash Lane in Belgium, and Robin, its founding head, as the guard leaves them in the request. */
 const founded = async () => {
@@ -120,7 +125,9 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
       email: `alex-${crypto.randomUUID()}@example.org`,
       password: 'correct horse battery staple',
     });
-    expect(await acceptInvitation(test.context, alexAccount, link.token)).toMatchObject({
+    expect(
+      await acceptInvitation({ ...test.context, queue }, alexAccount, link.token),
+    ).toMatchObject({
       ok: true,
     });
     const loaded = await opened({ membership: head });

@@ -49,9 +49,10 @@ const on = {
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
+  'account-unlinking': false,
   'head-proposals': false,
   'email-change': false,
-  'device-sign-in': false,
+  'account-deletion': false,
 };
 let next = 0;
 

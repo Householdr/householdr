@@ -38,13 +38,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'device-sign-in': {
-    kind: 'release',
-    description:
-      'Signing in a new device by approving it on one that is signed in already, with a QR code or a short code (ADR-0010 §4). It needs sign-in.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'push-notifications': {
     kind: 'kill-switch',
     description:
@@ -57,11 +50,12 @@ export const flags = {
       'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good. What isn’t queued yet waits, and is e-mailed once the switch is on again, if it is under a day old.',
     owner: 'Jens',
   },
-  reminders: {
-    kind: 'kill-switch',
+  'account-unlinking': {
+    kind: 'release',
     description:
-      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). While it is off, none is written, those written before and the category aren’t shown, and a push queued or held until then is dropped for good. A reminder due meanwhile comes once the switch is on again, if its task’s window is still open.',
+      'A page where a head unlinks a member’s account from their profile, or invites an adult again who lost their account (ADR-0010 §5, §8, ADR-0030 §3).',
     owner: 'Jens',
+    expires: '2027-03-31',
   },
   'head-proposals': {
     kind: 'release',
@@ -74,6 +68,19 @@ export const flags = {
     kind: 'release',
     description:
       'Changing the account’s e-mail address on the security page, with one of its factors, confirmed by a link to the new one; the change is one-way (ADR-0010 §1, §2, ADR-0028 §1, §3). Held back until the operator can suspend an account (ADR-0018 §8, clarification): the notice to the previous address tells a head that their way back is a suspension (ADR-0028 §2).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  reminders: {
+    kind: 'kill-switch',
+    description:
+      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). While it is off, none is written, those written before and the category aren’t shown, and a push queued or held until then is dropped for good. A reminder due meanwhile comes once the switch is on again, if its task’s window is still open.',
+    owner: 'Jens',
+  },
+  'account-deletion': {
+    kind: 'release',
+    description:
+      'A page where someone deletes their own account, linked from the account page: it ends their memberships in all their households as leaving does, says first what that does to each, and asks once how their histories show them (ADR-0010 §10, ADR-0012 §6, clarifications).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

@@ -525,6 +525,20 @@ describe('pushSent (ADR-0014 §4, §7)', () => {
     expect(left).toEqual([{ endpoint: laptop.endpoint }]);
   });
 
+  it('does nothing for an account deleted while it was being sent', async () => {
+    const { h, account, phone, context, job } = await household();
+    const prepared = await preparePush(context, job);
+    await h.inIt(async (tx) => {
+      await tx.delete(notifications);
+      await tx.delete(accounts).where(eq(accounts.id, account));
+    });
+    for (const outcome of ['sent', 'failed', 'gone'] as const) {
+      const outcomes = [{ endpoint: phone.endpoint, outcome }];
+      await pushSent(context, { ...job, account, place: placeOf(prepared), outcomes });
+    }
+    expect(await h.inIt((tx) => tx.select().from(notifications))).toEqual([]);
+  });
+
   it('tries again in 5 minutes when no device took it', async () => {
     const { h, account, phone, context, job } = await household();
     const prepared = await preparePush(context, job);

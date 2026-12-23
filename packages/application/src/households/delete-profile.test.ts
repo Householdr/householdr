@@ -15,7 +15,7 @@ import {
   taskConstraints,
   type Database,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { desc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdBalances } from '../ledger/balances';
@@ -27,22 +27,28 @@ import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { onlyGuardian } from '../testing';
 import { householdActivity } from './activity';
-import { correctProfile } from './correct-profile';
+import { correctProfile, profileToCorrect } from './correct-profile';
 import { deleteProfile, profileToDelete } from './delete-profile';
 import { acceptInvitation, invite, openInvitation } from './invitations';
 import { leaveHousehold } from './leave';
 import { viewHousehold, type HouseholdContext } from './membership';
 import { removeMember } from './remove-member';
+import { unlinkAccount } from './unlink-account';
 
 // Heads deleting a profile without an account (ADR-0012 §2, §5, §6, with their clarifications), on
 // a real database (TEST-11) with a clock the tests set (TEST-2).
 
 let db: Database;
 let close: () => Promise<void>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
+  queue = await startTestQueue(db);
 });
-afterAll(() => close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await close();
+});
 
 // The household's clock reads Thursday 8 October 2026, 10:00 in Brussels; weeks start on Mondays.
 const thisWeek = '2026-10-05';
@@ -349,6 +355,30 @@ describe('deleteProfile (ADR-0012 §6)', () => {
     expect(await row(h, h.alex)).toMatchObject({ name: 'Alex' });
   });
 
+  it('never deletes that of a current member who had an account, a child’s included (§6, clarification)', async () => {
+    const h = await started();
+    const sam = await addSam(h);
+    expect(await unlinkAccount({ ...recently(h.head), queue }, { member: h.alex })).toEqual({
+      ok: true,
+    });
+    await h.inIt((tx) => tx.update(members).set({ hadAccount: true }).where(eq(members.id, h.kim)));
+    for (const member of [h.alex, h.kim]) {
+      expect(await profileToCorrect(h.head, { member })).toMatchObject({ deletable: false });
+      for (const use of [profileToDelete, deleteProfile]) {
+        expect(await use(recently(h.head), { member })).toEqual({
+          ok: false,
+          error: 'not-allowed',
+        });
+      }
+    }
+    expect(await row(h, h.alex)).toMatchObject({ name: 'Alex', leftAt: null });
+    expect(await row(h, h.kim)).toMatchObject({ name: 'Kim', leftAt: null });
+    // They can be removed, and one who never had an account can still be deleted.
+    expect(await removeMember(recently(h.head), { member: h.alex })).toEqual({ ok: true });
+    expect(await profileToCorrect(h.head, { member: sam })).toMatchObject({ deletable: true });
+    expect(await deleteProfile(recently(h.head), { member: sam })).toEqual({ ok: true });
+  });
+
   it('is offered with a former member’s balance, to heads only', async () => {
     const h = await started();
     await removeMember(recently(h.head), { member: h.alex });
@@ -624,7 +654,7 @@ describe('deleting a profile at the same moment as (TEST-10)', () => {
     const results = await inTurn(
       h,
       sam,
-      () => acceptInvitation({ db, clock: h.clock }, account.id, token),
+      () => acceptInvitation({ db, clock: h.clock, queue }, account.id, token),
       () => deleteProfile(recently(h.head), { member: sam }),
     );
     expect(results).toMatchObject([

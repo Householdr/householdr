@@ -90,6 +90,8 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
       // Never whose (ADR-0012 §6, clarification).
       case 'profile.deleted':
         return m['activity.profile-deleted']({ who, actor });
+      case 'account.unlinked':
+        return m['activity.account-unlinked'](toWhom);
       case 'member.promoted':
         return m['activity.member-promoted'](toWhom);
       // Whose, never what was wrong or right (ADR-0018 §5).

@@ -28,7 +28,7 @@ export {
   type CountedAttempt,
   type Limit,
 } from './rate-limits';
-export { refusedBy } from './refusals';
+export { passes, refusedBy } from './refusals';
 export { atVersion, nextVersion } from './versioned';
 export * from './auth-schema';
 export * from './schema';

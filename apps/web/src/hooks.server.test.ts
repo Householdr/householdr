@@ -147,9 +147,10 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
+      'account-unlinking': false,
       'head-proposals': false,
       'email-change': false,
-      'device-sign-in': false,
+      'account-deletion': false,
     });
   });
 
@@ -165,9 +166,10 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
+      'account-unlinking': false,
       'head-proposals': false,
       'email-change': false,
-      'device-sign-in': false,
+      'account-deletion': false,
     });
   });
 });

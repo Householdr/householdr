@@ -351,6 +351,71 @@ describe('guardians and consents of a child’s profile (ADR-0010 §9)', () => {
     }
   });
 
+  it('detach a consent from a deleted account only with the giver’s name and address (ADR-0012 §2)', async () => {
+    const child = await withChild();
+    const detached = { givenBy: null, giverName: 'Robin', giverEmail: 'robin@example.org' };
+    expect(await refusal(consentOf(child, detached))).toBeUndefined();
+    // As the account had it, also if that was empty: it never stops the deletion.
+    expect(await refusal(consentOf(child, { ...detached, giverName: '' }))).toBeUndefined();
+    for (const fields of [
+      { givenBy: null },
+      { ...detached, giverName: null },
+      { ...detached, giverEmail: null },
+      { ...detached, giverEmail: '' },
+      // One given by an account takes its name and address from there.
+      { giverName: 'Robin' },
+      { giverEmail: 'robin@example.org' },
+      { giverName: 'Robin', giverEmail: 'robin@example.org' },
+    ]) {
+      expect(await refusal(consentOf(child, fields))).toBe('parental_consents_giver');
+    }
+  });
+
+  it('keep a consent whose giver’s account is deleted, of the child’s profile still (ADR-0012 §2, §5)', async () => {
+    const child = await withChild();
+    await consentOf(child);
+    const giver = { giverName: 'Robin', giverEmail: 'robin@example.org' };
+    await inHousehold(db, child.householdId, (tx) =>
+      tx.update(parentalConsents).set({ givenBy: null, ...giver }),
+    );
+    await db.delete(accounts).where(eq(accounts.id, child.accountId));
+    const kept = await inHousehold(db, child.householdId, (tx) =>
+      tx.select().from(parentalConsents),
+    );
+    // Its year hasn't started: the profile is still there.
+    expect(kept).toMatchObject([
+      { givenBy: null, ...giver, memberId: child.memberId, profileDeletedAt: null },
+    ]);
+  });
+
+  it('keep a consent that has lost both, by the names it then has (ADR-0012 §2, §5)', async () => {
+    const child = await withChild();
+    await consentOf(child);
+    const profileDeletedAt = new Date('2026-10-09T08:00:00Z');
+    const kim = { childName: 'Kim', childBirthDate: '2016-03-01', profileDeletedAt };
+    const giver = { giverName: 'Robin', giverEmail: 'robin@example.org' };
+    // In either order, one after the other.
+    await inHousehold(db, child.householdId, async (tx) => {
+      await tx.update(parentalConsents).set({ memberId: null, ...kim });
+      await tx.delete(members);
+      await tx.update(parentalConsents).set({ givenBy: null, ...giver });
+    });
+    await db.delete(accounts).where(eq(accounts.id, child.accountId));
+    const kept = await inHousehold(db, child.householdId, (tx) =>
+      tx.select().from(parentalConsents),
+    );
+    expect(kept).toMatchObject([{ memberId: null, ...kim, givenBy: null, ...giver }]);
+    const other = await withChild();
+    await consentOf(other, { givenBy: null, ...giver });
+    expect(
+      await refusal(
+        inHousehold(db, other.householdId, (tx) =>
+          tx.update(parentalConsents).set({ memberId: null, ...kim }),
+        ),
+      ),
+    ).toBeUndefined();
+  });
+
   it('keep the consent’s text, and its language as a language tag', async () => {
     const child = await withChild();
     for (const language of ['nl', 'en', 'nl-BE', 'fil', 'en-XA']) {

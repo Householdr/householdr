@@ -6,6 +6,7 @@ export {
   type AccountEmail,
   type AccountEmailContext,
 } from './account-emails';
+export { holdForDeletion } from './account-deletion';
 export { createAuth, type Auth, type AuthSettings } from './auth';
 export { type Cookie } from './cookies';
 export { counterKeys, type CounterKey } from './counter-keys';
@@ -33,6 +34,7 @@ export {
   findAskingDevice,
   type AskingDevice,
 } from './device-sign-in';
+export { forgetOldBrowsers } from './known-browsers';
 export { factorChallenge, type Factor, type FactorChange, type FactorFailure } from './factor';
 export { confirmWithPasskey, passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
 export { type Terms } from './passkey-sign-up';

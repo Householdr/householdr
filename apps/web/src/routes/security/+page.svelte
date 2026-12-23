@@ -199,6 +199,8 @@
     if (data.confirmFor === 'data-export') return m['security.confirmed-export']();
     if (data.confirmFor === 'approve-device') return m['security.confirmed-device']();
     if (data.confirmFor === 'head-role') return m['security.confirmed-head']();
+    if (data.confirmFor === 'delete-account') return m['security.confirmed-deletion']();
+    if (data.confirmFor === 'unlink-account') return m['security.confirmed-unlink']();
     return '';
   });
 
@@ -260,14 +262,12 @@
       </form>
     {/if}
     <p role="status">{status}</p>
-    {#if data.flags['device-sign-in']}
-      <a
-        href={resolve('/approve-device')}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['security.approve-device']()}
-      </a>
-    {/if}
+    <a
+      href={resolve('/approve-device')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['security.approve-device']()}
+    </a>
   </section>
 
   <!-- Where confirming it's you can be asked: takes no room while empty, but stays in place to be
@@ -296,6 +296,10 @@
           {m['security.confirm-intro-device']()}
         {:else if data.confirmFor === 'head-role'}
           {m['security.confirm-intro-head']()}
+        {:else if data.confirmFor === 'delete-account'}
+          {m['security.confirm-intro-deletion']()}
+        {:else if data.confirmFor === 'unlink-account'}
+          {m['security.confirm-intro-unlink']()}
         {:else}
           {m['security.confirm-intro-member']()}
         {/if}
