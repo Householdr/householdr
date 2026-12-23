@@ -284,6 +284,48 @@ describe('reminderPush (ADR-0014 §4, clarification)', () => {
     expect(reminderPush(reminder, 'ann', cannot, until)).toEqual(drop);
   });
 
+  describe('due just before quiet hours, from 21:30 (clarification)', () => {
+    // Its first reminder is due at 21:29, as it opens in quiet hours.
+    const early = occurrence('bin', '2026-10-13T05:00', '2026-10-13T09:00');
+    const send = { kind: 'send', occurrences: ['bin'] };
+    const wait = { kind: 'wait', until: local('2026-10-13T07:30') };
+    const notified = (text: string) => ({ notifiedAt: local(text), occurrences: ['bin'] });
+    const pushAt = (text: string, given: ReturnType<typeof notified>, members = [ann]) =>
+      reminderPush(given, 'ann', household([early], { members }), local(text));
+
+    it('still goes out until 10 minutes after they begin, such as after a failed try', () => {
+      const given = notified('2026-10-12T21:29');
+      expect(pushAt('2026-10-12T21:30', given)).toEqual(send);
+      expect(pushAt('2026-10-12T21:39', given)).toEqual(send);
+      expect(pushAt('2026-10-12T21:40', given)).toEqual(wait);
+    });
+
+    it('was due then too if the worker noticed it at its next look, a minute later', () => {
+      const given = notified('2026-10-12T21:30:59');
+      expect(pushAt('2026-10-12T21:31', given)).toEqual(send);
+      expect(
+        reminderPushTimes(household([early]), 'ann', [], local('2026-10-12T21:30:59')),
+      ).toEqual([local('2026-10-12T21:30:59'), local('2026-10-13T08:00')]);
+    });
+
+    it('waits if it came later, such as for a plan published in quiet hours', () => {
+      expect(pushAt('2026-10-12T21:31', notified('2026-10-12T21:31'))).toEqual(wait);
+      // Due at 20:00, and published just after they began.
+      const cook = occurrence('bin', '2026-10-12T20:00', '2026-10-13T09:00');
+      const given = notified('2026-10-12T21:30:30');
+      expect(reminderPush(given, 'ann', household([cook]), local('2026-10-12T21:31'))).toEqual(
+        wait,
+      );
+    });
+
+    it("waits if its member couldn't until after they began", () => {
+      const given = notified('2026-10-12T21:29');
+      const could = (text: string) => [{ ...ann, cannotUntil: local(text) }];
+      expect(pushAt('2026-10-12T21:33', given, could('2026-10-12T21:32'))).toEqual(wait);
+      expect(pushAt('2026-10-12T21:33', given, could('2026-10-12T21:29:30'))).toEqual(send);
+    });
+  });
+
   it('is dropped a day after its notification', () => {
     const long = household([occurrence('bin', '2026-10-12T14:00', '2026-10-15T12:00')]);
     expect(reminderPush(reminder, 'ann', long, local('2026-10-13T13:59')).kind).toBe('send');

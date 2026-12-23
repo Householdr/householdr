@@ -37,6 +37,23 @@ describe('pushTime invariants (ADR-0014 §4, clarification)', () => {
       }),
     );
   });
+
+  it('lets only one due before quiet hours go out in them, for less than 10 minutes', async () => {
+    const waited = fc.integer({ min: 0, max: 30 * 60_000 });
+    await fc.assert(
+      fc.property(moment, waited, quiet, zone, (due, ms, hours, timeZone) => {
+        const now = due.add({ milliseconds: ms });
+        const isQuiet = (time: Temporal.Instant) => !pushTime(time, hours, timeZone).equals(time);
+        const sent = pushTime(now, hours, timeZone, due);
+        // Otherwise it goes when any push would.
+        if (!sent.equals(now)) expect(sent).toEqual(pushTime(now, hours, timeZone));
+        else if (isQuiet(now)) {
+          expect(isQuiet(due) && ms < 10 * 60_000).toBe(false);
+          expect(isQuiet(now.subtract({ minutes: 10 })) && ms >= 10 * 60_000).toBe(false);
+        }
+      }),
+    );
+  });
 });
 
 describe('emailTime invariants (ADR-0014 §5, clarification)', () => {

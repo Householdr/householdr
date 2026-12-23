@@ -107,13 +107,14 @@ function pushOf(
 /**
  * Decides a notification's push, now that it is due (ADR-0014 §3–§5, §7, clarifications), and
  * returns it to send, or null. None while push or the notification's kind isn't offered or
- * released (CODE-20), for a kind the catalogue keeps in the app, for a member who
- * has no account any more, chose no push or has no device with it on, a day after the notification,
- * for a question answered since, or over the daily ceiling, with room left for the day's reminders:
- * the notification stays in the list. One due in quiet hours waits until they end, in the
- * household's time zone. A reminder is checked again (`reminderPush`): it names only what is still
- * to do, and also waits while its member can't. A push to send is taken off the notification first,
- * so a job that runs again never sends it twice (ADR-0014 §7).
+ * released (CODE-20), for a kind the catalogue keeps in the app, for a member who has no account any
+ * more, chose no push or has no device with it on, a day after the notification, for a question
+ * answered since, or over the daily ceiling, with room left for the day's reminders: the
+ * notification stays in the list. One in quiet hours waits until they end, in the household's time
+ * zone. A reminder is checked again (`reminderPush`): it names only what is still to do, also waits
+ * while its member can't, and may still go out just into quiet hours if it was due before them. A
+ * push to send is taken off the notification first, so a job that runs again never sends it twice
+ * (ADR-0014 §7).
  */
 export async function preparePush(
   context: PushDeliveryContext,

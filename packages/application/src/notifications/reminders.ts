@@ -24,7 +24,7 @@ import {
   reminderPushTimes,
   type HouseholdReminders,
 } from '@householdr/domain';
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, max, or, sql } from 'drizzle-orm';
 import { eachHousehold } from '../households/each-household';
 import { planningOf } from '../plans/planning';
 import type { Logger } from '../ports';
@@ -57,7 +57,8 @@ interface PlannedReminders extends HouseholdReminders {
  * What the household's reminders depend on at `now` (ADR-0014 §4, clarifications): the fixed
  * tasks' occurrences in its published plans whose window hasn't closed, each with whoever has it
  * now, and in which assignment; and, of those, the members with an account, with their quiet hours
- * and the "I can't today" they are in, if any (ADR-0005 §3). An occurrence carried over is in two
+ * and when their last "I can't today" ends or ended, if any (ADR-0005 §3): not one that ended over a
+ * day ago, before any notification whose push may still go out. An occurrence carried over is in two
  * plans: it is done from the later one once that week has begun, and from the first until then
  * (ADR-0002 §2, ADR-0006 §4). A task is fixed as it is now: one planned for any time that week and
  * given set times since is reminded of by its window in the plan, the week's.
@@ -114,12 +115,18 @@ export async function remindersOf(
     return { timeZone, awayPeriods: [], members: [], occurrences: [] };
   }
   const cannot = await tx
-    .select({ member: unavailabilities.memberId, until: unavailabilities.endsAt })
+    .select({ member: unavailabilities.memberId, until: max(unavailabilities.endsAt) })
     .from(unavailabilities)
     .where(
-      and(lte(unavailabilities.startsAt, asDate(now)), gt(unavailabilities.endsAt, asDate(now))),
-    );
-  const untilOf = new Map(cannot.map(({ member, until }) => [member, asInstant(until)]));
+      and(
+        lte(unavailabilities.startsAt, asDate(now)),
+        gt(unavailabilities.endsAt, asDate(now.subtract({ hours: 24 }))),
+      ),
+    )
+    .groupBy(unavailabilities.memberId);
+  const untilOf = new Map(
+    cannot.map(({ member, until }) => [member, until && asInstant(until)] as const),
+  );
   const away = await tx
     .select({ from: awayPeriods.firstDay, to: awayPeriods.lastDay })
     .from(awayPeriods);

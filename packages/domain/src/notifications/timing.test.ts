@@ -66,6 +66,50 @@ describe('pushTime (ADR-0014 §4, clarification)', () => {
     );
   });
 
+  describe('for one that was due before they began (clarification)', () => {
+    const due = at('2026-10-08T19:29:00Z');
+    const held = at('2026-10-09T05:30:00Z');
+
+    it('still sends it until 10 minutes after they begin', () => {
+      for (const now of ['2026-10-08T19:30:00Z', '2026-10-08T19:39:59.999Z']) {
+        expect(pushTime(at(now), night, brussels, due)).toEqual(at(now));
+      }
+      expect(pushTime(at('2026-10-08T19:40:00Z'), night, brussels, due)).toEqual(held);
+    });
+
+    it('sends one that has been tried for longer too, for those 10 minutes', () => {
+      const noon = at('2026-10-08T10:00:00Z');
+      const now = at('2026-10-08T19:39:00Z');
+      expect(pushTime(now, night, brussels, noon)).toEqual(now);
+      expect(pushTime(at('2026-10-08T19:40:00Z'), night, brussels, noon)).toEqual(held);
+    });
+
+    it('holds one due as they began, or since', () => {
+      const now = at('2026-10-08T19:35:00Z');
+      for (const since of ['2026-10-08T19:30:00Z', '2026-10-08T19:33:00Z']) {
+        expect(pushTime(now, night, brussels, at(since))).toEqual(held);
+      }
+      expect(pushTime(now, night, brussels, at('2026-10-08T19:29:59.999Z'))).toEqual(now);
+    });
+
+    it('still sends one that the quiet hours of the night before held', () => {
+      // They ended meanwhile, so it was due before those of that evening.
+      const now = at('2026-10-08T19:35:00Z');
+      expect(pushTime(now, night, brussels, at('2026-10-08T05:30:00Z'))).toEqual(now);
+    });
+
+    it('counts from when they really begin when clocks change', () => {
+      // From 02:30 on 29 March 2026, when 02:00 becomes 03:00: they begin at 03:00, 01:00 UTC.
+      const early = { start: time('02:30'), end: time('07:30') };
+      const before = at('2026-03-29T00:59:00Z');
+      const now = at('2026-03-29T01:09:00Z');
+      expect(pushTime(now, early, brussels, before)).toEqual(now);
+      expect(pushTime(at('2026-03-29T01:10:00Z'), early, brussels, before)).toEqual(
+        at('2026-03-29T05:30:00Z'),
+      );
+    });
+  });
+
   it('sends one due as they end at once: they run up to their end', () => {
     expect(pushTime(at('2026-10-09T05:30:00Z'), night, brussels)).toEqual(
       at('2026-10-09T05:30:00Z'),
