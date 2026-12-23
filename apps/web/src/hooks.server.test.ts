@@ -4,10 +4,13 @@ import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect, type RequestEvent } from '@sveltejs/kit';
 import type { CaughtError, Handle, ResolveOptions } from '@sveltejs/kit/hooks';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { authenticate, flag, guard, handleError, harden, localise } from './hooks.server';
+import { authenticate, flag, guard, handleError, harden, init, localise } from './hooks.server';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
-vi.mock('./lib/server/auth', () => ({ authContext: () => Promise.resolve(test.context) }));
+vi.mock('./lib/server/auth', async (original) => ({
+  ...(await original<object>()),
+  authContext: () => Promise.resolve(test.context),
+}));
 beforeAll(async () => {
   test = await testSignInContext();
 });
@@ -42,6 +45,17 @@ const respond = (
     },
   });
 };
+
+describe('the start of the server', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('stops on a session secret that is too short (SEC-1)', () => {
+    vi.stubEnv('SESSION_SECRET', 'too short');
+    expect(() => init()).toThrow('Set SESSION_SECRET to at least 32 characters');
+  });
+});
 
 describe('the language of a page (ADR-0016 §1)', () => {
   it('is English, even when the browser asks for Dutch, until Dutch is offered', async () => {
