@@ -2447,7 +2447,7 @@
     "needsReview": ["nl"]
   },
   "notification-settings.back": {
-    "note": "Link from the notification settings to the list of the account's households.",
+    "note": "Link from the notification settings and the account's own page to the list of the account's households.",
     "needsReview": ["nl"]
   },
   "leave.page-title": {
@@ -3479,7 +3479,7 @@
     "needsReview": ["nl"]
   },
   "email.email-changed.subject": {
-    "note": "Subject of the security e-mail to the previous address after the account's address changed (ADR-0014 §2). It never names the new address: the coordinator's decision under ADR-0018 §1.",
+    "note": "Subject of the security e-mail to the previous address after the account's address changed (ADR-0014 §2). It never names the new address (ADR-0028 §1).",
     "needsReview": ["nl"]
   },
   "email.email-changed.done": {

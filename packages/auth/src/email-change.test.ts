@@ -293,8 +293,8 @@ describe('confirmEmailChange (ADR-0010 §1, §2, ADR-0014 §2)', () => {
     const { token } = await linkFor(session.accountId);
     expect(await confirmEmailChange(context, session, token)).toEqual({ ok: true, email: to });
     expect(await addressOf(session.accountId)).toBe(to);
-    // The notice goes to the previous address, and says nothing of the new one: the coordinator's
-    // decision under ADR-0018 §1.
+    // The notice goes to the previous address, and says nothing of the new one (ADR-0028
+    // §1).
     expect(await waiting(session.accountId)).toEqual([{ kind: 'email-changed', email }]);
     const [row] = await test.context.db
       .select({ id: accountEmails.id })

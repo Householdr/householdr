@@ -41,6 +41,10 @@ for (const javaScriptEnabled of [true, false]) {
       // Opened again, not reloaded: without JavaScript a reload would send the form again.
       await page.goto('/account');
       await expect(nameField(page)).toHaveValue('Robin Peeters');
+
+      await page.getByRole('link', { name: 'Back to your households' }).click();
+      // With one household, its own page.
+      await expect(page).toHaveURL(`/households/${id}`);
     });
 
     test('an empty name is refused, with the reason by the field', async ({
