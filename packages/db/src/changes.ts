@@ -10,7 +10,8 @@ export const changesChannel = 'household_changes';
  * task done or undone, the published plan, a draft, which only heads hear of, or the household's
  * settings.
  */
-export type ChangeType = 'completion' | 'plan' | 'draft' | 'household';
+export type ChangeType = (typeof changeTypes)[number];
+const changeTypes = ['completion', 'plan', 'draft', 'household'] as const;
 
 /**
  * Announces a change to the open pages of the household transaction `tx` is in, on every web
@@ -34,6 +35,23 @@ export interface Change {
   type: ChangeType;
   /** The member whose action it was; null for the worker's. */
   by: string | null;
+}
+
+const uuid = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
+const isUuid = (value: unknown): value is string => typeof value === 'string' && uuid.test(value);
+
+/** The change `payload` announces, or null when it is anything else, as anyone can write to a channel. */
+function changeIn(payload: string): Change | null {
+  let found: unknown;
+  try {
+    found = JSON.parse(payload);
+  } catch {
+    return null;
+  }
+  const { household, type, by } = (found ?? {}) as Record<string, unknown>;
+  const known = changeTypes.find((each) => each === type);
+  if (!known || !isUuid(household) || !(by === null || isUuid(by))) return null;
+  return { household, type: known, by };
 }
 
 /** How long after losing its connection the listener tries again, in milliseconds. */
@@ -76,7 +94,8 @@ export function listenForChanges(
       lose(new Error('The connection that listens for changes ended.'));
     });
     opened.on('notification', ({ payload = '' }) => {
-      onChange(JSON.parse(payload) as Change);
+      const change = changeIn(payload);
+      if (change) onChange(change);
     });
     try {
       await opened.connect();

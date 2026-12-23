@@ -161,7 +161,7 @@ export async function endMembership(
   const telling = removedBy === undefined ? undefined : { householdId, actor: removedBy };
   await reallocateLeaver(tx, { planning, now }, memberId, telling);
   await redraftOpen(tx, { householdId, planning, now });
-  // Open pages don't move at the moment someone leaves: it shows when they next load, as before
+  // Open pages don't move at the moment someone leaves: it shows when they next load
   // (ADR-0018 §8; ADR-0019 §1, clarification).
   if (removedBy !== undefined) {
     await announceChange(tx, 'plan', removedBy);

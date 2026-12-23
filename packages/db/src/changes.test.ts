@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { announceChange, listenForChanges, type Change } from './changes';
+import { sql } from 'drizzle-orm';
+import { announceChange, changesChannel, listenForChanges, type Change } from './changes';
 import { inHousehold } from './connection';
 import { breakConnections, testDatabase } from './testing';
 
@@ -54,6 +55,29 @@ describe('listening for changes (ADR-0019 §2)', () => {
         { household, type: 'plan', by },
         { household, type: 'plan', by: null },
       ]);
+    } finally {
+      await close();
+    }
+  });
+
+  it('ignores whatever isn’t a change it knows', async () => {
+    const { ready, close, heard, until } = listening();
+    try {
+      await ready();
+      const household = randomUUID();
+      for (const payload of [
+        '',
+        'null',
+        '{',
+        JSON.stringify({ household, type: 'balance', by: null }),
+        JSON.stringify({ household: 'Ash Lane', type: 'plan', by: null }),
+        JSON.stringify({ household, type: 'plan', by: 'Robin' }),
+      ]) {
+        await test.db.execute(sql`select pg_notify(${changesChannel}, ${payload})`);
+      }
+      await announce(household);
+      await until(() => heard.length > 0);
+      expect(heard).toEqual([{ household, type: 'plan', by: null }]);
     } finally {
       await close();
     }

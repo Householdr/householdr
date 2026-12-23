@@ -5,13 +5,13 @@ import {
   membership,
   removeMember,
   startHousehold,
-  type Member,
 } from '@householdr/application';
 import { signOut, suspendAccount } from '@householdr/auth';
 import {
   addTestChild,
   breakConnections,
   createTestAccount,
+  testAccounts,
   testSignInContext,
 } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
@@ -22,6 +22,7 @@ import { GET } from './+server';
 // when it ends, against a real database that announces for real (TEST-4, TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
+let accounts: Awaited<ReturnType<typeof testAccounts>>;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
 vi.mock('#lib/server/current-flags.js', () => ({
   currentFlags: () => ({ 'live-updates': switchedOn }),
@@ -31,6 +32,7 @@ const listenerName = crypto.randomUUID();
 
 beforeAll(async () => {
   test = await testSignInContext();
+  accounts = await testAccounts(test.url);
   vi.stubEnv('DATABASE_URL', `${test.url}&application_name=${listenerName}`);
   // The checks come when a test says so; everything else runs on.
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
@@ -48,6 +50,7 @@ afterEach(async () => {
 afterAll(async () => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  await accounts.close();
   await test.close();
 });
 
@@ -65,6 +68,8 @@ const household = async () => {
     email,
     password: 'correct horse battery staple',
   });
+  // Heads need two factors (ADR-0010 §3).
+  await accounts.addSecondFactor(email);
   const created = await createHousehold(
     {
       db: test.context.db,
@@ -84,17 +89,17 @@ const household = async () => {
   if (!created.ok) throw new Error(`No household: ${created.error}`);
   const { householdId } = created;
   const child = await addTestChild(test.context.auth, test.context.db, householdId);
-  const as = async (account: string, change: Partial<Member> = {}) => {
+  const as = async (account: string) => {
     const member = await membership(test.context, account, householdId);
     if (!member) throw new Error('Not a member');
     return {
       session: await signedIn(account),
-      membership: { householdId, member: { ...member, ...change } },
+      membership: { householdId, member },
       flags: { 'live-updates': true },
     };
   };
   const { db, clock } = test.context;
-  const robin = await as(accountId, { twoFactor: true });
+  const robin = await as(accountId);
   const context = { db, clock, ...robin.membership, recentSignIn: true };
   return { email, robin, mia: await as(child), context };
 };
@@ -175,6 +180,18 @@ describe('what an open page hears (ADR-0019 §1, clarification)', () => {
     await rename(h, 'Elm Lane');
     const heard = await mia.until('event: household\ndata: other\n\nevent: household\n');
     expect(heard).not.toContain('draft');
+  });
+
+  it('is no draft for a head who no longer is one, however recently', async () => {
+    const h = await household();
+    // Mia, as if they were a head when their page opened.
+    const { householdId, member } = h.mia.membership;
+    const head = { ...member, role: 'head', twoFactor: true };
+    const mia = await opened({ ...h.mia, membership: { householdId, member: head } });
+    expect(await startHousehold(h.context, { when: 'now' })).toMatchObject({ drafted: true });
+    await mia.until('event: household\n');
+    nextCheck();
+    expect(await mia.until('\n\n:\n\n')).not.toContain('draft');
   });
 
   it('is nothing of another household', async () => {

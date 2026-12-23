@@ -1,3 +1,4 @@
+import { setTimeout as after } from 'node:timers/promises';
 import { stdoutLogger } from '@householdr/adapters';
 import { hears, listenForChanges, type Change, type Member } from '@householdr/application';
 import { sessionStands, type Session } from '@householdr/auth';
@@ -12,6 +13,9 @@ const checkEvery = 25_000;
 /** How many streams a session may have open here at once: one per page someone has in front of them. */
 const mostPerSession = 10;
 
+/** How long opening a stream waits for the listening connection, in milliseconds. */
+const longestWait = 5000;
+
 /** An open page's stream. */
 interface Stream {
   household: string;
@@ -19,6 +23,8 @@ interface Stream {
   /** Who holds it, as the last check found them. */
   member: Member;
   send: (text: string) => void;
+  /** Checks again whether it may stay open, and who holds it, and closes it if not. */
+  check: () => Promise<void>;
   close: () => void;
 }
 
@@ -31,12 +37,17 @@ const closeAll = () => {
   for (const stream of streams) stream.close();
 };
 
-/** Passes a change on: its type, and whether it was the member's own, never whose it was. */
-function pass({ household, type, by }: Change) {
-  for (const stream of streams) {
-    if (stream.household !== household || !hears(stream.member, type)) continue;
-    stream.send(`event: ${type}\ndata: ${by === stream.member.id ? 'yours' : 'other'}\n\n`);
+/**
+ * Passes a change on to `stream`: its type, and whether it was the member's own, never whose it was.
+ * A draft goes to whoever is a head now, not when the last check was (ADR-0006 §2).
+ */
+async function pass({ type, by }: Change, stream: Stream) {
+  if (!hears(stream.member, type)) return;
+  if (type === 'draft') {
+    await stream.check();
+    if (!streams.has(stream) || !hears(stream.member, type)) return;
   }
+  stream.send(`event: ${type}\ndata: ${by === stream.member.id ? 'yours' : 'other'}\n\n`);
 }
 
 /** Starts listening with the first stream, so an instance without any holds no connection for it. */
@@ -50,7 +61,11 @@ function listen() {
     void listener?.close();
   });
   return listenForChanges(url, {
-    onChange: pass,
+    onChange: (change) => {
+      for (const stream of streams) {
+        if (stream.household === change.household) void pass(change, stream);
+      }
+    },
     // What was announced meanwhile is lost: the pages connect again, and load everything again (§3).
     onLost: (error) => {
       stdoutLogger().error('live-updates.connection-lost', {}, error);
@@ -62,8 +77,8 @@ function listen() {
 /**
  * Opens a stream of the changes in `household` for `member`, whom the guard let in with `session`.
  * With each comment line it checks again what the guard checked, and `isOn`, the kill switch; the
- * stream ends when any of it no longer holds. Refused, with why, when the session has too many open
- * or the server is stopping.
+ * stream ends when any of it no longer holds. Refused, with why, when the session has too many open,
+ * the database can't be listened to, or the server is stopping.
  */
 export async function openStream({
   session,
@@ -75,12 +90,15 @@ export async function openStream({
   household: string;
   member: Member;
   isOn: () => boolean;
-}): Promise<{ ok: true; body: ReadableStream } | { ok: false; error: 'too-many' | 'stopping' }> {
+}): Promise<{ ok: true; body: ReadableStream } | { ok: false; error: 'too-many' | 'unavailable' }> {
   const context = await authContext();
-  if (isStopping()) return { ok: false, error: 'stopping' };
+  if (isStopping()) return { ok: false, error: 'unavailable' };
   listener ??= listen();
-  await listener.ready();
-  if (isStopping()) return { ok: false, error: 'stopping' };
+  const listening = await Promise.race([
+    listener.ready().then(() => true),
+    after(longestWait, false, { ref: false }),
+  ]);
+  if (!listening || isStopping()) return { ok: false, error: 'unavailable' };
   if ([...streams].filter((stream) => stream.session === session.id).length >= mostPerSession) {
     return { ok: false, error: 'too-many' };
   }
@@ -102,25 +120,25 @@ export async function openStream({
         session: session.id,
         member,
         send,
+        check: async () => {
+          const now = await stillIn().catch((error: unknown) => {
+            stdoutLogger().error('live-updates.check-failed', {}, error);
+            return null;
+          });
+          if (!streams.has(stream)) return;
+          if (now) stream.member = now;
+          else stream.close();
+        },
         close: () => {
           forget();
           controller.close();
         },
       };
-      const check = async () => {
-        const now = await stillIn().catch((error: unknown) => {
-          stdoutLogger().error('live-updates.check-failed', {}, error);
-          return null;
+      const timer = setInterval(() => {
+        void stream.check().then(() => {
+          if (streams.has(stream)) send(':\n\n');
         });
-        if (!streams.has(stream)) return;
-        if (!now) {
-          stream.close();
-          return;
-        }
-        stream.member = now;
-        send(':\n\n');
-      };
-      const timer = setInterval(() => void check(), checkEvery);
+      }, checkEvery);
       forget = () => {
         clearInterval(timer);
         streams.delete(stream);
