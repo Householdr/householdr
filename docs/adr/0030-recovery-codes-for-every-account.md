@@ -72,23 +72,23 @@ decide.
 ### 3. The seven days after getting back in with a code
 
 - **What waits**, for everyone who got in with a code: changing the e-mail address or two-factor,
-  making new codes, removing a passkey from before, approving a new device (ADR-0010 §4), deleting the
-  account, downloading its data, and everything only heads and guardians can do. What waits is refused
-  with the date from when it works. Plans keep running, as with a head who has no two
-  factors yet (ADR-0010 §3). Leaving a household stays possible at once, unless it would close the
-  household.
+  making new codes, removing a passkey from before, approving a new device (ADR-0010 §4), deleting
+  the account, downloading its data, and everything only heads and guardians can do. What waits is
+  refused with the date from when it works. Plans keep running, as with a head who has no two factors
+  yet (ADR-0010 §3). Leaving a household stays possible at once, unless it would close the household.
 - **Signing in meanwhile:** with the passkey they set, or with the password. Two-factor stays on, so
   the password still asks for the app's code or another recovery code. Who lost the app uses their
   codes, and never runs out, as the last one shows ten new ones (§1). They can also **add a passkey**
   at once, which undoing removes again. After the 7 days they can set up two-factor again.
 - **If it wasn't them**, the holder uses the e-mail link, or signs in with a passkey from before and
   chooses to undo the recovery. Within the 7 days that also removes every password and passkey set
-  since the recovery, ends all codes, sessions and device approvals not collected yet, and shows ten new codes. Where the link asks for a code (ADR-0010 §8), any code
-  from before the recovery counts, also one used since. The e-mail about the recovery says so.
-- Getting in with another code during the 7 days starts them anew, and undoing then goes back to before
-  the first.
-- Undoing, or using the link, ends the wait at once. At other times the e-mail link does what it did, and nothing waits after
-  it.
+  since the recovery, ends all codes, sessions and device approvals not collected yet, and shows ten
+  new codes. Where the link asks for a code (ADR-0010 §8), any code from before the recovery counts,
+  also one used since. The e-mail about the recovery says so.
+- Getting in with another code during the 7 days starts them anew, and undoing then goes back to
+  before the first.
+- Undoing, or using the link, ends the wait at once. At other times the e-mail link does what it did,
+  and nothing waits after it.
 
 ### 4. Showing, storing and limiting them
 
@@ -117,8 +117,8 @@ decide.
 - The **old account stays**, with its other households, its settings and its **guardianships**. It sees
   nothing more of this household. It ends as any inactive account does (ADR-0012 §5).
 - The **new account** takes over the profile with its history and balance. The comparison answers and
-  notifications from before are deleted with the link, so its burdens start from the household's
-  baseline, and exact completion times from before stay hidden. A child with an account of their own
+  notifications from before are deleted with the link, so its burdens, which come from those
+  answers, start again from the household's baseline, and exact completion times from before stay hidden. A child with an account of their own
   is invited in the same way, and the new account gets the birth date the old one had.
 - Guardianships don't move by themselves. Another guardian can invite the new account (ADR-0010 §9).
   Otherwise the operator changes them on documented evidence (ADR-0018 §6), also where a guardian's
