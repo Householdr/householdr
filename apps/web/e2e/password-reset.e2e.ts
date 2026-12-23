@@ -237,10 +237,13 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await expect(summary).toContainText('No passkey was added. Try again.');
     await expect(code).toHaveCount(0);
 
-    // The passkey is registered, but its answer never comes: the link is used up by then.
+    // The passkey is registered, but the browser gets no clear answer: none at all on a phone, a
+    // server error on a desktop. The link is used up by then.
+    const lost = test.info().project.name === 'phone';
     await page.route('**/reset-password/passkey', async (route) => {
       await route.fetch();
-      await route.abort();
+      if (lost) await route.abort();
+      else await route.fulfill({ status: 500, json: { message: 'Internal Error' } });
     });
     await add.click();
     await expect(summary).toContainText('We can’t tell whether the passkey was added.');

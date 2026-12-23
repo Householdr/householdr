@@ -49,6 +49,9 @@ for (const javaScriptEnabled of [true, false]) {
       });
       await expect(shownAs.getByRole('radio', { name: 'As “Former member”' })).toBeChecked();
       await expect(shownAs.getByRole('radio', { name: 'Under your name, Alex' })).not.toBeChecked();
+      await expect(shownAs).toHaveAccessibleDescription(
+        'In a small household, people may still work out who “Former member” is.',
+      );
       await expect(page.getByRole('textbox')).toHaveCount(0);
       await expect(page.getByText(told)).toBeVisible();
       await expect(
@@ -96,7 +99,7 @@ for (const javaScriptEnabled of [true, false]) {
         page.getByText('The one exception is someone you choose as head: they’re told that'),
       ).toBeVisible();
       await expect(successor).toContainText(
-        'Someone you choose is told that they’re head now, by push or e-mail unless they turned that off, and can still say no.',
+        'Someone you choose is told that they’re head now and that you left, by push or e-mail unless they turned that off, and can still say no.',
       );
       if (javaScriptEnabled) await expectAccessible(page, 'last head');
       await successor.getByRole('radio', { name: 'Sam', exact: true }).check();
@@ -142,7 +145,7 @@ for (const javaScriptEnabled of [true, false]) {
       const successor = page.getByRole('group', { name: 'Who becomes head?' });
       // The only one who can become head can't decline it, so nothing says they can.
       await expect(successor).toContainText(
-        'If you pick Alex by name, they’re told that they’re head now, by push or e-mail unless they turned that off. With the first choice, they only see it in the app.',
+        'If you pick Alex by name, they’re told that they’re head now and that you left, by push or e-mail unless they turned that off. With the first choice, they only see it in the app.',
       );
       await expect(successor).not.toContainText('can still say no');
       await successor.getByRole('radio', { name: 'Alex', exact: true }).check();
@@ -219,6 +222,7 @@ test('the last adult with an account is told that leaving closes the household, 
   // No one is left to take work over, or to invite them again.
   await expect(page.getByText('goes to others')).toHaveCount(0);
   await expect(page.getByText('you need a new invitation')).toHaveCount(0);
+  await expect(page.getByText('people may still work out who')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Leave the household' })).toHaveCount(0);
   await expectAccessible(page, 'last adult');
 });
