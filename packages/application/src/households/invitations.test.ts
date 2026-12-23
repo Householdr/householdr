@@ -107,6 +107,7 @@ describe('invite (ADR-0010 §5)', () => {
         tokenHash: expect.not.stringContaining(token) as string,
         expiresAt: new Date('2026-10-15T08:00:00Z'),
         invitedAgainBy: null,
+        byOperator: false,
       },
     ]);
   });
