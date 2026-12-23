@@ -7,8 +7,8 @@
   /**
    * The comparison game's question: which of two tasks is harder (ADR-0003 §3a). `question` marks its
    * heading, which takes the focus after an answer or a skip, by `autofocus` where the page loads
-   * with it. `progress`, if any, says how far they are. With `keepsSkips`, the pairs skipped stay
-   * skipped after an answer.
+   * with it. `progress`, if any, says how far they are. With `keepsSkips`, the count of skips
+   * carries on after an answer, so a pair just skipped is less likely to come straight back.
    */
   let {
     pair,
