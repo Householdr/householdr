@@ -90,8 +90,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'a secret and an id',
   },
   'auth.verifications': {
-    in: 'value expires_at purpose',
-    out: 'id identifier created_at updated_at',
+    in: 'value purpose',
+    out: 'id identifier expires_at created_at updated_at',
     why: 'a new address to confirm, without its token; the rest are secrets that last minutes',
   },
   'auth.data_exports': {
@@ -370,7 +370,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         terms: { version: '2026-10-01', acceptedAt: then },
         createdAt: then,
       },
-      newEmailToConfirm: { email: 'new@example.org', until: until.toISOString() },
+      newEmailToConfirm: 'new@example.org',
       signIn: { password: true, twoFactor: false, passkeys: [{ ...device, addedAt: then }] },
       sessions: [{ ...device, startedAt: then, lastUsedAt: then, until: until.toISOString() }],
       notificationPreferences: {

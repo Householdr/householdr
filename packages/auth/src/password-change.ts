@@ -1,8 +1,9 @@
-import { credentials } from '@householdr/db';
+import { credentials, verifications } from '@householdr/db';
 import { sql } from 'drizzle-orm';
-import { queueAccountEmail } from './account-emails';
+import { forgetEmailChanges, queueAccountEmail } from './account-emails';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { passwordBreached, passwordLengthProblem } from './new-password';
+import { addingConfirmationsOf } from './passkeys';
 import type { PasswordResetContext } from './password-reset';
 import type { Session } from './sessions';
 
@@ -21,7 +22,8 @@ type ChangePasswordResult =
  * Sets a new password for the session's account from its security page: in place of the one it
  * has, or as its first, next to its passkeys (ADR-0010 §2, ADR-0018 §2). It needs one of the
  * account's factors (ADR-0028 §3), and is checked as any new password is, before the factor is: at
- * least 12 characters, and not in a known breach.
+ * least 12 characters, and not in a known breach. What was confirmed with a factor from before it and
+ * isn't finished yet goes: a change of address and adding a passkey start again with a factor.
  * The member is e-mailed that it was set, in the same transaction (§2, ADR-0014 §2). Other devices
  * stay signed in, as nothing in the ADR ends them here; that e-mail and the security page say how.
  *
@@ -44,6 +46,10 @@ export async function changePassword(
   const hash = await internal.password.hash(password);
   const at = new Date(context.clock.now().epochMilliseconds);
   await context.db.transaction(async (tx) => {
+    // First, since adding a first password holds the account's key, which confirming a new address
+    // waits for while it holds its link.
+    await forgetEmailChanges(tx, session.accountId);
+    await tx.delete(verifications).where(addingConfirmationsOf(session.accountId));
     // One statement adds the password or replaces it. A first password that another change, or a
     // reset link, adds at the same moment is in the database's one-password index before it's
     // committed: this waits for it there, then replaces it. So it takes no lock on the account that

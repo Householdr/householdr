@@ -1,4 +1,5 @@
 import {
+  accountEmails,
   accounts,
   countAllowed,
   refusedBy,
@@ -7,7 +8,12 @@ import {
 } from '@householdr/db';
 import { and, eq, ne } from 'drizzle-orm';
 import * as v from 'valibot';
-import { emailAllowances, queueAddressChangeEmail } from './account-emails';
+import {
+  emailAllowances,
+  forgetEmailChanges,
+  queueEmailChangedEmail,
+  startEmailChange,
+} from './account-emails';
 import type { CounterKey } from './counter-keys';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { emailChangeLinkId } from './links';
@@ -53,8 +59,10 @@ type EmailChangeRequestResult =
  * Asks to make `input.email` the address of the session's account (ADR-0010 §1, §2, ADR-0018 §2),
  * with one of its factors (ADR-0028 §3). The new address gets a link that makes the change, within the limit
  * on e-mails to it, and the account within its limit on requests (ADR-0017 §5, clarifications);
- * until the link is used the account keeps its address. An address that has an account gets
- * nothing, and the answer is the same, so it never shows whether an address has one (ADR-0010 §2).
+ * until the link is used the account keeps its address. An address that has an account, or is over
+ * its limit, gets nothing. The answer is the same, and so is what the account then holds: every
+ * request replaces its older link at once, so neither shows whether an address has one (ADR-0010
+ * §2).
  * A managed account must be refused here once there are any: taking one over has rules of its own,
  * and its address is never mailed (ADR-0010 §7, clarification).
  */
@@ -80,10 +88,9 @@ export async function requestEmailChange(
     if (!(await countAllowed(tx, changeAllowances(context.counterKey, session.accountId), now))) {
       return { ok: false, error: 'later' } as const;
     }
-    if (owner) return { ok: true, email } as const;
-    if (await countAllowed(tx, emailAllowances(context.counterKey, email), now)) {
-      await queueAddressChangeEmail(tx, context.queue, session.accountId, 'email-change', email);
-    }
+    const allowances = emailAllowances(context.counterKey, email);
+    const send = !owner && (await countAllowed(tx, allowances, now));
+    await startEmailChange(tx, context, { accountId: session.accountId, email, send });
     return { ok: true, email } as const;
   });
 }
@@ -168,6 +175,12 @@ function confirmed(
   at: Date,
 ): Promise<EmailChangeResult> {
   return context.db.transaction(async (tx) => {
+    // Its e-mail first, if that waits to be sent again: whoever needs both takes them in this order.
+    await tx
+      .select({ id: accountEmails.id })
+      .from(accountEmails)
+      .where(eq(accountEmails.id, link.id))
+      .for('update');
     // Held from here on: a second confirmation of the link, which read it before this one used it
     // up, waits for this one and then finds it gone.
     const [held] = await tx
@@ -188,7 +201,7 @@ function confirmed(
       .where(eq(accounts.id, link.accountId));
     if (!account) return { ok: false, error: 'expired' } as const;
     // Used up here.
-    await tx.delete(verifications).where(eq(verifications.id, link.id));
+    await forgetEmailChanges(tx, link.accountId);
     await tx
       .update(accounts)
       .set({ email: link.email, emailVerified: true, updatedAt: at })
@@ -199,13 +212,7 @@ function confirmed(
         and(eq(verifications.purpose, 'password-reset'), eq(verifications.value, link.accountId)),
       );
     await tx.delete(unsubscribeTokens).where(eq(unsubscribeTokens.accountId, link.accountId));
-    await queueAddressChangeEmail(
-      tx,
-      context.queue,
-      link.accountId,
-      'email-changed',
-      account.email,
-    );
+    await queueEmailChangedEmail(tx, context.queue, link.accountId, account.email);
     return { ok: true, email: link.email } as const;
   });
 }

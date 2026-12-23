@@ -89,10 +89,14 @@ const signedIn = async () => {
   return { session, cookie };
 };
 
+/** The cookie that keeps the confirmation to the browser that gave the factor. */
+const addingCookie = '__Host-householdr.adding-passkey';
+
 /** Confirms adding a passkey with the password, as the page's form does first (ADR-0028 §3). */
 const confirmed = async ({ session }: Awaited<ReturnType<typeof signedIn>>) => {
   const result = await confirmAddingPasskey(context, session, testPasswordFactor(password));
   if (!result.ok) throw new Error(`Not confirmed: ${result.error}`);
+  return { [addingCookie]: result.token };
 };
 
 /** Request headers from `origin` carrying `cookies`, as Firefox on Linux sends them. */
@@ -111,21 +115,23 @@ const call = async (
   headers: Headers,
   body: unknown = {},
   flags: App.Locals['flags'] = on,
+  sent: Record<string, string> = {},
 ) => {
   const set = vi.fn();
+  const deleted = vi.fn();
   const path = endpoint === start ? '/security/passkeys/options' : '/security/passkeys';
   const event = {
     locals: { flags, session },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
-    cookies: { set },
+    cookies: { set, get: (name: string) => sent[name], delete: deleted },
     getClientAddress: () => '192.0.2.1',
   };
   try {
     // A stand-in for SvelteKit's event, with what the endpoints read.
-    return { response: await endpoint(event as never), set };
+    return { response: await endpoint(event as never), set, deleted };
   } catch (thrown) {
-    return { thrown, set };
+    return { thrown, set, deleted };
   }
 };
 
@@ -150,8 +156,9 @@ describe('adding a passkey through the endpoints', () => {
 
   it('give the browser a challenge, then add the passkey made for it', async () => {
     const person = await signedIn();
-    await confirmed(person);
-    const started = await call(start, person, headersWith(site, person.cookie));
+    const sent = await confirmed(person);
+    const headersOf = headersWith(site, person.cookie);
+    const started = await call(start, person, headersOf, {}, on, sent);
     if (!started.response) throw new Error('No response');
     expect(started.response.status).toBe(200);
     const options = (await started.response.json()) as Parameters<
@@ -164,7 +171,15 @@ describe('adding a passkey through the endpoints', () => {
 
     const response = testAuthenticator().register(options, site);
     const headers = headersWith(site, person.cookie, challenge);
-    const added = await call(add, person, headers, { response });
+    const added = await call(add, person, headers, { response }, on, sent);
+    // The confirmation is used up, and its cookie goes.
+    expect(added.deleted).toHaveBeenCalledExactlyOnceWith(addingCookie, {
+      path: '/',
+      httpOnly: true,
+      secure: true,
+      sameSite: 'lax',
+      maxAge: 600,
+    });
     expect(added.response?.status).toBe(200);
     expect(await added.response?.json()).toEqual({ ok: true });
     expect(await accountPasskeys(context, person.session)).toHaveLength(1);
@@ -172,16 +187,17 @@ describe('adding a passkey through the endpoints', () => {
 
   it('say when a passkey couldn’t be added', async () => {
     const person = await signedIn();
-    await confirmed(person);
-    const { response } = await call(add, person, headersWith(site, person.cookie), {
-      response: 'not a passkey',
-    });
+    const sent = await confirmed(person);
+    const headers = headersWith(site, person.cookie);
+    const { response } = await call(add, person, headers, { response: 'no passkey' }, on, sent);
     expect(response?.status).toBe(400);
     expect(await response?.json()).toEqual({ error: 'failed' });
   });
 
-  it('refuse a session that didn’t confirm it with a factor (ADR-0028 §3)', async () => {
+  it('refuse a browser that didn’t confirm it with a factor (ADR-0028 §3)', async () => {
     const person = await signedIn();
+    // Confirmed in the session, without the cookie of the browser that did.
+    await confirmed(person);
     const headers = headersWith(site, person.cookie);
     for (const [endpoint, body] of [
       [start, {}],

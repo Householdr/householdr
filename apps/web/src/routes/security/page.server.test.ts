@@ -480,6 +480,12 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
       withPasskeys,
     );
     expect(confirmed.returned).toEqual({ adding: true });
+    // Kept to this browser, by a cookie of its own (ADR-0017 §4).
+    expect(confirmed.set).toHaveBeenCalledExactlyOnceWith(
+      '__Host-householdr.adding-passkey',
+      expect.stringMatching(/^[\w-]{43}$/),
+      { path: '/', httpOnly: true, secure: true, sameSite: 'lax', maxAge: 600 },
+    );
     await addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
     const loaded = await loadFor({ session, flags: withPasskeys });
     expect(loaded).toMatchObject({ changeable: false, confirming: false, confirmFor: null });
@@ -989,7 +995,8 @@ describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => 
       429,
       { email: 'later', typed: 'new-4@example.org' },
     ]);
-    expect(await waiting(session)).toHaveLength(3);
+    // Each request took the place of the one before; the refused one of none.
+    expect(await waiting(session)).toEqual([{ kind: 'email-change', email: 'new-3@example.org' }]);
   });
 
   it('asks for a factor, keeping what was typed, however recent the sign-in (ADR-0028 §3)', async () => {

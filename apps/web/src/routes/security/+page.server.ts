@@ -21,6 +21,7 @@ import {
   type TwoFactorSetup,
 } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
+import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
 import { authContext } from '#lib/server/auth.js';
 import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
 import { passkeysSession } from '#lib/server/passkeys.js';
@@ -242,13 +243,16 @@ export const actions = {
     return fail(404, { done: 'passkey-not-found' as const });
   },
   // Confirms adding a passkey with a factor (ADR-0028 §3): the browser then makes it, in this
-  // session, within five minutes. Without one, the page asks for it.
-  addPasskey: async ({ locals, request, getClientAddress }) => {
+  // browser and session, within five minutes. Without one, the page asks for it.
+  addPasskey: async ({ locals, request, cookies, getClientAddress }) => {
     const session = passkeysSession(locals);
     const context = await authContext();
     const factor = factorOf(await request.formData(), request, getClientAddress());
     const result = await confirmAddingPasskey(context, session, factor);
-    if (result.ok) return { adding: true as const };
+    if (result.ok) {
+      cookies.set(addingPasskeyCookie.name, result.token, addingPasskeyCookie.options);
+      return { adding: true as const };
+    }
     const { status, data } = factorProblem('add-passkey', result, context.clock.now());
     return fail(status, data);
   },
