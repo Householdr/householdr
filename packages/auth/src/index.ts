@@ -23,6 +23,16 @@ export {
   type InvitationSignUpContext,
   type InvitationSignUpField,
 } from './invitation-sign-up';
+export {
+  approveDevice,
+  askedToSignIn,
+  askToSignIn,
+  collectSession,
+  deleteOldDeviceRequests,
+  deviceCookie,
+  findAskingDevice,
+  type AskingDevice,
+} from './device-sign-in';
 export { factorChallenge, type Factor, type FactorChange, type FactorFailure } from './factor';
 export { confirmWithPasskey, passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
 export { type Terms } from './passkey-sign-up';

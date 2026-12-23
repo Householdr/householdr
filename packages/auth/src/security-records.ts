@@ -1,7 +1,7 @@
 import type { Clock } from '@householdr/application';
 import { securityRecords, type Database, type Transaction } from '@householdr/db';
 import { lte } from 'drizzle-orm';
-import { deviceOf } from './device';
+import { deviceOf, type DeviceNames } from './device';
 
 /** How long a security record is kept (ADR-0012 §5), in whole days of 24 hours. */
 const kept = Temporal.Duration.from({ hours: 90 * 24 });
@@ -23,6 +23,27 @@ export async function recordSignIn(
     occurredAt: asDate(clock.now()),
     ipAddress: client.address,
     ...deviceOf(client.userAgent),
+  });
+}
+
+/**
+ * Records that the holder of the account approved signing `device` in to it from another device, at
+ * `address` (ADR-0010 §4, ADR-0012 §2).
+ */
+export async function recordDeviceApproval(
+  { db, clock }: { db: Transaction; clock: Clock },
+  accountId: string,
+  address: string,
+  device: DeviceNames,
+) {
+  await db.insert(securityRecords).values({
+    kind: 'device-approval',
+    accountId,
+    approvedBy: accountId,
+    occurredAt: asDate(clock.now()),
+    ipAddress: address,
+    browser: device.browser,
+    system: device.system,
   });
 }
 

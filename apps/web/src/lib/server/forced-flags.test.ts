@@ -17,6 +17,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'profile-deletion': false,
     'email-change': false,
     'former-households': false,
+    'device-sign-in': false,
   };
 
   it('turns the flags a test names on or off, and leaves the rest', () => {

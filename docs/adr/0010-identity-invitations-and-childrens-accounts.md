@@ -201,6 +201,10 @@ Rules:
 > - An approval the new device hasn't collected **lapses** when the session that gave it ends, and at a
 >   password reset or a recovery (§8).
 
+> **Clarification (2026-12-23):** the approver isn't told whether both devices are on the same
+> network. Comparing the code does the work. This replaces that part of the clarification above, and
+> what [ADR-0017](0017-security-baseline.md) §5 says of it.
+
 ### 5. Invitations
 
 An invitation links a **member profile** to an account:
