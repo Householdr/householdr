@@ -1,6 +1,7 @@
 # ADR-0017: Security baseline
 
-- **Status:** Accepted
+- **Status:** Accepted; that the app limits requests in general (§5) is superseded by
+  [ADR-0031](0031-the-proxy-limits-requests-in-general.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0008](0008-tech-stack.md) §9 (row-level security),
