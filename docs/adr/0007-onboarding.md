@@ -122,7 +122,7 @@ The target is a first plan in **under five minutes** when the head accepts the d
 >   weren't yet. Its default is accepted by adding the pre-selection. A head with only custom tasks
 >   goes on from the task list.
 > - **Step 5** is passed over while no task usually follows an outside calendar. If one is added
->   before step 6 is finished, setup resumes at step 5.
+>   before step 6 is finished, and step 5 wasn't finished yet, setup resumes at step 5.
 
 > **Clarification (2026-10-09):** the entry at Start also lists the starting head's **own share**, if
 > they set it before Start, because a head changing their own share is logged like any other
