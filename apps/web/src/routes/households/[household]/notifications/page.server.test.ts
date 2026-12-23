@@ -88,8 +88,6 @@ const withAlex = async (head: Awaited<ReturnType<typeof household>>) => {
   return alexAccount;
 };
 
-const released = { 'membership-notifications': true };
-
 describe('the notifications page (ADR-0014 §7, clarification)', () => {
   it('shows the member’s own notifications, with the day they came and the plan’s week', async () => {
     const head = await household();
@@ -202,7 +200,7 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
     const leaving = { ...test.context, householdId: head.householdId, member: alex };
     expect(await leaveHousehold(leaving, { shownAs: 'name' })).toEqual({ ok: true });
     // Alex had nothing to keep yet, so their profile went with them: "A former member".
-    expect(await opened({ flags: released, membership: head })).toEqual({
+    expect(await opened({ flags: {}, membership: head })).toEqual({
       household: 'Ash Lane',
       notifications: [
         {
@@ -227,7 +225,10 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
     });
     const alex = await membership(test.context, alexAccount, head.householdId);
     if (!alex) throw new Error('Not a member');
-    const loaded = await opened({ flags: released, membership: { ...head, member: alex } });
+    const loaded = await opened({
+      flags: {},
+      membership: { ...head, member: alex },
+    });
     if (typeof loaded !== 'object') throw new Error('Not shown');
     // Alex is told that Robin is no longer in the household too, at the same moment.
     const named = loaded.notifications.find(({ about }) => about.kind === 'head.named');

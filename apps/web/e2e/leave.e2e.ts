@@ -3,9 +3,9 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Leaving a household at once, from its leave page, which asks only how its history shows the
 // member, and names its country's support service in one plain line (ADR-0005 §4, ADR-0018 §2,
-// §8). Behind its release flag (CODE-20).
+// §8).
 
-const flags = { 'sign-in': true, onboarding: true, leaving: true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -178,19 +178,4 @@ test('the last head with no other adult with an account can’t leave yet, and i
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Leave the household' })).toHaveCount(0);
   await expectAccessible(page, 'last adult');
-});
-
-test('is not there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}, testInfo) => {
-  await forceFlags(context, baseURL, { ...flags, leaving: false });
-  const { id, alex } = await household(accounts, account, testInfo);
-  await signIn(page, alex, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Leave the household' })).toHaveCount(0);
-  const response = await page.goto(`/households/${id}/leave`);
-  expect(response?.status()).toBe(404);
 });
