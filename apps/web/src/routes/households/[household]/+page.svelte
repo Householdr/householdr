@@ -281,7 +281,7 @@
             </form>
           {/if}
 
-          {#if data.flags['account-unlinking'] && member.unlinkable}
+          {#if member.unlinkable}
             <a
               href={resolve('/households/[household]/members/[member]/account', {
                 household: params.household,

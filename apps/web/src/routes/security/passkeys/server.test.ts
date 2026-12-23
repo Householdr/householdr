@@ -53,7 +53,6 @@ const on = {
   swaps: false,
   'profile-corrections': false,
   'profile-deletion': false,
-  'account-unlinking': false,
   'head-proposals': false,
   'email-change': false,
   'former-households': false,
