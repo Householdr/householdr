@@ -46,7 +46,7 @@ const founded = async () => {
   return { head, sam: sam.memberId };
 };
 
-const outcome = async <T>(work: () => T | Promise<T>) => {
+const outcome = async <T>(work: () => Promise<T>) => {
   try {
     return await work();
   } catch (thrown) {
@@ -56,7 +56,9 @@ const outcome = async <T>(work: () => T | Promise<T>) => {
 };
 
 const opened = (locals: object, member: string) =>
-  outcome(() => load({ locals, params: { member } } as unknown as Parameters<typeof load>[0]));
+  outcome(async () =>
+    load({ locals, params: { member } } as unknown as Parameters<typeof load>[0]),
+  );
 
 /** Sends action `name`'s form for `member` with `fields`. */
 const send = (
@@ -71,7 +73,7 @@ const send = (
   }
   const request = new Request('https://householdr.example.org/', { method: 'POST', body });
   const event = { locals, params: { member }, request };
-  return outcome(() =>
+  return outcome(async () =>
     actions[name](event as unknown as Parameters<(typeof actions)[typeof name]>[0]),
   );
 };
