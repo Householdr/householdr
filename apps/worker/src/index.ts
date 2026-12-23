@@ -237,10 +237,10 @@ export async function workQueues(context: WorkerContext) {
   await queue.work<Jobs['plan-publish']>('plan-publish', promptly, async (jobs) => {
     for (const job of jobs) await publishScheduledPlan(context, job.data);
   });
-  await queue.work<Jobs['plan-close']>('plan-close', async (jobs) => {
+  await queue.work<Jobs['plan-close']>('plan-close', promptly, async (jobs) => {
     for (const job of jobs) await closeScheduledOccurrences(context, job.data);
   });
-  await queue.work<Jobs['plan-settle']>('plan-settle', async (jobs) => {
+  await queue.work<Jobs['plan-settle']>('plan-settle', promptly, async (jobs) => {
     for (const job of jobs) await settleScheduledWeek(context, job.data);
   });
   return queue;
