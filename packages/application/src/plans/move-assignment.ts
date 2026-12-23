@@ -57,6 +57,8 @@ export async function moveAssignment(
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { assignment, version, member } = parsed.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<MoveAssignmentResult> => {
+    // Before the assignment and its members, as leaving locks them, so the two never deadlock.
+    const { calendar } = await planningOf(tx, { lock: true });
     const [row] = await tx
       .select({
         planId: plans.id,
@@ -82,7 +84,6 @@ export async function moveAssignment(
     if (!row || !target) return { ok: false, error: 'not-found' };
     const published = row.planStatus === 'published';
     if (!(published ? mayReassign : mayDraft)) return { ok: false, error: 'not-allowed' };
-    const { calendar } = await planningOf(tx);
     const today = householdDate(context.clock.now(), calendar.timeZone);
     const over = Temporal.PlainDate.compare(today, Temporal.PlainDate.from(row.weekEnd)) >= 0;
     if (row.status !== 'open' || over) return { ok: false, error: 'not-movable' };

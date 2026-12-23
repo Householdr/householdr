@@ -1,7 +1,8 @@
-import { households, inHousehold, schedules, tasks } from '@householdr/db';
+import { inHousehold, schedules, tasks } from '@householdr/db';
 import { can } from '@householdr/domain';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
+import { planningOf } from '../plans/planning';
 import { areasOf } from './areas';
 import { scheduleToShare } from './shared-schedules';
 import { storedSchedule } from './stored-schedule';
@@ -31,9 +32,9 @@ export async function addTask(context: HouseholdContext, input: unknown): Promis
   }
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AddTaskResult> => {
-    const [household] = await tx.select({ timeZone: households.timeZone }).from(households);
-    if (!household) throw new Error('The household of a member is gone.');
-    const today = context.clock.now().toZonedDateTimeISO(household.timeZone).toPlainDate();
+    // As removing a task locks it, so that the schedule this one joins stays (ADR-0004 §1).
+    const { calendar } = await planningOf(tx, { lock: true });
+    const today = context.clock.now().toZonedDateTimeISO(calendar.timeZone).toPlainDate();
     // Without a day, it starts today.
     const sent = v.is(v.looseObject({ start: v.optional(v.undefined()) }), input)
       ? { ...input, start: today.toString() }

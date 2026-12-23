@@ -1,0 +1,293 @@
+import {
+  areas,
+  assignments,
+  awayPeriods,
+  households,
+  ledgerEntries,
+  members,
+  schedules,
+  tasks,
+  type Database,
+  type Transaction,
+} from '@householdr/db';
+import { testDatabase } from '@householdr/db/testing';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { addAwayPeriod, removeAwayPeriod } from '../availability/absences';
+import { completeOccurrence } from '../completions/complete-occurrence';
+import { undoCompletion } from '../completions/undo-completion';
+import { addAdult } from '../households/add-adult';
+import { addChild } from '../households/add-child';
+import { invite } from '../households/invitations';
+import { removeMember } from '../households/remove-member';
+import { settlePlanWeek } from '../ledger/settle-plan-week';
+import { changeShare } from '../shares/shares';
+import { addTask } from '../tasks/add-task';
+import { removeTask } from '../tasks/remove-task';
+import { lockWaits } from '../testing';
+import { draftPlan } from './draft-plan';
+import { moveAssignment } from './move-assignment';
+import { planningOf } from './planning';
+import { publishPlan } from './publish-plan';
+import { answerSwap, proposeSwap } from './swaps';
+import { plannedHousehold, type PlannedHousehold } from './testing';
+
+// What the household's planning lock makes wait, and what it lets through (`planningOf`), on a real
+// database (TEST-10, TEST-11). Each test holds a row until what it started waits, so the overlap is
+// always the same.
+
+let db: Database;
+let close: () => Promise<void>;
+beforeAll(async () => {
+  ({ db, close } = await testDatabase());
+});
+afterAll(() => close());
+
+const week = '2026-10-12';
+const blocked = (count: number) => expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(count);
+
+/**
+ * Robin's household with Kim, an adult without an account, and one weekly chore, given to `whose`
+ * in the plan published for `week`, on Wednesday 14 October.
+ */
+const published = async (whose: 'robin' | 'kim') => {
+  const h = await plannedHousehold(db);
+  const [added] = await h.inIt((tx) =>
+    tx
+      .insert(members)
+      .values({
+        householdId: h.householdId,
+        name: 'Kim',
+        role: 'adult',
+        joinedAt: new Date('2026-10-01T00:00:00Z'),
+      })
+      .returning({ id: members.id }),
+  );
+  if (!added) throw new Error('No Kim');
+  const kim = added.id;
+  await h.task('Vacuum', 30, 'weekly', '2026-10-14');
+  await draftPlan(h.scheduler, { week });
+  const member = whose === 'kim' ? kim : h.robin;
+  await h.inIt((tx) => tx.update(assignments).set({ memberId: member, cost: 30 }));
+  await publishPlan(h.scheduler, { week });
+  h.clock.advance({ hours: 6 * 24 });
+  const [chore] = await h.inIt((tx) => tx.select().from(assignments));
+  if (!chore) throw new Error('No assignment');
+  return { ...h, kim, chore, recent: { ...h.head, recentSignIn: true } };
+};
+
+/**
+ * What `first` and `second` come to, started in that order while `hold` keeps a row from them, each
+ * once the one before waits.
+ */
+const overlapping = async (
+  h: PlannedHousehold,
+  hold: (tx: Transaction) => Promise<unknown>,
+  first: () => Promise<unknown>,
+  second: () => Promise<unknown>,
+) => {
+  let both!: Promise<PromiseSettledResult<unknown>[]>;
+  await h.inIt(async (tx) => {
+    await hold(tx);
+    const one = first();
+    both = Promise.allSettled([one]);
+    await blocked(1);
+    both = Promise.allSettled([one, second()]);
+    await blocked(2);
+  });
+  return both;
+};
+
+/** Holds the household so that even what only refers to it waits. */
+const holdHousehold = (tx: Transaction) => tx.select().from(households).for('update');
+const holdMember = (id: string) => (tx: Transaction) =>
+  tx.select().from(members).where(eq(members.id, id)).for('update');
+const holdAssignment = (id: string) => (tx: Transaction) =>
+  tx.select().from(assignments).where(eq(assignments.id, id)).for('update');
+
+const done = { status: 'fulfilled', value: { ok: true } };
+
+describe('two changes to one member at the same moment never deadlock', () => {
+  const moved = (h: Awaited<ReturnType<typeof published>>, to: string) =>
+    moveAssignment(h.head, { assignment: h.chore.id, version: h.chore.version, member: to });
+
+  it('moving a task to a profile, and making its invitation link', async () => {
+    const h = await published('robin');
+    const both = await overlapping(
+      h,
+      holdHousehold,
+      () => moved(h, h.kim),
+      () => invite(h.head, { member: h.kim }),
+    );
+    expect(both).toMatchObject([done, done]);
+  });
+
+  it('changing a profile’s share, and making its invitation link', async () => {
+    const h = await published('robin');
+    const both = await overlapping(
+      h,
+      holdHousehold,
+      () => changeShare(h.head, { member: h.kim, percent: 50, version: 1 }),
+      () => invite(h.head, { member: h.kim }),
+    );
+    expect(both).toMatchObject([done, done]);
+  });
+
+  it('moving a task off a profile, and removing it', async () => {
+    const h = await published('kim');
+    const both = await overlapping(
+      h,
+      holdMember(h.alex),
+      () => moved(h, h.alex),
+      () => removeMember(h.recent, { member: h.kim }),
+    );
+    expect(both).toMatchObject([done, done]);
+  });
+
+  /** Robin offers the chore to Kim, whom Robin then answers for. */
+  const offered = async () => {
+    const h = await published('robin');
+    const swap = await proposeSwap(h.head, { from: h.robin, give: h.chore.id, to: h.kim });
+    if (!swap.ok) throw new Error(swap.error);
+    return { ...h, accept: () => answerSwap(h.head, { swap: swap.swapId, accept: true }) };
+  };
+
+  it('changing a profile’s share, and accepting a swap for it', async () => {
+    const h = await offered();
+    const both = await overlapping(
+      h,
+      holdHousehold,
+      () => changeShare(h.head, { member: h.kim, percent: 50, version: 1 }),
+      h.accept,
+    );
+    expect(both).toMatchObject([done, done]);
+  });
+
+  it('accepting a swap for a profile, and removing it', async () => {
+    const h = await offered();
+    const both = await overlapping(h, holdAssignment(h.chore.id), h.accept, () =>
+      removeMember(h.recent, { member: h.kim }),
+    );
+    expect(both).toMatchObject([done, done]);
+  });
+});
+
+describe('a schedule stays for a task that joins it (ADR-0004 §1)', () => {
+  it('while the task it was made for is removed', async () => {
+    const h = await plannedHousehold(db);
+    const out = await h.task('Put the bins out', 5, 'weekly', '2026-10-14');
+    const [area] = await h.inIt((tx) =>
+      tx
+        .insert(areas)
+        .values({ householdId: h.householdId, name: 'Kitchen' })
+        .returning({ id: areas.id }),
+    );
+    if (!area) throw new Error('No area');
+    const both = await overlapping(
+      h,
+      // Its area is held, so the new task is there, but not for anyone else yet.
+      (tx) => tx.select().from(areas).where(eq(areas.id, area.id)).for('update'),
+      () =>
+        addTask(h.head, {
+          ...{ name: 'Bring the bins in', duration: 5, areaId: area.id },
+          ...{ frequency: 'shared', sharedWith: out, onMiss: 'roll over' },
+        }),
+      () => removeTask(h.head, { taskId: out, version: 1 }),
+    );
+    expect(both).toMatchObject([done, done]);
+    const [schedule, ...others] = await h.inIt((tx) => tx.select().from(schedules));
+    expect(others).toEqual([]);
+    expect(
+      await h.inIt((tx) =>
+        tx.select({ name: tasks.name, scheduleId: tasks.scheduleId }).from(tasks),
+      ),
+    ).toEqual([{ name: 'Bring the bins in', scheduleId: schedule?.id }]);
+  });
+});
+
+describe('a week settles with what was done in it (ADR-0002 §1)', () => {
+  /** The changes the settlement makes, all together: what was done less what was allocated. */
+  const settledTotal = async (h: PlannedHousehold) => {
+    const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
+    expect(entries.length).toBeGreaterThan(0);
+    return entries.reduce((sum, { change }) => sum + change, 0);
+  };
+  const settling = (h: PlannedHousehold) => () => {
+    h.clock.advance({ hours: 5 * 24 });
+    return settlePlanWeek(h.scheduler, { week });
+  };
+
+  it('counts a completion on its way as the week is settled', async () => {
+    const h = await published('robin');
+    const both = await overlapping(
+      h,
+      holdMember(h.robin),
+      () => completeOccurrence(h.head, { occurrence: h.chore.occurrenceId }),
+      settling(h),
+    );
+    expect(both).toMatchObject([done, done]);
+    expect(await settledTotal(h)).toBeCloseTo(0, 6);
+  });
+
+  it('doesn’t count one being undone as the week is settled', async () => {
+    const h = await published('kim');
+    const completed = await completeOccurrence(h.head, {
+      occurrence: h.chore.occurrenceId,
+      doers: [h.kim],
+    });
+    if (!completed.ok) throw new Error(completed.error);
+    const both = await overlapping(
+      h,
+      holdMember(h.robin),
+      () => undoCompletion(h.head, { completion: completed.completionId }),
+      settling(h),
+    );
+    expect(both).toMatchObject([done, done]);
+    expect(await settledTotal(h)).toBeCloseTo(-30, 6);
+  });
+});
+
+describe('what drafting and settling count on waits for them', () => {
+  /** What `change` comes to, started while a plan is made for 2 hours. */
+  const during = async <T>(h: PlannedHousehold, change: () => Promise<T>) => {
+    let changing!: Promise<T>;
+    await h.inIt(async (tx) => {
+      await planningOf(tx, { lock: true });
+      changing = change();
+      await blocked(1);
+      h.clock.advance({ hours: 2 });
+    });
+    return changing;
+  };
+
+  it('a new member joins after the draft made meanwhile (ADR-0002 §1, clarification)', async () => {
+    const h = await plannedHousehold(db);
+    const adding = [
+      () => addAdult(h.head, { name: 'Sam', informed: true }),
+      () =>
+        addChild(
+          { ...h.head, consentText: { text: 'I consent.', language: 'en' } },
+          { name: 'Kim', birthDate: '2016-03-01', consent: true },
+        ),
+    ];
+    for (const add of adding) {
+      const added = await during(h, add);
+      if (!added.ok) throw new Error(added.error);
+      const [member] = await h.inIt((tx) =>
+        tx.select().from(members).where(eq(members.id, added.memberId)),
+      );
+      expect(member?.joinedAt.getTime()).toBe(h.clock.now().epochMilliseconds);
+    }
+  });
+
+  it('the household is marked away, and home again, after it', async () => {
+    const h = await plannedHousehold(db);
+    const days = { firstDay: '2026-10-20', lastDay: '2026-10-22' };
+    const added = await during(h, () => addAwayPeriod(h.head, days));
+    if (!added.ok) throw new Error(added.error);
+    expect(await during(h, () => removeAwayPeriod(h.head, { period: added.periodId }))).toEqual({
+      ok: true,
+    });
+    expect(await h.inIt((tx) => tx.select().from(awayPeriods))).toEqual([]);
+  });
+});
