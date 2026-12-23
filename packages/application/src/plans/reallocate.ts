@@ -28,7 +28,7 @@ import { householdBurdens } from '../burdens/household-burdens';
 import { balancesOf } from '../ledger/balances';
 import { rulesByTask } from '../tasks/task-rules';
 import { allocationTasks } from './allocation-tasks';
-import { carriedLinks } from './carried-links';
+import { earlierLinks } from './earlier-links';
 import { fairPortions } from './fair-portions';
 import { awayIn, type Planning } from './planning';
 
@@ -198,7 +198,6 @@ async function reallocateIn(
   const burdenOf = await householdBurdens(tx, householdDate(now, timeZone));
   const rules = await rulesByTask(tx);
   const wholePlan = planned.map(({ occurrence }) => occurrence);
-  const { givenBefore } = rule;
   const allocation = allocate({
     week: week.start,
     calendar,
@@ -213,11 +212,15 @@ async function reallocateIn(
       burdenOf,
     ),
     occurrences: affected.map(({ occurrence }) => occurrence),
-    plan: wholePlan,
     preAssigned: new Map(),
-    carried: givenBefore?.size
-      ? await carriedLinks(tx, week.start, timeZone, rules, wholePlan, (id) => givenBefore.has(id))
-      : new Map(),
+    ...(await earlierLinks(
+      tx,
+      week.start,
+      timeZone,
+      rules,
+      wholePlan,
+      (id) => rule.givenBefore?.has(id) ?? false,
+    )),
   });
   const rowOf = new Map(affected.map(({ row, occurrence }) => [occurrence.id, row.id]));
   const idOf = (occurrence: string) => {
