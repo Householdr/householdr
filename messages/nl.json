@@ -1957,5 +1957,9 @@
         "who=*": "{actor} heeft het saldo van {subject} gecorrigeerd."
       }
     }
-  ]
+  ],
+  "whats-new.title": "Wat is er nieuw",
+  "whats-new.page-title": "Wat is er nieuw · Householdr",
+  "whats-new.marker": "Nieuw",
+  "whats-new.unread": "(nog niet gelezen)"
 }

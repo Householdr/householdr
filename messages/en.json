@@ -1957,5 +1957,9 @@
         "who=*": "{actor} corrected {subject}’s balance."
       }
     }
-  ]
+  ],
+  "whats-new.title": "What’s new",
+  "whats-new.page-title": "What’s new · Householdr",
+  "whats-new.marker": "New",
+  "whats-new.unread": "(not read yet)"
 }

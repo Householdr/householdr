@@ -19,7 +19,7 @@ let context: HouseholdSignUpContext;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(context) }));
 beforeAll(async () => {
   test = await testSignInContext();
-  context = { ...test.context, terms: null };
+  context = { ...test.context, terms: null, whatsNew: 0 };
 });
 afterAll(() => test.close());
 

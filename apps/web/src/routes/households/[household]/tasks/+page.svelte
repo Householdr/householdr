@@ -246,7 +246,6 @@
           problems={taskProblems}
           starts={data.starts}
           dates={data.dates}
-          seasons={data.flags['schedule-seasons']}
           today={data.starts.earliest}
           shareable={data.shareable}
           sharesWith={[]}
