@@ -9,15 +9,44 @@ export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 /** How long a query or a transaction waits for a connection, in milliseconds. */
 const connectionWait = 10_000;
 
+/** What the pool says when that wait is over: for one in use, and for a new one that never opens. */
+const waitedTooLong = [
+  'timeout exceeded when trying to connect',
+  'Connection terminated due to connection timeout',
+];
+
+/** `error`, with a code for the log and the jobs if it is the pool's own that the wait is over. */
+const coded = (error: unknown) =>
+  error instanceof Error && waitedTooLong.includes(error.message)
+    ? Object.assign(new Error(error.message), { code: 'ETIMEDOUT' })
+    : error;
+
+/** A pool whose error for whoever waited too long has a code, which the driver doesn't give it. */
+class Pool extends pg.Pool {
+  override connect(): Promise<pg.PoolClient>;
+  override connect(callback: Parameters<pg.Pool['connect']>[0]): void;
+  override connect(callback?: Parameters<pg.Pool['connect']>[0]) {
+    if (!callback) {
+      return super.connect().catch((error: unknown) => {
+        throw coded(error);
+      });
+    }
+    super.connect((error, client, release) => {
+      callback(coded(error) as Error | undefined, client, release);
+    });
+    return undefined;
+  }
+}
+
 /**
  * A pool of connections to `url`, and a way to close it. Refuses a role that row-level security
  * doesn't bind (ADR-0008 §9). A connection that breaks outside a query, as when PostgreSQL restarts,
  * goes to `onError`: without a listener, it would end the process. The pool drops that connection by
  * itself, and the next query gets a new one. Whoever waits too long for a connection, as when all are
- * in use, gets an error instead of waiting for ever.
+ * in use, gets an error, `ETIMEDOUT`, instead of waiting for ever.
  */
 export async function connect(url: string, onError: (error: Error) => void) {
-  const pool = new pg.Pool({
+  const pool = new Pool({
     connectionString: url,
     connectionTimeoutMillis: connectionWait,
   });
