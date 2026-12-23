@@ -1,4 +1,11 @@
-import { activityLog, completions, inHousehold, occurrences, plans } from '@householdr/db';
+import {
+  activityLog,
+  announceChange,
+  completions,
+  inHousehold,
+  occurrences,
+  plans,
+} from '@householdr/db';
 import { can } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -84,6 +91,7 @@ export async function undoCompletion(
         })),
       );
     }
+    await announceChange(tx, 'completion', actor.id);
     return { ok: true };
   });
 }

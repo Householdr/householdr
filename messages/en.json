@@ -907,7 +907,7 @@
   "notifications.membership-ended": "{member} is no longer in the household.",
   "notifications.guardianship-ended": "{member}’s profile is an adult’s now, so your parental responsibility no longer counts here.",
   "notifications.came-of-age": "{member} turned 18, so their profile is an adult’s now. Nobody has parental responsibility for them here any more.",
-  "notifications.came-of-age-elsewhere": "{member}’s profile changed. See your notifications in the app.",
+  "notifications.came-of-age-elsewhere": "{member}’s profile changed.",
   "notifications.head-named": "You’re head now: the household’s last head named you when they left.",
   "notifications.reminder": "Time to do: {tasks}.",
   "notifications.reminder-task": "{task} (by {until})",

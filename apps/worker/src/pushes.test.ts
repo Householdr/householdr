@@ -220,7 +220,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     const about = { kind: 'member.came-of-age' as const, member: 'Kim' };
     expect(pushContent({ ...push, about }, 'h-1')).toEqual({
       title: 'Ash Lane',
-      body: 'Kim’s profile changed. See your notifications in the app.',
+      body: 'Kim’s profile changed.',
       path: '/households/h-1',
     });
   });

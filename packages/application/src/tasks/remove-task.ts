@@ -60,6 +60,7 @@ export async function removeTask(
       taskId,
       claimed.scheduleId,
       householdDate(context.clock.now(), calendar.timeZone),
+      context.member.id,
     );
     return { ok: true };
   });

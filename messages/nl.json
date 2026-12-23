@@ -907,7 +907,7 @@
   "notifications.membership-ended": "{member} hoort niet meer bij het huishouden.",
   "notifications.guardianship-ended": "Het profiel van {member} is nu dat van een volwassene, dus je ouderlijk gezag telt hier niet meer.",
   "notifications.came-of-age": "{member} is 18 geworden, dus het profiel is nu dat van een volwassene. Niemand heeft hier nog het ouderlijk gezag.",
-  "notifications.came-of-age-elsewhere": "Het profiel van {member} is gewijzigd. Bekijk je meldingen in de app.",
+  "notifications.came-of-age-elsewhere": "Het profiel van {member} is gewijzigd.",
   "notifications.head-named": "Je bent nu hoofd: het laatste hoofd van het huishouden heeft jou hoofd gemaakt toen die vertrok.",
   "notifications.reminder": "Tijd voor: {tasks}.",
   "notifications.reminder-task": "{task} (tot {until})",
