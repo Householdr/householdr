@@ -133,6 +133,12 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > words as for any swap that no longer applies, and names nobody. A head who proposed it themselves
 > isn't told, as it was their own action.
 
+> **Clarification (2026-12-23):** *your swap answered* also goes to the proposer when the swap closes
+> as it is accepted because one of its tasks may no longer go to them
+> ([ADR-0002](0002-balance-ledger.md) §5, clarification). The notice of a swap that closes says only
+> that the offer no longer applies, and gives no reason, whatever closed it. This replaces "one of its
+> tasks changed" above, which isn't true of every swap that closes.
+
 > **Clarification (2026-12-23):** while the operator has **suspended** an account
 > ([ADR-0018](0018-household-safety.md) §8, clarification), nothing is sent to it, by push or by
 > e-mail, and what was waiting to be sent is dropped. That is an exception to the rows marked **No**,

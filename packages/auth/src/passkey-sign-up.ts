@@ -54,6 +54,21 @@ const newPasskey = v.object({ response: v.record(v.string(), v.unknown()) });
 /** The cookie that keeps a passkey's challenge, under the library's name with our prefix. */
 const challengeCookie = '__Host-householdr.better-auth-passkey';
 
+/**
+ * Of a request's `headers`, only the cookie of a passkey's challenge, and the browser it comes from:
+ * whoever may be signed in on this device has nothing to do with the passkey's account.
+ */
+export function challengeHeaders(headers: Headers, client: Pick<Client, 'userAgent'>) {
+  const challenge = (headers.get('cookie') ?? '')
+    .split(';')
+    .map((cookie) => cookie.trim())
+    .filter((cookie) => cookie.startsWith(`${challengeCookie}=`));
+  return new Headers({
+    cookie: challenge.join('; '),
+    ...(client.userAgent ? { 'user-agent': client.userAgent } : {}),
+  });
+}
+
 /** Why nothing was created, thrown so that the transaction keeps nothing. */
 export class NotCreated extends Error {
   constructor(readonly reason: 'expired' | 'failed') {
@@ -100,16 +115,8 @@ export async function createAccountWithPasskey(
     termsVersion: context.terms.version,
     termsAcceptedAt: new Date(context.clock.now().epochMilliseconds),
   };
-  // Of the request, only the challenge's cookie: whoever may be signed in on this device has
-  // nothing to do with the new account, whose session replaces theirs here.
-  const challenge = (headers.get('cookie') ?? '')
-    .split(';')
-    .map((cookie) => cookie.trim())
-    .filter((cookie) => cookie.startsWith(`${challengeCookie}=`));
-  const request = new Headers({
-    cookie: challenge.join('; '),
-    ...(client.userAgent ? { 'user-agent': client.userAgent } : {}),
-  });
+  // The new account's session replaces that of whoever may be signed in on this device.
+  const request = challengeHeaders(headers, client);
   try {
     return await context.db.transaction(async (tx) => {
       // The library writes the passkey and the session through this transaction too.

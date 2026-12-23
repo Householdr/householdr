@@ -198,6 +198,7 @@ export type {
   Reason,
   RebalancePreset,
   Role,
+  RuleAgainst,
   StartChoice,
   UnassignedCause,
 } from '@householdr/domain';

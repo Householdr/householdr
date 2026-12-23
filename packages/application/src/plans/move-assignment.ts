@@ -10,7 +10,7 @@ import {
   tasks,
   type Transaction,
 } from '@householdr/db';
-import { can, householdDate } from '@householdr/domain';
+import { can, householdDate, type RuleAgainst } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { isCurrentMember } from '../households/former-members';
@@ -18,13 +18,18 @@ import type { HouseholdContext } from '../households/membership';
 import { householdBurdens } from '../burdens/household-burdens';
 import { notifyPlanChanged } from '../notifications/notify';
 import { planningOf } from './planning';
+import { rulesAgainst } from '../tasks/rules-against';
 import { loggedTaskName, taskNameOf, type TaskName } from '../tasks/task-name';
 
-/** What moving sends (CODE-12): the assignment, the version of it the head saw, and to whom. */
+/**
+ * What moving sends (CODE-12): the assignment, the version of it the head saw, to whom, and whether
+ * they were warned that a rule of the task is against it and go ahead.
+ */
 const moveInput = v.object({
   assignment: v.pipe(v.string(), v.uuid()),
   version: v.pipe(v.number(), v.integer(), v.minValue(1)),
   member: v.pipe(v.string(), v.uuid()),
+  despiteRule: v.optional(v.boolean(), false),
 });
 
 type MoveAssignmentResult =
@@ -38,16 +43,19 @@ type MoveAssignmentResult =
   /** Done already, or in a plan whose week is over: it stays as it is. */
   | { ok: false; error: 'not-movable' }
   /** It changed since the head saw it (ADR-0019 §5). */
-  | { ok: false; error: 'conflict' };
+  | { ok: false; error: 'conflict' }
+  /** A rule of the task is against it: the head is warned, and can go ahead (ADR-0001 §7). */
+  | { ok: false; error: 'against-rule'; rule: RuleAgainst };
 
 /**
  * Moves an open occurrence of a plan to a member, by a head (ADR-0006 §2–§3): in a draft, as a
  * pre-assignment that drafting it again keeps (ADR-0001 §7); in a published plan whose week isn't
  * over, as a reassignment, the explicit event that changes a frozen plan. Either way its reason is
- * "assigned by head", and it costs the member its minutes times their own burden (ADR-0003 §1). A reassignment after publishing is
- * logged, naming whom it was taken from and given to (ADR-0018 §5), and both are told their plan
- * changed (ADR-0014 §2, clarification); one in a draft isn't either, as only heads see a draft
- * (ADR-0006 §2, clarification).
+ * "assigned by head", and it costs the member its minutes times their own burden (ADR-0003 §1). A
+ * reassignment after publishing is logged, naming whom it was taken from and given to (ADR-0018
+ * §5), and both are told their plan changed (ADR-0014 §2, clarification); one in a draft isn't
+ * either, as only heads see a draft (ADR-0006 §2, clarification). To someone the task's rules keep
+ * it from, only once the head was warned and goes ahead (ADR-0001 §7, clarification).
  */
 export async function moveAssignment(
   context: HouseholdContext,
@@ -58,7 +66,7 @@ export async function moveAssignment(
   if (!mayDraft && !mayReassign) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(moveInput, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  const { assignment, version, member } = parsed.output;
+  const { assignment, version, member, despiteRule } = parsed.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<MoveAssignmentResult> => {
     // Before the assignment and its members, as leaving locks them, so the two never deadlock.
     const { calendar } = await planningOf(tx, { lock: true });
@@ -95,6 +103,8 @@ export async function moveAssignment(
     if (row.version !== version) return { ok: false, error: 'conflict' };
     // Moving it to whoever has it changes nothing (CODE-19).
     if (row.memberId === member) return { ok: true };
+    const rule = (await rulesAgainst(tx))(row.taskId, member, row.weekStart);
+    if (rule && !despiteRule) return { ok: false, error: 'against-rule', rule };
     const burdenOf = await householdBurdens(tx, today);
     const moved = await tx
       .update(assignments)

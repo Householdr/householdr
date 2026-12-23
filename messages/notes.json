@@ -430,6 +430,18 @@
     "note": "For someone who didn't add it: someone else is signed in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
     "needsReview": ["nl"]
   },
+  "email.passkey-recovered.subject": {
+    "note": "Subject of the e-mail sent when someone who lost their passkey registered a new one with the link from a password reset e-mail (ADR-0010 §8). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "email.passkey-recovered.done": {
+    "note": "First line of the passkey-recovered e-mail: what happened, what a passkey can do, and that the older ones still work (ADR-0010 §8, clarification).",
+    "needsReview": ["nl"]
+  },
+  "email.passkey-recovered.not-you": {
+    "note": "For someone who didn't add it, in the passkey-recovered e-mail: the link came by e-mail, so someone else reads theirs, as in email.password-changed.not-you.",
+    "needsReview": ["nl"]
+  },
   "email.passkey-removed.subject": {
     "note": "Subject of the e-mail sent when a passkey was removed from the account. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
@@ -486,6 +498,10 @@
     "note": "Status message on the sign-in page after a new password was saved.",
     "needsReview": ["nl"]
   },
+  "sign-in.passkey-added": {
+    "note": "Status on the sign-in page after a new passkey was registered through a reset link, with how to remove the passkey of a lost device (ADR-0010 §8, clarification).",
+    "needsReview": ["nl"]
+  },
   "forgot.title": {
     "note": "Heading of the page to ask for a link to choose a new password (ADR-0010 §8).",
     "needsReview": ["nl"]
@@ -496,6 +512,10 @@
   },
   "forgot.intro": {
     "note": "Explains the forgotten-password page.",
+    "needsReview": ["nl"]
+  },
+  "forgot.passkey": {
+    "note": "Below forgot.intro, on the page that sends a reset link: the link also registers a new passkey (ADR-0010 §8).",
     "needsReview": ["nl"]
   },
   "forgot.email": {
@@ -552,6 +572,38 @@
   },
   "reset.breached": {
     "note": "When the new password is in Have I Been Pwned's list of breached passwords (ADR-0010 §2). Calm: it says why, without blame.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey": {
+    "note": "Heading below the new-password form, for someone who lost their passkey (ADR-0010 §8).",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-intro": {
+    "note": "Below reset.passkey: what it does.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-submit": {
+    "note": "Button that has the browser make the passkey.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-failed": {
+    "note": "Heading of the error summary when no passkey was added.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-not-added": {
+    "note": "In the error summary when making the passkey was cancelled, timed out or refused.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-exists": {
+    "note": "In the error summary when the browser says the device already has a passkey for the account.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-unsure": {
+    "note": "In the error summary when the passkey was sent but no answer came, such as when the connection dropped.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-unsupported": {
+    "note": "In place of the passkey form, in a browser that can’t make a passkey or without JavaScript. The link still works there for a password.",
     "needsReview": ["nl"]
   },
   "reset.expired": {
@@ -2090,6 +2142,14 @@
     "note": "When a task can no longer be marked done: its week is over, or it was taken out of the plan. The page shows the plan as it is now.",
     "needsReview": ["nl"]
   },
+  "plan.pick-up-not-for-you": {
+    "note": "Why a member can't mark someone else's task done as done by themselves: they are excluded from it, or under its minimum age. It doesn't say which.",
+    "needsReview": ["nl"]
+  },
+  "plan.pick-up-not-for": {
+    "note": "The same, for a head, with what they can do instead: {names} is a list of names, the reader as 'Name (you)'; {move} is the text of 'plan.move', which opens giving the task to someone else.",
+    "needsReview": ["nl"]
+  },
   "plan.week-over": {
     "note": "When undoing a task that was done comes after the end of its plan week (ADR-0006 §4).",
     "needsReview": ["nl"]
@@ -2291,7 +2351,7 @@
     "needsReview": ["nl"]
   },
   "notifications.swap-proposed-void": {
-    "note": "A notification for the member a swap was offered to, once it no longer applies because one of its tasks changed (ADR-0019 §6; ADR-0014 §2, clarification). {member} is the member who offered it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered. It never says why. A link to the plan, where it no longer shows.",
+    "note": "A notification for the member a swap was offered to, once it no longer applies (ADR-0019 §6; ADR-0014 §2, clarification). {member} is the member who offered it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered. It never says why. A link to the plan, where it no longer shows.",
     "needsReview": ["nl"]
   },
   "notifications.swap-accepted": {
@@ -2303,7 +2363,7 @@
     "needsReview": ["nl"]
   },
   "notifications.swap-closed": {
-    "note": "A notification for the member who offered a swap: it was closed as it no longer applies, because one of its tasks changed before it could go through, such as done or moved (ADR-0014 §2, ADR-0019 §6, clarifications). Neutral on purpose: it never says why, or who. {give} is the task offered, as the household wrote it. A link to the plan.",
+    "note": "A notification for the member who offered a swap: it was closed as it can no longer go through (ADR-0014 §2, ADR-0019 §6, clarifications). Neutral on purpose: it never says why, or who. {give} is the task offered, as the household wrote it. A link to the plan.",
     "needsReview": ["nl"]
   },
   "notifications.head-named": {
@@ -3115,7 +3175,7 @@
     "needsReview": ["nl"]
   },
   "task.who-hint": {
-    "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend.",
+    "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend. A task goes to someone else when it is swapped, picked up or moved. “Never theirs” is the text of 'task.constraint-excluded'.",
     "needsReview": ["nl"]
   },
   "task.minimum-age": {
@@ -3402,6 +3462,26 @@
     "note": "When a task can no longer be moved: it is done, or its plan week is over.",
     "needsReview": ["nl"]
   },
+  "plan.move-check": {
+    "note": "Heading of the warning a head gets when they move a task to someone its rules keep it from. They can go ahead.",
+    "needsReview": ["nl"]
+  },
+  "plan.move-excluded": {
+    "note": "The warning's reason: a head set the task as 'Never theirs' for {name} (task.constraint-excluded). {name} is a name, the reader as 'Name (you)'.",
+    "needsReview": ["nl"]
+  },
+  "plan.move-too-young": {
+    "note": "The warning's reason: the task has a minimum age (task.minimum-age) that the child {name} hasn't reached.",
+    "needsReview": ["nl"]
+  },
+  "plan.move-anyway": {
+    "note": "Button that moves the task despite the warning.",
+    "needsReview": ["nl"]
+  },
+  "plan.move-anyway-label": {
+    "note": "What a screen reader calls the button plan.move-anyway; it starts with the button's text.",
+    "needsReview": ["nl"]
+  },
   "activity.assignment-given": {
     "note": "Activity log entry: a head gave a member a task of the published plan (ADR-0006 §3, ADR-0018 §5). {actor} and {subject} are names, or “A former member”; {task} is the task's name as typed. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was given to the reader, '*' otherwise.",
     "needsReview": ["nl"]
@@ -3483,7 +3563,7 @@
     "needsReview": ["nl"]
   },
   "plan.swap-gone": {
-    "note": "When a task in the swap was done or moved since it was proposed: it is void now.",
+    "note": "When a swap can't go through any more, for any reason: it is void now. Never says why, as that could tell something about the other member.",
     "needsReview": ["nl"]
   },
   "plan.swap-answered-already": {
@@ -3496,6 +3576,14 @@
   },
   "plan.swap-not-swappable": {
     "note": "When the task can't be offered any more: done, or its week is over.",
+    "needsReview": ["nl"]
+  },
+  "plan.swap-not-for-you": {
+    "note": "Why a member can't get a task in a swap: they are excluded from it, or under its minimum age. Only they see this; it doesn't say which.",
+    "needsReview": ["nl"]
+  },
+  "plan.swap-not-for": {
+    "note": "The same, for a head acting for {name}, a profile without an account.",
     "needsReview": ["nl"]
   },
   "plan.reason.swapped": {
