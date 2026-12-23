@@ -10,6 +10,7 @@ import {
 import {
   buildDataExport,
   connect,
+  deleteExpiredConsents,
   deleteExpiredExports,
   deleteExpiredNotifications,
   jobQueue,
@@ -184,6 +185,10 @@ export async function workQueues(context: WorkerContext) {
   // switched off since (ADR-0012 §5).
   await queue.work<Jobs['expired-notifications']>('expired-notifications', () =>
     deleteExpiredNotifications(context),
+  );
+  // Like the other deletions, behind no flag (ADR-0012 §5).
+  await queue.work<Jobs['expired-consents']>('expired-consents', () =>
+    deleteExpiredConsents(context),
   );
   // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-pushes']>('expired-pushes', () => forgetSentPushes(context));

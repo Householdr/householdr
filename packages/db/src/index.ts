@@ -11,6 +11,7 @@ export {
 export {
   accountDataHouseholds,
   accountHouseholds,
+  deletedProfileHouseholds,
   invitationHousehold,
   startedHouseholds,
 } from './lookups';
