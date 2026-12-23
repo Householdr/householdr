@@ -1,4 +1,5 @@
 import {
+  accounts,
   areas,
   assignments,
   awayPeriods,
@@ -13,7 +14,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addAwayPeriod, removeAwayPeriod } from '../availability/absences';
 import { completeOccurrence } from '../completions/complete-occurrence';
@@ -224,6 +225,92 @@ describe('two changes to one member at the same moment never deadlock', () => {
       removeMember(h.recent, { member: h.kim }),
     );
     expect(both).toMatchObject([done, done]);
+  });
+});
+
+describe('the last head and another adult leaving at the same moment (ADR-0018 §2, clarification)', () => {
+  const robinLeaves = (h: PlannedHousehold, successor = '') =>
+    leaveHousehold(h.head, { shownAs: 'name', successor });
+  const alexLeaves = (h: PlannedHousehold) => leaveHousehold(h.adult, { shownAs: 'name' });
+  /** What `first` and then `second` come to, their pages being open, and who and what is left. */
+  const bothLeaving = async (
+    h: PlannedHousehold,
+    first = () => robinLeaves(h),
+    second = () => alexLeaves(h),
+  ) => {
+    const both = await overlapping(h, holdHousehold, first, second);
+    const left = await h.inIt((tx) =>
+      tx
+        .select({ name: members.name, role: members.role })
+        .from(members)
+        .where(isNull(members.leftAt)),
+    );
+    const [household] = await h.inIt((tx) =>
+      tx.select({ closedAt: households.closedAt }).from(households),
+    );
+    return { both, left, closed: household?.closedAt instanceof Date };
+  };
+
+  /** A household that Sam, an adult with an account, joined after Alex. */
+  const withSam = async () => {
+    const h = await plannedHousehold(db);
+    const [sam] = await db
+      .insert(accounts)
+      .values({ name: 'Sam', email: `sam-${crypto.randomUUID()}@example.org`, culture: 'en-BE' })
+      .returning({ id: accounts.id });
+    if (!sam) throw new Error('No account');
+    await h.inIt((tx) =>
+      tx.insert(members).values({
+        householdId: h.householdId,
+        name: 'Sam',
+        role: 'adult',
+        accountId: sam.id,
+        joinedAt: new Date('2026-10-02T00:00:00Z'),
+      }),
+    );
+    return h;
+  };
+
+  it('passes the role on to the adult with an account who stays', async () => {
+    expect(await bothLeaving(await withSam())).toMatchObject({
+      both: [done, done],
+      left: [{ name: 'Sam', role: 'head' }],
+      closed: false,
+    });
+  });
+
+  it('passes it on from whom the last head named, who leaves right after them', async () => {
+    const h = await withSam();
+    expect(await bothLeaving(h, () => robinLeaves(h, h.alex))).toMatchObject({
+      both: [done, done],
+      left: [{ name: 'Sam', role: 'head' }],
+      closed: false,
+    });
+  });
+
+  it('keeps the last head, to choose again, when whom they name leaves right before them', async () => {
+    const h = await withSam();
+    const both = await bothLeaving(
+      h,
+      () => alexLeaves(h),
+      () => robinLeaves(h, h.alex),
+    );
+    expect(both).toMatchObject({
+      both: [done, { status: 'fulfilled', value: { ok: false, error: 'successor' } }],
+      closed: false,
+    });
+    expect(both.left).toHaveLength(2);
+    expect(both.left).toContainEqual({ name: 'Robin', role: 'head' });
+    expect(both.left).toContainEqual({ name: 'Sam', role: 'adult' });
+  });
+
+  it('closes the household when no adult with an account stays', async () => {
+    // Kim, who stays, has none.
+    expect(await bothLeaving(await withKim())).toMatchObject({
+      both: [done, { status: 'fulfilled', value: { ok: true, closed: true } }],
+      left: [{ name: 'Kim', role: 'adult' }],
+      closed: true,
+    });
   });
 });
 
