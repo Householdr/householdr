@@ -68,11 +68,12 @@ type CreateHouseholdResult =
 /**
  * Creates a household, with the account creating it as its only head (ADR-0007 §1, §2; ADR-0010
  * §1, §3). Given a transaction, as when the account is created with it, both are created or
- * neither.
+ * neither. `householdId` is random, unless who calls it needs to know it again.
  */
 export async function createHousehold(
   context: CreateHouseholdContext,
   input: unknown,
+  householdId: string = crypto.randomUUID(),
 ): Promise<CreateHouseholdResult> {
   if (!canForAccount(context.actor, 'household.create', context.account)) {
     return { ok: false, error: 'not-allowed' };
@@ -89,9 +90,8 @@ export async function createHousehold(
     language,
     weekStartDay,
   } = parsed.output;
-  // A random id, chosen here: row-level security only takes the household once the transaction is
-  // set to it (CODE-17).
-  const householdId = crypto.randomUUID();
+  // The id is chosen before the household is written: row-level security only takes it once the
+  // transaction is set to it (CODE-17).
   const memberId = await inHousehold(context.db, householdId, async (tx) => {
     await tx
       .insert(households)
