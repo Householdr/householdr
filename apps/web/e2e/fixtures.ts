@@ -99,8 +99,8 @@ const hydrationLimit = 10_000;
 /**
  * Waits until the app runs its scripts on the page `response` loaded, if it loaded one of the app's
  * pages as HTML. It doesn't wait after any error response, since some of them run no scripts: an
- * error that `handle` answers, such as a household's page for anyone outside it, is SvelteKit's
- * static error page. The wait ends as soon as the mark is set, where a locator would look again
+ * error that `handle` answers, such as a household's page for anyone outside it, is the
+ * static `src/error.html`. The wait ends as soon as the mark is set, where a locator would look again
  * only every half second after its first few tries, on every page every test opens. A page that
  * isn't marked within `hydrationLimit` fails the test, saying so. That limit is kept here, outside
  * the page, as the page's own timers don't run without JavaScript.

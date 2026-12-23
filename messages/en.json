@@ -1,6 +1,13 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "app.name": "Householdr",
+  "error.not-found-page-title": "You can’t open this page · Householdr",
+  "error.not-found-title": "You can’t open this page",
+  "error.not-found": "The address may be wrong, or the page isn’t open to you.",
+  "error.failed-page-title": "Something went wrong · Householdr",
+  "error.failed-title": "Something went wrong",
+  "error.failed": "Try again in a moment.",
+  "error.start": "Go to the start page",
   "sign-in.title": "Sign in to Householdr",
   "sign-in.passkey": "Sign in with a passkey",
   "sign-in.or-password": "Or with your e-mail address and password:",

@@ -12,6 +12,6 @@ test('the pseudo-locale shows the catalogue’s text, accessibly', async ({
   await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: pseudoLocale, url: baseURL }]);
   await page.goto('/no-such-page');
   await expect(page.locator('html')).toHaveAttribute('lang', pseudoLocale);
-  await expect(page).toHaveTitle(pseudoText('Householdr'));
+  await expect(page).toHaveTitle(pseudoText('You can’t open this page · Householdr'));
   await expectAccessible(page);
 });

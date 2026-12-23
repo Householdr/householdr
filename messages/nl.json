@@ -1,6 +1,13 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "app.name": "Householdr",
+  "error.not-found-page-title": "Je kunt deze pagina niet openen · Householdr",
+  "error.not-found-title": "Je kunt deze pagina niet openen",
+  "error.not-found": "Misschien klopt het adres niet, of is de pagina niet toegankelijk voor jou.",
+  "error.failed-page-title": "Er ging iets mis · Householdr",
+  "error.failed-title": "Er ging iets mis",
+  "error.failed": "Probeer het zo meteen opnieuw.",
+  "error.start": "Naar de startpagina",
   "sign-in.title": "Inloggen bij Householdr",
   "sign-in.passkey": "Aanmelden met een passkey",
   "sign-in.or-password": "Of met je e-mailadres en wachtwoord:",

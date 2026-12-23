@@ -164,8 +164,8 @@ export const handle = sequence(harden, localise, flag, authenticate, guard);
  * An unexpected error is logged as the worker logs one, so without a failed query's values (SEC-3,
  * CODE-3), and names its route by its id: an address can hold a link's token. The message of any
  * other error is logged as it is, so none may be thrown with what a visitor entered in it. An
- * expected error, or a page that isn't there, is no failure to log. The visitor sees SvelteKit's
- * own answer.
+ * expected error, or a page that isn't there, is no failure to log. The visitor sees the error page,
+ * which says nothing of the error itself (ADR-0017 §3).
  */
 export const handleError: HandleServerError = ({ kind, error, event }) => {
   if (kind !== 'unknown') return;
