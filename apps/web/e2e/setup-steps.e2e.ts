@@ -30,8 +30,7 @@ for (const javaScriptEnabled of [true, false]) {
         expect(page.getByText(`Step ${String(n)} of 7`, { exact: true })).toBeVisible();
 
       // The members, on the household's own page.
-      await signIn(page, account, '/');
-      await at('');
+      await signIn(page, account, `/households/${id}`);
       await step(2);
       if (javaScriptEnabled) await expectAccessible(page, 'step 2');
       await goOn(page);
@@ -100,7 +99,8 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
-      await signIn(page, account, `/households/${id}/tasks`);
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/tasks`);
       await goOn(page);
       // None follows an outside calendar, so step 5 is passed over, both ways.
       await expect(page).toHaveURL(`/households/${id}/shares`);
@@ -118,7 +118,8 @@ test('with several households, the start page leads to where each one’s setup 
   await accounts.addSecondFactor(account.email);
   const ash = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addHousehold(account.email, 'Birch Court');
-  await signIn(page, account, `/households/${ash}`);
+  await signIn(page, account, '/');
+  await page.goto(`/households/${ash}`);
   await goOn(page);
   await expect(page).toHaveURL(`/households/${ash}/tasks/catalogue`);
   await page.goto('/');
