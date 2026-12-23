@@ -2299,7 +2299,7 @@
     "needsReview": ["nl"]
   },
   "notifications.swap-proposed-void": {
-    "note": "A notification for the member a swap was offered to, once it no longer applies because one of its tasks changed (ADR-0019 §6; ADR-0014 §2, clarification). {member} is the member who offered it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered. It never says why. A link to the plan, where it no longer shows.",
+    "note": "A notification for the member a swap was offered to, once it no longer applies (ADR-0019 §6; ADR-0014 §2, clarification). {member} is the member who offered it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered. It never says why. A link to the plan, where it no longer shows.",
     "needsReview": ["nl"]
   },
   "notifications.swap-accepted": {
@@ -2311,7 +2311,7 @@
     "needsReview": ["nl"]
   },
   "notifications.swap-closed": {
-    "note": "A notification for the member who offered a swap: it was closed as it no longer applies, because one of its tasks changed before it could go through, such as done or moved (ADR-0014 §2, ADR-0019 §6, clarifications). Neutral on purpose: it never says why, or who. {give} is the task offered, as the household wrote it. A link to the plan.",
+    "note": "A notification for the member who offered a swap: it was closed as it can no longer go through (ADR-0014 §2, ADR-0019 §6, clarifications). Neutral on purpose: it never says why, or who. {give} is the task offered, as the household wrote it. A link to the plan.",
     "needsReview": ["nl"]
   },
   "notifications.head-named": {
@@ -2656,6 +2656,10 @@
   },
   "leave.as-name": {
     "note": "Second choice: shown under their own name, {name}.",
+    "needsReview": ["nl"]
+  },
+  "leave.shown-as-hint": {
+    "note": "Under the choice of how the household's history shows the member: what 'Former member' (leave.as-former, worded the same) does and doesn't do. One plain sentence, no warning.",
     "needsReview": ["nl"]
   },
   "leave.submit": {
@@ -3115,7 +3119,7 @@
     "needsReview": ["nl"]
   },
   "task.who-hint": {
-    "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend. A task goes to someone else when it is swapped, picked up or moved.",
+    "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend. A task goes to someone else when it is swapped, picked up or moved. “Never theirs” is the text of 'task.constraint-excluded'.",
     "needsReview": ["nl"]
   },
   "task.minimum-age": {
@@ -3888,6 +3892,46 @@
   },
   "account.data-later": {
     "note": "Shown when the account asked for more copies than the limit allows (ADR-0017 §5).",
+    "needsReview": ["nl"]
+  },
+  "account.former-title": {
+    "note": "Heading of the account page's section with the households the person left or was removed from; the words must fit both, and someone who has come back since (ADR-0018 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "account.former-intro": {
+    "note": "Under the heading. Changing the choice is quiet: nothing is logged and nobody in the household gets a message. That mustn't read as if nobody can notice.",
+    "needsReview": ["nl"]
+  },
+  "account.former-legend": {
+    "note": "Legend of the choice for one household, {household} being its name. The two choices are leave.as-former and leave.as-name.",
+    "needsReview": ["nl"]
+  },
+  "account.former-until": {
+    "note": "Under the legend: {day} is the day their membership ended, such as 8 October 2026. It tells two households with the same name, or two stays in one, apart.",
+    "needsReview": ["nl"]
+  },
+  "account.former-save": {
+    "note": "Button that saves the choice for one household, {household} being its name.",
+    "needsReview": ["nl"]
+  },
+  "account.former-shows-former": {
+    "note": "How the household shows them now, as a status once saved, and after a conflict to compare with the choice still in the form: as 'Former member', the same words the history uses.",
+    "needsReview": ["nl"]
+  },
+  "account.former-shows-name": {
+    "note": "As account.former-shows-former, but under the name they had there.",
+    "needsReview": ["nl"]
+  },
+  "account.former-failed": {
+    "note": "Heading of the summary of why the choice wasn't saved.",
+    "needsReview": ["nl"]
+  },
+  "account.former-conflict": {
+    "note": "The same person saved another choice from another device after this page loaded (ADR-0019 §5). The choice made here stays selected.",
+    "needsReview": ["nl"]
+  },
+  "account.former-gone": {
+    "note": "The household was deleted since the page loaded, so it left the list.",
     "needsReview": ["nl"]
   },
   "email.data-export-ready.subject": {

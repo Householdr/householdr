@@ -271,7 +271,7 @@ export async function answerSwap(
       await answered('void');
       // Its proposer is told only when one of its occurrences changed since: done, moved or gone
       // (ADR-0014 §2, clarification). One that lapsed as its week ended or its plan settled closes
-      // silently: nothing in it changed, so "one of its tasks changed" would be untrue.
+      // silently: nothing in it changed.
       const changed = (row: typeof given, member: string) =>
         row === undefined || row.open === 'done' || row.memberId !== member;
       if (

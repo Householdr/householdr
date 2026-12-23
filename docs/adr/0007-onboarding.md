@@ -76,6 +76,11 @@ The target is a first plan in **under five minutes** when the head accepts the d
 > accepted is decided when there is one. The newsletter checkbox belongs to our hosted service
 > ([ADR-0014](0014-notifications-and-reminders.md) §8), so a self-hosted instance has none.
 
+> **Clarification (2026-12-23):** **step 4** lasts until the household has a task from the
+> catalogue, or has started. Until then the catalogue is pre-selected from the answers of step 3, or
+> from their defaults. After that it works as when adding tasks later, also while the household is
+> still in setup: the answers only filter it, and nothing is pre-selected.
+
 **Members (step 2):**
 
 - Creating a **child's profile** is for someone with parental responsibility: they confirm it and

@@ -90,8 +90,10 @@ No locks, and no simultaneous co-editing of the same field: neither is needed fo
 
 > **Clarification (2026-12-23):** a swap can also close, as it is accepted, when none of its
 > occurrences changed: because one of its tasks may no longer go to its proposer
-> ([ADR-0002](0002-balance-ledger.md) §5, clarification). It then closes without a reason being given:
-> the page says that it can't go through any more, as it does for every swap that closes.
+> ([ADR-0002](0002-balance-ledger.md) §5, clarification). A swap that closes gives no reason, whatever
+> closed it, which replaces "with the reason" in the table: the page says that it can't go through any
+> more, and the proposer's notice that it no longer applies
+> ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification).
 
 ### 7. Offline
 
