@@ -263,5 +263,5 @@ export async function authWithin(auth: Auth, tx: Transaction) {
     throw new Error('The library has no base URL, secret or TOTP keys.');
   }
   const totpKeys = { current: secretConfig.currentVersion, keys: secretConfig.keys };
-  return createAuth({ db: tx, baseUrl: baseURL, secret, totpKeys });
+  return createAuth({ db: tx, baseUrl: baseURL, secret, totpKeys, clearExpired: false });
 }

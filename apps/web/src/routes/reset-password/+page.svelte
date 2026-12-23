@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -7,6 +7,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { useOneSubmit } from '#lib/hooks/use-one-submit.svelte.js';
   import { usePasskeyRecovery } from '#lib/hooks/use-passkey-recovery.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -18,9 +19,10 @@
   const passkey = usePasskeyRecovery();
 
   /** Saving a password replaces what the passkey's failure said. */
-  const savePassword: SubmitFunction = () => {
+  const savePassword = useOneSubmit()(({ update }) => {
     passkey.clear();
-  };
+    return update();
+  });
 
   /** The error code of a refused password, in words (CODE-13). */
   const problem = $derived.by(() => {
