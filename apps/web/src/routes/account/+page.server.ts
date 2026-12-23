@@ -28,11 +28,10 @@ async function exportContext(locals: App.Locals) {
 }
 
 export const load = (async ({ locals }) => {
-  const context = await accountContext(locals);
+  const context = await exportContext(locals);
   const result = await accountDetailsOf(context);
   if (!result.ok) error(403);
-  if (!locals.flags['data-export']) return { details: result.details, dataExport: null };
-  const found = await dataExportOf(await exportContext(locals));
+  const found = await dataExportOf(context);
   if (!found.ok) error(403);
   return {
     details: result.details,
@@ -64,7 +63,6 @@ export const actions = {
   // Asks for a copy of the account's data (ADR-0012 §6), which the page then shows is being made.
   export: async ({ locals }) => {
     const context = await exportContext(locals);
-    if (!locals.flags['data-export']) error(404);
     const result = await askDataExport(context);
     if (!result.ok && result.error === 'not-allowed') error(403);
     // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6, clarification).

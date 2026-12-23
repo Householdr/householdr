@@ -88,51 +88,47 @@
     </a>
   {/if}
 
-  {#if data.dataExport}
-    <section aria-labelledby="data-title" class="flex flex-col gap-4">
-      <h2 id="data-title" tabindex="-1" bind:this={dataHeading} class="text-lg font-semibold">
-        {m['account.data-title']()}
-      </h2>
-      {#key form}
-        {#if form?.exportLater}
-          <ErrorSummary heading={m['account.data-failed']()} message={m['account.data-later']()} />
-        {/if}
-      {/key}
-      <p>{m['account.data-intro']()}</p>
-      <p role="status" class="empty:hidden">
-        {data.dataExport.state === 'preparing' ? m['account.data-preparing']() : ''}
-      </p>
+  <section aria-labelledby="data-title" class="flex flex-col gap-4">
+    <h2 id="data-title" tabindex="-1" bind:this={dataHeading} class="text-lg font-semibold">
+      {m['account.data-title']()}
+    </h2>
+    {#key form}
+      {#if form?.exportLater}
+        <ErrorSummary heading={m['account.data-failed']()} message={m['account.data-later']()} />
+      {/if}
+    {/key}
+    <p>{m['account.data-intro']()}</p>
+    <p role="status" class="empty:hidden">
+      {data.dataExport.state === 'preparing' ? m['account.data-preparing']() : ''}
+    </p>
+    {#if data.dataExport.state === 'ready' || data.dataExport.state === 'downloaded'}
+      <p>{m['account.data-ready']()}</p>
+    {/if}
+    {#if data.dataExport.state !== 'preparing' && data.dataExport.confirm}
+      <!-- Asking for a copy and downloading it need a recent sign-in (ADR-0010 §6,
+           clarification); the security page says so. -->
+      <p>{m['remove.confirm']()}</p>
+      <a
+        href={resolve('/security?confirm=data-export')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['remove.confirm-link']()}
+      </a>
+    {:else}
       {#if data.dataExport.state === 'ready' || data.dataExport.state === 'downloaded'}
-        <p>{m['account.data-ready']()}</p>
+        <Button href={resolve('/account/export')} data-sveltekit-reload>
+          {m['account.data-download']()}
+        </Button>
       {/if}
-      {#if data.dataExport.state !== 'preparing' && data.dataExport.confirm}
-        <!-- Asking for a copy and downloading it need a recent sign-in (ADR-0010 §6,
-             clarification); the security page says so. -->
-        <p>{m['remove.confirm']()}</p>
-        <a
-          href={resolve('/security?confirm=data-export')}
-          class="flex min-h-11 items-center self-start underline underline-offset-4"
-        >
-          {m['remove.confirm-link']()}
-        </a>
-      {:else}
-        {#if data.dataExport.state === 'ready' || data.dataExport.state === 'downloaded'}
-          <Button href={resolve('/account/export')} data-sveltekit-reload>
-            {m['account.data-download']()}
+      {#if data.dataExport.state === 'none' || data.dataExport.state === 'downloaded'}
+        <form method="POST" action="?/export" use:enhance={askExport} class="flex flex-col">
+          <Button type="submit" variant="outline">
+            {data.dataExport.state === 'none' ? m['account.data-ask']() : m['account.data-again']()}
           </Button>
-        {/if}
-        {#if data.dataExport.state === 'none' || data.dataExport.state === 'downloaded'}
-          <form method="POST" action="?/export" use:enhance={askExport} class="flex flex-col">
-            <Button type="submit" variant="outline">
-              {data.dataExport.state === 'none'
-                ? m['account.data-ask']()
-                : m['account.data-again']()}
-            </Button>
-          </form>
-        {/if}
+        </form>
       {/if}
-    </section>
-  {/if}
+    {/if}
+  </section>
 
   <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
     {m['notification-settings.back']()}

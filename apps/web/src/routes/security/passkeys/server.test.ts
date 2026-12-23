@@ -56,7 +56,6 @@ const on = {
   'profile-corrections': false,
   'profile-deletion': false,
   'email-change': false,
-  'data-export': false,
 };
 let next = 0;
 
