@@ -5633,5 +5633,21 @@
   "how-it-works.child-install": {
     "note": "For children, under a heading that says it is about iPhones and iPads.",
     "needsReview": ["nl"]
+  },
+  "whats-new.title": {
+    "note": "Title of the page with new features and improvements, and the link to it on a household's page. Adults only, read when they choose (ADR-0032, ADR-0014 §8).",
+    "needsReview": ["nl"]
+  },
+  "whats-new.page-title": {
+    "note": "Browser title of the page with new features and improvements.",
+    "needsReview": ["nl"]
+  },
+  "whats-new.marker": {
+    "note": "Small marker next to the link “What’s new” (whats-new.title) while there is an entry they haven't seen. Screen readers get whats-new.unread instead.",
+    "needsReview": ["nl"]
+  },
+  "whats-new.unread": {
+    "note": "For screen readers only, right after the link's text “What’s new” (whats-new.title), in place of the marker “New” (whats-new.marker).",
+    "needsReview": ["nl"]
   }
 }

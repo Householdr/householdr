@@ -60,7 +60,7 @@ jobs:
       # Only end-to-end tests may force flags (ADR-0015 §10).
       - name: '🧹 Lint: Forced flags'
         run: |
-          if grep -rqF 'test-flags' apps/web/build; then
+          if grep -rqF -e 'test-flags' -e 'test-whats-new' apps/web/build; then
             echo "::error title=Forced flags::The production build lets requests force flags."
             exit 1
           fi
