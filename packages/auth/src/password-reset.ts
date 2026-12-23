@@ -150,59 +150,6 @@ export async function checkLinkCode(
   return { ok: true, counted: { key, attempt: attempt.counted } };
 }
 
-/** Why what a reset link does wasn't done, for want of a right code (ADR-0010 §8). */
-export type LinkCodeFailure =
-  /** The account has two-factor on, and no code came (ADR-0010 §8). */
-  | { ok: false; error: 'needs-code' }
-  /** The code is wrong, used already, or not a code at all. */
-  | { ok: false; error: 'incorrect-code' }
-  /** Turned away unchecked, after repeated wrong codes (ADR-0010 §2, clarification). */
-  | { ok: false; error: 'wait'; until: Temporal.Instant };
-
-type LinkCode = v.InferOutput<typeof eitherCode>;
-
-/**
- * The code that came with a reset link of `accountId`, not checked yet; none if the account has no
- * two-factor on. It is asked for only once the link is known to work, so it shows nothing to anyone
- * else.
- */
-export async function linkCode(
-  context: Pick<SignInContext, 'db'>,
-  accountId: string,
-  input: unknown,
-): Promise<{ ok: true; code?: LinkCode } | LinkCodeFailure> {
-  if (!(await twoFactorOn(context, accountId))) return { ok: true };
-  const typed = typeof input === 'string' ? input.trim() : '';
-  if (typed === '') return { ok: false, error: 'needs-code' };
-  const parsed = v.safeParse(eitherCode, typed);
-  // Nothing was checked, so there is nothing to count.
-  if (!parsed.success) return { ok: false, error: 'incorrect-code' };
-  return { ok: true, code: parsed.output };
-}
-
-/**
- * Checks `code` as at sign-in, and uses it up if it is right: with what it was counted as, a failure,
- * for the caller to take back.
- */
-export async function checkLinkCode(
-  context: SignInContext,
-  accountId: string,
-  code: LinkCode,
-): Promise<{ ok: true; counted: { key: string; attempt: CountedAttempt } } | LinkCodeFailure> {
-  const { key, attempt } = await countCodeAttempt(context, accountId);
-  if ('waitUntil' in attempt) return { ok: false, error: 'wait', until: attempt.waitUntil };
-  let right;
-  try {
-    right = await checkOwnCode(context, accountId, code);
-  } catch (error) {
-    // It wasn't checked, so that was no failure. The error that came first is the one to report.
-    await Promise.allSettled([withdrawAttempt(context.db, attempt.counted, key)]);
-    throw error;
-  }
-  if (!right) return { ok: false, error: 'incorrect-code' };
-  return { ok: true, counted: { key, attempt: attempt.counted } };
-}
-
 export type NewPasswordResult =
   | { ok: true }
   /** At least 12 characters and at most 128 (ADR-0010 §2). */
