@@ -132,8 +132,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.members': {
     in: 'name role birth_date share_percent joined_at left_at shows_name named_head corrected_before_start',
-    out: 'id household_id account_id former_account_id reminders_email_after version',
-    why: 'ids, what the worker has still to do, and how updates are made',
+    out: 'id household_id account_id former_account_id had_account reminders_email_after version',
+    why: 'ids, that they had this account, what the worker has still to do, and how updates are made',
   },
   'public.profile_guardians': {
     in: 'member_id',

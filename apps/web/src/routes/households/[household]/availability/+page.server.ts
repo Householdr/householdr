@@ -9,6 +9,7 @@ import {
 } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { nameOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -106,7 +107,13 @@ export const actions = {
     const context = await householdContext(locals);
     const member = text((await request.formData()).get('member'));
     const result = await endUnavailable(context, { member });
-    if (result.ok) return { done: 'available' as const, member };
+    if (result.ok) {
+      return {
+        done: 'available' as const,
+        member,
+        today: result.today.map((task) => nameOf(task)),
+      };
+    }
     if (result.error === 'not-allowed') error(403);
     // Ended a moment ago, or over by now: the page then shows that they can.
     return { done: 'already-available' as const, member };

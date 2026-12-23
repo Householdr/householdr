@@ -551,6 +551,7 @@
   "availability.they-can": "{name} can after all",
   "availability.unavailable": "Noted. Others see until which day, never why.",
   "availability.available": "Noted: can after all.",
+  "availability.available-today": "Noted: can after all. Can still be done today: {tasks}.",
   "availability.already-available": "That had already ended.",
   "availability.cant-invalid-day": "Choose today or a later day of this week.",
   "plan.title": "Plan",
@@ -1644,5 +1645,25 @@
   "setup.skip-questions": "Skip these questions",
   "setup.constraints": "On a task’s own page, you can also set who always does it, or never does.",
   "setup.tasks": "Go to the tasks",
-  "setup.optional": "You can leave this step as it is, and change it later."
+  "setup.optional": "You can leave this step as it is, and change it later.",
+  "delete-former.page-title": "Delete a former member’s profile · {household} · Householdr",
+  "delete-former.title": "Delete this former member’s profile",
+  "delete-former.intro": "Their name and everything else still on their profile is deleted. This can’t be undone.",
+  "delete-former.history": "What they did and their balance stay in the household’s history without their name, as “Former member”, because the others’ balances depend on it.",
+  "delete-former.consent": "The agreement someone with parental responsibility gave for them is kept for a year as proof, with their name and birth date. Nobody in the household sees it.",
+  "delete-former.consent-name": "The agreement someone with parental responsibility gave for them is kept for a year as proof, with their name. Nobody in the household sees it.",
+  "delete-former.logged": "Everyone in the household sees in the activity log that you deleted a former member’s profile, not whose.",
+  "delete-former.guarded": "Someone else with parental responsibility for this former member has a say in this, so you can’t do it yourself. If they’re a head here, they can. Otherwise, ask whoever runs this Householdr: they can help if documents show how things stand.",
+  "delete-former.back": "Back to the balances",
+  "delete-former.deleted": "The former member’s profile is deleted.",
+  "activity.profile-deleted": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You deleted a former member’s profile.",
+        "who=*": "{actor} deleted a former member’s profile."
+      }
+    }
+  ]
 }

@@ -87,6 +87,9 @@ account.
 > later end re-allocates what it adds. A head reporting or ending it for a profile without an account
 > is logged, as for an absence ([ADR-0018](0018-household-safety.md) §5).
 
+> **Clarification (2026-12-23):** when a member can after all, the page says which of their tasks in
+> this week's published plan can still be done that day.
+
 ### 4. Joining and leaving
 
 - A member who **joins** starts at balance 0, and with burden estimates at the household baseline. Their

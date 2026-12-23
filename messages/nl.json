@@ -551,6 +551,7 @@
   "availability.they-can": "{name} kan toch",
   "availability.unavailable": "Genoteerd. De anderen zien tot welke dag, nooit waarom.",
   "availability.available": "Genoteerd: kan toch.",
+  "availability.available-today": "Genoteerd: kan toch. Kan vandaag nog: {tasks}.",
   "availability.already-available": "Dat was al voorbij.",
   "availability.cant-invalid-day": "Kies vandaag of een latere dag van deze week.",
   "plan.title": "Planning",
@@ -1644,5 +1645,25 @@
   "setup.skip-questions": "Deze vragen overslaan",
   "setup.constraints": "Op de pagina van een taak kun je ook instellen wie die altijd doet, of nooit.",
   "setup.tasks": "Naar de taken",
-  "setup.optional": "Je kunt deze stap laten zoals die is, en die later aanpassen."
+  "setup.optional": "Je kunt deze stap laten zoals die is, en die later aanpassen.",
+  "delete-former.page-title": "Het profiel van een voormalig lid verwijderen · {household} · Householdr",
+  "delete-former.title": "Het profiel van dit voormalige lid verwijderen",
+  "delete-former.intro": "De naam en al het andere dat nog op het profiel staat, worden gewist. Dat kun je niet ongedaan maken.",
+  "delete-former.history": "Wat er gedaan is en het saldo blijven zonder naam in de geschiedenis van het huishouden, als ‘Voormalig lid’, omdat het saldo van de anderen ervan afhangt.",
+  "delete-former.consent": "Het akkoord dat iemand met ouderlijk gezag voor dit lid gaf, bewaren we een jaar als bewijs, met de naam en geboortedatum. Niemand in het huishouden ziet het.",
+  "delete-former.consent-name": "Het akkoord dat iemand met ouderlijk gezag voor dit lid gaf, bewaren we een jaar als bewijs, met de naam. Niemand in het huishouden ziet het.",
+  "delete-former.logged": "Iedereen in het huishouden ziet in het activiteitenlogboek dat je het profiel van een voormalig lid verwijderde, niet van wie.",
+  "delete-former.guarded": "Iemand anders met het ouderlijk gezag over dit voormalige lid beslist hierover mee, dus je kunt dit niet zelf doen. Is die hier hoofd, dan kan die het wel. Vraag het anders aan wie deze Householdr beheert: zij kunnen helpen als documenten aantonen hoe het zit.",
+  "delete-former.back": "Terug naar de saldo’s",
+  "delete-former.deleted": "Het profiel van het voormalige lid is verwijderd.",
+  "activity.profile-deleted": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt het profiel van een voormalig lid verwijderd.",
+        "who=*": "{actor} heeft het profiel van een voormalig lid verwijderd."
+      }
+    }
+  ]
 }

@@ -122,6 +122,13 @@ touches it, and how people exercise their rights.
 > date. Either way it still proves who consented for which child, on the same basis (c). What it
 > keeps is shown to nobody, guardians included, and kept only as that proof.
 
+> **Clarification (2026-12-23):** a member's record also keeps **whether an account was ever linked**
+> to the profile, as a yes or no. It is membership data, on the same basis, kept as long as the
+> record. It doesn't say which account it was, so it stays when that account is deleted, and it only
+> decides whether a head may delete the profile (§6, clarification). Members who left before this was
+> kept count as having had an account, since their records can't tell: the safe side, as a head then
+> can't delete them.
+
 > **Clarification (2026-12-22):** the **daily overview's time**
 > ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification) is one more notification
 > preference, kept the same way. The times **same-day e-mails** were sent to an account, which the
@@ -365,6 +372,13 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
   > child's households share one consent age and one 18th birthday
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1, clarification). Heads keep
   > the birth date of a profile without an account, and the role as before.
+
+  > **Clarification (2026-12-23):** a head can also delete the profile of a **former member who never
+  > had an account** (§2, clarification), from that former member's balance. It works as for a
+  > current profile, with a recent sign-in, and leaves only the nameless record the others' balances
+  > depend on. The household sees a former member without a name, so the page doesn't give one
+  > either. The profile of a former member who had an account is never a head's to delete: how the
+  > history shows them stays that person's choice ([ADR-0018](0018-household-safety.md) §2).
 
   > **Clarification (2026-12-23):** a head turns a child's profile without an account into an
   > adult's only once the **birth date kept** for the child says they are 18 or older. Until then it
