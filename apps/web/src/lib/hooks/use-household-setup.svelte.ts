@@ -1,5 +1,3 @@
-import { goto } from '$app/navigation';
-import { resolve } from '$app/paths';
 import { countries, countryOfTimeZone, isCountry, timeZonesOf } from '@householdr/domain';
 import { onMount } from 'svelte';
 import { countryName, languageName, timeZoneName, weekdayName } from '#lib/intl.js';
@@ -61,6 +59,7 @@ export function useHouseholdSetup(languages: readonly string[]) {
   let invalid = $state<SetupField[]>([]);
   // Every refused attempt counts, so its error summary appears, and takes the focus, anew.
   let attempts = $state(0);
+  let recoveryCodes = $state.raw<string[] | null>(null);
 
   onMount(() => {
     supported = passkeysSupported();
@@ -120,7 +119,7 @@ export function useHouseholdSetup(languages: readonly string[]) {
 
   /**
    * Checks the fields on the server, has the browser make the passkey, then creates the household
-   * with it and goes to the security page, signed in.
+   * with it and shows the new account's recovery codes, signed in.
    */
   async function create() {
     if (busy) return;
@@ -147,9 +146,7 @@ export function useHouseholdSetup(languages: readonly string[]) {
         await refused(finished);
         return;
       }
-      // The new household (ADR-0005 §1). Signed in now, every page's data loads anew, such as the
-      // locale the root layout writes values in for the account (ADR-0008 §6).
-      await goto(resolve('/'), { refreshAll: true });
+      ({ recoveryCodes } = (await finished.json()) as { recoveryCodes: string[] });
     } catch {
       // Cancelled, timed out, or refused by the browser or the authenticator.
       outcome = 'not-created';
@@ -184,6 +181,10 @@ export function useHouseholdSetup(languages: readonly string[]) {
     },
     get attempts() {
       return attempts;
+    },
+    /** The new account's recovery codes, once it is created (ADR-0030 §1). */
+    get recoveryCodes() {
+      return recoveryCodes;
     },
     create,
   };

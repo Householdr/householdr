@@ -447,7 +447,12 @@ describe('the waits after wrong codes (ADR-0010 §2, clarification)', () => {
       const headers = headersWith(...(await passwordStep(person.email)));
       for (let i = 0; i < 3; i++) {
         expect(
-          await signInWithCode(test.context, headers, { recoveryCode: 'aaaaa-aaaaa' }, client),
+          await signInWithCode(
+            test.context,
+            headers,
+            { recoveryCode: 'AAAA-AAAA-AAAA-AAAA' },
+            client,
+          ),
         ).toMatchObject({ error: 'incorrect' });
       }
     }

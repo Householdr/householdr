@@ -31,5 +31,6 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies, getC
   // Both links are used up (ADR-0010 §1, §5).
   cookies.delete(signUpCookie.name, signUpCookie.options);
   cookies.delete(invitationCookie.name, invitationCookie.options);
-  return Response.json({ household: result.householdId });
+  const { householdId: household, recoveryCodes } = result;
+  return Response.json({ household, recoveryCodes });
 };

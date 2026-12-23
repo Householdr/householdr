@@ -126,12 +126,30 @@
   "security.setup-gone": "This setup can’t be finished here: it was finished or started again somewhere else. Start again, and use the new QR code or key.",
   "security.two-factor-unavailable": "Two-factor authentication is on already.",
   "security.two-factor-head": "As a head of a household, you need two factors to sign in. Add a passkey first, then you can turn two-factor authentication off.",
-  "security.two-factor-already-off": "Two-factor authentication is off, so there are no recovery codes to replace.",
-  "security.recovery-codes": "Your recovery codes",
-  "security.recovery-codes-intro": "If you can’t use your authenticator app, sign in with one of these codes instead. Each works once. Keep them somewhere safe, such as your password manager: this is the only time they are shown.",
+  "recovery-codes.title": "Your recovery codes",
+  "recovery-codes.intro": "If you lose your device, your password or your authenticator app, one of these codes gets you back into your account. Each works once. Keep them where only you can reach them, such as in your password manager: this is the only time they are shown.",
+  "recovery-codes.copy": "Copy the codes",
+  "recovery-codes.copied": "The codes are copied.",
+  "recovery-codes.download": "Download the codes",
+  "recovery-codes.print": "Print the codes",
+  "recovery-codes.continue": "Continue",
+  "security.recovery-codes": "Recovery codes",
+  "security.recovery-codes-intro": "With a recovery code you get back into your account if you lose your device, your password or your authenticator app. New codes replace the ones you have.",
+  "security.recovery-codes-left": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "You have {count} recovery code left.",
+        "countPlural=other": "You have {count} recovery codes left."
+      }
+    }
+  ],
   "security.recovery-codes-done": "Done",
   "security.new-recovery-codes": "Make new recovery codes",
   "security.recovery-codes-made": "New recovery codes are made. The old ones no longer work.",
+  "security.recovery-codes-failed": "No new recovery codes were made",
+  "security.factor-last-code": "This is your last recovery code. Make new recovery codes with it first.",
   "security.turn-off": "Turn off two-factor authentication",
   "email.password-reset.subject": "Choose a new password for Householdr",
   "email.password-reset.request": "Someone asked to reset the password of your Householdr account. If you lost your passkey, you can add a new one with the same link.",
@@ -192,7 +210,7 @@
   "reset.expired": "This link has expired or was used already.",
   "reset.ask-again": "Ask for a new link",
   "reset.code": "Code from your authenticator app, or a recovery code",
-  "reset.recovery-code-hint": "Without the app, enter one of the recovery codes you saved when you turned on two-factor authentication, such as abcde-12345. Each works once.",
+  "reset.recovery-code-hint": "Without the app, enter one of your recovery codes, such as K3X9-APM7-QRT2-WZ4H. Each works once.",
   "reset.needs-code": "Enter the code from your authenticator app, or a recovery code.",
   "reset.incorrect-code": "The code is incorrect, or it was used already. Enter the newest code your app shows, or another recovery code.",
   "reset.wait-seconds": [
@@ -223,7 +241,7 @@
   "sign-in-code.submit": "Sign in",
   "sign-in-code.use-recovery-code": "Use a recovery code instead",
   "sign-in-code.recovery-code": "Recovery code",
-  "sign-in-code.recovery-code-hint": "One of the codes you saved when you turned on two-factor authentication, such as abcde-12345. Each works once.",
+  "sign-in-code.recovery-code-hint": "One of your recovery codes, such as K3X9-APM7-QRT2-WZ4H. Each works once.",
   "sign-in-code.recovery-submit": "Sign in with the recovery code",
   "sign-in-code.incorrect": "The code is incorrect. Enter the newest code your app shows.",
   "sign-in-code.incorrect-recovery": "The recovery code is incorrect, or it was used already.",

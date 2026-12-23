@@ -211,9 +211,10 @@ household's data.
 
 A dump doesn't hold the settings in `.env`. Keep a copy of `TOTP_ENCRYPTION_KEYS` and
 `TOTP_ENCRYPTION_KEY_CURRENT` somewhere safe, apart from the dumps: together they give away the
-two-factor secrets. Without those keys, nobody's authenticator app or recovery codes can be checked.
-Accounts with two-factor on then can't sign in with their password, or choose a new one with a reset
-link, until the keys are back. A passkey still signs them in, and can turn two-factor off.
+two-factor secrets. Without those keys, nobody's authenticator app can be checked. Accounts with
+two-factor on then can't sign in with their password until the keys are back, and need a recovery
+code to choose a new one with a reset link. A passkey still signs them in, and can turn two-factor
+off.
 
 Restoring replaces the whole database with the one in the dump, tables a newer release added
 included. These commands stop the app and the worker first, so nothing is connected to it, and

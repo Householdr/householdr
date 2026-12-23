@@ -1054,7 +1054,7 @@ describe('accounts and sessions (ADR-0010)', () => {
     expect(await refusal(twoFactor({ secret: 'JBSWY3DPEHPK3PXP' }))).toBe(
       'two_factors_secret_encrypted',
     );
-    expect(await refusal(twoFactor({ backupCodes: '["abcde-12345"]' }))).toBe(
+    expect(await refusal(twoFactor({ backupCodes: '["K3X9-APM7-QRT2-WZ4H"]' }))).toBe(
       'two_factors_backup_codes_encrypted',
     );
     expect(await refusal(twoFactor({}))).toBeUndefined();

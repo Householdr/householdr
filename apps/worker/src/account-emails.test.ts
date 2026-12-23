@@ -237,7 +237,7 @@ describe('the two-factor e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
     expect(codes.text).toContain('The old ones no longer work.');
     for (const mail of [on, off, codes]) {
       expect(mail.html).not.toContain('<a ');
-      expect(mail.text).not.toMatch(/[a-z0-9]{5}-[a-z0-9]{5}/);
+      expect(mail.text).not.toMatch(/[A-Z2-9]{4}(-[A-Z2-9]{4}){3}/);
     }
   });
 });

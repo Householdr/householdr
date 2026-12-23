@@ -1,4 +1,4 @@
-import { codeAwaited, signInWithCode } from '@householdr/auth';
+import { codeAwaited, currentSession, signInWithCode } from '@householdr/auth';
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -14,6 +14,8 @@ function needsFlag(locals: App.Locals) {
 
 export const load: PageServerLoad = async ({ locals, request }) => {
   needsFlag(locals);
+  // The action just signed in with the last recovery code, and shows ten new ones.
+  if (request.method === 'POST' && locals.session) return;
   // Without a step that waits for a code, signing in starts with the password.
   if (!(await codeAwaited(await authContext(), request.headers))) redirect(303, '/sign-in');
 };
@@ -40,6 +42,14 @@ async function signInWith(
   );
   if (result.ok) {
     for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
+    if (result.recoveryCodes) {
+      // The last one was used, so ten new ones come first (ADR-0030 §1), on a page of this session.
+      const cookie = result.cookies
+        .map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
+        .join('; ');
+      locals.session = (await currentSession(context.auth, new Headers({ cookie }))).session;
+      return { recoveryCodes: result.recoveryCodes };
+    }
     // The account's household, or the list of them (ADR-0005 §1).
     redirect(303, '/');
   }

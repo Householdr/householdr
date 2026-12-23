@@ -9,6 +9,7 @@ import {
   requestEmailChange,
   finishTwoFactor,
   offersTwoFactor,
+  recoveryCodesLeft,
   removePasskey,
   replaceRecoveryCodes,
   signedInDevices,
@@ -37,8 +38,8 @@ function signedIn(locals: App.Locals): Session {
 }
 
 /**
- * Two-factor exists while signing in and two-factor are released (CODE-20). Turning it on, and new
- * recovery codes, aren't there either where the instance has no TOTP keys.
+ * Two-factor exists while signing in and two-factor are released (CODE-20). Turning it on isn't
+ * there either where the instance has no TOTP keys.
  */
 function twoFactorSession(locals: App.Locals): Session {
   if (!locals.flags['sign-in'] || !locals.flags['two-factor']) error(404);
@@ -54,9 +55,9 @@ function emailSession(locals: App.Locals): Session {
 }
 
 /**
- * The session that sets a password (ADR-0010 §2), or confirms it's you, for what still asks for a
- * sign-in in the last 10 minutes (ADR-0010 §6): removing a member, deleting a profile, or a copy of
- * the account's data.
+ * The session that sets a password (ADR-0010 §2), makes new recovery codes (ADR-0030 §1), or
+ * confirms it's you, for what still asks for a sign-in in the last 10 minutes (ADR-0010 §6):
+ * removing a member, deleting a profile, or a copy of the account's data.
  */
 function formSession(locals: App.Locals): Session {
   if (!locals.flags['sign-in']) error(404);
@@ -108,8 +109,8 @@ export const load = (async ({ locals, url }) => {
     // Nothing about it for an account without a password, whose passkeys are two factors, nor where
     // the instance has no TOTP keys, unless it is on already (ADR-0017 §7).
     twoFactor: locals.flags['two-factor'] && (offered || twoFactor?.on) ? twoFactor : null,
-    // Making new recovery codes takes those keys too.
-    recoveryCodes: offered,
+    // How many are left (ADR-0030 §1).
+    recoveryCodesLeft: await recoveryCodesLeft(context, session),
     // What the account can confirm a change with (ADR-0028 §3): its password, with a code while
     // two-factor is on, or one of its passkeys.
     factor: {
@@ -259,9 +260,9 @@ export const actions = {
     if (result.error === 'not-offered') error(404);
     return fail(409, { twoFactor: result.error });
   },
-  // Finishes it with a factor, the key this page showed and the app's first code, and shows the
-  // recovery codes this once. The password and the codes don't come back into the page (ADR-0011 §6,
-  // clarification, ADR-0028 §3); the key does, with the setup it belongs to.
+  // Finishes it with a factor, the key this page showed and the app's first code. The password and
+  // the codes don't come back into the page (ADR-0011 §6, clarification, ADR-0028 §3); the key
+  // does, with the setup it belongs to.
   finishTwoFactor: async ({ locals, request, cookies, getClientAddress }) => {
     const session = twoFactorSession(locals);
     const context = await authContext();
@@ -278,7 +279,7 @@ export const actions = {
       for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
       // The page loads with the session that replaced this one.
       locals.session = result.session;
-      return { twoFactor: 'on' as const, recoveryCodes: result.recoveryCodes };
+      return { twoFactor: 'on' as const };
     }
     if (factorFailed(result)) {
       const { status, data } = factorProblem('two-factor-on', result, context.clock.now());
@@ -304,18 +305,15 @@ export const actions = {
     // A head without a passkey, with the reason (ADR-0010 §3).
     return fail(403, { twoFactor: result.error });
   },
-  // Makes new recovery codes, with a factor (ADR-0028 §3); without one, the page asks for it.
+  // Makes new recovery codes, shown this once, with a factor (ADR-0028 §3, ADR-0030 §1); without
+  // one, the page asks for it.
   newRecoveryCodes: async ({ locals, request, getClientAddress }) => {
-    const session = twoFactorSession(locals);
+    const session = formSession(locals);
     const context = await authContext();
     const factor = factorOf(await request.formData(), request, getClientAddress());
     const result = await replaceRecoveryCodes(context, session, factor);
-    if (result.ok) return { twoFactor: 'new-codes' as const, recoveryCodes: result.recoveryCodes };
-    if (factorFailed(result)) {
-      const { status, data } = factorProblem('recovery-codes', result, context.clock.now());
-      return fail(status, data);
-    }
-    if (result.error === 'not-offered') error(404);
-    return fail(409, { twoFactor: result.error });
+    if (result.ok) return { recoveryCodes: result.recoveryCodes };
+    const { status, data } = factorProblem('recovery-codes', result, context.clock.now());
+    return fail(status, data);
   },
 } satisfies Actions;

@@ -49,6 +49,8 @@ export type FactorFailure =
   | { ok: false; error: 'incorrect' }
   /** The password was right, but the code is wrong or missing. */
   | { ok: false; error: 'incorrect-code' }
+  /** The account's last recovery code: only making new ones takes it (ADR-0030 §1). */
+  | { ok: false; error: 'last-code' }
   /** Not a passkey of the account, or not its answer to a challenge for this change and session. */
   | { ok: false; error: 'passkey' }
   /** Turned away unchecked, after repeated failures (ADR-0010 §2, clarification). */
@@ -121,6 +123,8 @@ export async function checkFactor(
     factor.password,
     code.success ? code.output : null,
     factor.client,
+    // Ten new ones are shown at sign-in and by making them, but not by every other change.
+    { keepLast: change !== 'recovery-codes' },
   );
   if (!signedIn.ok) return signedIn;
   await endSession(context, signedIn.cookies);
@@ -190,6 +194,7 @@ type SignInAgainResult =
   /** The new session's cookies. */
   | { ok: true; cookies: Cookie[] }
   | { ok: false; error: 'incorrect' | 'incorrect-code' }
+  | { ok: false; error: 'last-code' }
   | { ok: false; error: 'wait'; until: Temporal.Instant };
 
 /**
@@ -203,6 +208,7 @@ export async function signInAgain(
   password: unknown,
   code: Code | null,
   client: Client,
+  options?: { keepLast?: boolean },
 ): Promise<SignInAgainResult> {
   // Nothing is checked without a code that could be one.
   if (!code && (await twoFactorOn(context, session.accountId))) {
@@ -220,9 +226,10 @@ export async function signInAgain(
     cookie: cookieHeader(result.cookies),
     ...(client.userAgent ? { 'user-agent': client.userAgent } : {}),
   });
-  const coded = await codeSession(context, step, code);
+  const coded = await codeSession(context, step, code, options);
   if (coded.ok) return { ok: true, cookies: coded.cookies };
   if (coded.error === 'wait') return { ok: false, error: 'wait', until: coded.until };
+  if (coded.error === 'last-code') return { ok: false, error: 'last-code' };
   return { ok: false, error: 'incorrect-code' };
 }
 

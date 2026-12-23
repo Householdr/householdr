@@ -28,5 +28,5 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies, getC
   for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
   // The link is used up (ADR-0010 §1, clarification).
   cookies.delete(signUpCookie.name, signUpCookie.options);
-  return Response.json({ ok: true });
+  return Response.json({ recoveryCodes: result.recoveryCodes });
 };

@@ -143,7 +143,13 @@ describe('joining with a new account through the endpoints', () => {
       body: { ...fields, response },
     });
     expect(joined.response?.status).toBe(200);
-    expect(await joined.response?.json()).toEqual({ household: householdId });
+    expect(await joined.response?.json()).toEqual({
+      household: householdId,
+      // The new account's, shown this once (ADR-0030 §1).
+      recoveryCodes: expect.arrayContaining([
+        expect.stringMatching(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/),
+      ]) as string[],
+    });
     expect((joined.set.mock.calls as [string][]).map(([cookie]) => cookie)).toContain(
       '__Host-householdr.session_token',
     );

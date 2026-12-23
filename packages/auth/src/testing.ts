@@ -30,12 +30,13 @@ import {
   passkeys,
   plans,
   profileGuardians,
+  recoveryCodes,
   sessions,
   type Database,
   type JobQueue,
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   forgetAccountEmail,
   prepareAccountEmail,
@@ -47,6 +48,8 @@ import type { Cookie } from './cookies';
 import { counterKeys } from './counter-keys';
 import { factorChallenge, type Factor, type FactorChange } from './factor';
 import { addPasskey, confirmAddingPasskey, passkeyOptions, type PasskeysContext } from './passkeys';
+import { hashOf } from './links';
+import { giveRecoveryCodes } from './recovery-codes';
 import { sessionCookie, type Session } from './sessions';
 import type { Client, SignInContext } from './sign-in';
 import type { TotpKeys } from './totp-keys';
@@ -144,6 +147,25 @@ export async function testAccounts(url: string) {
         deviceType: 'singleDevice',
         backedUp: false,
       });
+    },
+    /** Gives the account at `email` ten new recovery codes, as signing up does (ADR-0030 §1). */
+    giveRecoveryCodes: async (email: string) => {
+      const [account] = await db
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(eq(accounts.email, email));
+      if (!account) throw new Error('No such account');
+      return giveTestRecoveryCodes({ db }, account.id);
+    },
+    /** The same, with all of them used but the one it returns. */
+    leaveOneRecoveryCode: async (email: string) => {
+      const [account] = await db
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(eq(accounts.email, email));
+      if (!account) throw new Error('No such account');
+      const codes = await giveTestRecoveryCodes({ db }, account.id);
+      return lastTestRecoveryCode({ db }, account.id, codes);
     },
     /**
      * A household named `name`, founded by the account at `email` as its head (ADR-0007 §2).
@@ -526,11 +548,27 @@ export function totpCode(key: string, at: Temporal.Instant = Temporal.Now.instan
   return String((hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 
+/** Ten recovery codes for `accountId`, as signing up gives them (ADR-0030 §1). */
+export const giveTestRecoveryCodes = ({ db }: { db: Database }, accountId: string) =>
+  db.transaction((tx) => giveRecoveryCodes(tx, accountId));
+
+/** One of the `codes` of `accountId`, as its last: the others are gone, as if they were used. */
+export async function lastTestRecoveryCode(
+  { db }: { db: Database },
+  accountId: string,
+  [last = '']: string[],
+) {
+  await db
+    .delete(recoveryCodes)
+    .where(and(eq(recoveryCodes.accountId, accountId), ne(recoveryCodes.hash, hashOf(last))));
+  return last;
+}
+
 /**
  * Turns two-factor on for the account of `session`, signed in with `cookie`, the way the security
  * page does, with `factor` and a code from the setup's key (ADR-0010 §2, ADR-0028 §3). As if that was
  * a while ago, the code isn't remembered as used, so a test can go on with the one the app shows now.
- * Returns the key, the recovery codes, and the session that replaced this one with its cookie.
+ * Returns the key, new recovery codes, and the session that replaced this one with its cookie.
  */
 export async function turnOnTestTwoFactor(
   context: TwoFactorContext,
@@ -548,8 +586,8 @@ export async function turnOnTestTwoFactor(
   await forgetCount(context.db, usedCodeKey(context, session.accountId, code));
   const replaced = finished.cookies.find(({ name }) => name === sessionCookie);
   if (!replaced) throw new Error('No new session');
-  const { recoveryCodes, session: now } = finished;
-  return { key, recoveryCodes, session: now, cookie: replaced };
+  const recoveryCodes = await giveTestRecoveryCodes(context, session.accountId);
+  return { key, recoveryCodes, session: finished.session, cookie: replaced };
 }
 
 /**

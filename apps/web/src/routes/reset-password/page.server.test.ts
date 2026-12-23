@@ -9,6 +9,7 @@ import {
 import {
   addTestPasskey,
   createTestAccount,
+  lastTestRecoveryCode,
   testPasswordFactor,
   testSignInContext,
   totpCode,
@@ -67,7 +68,7 @@ const linked = async (twoFactor = false, passkey = false) => {
   );
   const prepared = await prepareAccountEmail(test.context, rows[0]?.id ?? '');
   if (prepared?.kind !== 'password-reset') throw new Error('No link');
-  return { email, token: prepared.link.split('/').at(-1) ?? '', key, recoveryCodes };
+  return { id, email, token: prepared.link.split('/').at(-1) ?? '', key, recoveryCodes };
 };
 
 /** A session of the account at `email`, and the cookie that carries it. */
@@ -249,6 +250,14 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
       location: '/sign-in?password=changed',
     });
     expect(remove).toHaveBeenCalledOnce();
+  });
+
+  it('shows ten new recovery codes after the last one, before the sign-in page (ADR-0030 §1)', async () => {
+    const { id, token, recoveryCodes } = await linked(true);
+    const last = await lastTestRecoveryCode(test.context, id, recoveryCodes);
+    const { returned } = await submit(token, newPassword, on, last);
+    expect(returned).toMatchObject({ saved: true });
+    expect((returned as { recoveryCodes: string[] }).recoveryCodes).toHaveLength(10);
   });
 
   it('says in whole seconds how long to wait after wrong codes', async () => {

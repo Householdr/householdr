@@ -5,7 +5,7 @@ import { m } from '#lib/paraglide/messages.js';
 /** What a change's form action said about the factor that came with it (ADR-0028 §3). */
 interface FactorForm {
   change?: string;
-  factor?: 'factor' | 'incorrect' | 'incorrect-code' | 'passkey' | 'wait';
+  factor?: 'factor' | 'incorrect' | 'incorrect-code' | 'last-code' | 'passkey' | 'wait';
   /** How long to wait, after repeated failures. */
   seconds?: number;
 }
@@ -56,6 +56,8 @@ export function useFactor(data: () => FactorData, passkeys: PasskeyAttempts) {
         return { message: m['security.incorrect-password'](), field: 'password' as const };
       case 'incorrect-code':
         return { message: m['security.factor-incorrect-code'](), field: 'code' as const };
+      case 'last-code':
+        return { message: m['security.factor-last-code'](), field: 'code' as const };
       case 'passkey':
         return { message: passkeyFailed };
       case 'wait':
