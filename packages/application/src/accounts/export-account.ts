@@ -5,6 +5,7 @@ import {
   inHousehold,
   passkeys,
   pushSubscriptions,
+  securityRecords,
   sentPushes,
   sessions,
   unsubscribeTokens,
@@ -123,6 +124,16 @@ async function aboutAccount(db: Database, account: string, now: Date) {
       .from(sessions)
       .where(eq(sessions.userId, account))
       .orderBy(asc(sessions.createdAt)),
+    signIns: await db
+      .select({
+        at: securityRecords.signedInAt,
+        ipAddress: securityRecords.ipAddress,
+        browser: securityRecords.browser,
+        system: securityRecords.system,
+      })
+      .from(securityRecords)
+      .where(eq(securityRecords.accountId, account))
+      .orderBy(asc(securityRecords.signedInAt)),
     notificationPreferences: {
       channels: preferences.channels,
       quietHours: preferences.quietHours,

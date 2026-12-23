@@ -103,7 +103,7 @@ const waiting = async (accountId: string) =>
 const signInWith = async (email: string, input: { code?: string; recoveryCode?: string }) => {
   const first = await signInWithPassword(test.context, { email, password }, client);
   if (first.ok || first.error !== 'needs-code') throw new Error('No code asked');
-  return signInWithCode(test.context, headersWith(...first.cookies), input);
+  return signInWithCode(test.context, headersWith(...first.cookies), input, client);
 };
 
 /** Waits, at most 10 seconds, until a query waits for the transaction of connection `pid`. */
@@ -590,7 +590,12 @@ describe('the secrets of two-factor (ADR-0012 §4, ADR-0017 §7)', () => {
     const first = await signInWithPassword(rotated, { email: person.email, password }, client);
     if (first.ok || first.error !== 'needs-code') throw new Error('No code asked');
     expect(
-      await signInWithCode(rotated, headersWith(...first.cookies), { code: totpCode(on.key) }),
+      await signInWithCode(
+        rotated,
+        headersWith(...first.cookies),
+        { code: totpCode(on.key) },
+        client,
+      ),
     ).toMatchObject({ ok: true });
     const withCode = testPasswordFactor(password, on.recoveryCodes[0]);
     expect(await replaceRecoveryCodes(rotated, on.session, withCode)).toMatchObject({ ok: true });
@@ -676,7 +681,7 @@ describe('without TOTP keys (ADR-0010 §2, ADR-0017 §7)', () => {
         (await currentSession(test.context.auth, headersWith(...first.cookies))).session,
       ).toBeNull();
       await expect(
-        signInWithCode(keyless(), headersWith(...first.cookies), code),
+        signInWithCode(keyless(), headersWith(...first.cookies), code, client),
       ).rejects.toThrow();
     }
     expect(await sessionsOf(session.accountId)).toEqual(before);
@@ -697,9 +702,9 @@ describe('without TOTP keys (ADR-0010 §2, ADR-0017 §7)', () => {
     const { email, key, recoveryCodes } = await turnedOn();
     const typed = input(key, recoveryCodes);
     for (let i = 0; i < 6; i++) {
-      await expect(signInWithCode(keyless(), await keylessStep(email), typed)).rejects.toThrow(
-        'Secret',
-      );
+      await expect(
+        signInWithCode(keyless(), await keylessStep(email), typed, client),
+      ).rejects.toThrow('Secret');
     }
     // With the keys back it still works, once, and with no wait.
     expect(await signInWith(email, typed)).toMatchObject({ ok: true });
@@ -713,7 +718,7 @@ describe('without TOTP keys (ADR-0010 §2, ADR-0017 §7)', () => {
     for (const counted of [1, 2]) {
       const [, answer] = await Promise.all([
         expect(
-          signInWithCode(keyless(), await keylessStep(email), { code: totpCode(key) }),
+          signInWithCode(keyless(), await keylessStep(email), { code: totpCode(key) }, client),
         ).rejects.toThrow('Secret'),
         signInWith(email, { code: wrong }),
       ]);

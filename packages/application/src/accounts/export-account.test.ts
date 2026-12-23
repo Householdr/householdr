@@ -15,6 +15,7 @@ import {
   passkeys,
   profileGuardians,
   pushSubscriptions,
+  securityRecords,
   sentPushes,
   sessions,
   shareChanges,
@@ -86,6 +87,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     in: 'channels quiet_start quiet_end email_fallback',
     out: 'account_id version',
     why: 'an id, and how updates are made',
+  },
+  'auth.security_records': {
+    in: 'signed_in_at ip_address browser system',
+    out: 'id account_id',
+    why: 'ids',
   },
   'auth.sent_pushes': { in: 'sent_at', out: 'id account_id', why: 'ids' },
   'auth.unsubscribe_tokens': {
@@ -345,6 +351,13 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       auth: 'secret-auth',
       createdAt: at,
     });
+    await db.insert(securityRecords).values({
+      accountId: id,
+      signedInAt: at,
+      ipAddress: '192.0.2.1',
+      browser: 'Firefox',
+      system: 'Android',
+    });
     await db.insert(sentPushes).values({ accountId: id, sentAt: at });
     await db
       .insert(unsubscribeTokens)
@@ -377,6 +390,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       newEmailToConfirm: 'new@example.org',
       signIn: { password: true, twoFactor: false, passkeys: [{ ...device, addedAt: then }] },
       sessions: [{ ...device, startedAt: then, lastUsedAt: then, until: until.toISOString() }],
+      signIns: [{ at: then, ipAddress: '192.0.2.1', ...device }],
       notificationPreferences: {
         channels: expect.any(Object) as object,
         quietHours: { start: expect.any(String) as string, end: expect.any(String) as string },

@@ -100,7 +100,7 @@ export async function createHouseholdWithPasskey(
   token: string | undefined,
   headers: Headers,
   input: unknown,
-  client: Pick<Client, 'userAgent'>,
+  client: Client,
 ): Promise<CreateHouseholdWithPasskeyResult> {
   if (!token || token.length > 256) return { ok: false, error: 'expired' };
   const fields = parsedFields(context, input);

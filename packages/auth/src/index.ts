@@ -71,6 +71,7 @@ export {
   type TwoFactorContext,
   type TwoFactorSetup,
 } from './two-factor';
+export { deleteExpiredSecurityRecords } from './security-records';
 export { codeAwaited, signInWithCode, type CodeResult } from './two-factor-sign-in';
 export {
   currentSession,
