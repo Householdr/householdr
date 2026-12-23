@@ -84,6 +84,7 @@ describe('the language of a page (ADR-0016 §1)', () => {
 describe('the security headers (ADR-0017 §4)', () => {
   it('are on every response', async () => {
     const headers = (await respond(harden)).headers;
+    expect(headers.get('cache-control')).toBe('private, no-store');
     expect(headers.get('strict-transport-security')).toBe('max-age=63072000');
     expect(headers.get('x-content-type-options')).toBe('nosniff');
     expect(headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
@@ -194,7 +195,7 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     const [cookie] = result.cookies;
     if (!cookie) throw new Error('No cookie');
     const locals = {} as App.Locals;
-    const response = await respond(authenticate, { cookie: sent(cookie) }, locals, {
+    await respond(authenticate, { cookie: sent(cookie) }, locals, {
       [sessionCookie]: cookie.value,
     });
     expect(locals.session).toEqual({
@@ -202,15 +203,12 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
       accountId,
       culture: 'en-BE',
     });
-    // No copy of their page stays in the browser.
-    expect(response.headers.get('cache-control')).toBe('private, no-store');
   });
 
   it('is no one without a cookie, or with one that isn’t a session', async () => {
     const locals = {} as App.Locals;
-    const response = await respond(authenticate, {}, locals);
+    await respond(authenticate, {}, locals);
     expect(locals.session).toBeNull();
-    expect(response.headers.has('cache-control')).toBe(false);
     const forged = { name: sessionCookie, value: 'forged.forged', options: { path: '/' } };
     await respond(authenticate, { cookie: sent(forged) }, locals, { [sessionCookie]: 'forged' });
     expect(locals.session).toBeNull();
