@@ -5,11 +5,14 @@ import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
 
 /**
  * Why no passkey was added: the endpoints' error codes, the browser made none, the device has one
- * already, or no answer came once it was sent.
+ * already, or no clear answer came once it was sent.
  */
 type Problem =
   | { error: 'expired' | 'needs-code' | 'incorrect-code' | 'failed' | 'exists' | 'unsure' }
   | { error: 'wait'; seconds: number };
+
+/** The codes the endpoints answer with when they refuse. */
+const refusals = ['expired', 'needs-code', 'incorrect-code', 'failed', 'wait'];
 
 /**
  * How long a challenge is tried again for, when making the passkey was cancelled: a little under
@@ -45,15 +48,19 @@ export function usePasskeyRecovery() {
     supported = passkeysSupported();
   });
 
-  /** Posts `body` to one of the endpoints; what it refused is kept, and null returned. */
-  async function post(path: string, body: unknown) {
+  /**
+   * Posts `body` to one of the endpoints; why it was refused is kept, and null returned. An answer
+   * without one of the endpoints' own codes, such as a server error, is `unclear`.
+   */
+  async function post(path: string, body: unknown, unclear: 'failed' | 'unsure') {
     const response = await fetch(path, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
     if (response.ok) return response;
-    problem = ((await response.json().catch(() => null)) as Problem | null) ?? { error: 'failed' };
+    const refused = (await response.json().catch(() => null)) as Problem | null;
+    problem = refused && refusals.includes(refused.error) ? refused : { error: unclear };
     if (['needs-code', 'incorrect-code', 'wait'].includes(problem.error)) codeAsked = true;
     attempts += 1;
     return null;
@@ -69,7 +76,7 @@ export function usePasskeyRecovery() {
       if (given && performance.now() - given.at > triedAgainFor) given = null;
       if (!given) {
         const at = performance.now();
-        const started = await post('/reset-password/passkey/options', { code });
+        const started = await post('/reset-password/passkey/options', { code }, 'failed');
         if (!started) return;
         given = { options: (await started.json()) as PublicKeyCredentialCreationOptionsJSON, at };
         code = '';
@@ -81,7 +88,7 @@ export function usePasskeyRecovery() {
       given = null;
       sent = true;
       const response = credential.toJSON() as unknown;
-      if (!(await post('/reset-password/passkey', { response }))) return;
+      if (!(await post('/reset-password/passkey', { response }, 'unsure'))) return;
       // Every session ended, so the page's data loads anew.
       await goto(resolve('/sign-in?passkey=added'), { refreshAll: true });
     } catch (error) {

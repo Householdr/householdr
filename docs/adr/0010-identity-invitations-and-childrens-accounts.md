@@ -301,8 +301,9 @@ A child can take part in three ways, in increasing independence:
 > **Clarification (2026-12-23):** the e-mail link registers a new passkey for an account that **has a
 > passkey**, since it is for someone who lost theirs. It signs nobody in: every session ends, and the
 > member then signs in with the new passkey. The account's **other passkeys and its password stay**,
-> since the app can't tell which passkey was on the lost device. The e-mail about the recovery and the
-> sign-in page say so, and how to remove a lost device's passkey on the security page.
+> since the app can't tell which passkey was on the lost device. The e-mail about the recovery says
+> that they still work. The e-mail and the sign-in page both say how to remove a lost device's
+> passkey on the security page.
 
 ### 9. Guardians and parental consent
 
