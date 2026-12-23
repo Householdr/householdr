@@ -41,7 +41,7 @@ vi.mock('@householdr/application', async (original) => {
 });
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
-let context: HouseholdSignUpContext;
+let context: HouseholdSignUpContext & Pick<typeof test.context, 'queue'>;
 const terms = { url: 'https://householdr.example.org/terms', version: '2026-10-01' };
 
 beforeAll(async () => {

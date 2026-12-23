@@ -483,6 +483,9 @@ export const testTotpKeys = (): TotpKeys => ({
   keys: new Map([[1, randomBytes(32).toString('base64')]]),
 });
 
+/** Takes jobs and does none; tests of what is sent start a real queue (`startTestQueue`). */
+export const idleQueue = { send: () => Promise.resolve(null) } as unknown as JobQueue;
+
 /** What signing in needs, over a fresh database and with a clock the test sets (TEST-11). */
 export async function testSignInContext() {
   const { db, close } = await testDatabase();
@@ -493,7 +496,8 @@ export async function testSignInContext() {
     db,
     clock: settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z')),
     counterKey: counterKeys(secret),
-  } satisfies SignInContext;
+    queue: idleQueue,
+  } satisfies SignInContext & { queue: JobQueue };
   return { context, close, secret, totpKeys };
 }
 

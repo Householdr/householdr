@@ -97,6 +97,9 @@
     <Button type="submit" class="mt-2 w-full">{m['sign-in.submit']()}</Button>
   </form>
 
+  {#if data.flags['device-sign-in']}
+    <p><a href={resolve('/sign-in/device')} class="underline">{m['sign-in.device']()}</a></p>
+  {/if}
   {#if data.flags['password-reset']}
     <p>
       <a href={resolve('/forgot-password')} class="underline">{m['sign-in.forgot-password']()}</a>

@@ -70,7 +70,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'only whether there is a password, never its hash; the tokens are always empty',
   },
   'auth.sessions': {
-    in: 'browser system created_at updated_at expires_at',
+    in: 'browser system created_at updated_at expires_at approved',
     out: 'id token user_id ip_address user_agent',
     why: 'ids, a secret, and two that are always empty',
   },
@@ -90,9 +90,17 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'an id, and how updates are made',
   },
   'auth.security_records': {
-    in: 'occurred_at ip_address browser system',
+    in: 'occurred_at ip_address browser system kind',
     out: 'id account_id',
     why: 'ids',
+  },
+  'auth.known_browsers': {
+    out: 'id account_id browser_hash used_at',
+    why: 'a hash that says nothing without the browser’s own cookie',
+  },
+  'auth.device_requests': {
+    out: 'id device_hash code_hash browser system created_at expires_at account_id approved_by_session used_at',
+    why: 'hashes of what no longer works; the device is in its security records',
   },
   'auth.sent_pushes': { in: 'sent_at', out: 'id account_id', why: 'ids' },
   'auth.unsubscribe_tokens': {
@@ -364,6 +372,14 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       browser: 'Firefox',
       system: 'Android',
     });
+    await db.insert(securityRecords).values({
+      accountId: id,
+      kind: 'device-approval',
+      occurredAt: at,
+      ipAddress: '2001:db8::7',
+      browser: 'Safari',
+      system: 'iPadOS',
+    });
     await db.insert(sentPushes).values({ accountId: id, sentAt: at });
     await db
       .insert(unsubscribeTokens)
@@ -395,8 +411,19 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       },
       newEmailToConfirm: 'new@example.org',
       signIn: { password: true, twoFactor: false, passkeys: [{ ...device, addedAt: then }] },
-      sessions: [{ ...device, startedAt: then, lastUsedAt: then, until: until.toISOString() }],
+      sessions: [
+        {
+          ...device,
+          startedAt: then,
+          lastUsedAt: then,
+          until: until.toISOString(),
+          approvedOnOtherDevice: false,
+        },
+      ],
       signIns: [{ at: then, ipAddress: '192.0.2.1', ...device }],
+      deviceApprovals: [
+        { at: then, ipAddress: '2001:db8::7', browser: 'Safari', system: 'iPadOS' },
+      ],
       notificationPreferences: {
         channels: expect.any(Object) as object,
         quietHours: { start: expect.any(String) as string, end: expect.any(String) as string },

@@ -60,10 +60,12 @@ export async function signedInRecently(
   session: Session,
 ): Promise<boolean> {
   const [row] = await context.db
-    .select({ createdAt: sessions.createdAt })
+    .select({ createdAt: sessions.createdAt, approved: sessions.approved })
     .from(sessions)
     .where(eq(sessions.id, session.id));
-  if (!row) return false;
+  // Another device's approval started it, so the person hasn't shown yet that it is them (ADR-0010
+  // §4, clarification). Confirming it puts a new session in its place.
+  if (!row || row.approved) return false;
   const signedInAt = Temporal.Instant.fromEpochMilliseconds(row.createdAt.getTime());
   return Temporal.Duration.compare(context.clock.now().since(signedInAt), recentSignIn) < 0;
 }

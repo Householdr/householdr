@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { Clock } from '@householdr/application';
 import {
   accountEmails,
   accounts,
@@ -21,7 +22,6 @@ import {
   signUpLinkId,
   type Link,
 } from './links';
-import type { SignInContext } from './sign-in';
 
 /** What preparing and finishing an account e-mail needs from the app. */
 export interface AccountEmailContext {
@@ -106,7 +106,7 @@ export function queueEmailChangedEmail(
  */
 export async function startEmailChange(
   tx: Transaction,
-  { queue, clock }: Pick<SignInContext, 'clock'> & { queue: JobQueue },
+  { queue, clock }: { queue: JobQueue; clock: Clock },
   { accountId, email, send }: { accountId: string; email: string; send: boolean },
 ) {
   await forgetEmailChanges(tx, accountId);
@@ -312,7 +312,7 @@ export async function forgetAccountEmail(context: AccountEmailContext, id: strin
  * most about 34 hours in all, so only one whose job ended without a last try, or never ran while
  * the worker was down, is that old (ADR-0012 §5, clarification).
  */
-export async function deleteOldAccountEmails(context: Pick<SignInContext, 'db' | 'clock'>) {
+export async function deleteOldAccountEmails(context: { db: Database; clock: Clock }) {
   const before = context.clock.now().subtract({ hours: 3 * 24 });
   await context.db
     .delete(accountEmails)

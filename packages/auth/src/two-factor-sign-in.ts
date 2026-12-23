@@ -6,12 +6,13 @@ import {
   withdrawAttempt,
   type Database,
   type Transaction,
+  type JobQueue,
 } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { cookiesFrom, type Cookie } from './cookies';
-import { recordSignIn } from './security-records';
+import { finishSignIn } from './known-browsers';
 import type { Client, SignInContext, StartedSession } from './sign-in';
 import { stepCookie, stepIn, stepOf } from './two-factor-step';
 import { forgetFailuresAfter, signInWaits, waitAfter } from './waits';
@@ -146,14 +147,14 @@ export async function codeAwaited(context: Pick<SignInContext, 'auth' | 'db'>, h
  * one is recorded, as from `client` (ADR-0012 §2).
  */
 export async function signInWithCode(
-  context: SignInContext,
+  context: SignInContext & { queue: JobQueue },
   headers: Headers,
   input: unknown,
   client: Client,
 ): Promise<CodeResult> {
   const result = await codeSession(context, headers, input);
   if (!result.ok) return result;
-  await recordSignIn(context, result.accountId, client);
+  await finishSignIn(context, result.accountId, client);
   return { ok: true, cookies: result.cookies };
 }
 

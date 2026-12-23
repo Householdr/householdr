@@ -57,6 +57,7 @@ const on = {
   'head-proposals': false,
   'email-change': false,
   'former-households': false,
+  'device-sign-in': false,
 };
 let next = 0;
 
