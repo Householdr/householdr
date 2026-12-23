@@ -48,12 +48,6 @@
     <p>{m['home.none']()}</p>
     <p>{m['home.invitation']()}</p>
     <p>{m['home.start']()}</p>
-    <a
-      href={resolve('/households/new')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['new-household.title']()}
-    </a>
   {/if}
 
   {#if data.restorable.length > 0}
@@ -77,6 +71,13 @@
       </ul>
     </section>
   {/if}
+
+  <a
+    href={resolve('/households/new')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['new-household.title']()}
+  </a>
 
   <a
     href={resolve('/account')}
