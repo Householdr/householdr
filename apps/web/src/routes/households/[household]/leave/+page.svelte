@@ -63,7 +63,10 @@
         <p class="mt-2 text-sm text-muted-foreground">{leave.naming}</p>
       </fieldset>
     {/if}
-    <fieldset class="flex min-w-0 flex-col gap-2">
+    <fieldset
+      class="flex min-w-0 flex-col gap-2"
+      aria-describedby={leave.closes ? undefined : 'shown-as-hint'}
+    >
       <legend class="mb-2 font-semibold">{m['leave.shown-as']()}</legend>
       {#each leave.options as option (option.value)}
         <!-- The label around the radio makes the whole line its target (UI-8). -->
@@ -80,6 +83,11 @@
           <span class="wrap-break-word">{option.label}</span>
         </label>
       {/each}
+      {#if !leave.closes}
+        <p id="shown-as-hint" class="mt-2 text-sm text-muted-foreground">
+          {m['leave.shown-as-hint']()}
+        </p>
+      {/if}
     </fieldset>
     <Button type="submit" variant="destructive" class="w-full">
       {leave.closes ? m['leave.submit-closes']() : m['leave.submit']()}
