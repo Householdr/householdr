@@ -79,7 +79,6 @@ const on = {
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
-  'profile-deletion': false,
   'head-proposals': false,
   'email-change': false,
   'former-households': false,

@@ -24,11 +24,7 @@ export const load = (async ({ locals, url }) => {
   return {
     rebalance: result.rebalance,
     members: result.members.map(shown),
-    // Whose profile a head may delete, behind its release flag (CODE-20).
-    former: result.former.map(({ deletes, ...balance }) => ({
-      ...shown(balance),
-      deletes: locals.flags['profile-deletion'] ? deletes : null,
-    })),
+    former: result.former.map(shown),
     you: context.member.id,
     // Right after a head deleted a former member's profile, whose page leads back here.
     deleted: url.searchParams.has('deleted'),

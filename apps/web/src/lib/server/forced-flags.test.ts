@@ -11,7 +11,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'push-notifications': true,
     'morning-email': true,
     reminders: true,
-    'profile-deletion': false,
     'head-proposals': false,
     'email-change': false,
     'former-households': false,
