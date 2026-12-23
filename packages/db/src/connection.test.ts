@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { connect, type Database, type Transaction } from './connection';
 import { breakConnections, testDatabase } from './testing';
 
@@ -56,6 +56,32 @@ describe('a connection that breaks (CODE-3)', () => {
       expect(reported[0]).toMatchObject({ code: '57P01' });
       expect(await backend(db)).not.toBe(pid);
     } finally {
+      await close();
+    }
+  });
+});
+
+describe('a query when every connection is in use (CODE-3)', () => {
+  it('fails after ten seconds, and runs again once one is free', async () => {
+    const { db, close } = await connected();
+    const clients = await Promise.all(
+      Array.from({ length: db.$client.options.max }, () => db.$client.connect()),
+    );
+    // Only the wait: the driver itself goes on in real time.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const failed = vi.fn();
+      const waiting = backend(db).catch(failed);
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(failed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await waiting;
+      expect(failed).toHaveBeenCalledOnce();
+      clients.pop()?.release();
+      expect(await backend(db)).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+      for (const client of clients) client.release();
       await close();
     }
   });

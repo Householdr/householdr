@@ -64,8 +64,8 @@ Every setting is explained in the file itself. With Compose, set at least:
 - **`SESSION_SECRET`**: generate it with `openssl rand -base64 32`. With fewer than 32 characters,
   `web` and `worker` don't start.
 - **`TOTP_ENCRYPTION_KEYS`** and **`TOTP_ENCRYPTION_KEY_CURRENT`**, for two-factor authentication:
-  `1:` followed by a key from `openssl rand -base64 32`, and `1`. Leave both empty for an instance
-  without two-factor: it isn't offered then, and heads secure their account with a passkey. Once
+  `1:` followed by a key from `openssl rand -base64 32`, and `1`. With a key of fewer than 43
+  characters, `web` doesn't start. Leave both empty for an instance without two-factor: it isn't offered then, and heads secure their account with a passkey. Once
   someone has two-factor on, keep the keys, and a copy of them: see [Backups](#backups).
 - **`SMTP_HOST`**, **`SMTP_PORT`**, **`SMTP_USER`**, **`SMTP_PASSWORD`** and **`MAIL_FROM`**.
 - **`VAPID_PUBLIC_KEY`**, **`VAPID_PRIVATE_KEY`** and **`VAPID_SUBJECT`**, for push notifications: see
@@ -105,6 +105,9 @@ it didn't. Once `web` is up, it answers on this server:
 ```sh
 curl -fsS http://127.0.0.1:3000/health
 ```
+
+`web` and `worker` wait at most 10 seconds for a connection to the database. After that, a page shows
+an error, and the worker tries again by itself.
 
 ### Changing a database password
 
