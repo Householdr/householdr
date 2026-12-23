@@ -18,14 +18,16 @@ import {
   type Absence,
   type Availability,
   type AllocationMember,
-  type AllocationTask,
   type PlannedOccurrence,
   type PlanWeek,
+  type UnassignedCause,
   type Window,
 } from '@householdr/domain';
 import { and, eq, gt } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
 import { balancesOf } from '../ledger/balances';
+import { rulesByTask } from '../tasks/task-rules';
+import { allocationTasks } from './allocation-tasks';
 import { fairPortions } from './fair-portions';
 import { awayIn, type Planning } from './planning';
 
@@ -154,12 +156,12 @@ async function reallocateIn(
 
   const zoned = (at: Date) =>
     Temporal.Instant.fromEpochMilliseconds(at.getTime()).toZonedDateTimeISO(timeZone);
-  const unassign: string[] = [];
+  const unassign: { id: string; cause: UnassignedCause }[] = [];
   const affected = rows.flatMap((row) => {
     if (row.memberId !== memberId || row.status !== 'open') return [];
     const window = { start: zoned(row.windowStart), end: zoned(row.windowEnd) };
     const left = rule.left(window, availability);
-    if (left === null) unassign.push(row.id);
+    if (left === null) unassign.push({ id: row.id, cause: 'nobody eligible' });
     if (!left) return [];
     const date = Temporal.PlainDate.from(row.date);
     const occurrence: PlannedOccurrence = {
@@ -188,13 +190,21 @@ async function reallocateIn(
     calendar,
     rebalanceRate: rebalanceRates[planning.rebalance],
     members: others,
-    // As when drafting: each member's own burden, from their answers in the comparison game
-    // (ADR-0003 §1–§4).
-    tasks: Array.from(durations, ([id, duration]): AllocationTask => ({
+    // As when drafting, by the rules heads have set now: the plan doesn't keep those it was drafted
+    // by, and nobody is given a task that isn't for them any more. But without same-person links:
+    // the allocator would pair these occurrences among themselves, so one whose own partner is done
+    // or someone else's would be joined to a later one it doesn't belong with (ADR-0001 §7).
+    tasks: allocationTasks(
+      Array.from(durations, ([id, duration]) => ({ id, duration })),
+      others,
+      await rulesByTask(tx),
+      burdenOf,
+    ).map(({ id, duration, burden, minimumAge, constraints }) => ({
       id,
       duration,
-      burden: new Map(others.map((member) => [member.id, burdenOf(id, member.id)])),
-      constraints: new Map(),
+      burden,
+      constraints,
+      ...(minimumAge !== undefined && { minimumAge }),
     })),
     occurrences: affected.map(({ occurrence }) => occurrence),
     preAssigned: new Map(),
@@ -218,16 +228,18 @@ async function reallocateIn(
       .where(eq(assignments.id, idOf(given.occurrence)));
   }
   if (rule.nobody === 'unassigned') {
-    unassign.push(...allocation.unassigned.map(({ occurrence }) => idOf(occurrence)));
+    for (const { occurrence, cause } of allocation.unassigned) {
+      unassign.push({ id: idOf(occurrence), cause });
+    }
   }
-  for (const id of unassign) {
+  for (const { id, cause } of unassign) {
     await tx
       .update(assignments)
       .set({
         memberId: null,
         cost: null,
         reason: null,
-        unassignedCause: 'nobody eligible',
+        unassignedCause: cause,
         version: nextVersion(assignments),
       })
       .where(eq(assignments.id, id));

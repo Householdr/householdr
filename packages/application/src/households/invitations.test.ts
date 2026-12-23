@@ -1,9 +1,19 @@
-import { accounts, inHousehold, invitations, passkeys, type Database } from '@householdr/db';
+import {
+  accounts,
+  inHousehold,
+  invitations,
+  members,
+  passkeys,
+  type Database,
+} from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { settableClock } from '../testing';
+import { planningOf } from '../plans/planning';
+import { lockWaits, settableClock } from '../testing';
 import { addAdult } from './add-adult';
 import { createHousehold } from './create-household';
+import { endMembership } from './end-membership';
 import { acceptInvitation, invite, openInvitation, revokeInvitation } from './invitations';
 import { membership, viewHousehold } from './membership';
 
@@ -159,6 +169,9 @@ describe('openInvitation (ADR-0010 §5)', () => {
   });
 });
 
+/** Waits until `count` connections to this database wait for another one's lock. */
+const blocked = (count: number) => expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(count);
+
 describe('acceptInvitation (ADR-0010 §5)', () => {
   it('links the account to the profile, uses up the link, and shows heads who accepted', async () => {
     const { head, kim, clock } = await household();
@@ -228,6 +241,44 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
       ok: false,
       error: 'expired',
     });
+  });
+  it('waits for a head making a new link at the same moment, after which the old one is expired', async () => {
+    const { head, kim, clock } = await household();
+    const { token } = await linkFor(head, kim);
+    const sam = await newAccount();
+    let both!: Promise<PromiseSettledResult<unknown>[]>;
+    await inHousehold(db, head.householdId, async (tx) => {
+      // Holds the profile, so that both wait for it: the new link first, then accepting the old.
+      await tx.select().from(members).where(eq(members.id, kim)).for('update');
+      const made = invite(head, { member: kim });
+      both = Promise.allSettled([made]);
+      await blocked(1);
+      both = Promise.allSettled([made, acceptInvitation({ db, clock }, sam.id, token)]);
+      await blocked(2);
+    });
+    expect(await both).toMatchObject([
+      { status: 'fulfilled', value: { ok: true } },
+      { status: 'fulfilled', value: { ok: false, error: 'expired' } },
+    ]);
+  });
+
+  it('waits for a head removing the profile at the same moment, after which it is expired', async () => {
+    const { head, kim, clock } = await household();
+    const { token } = await linkFor(head, kim);
+    const sam = await newAccount();
+    const { householdId } = head;
+    let accepted!: ReturnType<typeof acceptInvitation>;
+    await inHousehold(db, householdId, async (tx) => {
+      // As removing them does: the household, then the profile, then its link.
+      const planning = await planningOf(tx, { lock: true });
+      await tx.select().from(members).where(eq(members.id, kim)).for('update');
+      accepted = acceptInvitation({ db, clock }, sam.id, token);
+      accepted.catch(() => undefined);
+      await blocked(1);
+      const now = clock.now();
+      await endMembership(tx, { householdId, planning, now }, kim, { showsName: false });
+    });
+    expect(await accepted).toEqual({ ok: false, error: 'expired' });
   });
 });
 

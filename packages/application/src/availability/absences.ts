@@ -322,6 +322,8 @@ export async function addAwayPeriod(
     return { ok: false, error: 'not-allowed' };
   }
   return inHousehold(context.db, context.householdId, async (tx): Promise<AddAwayPeriodResult> => {
+    // As settling locks it, so that a week never settles without it.
+    await planningOf(tx, { lock: true });
     const { firstDay, lastDay } = v.parse(days, input);
     const ends = unplannableEnds({ from: firstDay, to: lastDay }, await today(tx, context));
     // With no end refused, both are days; the last two checks only tell TypeScript so.
@@ -363,6 +365,8 @@ export async function removeAwayPeriod(
   if (!parsed.success) return { ok: false, error: 'not-found' };
   const { period } = parsed.output;
   return inHousehold(context.db, context.householdId, async (tx) => {
+    // As settling locks it, so that a week never settles with it still there.
+    await planningOf(tx, { lock: true });
     const date = await today(tx, context);
     const removed = await tx
       .delete(awayPeriods)

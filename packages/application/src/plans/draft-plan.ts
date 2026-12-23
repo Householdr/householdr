@@ -18,7 +18,6 @@ import {
   planWeek,
   rebalanceRates,
   weekOccurrences,
-  type AllocationTask,
   type PlannedOccurrence,
   type PlanTask,
   type PlanWeek,
@@ -36,6 +35,7 @@ import { timingColumns, timingOf } from '../tasks/stored-task';
 import { rulesByTask } from '../tasks/task-rules';
 import { carriedLinks } from './carried-links';
 import { membersOf } from './allocation-members';
+import { allocationTasks } from './allocation-tasks';
 import {
   awayIn,
   awaySince,
@@ -257,15 +257,13 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
     calendar,
     rebalanceRate: rebalanceRates[planning.rebalance],
     members: people,
-    // Each member's own burden, from their answers in the comparison game, around the prior of
-    // 1.0 for a custom task (ADR-0003 §1–§4); a change counts from the next draft (§4).
-    tasks: household.map(({ task }): AllocationTask => ({
-      id: task.id,
-      duration: task.duration,
-      burden: new Map(people.map((member) => [member.id, burdenOf(task.id, member.id)])),
-      // Who it is for: old enough, and as heads bound, excluded or allowed (ADR-0001 §3).
-      ...(rules.get(task.id) ?? { constraints: new Map() }),
-    })),
+    // A change to a burden counts from the next draft (ADR-0003 §4).
+    tasks: allocationTasks(
+      household.map(({ task }) => task),
+      people,
+      rules,
+      burdenOf,
+    ),
     occurrences: weekResult.occurrences,
     // Those still in the week, for members who are still in the allocation.
     preAssigned: new Map(
