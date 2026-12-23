@@ -210,10 +210,9 @@ export async function signInAgain(
   }
   const email = await accountAddress(context, session);
   const result = await signInWithPassword(context, { email, password }, client);
-  if (result.ok) return result;
-  if (result.error !== 'needs-code') {
-    return result.error === 'wait' ? result : { ok: false, error: 'incorrect' };
-  }
+  if (result.ok) return { ok: true, cookies: result.cookies };
+  if (result.error === 'wait') return { ok: false, error: 'wait', until: result.until };
+  if (result.error !== 'needs-code') return { ok: false, error: 'incorrect' };
   // Two-factor was turned on since: there is no code to check.
   if (!code) return { ok: false, error: 'incorrect-code' };
   // The step the right password started goes no further than here.
@@ -222,8 +221,9 @@ export async function signInAgain(
     ...(client.userAgent ? { 'user-agent': client.userAgent } : {}),
   });
   const coded = await signInWithCode(context, step, code);
-  if (coded.ok) return coded;
-  return coded.error === 'wait' ? coded : { ok: false, error: 'incorrect-code' };
+  if (coded.ok) return { ok: true, cookies: coded.cookies };
+  if (coded.error === 'wait') return { ok: false, error: 'wait', until: coded.until };
+  return { ok: false, error: 'incorrect-code' };
 }
 
 /** `cookies` as a request's `cookie` header carries them. */
