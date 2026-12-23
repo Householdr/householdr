@@ -206,7 +206,23 @@ docker compose exec worker /nodejs/bin/node build/operator.js lift --email perso
 ```
 
 The account signs in as before. If it was the head of a household that went on, it is an adult member
-there now, and a head can propose it as head again.
+there now, and a head can propose it as head again. Lifting doesn't reopen a household that was
+closed.
+
+These list the suspensions there are, to review them every month:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select account_id, reason, case_number, suspended_at from auth.suspensions
+  where ended_at is null order by suspended_at"
+```
+
+And these the households that are paused, by the id the next commands take:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select id from households where closed_at is null and household_paused(id)"
+```
 
 **A paused household** can come back in another way when its head can't recover the account
 ([ADR-0030](adr/0030-recovery-codes-for-every-account.md) §4). Once you are certain who they are, this
@@ -224,21 +240,6 @@ you close it.
 
 ```sh
 docker compose exec worker /nodejs/bin/node build/operator.js close --household <id>
-```
-
-These list the suspensions there are, to review them every month:
-
-```sh
-docker compose exec postgres psql --username postgres --dbname householdr --command "
-  select account_id, reason, case_number, suspended_at from auth.suspensions
-  where ended_at is null order by suspended_at"
-```
-
-And these the households that are paused:
-
-```sh
-docker compose exec postgres psql --username postgres --dbname householdr --command "
-  select id from households where closed_at is null and household_paused(id)"
 ```
 
 ## Upgrading

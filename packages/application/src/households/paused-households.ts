@@ -10,7 +10,6 @@ import {
 } from '@householdr/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import * as v from 'valibot';
-import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import { closeHousehold } from './end-own-membership';
 import { makeInvitation } from './invitations';
@@ -39,9 +38,9 @@ async function whilePaused<T>(
     const [open] = await tx
       .select({ id: households.id })
       .from(households)
-      .where(isNull(households.closedAt));
+      .where(isNull(households.closedAt))
+      .for('no key update');
     if (!open) return { ok: false, error: 'not-paused' };
-    await planningOf(tx, { lock: true });
     return (await householdPaused(tx, id)) ? work(tx, id) : { ok: false, error: 'not-paused' };
   });
 }

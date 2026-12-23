@@ -16,7 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { recordingLogger } from '../testing';
 import { deleteClosedHouseholds } from './closed-households';
-import { acceptInvitation } from './invitations';
+import { acceptInvitation, openInvitation } from './invitations';
 import { membership } from './membership';
 import { closePausedHousehold, inviteHeadAgain } from './paused-households';
 import { resumeInHouseholds, suspendInHouseholds } from './suspension';
@@ -150,6 +150,7 @@ describe('inviting the head of a paused household again (ADR-0030 §4)', () => {
           .where(eq(suspensions.accountId, robin.id));
       }),
     );
+    expect(await openInvitation(context, invited.token)).toBeNull();
     expect(
       await acceptInvitation({ ...context, queue }, await newAccount(), invited.token),
     ).toEqual({ ok: false, error: 'expired' });
