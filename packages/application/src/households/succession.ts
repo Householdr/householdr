@@ -82,7 +82,7 @@ export async function answerHeadRole(
     // Locked, as leaving locks it: the role may pass.
     await planningOf(tx, { lock: true });
     const [named] = await tx
-      .select({ id: members.id })
+      .select({ id: members.id, role: members.role })
       .from(members)
       .where(and(eq(members.id, self.id), eq(members.namedHead, true)))
       .for('update');
@@ -93,7 +93,7 @@ export async function answerHeadRole(
       return { ok: true };
     }
     // The role passes on unless another head remains.
-    const lastHead = await isLastHead(tx, self);
+    const lastHead = await isLastHead(tx, named);
     const [next] = lastHead ? await successors(tx) : [];
     if (lastHead && !next) return { ok: false, error: 'only-adult' };
     await tx
