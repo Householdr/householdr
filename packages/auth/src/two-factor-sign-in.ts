@@ -1,17 +1,11 @@
 import { accounts, countAllowed, countAttempt, forgetCount, withdrawAttempt } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
-import { parseCookies } from 'better-auth/cookies';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { cookiesFrom, type Cookie } from './cookies';
 import type { SignInContext } from './sign-in';
+import { stepCookie, stepIn, stepOf } from './two-factor-step';
 import { forgetFailuresAfter, signInWaits, waitAfter } from './waits';
-
-/**
- * The cookie of the step between a right password and a code, which the library sets and signs:
- * `identifier.signature`, the identifier a random one it keeps, hashed (SEC-7), for 10 minutes.
- */
-const stepCookie = '__Host-householdr.two_factor';
 
 const spaces = /\s/g;
 const spacesAndHyphens = /[\s-]/g;
@@ -65,7 +59,10 @@ export type CodeResult =
   | { ok: true; cookies: Cookie[] }
   /** The code is wrong, used already, or not a code at all. */
   | { ok: false; error: 'incorrect' }
-  /** No step waits for a code: it is over 10 minutes old, is used up, or never was. */
+  /**
+   * No step waits for a code: it is over 10 minutes old, is used up, never was, or the password it
+   * was started with has changed.
+   */
   | { ok: false; error: 'expired' }
   /** Turned away unchecked, after repeated wrong codes (ADR-0010 §2, clarification). */
   | { ok: false; error: 'wait'; until: Temporal.Instant };
@@ -115,30 +112,12 @@ export async function twoFactorOn(context: Pick<SignInContext, 'db'>, accountId:
   return account?.on ?? false;
 }
 
-/** The step's cookie among `headers`, as the library signed it; empty if there is none. */
-const stepOf = (headers: Headers) =>
-  parseCookies(headers.get('cookie') ?? '').get(stepCookie) ?? '';
-
-/**
- * The account whose step the request's cookie carries, if any. Only the identifier is looked up,
- * without its signature: guessing one is as hopeless as guessing a session, and the library checks
- * the signature before it accepts a code.
- */
-async function stepAccount(context: Pick<SignInContext, 'auth'>, headers: Headers) {
-  const signed = stepOf(headers);
-  const identifier = signed.slice(0, Math.max(signed.lastIndexOf('.'), 0));
-  if (!identifier) return null;
-  const internal = await context.auth.$context;
-  const step = await internal.internalAdapter.findVerificationValue(identifier);
-  return step?.value ?? null;
-}
-
 /**
  * Whether the request carries a step that waits for a code, so the page that asks for one has
  * something to ask it for.
  */
-export async function codeAwaited(context: Pick<SignInContext, 'auth'>, headers: Headers) {
-  return (await stepAccount(context, headers)) !== null;
+export async function codeAwaited(context: Pick<SignInContext, 'auth' | 'db'>, headers: Headers) {
+  return (await stepIn(context, headers)) !== null;
 }
 
 /**
@@ -146,7 +125,8 @@ export async function codeAwaited(context: Pick<SignInContext, 'auth'>, headers:
  * one of its recovery codes, each of which works once (ADR-0010 §2). Wrong codes are counted per
  * account, under the same waits as passwords but with 15 minutes as the longest; an attempt during
  * a wait is turned away unchecked (§2, clarification). Of the request, only the step's cookie and
- * the user agent are passed on, so a session already on this device can't stand in for the step.
+ * the user agent are passed on, so a session already on this device can't stand in for the step. A
+ * sign-in under way as the password changes needs the new one, so its step is over (§8).
  */
 export async function signInWithCode(
   context: SignInContext,
@@ -156,8 +136,9 @@ export async function signInWithCode(
   const parsed = v.safeParse(codeInput, input);
   // Nothing was checked, so there is nothing to count.
   if (!parsed.success) return { ok: false, error: 'incorrect' };
-  const accountId = await stepAccount(context, headers);
-  if (!accountId) return { ok: false, error: 'expired' };
+  const started = await stepIn(context, headers);
+  if (!started) return { ok: false, error: 'expired' };
+  const { accountId } = started;
   const { key: accountKey, attempt } = await countCodeAttempt(context, accountId);
   if ('waitUntil' in attempt) return { ok: false, error: 'wait', until: attempt.waitUntil };
   const step = new Headers({ cookie: `${stepCookie}=${encodeURIComponent(stepOf(headers))}` });
@@ -183,6 +164,15 @@ export async function signInWithCode(
             headers: step,
             returnHeaders: true,
           });
+    // The password changed as the code was checked. The code was right, so this was no failure, but
+    // signing in starts again.
+    if (!(await started.passwordKept())) {
+      if (!response.token) throw new Error('The library started no session.');
+      const internal = await context.auth.$context;
+      await internal.internalAdapter.deleteSession(response.token);
+      await withdrawAttempt(context.db, attempt.counted, accountKey);
+      return { ok: false, error: 'expired' };
+    }
     // Signing in clears the counts of the account and of its e-mail address (§2, clarification).
     await forgetCount(context.db, accountKey);
     await forgetCount(context.db, context.counterKey('sign-in:email', response.user.email));

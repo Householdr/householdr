@@ -5,6 +5,7 @@ import {
   countAllowed,
   forgetCount,
   refusedBy,
+  sessions,
   withdrawAttempt,
   type CountedAttempt,
   type JobQueue,
@@ -166,6 +167,8 @@ export async function setNewPassword(
   await forgetCount(context.db, context.counterKey('sign-in:account', account.id));
   await context.db.transaction(async (tx) => {
     await forgetEmailChanges(tx, account.id);
+    // With the new password stored, every session ends, one started in the meantime too (§8).
+    await tx.delete(sessions).where(eq(sessions.userId, account.id));
     await queueAccountEmail(tx, context.queue, account.id, 'password-changed');
   });
   return { ok: true };

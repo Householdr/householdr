@@ -8,7 +8,7 @@ import {
   type JobQueue,
 } from '@householdr/db';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cookie } from './cookies';
 import { accountHasPassword } from './account';
 import { prepareAccountEmail } from './account-emails';
@@ -422,6 +422,34 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
       ok: false,
       error: 'expired',
     });
+  });
+
+  it('refuses a sign-in under way with the password from before, and keeps the other devices', async () => {
+    const { session, other, email } = await signedIn();
+    // The change has written the password, and waits to queue its e-mail.
+    const [written, goOn] = [Promise.withResolvers<null>(), Promise.withResolvers<null>()];
+    const send = queue.send.bind(queue);
+    vi.spyOn(queue, 'send').mockImplementationOnce(async (...args: Parameters<typeof send>) => {
+      written.resolve(null);
+      await goOn.promise;
+      return send(...args);
+    });
+    const changing = changePassword(context, session, { password: newPassword }, factor);
+    let signingIn;
+    try {
+      await Promise.race([written.promise, changing]);
+      signingIn = signIn(email, password);
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+    } finally {
+      goOn.resolve(null);
+      vi.restoreAllMocks();
+    }
+    expect(await Promise.all([changing, signingIn])).toEqual([{ ok: true }, 'incorrect']);
+    const left = await test.context.db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.userId, session.accountId));
+    expect(left.map(({ id }) => id).sort()).toEqual([session.id, other.id].sort());
   });
 
   it('changes only the account signed in', async () => {

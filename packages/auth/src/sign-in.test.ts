@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { settableClock } from '@householdr/application/testing';
+import { lockWaits, settableClock } from '@householdr/application/testing';
 import { rateLimits, sessions, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
@@ -120,6 +120,35 @@ describe('signing in with a password (ADR-0010 §2)', () => {
       ok: false,
       error: 'incorrect',
     });
+  });
+
+  it.each([
+    ['needs the new password as it changes', 'commit', { ok: false, error: 'incorrect' }, 0],
+    ['goes on if it stays the same after all', 'rollback', { ok: true }, 1],
+  ])('while under way, %s (ADR-0010 §8)', async (_, end, answer, left) => {
+    const account = await newAccount();
+    const internal = await context.auth.$context;
+    const hash = await internal.password.hash('a whole new password');
+    const changing = await db.$client.connect();
+    let signingIn;
+    try {
+      await changing.query('begin');
+      await changing.query('update auth.credentials set password = $1 where user_id = $2', [
+        hash,
+        account.id,
+      ]);
+      // It checked the password from before, and waits for the change.
+      signingIn = signIn(account.email, password);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+      await changing.query(end);
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      changing.release(true);
+    }
+    expect(await signingIn).toMatchObject(answer);
+    expect(await db.select().from(sessions).where(eq(sessions.userId, account.id))).toHaveLength(
+      left,
+    );
   });
 
   it('turns away what isn’t an e-mail address and a password, without counting it', async () => {

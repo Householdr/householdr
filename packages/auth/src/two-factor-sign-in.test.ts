@@ -1,5 +1,5 @@
-import { recordingLogger } from '@householdr/application/testing';
-import { jobQueue, rateLimits, sessions, type JobQueue } from '@householdr/db';
+import { lockWaits, recordingLogger } from '@householdr/application/testing';
+import { credentials, jobQueue, rateLimits, sessions, type JobQueue } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
@@ -80,6 +80,15 @@ const passwordStep = async (email: string) => {
   const result = await signInWithPassword(test.context, { email, password }, client);
   if (result.ok || result.error !== 'needs-code') throw new Error('No code asked');
   return result.cookies;
+};
+
+/** Stores `typed` as the password of `accountId`, as a change of it does. */
+const storePassword = async (accountId: string, typed: string) => {
+  const internal = await test.context.auth.$context;
+  await test.context.db
+    .update(credentials)
+    .set({ password: await internal.password.hash(typed) })
+    .where(eq(credentials.userId, accountId));
 };
 
 /** A code for `key` that is wrong now, another for each `i`. */
@@ -229,6 +238,41 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     expect(
       await signInWithCode(test.context, headers, { recoveryCode: person.recoveryCodes[1] ?? '' }),
     ).toEqual({ ok: false, error: 'expired' });
+  });
+
+  it('needs the new password once it changed after the step started (§8)', async () => {
+    const person = await withTwoFactor();
+    const step = headersWith(...(await passwordStep(person.email)));
+    await storePassword(person.accountId, 'a whole new password');
+    expect(await codeAwaited(test.context, step)).toBe(false);
+    expect(await signInWithCode(test.context, step, { code: totpCode(person.key) })).toEqual({
+      ok: false,
+      error: 'expired',
+    });
+  });
+
+  it('needs the new password if it changes as the code is checked (§8)', async () => {
+    const person = await withTwoFactor();
+    await test.context.db.delete(sessions).where(eq(sessions.userId, person.accountId));
+    const step = headersWith(...(await passwordStep(person.email)));
+    const holding = await test.context.db.$client.connect();
+    let finishing;
+    try {
+      // The step's password was still the account's, and the code waits to be counted.
+      await holding.query('begin');
+      await holding.query('lock table auth.rate_limits in exclusive mode');
+      finishing = signInWithCode(test.context, step, { code: totpCode(person.key) });
+      await expect.poll(() => lockWaits(test.context.db), { timeout: 4_000 }).toBe(1);
+      await storePassword(person.accountId, 'a whole new password');
+      await holding.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      holding.release(true);
+    }
+    expect(await finishing).toEqual({ ok: false, error: 'expired' });
+    expect(
+      await test.context.db.select().from(sessions).where(eq(sessions.userId, person.accountId)),
+    ).toEqual([]);
   });
 
   it('checks the code of the step’s account, whoever else is signed in on the device', async () => {

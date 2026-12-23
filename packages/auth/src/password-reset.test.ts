@@ -1,4 +1,4 @@
-import { recordingLogger } from '@householdr/application/testing';
+import { lockWaits, recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   credentials,
@@ -159,6 +159,32 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
     expect(await waiting(account.id)).toEqual(['password-changed']);
     expect(await signIn(account.email, password)).toMatchObject({ error: 'incorrect' });
     expect(await signIn(account.email, newPassword)).toMatchObject({ ok: true });
+  });
+
+  it('ends the sessions started while it was under way too', async () => {
+    const account = await newAccount();
+    const token = await linkFor(account.id, account.email);
+    const internal = await test.context.auth.$context;
+    const holding = await test.context.db.$client.connect();
+    let resetting;
+    try {
+      // The reset waits to write the password.
+      await holding.query('begin');
+      await holding.query('select from auth.credentials where user_id = $1 for update', [
+        account.id,
+      ]);
+      resetting = setNewPassword(context, { token, password: newPassword });
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+      await internal.internalAdapter.createSession(account.id);
+      await holding.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      holding.release(true);
+    }
+    expect(await resetting).toEqual({ ok: true });
+    expect(
+      await test.context.db.select().from(sessions).where(eq(sessions.userId, account.id)),
+    ).toEqual([]);
   });
 
   it('ends a change of address under way, sent or not (ADR-0028 §3)', async () => {
