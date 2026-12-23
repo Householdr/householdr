@@ -45,7 +45,27 @@ test('a page that fails says so, without the error', async ({
   await expectAccessible(page);
 });
 
-test('an error before any page can be drawn has one too, in both languages', async ({
+test('a form that fails says so too, and the heading takes the focus', async ({
+  page,
+  context,
+  baseURL,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
+  await signIn(page, account, '/');
+  await page.goto('/account');
+  const error = { status: 500, message: 'a detail of the error' };
+  await page.route('**/account?/name', (route) =>
+    route.fulfill({ status: 500, json: { type: 'error', status: 500, error } }),
+  );
+  await page.getByRole('textbox', { name: 'Your name' }).press('Enter');
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('Something went wrong');
+  await expect(heading).toBeFocused();
+  await expect(page.getByText('a detail of the error')).toHaveCount(0);
+});
+
+test('an error before any page can be drawn has one too', async ({
   page,
   context,
   baseURL,
@@ -56,24 +76,23 @@ test('an error before any page can be drawn has one too, in both languages', asy
   // Someone else's household, or none: the guard answers before there is a page (ADR-0017 §2).
   const address = `/households/${crypto.randomUUID()}`;
   expect((await page.goto(address))?.status()).toBe(404);
-  const headings = page.getByRole('heading', { level: 1 });
-  await expect(headings).toHaveText([
-    'You can’t open this page',
-    'Je kunt deze pagina niet openen',
-  ]);
+  const heading = page.getByRole('heading', { level: 1 });
+  await expect(heading).toHaveText('You can’t open this page');
   await expectAccessible(page, 'not found');
 
   const html = readFileSync(new URL('../src/error.html', import.meta.url), 'utf8');
-  await page.route(`**${address}`, (route) =>
-    route.fulfill({
-      status: 500,
-      contentType: 'text/html',
-      body: html.replace('%sveltekit.status%', '500'),
-    }),
-  );
-  await page.goto(address);
-  await expect(headings).toHaveText(['Something went wrong', 'Er ging iets mis']);
-  await expectAccessible(page, 'failed');
+  for (const [status, title] of [
+    [403, 'You can’t open this page'],
+    [500, 'Something went wrong'],
+  ] as const) {
+    const body = html.replace('%sveltekit.status%', String(status));
+    await page.route(`**${address}`, (route) =>
+      route.fulfill({ status, contentType: 'text/html', body }),
+    );
+    await page.goto(address);
+    await expect(heading).toHaveText(title);
+    await expectAccessible(page, String(status));
+  }
   await page.getByRole('link', { name: 'Go to the start page' }).click();
   await expect(page).toHaveURL('/');
 });

@@ -3,33 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="text-scale" content="scale" />
     <title>Householdr</title>
     <link rel="stylesheet" href="/error.css" />
   </head>
   <body>
     <main data-status="%sveltekit.status%">
-      <section lang="en">
-        <div class="not-found">
-          <h1>You can’t open this page</h1>
-          <p>The address may be wrong, or the page isn’t open to you.</p>
-        </div>
-        <div class="failed">
-          <h1>Something went wrong</h1>
-          <p>Try again in a moment.</p>
-        </div>
-        <p><a href="/">Go to the start page</a></p>
-      </section>
-      <section lang="nl">
-        <div class="not-found">
-          <h1>Je kunt deze pagina niet openen</h1>
-          <p>Misschien klopt het adres niet, of is de pagina niet toegankelijk voor jou.</p>
-        </div>
-        <div class="failed">
-          <h1>Er ging iets mis</h1>
-          <p>Probeer het zo meteen opnieuw.</p>
-        </div>
-        <p><a href="/">Naar de startpagina</a></p>
-      </section>
+      <div class="not-found">
+        <h1>You can’t open this page</h1>
+        <p>The address may be wrong, or the page isn’t open to you.</p>
+      </div>
+      <div class="failed">
+        <h1>Something went wrong</h1>
+        <p>Try again in a moment.</p>
+      </div>
+      <p><a href="/">Go to the start page</a></p>
     </main>
   </body>
 </html>

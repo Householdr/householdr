@@ -12,10 +12,6 @@ main {
   padding: 3rem 1rem;
 }
 
-section + section {
-  margin-block-start: 3rem;
-}
-
 h1 {
   font-size: 1.5rem;
   line-height: 1.3;
