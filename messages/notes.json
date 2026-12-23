@@ -451,7 +451,7 @@
     "needsReview": ["nl"]
   },
   "email.password-changed.not-you": {
-    "note": "For someone who didn't change it: their mailbox is the way in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it. The last sentence is the one of email.recovered-with-code.not-you (ADR-0030).",
+    "note": "For someone who didn't change it: their mailbox is the way in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it. It ends with new recovery codes (ADR-0030 §1). Signing out other devices comes after the passkeys (ADR-0028 §2, clarification).",
     "needsReview": ["nl"]
   },
   "email.passkey-added.subject": {
@@ -475,7 +475,7 @@
     "needsReview": ["nl"]
   },
   "email.passkey-recovered.not-you": {
-    "note": "For someone who didn't add it, in the passkey-recovered e-mail: the link came by e-mail, so someone else reads theirs, as in email.password-changed.not-you, which also asks for new recovery codes (ADR-0030).",
+    "note": "For someone who didn't add it, in the passkey-recovered e-mail: the link came by e-mail, so someone else reads theirs, as in email.password-changed.not-you, which also asks for new recovery codes (ADR-0030). Signing out other devices comes after the passkeys (ADR-0028 §2, clarification).",
     "needsReview": ["nl"]
   },
   "email.passkey-removed.subject": {
@@ -535,7 +535,7 @@
     "needsReview": ["nl"]
   },
   "email.device-approved.not-you": {
-    "note": "For someone who didn't approve a device. The quoted text is the security page's button, and must match it.",
+    "note": "For someone who didn't approve a device. The quoted text is the security page's button, and must match it. Signing out other devices comes after the passkeys (ADR-0028 §2, clarification).",
     "needsReview": ["nl"]
   },
   "email.new-browser.subject": {
@@ -547,7 +547,7 @@
     "needsReview": ["nl"]
   },
   "email.new-browser.not-you": {
-    "note": "For someone who didn't sign in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "note": "For someone who didn't sign in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it. Signing out other devices comes after the passkeys (ADR-0028 §2, clarification).",
     "needsReview": ["nl"]
   },
   "sign-in.forgot-password": {
@@ -3815,7 +3815,7 @@
     "needsReview": ["nl"]
   },
   "email.email-changed.not-you": {
-    "note": "What to do if the person didn't change it, in the e-mail to the previous address, in ADR-0028 §2's order: get in with a passkey or a device still signed in; sign out the other devices, change the password, remove passkeys and two-factor they don't recognise (ADR-0018 §8), make new recovery codes (ADR-0030 §1); last, change the address back. Without any way in, a head invites them to their profile again (ADR-0010 §8). The change is one-way, so there is no link to undo it (ADR-0028). A password alone no longer helps, since it signs in with the new address.",
+    "note": "What to do if the person didn't change it, in the e-mail to the previous address, in ADR-0028 §2's order: get in with a passkey or a device still signed in; change the password, remove passkeys and two-factor they don't recognise, sign out the other devices (ADR-0018 §8), make new recovery codes (ADR-0030 §1); last, change the address back. Without any way in, a head invites them to their profile again (ADR-0010 §8). The change is one-way, so there is no link to undo it (ADR-0028). A password alone no longer helps, since it signs in with the new address.",
     "needsReview": ["nl"]
   },
   "email.email-changed.head": {
@@ -4111,7 +4111,7 @@
     "needsReview": ["nl"]
   },
   "email.data-export-ready.not-you": {
-    "note": "What to do if the person didn't ask for the copy, in the e-mail that it is ready.",
+    "note": "What to do if the person didn't ask for the copy, in the e-mail that it is ready. Signing out other devices comes after the passkeys (ADR-0028 §2, clarification).",
     "needsReview": ["nl"]
   },
   "template.cook-dinner.name": {
@@ -5380,6 +5380,10 @@
   },
   "activity.member-succeeded-you": {
     "note": "Activity log: the reader became head by the rule of ADR-0018 §2.",
+    "needsReview": ["nl"]
+  },
+  "privacy.read": {
+    "note": "Link to the instance's own privacy policy, where someone signs up or creates their account, and on the account page (ADR-0012 §9).",
     "needsReview": ["nl"]
   },
   "contact.ask": {

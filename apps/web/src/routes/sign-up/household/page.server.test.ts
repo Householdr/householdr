@@ -33,6 +33,7 @@ describe('setting up a household, from a sign-up link (ADR-0007 §2)', () => {
       email: 'new@example.org',
       languages: ['en'],
       terms: null,
+      privacy: null,
     });
   });
 
@@ -47,5 +48,12 @@ describe('setting up a household, from a sign-up link (ADR-0007 §2)', () => {
     expect(await open(token)).toMatchObject({ terms: 'https://householdr.example.org/terms' });
     terms = null;
     expect(await open(token)).toMatchObject({ terms: null });
+  });
+
+  it('links to the instance’s privacy policy, where it has one (ADR-0021 §5, clarification)', async () => {
+    vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
+    const token = await signUpLinkTo(test.context, 'privacy@example.org');
+    expect(await open(token)).toMatchObject({ privacy: 'https://householdr.example.org/privacy' });
+    vi.unstubAllEnvs();
   });
 });

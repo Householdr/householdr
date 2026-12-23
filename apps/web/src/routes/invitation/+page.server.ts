@@ -3,6 +3,7 @@ import { signUpLinkAddress } from '@householdr/auth';
 import { fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { invitationCookie } from '#lib/server/invitation-link.js';
+import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -26,7 +27,12 @@ export const load = (async ({ locals, cookies }) => {
     invitation,
     signedIn,
     // The address the sign-up link confirmed, and the account's choices (ADR-0016 §2).
-    signUp: email && { email, languages: offeredLanguages, terms: context.terms?.url ?? null },
+    signUp: email && {
+      email,
+      languages: offeredLanguages,
+      terms: context.terms?.url ?? null,
+      privacy: privacyPolicy(),
+    },
   };
 }) satisfies PageServerLoad;
 

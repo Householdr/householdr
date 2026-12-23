@@ -1,6 +1,6 @@
 import type { Browser, Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, signIn, test, withAuthenticator } from './fixtures';
-import { termsUrl } from './global-setup';
+import { privacyUrl, termsUrl } from './global-setup';
 import { forgetMail, signUpLink } from './mail';
 import { passRecoveryCodes } from './sign-up';
 
@@ -178,6 +178,12 @@ test('someone new creates an account with a passkey from the link, and joins', a
   const terms = invitee.getByRole('link', { name: 'Read the terms (opens in a new tab)' });
   await expect(terms).toHaveAttribute('href', termsUrl);
   await expect(terms).toHaveAttribute('target', '_blank');
+  // The instance's privacy policy (ADR-0012 §9), in a new tab so the form stays.
+  const privacy = invitee.getByRole('link', {
+    name: 'Read the privacy policy (opens in a new tab)',
+  });
+  await expect(privacy).toHaveAttribute('href', privacyUrl);
+  await expect(privacy).toHaveAttribute('target', '_blank');
   await expectAccessible(invitee, 'creating an account');
   await invitee.getByLabel('Your name').fill('Sam');
   await invitee.getByRole('checkbox', { name: 'I accept the terms' }).check();

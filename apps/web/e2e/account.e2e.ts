@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
+import { privacyUrl } from './global-setup';
 import type { TestAccount } from '@householdr/auth/testing';
 
 // The account's own page, where its holder corrects their name (ADR-0012 §6, ADR-0010 §1,
@@ -26,6 +27,12 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveTitle('Your account · Householdr');
       await expect(nameField(page)).toHaveValue('Robin');
       await expect(page.getByRole('main')).toContainText(account.email);
+      // The instance's privacy policy (ADR-0012 §9).
+      const privacy = page.getByRole('link', {
+        name: 'Read the privacy policy (opens in a new tab)',
+      });
+      await expect(privacy).toHaveAttribute('href', privacyUrl);
+      await expect(privacy).toHaveAttribute('target', '_blank');
       if (javaScriptEnabled) await expectAccessible(page, 'the account page');
 
       await nameField(page).fill('Robin Peeters');

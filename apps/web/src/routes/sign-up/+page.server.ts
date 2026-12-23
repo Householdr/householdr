@@ -1,7 +1,10 @@
 import { requestSignUp } from '@householdr/auth';
 import { fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import type { Actions } from './$types';
+import { privacyPolicy } from '#lib/server/privacy-policy.js';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = () => ({ privacy: privacyPolicy() });
 
 export const actions = {
   // Asks for a link to confirm the e-mail address, the first step of signing up (ADR-0010 §1).

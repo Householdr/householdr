@@ -119,6 +119,12 @@ repositories, from the first commit:
   > ([ADR-0007](0007-onboarding.md) §2, clarification). Without one, it asks nothing about terms. Our
   > hosted service sets both for its own terms.
 
+  > **Clarification (2026-12-23):** an operator can also set a link to their **privacy policy**
+  > ([ADR-0012](0012-privacy-and-data-protection.md) §9). The app shows it where someone types their
+  > address to sign up, where they create their account and on the account page. The app keeps no
+  > version of it and asks nobody to accept it: it informs, it isn't consent. Without one, nothing
+  > shows.
+
   > **Clarification (2026-12-23):** an operator can also set the keys that encrypt the two-factor
   > secrets ([ADR-0017](0017-security-baseline.md) §7). An instance without them doesn't offer
   > two-factor authentication, and its heads secure their account with a passkey

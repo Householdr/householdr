@@ -1,6 +1,7 @@
 import { offeredLanguages } from '@householdr/application';
 import { signUpLinkAddress } from '@householdr/auth';
 import { authContext } from '#lib/server/auth.js';
+import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { PageServerLoad } from './$types';
 
@@ -14,5 +15,6 @@ export const load: PageServerLoad = async ({ cookies }) => {
     languages: offeredLanguages,
     // The instance's terms, if it has any, for the head to accept (ADR-0007 §2, clarification).
     terms: context.terms?.url ?? null,
+    privacy: privacyPolicy(),
   };
 };

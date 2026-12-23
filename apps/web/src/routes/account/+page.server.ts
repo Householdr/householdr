@@ -9,6 +9,7 @@ import {
 import { signedInRecently } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { privacyPolicy } from '#lib/server/privacy-policy.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -51,6 +52,7 @@ export const load = (async ({ locals }) => {
     waitDays: await recoveryWaitDays(locals),
     dataExport: await dataExport(locals),
     formerHouseholds: await formerHouseholds(locals),
+    privacy: privacyPolicy(),
   };
 }) satisfies PageServerLoad;
 
