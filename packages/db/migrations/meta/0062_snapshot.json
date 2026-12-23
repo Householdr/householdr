@@ -1,5 +1,5 @@
 {
-  "id": "ffb030fc-a94e-4a9f-9145-0467e8f78c68",
+  "id": "469e7721-4ff7-4617-b25a-9aaa8d3bd7c7",
   "prevId": "5e957983-8ac0-4e84-b02b-4a1687865080",
   "version": "7",
   "dialect": "postgresql",
@@ -1602,6 +1602,12 @@
           "notNull": true,
           "default": false
         },
+        "former_account_id": {
+          "name": "former_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "named_head": {
           "name": "named_head",
           "type": "boolean",
@@ -1660,6 +1666,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "members_former_account": {
+          "name": "members_former_account",
+          "columns": [
+            {
+              "expression": "former_account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1683,6 +1704,20 @@
           "schemaTo": "auth",
           "columnsFrom": [
             "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "members_former_account_id_accounts_id_fk": {
+          "name": "members_former_account_id_accounts_id_fk",
+          "tableFrom": "members",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
+          "columnsFrom": [
+            "former_account_id"
           ],
           "columnsTo": [
             "id"
@@ -1717,7 +1752,7 @@
       "checkConstraints": {
         "members_name": {
           "name": "members_name",
-          "value": "\"members\".\"name\" <> '' or (\"members\".\"left_at\" is not null and not \"members\".\"shows_name\")"
+          "value": "\"members\".\"name\" <> ''"
         },
         "members_role": {
           "name": "members_role",
@@ -1734,6 +1769,10 @@
         "members_former": {
           "name": "members_former",
           "value": "\"members\".\"left_at\" is null or (\"members\".\"account_id\" is null and \"members\".\"share_percent\" is null)"
+        },
+        "members_former_account": {
+          "name": "members_former_account",
+          "value": "\"members\".\"former_account_id\" is null or \"members\".\"left_at\" is not null"
         },
         "members_named_head": {
           "name": "members_named_head",
@@ -2132,25 +2171,7 @@
           "name": "member_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "child_name": {
-          "name": "child_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "child_birth_date": {
-          "name": "child_birth_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "profile_deleted_at": {
-          "name": "profile_deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "given_by": {
           "name": "given_by",
@@ -2246,10 +2267,6 @@
         }
       },
       "checkConstraints": {
-        "parental_consents_child": {
-          "name": "parental_consents_child",
-          "value": "(\"parental_consents\".\"member_id\" is not null and \"parental_consents\".\"child_name\" is null and \"parental_consents\".\"child_birth_date\" is null\n          and \"parental_consents\".\"profile_deleted_at\" is null)\n        or (\"parental_consents\".\"member_id\" is null and \"parental_consents\".\"child_name\" is not null and \"parental_consents\".\"child_name\" <> ''\n          and \"parental_consents\".\"profile_deleted_at\" is not null)"
-        },
         "parental_consents_text": {
           "name": "parental_consents_text",
           "value": "\"parental_consents\".\"text\" <> ''"

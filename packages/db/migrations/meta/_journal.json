@@ -439,8 +439,15 @@
     {
       "idx": 62,
       "version": "7",
-      "when": 1797981133807,
-      "tag": "0062_profile-deletion",
+      "when": 1797983186587,
+      "tag": "0062_former-accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797985657922,
+      "tag": "0063_profile-deletion",
       "breakpoints": true
     }
   ]

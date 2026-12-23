@@ -192,6 +192,27 @@ describe('members', () => {
     );
   });
 
+  it('keeps which account a former member had, until the account goes (ADR-0018 §2, clarification)', async () => {
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'Sam', email: `sam-${String(++next)}@example.org`, culture: 'en-BE' })
+      .returning();
+    if (!account) throw new Error('No account');
+    const formerAccountId = account.id;
+    expect(await refusal(addMember({ name: 'Sam', role: 'adult', formerAccountId }))).toBe(
+      'members_former_account',
+    );
+    const leftAt = new Date('2026-10-08T08:00:00Z');
+    const former = { name: 'Sam', role: 'adult' as const, leftAt, showsName: true };
+    expect(await refusal(addMember({ ...former, formerAccountId }))).toBeUndefined();
+    const id = `00000000-0000-4000-8000-${String(next).padStart(12, '0')}`;
+    await db.delete(accounts).where(eq(accounts.id, formerAccountId));
+    // The name they chose to show stays as it was.
+    expect(await inHousehold(db, id, (tx) => tx.select().from(members))).toMatchObject([
+      { ...former, formerAccountId: null },
+    ]);
+  });
+
   it('names as head only a current head (ADR-0018 §2, clarification)', async () => {
     expect(
       await refusal(addMember({ name: 'Sam', role: 'head', namedHead: true })),

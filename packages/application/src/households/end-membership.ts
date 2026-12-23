@@ -32,15 +32,16 @@ interface Ending {
 /**
  * Ends member `memberId`'s membership at `now`, at once (ADR-0005 §4, clarifications): they become
  * a former member, without an account or a share of their own, shown as "Former member" unless
- * `showsName`. They leave every plan of a week not yet over: their open occurrences in a published
- * one go to others, or are left unassigned, and a draft is drafted again without them. Every swap
- * waiting for an answer that they proposed, or that was proposed to them, is void: it can no
- * longer go through, and nobody is asked to answer for someone who left (ADR-0019 §6). Their fair
- * portion of this week counts up to now. Their comparison answers, invitation
- * link and task constraints go (ADR-0001 §3, clarification), and their
- * absences, times they couldn't and temporary shares that start after now; the others go once this
- * week is settled, which counts them. A profile with nothing to keep is deleted instead. Its caller
- * holds the household's planning lock, as drafting does, and decides who may end it.
+ * `showsName`; which account it was is kept for that account alone (ADR-0018 §2, clarification).
+ * They leave every plan of a week not yet over: their open occurrences in a published one go to
+ * others, or are left unassigned, and a draft is drafted again without them. Every swap waiting for
+ * an answer that they proposed, or that was proposed to them, is void: it can no longer go through,
+ * and nobody is asked to answer for someone who left (ADR-0019 §6). Their fair portion of this week
+ * counts up to now. Their comparison answers, invitation link and task constraints go (ADR-0001 §3,
+ * clarification), and their absences, times they couldn't and temporary shares that start after
+ * now; the others go once this week is settled, which counts them. A profile with nothing to keep
+ * is deleted instead. Its caller holds the household's planning lock, as drafting does, and decides
+ * who may end it.
  */
 export async function endMembership(
   tx: Transaction,
@@ -56,6 +57,8 @@ export async function endMembership(
     .set({
       leftAt,
       accountId: null,
+      // Which account it was, for that account's own pages (ADR-0018 §2, clarification).
+      formerAccountId: members.accountId,
       sharePercent: null,
       showsName,
       namedHead: false,
