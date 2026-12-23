@@ -6,13 +6,12 @@ import {
   type Jobs,
   type Mail,
   type Mailer,
-  type NotificationAbout,
   type PreparedEmail,
 } from '@householdr/application';
 import { m } from './lib/paraglide/messages.js';
 import { baseLocale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
-import { localeOf, sentence } from './notification-text';
+import { cut, cutNames, localeOf, nameLength, sentence } from './notification-text';
 import { delivery, type PushesContext } from './pushes';
 
 /**
@@ -27,54 +26,6 @@ export interface MorningEmailsContext extends PushesContext {
 /** Queues the morning e-mails that are due, every minute (ADR-0014 §5, clarification). */
 export async function tickEmails(context: MorningEmailsContext & { queue: JobQueue }) {
   await queueDueEmails({ ...delivery(context), queue: context.queue });
-}
-
-/**
- * How much of a name members wrote an e-mail shows: the household's, a task's or a member's
- * (ADR-0017 §5, clarification; ADR-0014 §5, clarification).
- */
-export const nameLength = 50;
-
-const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-
-/** `text`, cut to `length` characters with an ellipsis if it is longer, never within one. */
-export function cut(text: string, length: number) {
-  const characters = Array.from(graphemes.segment(text), ({ segment }) => segment);
-  return characters.length <= length ? text : `${characters.slice(0, length - 1).join('')}…`;
-}
-
-/**
- * `about`, with the names of members and tasks in it cut as an e-mail shows them. Each kind is
- * named, so a new one doesn't compile until it says what of it to cut.
- */
-export function cutNames(about: NotificationAbout): NotificationAbout {
-  switch (about.kind) {
-    case 'plan.drafted':
-    case 'plan.published':
-    case 'plan.changed':
-    case 'head.named':
-      return about;
-    case 'swap.closed':
-      return { ...about, give: cut(about.give, nameLength) };
-    case 'swap.proposed':
-    case 'swap.accepted':
-    case 'swap.declined': {
-      const { member, give, take } = about;
-      return {
-        ...about,
-        member: member === null ? null : cut(member, nameLength),
-        give: cut(give, nameLength),
-        take: take === null ? null : cut(take, nameLength),
-      };
-    }
-    case 'reminder.due':
-      return {
-        ...about,
-        tasks: about.tasks.map((task) => ({ ...task, name: cut(task.name, nameLength) })),
-      };
-    case 'membership.ended':
-      return { ...about, member: about.member === null ? null : cut(about.member, nameLength) };
-  }
 }
 
 /**

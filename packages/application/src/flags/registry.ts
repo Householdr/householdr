@@ -192,7 +192,7 @@ export const flags = {
   reminders: {
     kind: 'release',
     description:
-      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. While it is off, none is written, and a push held or queued isn’t sent, so it doubles as their kill switch. Turn it on with push-notifications and notification-preferences.',
+      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. While it is off, none is written, and a push held or queued isn’t sent, so it doubles as their kill switch. Turn it on with push-notifications and notification-preferences, and only once the morning e-mail lists the day’s reminders (§5): until then, choosing e-mail for them brings nothing.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

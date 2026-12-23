@@ -2230,6 +2230,10 @@
     "note": "One task in notifications.reminder: its name as the household wrote it, and the weekday and time until which it can be done, such as “Tuesday 07:00”.",
     "needsReview": ["nl"]
   },
+  "notifications.reminder-more": {
+    "note": "The last item of the list in notifications.reminder, in a push only, when there are more tasks than it names: “Bins (by Tuesday 07:00), … and 3 more”. {count} is how many more, 1 or higher.",
+    "needsReview": ["nl"]
+  },
   "notifications.reminder-gone": {
     "note": "In the list only, in place of notifications.reminder, when every task it named has been removed since.",
     "needsReview": ["nl"]

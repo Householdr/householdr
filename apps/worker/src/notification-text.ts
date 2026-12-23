@@ -41,9 +41,10 @@ const listOf = (items: string[], locale: string) =>
 /**
  * A notification's sentence, as its list says it, for an account of `culture` (ADR-0014 §6): what
  * a push says, and each line of a morning e-mail (§5, clarification). A former member who didn't
- * choose their name is “A former member” (ADR-0012 §6).
+ * choose their name is “A former member” (ADR-0012 §6). A reminder names `most` tasks at most, and
+ * says how many more there are.
  */
-export function sentence(about: NotificationAbout, culture: string) {
+export function sentence(about: NotificationAbout, culture: string, most = Infinity) {
   const say = { locale: baseLocale };
   const days = ({ first, last }: { first: Temporal.PlainDate; last: Temporal.PlainDate }) =>
     daysOf(first, last, localeOf(culture));
@@ -85,10 +86,62 @@ export function sentence(about: NotificationAbout, culture: string) {
     case 'reminder.due': {
       if (about.tasks.length === 0) return m['notifications.reminder-gone']({}, say);
       const locale = localeOf(culture);
-      const tasks = about.tasks.map(({ name, until }) =>
-        m['notifications.reminder-task']({ task: name, until: dayTime(until, locale) }, say),
-      );
+      const tasks = about.tasks
+        .slice(0, most)
+        .map(({ name, until }) =>
+          m['notifications.reminder-task']({ task: name, until: dayTime(until, locale) }, say),
+        );
+      const more = about.tasks.length - tasks.length;
+      if (more > 0) tasks.push(m['notifications.reminder-more']({ count: more }, say));
       return m['notifications.reminder']({ tasks: listOf(tasks, locale) }, say);
     }
+  }
+}
+
+/**
+ * How much of a name members wrote an e-mail or a reminder's push shows: the household's, a task's
+ * or a member's (ADR-0017 §5, clarification; ADR-0014 §5, clarification).
+ */
+export const nameLength = 50;
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** `text`, cut to `length` characters with an ellipsis if it is longer, never within one. */
+export function cut(text: string, length: number) {
+  const characters = Array.from(graphemes.segment(text), ({ segment }) => segment);
+  return characters.length <= length ? text : `${characters.slice(0, length - 1).join('')}…`;
+}
+
+/**
+ * `about`, with the names of members and tasks in it cut as an e-mail shows them. Each kind is
+ * named, so a new one doesn't compile until it says what of it to cut.
+ */
+export function cutNames(about: NotificationAbout): NotificationAbout {
+  switch (about.kind) {
+    case 'plan.drafted':
+    case 'plan.published':
+    case 'plan.changed':
+    case 'head.named':
+      return about;
+    case 'swap.closed':
+      return { ...about, give: cut(about.give, nameLength) };
+    case 'swap.proposed':
+    case 'swap.accepted':
+    case 'swap.declined': {
+      const { member, give, take } = about;
+      return {
+        ...about,
+        member: member === null ? null : cut(member, nameLength),
+        give: cut(give, nameLength),
+        take: take === null ? null : cut(take, nameLength),
+      };
+    }
+    case 'reminder.due':
+      return {
+        ...about,
+        tasks: about.tasks.map((task) => ({ ...task, name: cut(task.name, nameLength) })),
+      };
+    case 'membership.ended':
+      return { ...about, member: about.member === null ? null : cut(about.member, nameLength) };
   }
 }

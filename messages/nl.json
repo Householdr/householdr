@@ -823,6 +823,7 @@
   "notifications.head-named": "Je bent nu hoofd: het laatste hoofd van het huishouden heeft jou hoofd gemaakt toen die vertrok.",
   "notifications.reminder": "Tijd voor: {tasks}.",
   "notifications.reminder-task": "{task} (tot {until})",
+  "notifications.reminder-more": "nog {count}",
   "notifications.reminder-gone": "Een herinnering aan een taak die intussen verwijderd is.",
   "email.morning.subject": "{household}: je meldingen van {day}",
   "email.morning.intro": "Nieuw voor jou in {household}:",

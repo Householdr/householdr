@@ -7,6 +7,7 @@ import {
   publishPlan,
   savePushSubscription,
   type Database,
+  type Flags,
 } from '@householdr/application';
 import {
   recordingMailer,
@@ -231,6 +232,12 @@ describe('pushContent for a reminder (ADR-0014 §4, §6)', () => {
     expect(pushContent({ ...push, about, culture: 'en-US' }, 'h-1').body).toMatch(
       /^Time to do: Bins \(by Tuesday 07:00\sAM\) and Cook \(by Tuesday 07:30\sPM\)\.$/,
     );
+    // Small enough for any push service (RFC 8030 §7.2), however many and however long.
+    const long = Array.from({ length: 7 }, () => task('🧹'.repeat(200), '2026-10-13T07:00'));
+    const { body } = pushContent({ ...push, about: { ...about, tasks: long } }, 'h-1');
+    expect(body.match(/🧹/gu)).toHaveLength(5 * 49);
+    expect(body).toMatch(/… \(by Tuesday 07:00\) and 2 more\.$/);
+    expect(Buffer.byteLength(body)).toBeLessThan(3000);
   });
 });
 
@@ -281,16 +288,23 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
     }
   }, 30_000);
 
-  it('send a reminder of a fixed task as its window opens, from the plans’ tick, once', async () => {
+  it('send a reminder of a fixed task as its window opens, from the plans’ tick, once, whatever comes of the plans', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
     const push = recordingPush();
+    const released = settableFlags({ 'push-notifications': true, reminders: true });
     const context = {
       ...test.context,
       clock,
       mailer: recordingMailer(),
       push,
       origin: 'https://householdr.example.org',
-      flags: settableFlags({ 'push-notifications': true, reminders: true }),
+      // The plans' part of the tick fails as it starts.
+      flags: {
+        isOn: (flag) => {
+          if (flag === 'plans') throw new Error('No plans.');
+          return released.isOn(flag);
+        },
+      } satisfies Flags,
     };
     const { householdId, endpoint } = await household(context.db, clock, async (head) => {
       const cook = await addTask(head, {

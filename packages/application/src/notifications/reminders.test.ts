@@ -1,6 +1,7 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
   assignments,
+  households,
   jobQueue,
   members,
   notificationPreferences,
@@ -15,17 +16,19 @@ import {
   type Jobs,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { endUnavailable, reportUnavailable } from '../availability/unavailability';
 import { completeOccurrence } from '../completions/complete-occurrence';
+import { leaveHousehold } from '../households/leave';
+import { removeMember } from '../households/remove-member';
 import { draftPlan } from '../plans/draft-plan';
 import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
 import { removeTask } from '../tasks/remove-task';
-import { settableFlags } from '../testing';
+import { recordingLogger, settableFlags } from '../testing';
 import { householdNotifications } from './household-notifications';
 import { preparePush } from './push-delivery';
 import { queueDueReminders } from './reminders';
@@ -105,7 +108,14 @@ const household = async (given = [daily('Cook', '17:00', '19:00')], weeks = [wee
     p256dh: createECDH('prime256v1').generateKeys().toString('base64url'),
     auth: randomBytes(16).toString('base64url'),
   });
-  const context = { db, queue, clock: h.clock, flags: settableFlags(released), pushOffered: true };
+  const context = {
+    db,
+    queue,
+    clock: h.clock,
+    flags: settableFlags(released),
+    pushOffered: true,
+    logger: recordingLogger(),
+  };
   return { h, account, context };
 };
 
@@ -170,6 +180,31 @@ const cannot = (h: PlannedHousehold, until: Temporal.Instant) =>
     }),
   );
 
+/**
+ * Runs `first`, starts `second` before it commits, and commits once `second` waits for it. Returns
+ * what comes of `second`, which goes on from there.
+ */
+const whileWaiting = async <T>(
+  first: (db: Database) => Promise<unknown>,
+  second: () => Promise<T>,
+) => {
+  const { waiting } = await db.transaction(async (tx) => {
+    await first(tx as unknown as Database);
+    const waiting = second();
+    const blocked = async () => {
+      const { rows } = await db.execute<{ count: number }>(
+        sql`select count(distinct pid)::int as count
+            from pg_locks join pg_stat_activity using (pid)
+            where not granted and datname = current_database()`,
+      );
+      return rows[0]?.count ?? 0;
+    };
+    while ((await blocked()) < 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    return { waiting };
+  });
+  return waiting;
+};
+
 const cookUntil = (day: string) => ({ name: 'Cook', until: local(`${day}T19:00`) });
 
 describe('queueDueReminders (ADR-0014 §4, §7)', () => {
@@ -233,6 +268,93 @@ describe('queueDueReminders (ADR-0014 §4, §7)', () => {
       batchSize: 100,
     });
     expect(waiting.filter(({ data }) => data.household === h.householdId)).toHaveLength(1);
+  });
+
+  it('decides again under the lock, for whoever has it by then (CODE-19)', async () => {
+    const { h, context } = await household();
+    await giveAlex(h, 'Cook', monday);
+    goTo(h, opens);
+    // Alex is removed, and their task goes to Robin, while the tick waits to write their reminder.
+    await whileWaiting(
+      async (tx) => {
+        const removing = { ...h.head, db: tx, recentSignIn: true };
+        expect(await removeMember(removing, { member: h.alex })).toEqual({ ok: true });
+      },
+      () => queueDueReminders(context),
+    );
+    expect(context.logger.lines).toEqual([]);
+    expect((await remindersIn(h)).map(({ member }) => member)).toEqual([h.robin]);
+  });
+
+  it('goes on to the others after an error in one household, and logs it (CODE-3)', async () => {
+    const [one, two, three] = [await household(), await household(), await household()];
+    const zone = (h: PlannedHousehold, timeZone: string) =>
+      h.inIt((tx) => tx.update(households).set({ timeZone }));
+    // Whichever comes first, one that fails comes before another.
+    for (const { h } of [one, two]) await zone(h, 'No/Such_Zone');
+    goTo(three.h, opens);
+    await queueDueReminders(three.context);
+    for (const { h } of [one, two]) await zone(h, 'Europe/Brussels');
+    expect(await remindersIn(three.h)).toHaveLength(1);
+    const { lines } = three.context.logger;
+    expect(lines.map(({ level, event }) => [level, event])).toEqual([
+      ['error', 'reminders.failed'],
+      ['error', 'reminders.failed'],
+    ]);
+    expect(new Set(lines.map(({ fields }) => fields.household))).toEqual(
+      new Set([one.h.householdId, two.h.householdId]),
+    );
+  });
+
+  describe('for a task that changes hands in their quiet hours (ADR-0014 §2, clarification)', () => {
+    /**
+     * Sunday 22:00: Alex, whose quiet hours begin at 23:00, has Monday's bins, from 05:00 to 08:45.
+     * Robin's began at 21:30, so they would have been reminded at 21:29.
+     */
+    const handedOver = async () => {
+      const { h, context } = await household([daily('Bins', '05:00', '08:45')]);
+      await giveAlex(h, 'Bins', monday);
+      const [alex] = await h.inIt((tx) =>
+        tx.select({ account: members.accountId }).from(members).where(eq(members.id, h.alex)),
+      );
+      if (!alex?.account) throw new Error('No account');
+      await db.insert(notificationPreferences).values({
+        accountId: alex.account,
+        channels: {},
+        quietStart: '23:00',
+        quietEnd: '07:00',
+        emailFallback: true,
+        version: 1,
+      });
+      goTo(h, at('2026-10-11T20:00:00Z'));
+      await queueDueReminders(context);
+      expect(await remindersIn(h)).toEqual([]);
+      return { h, context };
+    };
+
+    it('reminds of it only at a time still to come when it does so without notice', async () => {
+      const { h, context } = await handedOver();
+      expect(await leaveHousehold(h.adult, { shownAs: 'former member' })).toEqual({ ok: true });
+      await queueDueReminders(context);
+      goTo(h, at('2026-10-12T05:44:00Z'));
+      await queueDueReminders(context);
+      expect(await remindersIn(h)).toEqual([]);
+      // An hour before it closes, as for any task.
+      goTo(h, at('2026-10-12T05:45:00Z'));
+      await queueDueReminders(context);
+      const { occurrence } = await assignmentOf(h, 'Bins', monday);
+      expect((await remindersIn(h)).map(({ member, reminded }) => ({ member, reminded }))).toEqual([
+        { member: h.robin, reminded: [occurrence] },
+      ]);
+    });
+
+    it('reminds whoever is told of it at once', async () => {
+      const { h, context } = await handedOver();
+      const removing = { ...h.head, recentSignIn: true };
+      expect(await removeMember(removing, { member: h.alex })).toEqual({ ok: true });
+      await queueDueReminders(context);
+      expect((await remindersIn(h)).map(({ member }) => member)).toEqual([h.robin]);
+    });
   });
 
   it('sends a push to go just before quiet hours at once, before they begin', async () => {
@@ -343,6 +465,22 @@ describe('preparePush for a reminder (ADR-0014 §4, clarification)', () => {
     expect(await preparePush(context, await jobFor(h))).toMatchObject({
       about: { tasks: [cookUntil(monday)] },
     });
+  });
+
+  it('goes at once too when they can again just as its push is decided', async () => {
+    const { h, context } = await household();
+    await cannot(h, at('2026-10-12T16:30:00Z'));
+    goTo(h, opens);
+    await queueDueReminders(context);
+    const job = await jobFor(h);
+    const ended = await whileWaiting(
+      async (tx) => {
+        expect(await preparePush({ ...context, db: tx }, job)).toBeNull();
+      },
+      () => endUnavailable(h.head, { member: h.robin }),
+    );
+    expect(ended).toEqual({ ok: true });
+    expect(await dueAt(h)).toBe('2026-10-12T15:00:00.000Z');
   });
 
   it('is decided again when the end of their “I can’t today” moves', async () => {

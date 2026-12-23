@@ -16,7 +16,7 @@ import {
   queueDueReminders,
   settlePlanWeek,
 } from '@householdr/application';
-import { settableClock, settableFlags } from '@householdr/application/testing';
+import { recordingLogger, settableClock, settableFlags } from '@householdr/application/testing';
 import {
   absences,
   accountEmails,
@@ -361,6 +361,7 @@ export async function testAccounts(url: string) {
         flags: settableFlags({ reminders: true }),
         pushOffered: false,
         queue: jobQueue(db),
+        logger: recordingLogger(),
       }),
     /**
      * Takes household `householdId` out of setup from last plan week on, gives it `tasks` and

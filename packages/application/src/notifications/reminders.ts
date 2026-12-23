@@ -4,6 +4,7 @@ import {
   households,
   inHousehold,
   members,
+  notificationPreferences,
   notifications,
   occurrences,
   plans,
@@ -14,9 +15,15 @@ import {
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
-import { dueReminders, type HouseholdReminders, type RemindedMember } from '@householdr/domain';
-import { and, asc, eq, gt, lte } from 'drizzle-orm';
-import { savedOf } from './preferences';
+import {
+  defaultPreferences,
+  dueReminders,
+  earlyReminders,
+  type HouseholdReminders,
+} from '@householdr/domain';
+import { and, asc, eq, gt, inArray, isNotNull, lte } from 'drizzle-orm';
+import { planningOf } from '../plans/planning';
+import type { Logger } from '../ports';
 import type { PushDeliveryContext } from './push-context';
 
 /**
@@ -32,7 +39,8 @@ const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.ge
  * What the household's reminders depend on at `now` (ADR-0014 §4, clarifications): the fixed
  * tasks' occurrences in its published plans whose window hasn't closed, each with whoever has it
  * now; and, of those, the members with an account, with their quiet hours and the "I can't today"
- * they are in, if any (ADR-0005 §3).
+ * they are in, if any (ADR-0005 §3). A task is fixed as it is now: one planned for any time that
+ * week and given set times since is reminded of by its window in the plan, the week's.
  */
 export async function remindersOf(
   tx: Transaction,
@@ -51,12 +59,15 @@ export async function remindersOf(
       settled: occurrences.settledReminders,
       member: assignments.memberId,
       account: members.accountId,
+      quietStart: notificationPreferences.quietStart,
+      quietEnd: notificationPreferences.quietEnd,
     })
     .from(assignments)
     .innerJoin(plans, eq(plans.id, assignments.planId))
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
     .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
     .leftJoin(members, eq(members.id, assignments.memberId))
+    .leftJoin(notificationPreferences, eq(notificationPreferences.accountId, members.accountId))
     .where(
       and(
         eq(plans.status, 'published'),
@@ -66,8 +77,14 @@ export async function remindersOf(
       ),
     )
     .orderBy(asc(occurrences.id), asc(plans.weekStart));
-  const accounts = new Map(
-    rows.flatMap(({ member, account }) => (member && account ? [[member, account] as const] : [])),
+  const quietOf = new Map(
+    rows.flatMap(({ member, account, quietStart, quietEnd }) => {
+      if (!member || !account) return [];
+      // The defaults, for an account that never saved its own.
+      if (!quietStart || !quietEnd) return [[member, defaultPreferences.quietHours] as const];
+      const [start, end] = [Temporal.PlainTime.from(quietStart), Temporal.PlainTime.from(quietEnd)];
+      return [[member, { start, end }] as const];
+    }),
   );
   if (rows.length === 0) {
     return { timeZone, awayPeriods: [], members: [], occurrences: [] };
@@ -79,11 +96,6 @@ export async function remindersOf(
       and(lte(unavailabilities.startsAt, asDate(now)), gt(unavailabilities.endsAt, asDate(now))),
     );
   const untilOf = new Map(cannot.map(({ member, until }) => [member, asInstant(until)]));
-  const reminded: RemindedMember[] = [];
-  for (const [id, account] of accounts) {
-    const { quietHours: quiet } = await savedOf(tx, account);
-    reminded.push({ id, quiet, cannotUntil: untilOf.get(id) ?? null });
-  }
   const away = await tx
     .select({ from: awayPeriods.firstDay, to: awayPeriods.lastDay })
     .from(awayPeriods);
@@ -93,7 +105,11 @@ export async function remindersOf(
       from: Temporal.PlainDate.from(from),
       to: Temporal.PlainDate.from(to),
     })),
-    members: reminded,
+    members: Array.from(quietOf, ([id, quiet]) => ({
+      id,
+      quiet,
+      cannotUntil: untilOf.get(id) ?? null,
+    })),
     occurrences: rows.map(({ id, start, end, status, member, settled }) => ({
       id,
       start: asInstant(start),
@@ -105,70 +121,114 @@ export async function remindersOf(
   };
 }
 
+/** Keeps with their occurrences that `decided`, some of `reminders`, were decided. */
+async function settle(
+  tx: Transaction,
+  { occurrences: read }: HouseholdReminders,
+  decided: ReturnType<typeof earlyReminders>,
+) {
+  for (const { id, settled } of read) {
+    const kinds = decided.filter(({ occurrence }) => occurrence === id).map(({ kind }) => kind);
+    if (kinds.length === 0) continue;
+    await tx
+      .update(occurrences)
+      .set({ settledReminders: [...settled, ...kinds] })
+      .where(eq(occurrences.id, id));
+  }
+}
+
+/** What writing the reminders needs: what their pushes do, the queue, and where errors are logged. */
+export interface RemindersContext extends PushDeliveryContext {
+  queue: JobQueue;
+  logger: Logger;
+}
+
 /**
  * Writes the notifications of the fixed-task reminders due now, household by household, while
- * reminders are released (ADR-0014 §4, §7, clarifications, CODE-20). Which reminders were decided
- * is kept with their occurrences in the same transaction, so a tick that runs twice, or on two
- * workers at once, never reminds twice (CODE-19). Each push is queued with its notification
- * instead of by the next pushes' tick, a minute later, when the quiet hours that a reminder
- * comes just before would have begun.
+ * reminders are released (ADR-0014 §4, §7, clarifications, CODE-20). One household's error is
+ * logged, and doesn't keep the others' reminders from coming: the next tick tries it again.
  */
-export async function queueDueReminders(context: PushDeliveryContext & { queue: JobQueue }) {
+export async function queueDueReminders(context: RemindersContext) {
   if (!context.flags.isOn('reminders')) return;
-  const now = context.clock.now();
   for (const household of await startedHouseholds(context.db)) {
-    await inHousehold(context.db, household, async (tx) => {
-      const reminders = await remindersOf(tx, now);
-      const due = dueReminders(reminders, now);
-      if (due.settled.length === 0) return;
-      // Before any occurrence, in the order drafting locks them, as the notifications refer to it.
-      await tx.select({ id: households.id }).from(households).for('key share');
-      const mine = new Set<string>();
-      for (const { id, settled } of reminders.occurrences.toSorted((a, b) =>
-        a.id.localeCompare(b.id),
-      )) {
-        const kinds = due.settled.filter(({ occurrence }) => occurrence === id);
-        if (kinds.length === 0) continue;
-        // Only from what was read: a worker that settled one meanwhile reminds of it.
-        const taken = await tx
-          .update(occurrences)
-          .set({ settledReminders: [...settled, ...kinds.map(({ kind }) => kind)] })
-          .where(and(eq(occurrences.id, id), eq(occurrences.settledReminders, [...settled])))
-          .returning({ id: occurrences.id });
-        if (taken.length > 0) mine.add(id);
-      }
-      for (const { member, occurrences: named } of due.notifications) {
-        const reminded = named.filter((id) => mine.has(id));
-        if (reminded.length === 0) continue;
-        const [notification] = await tx
-          .insert(notifications)
-          .values({
-            householdId: household,
-            memberId: member,
-            kind: 'reminder.due',
-            at: asDate(now),
-            reminded,
-            pushAfter: asDate(now),
-            // Never e-mailed itself: the morning e-mail lists the day's reminders (§5).
-            emailAfter: null,
-          })
-          .returning({ id: notifications.id });
-        if (!notification) throw new Error('No reminder was written.');
-        if (context.pushOffered && context.flags.isOn('push-notifications')) {
-          await queueJob(context.queue, tx, 'notification-push', {
-            household,
-            notification: notification.id,
-          });
-        }
-      }
-    });
+    try {
+      await remindHousehold(context, household);
+    } catch (error) {
+      context.logger.error('reminders.failed', { household }, error);
+    }
   }
+}
+
+/**
+ * Writes household `household`'s reminders due now. Which were decided is kept with their
+ * occurrences in the same transaction, so a tick that runs twice, or on two workers at once, never
+ * reminds twice (CODE-19). Each push is queued with its notification instead of by the next pushes'
+ * tick, a minute later, when the quiet hours that a reminder comes just before would have begun.
+ */
+async function remindHousehold(context: RemindersContext, household: string) {
+  const now = context.clock.now();
+  await inHousehold(context.db, household, async (tx) => {
+    if (dueReminders(await remindersOf(tx, now), now).settled.length === 0) return;
+    // Decided again under the lock, as plans, members or another worker's tick may have changed
+    // them while it waited.
+    await planningOf(tx, { lock: true });
+    const reminders = await remindersOf(tx, now);
+    const due = dueReminders(reminders, now);
+    await settle(tx, reminders, due.settled);
+    for (const { member, occurrences: reminded } of due.notifications) {
+      const [notification] = await tx
+        .insert(notifications)
+        .values({
+          householdId: household,
+          memberId: member,
+          kind: 'reminder.due',
+          at: asDate(now),
+          reminded,
+          pushAfter: asDate(now),
+          // Never e-mailed itself: the morning e-mail lists the day's reminders (§5).
+          emailAfter: null,
+        })
+        .returning({ id: notifications.id });
+      if (!notification) throw new Error('No reminder was written.');
+      if (context.pushOffered && context.flags.isOn('push-notifications')) {
+        await queueJob(context.queue, tx, 'notification-push', {
+          household,
+          notification: notification.id,
+        });
+      }
+    }
+  });
+}
+
+/**
+ * Settles, inside `tx`, the reminders of assignments `moved` that `earlyReminders` gives, as work
+ * changes hands without notice (ADR-0014 §2, clarification). The others come as for any task. Its
+ * caller holds the household's planning lock.
+ */
+export async function settleEarlyReminders(
+  tx: Transaction,
+  now: Temporal.Instant,
+  moved: readonly string[],
+) {
+  if (moved.length === 0) return;
+  const rows = await tx
+    .select({ occurrence: assignments.occurrenceId })
+    .from(assignments)
+    .where(inArray(assignments.id, [...moved]));
+  const ids = new Set(rows.map(({ occurrence }) => occurrence));
+  const reminders = await remindersOf(tx, now);
+  const early = earlyReminders(reminders, now);
+  await settle(
+    tx,
+    reminders,
+    early.filter(({ occurrence }) => ids.has(occurrence)),
+  );
 }
 
 /**
  * Makes the held reminder pushes of member `member` due at `now`, inside `tx`, as their "I can't
  * today" ends or its end moves (ADR-0014 §4, clarification): each is decided again, so one still
- * held, such as by quiet hours, waits on.
+ * held, such as by quiet hours, waits on. One being decided right now is too, once that is done.
  */
 export async function releaseReminders(tx: Transaction, member: string, now: Date) {
   await tx
@@ -178,7 +238,7 @@ export async function releaseReminders(tx: Transaction, member: string, now: Dat
       and(
         eq(notifications.memberId, member),
         eq(notifications.kind, 'reminder.due'),
-        gt(notifications.pushAfter, now),
+        isNotNull(notifications.pushAfter),
       ),
     );
 }

@@ -1,5 +1,5 @@
 {
-  "id": "d585cc7a-fa63-4a15-8e6e-89c2e00614cf",
+  "id": "8fb93fb4-60ee-440d-bab5-158069dd58f4",
   "prevId": "730c5fde-0a19-454a-81f3-692a7b8f5373",
   "version": "7",
   "dialect": "postgresql",
@@ -2131,6 +2131,27 @@
             },
             {
               "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "occurrences_window_end": {
+          "name": "occurrences_window_end",
+          "columns": [
+            {
+              "expression": "household_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "window_end",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

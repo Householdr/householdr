@@ -823,6 +823,7 @@
   "notifications.head-named": "You’re head now: the household’s last head named you when they left.",
   "notifications.reminder": "Time to do: {tasks}.",
   "notifications.reminder-task": "{task} (by {until})",
+  "notifications.reminder-more": "{count} more",
   "notifications.reminder-gone": "A reminder of a task that’s been removed since.",
   "email.morning.subject": "{household}: your notifications for {day}",
   "email.morning.intro": "New for you in {household}:",

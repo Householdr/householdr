@@ -991,6 +991,8 @@ export const occurrences = pgTable(
     }),
     // The open ones, which every draft reads as the pool from earlier weeks.
     index('occurrences_household_status').on(t.householdId, t.status),
+    // Those whose window is still open, which the reminders' tick reads every minute.
+    index('occurrences_window_end').on(t.householdId, t.windowEnd),
     check('occurrences_window', sql`${t.windowStart} < ${t.windowEnd}`),
     check('occurrences_settled_reminders', sql`${t.settledReminders} <@ array['start', 'nudge']`),
     check('occurrences_status', sql`${t.status} in ('open', 'done', 'missed', 'away')`),

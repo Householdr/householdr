@@ -129,8 +129,12 @@ export async function workQueues(context: WorkerContext) {
     for (const job of jobs) await deliverSameDayEmail(context, job.data);
   });
   await queue.work<Jobs['plan-tick']>('plan-tick', async () => {
-    await tickPlans({ ...context, queue });
-    await tickReminders({ ...context, queue });
+    try {
+      await tickPlans({ ...context, queue });
+    } finally {
+      // Whatever came of the plans: a reminder missed can't always come later (ADR-0014 §4).
+      await tickReminders({ ...context, queue, logger: stdoutLogger() });
+    }
   });
   await queue.work<Jobs['plan-draft']>('plan-draft', async (jobs) => {
     for (const job of jobs) await draftScheduledPlan(context, job.data);

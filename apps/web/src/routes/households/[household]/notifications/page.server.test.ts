@@ -12,7 +12,7 @@ import {
   queueDueReminders,
   startHousehold,
 } from '@householdr/application';
-import { settableClock, settableFlags } from '@householdr/application/testing';
+import { recordingLogger, settableClock, settableFlags } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -137,7 +137,14 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
     // Monday 12 October 2026, 17:00 in Brussels.
     clock.advance(clock.now().until(Temporal.Instant.from('2026-10-12T15:00:00Z')));
     const flags = settableFlags({ reminders: true });
-    await queueDueReminders({ db, clock, flags, pushOffered: false, queue: jobQueue(db) });
+    await queueDueReminders({
+      db,
+      clock,
+      flags,
+      pushOffered: false,
+      queue: jobQueue(db),
+      logger: recordingLogger(),
+    });
     const loaded = await opened({
       flags: { notifications: true, reminders: true },
       membership: head,

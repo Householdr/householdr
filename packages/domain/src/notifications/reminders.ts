@@ -67,6 +67,8 @@ interface DueReminders {
 interface Upcoming {
   occurrence: RemindedOccurrence;
   kind: ReminderKind;
+  /** When it would be due without anyone's quiet hours. */
+  time: Temporal.Instant;
   at: Temporal.Instant;
 }
 
@@ -91,6 +93,7 @@ function upcoming(
     .map(([kind, time]) => ({
       occurrence,
       kind,
+      time,
       at: quiet ? reminderTime(time, quiet, timeZone) : time,
     }));
 }
@@ -140,6 +143,21 @@ export function dueReminders(household: HouseholdReminders, now: Temporal.Instan
     notifications,
     settled: Array.from(settled, ({ occurrence, kind }) => ({ occurrence: occurrence.id, kind })),
   };
+}
+
+/**
+ * The reminders due by `now` only because of the quiet hours of whoever has the occurrence, their
+ * own time still to come. Settled as work changes hands without notice, they don't come at that
+ * moment (ADR-0014 §2, clarification).
+ */
+export function earlyReminders(
+  household: HouseholdReminders,
+  now: Temporal.Instant,
+): DueReminders['settled'] {
+  return household.occurrences
+    .flatMap((occurrence) => upcoming(occurrence, household))
+    .filter(({ time, at }) => !isAfter(at, now) && isAfter(time, now))
+    .map(({ occurrence, kind }) => ({ occurrence: occurrence.id, kind }));
 }
 
 /** A notification of reminders whose push hasn't gone out. */

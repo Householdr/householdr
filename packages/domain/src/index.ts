@@ -91,6 +91,7 @@ export {
 } from './notifications/timing';
 export {
   dueReminders,
+  earlyReminders,
   reminderPush,
   reminderPushTimes,
   type HouseholdReminders,
