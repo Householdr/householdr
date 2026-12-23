@@ -152,7 +152,9 @@ test('what is risky waits 7 days, and a link from an e-mail undoes it (ADR-0030 
   await page.getByRole('button', { name: 'Send the link' }).click();
   await page.goto(await resetLink(account.email));
   // The page says what that does before it happens.
-  await expect(page.getByText('Choosing a new password or adding a passkey here undoes that')).toBeVisible();
+  await expect(
+    page.getByText('Choosing a new password or adding a passkey here undoes that'),
+  ).toBeVisible();
   await expectAccessible(page, 'a link that undoes a recovery');
   await page.getByLabel('New password').fill(`${password} again`);
   await page.getByRole('button', { name: 'Save the new password' }).click();
