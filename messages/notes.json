@@ -546,6 +546,10 @@
     "note": "Browser tab title of the new-password page. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
+  "reset.account": {
+    "note": "Below the title of the page to choose a new password or add a passkey: whose account it is for, by its e-mail address.",
+    "needsReview": ["nl"]
+  },
   "reset.password": {
     "note": "Label of the new password field.",
     "needsReview": ["nl"]

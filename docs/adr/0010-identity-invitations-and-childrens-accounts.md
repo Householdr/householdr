@@ -4,7 +4,12 @@
   address, password, passkeys or two-factor settings is superseded by
   [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3; in §9, for a child's profile
   without an account, that leaving a household changes nothing for a guardian is superseded by
-  [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)
+  [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md); in §2, that recovery codes come
+  with two-factor only, in §5, that only heads invite and that a person invited again takes over the
+  burdens, in §8, that a recovery code works only after the e-mail link, that a new invitation closes
+  the old account and, where the link undoes a recovery, that the other passkeys and the password
+  stay, and in §3 and §4, for 7 days after a recovery with a code, what can be done at once, are
+  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (roles, children),
