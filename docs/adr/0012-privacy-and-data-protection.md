@@ -134,7 +134,8 @@ touches it, and how people exercise their rights.
 > guardian's consent, while the account exists. A **consent record** also keeps which child's account
 > it is for, until that account is deleted. The **security record** of a device approved for a managed
 > account keeps which guardian approved it (ADR-0010 §4), for its 90 days (§5) or until that
-> guardian's account is deleted.
+> guardian's account is deleted. The file made on request (§6) names that guardian. An adult's own
+> file has nothing to add: they approved their devices themselves.
 
 > **Clarification (2026-12-23):** a member's record also keeps **whether an account was ever linked**
 > to the profile, as a yes or no. It is membership data, on the same basis, kept as long as the

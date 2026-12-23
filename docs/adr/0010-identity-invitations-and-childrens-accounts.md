@@ -91,7 +91,8 @@ set no lower age. Below that age, a person with parental responsibility has to c
 > nothing.
 
 > **Clarification (2026-12-23):** an account that keeps a **birth date** is a child's, so it can't
-> **start a household**, also once the child has taken it over and its address is verified (§7).
+> **start a household**, also once the child has taken it over and its address is verified (§7). The
+> birth date goes when they turn 18, and from then on they can.
 
 ### 2. Signing in
 

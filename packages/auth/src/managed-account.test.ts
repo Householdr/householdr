@@ -13,6 +13,8 @@ import { prepareAccountEmail, queueAccountEmail } from './account-emails';
 import { approveDevice, askedToSignIn, askToSignIn, findAskingDevice } from './device-sign-in';
 import { requestEmailChange } from './email-change';
 import { checkFactor } from './factor';
+import { hashOf } from './links';
+import { passkeyOptions } from './passkeys';
 import { changePassword } from './password-change';
 import { requestPasswordReset } from './password-reset';
 import { startTestQueue, testPasswordFactor, testSessionOf, testSignInContext } from './testing';
@@ -41,7 +43,7 @@ const client = { address: '192.0.2.1', userAgent: null };
 /** A child's managed account, signed in. */
 const child = async () => {
   const id = await managedTestAccount(context.db);
-  return { id, session: (await testSessionOf(context.auth, id)).session };
+  return { id, ...(await testSessionOf(context.auth, id)) };
 };
 
 const emailsTo = (account: string) =>
@@ -92,6 +94,24 @@ describe('a managed account (ADR-0010 §7)', () => {
     const { session } = await child();
     expect(await accountAddress(context, session)).toBeNull();
     expect(await accountLabel(context, session)).toBe('Mia');
+  });
+
+  it('names its new passkeys by its name only (§2)', async () => {
+    const { id, session, headers } = await child();
+    // As if one of its passkeys confirmed adding another (ADR-0028 §3).
+    const token = 'confirmed';
+    const internal = await context.auth.$context;
+    await internal.internalAdapter.createVerificationValue({
+      identifier: `add-passkey:${session.id}`,
+      value: `add-passkey ${id} ${hashOf(token)}`,
+      expiresAt: new Date(Temporal.Now.instant().add({ minutes: 10 }).epochMilliseconds),
+    });
+    const result = await passkeyOptions(context, session, token, headers);
+    expect(result).toMatchObject({
+      ok: true,
+      options: { user: { name: 'Mia', displayName: 'Mia' } },
+    });
+    expect(JSON.stringify(result)).not.toContain('.invalid');
   });
 
   it('is sent nothing, whatever is queued for it', async () => {

@@ -221,7 +221,9 @@ export async function passkeyOptions(
     query: { name },
     returnHeaders: true,
   });
-  return { ok: true, options: response, cookies: cookiesFrom(set) };
+  // The library shows the session's address beside the name, which a managed account's never is.
+  const options = { ...response, user: { ...response.user, displayName: name } };
+  return { ok: true, options, cookies: cookiesFrom(set) };
 }
 
 /** What the browser sends back once it has made a passkey: WebAuthn's JSON form (CODE-12). */
