@@ -131,32 +131,43 @@ touches it, and how people exercise their rights.
 
 > **Clarification (2026-12-23):** what **reminders of fixed tasks** and the morning e-mail that lists
 > them ([ADR-0014](0014-notifications-and-reminders.md) §4, §5, clarifications) keep, so that none
-> comes twice, is chore records on the basis of the contract (b):
+> comes twice, is on the same basis as other chore records:
 >
 > - with an **occurrence**, which of its reminders were decided, never when or for whom. It is kept
 >   with the occurrence;
 > - with an **occurrence**, the **member whose morning e-mail listed it last**. It is forgotten once
 >   the member no longer has it, as their next list is made; at once when their membership ends; and
 >   otherwise within a day of its window closing;
-> - with a **member**, the **day from which their next list may come**, or 5 minutes on after one
->   failed, never when one was sent. It is forgotten when their membership ends, and within a day
->   while reminders are turned off;
+> - with a **member**, the **day from which their next list may come**, never when one was sent. For
+>   their first list it can be the moment that list was planned, and after one failed it is 5 minutes
+>   on. It is forgotten when their membership ends, and within a day while reminders or morning
+>   e-mails are turned off;
 > - with an **assignment**, the **day it went to its member without notice**, whose morning e-mail
 >   leaves it out (ADR-0014 §2, clarification). It says nothing about who had it before, and is
 >   forgotten within a day of that day ending.
 >
 > The second and the last are also forgotten at once when the household closes. All of these are
-> shown to nobody, and aren't in *Download my data* (§6): they only say what the worker has still to
-> do, and the file has the member's assignments and in-app notifications already.
+> shown to nobody.
+>
+> The worker's **finished job** for a push, a same-day e-mail or a morning e-mail holds only ids and
+> its own times, and is deleted after a day or two.
 >
 > An **in-app notification** also keeps what it is about (the swap, the tasks, or the member no longer
-> in the household), and what the worker needs to send it: which tasks its change gave, when to decide
-> whether it needs the same day, and whether it counts toward the day's 5 (ADR-0014 §4, §5,
-> clarifications). These are left out of *Download my data* too, whose notifications keep their kind,
-> time and week.
+> in the household), and what the worker needs to send it: when its push and its e-mail are due, which
+> tasks its change gave, when to decide whether it needs the same day, and whether it counts toward
+> the day's 5 (ADR-0014 §4, §5, clarifications).
 >
-> **Requests for a data export** are one more thing the rate-limit counters count per account, at
-> most 3 an hour and 12 a day, kept and forgotten as the others are.
+> As an exception to §6 (clarification), none of this is in *Download my data*. What reminders keep
+> and what the worker needs only say what it has still to do, and the file has the member's
+> assignments already. Of a notification, it has the kind, the day and the week.
+>
+> A **member's** record also keeps whether a head corrected their profile before the household
+> started, for the activity log's start entry ([ADR-0018](0018-household-safety.md) §5,
+> clarification). It is membership data, on the same basis as the rest of the membership, is
+> forgotten when the household starts, and is in *Download my data* until then.
+>
+> **Requests for a data export** are one more thing the rate-limit counters count per account
+> ([ADR-0017](0017-security-baseline.md) §5, clarification), kept and forgotten as the others are.
 
 What is deliberately **not** stored:
 
