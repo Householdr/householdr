@@ -236,6 +236,10 @@ Deterministic greedy allocation, run when the week's draft plan is generated, an
 > - A **floating** occurrence placed in a later week than its date's pairs in the week it is placed
 >   in: an occurrence of the linked task whose last plan week was over by then is passed over,
 >   though its date is on or after the floating one's.
+>
+> A change of a **link** counts as a change of a task's constraints does (§3, clarification): it changes
+> nothing in a plan already made, and work allocated again after publishing goes by the links as they
+> are at that moment.
 
 ## Alternatives considered
 
