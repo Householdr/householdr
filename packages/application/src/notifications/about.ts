@@ -145,8 +145,7 @@ async function swapsOf(tx: Transaction, ids: string[]): Promise<Map<string, Swap
  * reason, in which a leave overnight would otherwise show (ADR-0018 §8); and a naming as head that
  * its member has since taken on or declined, or left; and a proposal as head that is no longer
  * open; and the household's deletion once it was cancelled, or its reader agreed. The list keeps
- * them, and an offer says it no longer applies when opened (§2,
- * clarification).
+ * them, and an offer says it no longer applies when opened (§2, clarification).
  */
 export async function closedQuestions(
   tx: Transaction,

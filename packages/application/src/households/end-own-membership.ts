@@ -1,7 +1,7 @@
 import { members, type Transaction } from '@householdr/db';
+import type { Role } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import { notifyHeadRole, notifyMembershipEnded } from '../notifications/notify';
-import type { Role } from '@householdr/domain';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import { closeHousehold, closesWithout, isClosed } from './closing';
@@ -60,8 +60,8 @@ export async function leavingOutcome(tx: Transaction, self: { id: string; role: 
  * moment, to whoever they named, who is asked later whether they take it on, or else to the adult
  * with an account longest in the household; with none, the household closes. It also closes when
  * every other head agreed to delete it (ADR-0012 §6, clarification). In one closed already, only the
- * membership ends. Only its heads are told, in the app, that the membership ended, and an adult they named head that they are
- * (ADR-0014 §2, clarification).
+ * membership ends. Only its heads are told, in the app, that the membership ended, and an adult they
+ * named head that they are (ADR-0014 §2, clarification).
  *
  * `tx` is in that household (`inHousehold`), and its caller has locked none of the household's rows
  * before, as this takes the planning lock first and then the member's row (`planningOf`). A refusal
