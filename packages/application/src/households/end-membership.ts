@@ -1,5 +1,6 @@
 import {
   absences,
+  announceChange,
   assignments,
   comparisons,
   completionCredits,
@@ -160,6 +161,12 @@ export async function endMembership(
   const telling = removedBy === undefined ? undefined : { householdId, actor: removedBy };
   await reallocateLeaver(tx, { planning, now }, memberId, telling);
   await redraftOpen(tx, { householdId, planning, now });
+  // Open pages don't move at the moment someone leaves: it shows when they next load, as before
+  // (ADR-0018 §8; ADR-0019 §1, clarification).
+  if (removedBy !== undefined) {
+    await announceChange(tx, 'plan', removedBy);
+    await announceChange(tx, 'draft', removedBy);
+  }
 
   // Burden evidence goes when the member leaves (ADR-0012 §5), as does an invitation link.
   await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));

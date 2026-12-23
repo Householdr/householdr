@@ -53,6 +53,19 @@ the plan, and household settings. Private data, such as burden answers, never pr
 - A comment line every 25 seconds keeps proxies from closing idle streams. Streams run over HTTP/2
   through the reverse proxy, so many open tabs don't hit the browser's per-site connection limit.
 
+> **Clarification (2026-12-23):** an event has a type only, without IDs: a task done or undone, the
+> plan, a draft, or the household's settings. The page loads again anyway, so an ID would add nothing.
+> Drafts are announced to heads only, who alone see them. The server also knows whose action it was,
+> only to tell that member's own pages that it was theirs.
+>
+> These give no event: a swap offered, declined or closed, which is between two members; planned days
+> away, which change no plan yet; and someone leaving or deleting their account, though their tasks go
+> to others, which shows when a page next loads ([ADR-0018](0018-household-safety.md) §8). "I can't
+> today" that moves tasks says only that the plan changed, never whose doing it was or why.
+>
+> The server checks the session, the membership and the household again with every comment line, so a
+> stream closes at most 25 seconds after they end.
+
 ### 4. Updates never pull the rug
 
 Live changes follow the interaction rules of [ADR-0011](0011-accessibility-and-responsive-baseline.md)
