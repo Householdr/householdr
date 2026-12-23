@@ -1,9 +1,8 @@
 import { lockWaits, recordingLogger } from '@householdr/application/testing';
-import { credentials, rateLimits, sessions, verifications, type JobQueue } from '@householdr/db';
+import { credentials, rateLimits, sessions, type JobQueue } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
-import { hashOf } from './links';
 import { confirmWithPassword, signedInRecently } from './passkeys';
 import { signInWithPasskey, passkeyChallenge } from './passkey-sign-in';
 import { requestPasswordReset, setNewPassword } from './password-reset';
@@ -259,11 +258,9 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     const person = await withTwoFactor();
     const cookies = await passwordStep(person.email);
     const value = cookies.find(({ name }) => name === '__Host-householdr.two_factor')?.value ?? '';
-    const deleted = await test.context.db
-      .delete(verifications)
-      .where(eq(verifications.identifier, hashOf(`${value.split('.')[0] ?? ''}:password`)))
-      .returning({ id: verifications.id });
-    expect(deleted).toHaveLength(1);
+    const internal = await test.context.auth.$context;
+    const bound = `${value.split('.')[0] ?? ''}:password`;
+    expect(await internal.internalAdapter.consumeVerificationValue(bound)).not.toBeNull();
     const step = headersWith(...cookies);
     expect(await codeAwaited(test.context, step)).toBe(false);
     expect(await signInWithCode(test.context, step, { code: totpCode(person.key) })).toEqual({
