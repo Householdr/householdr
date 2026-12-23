@@ -20,7 +20,10 @@ test.beforeEach(async ({ context, baseURL }) => {
 const thisWeek = async (page: Page, id: string) => {
   await page.getByRole('link', { name: 'Plan', exact: true }).click();
   await expect(page).toHaveURL(`/households/${id}/plan`);
-  return page.getByRole('region', { name: /^This week: / });
+  const week = page.getByRole('region', { name: /^This week: / });
+  // The address changes before the page does.
+  await expect(week).toBeVisible();
+  return week;
 };
 
 /**
