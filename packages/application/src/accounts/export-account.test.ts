@@ -1082,7 +1082,7 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     expect(JSON.stringify(file)).not.toMatch(/2016-03-01|2026-11-0/);
 
     // Leaving before there was any history deletes their profile, yet they still answer for Kim.
-    await leaveHousehold(h.head, { shownAs: 'former member' });
+    await leaveHousehold(h.head, { shownAs: 'former member', expected: h.alex });
     expect((await exported(h, robin)).households).toEqual([
       { name: 'Ash Lane', memberships: [], ...answersFor({ member: true }) },
     ]);

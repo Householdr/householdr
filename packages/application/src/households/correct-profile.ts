@@ -7,7 +7,7 @@ import {
   nextVersion,
   type Transaction,
 } from '@householdr/db';
-import { can, householdDate, type Member, type Role } from '@householdr/domain';
+import { can, householdDate, isAdultOn, type Member, type Role } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf } from '../plans/planning';
@@ -122,17 +122,28 @@ interface ProfileCorrection {
 }
 
 /** Why a correction isn't accepted, in the form's order (CODE-12). */
-const problemOrder = ['name', 'role', 'birthDate', 'adult', 'consent'] as const;
+const problemOrder = ['name', 'role', 'underAge', 'birthDate', 'adult', 'consent'] as const;
+
+/** Whether `row` is a child who, by the birth date kept for them, is under 18 on `today`. */
+const isUnderAge = (row: ShareRow, today: Temporal.PlainDate) =>
+  row.role === 'child' &&
+  row.birthDate !== null &&
+  !isAdultOn(Temporal.PlainDate.from(row.birthDate), today);
 
 /**
  * What a correction of `row` may send, on the household's date `today` (CODE-12). A child needs a
- * birth date. Making an adult's profile a child's needs the consent that adding a child does, which
+ * birth date, and one whose birth date says they are under 18 can't be made an adult (ADR-0012 §6,
+ * clarification). Making an adult's profile a child's needs the consent that adding a child does, which
  * is never assumed (ADR-0010 §9, PRIN-14).
  */
 const correction = (row: ShareRow, may: Correctable, child: boolean, today: Temporal.PlainDate) =>
   v.object({
     name,
-    role: v.picklist(may.details ? (['adult', 'child'] as const) : [row.role]),
+    role: v.pipe(
+      v.picklist(may.details ? (['adult', 'child'] as const) : [row.role]),
+      // The message tells this problem apart from the others.
+      v.check((role) => role === 'child' || !isUnderAge(row, today), 'underAge'),
+    ),
     birthDate: child && may.details ? childBirthDate(today) : v.unknown(),
     consent: child && row.role !== 'child' ? v.literal(true) : v.unknown(),
   });
@@ -154,7 +165,8 @@ type CorrectProfileResult =
  * account. What isn't theirs to correct stays as it is, whatever is sent. The version comes first:
  * what is sent is only checked against the profile it was made from.
  *
- * An adult has no birth date (§2). A profile made a child's needs one, with the head's consent as
+ * A child is made an adult only once the birth date kept for them, not one sent along, says 18 or
+ * older (§6, clarification). An adult has no birth date (§2). A profile made a child's needs one, with the head's consent as
  * when adding a child (ADR-0010 §9), and its invitation link goes, which only adults have (§5). One
  * made an adult's keeps its guardians and consent records: no guardian is removed by another
  * (ADR-0018 §6), and the records are proof kept as long as the profile (ADR-0012 §5). The default

@@ -273,6 +273,16 @@ export async function testAccounts(url: string) {
       });
     },
     /**
+     * Makes the child named `name` in household `householdId` 18 years old, as if time had passed
+     * since their birth date was entered.
+     */
+    turnEighteen: async (householdId: string, name: string) => {
+      const birthDate = Temporal.Now.plainDateISO().subtract({ years: 18, days: 7 }).toString();
+      await inHousehold(db, householdId, (tx) =>
+        tx.update(members).set({ birthDate }).where(eq(members.name, name)),
+      );
+    },
+    /**
      * Adds a profile without an account named `name` to household `householdId`, as a head does
      * (ADR-0007 §1), and sets what a head can set for it before the start: a share, in percent
      * (ADR-0001 §4), and days away, both days included, as `YYYY-MM-DD` (ADR-0018 §4).
