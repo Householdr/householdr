@@ -97,7 +97,7 @@ for (const javaScriptEnabled of [true, false]) {
         page.getByText('The one exception is someone you choose as head: they’re told that'),
       ).toBeVisible();
       await expect(successor).toContainText(
-        'Someone you choose is told that they’re head now, by push or e-mail unless they turned that off, and can still say no.',
+        'Someone you choose is told that they’re head now and that you left, by push or e-mail unless they turned that off, and can still say no.',
       );
       if (javaScriptEnabled) await expectAccessible(page, 'last head');
       await successor.getByRole('radio', { name: 'Sam', exact: true }).check();
@@ -143,7 +143,7 @@ for (const javaScriptEnabled of [true, false]) {
       const successor = page.getByRole('group', { name: 'Who becomes head?' });
       // The only one who can become head can't decline it, so nothing says they can.
       await expect(successor).toContainText(
-        'If you pick Alex by name, they’re told that they’re head now, by push or e-mail unless they turned that off. With the first choice, they only see it in the app.',
+        'If you pick Alex by name, they’re told that they’re head now and that you left, by push or e-mail unless they turned that off. With the first choice, they only see it in the app.',
       );
       await expect(successor).not.toContainText('can still say no');
       await successor.getByRole('radio', { name: 'Alex', exact: true }).check();
