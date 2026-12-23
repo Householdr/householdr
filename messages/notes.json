@@ -2650,6 +2650,10 @@
     "note": "Second choice: shown under their own name, {name}.",
     "needsReview": ["nl"]
   },
+  "leave.shown-as-hint": {
+    "note": "Under the choice of how the household's history shows the member: what 'Former member' (leave.as-former, worded the same) does and doesn't do. One plain sentence, no warning.",
+    "needsReview": ["nl"]
+  },
   "leave.submit": {
     "note": "Button that leaves the household at once.",
     "needsReview": ["nl"]
