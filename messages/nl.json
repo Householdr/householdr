@@ -548,6 +548,7 @@
   "availability.they-can": "{name} kan toch",
   "availability.unavailable": "Genoteerd. De anderen zien tot welke dag, nooit waarom.",
   "availability.available": "Genoteerd: kan toch.",
+  "availability.available-today": "Genoteerd: kan toch. Kan vandaag nog: {tasks}.",
   "availability.already-available": "Dat was al voorbij.",
   "availability.cant-invalid-day": "Kies vandaag of een latere dag van deze week.",
   "plan.title": "Planning",

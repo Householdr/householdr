@@ -20,6 +20,8 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('a member can’t today, then can after all', async ({ page, accounts, account }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+      await accounts.publishThisWeek(id);
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/availability`);
       const you = page.getByRole('region', { name: 'Robin (you)' });
@@ -36,7 +38,9 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'can’t today');
 
       await you.getByRole('button', { name: 'I can after all' }).click();
-      await expect(you.getByRole('status')).toHaveText('Noted: can after all.');
+      await expect(you.getByRole('status')).toHaveText(
+        'Noted: can after all. Can still be done today: Dishes.',
+      );
       await expect(you).not.toContainText('Can’t today.');
       await expect(you.getByRole('button', { name: 'I can after all' })).toHaveCount(0);
       // The button left, so the focus goes to the day's field (UI-7).
