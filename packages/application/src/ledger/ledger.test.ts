@@ -1,5 +1,6 @@
 import { households, ledgerEntries, members, shareChanges, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
+import { wholePoints } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
@@ -453,7 +454,31 @@ describe('householdBalances (ADR-0002 §6)', () => {
     });
   });
 
-  it('newest week first, with the balance their sum', async () => {
+  it('rounds the balance from the exact entries, so the weeks shown may not add up to it', async () => {
+    const h = await household();
+    const { householdId, robin: memberId } = h;
+    const at = new Date('2026-10-26T00:00:00Z');
+    await h.inIt((tx) =>
+      tx.insert(ledgerEntries).values(
+        [week1, week2].map((week) => ({
+          householdId,
+          memberId,
+          week,
+          kind: 'settlement' as const,
+          change: 12.5,
+          at,
+        })),
+      ),
+    );
+    expect(await householdBalances(h.adult)).toMatchObject({
+      members: [
+        { name: 'Robin', balance: 25, history: [{ change: 13 }, { change: 13 }] },
+        { name: 'Alex', balance: 0 },
+      ],
+    });
+  });
+
+  it('newest week first, with the balance the sum of the ledger’s entries', async () => {
     const h = await household();
     await everyoneDoesTheirs(h, { Alex: 1 });
     await settle(h);
@@ -465,8 +490,15 @@ describe('householdBalances (ADR-0002 §6)', () => {
     if (!result.ok) throw new Error('Not shown');
     const alex = result.members.find((m) => m.id === h.alex);
     expect(alex?.history.map((w) => w.start.toString())).toEqual([week2, week1]);
-    const sum = alex?.history.reduce((total, w) => total + w.change, 0) ?? Number.NaN;
-    expect(alex?.balance).toBeCloseTo(sum, 9);
+    const entries = await h.inIt((tx) =>
+      tx
+        .select({ change: ledgerEntries.change })
+        .from(ledgerEntries)
+        .where(eq(ledgerEntries.memberId, h.alex)),
+    );
+    expect(entries).toHaveLength(2);
+    const sum = entries.reduce((total, { change }) => total + change, 0);
+    expect(alex?.balance).toBe(wholePoints(sum));
   });
 
   it('shows 0 and no history for a household with no week settled yet', async () => {
