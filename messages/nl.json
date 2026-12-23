@@ -1916,5 +1916,9 @@
   "live.done-several": "{count} taken zijn afgevinkt.",
   "live.plan-changed": "De planning is veranderd.",
   "live.waiting": "Deze pagina is misschien veranderd. Wat je hebt ingevuld, blijft staan tot je opnieuw laadt.",
-  "live.load": "Opnieuw laden"
+  "live.load": "Opnieuw laden",
+  "whats-new.title": "Wat is er nieuw",
+  "whats-new.page-title": "Wat is er nieuw · Householdr",
+  "whats-new.marker": "Nieuw",
+  "whats-new.unread": "(nog niet gelezen)"
 }

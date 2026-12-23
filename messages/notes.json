@@ -5611,11 +5611,27 @@
     "needsReview": ["nl"]
   },
   "live.waiting": {
-    "note": "In a bar at the bottom of an open page, while someone fills in a form on it or has the pointer on a list, when something on it changed or may have (ADR-0019 §4).",
+    "note": "In a bar at the bottom of an open page, while someone fills in a form on it, has a choice open or has the pointer on a list, when something on it changed or may have (ADR-0019 §4).",
     "needsReview": ["nl"]
   },
   "live.load": {
     "note": "Button in that bar, which loads the page anew without what was filled in.",
+    "needsReview": ["nl"]
+  },
+  "whats-new.title": {
+    "note": "Title of the page with new features and improvements, and the link to it on a household's page. Adults only, read when they choose (ADR-0032, ADR-0014 §8).",
+    "needsReview": ["nl"]
+  },
+  "whats-new.page-title": {
+    "note": "Browser title of the page with new features and improvements.",
+    "needsReview": ["nl"]
+  },
+  "whats-new.marker": {
+    "note": "Small marker next to the link “What’s new” (whats-new.title) while there is an entry they haven't seen. Screen readers get whats-new.unread instead.",
+    "needsReview": ["nl"]
+  },
+  "whats-new.unread": {
+    "note": "For screen readers only, right after the link's text “What’s new” (whats-new.title), in place of the marker “New” (whats-new.marker).",
     "needsReview": ["nl"]
   }
 }

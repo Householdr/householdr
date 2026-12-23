@@ -1916,5 +1916,9 @@
   "live.done-several": "{count} tasks were marked done.",
   "live.plan-changed": "The plan changed.",
   "live.waiting": "This page may have changed. What you filled in stays until you load it again.",
-  "live.load": "Load again"
+  "live.load": "Load again",
+  "whats-new.title": "What’s new",
+  "whats-new.page-title": "What’s new · Householdr",
+  "whats-new.marker": "New",
+  "whats-new.unread": "(not read yet)"
 }

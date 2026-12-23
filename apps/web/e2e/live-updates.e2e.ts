@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { testWhatsNewCookie } from '../src/lib/server/forced-whats-new';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Open pages follow what others change, without moving anything under their reader (ADR-0019 §1–§4).
@@ -272,6 +273,50 @@ test('a member who is removed no longer sees the plan they had open', async ({
     await expect(page).toHaveURL(`/households/${id}?removed`);
     await expect(other.getByText('Dishes')).toHaveCount(0);
     expect((await other.request.get(`/households/${id}/live`)).status()).toBe(404);
+  } finally {
+    await device.close();
+  }
+});
+
+test('what didn’t change on a page stays as it is, focus and all, when the rest is loaded again', async ({
+  page,
+  context,
+  baseURL,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  // Something new to read, whose link has a marker (ADR-0032).
+  const entries = [{ number: 1, date: '2027-01-31', title: 'A thing', text: 'It does one thing.' }];
+  const value = encodeURIComponent(JSON.stringify(entries));
+  await context.addCookies([{ name: testWhatsNewCookie, value, url: baseURL }]);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex', 'head');
+  await accounts.addSecondFactor(alex.email);
+  await signIn(page, account, `/households/${id}`);
+  const link = page.getByRole('link', { name: 'What’s new (not read yet)' });
+  await link.focus();
+  await link.evaluate((element) => {
+    // Anything taken out of the link or put in it, even for a moment, is counted.
+    element.dataset.changes = '0';
+    new MutationObserver((changes) => {
+      element.dataset.changes = String(Number(element.dataset.changes) + changes.length);
+    }).observe(element, { childList: true, characterData: true, subtree: true });
+  });
+
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/settings`);
+    await other.getByLabel('Household name').fill('Elm Lane');
+    await other.getByRole('button', { name: 'Save the settings' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Elm Lane');
+    await expect(link).toBeFocused();
+    await expect(link).toHaveAttribute('data-changes', '0');
   } finally {
     await device.close();
   }

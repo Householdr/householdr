@@ -12,6 +12,7 @@ export type {
   PushTarget,
   Random,
 } from './ports';
+export { openWhatsNew, whatsNewFor } from './accounts/whats-new';
 export { flags, type FlagKey } from './flags/registry';
 export {
   householdActivity,
