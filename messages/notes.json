@@ -5830,10 +5830,6 @@
     "note": "For screen readers only, right after the link's text “What’s new” (whats-new.title), in place of the marker “New” (whats-new.marker).",
     "needsReview": ["nl"]
   },
-  "balances.week": {
-    "note": "Column heading: the plan week, such as “12–18 October 2026”.",
-    "needsReview": ["nl"]
-  },
   "plan.completed-ask": {
     "note": "Status after marking a task done, in place of plan.completed, when the question plan.feedback-question shows under the task. {task} is the task's name.",
     "needsReview": ["nl"]

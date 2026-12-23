@@ -221,6 +221,7 @@ describe('former members', () => {
         balance: -12,
         history: [
           {
+            kind: 'settlement',
             start: Temporal.PlainDate.from('2026-09-14'),
             end: Temporal.PlainDate.from('2026-09-21'),
             change: -12,

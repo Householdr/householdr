@@ -205,7 +205,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'ids',
   },
   'public.ledger_entries': {
-    in: 'kind week change at',
+    in: 'kind week change at corrected_by reason',
     out: 'id household_id member_id',
     why: 'ids',
   },
@@ -510,9 +510,17 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         estimate: 0,
         answeredAt: at,
       });
-      await tx
-        .insert(ledgerEntries)
-        .values({ ...own, kind: 'settlement', week: thisWeek, change: 12.5, at });
+      await tx.insert(ledgerEntries).values([
+        { ...own, kind: 'settlement', week: thisWeek, change: 12.5, at },
+        {
+          ...own,
+          kind: 'correction',
+          change: -30,
+          at: new Date('2026-10-09T08:00:00Z'),
+          correctedBy: h.robin,
+          reason: 'agreed',
+        },
+      ]);
       const { rows } = await tx.execute<{ id: string }>(
         sql`select id from assignments where occurrence_id = ${h.second}`,
       );
@@ -573,7 +581,16 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
           answeredAt: '2026-10-08',
         },
       ],
-      ledger: [{ kind: 'settlement', week: thisWeek, points: 12.5, postedAt: '2026-10-08' }],
+      ledger: [
+        { kind: 'settlement', week: thisWeek, points: 12.5, postedAt: '2026-10-08' },
+        {
+          kind: 'correction',
+          points: -30,
+          postedAt: '2026-10-09',
+          by: { name: 'Robin' },
+          reason: 'agreed',
+        },
+      ],
       burdens: {
         answers: [{ harder: 'Windows', easier: 'Dishes', answeredAt: then }],
         feedback: [{ task: 'Dishes', answer: 'harder', answeredAt: then }],

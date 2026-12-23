@@ -58,6 +58,7 @@ export {
   type RebalancePreset,
   type WeekSettlement,
 } from './ledger/settlement';
+export { correctionReasons, maxCorrection, type CorrectionReason } from './ledger/correction';
 export { swapEffect } from './ledger/swap';
 export { wholePoints } from './ledger/whole-points';
 export {
