@@ -1,6 +1,6 @@
 // Schema, migrations and queries (ADR-0008 §3, §9).
 export { connect, database, inHousehold, type Database, type Transaction } from './connection';
-export { announceChange } from './changes';
+export { announceChange, listenForChanges, type Change, type ChangeType } from './changes';
 export {
   dataExportBuildTime,
   jobQueue,
