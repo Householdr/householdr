@@ -54,6 +54,9 @@ const unusedFeatures = [
 
 /** The other response headers of ADR-0017 §4, on every response. */
 export const securityHeaders: Record<string, string> = {
+  // The browser keeps no copy of a page, so going back after signing out asks for it again. The
+  // sign-in page needs it too: signing in with JavaScript stays in its document.
+  'cache-control': 'private, no-store',
   'strict-transport-security': 'max-age=63072000',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
