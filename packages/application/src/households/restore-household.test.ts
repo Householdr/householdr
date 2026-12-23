@@ -4,20 +4,23 @@ import {
   assignments,
   awayPeriods,
   households,
+  ledgerEntries,
   members,
   notifications,
+  occurrences,
   passkeys,
   suspensions,
   tasks,
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, isNotNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { recordingLogger } from '../testing';
+import { lockWaits, recordingLogger } from '../testing';
 import { deleteClosedHouseholds } from './closed-households';
 import { agreeToDeletion } from './delete-household';
 import { leaveHousehold } from './leave';
@@ -74,6 +77,8 @@ async function twoHeads(options: Parameters<typeof plannedHousehold>[1] = {}) {
 }
 
 type Two = Awaited<ReturnType<typeof twoHeads>>;
+
+const alexAs = ({ heads: [, alex] }: Two) => alex;
 
 /** Robin starts it and Alex confirms, which closes it. */
 const closeBoth = async ({ heads: [robin, alex] }: Two) => {
@@ -195,7 +200,53 @@ describe('restoreHousehold (ADR-0012 §6, clarifications)', () => {
     ]);
   });
 
-  it('drafts again without someone who left while it was closed', async () => {
+  it('owes nothing for what closed as missed meanwhile, and drops the drafts of weeks begun', async () => {
+    const two = await twoHeads({ started: thisWeek, startedNow: true });
+    const { h, heads, alex } = two;
+    // Open until Sunday, and lapsing then.
+    await h.oneOff('Fix the shelf', 30, '2026-10-08', { onMiss: 'lapse' });
+    await h.task('Dishes', 20, 'daily', '2026-10-12');
+    await draftPlan(h.head, { week: thisWeek });
+    await publishPlan(h.head, { week: thisWeek, version: (await h.plan(thisWeek))?.version });
+    await draftPlan(h.head, { week: '2026-10-12' });
+    await closeBoth(two);
+    // On Tuesday of the next week, Robin deletes their account, which drafts that week again.
+    h.clock.advance({ hours: 5 * 24 });
+    const [robin] = heads;
+    await leaveHousehold(robin, { shownAs: 'former member', expected: '' });
+    const shelf = async () => (await h.plan(thisWeek))?.rows;
+    expect(await shelf()).toMatchObject([{ status: 'missed' }]);
+    h.clock.advance({ hours: 24 });
+    expect(await restoreHousehold(alex, h.householdId)).toEqual({ ok: true });
+    expect(await shelf()).toMatchObject([{ status: 'open', member: null }]);
+    expect(await h.plan('2026-10-12')).toBeUndefined();
+    // Nobody's balance changes for the week it closed in, and planning goes on with the next one.
+    await settlePlanWeek(h.scheduler, { week: thisWeek });
+    const changes = await h.inIt((tx) => tx.select().from(ledgerEntries));
+    expect(changes.filter(({ change }) => change !== 0)).toEqual([]);
+    expect(await draftPlan(alexAs(two), { week: '2026-10-19' })).toMatchObject({ planned: true });
+  });
+
+  it('drops the drafts of weeks over, and keeps what was done ahead for one', async () => {
+    const two = await twoHeads({ started: thisWeek, startedNow: true });
+    const { h, robin } = two;
+    await h.oneOff('Fix the shelf', 30, '2026-10-08', { onMiss: 'lapse' });
+    await h.task('Dishes', 20, 'daily', '2026-10-12');
+    await draftPlan(h.head, { week: thisWeek });
+    await publishPlan(h.head, { week: thisWeek, version: (await h.plan(thisWeek))?.version });
+    await draftPlan(h.head, { week: '2026-10-12' });
+    // Done after the next week's draft marked it to close.
+    await h.inIt((tx) =>
+      tx.update(occurrences).set({ status: 'done' }).where(isNotNull(occurrences.closedByPlan)),
+    );
+    await closeBoth(two);
+    h.clock.advance({ hours: 13 * 24 });
+    expect(await restoreHousehold(robin, h.householdId)).toEqual({ ok: true });
+    expect(await h.plan('2026-10-12')).toBeUndefined();
+    expect((await h.plan(thisWeek))?.rows).toMatchObject([{ status: 'done' }]);
+  });
+
+  it('has nobody in its drafts who left while it was closed', async () => {
     const two = await twoHeads();
     const { h, heads, alex } = two;
     await h.task('Dishes', 20, 'daily', '2026-10-12');
@@ -271,6 +322,20 @@ describe('restoreHousehold (ADR-0012 §6, clarifications)', () => {
     h.clock.advance({ hours: 14 * 24, seconds: 1 });
     const [, result] = await Promise.all([nightly(two), restoreHousehold(robin, h.householdId)]);
     expect(await exists(two)).toBe(result.ok);
+  });
+
+  it('is still possible when a head is suspended as the household closes (TEST-10)', async () => {
+    const two = await twoHeads();
+    const { h, robin, alex } = two;
+    let suspending!: Promise<void>;
+    await h.inIt(async (tx) => {
+      await tx.update(households).set({ closedAt: new Date(h.clock.now().epochMilliseconds) });
+      await tx.update(members).set({ agreedToDelete: true });
+      suspending = suspend(h, robin.account);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+    });
+    await suspending;
+    expect(await restoreHousehold(alex, h.householdId)).toEqual({ ok: true });
   });
 
   it('is done once when two heads do it at the same moment (TEST-10)', async () => {

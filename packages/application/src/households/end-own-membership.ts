@@ -99,7 +99,8 @@ export async function endOwnMembership(
     showsName: showsName && outcome !== 'closes',
   });
   const closed = outcome === 'closes' || outcome === 'agreed';
-  if (closed) await closeHousehold(tx, now);
+  // In one closed already, this clears what closing clears, and keeps the moment it closed.
+  if (closed || (await isClosed(tx))) await closeHousehold(tx, now);
   if (outcome === 'closes') return { ok: true, closed: true };
   if (next) await becomeHead(tx, next.id, { named: next.named });
   // To the heads it has now, the one who just took the role included.

@@ -1,5 +1,6 @@
 import {
   activityLog,
+  announceChange,
   atVersion,
   households,
   inHousehold,
@@ -171,6 +172,7 @@ export async function changeHouseholdSettings(
         action: logged[field],
       })),
     );
+    await announceChange(tx, 'household', context.member.id);
     return { ok: true as const };
   });
 }

@@ -1,5 +1,6 @@
 import {
   absences,
+  announceChange,
   assignments,
   comparisons,
   completionCredits,
@@ -25,7 +26,6 @@ import { notify } from '../notifications/notify';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
 import { reallocateLeaver } from '../plans/reallocate';
-import { isClosed } from './closing';
 import { dropHeadProposals } from './head-proposals';
 import { keepShareChange } from '../shares/share-changes';
 
@@ -84,8 +84,8 @@ interface Ending {
  * start after now; the others go once this week is settled, which counts them. A profile with
  * nothing to keep is deleted instead, unless a head removed a child's guardian once the household
  * has started: their record stays, so that the activity log still shows that a head removed them
- * (ADR-0029), or the household is closed. Its caller holds the household's planning lock, as
- * drafting does, and decides who may end it.
+ * (ADR-0029). Its caller holds the household's planning lock, as drafting does, and decides who may
+ * end it.
  */
 export async function endMembership(
   tx: Transaction,
@@ -93,11 +93,7 @@ export async function endMembership(
   memberId: string,
   { showsName, removedBy }: { showsName: boolean; removedBy?: string },
 ) {
-  // A closed household drafts nothing again, so its drafts still count on whoever leaves it (ADR-0012
-  // §6, clarification).
-  const closed = await isClosed(tx);
   const keep =
-    closed ||
     (await hasHistory(tx, memberId, householdDate(now, planning.calendar.timeZone))) ||
     (removedBy !== undefined &&
       planning.firstWeek !== undefined &&
@@ -124,7 +120,7 @@ export async function endMembership(
   await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
   // Silently: whoever proposed them, or was proposed by them, sees it is gone (ADR-0018 §8).
   await dropHeadProposals(tx, memberId);
-  const voided = await tx
+  const closed = await tx
     .update(swaps)
     .set({ status: 'void', answeredAt: leftAt })
     .where(
@@ -140,7 +136,7 @@ export async function endMembership(
     await tellClosed(
       tx,
       { householdId, now, actor: removedBy },
-      voided.filter(({ to }) => to === memberId),
+      closed.filter(({ to }) => to === memberId),
     );
   }
   // Before their work goes to others and the drafts are made again: a task bound only to them would
@@ -165,7 +161,13 @@ export async function endMembership(
   // tells those, as any re-allocation does (ADR-0014 §2, clarification).
   const telling = removedBy === undefined ? undefined : { householdId, actor: removedBy };
   await reallocateLeaver(tx, { planning, now }, memberId, telling);
-  if (!closed) await redraftOpen(tx, { householdId, planning, now });
+  await redraftOpen(tx, { householdId, planning, now });
+  // Open pages don't move at the moment someone leaves: it shows when they next load
+  // (ADR-0018 §8; ADR-0019 §1, clarification).
+  if (removedBy !== undefined) {
+    await announceChange(tx, 'plan', removedBy);
+    await announceChange(tx, 'draft', removedBy);
+  }
 
   // Burden evidence goes when the member leaves (ADR-0012 §5), as does an invitation link.
   await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));
@@ -216,8 +218,9 @@ async function isGuardian(tx: Transaction, memberId: string) {
 
 /**
  * Whether member `memberId` has history to stay in as a former member (ADR-0005 §4,
- * clarification): an occurrence in a published plan, or a published plan of a week begun by
- * `today` that was drafted once they had joined, which the week's settlement counts them in; a
+ * clarification): an occurrence in a published plan, or in a draft whose week is over by `today`,
+ * which isn't made again; a published plan of a week begun by `today` that was drafted once they had
+ * joined, which the week's settlement counts them in; a
  * completion they did or logged; a ledger entry; or a consent record.
  */
 async function hasHistory(tx: Transaction, memberId: string, today: Temporal.PlainDate) {
@@ -232,7 +235,12 @@ async function hasHistory(tx: Transaction, memberId: string, today: Temporal.Pla
         .select({ id: assignments.id })
         .from(assignments)
         .innerJoin(plans, eq(plans.id, assignments.planId))
-        .where(and(eq(assignments.memberId, memberId), eq(plans.status, 'published')))
+        .where(
+          and(
+            eq(assignments.memberId, memberId),
+            or(eq(plans.status, 'published'), lte(plans.weekEnd, today.toString())),
+          ),
+        )
         .limit(1),
     () =>
       tx

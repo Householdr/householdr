@@ -1,6 +1,7 @@
 import {
   accounts,
   activityLog,
+  assignments,
   households,
   members,
   notifications,
@@ -13,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { accountDeletionOf, deleteAccount } from '../accounts/delete-account';
 import { closedQuestions } from '../notifications/about';
 import { draftPlan } from '../plans/draft-plan';
+import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { agreeToDeletion, cancelHouseholdDeletion, householdDeletionOf } from './delete-household';
 import { leaveHousehold, leaveOptions } from './leave';
@@ -271,6 +273,18 @@ describe('a head who goes while the household is being deleted (ADR-0012 §6, cl
     expect(rows).toContainEqual({ name: 'Robin', showsName: false, agreed: true });
   });
 
+  it('either starts it or sees the other head leave when both happen at once (TEST-10)', async () => {
+    const { h, robin, alex } = await twoHeads();
+    // Each page said that the household stays, so whoever comes second changes nothing.
+    const [agreed, left] = await Promise.all([
+      agreeToDeletion(robin, { step: 'start' }),
+      leaveHousehold(alex, { shownAs: 'name', expected: '' }),
+    ]);
+    expect(agreed.ok).toBe(!left.ok);
+    expect(agreed.ok ? left : agreed).toEqual({ ok: false, error: 'changed' });
+    expect(await isClosed(h)).toBe(false);
+  });
+
   it('waits with closing it for 7 days after a recovery with a code (ADR-0030 §2)', async () => {
     const { h, robin, alex } = await twoHeads();
     await agree(robin);
@@ -379,18 +393,59 @@ describe('deleting an account (ADR-0010 §10, ADR-0012 §6, clarifications)', ()
     const h = await plannedHousehold(db);
     await h.task('Dishes', 20, 'daily', '2026-10-12');
     expect((await draftPlan(h.head, { week: '2026-10-12' })).ok).toBe(true);
-    const before = await h.plan('2026-10-12');
     await agree(recent(h.head));
     const closed = await closedAt(h);
     h.clock.advance({ hours: 5 });
     expect(await remove(await deleting(h, h.robin))).toEqual({ ok: true });
-    // Alex isn't made head, the draft stays as it was, and so does the moment it closed.
+    // Alex isn't made head, and it closed when it did. The draft no longer counts on Robin.
     expect(
       await h.inIt((tx) =>
         tx.select({ role: members.role }).from(members).where(ne(members.id, h.robin)),
       ),
     ).toEqual([{ role: 'adult' }]);
-    expect((await h.plan('2026-10-12'))?.version).toBe(before?.version);
+    const drafted = await h.inIt((tx) =>
+      tx.selectDistinct({ member: assignments.memberId }).from(assignments),
+    );
+    expect(drafted).toEqual([{ member: h.alex }]);
     expect(await closedAt(h)).toEqual(closed);
+  });
+
+  it('clears what closing clears, in a household that is closed already', async () => {
+    const h = await plannedHousehold(db, { started: '2026-10-05', startedNow: true });
+    await h.task('Dishes', 20, 'daily', '2026-10-08');
+    expect((await draftPlan(h.head, { week: '2026-10-05' })).ok).toBe(true);
+    const plan = await h.plan('2026-10-05');
+    await publishPlan(h.head, { week: '2026-10-05', version: plan?.version });
+    await h.inIt((tx) => tx.update(assignments).set({ memberId: h.robin }));
+    await agree(recent(h.head));
+    const closed = await closedAt(h);
+    h.clock.advance({ hours: 1 });
+    expect(await remove(await deleting(h, h.robin))).toEqual({ ok: true });
+    const kept = await h.inIt((tx) =>
+      tx
+        .selectDistinct({ member: assignments.memberId, on: assignments.unlistedOn })
+        .from(assignments),
+    );
+    // Whatever could still be done went to Alex.
+    expect(kept).toContainEqual({ member: h.alex, on: null });
+    expect(kept.filter(({ on }) => on !== null)).toEqual([]);
+    expect(await closedAt(h)).toEqual(closed);
+  });
+
+  it('can still be done once the week of the household’s only draft is over', async () => {
+    const h = await plannedHousehold(db);
+    await h.task('Dishes', 20, 'daily', '2026-10-12');
+    expect((await draftPlan(h.head, { week: '2026-10-12' })).ok).toBe(true);
+    await agree(recent(h.head));
+    // Monday 19 October, still within the 14 days.
+    h.clock.advance({ hours: 11 * 24 });
+    for (const member of [h.robin, h.alex]) {
+      expect(await remove(await deleting(h, member))).toEqual({ ok: true });
+    }
+    const accountsLeft = await h.inIt((tx) =>
+      tx.select({ account: members.accountId }).from(members),
+    );
+    // The draft isn't made again and names them, so their records stay, without an account.
+    expect(accountsLeft).toEqual([{ account: null }, { account: null }]);
   });
 });

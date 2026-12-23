@@ -1,6 +1,6 @@
 import { occurrences, schedules, tasks, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
@@ -126,6 +126,53 @@ describe('tasks on an advanced schedule (ADR-0004 §3, clarifications)', () => {
     );
     // Tuesday 13 October is the 2nd; Thursday 15 October is left out; Saturday 17 is added.
     expect(planned.map(({ date }) => date)).toEqual(['2026-10-13', '2026-10-17']);
+  });
+
+  it('keeps a rule to its part of the year, over new year too (ADR-0004 §2)', async () => {
+    const h = await plannedHousehold(db);
+    const weekly = { kind: 'weeks', every: 1, days: [2], start: '2026-10-08' };
+    const seasonal = (from: string, to: string) => ({
+      ...recycling,
+      when: 'week',
+      rules: [{ ...weekly, season: { from, to } }],
+      extraDates: [],
+      exceptionDates: [],
+    });
+    const winter = await added(h, seasonal('10-01', '03-31'));
+    const summer = await added(h, seasonal('04-01', '09-30'));
+    expect(await storedOf(h, winter)).toMatchObject({
+      rules: [{ start: '2026-10-08', season: { from: '10-01', to: '03-31' } }],
+      timing: 'flexible',
+    });
+    const read = await taskToEdit(h.head, { taskId: winter });
+    if (!read.ok) throw new Error('No such task.');
+    expect(String(read.task.schedule?.rules.map((r) => 'season' in r && r.season?.from))).toBe(
+      '10-01',
+    );
+    expect(await draftPlan(h.scheduler, { week: week1 })).toMatchObject({ ok: true });
+    const planned = await h.inIt((tx) =>
+      tx
+        .select({ taskId: occurrences.taskId, date: occurrences.date })
+        .from(occurrences)
+        .where(inArray(occurrences.taskId, [winter, summer])),
+    );
+    expect(planned).toEqual([{ taskId: winter, date: '2026-10-13' }]);
+    // Days that no year has, and a part of the year without any of its dates.
+    for (const [from, to] of [
+      ['02-30', '03-31'],
+      ['4-1', '09-30'],
+    ] as const) {
+      expect(await addTask(h.head, seasonal(from, to))).toEqual({
+        ok: false,
+        error: 'invalid',
+        fields: ['rules'],
+      });
+    }
+    const never = { kind: 'months', every: 12, start: '2026-10-15' };
+    const july = { from: '07-01', to: '07-31' };
+    expect(
+      await addTask(h.head, { ...recycling, rules: [{ ...never, season: july }] }),
+    ).toMatchObject({ ok: false, fields: ['rules'] });
   });
 
   it('takes a schedule of extra dates only', async () => {

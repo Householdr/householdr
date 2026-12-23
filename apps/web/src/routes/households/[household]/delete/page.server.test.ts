@@ -56,11 +56,20 @@ const founded = async (minutesAgo = 1) => {
   const { householdId } = created;
   const robin = await membership(test.context, accountId, householdId);
   if (!robin) throw new Error('Not a member');
-  const { rows } = await db.$client.query<{ id: string }>(
-    "insert into members (household_id, name, role) values ($1, 'Alex', 'head') returning id",
-    [householdId],
-  );
-  const alex = rows[0]?.id ?? '';
+  const alex = crypto.randomUUID();
+  const client = await db.$client.connect();
+  try {
+    // Set for the transaction, as every household's data is reached (ADR-0008 §9).
+    await client.query('begin');
+    await client.query("select set_config('householdr.household_id', $1, true)", [householdId]);
+    await client.query(
+      "insert into members (id, household_id, name, role) values ($1, $2, 'Alex', 'head')",
+      [alex, householdId],
+    );
+    await client.query('commit');
+  } finally {
+    client.release();
+  }
   const localsOf = (id: string) => ({
     flags: { onboarding: true },
     session,
