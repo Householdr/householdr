@@ -78,13 +78,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'head-proposals': {
-    kind: 'release',
-    description:
-      'Heads proposing another adult with an account as head, who accepts or declines on the household’s page, and a head stepping down (ADR-0010 §3, ADR-0018 §4, clarifications), with the notification that asks the adult.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'email-change': {
     kind: 'release',
     description:

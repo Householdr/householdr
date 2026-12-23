@@ -26,12 +26,6 @@ async function householdContext(locals: App.Locals) {
   return { db, clock, ...locals.membership };
 }
 
-/** The household's context for proposals as head, which exist only behind their flag (CODE-20). */
-async function proposalContext(locals: App.Locals) {
-  if (!locals.flags['head-proposals']) error(404);
-  return householdContext(locals);
-}
-
 /** The profile a form is about, as sent. */
 const memberIn = async (request: Request) => {
   const member = (await request.formData()).get('member');
@@ -64,8 +58,8 @@ export const load = (async ({ locals, url }) => {
     mayChangeSettings: result.mayChangeSettings,
     mayStart: result.mayStart,
     namedHead: result.namedHead,
-    askedAsHead: locals.flags['head-proposals'] ? result.askedAsHead : null,
-    mayStepDown: locals.flags['head-proposals'] && result.mayStepDown,
+    askedAsHead: result.askedAsHead,
+    mayStepDown: result.mayStepDown,
     needsTwoFactors: result.needsTwoFactors,
     // Without two-factor, only a passkey gives them two factors (ADR-0010 §3, CODE-20).
     twoFactorOffered: locals.flags['two-factor'] && (await offersTwoFactor(await authContext())),
@@ -101,7 +95,7 @@ export const actions = {
   },
   // An adult asked to become head accepts or declines (ADR-0010 §3, clarification).
   answerHeadProposal: async ({ locals, request }) => {
-    const context = await proposalContext(locals);
+    const context = await householdContext(locals);
     const form = await request.formData();
     const [proposal, answer] = [form.get('proposal'), form.get('answer')];
     const result = await answerHeadProposal(context, { proposal, answer });
@@ -110,7 +104,7 @@ export const actions = {
   },
   // A head withdraws a proposal, whichever head made it (ADR-0010 §3, clarification).
   withdrawHeadProposal: async ({ locals, request }) => {
-    const context = await proposalContext(locals);
+    const context = await householdContext(locals);
     const form = await request.formData();
     const [proposal, member] = [form.get('proposal'), form.get('member')];
     const result = await withdrawHeadProposal(context, { proposal });

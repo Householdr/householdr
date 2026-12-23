@@ -133,7 +133,7 @@ const kim = { name: 'Kim', birthDate: '2016-03-01', consent: 'on' };
 describe('a household’s page (ADR-0007 §1)', () => {
   it('shows the household’s name and members, and which one is you', async () => {
     const membership = await founded();
-    const flags = { onboarding: true, 'two-factor': false, 'head-proposals': false };
+    const flags = { onboarding: true, 'two-factor': false };
     expect(await opened({ flags, membership })).toEqual({
       name: 'Ash Lane',
       members: [

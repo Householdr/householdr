@@ -19,7 +19,7 @@ const releasedBy: Readonly<Record<NotificationKind, FlagKey | null>> = {
   'membership.ended': null,
   'head.named': null,
   'guardianship.ended': null,
-  'head.proposed': 'head-proposals',
+  'head.proposed': null,
   'reminder.due': 'reminders',
 };
 
