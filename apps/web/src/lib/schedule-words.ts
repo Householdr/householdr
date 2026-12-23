@@ -1,7 +1,7 @@
 import type { WeekdayOfMonth } from '@householdr/domain';
-import { dayText, listOf, weekdayName } from '#lib/intl.js';
+import { dayText, listOf, monthName, weekdayName } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
-import type { RuleData, ScheduleData } from '#lib/task-schedule.js';
+import { daysIn, type RuleData, type ScheduleData } from '#lib/task-schedule.js';
 
 /** Which of a weekday in its month, in words, such as “2nd” or “last”. */
 export const whichWords: Record<WeekdayOfMonth, () => string> = {
@@ -12,19 +12,39 @@ export const whichWords: Record<WeekdayOfMonth, () => string> = {
   [-1]: m['schedule.last'],
 };
 
-/** The day of the month and the month of `date` (`YYYY-MM-DD`) in `locale`, such as “3 March”. */
-function dayOfYear(date: string, locale: string) {
-  const [year = Number.NaN, month = Number.NaN, day = Number.NaN] = date.split('-').map(Number);
+/** The day of the year `day` (`MM-DD`) in `locale`, such as “3 March”. */
+function dayOfYear(day: string, locale: string) {
+  const [month = Number.NaN, date = Number.NaN] = day.split('-').map(Number);
   const format = new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'long',
     timeZone: 'UTC',
   });
-  return format.format(Date.UTC(year, month - 1, day));
+  // A year with a 29 February.
+  return format.format(Date.UTC(2028, month - 1, date));
 }
 
-/** A rule of the advanced editor in words, such as “every 2nd and 4th Tuesday of the month”. */
+/**
+ * A rule of the advanced editor in words, with its part of the year if it has one, such as “every
+ * Tuesday from July to August” or “every Tuesday from 15 June to 15 September” (ADR-0004 §2).
+ */
 function ruleWords(rule: RuleData, locale: string) {
+  const words = datesWords(rule, locale);
+  if (rule.kind === 'year' || !rule.season) return words;
+  const { from, to } = rule.season;
+  const [fromMonth = 0, fromDay] = from.split('-').map(Number);
+  const [toMonth = 0, toDay] = to.split('-').map(Number);
+  if (fromDay !== 1 || toDay !== daysIn(toMonth)) {
+    const days = { from: dayOfYear(from, locale), to: dayOfYear(to, locale) };
+    return m['schedule.season']({ rule: words, ...days });
+  }
+  const month = monthName(fromMonth, locale);
+  if (fromMonth === toMonth) return m['schedule.season-month']({ rule: words, month });
+  return m['schedule.season']({ rule: words, from: month, to: monthName(toMonth, locale) });
+}
+
+/** The dates of a rule in words, such as “every 2nd and 4th Tuesday of the month”. */
+function datesWords(rule: RuleData, locale: string) {
   switch (rule.kind) {
     case 'weeks': {
       const days = listOf(
@@ -46,7 +66,7 @@ function ruleWords(rule: RuleData, locale: string) {
       });
     }
     case 'year':
-      return m['schedule.year']({ date: dayOfYear(rule.start, locale) });
+      return m['schedule.year']({ date: dayOfYear(rule.start.slice(5), locale) });
   }
 }
 

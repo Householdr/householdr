@@ -7,16 +7,23 @@ import {
   type WeekdayOfMonth,
 } from '@householdr/domain';
 
+/** The part of the year a rule keeps to as page data: its first and last day as `MM-DD`. */
+interface SeasonData {
+  from: string;
+  to: string;
+}
+
 /** A rule of an advanced schedule as page data: its first time as `YYYY-MM-DD` (ADR-0004 §3). */
 export type RuleData =
-  | { kind: 'weeks'; every: number; days: readonly Weekday[]; start: string }
-  | { kind: 'months'; every: number; start: string }
+  | { kind: 'weeks'; every: number; days: readonly Weekday[]; start: string; season?: SeasonData }
+  | { kind: 'months'; every: number; start: string; season?: SeasonData }
   | {
       kind: 'weekdays-of-month';
       every: number;
       which: readonly WeekdayOfMonth[];
       day: Weekday;
       start: string;
+      season?: SeasonData;
     }
   | { kind: 'year'; start: string };
 
@@ -29,7 +36,13 @@ export interface ScheduleData {
 
 /** An advanced schedule as page data. */
 export const scheduleData = (schedule: NonNullable<TaskSummary['schedule']>): ScheduleData => ({
-  rules: schedule.rules.map((rule: AdvancedRule) => ({ ...rule, start: rule.start.toString() })),
+  rules: schedule.rules.map((rule: AdvancedRule): RuleData => {
+    const start = rule.start.toString();
+    if (rule.kind === 'year') return { kind: 'year', start };
+    const { season, ...rest } = rule;
+    if (!season) return { ...rest, start };
+    return { ...rest, start, season: { from: season.from.toString(), to: season.to.toString() } };
+  }),
   extraDates: schedule.extraDates.map(String),
   exceptionDates: schedule.exceptionDates.map(String),
 });
@@ -45,6 +58,12 @@ export interface RuleValues {
   which: string[];
   day: string;
   start: string;
+  /** `on` if it keeps to part of the year, from and to a day of a month, both numbers as text. */
+  seasonal: string;
+  seasonFromDay: string;
+  seasonFromMonth: string;
+  seasonToDay: string;
+  seasonToMonth: string;
 }
 
 /** An advanced schedule's fields as its form shows and sends them. */
@@ -62,7 +81,51 @@ export const newRule = (start: string): RuleValues => ({
   which: [],
   day: '1',
   start,
+  // The whole year, to narrow down.
+  seasonal: '',
+  seasonFromDay: '1',
+  seasonFromMonth: '1',
+  seasonToDay: '31',
+  seasonToMonth: '12',
 });
+
+/** The season fields of a rule that keeps to `season`. */
+function seasonValues({ from, to }: SeasonData) {
+  const [seasonFromMonth, seasonFromDay] = from.split('-').map((part) => String(Number(part)));
+  const [seasonToMonth, seasonToDay] = to.split('-').map((part) => String(Number(part)));
+  return { seasonal: 'on', seasonFromDay, seasonFromMonth, seasonToDay, seasonToMonth };
+}
+
+/** How many days a month has, 29 for February: a season may name 29 February (ADR-0004 §3). */
+export const daysIn = (month: number) => new Date(Date.UTC(2028, month, 0)).getUTCDate();
+
+/** A day of the year as `MM-DD`, whether or not it exists. */
+const monthAndDay = /^\d{2}-\d{2}$/;
+
+/** Whether both ends of a season are days of the year, as typed so far. */
+const isSeason = (season: SeasonData) =>
+  [season.from, season.to].every((end) => {
+    const [month = 0, day = 0] = monthAndDay.test(end) ? end.split('-').map(Number) : [];
+    return month >= 1 && month <= 12 && day >= 1 && day <= daysIn(month);
+  });
+
+/**
+ * The season a rule's fields give, or nothing for the whole year. A day after its month's last, such
+ * as the 31st left from another month, is that last day (ADR-0004 §3, clarification).
+ */
+function seasonInput(rule: RuleValues): { season?: SeasonData } {
+  if (rule.seasonal !== 'on') return {};
+  const dayOfYear = (month: string, day: string) => {
+    const last = daysIn(Number(month));
+    return `${month.padStart(2, '0')}-${(Number(day) > last ? String(last) : day).padStart(2, '0')}`;
+  };
+  return {
+    season: {
+      from: dayOfYear(rule.seasonFromMonth, rule.seasonFromDay),
+      to: dayOfYear(rule.seasonToMonth, rule.seasonToDay),
+    },
+  };
+}
 
 /**
  * The schedule fields of a task's form: those of its advanced schedule, or one new rule from
@@ -80,6 +143,7 @@ export function scheduleValues(schedule: ScheduleData | undefined, today: string
         which: rule.which.map(String),
         day: String(rule.day),
       }),
+      ...('season' in rule && rule.season && seasonValues(rule.season)),
     })),
     extraDates: [...schedule.extraDates],
     exceptionDates: [...schedule.exceptionDates],
@@ -131,6 +195,11 @@ export function sentSchedule(form: FormData): ScheduleValues {
       which: texts(form, ruleField(i, 'which')),
       day: text(form, ruleField(i, 'day')),
       start: text(form, ruleField(i, 'start')),
+      seasonal: text(form, ruleField(i, 'seasonal')),
+      seasonFromDay: text(form, ruleField(i, 'seasonFromDay')),
+      seasonFromMonth: text(form, ruleField(i, 'seasonFromMonth')),
+      seasonToDay: text(form, ruleField(i, 'seasonToDay')),
+      seasonToMonth: text(form, ruleField(i, 'seasonToMonth')),
     });
   }
   return {
@@ -147,11 +216,15 @@ export function sentSchedule(form: FormData): ScheduleValues {
 function scheduleInput(values: ScheduleValues) {
   const numbers = (list: string[]) => list.map(Number);
   return {
-    rules: values.rules.map(({ kind, every, days, which, day, start }) => {
-      if (kind === 'weeks') return { kind, every: Number(every), days: numbers(days), start };
-      if (kind === 'months') return { kind, every: Number(every), start };
+    rules: values.rules.map((rule) => {
+      const { kind, every, days, which, day, start } = rule;
+      const season = seasonInput(rule);
+      if (kind === 'weeks')
+        return { kind, every: Number(every), days: numbers(days), start, ...season };
+      if (kind === 'months') return { kind, every: Number(every), start, ...season };
       if (kind === 'weekdays-of-month') {
-        return { kind, every: Number(every), which: numbers(which), day: Number(day), start };
+        const on = { which: numbers(which), day: Number(day) };
+        return { kind, every: Number(every), ...on, start, ...season };
       }
       return { kind, start };
     }),
@@ -204,16 +277,18 @@ export function scheduleSoFar(values: ScheduleValues): ScheduleData {
     const { kind, start } = sent;
     if (!start || !wholeNumber.test(sent.every || '1')) return [];
     const every = Number(sent.every || '1');
+    const season = seasonInput(sent);
+    if (season.season && !isSeason(season.season)) return [];
     if (kind === 'weeks') {
       const on = days(sent.days);
-      return on.length > 0 ? [{ kind, every, days: on, start }] : [];
+      return on.length > 0 ? [{ kind, every, days: on, start, ...season }] : [];
     }
     if (kind === 'weekdays-of-month') {
       const which = weekdaysOfMonth.filter((nth) => sent.which.includes(String(nth)));
       const [day] = days([sent.day]);
-      return which.length > 0 && day ? [{ kind, every, which, day, start }] : [];
+      return which.length > 0 && day ? [{ kind, every, which, day, start, ...season }] : [];
     }
-    if (kind === 'months') return [{ kind, every, start }];
+    if (kind === 'months') return [{ kind, every, start, ...season }];
     return kind === 'year' ? [{ kind, start }] : [];
   });
   const { extraDates, exceptionDates } = scheduleInput(values);

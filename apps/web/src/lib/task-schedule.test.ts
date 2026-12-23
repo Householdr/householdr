@@ -1,6 +1,12 @@
 import type { Repeat } from '@householdr/application';
 import { describe, expect, it } from 'vitest';
-import { calendarValues, newRule, scheduleSoFar, scheduleValues } from './task-schedule';
+import {
+  calendarValues,
+  newRule,
+  scheduleFields,
+  scheduleSoFar,
+  scheduleValues,
+} from './task-schedule';
 
 // The advanced editor's fields, from and to the schedule they show (ADR-0004 §3).
 
@@ -51,6 +57,35 @@ describe('the advanced editor’s fields (ADR-0004 §3)', () => {
     // Once its days are set, those.
     const schedule = { rules: [], extraDates: ['2026-12-24'], exceptionDates: [] };
     expect(calendarValues({ frequency: 'advanced', schedule })).toEqual(schedule);
+  });
+
+  it('show and give the part of the year a rule keeps to (ADR-0004 §2)', () => {
+    const season = { from: '09-01', to: '06-30' };
+    const weekly = { kind: 'weeks', every: 1, days: [2], start: '2026-10-08' } as const;
+    const schedule = { rules: [{ ...weekly, season }], extraDates: [], exceptionDates: [] };
+    const values = scheduleValues(schedule, '');
+    expect(values.rules).toEqual([
+      {
+        ...newRule('2026-10-08'),
+        days: ['2'],
+        seasonal: 'on',
+        seasonFromDay: '1',
+        seasonFromMonth: '9',
+        seasonToDay: '30',
+        seasonToMonth: '6',
+      },
+    ]);
+    expect(scheduleSoFar(values)).toEqual(schedule);
+    expect(scheduleFields({ ...values, frequency: 'advanced' })).toEqual(schedule);
+    const [rule = newRule('')] = values.rules;
+    // Its days don't count unless it keeps to them, nor for every year's; one to fill in waits,
+    // and one its month doesn't have is the month's last.
+    const soFar = (fields: object) =>
+      scheduleSoFar({ ...values, rules: [{ ...rule, ...fields }] }).rules;
+    expect(soFar({ seasonal: '' })).toEqual([weekly]);
+    expect(soFar({ kind: 'year' })).toEqual([{ kind: 'year', start: '2026-10-08' }]);
+    expect(soFar({ seasonToDay: '31' })).toEqual(schedule.rules);
+    expect(soFar({ seasonToDay: '' })).toEqual([]);
   });
 
   it('give the complete rules and filled-in dates so far, for the words', () => {
