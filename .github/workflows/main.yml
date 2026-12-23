@@ -161,8 +161,13 @@ jobs:
       - name: '🐳 Container: Start the release'
         run: docker compose up --detach --wait --wait-timeout 180
 
+      # Also that the image's own Node.js sets the headers of ADR-0017 §4, by one of them. `bash`
+      # fails the step when either command does.
       - name: '🧪 Test: Health'
-        run: curl --fail --silent --show-error http://127.0.0.1:3000/health
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --include http://127.0.0.1:3000/health |
+            grep --ignore-case '^x-content-type-options: nosniff'
 
       - name: '🐳 Container: Logs'
         if: ${{ !cancelled() }}
