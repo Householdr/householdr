@@ -356,8 +356,9 @@ export interface PendingSwap {
 
 /**
  * The swaps waiting for an answer that the member viewing is in, or may act in for a profile
- * without an account, with what accepting would do to their own balance, at their own burden as of
- * `today` (ADR-0002 §5, clarification).
+ * without an account, with what accepting would do to their own balance (ADR-0002 §5,
+ * clarification): what they have now at the cost stored with it, as doing it credits them, and what
+ * they would get at their own burden as of `today`, as accepting stores it.
  */
 export async function pendingSwaps(
   tx: Transaction,
@@ -387,7 +388,13 @@ export async function pendingSwaps(
   const work = new Map(
     (
       await tx
-        .select({ id: assignments.id, duration: tasks.duration, taskId: tasks.id })
+        .select({
+          id: assignments.id,
+          memberId: assignments.memberId,
+          cost: assignments.cost,
+          duration: tasks.duration,
+          taskId: tasks.id,
+        })
         .from(assignments)
         .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
         .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
@@ -404,7 +411,9 @@ export async function pendingSwaps(
   /** What an assignment costs the member viewing, in points; nothing for none. */
   const costOf = (assignment: string | null) => {
     const row = assignment === null ? undefined : work.get(assignment);
-    return row ? row.duration * burdenOf(row.taskId, viewer.id) : 0;
+    if (!row) return 0;
+    if (row.memberId === viewer.id && row.cost !== null) return row.cost;
+    return row.duration * burdenOf(row.taskId, viewer.id);
   };
   /** What the swap makes of the balance of the member viewing, if they are in it. */
   const balanceIn = (row: (typeof rows)[number]) => {
