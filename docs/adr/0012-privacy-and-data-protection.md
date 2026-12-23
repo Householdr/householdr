@@ -139,13 +139,15 @@ touches it, and how people exercise their rights.
 >   the member no longer has it, as their next list is made; at once when their membership ends; and
 >   otherwise within a day of its window closing;
 > - with a **member**, the **day from which their next list may come**, or 5 minutes on after one
->   failed, never when one was sent. It is forgotten when their membership ends;
+>   failed, never when one was sent. It is forgotten when their membership ends, and within a day
+>   while reminders are turned off;
 > - with an **assignment**, the **day it went to its member without notice**, whose morning e-mail
 >   leaves it out (ADR-0014 §2, clarification). It says nothing about who had it before, and is
 >   forgotten within a day of that day ending.
 >
-> These are shown to nobody, and aren't in *Download my data* (§6): they only say what the worker
-> has still to do, and the file has the member's assignments and in-app notifications already.
+> The second and the last are also forgotten at once when the household closes. All of these are
+> shown to nobody, and aren't in *Download my data* (§6): they only say what the worker has still to
+> do, and the file has the member's assignments and in-app notifications already.
 > **Requests for a data export** are one more thing the rate-limit counters count per account, at
 > most 3 an hour and 12 a day, kept and forgotten as the others are.
 
