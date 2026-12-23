@@ -28,7 +28,6 @@
     problems,
     starts,
     dates,
-    seasons,
     today,
     shareable,
     sharesWith,
@@ -60,8 +59,6 @@
     starts: { earliest: string; latest: string };
     /** The days an extra date or a date to leave out can be on. */
     dates: { earliest: string; latest: string };
-    /** Whether a rule can keep to part of the year (ADR-0004 §2), while its flag is on. */
-    seasons: boolean;
     /** `YYYY-MM-DD`: a new rule's first time. */
     today: string;
     /** The tasks on a calendar schedule whose dates it can share (ADR-0004 §1). */
@@ -216,7 +213,6 @@
     {today}
     {starts}
     {dates}
-    {seasons}
     {action}
     {locale}
   />
