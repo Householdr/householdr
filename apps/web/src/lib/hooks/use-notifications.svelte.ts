@@ -78,6 +78,8 @@ export function useNotifications(
         });
       case 'head.named':
         return m['notifications.head-named']();
+      case 'head.proposed':
+        return m['notifications.head-proposed']();
       case 'reminder.due': {
         // Their tasks were removed since.
         if (about.tasks.length === 0) return m['notifications.reminder-gone']();

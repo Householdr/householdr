@@ -241,8 +241,10 @@ Deterministic greedy allocation, run when the week's draft plan is generated, an
 >   re-allocated, as the other is done or stays with someone, it goes to the member who has or did
 >   the other one, if they are eligible for it, and otherwise by the usual rule. When several
 >   members did the other one, that is its assignee if they are among them, and otherwise the usual
->   rule applies. One that is **bound** to someone else stays theirs. Two in different plans stay as
->   in the clarification of 2026-10-07.
+>   rule applies. When **different members** have or did the occurrences it is linked to, it goes to
+>   the one whose occurrence comes first in the week, if they are eligible, and otherwise to the
+>   next. One that is **bound** to someone else stays theirs. Two in different plans stay as in the
+>   clarification of 2026-10-07.
 > - **From one plan to the next**, only the second part follows the first. A first part that rolls
 >   over when its second was already done, or had by someone, in an earlier week goes on its own.
 > - A **floating** occurrence placed in a later week than its date's pairs in the week it is placed

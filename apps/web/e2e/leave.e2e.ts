@@ -163,7 +163,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(refused).toBeFocused();
       await expect(refused).toContainText('The household changed since you opened this page');
       await expect(warning).toHaveCount(1);
-      await expect(page.getByRole('radio', { name: 'Under your name, Alex' })).toBeChecked();
+      // Nobody will see its history, so it asks no longer how that shows them.
+      await expect(page.getByRole('radio')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'warned that it closes');
       // Sam joins before Alex sends it again, so it closes no longer, and Sam becomes head.
       const sam = { email: `${testInfo.testId}-sam@example.org`, password: account.password };
@@ -173,6 +174,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(refused).toBeFocused();
       await expect(warning).toHaveCount(0);
       await expect(page.getByRole('radio', { name: 'No one in particular: Sam' })).toBeChecked();
+      await expect(page.getByRole('radio', { name: 'As “Former member”' })).toBeChecked();
       if (javaScriptEnabled) await expectAccessible(page, 'no longer closes');
       await page.getByRole('button', { name: 'Leave the household' }).click();
       await expect(page).toHaveURL('/?left');
@@ -268,5 +270,9 @@ test('the last adult with an account is told that leaving closes the household, 
   await expect(page.getByText('you need a new invitation')).toHaveCount(0);
   await expect(page.getByText('people may still work out who')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Leave the household' })).toHaveCount(0);
+  // Nor to see how its history shows them (ADR-0018 §2, clarification).
+  await expect(page.getByRole('radio')).toHaveCount(0);
   await expectAccessible(page, 'last adult');
+  await page.getByRole('button', { name: 'Leave and close the household' }).click();
+  await expect(page).toHaveURL('/?left');
 });

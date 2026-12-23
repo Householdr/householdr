@@ -1,6 +1,9 @@
 # ADR-0028: E-mail address changes are one-way, and sign-in changes ask for a factor
 
-- **Status:** Accepted (2026-12-22, Jens)
+- **Status:** Accepted (2026-12-22, Jens); in §2, that nobody can invite someone again to a household
+  they head, and in §3, that nothing of ADR-0010 §8 changes and, for 7 days after a recovery with a
+  code, what can be done at once, are superseded by
+  [ADR-0030](0030-recovery-codes-for-every-account.md)
 - **Date:** 2026-12-22
 - **Deciders:** Jens
 - **Related:** [ADR-0007](0007-onboarding.md) §2 (securing a new head's account);

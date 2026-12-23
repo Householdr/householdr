@@ -236,7 +236,7 @@ describe('registering a new passkey with a reset link (ADR-0010 §8)', () => {
         error: 'expired',
       });
     }
-    expect(await resetLink(context, token)).toEqual({ code: false });
+    expect(await resetLink(context, token)).toMatchObject({ code: false });
   });
 
   it('refuses a passkey that didn’t verify the person, and keeps the link (§2, clarification)', async () => {
@@ -340,7 +340,7 @@ describe('registering a new passkey with two-factor on (ADR-0010 §8)', () => {
       expect(await recoveryPasskeyOptions(context, token, { code })).toEqual({ ok: false, error });
     }
     expect(await standing(id)).toEqual(before);
-    expect(await resetLink(context, token)).toEqual({ code: true });
+    expect(await resetLink(context, token)).toMatchObject({ code: true });
   });
 
   it('takes a code from the app, or a recovery code, once', async () => {

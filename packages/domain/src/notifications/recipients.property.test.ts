@@ -30,6 +30,7 @@ const event: fc.Arbitrary<NotificationEvent> = fc.oneof(
   }),
   fc.constant({ kind: 'membership.ended' as const }),
   id.map((member) => ({ kind: 'head.named' as const, member })),
+  id.map((member) => ({ kind: 'head.proposed' as const, member })),
 );
 const actor = fc.option(id, { nil: undefined });
 

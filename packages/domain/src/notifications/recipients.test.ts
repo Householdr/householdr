@@ -55,6 +55,12 @@ describe('recipients (ADR-0014 §2)', () => {
     ]);
   });
 
+  it('tells only the adult a head asks to become head', () => {
+    expect(recipients({ kind: 'head.proposed', member: 'alex' }, household, undefined)).toEqual([
+      'alex',
+    ]);
+  });
+
   it('never tells the member whose own action it was', () => {
     expect(recipients({ kind: 'plan.drafted' }, household, 'robin')).toEqual(['sam']);
     const assigned = new Set(['robin', 'alex']);
