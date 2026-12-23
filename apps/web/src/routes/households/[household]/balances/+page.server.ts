@@ -7,7 +7,7 @@ import type { PageServerLoad } from './$types';
  * Every member's balance and its history, for every member (ADR-0002 §6); the guard has checked
  * that the person is one (ADR-0017 §2).
  */
-export const load = (async ({ locals }) => {
+export const load = (async ({ locals, url }) => {
   if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   const context = { db, clock, ...locals.membership };
@@ -26,5 +26,7 @@ export const load = (async ({ locals }) => {
     members: result.members.map(shown),
     former: result.former.map(shown),
     you: context.member.id,
+    // Right after a head deleted a former member's profile, whose page leads back here.
+    deleted: url.searchParams.has('deleted'),
   };
 }) satisfies PageServerLoad;

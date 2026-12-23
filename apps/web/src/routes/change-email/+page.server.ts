@@ -5,12 +5,11 @@ import { emailChangeCookie } from '#lib/server/email-change-link.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * The session of the account confirming, while the page's release flag is on (CODE-20). Only the
- * account the link was made for, signed in, confirms it (ADR-0017 §2): the guard sends someone
- * signed out to sign in, and another account signed in gets a page that says the link isn't its.
+ * The session of the account confirming. Only the account the link was made for, signed in, confirms
+ * it (ADR-0017 §2): the guard sends someone signed out to sign in, and another account signed in
+ * gets a page that says the link isn't its.
  */
 function confirmingSession(locals: App.Locals) {
-  if (!locals.flags['email-change']) error(404);
   if (!locals.session) error(401);
   return locals.session;
 }

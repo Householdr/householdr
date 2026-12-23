@@ -1,11 +1,10 @@
 import { timingSafeEqual } from 'node:crypto';
 import { createOTP } from '@better-auth/utils/otp';
-import { forgetCount, twoFactors } from '@householdr/db';
-import { symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';
-import { and, eq } from 'drizzle-orm';
-import * as v from 'valibot';
+import { forgetCount, type JobQueue } from '@householdr/db';
+import type * as v from 'valibot';
+import { useRecoveryCode, type NewCodes } from './recovery-codes';
 import type { SignInContext } from './sign-in';
-import { useAppCode, type eitherCode } from './two-factor-sign-in';
+import { appSecret, useAppCode, type eitherCode } from './two-factor-sign-in';
 
 /** How long each code from the app lasts, as the library sets them up: 30 seconds (RFC 6238). */
 const period = 30_000;
@@ -27,54 +26,14 @@ export async function isAppCode(secret: string, code: string, now: Temporal.Inst
   return right;
 }
 
-/** The recovery codes not used yet, as the library keeps them: a JSON list, encrypted. */
-const recoveryCodeList = v.array(v.string());
-
-/**
- * Uses up one of the account's recovery codes, as the library does at sign-in: it is taken out of
- * the encrypted list, which is written back with the current key (ADR-0017 §7). Concurrent uses
- * queue on the account's row, so a code works once. False if it isn't one of them.
- */
-async function useRecoveryCode(
-  context: Pick<SignInContext, 'auth' | 'db'>,
-  accountId: string,
-  code: string,
-) {
-  const { secretConfig } = await context.auth.$context;
-  return context.db.transaction(async (tx) => {
-    const [row] = await tx
-      .select({ backupCodes: twoFactors.backupCodes })
-      .from(twoFactors)
-      .where(and(eq(twoFactors.userId, accountId), eq(twoFactors.verified, true)))
-      .for('update');
-    if (!row) return false;
-    const decrypted = await symmetricDecrypt({ key: secretConfig, data: row.backupCodes });
-    const codes = v.parse(recoveryCodeList, JSON.parse(decrypted));
-    if (!codes.includes(code)) return false;
-    const left = codes.filter((other) => other !== code);
-    const backupCodes = await symmetricEncrypt({ key: secretConfig, data: JSON.stringify(left) });
-    await tx
-      .update(twoFactors)
-      .set({ backupCodes, updatedAt: new Date() })
-      .where(eq(twoFactors.userId, accountId));
-    return true;
-  });
-}
-
 /** Whether `code` is the account's app's now, checked against its encrypted secret. */
 async function appCodeIsRight(
   context: Pick<SignInContext, 'auth' | 'db' | 'clock'>,
   accountId: string,
   code: string,
 ) {
-  const [row] = await context.db
-    .select({ secret: twoFactors.secret })
-    .from(twoFactors)
-    .where(and(eq(twoFactors.userId, accountId), eq(twoFactors.verified, true)));
-  if (!row) return false;
-  const { secretConfig } = await context.auth.$context;
-  const secret = await symmetricDecrypt({ key: secretConfig, data: row.secret });
-  return isAppCode(secret, code, context.clock.now());
+  const secret = await appSecret(context, accountId);
+  return secret !== null && isAppCode(secret, code, context.clock.now());
 }
 
 /**
@@ -85,13 +44,18 @@ async function appCodeIsRight(
  * one at all, after wrong codes, is the caller's to count.
  */
 export async function checkOwnCode(
-  context: Pick<SignInContext, 'auth' | 'db' | 'clock' | 'counterKey'>,
+  context: Pick<SignInContext, 'auth' | 'db' | 'clock' | 'counterKey'> & { queue: JobQueue },
   accountId: string,
   typed: v.InferOutput<typeof eitherCode>,
-): Promise<boolean> {
-  if ('recoveryCode' in typed) return useRecoveryCode(context, accountId, typed.recoveryCode);
+): Promise<({ right: true } & NewCodes) | { right: false }> {
+  if ('recoveryCode' in typed) {
+    const { ok, ...rest } = await useRecoveryCode(context, accountId, typed.recoveryCode, {
+      queue: context.queue,
+    });
+    return ok ? { right: true, ...('recoveryCodes' in rest ? rest : {}) } : { right: false };
+  }
   const used = await useAppCode(context, accountId, typed.code);
-  if (!used) return false;
+  if (!used) return { right: false };
   let right;
   try {
     right = await appCodeIsRight(context, accountId, typed.code);
@@ -101,5 +65,5 @@ export async function checkOwnCode(
     throw error;
   }
   if (!right) await forgetCount(context.db, used);
-  return right;
+  return { right };
 }

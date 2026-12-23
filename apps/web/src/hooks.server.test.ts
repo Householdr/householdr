@@ -1,6 +1,12 @@
 import { createHousehold, membership } from '@householdr/application';
-import { sessionCookie, signInWithPassword, type Cookie } from '@householdr/auth';
-import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import {
+  liftSuspension,
+  sessionCookie,
+  signInWithPassword,
+  suspendAccount,
+  type Cookie,
+} from '@householdr/auth';
+import { addTestChild, createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect, type RequestEvent } from '@sveltejs/kit';
 import type { CaughtError, Handle, ResolveOptions } from '@sveltejs/kit/hooks';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -84,6 +90,7 @@ describe('the language of a page (ADR-0016 §1)', () => {
 describe('the security headers (ADR-0017 §4)', () => {
   it('are on every response', async () => {
     const headers = (await respond(harden)).headers;
+    expect(headers.get('cache-control')).toBe('private, no-store');
     expect(headers.get('strict-transport-security')).toBe('max-age=63072000');
     expect(headers.get('x-content-type-options')).toBe('nosniff');
     expect(headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
@@ -120,6 +127,8 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/invitation/passkey',
       '/change-email/[token]',
       '/change-email',
+      '/approve-device/[code]',
+      '/approve-device',
     ]) {
       const headers = (await respond(harden, {}, {}, {}, route)).headers;
       expect(headers.get('referrer-policy')).toBe('same-origin');
@@ -138,31 +147,17 @@ describe('the flags of a request (ADR-0015 §3)', () => {
     expect(locals.flags).toEqual({
       'push-notifications': true,
       'morning-email': true,
-      'plan-change-notifications': false,
-      reminders: false,
-      swaps: false,
-      'profile-corrections': false,
-      'profile-deletion': false,
-      'head-proposals': false,
-      'email-change': false,
-      'former-households': false,
+      reminders: true,
     });
   });
 
   it('can be forced by a test, in the test build (ADR-0015 §10)', async () => {
     const locals = {} as App.Locals;
-    await respond(flag, {}, locals, { 'test-flags': 'swaps=on' });
+    await respond(flag, {}, locals, { 'test-flags': 'reminders=off' });
     expect(locals.flags).toEqual({
       'push-notifications': true,
       'morning-email': true,
-      'plan-change-notifications': false,
       reminders: false,
-      swaps: true,
-      'profile-corrections': false,
-      'profile-deletion': false,
-      'head-proposals': false,
-      'email-change': false,
-      'former-households': false,
     });
   });
 });
@@ -192,6 +187,25 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
       accountId,
       culture: 'en-BE',
     });
+  });
+
+  it('is no one while the account is suspended (ADR-0018 §8, clarifications)', async () => {
+    const [email, password] = ['sam@example.org', 'correct horse battery staple'];
+    await createTestAccount(test.context.auth, { email, password });
+    await suspendAccount(
+      test.context,
+      { email, reason: 'taken-over', caseNumber: '1' },
+      { preview: false },
+    );
+    // A session that started just as it was suspended.
+    const { headers } = await test.context.auth.api.signInEmail({
+      body: { email, password },
+      returnHeaders: true,
+    });
+    const cookie = headers.getSetCookie()[0]?.split(';')[0] ?? '';
+    const locals = {} as App.Locals;
+    await respond(authenticate, { cookie }, locals, { [sessionCookie]: 'sent' });
+    expect(locals.session).toBeNull();
   });
 
   it('is no one without a cookie, or with one that isn’t a session', async () => {
@@ -231,6 +245,7 @@ describe('the guard (ADR-0017 §2)', () => {
       // Only the account itself downloads its data (ADR-0012 §6, clarification).
       '/account',
       '/account/export',
+      '/paused',
     ]) {
       expect(await outcome(signedOut, route)).toBe('→ /sign-in');
     }
@@ -239,7 +254,12 @@ describe('the guard (ADR-0017 §2)', () => {
       '/sign-in/passkey/options',
       '/sign-in/passkey',
       '/sign-in/two-factor',
+      '/sign-in/device',
+      '/sign-in/device/session',
+      '/suspended',
+      '/approve-device/[code]',
       '/forgot-password',
+      '/recovery-code',
       '/reset-password',
       '/reset-password/passkey/options',
       '/reset-password/passkey',
@@ -275,10 +295,9 @@ describe('the guard (ADR-0017 §2)', () => {
     let next = 0;
     /** A new account, signed in, and a household it founded. */
     const founder = async () => {
-      const accountId = await createTestAccount(test.context.auth, {
-        email: `founder-${String(++next)}@example.org`,
-        password: 'correct horse battery staple',
-      });
+      const email = `founder-${String(++next)}@example.org`;
+      const password = 'correct horse battery staple';
+      const accountId = await createTestAccount(test.context.auth, { email, password });
       const result = await createHousehold(
         {
           db: test.context.db,
@@ -297,7 +316,7 @@ describe('the guard (ADR-0017 §2)', () => {
       );
       if (!result.ok) throw new Error(`No household: ${result.error}`);
       const locals = { session: { id: 'session', accountId } } as App.Locals;
-      return { locals, household: result.householdId, member: result.memberId };
+      return { locals, email, household: result.householdId, member: result.memberId };
     };
 
     it('lets a member in, as the member they are there', async () => {
@@ -316,6 +335,18 @@ describe('the guard (ADR-0017 §2)', () => {
       expect(await outcome(locals, route, { household: crypto.randomUUID() })).toBe(404);
       expect(await outcome(locals, route, { household: 'not-a-household' })).toBe(404);
       expect(locals.membership).toBeNull();
+    });
+
+    it('sends a child of a paused household to the page that says so (ADR-0018 §8)', async () => {
+      const { household, email } = await founder();
+      const child = await addTestChild(test.context.auth, test.context.db, household);
+      const locals = { session: { id: 'session', accountId: child } } as App.Locals;
+      expect(await outcome(locals, route, { household })).toBe(200);
+      const suspending = { email, reason: 'lost-access', caseNumber: '1' };
+      await suspendAccount(test.context, suspending, { preview: false });
+      expect(await outcome(locals, route, { household })).toBe('→ /paused');
+      await liftSuspension(test.context, { email });
+      expect(await outcome(locals, route, { household })).toBe(200);
     });
 
     it('sends a request without a session to the sign-in page first', async () => {

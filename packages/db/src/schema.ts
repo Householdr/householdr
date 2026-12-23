@@ -185,6 +185,18 @@ export const members = pgTable(
      */
     formerAccountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
     /**
+     * Whether an account was ever linked to the profile, not which: a head deletes a former
+     * member's profile only if none was, and that stays known once the account is gone (ADR-0012
+     * §2, §6, clarifications). Former members from before this was kept count as having had one.
+     */
+    hadAccount: boolean().notNull().default(false),
+    /**
+     * When an account was last unlinked from the profile, by a head or by a new invitation: exact
+     * completion times, and the points of each task, from before it aren't shown to the account linked
+     * now (ADR-0030 §3).
+     */
+    unlinkedAt: timestamp({ withTimezone: true }),
+    /**
      * Whether the household's last head named them head as they left, and they haven't yet said
      * whether they take it on: they hold the role meanwhile, and declining passes it on (ADR-0018
      * §2, clarification).
@@ -234,8 +246,9 @@ export const members = pgTable(
 );
 
 /**
- * The invitation link of a profile without an account (ADR-0010 §5): one per profile, since making
- * a new one replaces the old, and only the hash of its token, which is in the link alone (SEC-7).
+ * The invitation link of a profile without an account, or of one whose person is invited again
+ * (ADR-0010 §5, §8): one per profile, since making a new one replaces the old, and only the hash of
+ * its token, which is in the link alone (SEC-7).
  */
 export const invitations = pgTable(
   'invitations',
@@ -250,8 +263,27 @@ export const invitations = pgTable(
     tokenHash: text().notNull().unique('invitations_token_hash'),
     /** A link works for 7 days (ADR-0010 §5). */
     expiresAt: timestamp({ withTimezone: true }).notNull(),
+    /**
+     * The head who invited the person again while the profile has an account: accepting ends that
+     * account's link, as done by them (ADR-0030 §3). Null for a profile without an account, and when
+     * the operator invited them.
+     */
+    invitedAgainBy: uuid(),
+    /**
+     * Whether the operator made it, for a suspended head of a paused household (ADR-0030 §4): it
+     * works while the household is paused, and whoever accepts it takes over the head role too.
+     */
+    byOperator: boolean().notNull().default(false),
   },
-  (t) => [householdOnly(t.householdId), index('invitations_household').on(t.householdId)],
+  (t) => [
+    householdOnly(t.householdId),
+    index('invitations_household').on(t.householdId),
+    foreignKey({
+      name: 'invitations_invited_again_by',
+      columns: [t.householdId, t.invitedAgainBy],
+      foreignColumns: [members.householdId, members.id],
+    }).onDelete('cascade'),
+  ],
 );
 
 /**
@@ -289,8 +321,9 @@ export const profileGuardians = pgTable(
  * profile: who gave it, when, and the text they were shown, in its language (ADR-0010 §9, ADR-0012
  * §2). It is proof that is kept as long as the profile exists, plus one year (ADR-0012 §5,
  * clarification), so it is never deleted along with the profile, its household or the account
- * that gave it: the database refuses that while the record is of a profile. Deleting the profile
- * detaches the record first, with the child's name and birth date in it (§2, clarification).
+ * that gave it: the database refuses that while the record refers to them. Deleting the profile
+ * detaches the record first, with the child's name and birth date in it, and deleting the account
+ * does so with the giver's name and e-mail address (§2, clarification).
  */
 export const parentalConsents = pgTable(
   'parental_consents',
@@ -308,10 +341,18 @@ export const parentalConsents = pgTable(
     childBirthDate: date(),
     /** When the profile was deleted, which starts the record's year (ADR-0012 §5, clarification). */
     profileDeletedAt: timestamp({ withTimezone: true }),
-    /** Who gave it: the account of an adult with parental responsibility for the child. */
-    givenBy: uuid()
-      .notNull()
-      .references(() => accounts.id, { onDelete: 'restrict' }),
+    /**
+     * Who gave it: the account of an adult with parental responsibility for the child; none once
+     * that account is deleted.
+     */
+    givenBy: uuid().references(() => accounts.id, { onDelete: 'restrict' }),
+    /**
+     * That person's name and e-mail address once their account is deleted, so the record still
+     * proves who consented (ADR-0012 §2, clarification). Shown to nobody. It doesn't start the
+     * record's year (§5, clarification).
+     */
+    giverName: text(),
+    giverEmail: text(),
     givenAt: timestamp({ withTimezone: true }).notNull(),
     /** The sentence they confirmed, exactly as they were shown it. */
     text: text().notNull(),
@@ -335,6 +376,15 @@ export const parentalConsents = pgTable(
           and ${t.profileDeletedAt} is null)
         or (${t.memberId} is null and ${t.childName} is not null and ${t.childName} <> ''
           and ${t.profileDeletedAt} is not null)`,
+    ),
+    // Given by an account, or by a deleted one's holder, by name and e-mail address. Each side is
+    // true or false, never null, as above. The name is as the account had it, whatever that was, so
+    // it never stops the deletion.
+    check(
+      'parental_consents_giver',
+      sql`(${t.givenBy} is not null and ${t.giverName} is null and ${t.giverEmail} is null)
+        or (${t.givenBy} is null and ${t.giverName} is not null
+          and ${t.giverEmail} is not null and ${t.giverEmail} <> '')`,
     ),
     check('parental_consents_text', sql`${t.text} <> ''`),
     check('parental_consents_language', sql`${t.language} ~ '^[a-z]{2,3}(-[A-Z]{2})?$'`),
@@ -459,11 +509,20 @@ export type ActivityAction =
    * §4, ADR-0018 §4–§5, clarifications).
    */
   | 'member.removed'
+  /** Once it has started, a head deleted a former member's profile, never whose (ADR-0012 §6). */
+  | 'profile.deleted'
+  /**
+   * A head unlinked its subject's account from their profile, or invited them again and another
+   * account accepted, once the household has started (ADR-0010 §5, ADR-0030 §3).
+   */
+  | 'account.unlinked'
   /**
    * Its subject became head: they accepted a head's proposal (ADR-0010 §3, ADR-0018 §5). It is by
    * the head who proposed them.
    */
   | 'member.promoted'
+  /** They became head by the rule, not by anyone's doing (ADR-0018 §2, §8, clarification). */
+  | 'member.succeeded'
   /**
    * Once it has started, a head corrected the profile of its subject: a name, role or birth date,
    * never which or to what (ADR-0012 §6, ADR-0018 §5).
@@ -499,7 +558,8 @@ const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given
 const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.picked-up',
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
-  'member.promoted', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected'`);
+  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
+  'account.unlinked'`);
 
 /**
  * What was set before the household started, which its start entry lists
@@ -608,7 +668,8 @@ export const activityLog = pgTable(
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
-        'swap.answered', 'profile.corrected', 'member.promoted')`,
+        'swap.answered', 'profile.corrected', 'member.promoted',
+        'profile.deleted', 'account.unlinked', 'member.succeeded')`,
     ),
     // The actions about a task name it, and only they.
     check(

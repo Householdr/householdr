@@ -30,7 +30,7 @@
     failed: m['notification-settings.push-failed'],
   };
 
-  /** The categories offered so far; the others keep their choice in the form (CODE-20). */
+  /** The categories offered now; the others keep their choice in the form (CODE-20). */
   const offered = $derived(settings.categories.filter((c) => data.offered.includes(c.field)));
   const kept = $derived(settings.categories.filter((c) => !data.offered.includes(c.field)));
 
@@ -143,18 +143,16 @@
           {m['notification-settings.membership-ended-why']()}
         </p>
       </div>
-      {#if data.flags['profile-corrections']}
-        <div class="flex flex-col gap-1">
-          <p class="text-sm font-medium">{m['notification-settings.guardianship-ended']()}</p>
-          <p class="text-sm text-muted-foreground">
-            {m['notification-settings.guardianship-ended-who']()}
-          </p>
-          <p>{m['notification-settings.app']()}</p>
-          <p class="text-sm text-muted-foreground">
-            {m['notification-settings.guardianship-ended-why']()}
-          </p>
-        </div>
-      {/if}
+      <div class="flex flex-col gap-1">
+        <p class="text-sm font-medium">{m['notification-settings.guardianship-ended']()}</p>
+        <p class="text-sm text-muted-foreground">
+          {m['notification-settings.guardianship-ended-who']()}
+        </p>
+        <p>{m['notification-settings.app']()}</p>
+        <p class="text-sm text-muted-foreground">
+          {m['notification-settings.guardianship-ended-why']()}
+        </p>
+      </div>
       <div class="flex flex-col gap-1">
         <p class="text-sm font-medium">{m['notification-settings.security']()}</p>
         <p>{m['notification-settings.security-channel']()}</p>

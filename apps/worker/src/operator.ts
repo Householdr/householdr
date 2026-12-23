@@ -1,0 +1,205 @@
+// The operator's commands (ADR-0018 §2, §8, clarifications), run by hand in the worker's container:
+// docs/self-hosting.md says how. They print ids and counts, never a name or an address (SEC-3), but
+// for `data`, whose file is for the person themselves (ADR-0012 §6).
+import { parseArgs, promisify } from 'node:util';
+import { systemClock } from '@householdr/adapters';
+import {
+  closePausedHousehold,
+  connect,
+  inviteHeadAgain,
+  type Clock,
+  type Database,
+} from '@householdr/application';
+import {
+  deleteForSuspended,
+  exportForSuspended,
+  leaveForSuspended,
+  liftSuspension,
+  suspendAccount,
+} from '@householdr/auth';
+import { templateName } from './template-names';
+
+const usage = `Usage:
+  suspend <account> --reason <taken-over|lost-access|misuse> --case <number> [--confirm]
+  lift <account>
+  invite-head <account of its suspended head> --household <id>
+  close --household <id> [--confirm]
+  leave <suspended account> --household <id> [--show-name] [--confirm]
+  delete <suspended account> [--show-name] [--confirm]
+  data <suspended account>
+<account> is --account <id> or --email <address>, one of the two.
+Without --confirm, suspend, close, leave and delete only show what they would do.`;
+
+/** What a command prints, and whether it did what was asked. */
+interface Answer {
+  ok: boolean;
+  lines: string[];
+}
+
+const refused = (...lines: string[]): Answer => ({ ok: false, lines });
+
+/** What the commands need: `origin` is the app's own address, for the links they make. */
+interface OperatorContext {
+  db: Database;
+  clock: Clock;
+  origin: string;
+}
+
+/** Runs the command in `args`, as typed after the program's name. */
+export async function operate(context: OperatorContext, args: string[]): Promise<Answer> {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        account: { type: 'string' },
+        email: { type: 'string' },
+        reason: { type: 'string' },
+        case: { type: 'string' },
+        household: { type: 'string' },
+        'show-name': { type: 'boolean', default: false },
+        confirm: { type: 'boolean', default: false },
+      },
+    });
+  } catch {
+    return refused(usage);
+  }
+  const { positionals, values } = parsed;
+  const [command, ...more] = positionals;
+  if (more.length > 0) return refused(usage);
+  if (values.account !== undefined && values.email !== undefined) return refused(usage);
+  if (command === 'suspend') return suspend(context, values);
+  if (command === 'lift') {
+    const result = await liftSuspension(context, values);
+    return result.ok
+      ? { ok: true, lines: [`Lifted: account ${result.accountId}`] }
+      : refused(`Refused: ${result.error}`);
+  }
+  if (command === 'invite-head') {
+    const result = await inviteHeadAgain(context, values);
+    if (!result.ok) return refused(`Refused: ${result.error}`);
+    return {
+      ok: true,
+      lines: [
+        `Link, once, until ${result.expiresAt.toString({ smallestUnit: 'minute' })}:`,
+        `${context.origin}/invitations/${result.token}`,
+      ],
+    };
+  }
+  if (command === 'close') return close(context, values);
+  if (command === 'leave' || command === 'delete') return end(context, command, values);
+  if (command === 'data') {
+    const result = await exportForSuspended({ ...context, templateName }, values);
+    return result.ok
+      ? { ok: true, lines: [JSON.stringify(result.data, null, 2)] }
+      : refused(`Refused: ${result.error}`);
+  }
+  return refused(usage);
+}
+
+async function close(
+  context: OperatorContext,
+  { household, confirm }: { household?: string; confirm: boolean },
+): Promise<Answer> {
+  const result = await closePausedHousehold(context, { household }, { preview: !confirm });
+  if (!result.ok) return refused(`Refused: ${result.error}`);
+  return {
+    ok: true,
+    lines: [
+      `Paused since ${result.since.toString({ smallestUnit: 'minute' })}`,
+      confirm
+        ? 'Closed. It is deleted in 14 days.'
+        : 'Nothing has changed. Add --confirm to close it: it is deleted 14 days later.',
+    ],
+  };
+}
+
+async function suspend(
+  context: OperatorContext,
+  values: { account?: string; email?: string; reason?: string; case?: string; confirm: boolean },
+): Promise<Answer> {
+  const { account, email, reason, case: caseNumber, confirm } = values;
+  const result = await suspendAccount(
+    context,
+    { account, email, reason, caseNumber },
+    { preview: !confirm },
+  );
+  if (!result.ok) return refused(`Refused: ${result.error}`, usage);
+  const { accountId, effects } = result;
+  const paused = effects.filter((effect) => effect.paused).length;
+  return {
+    ok: true,
+    lines: [
+      `${confirm ? 'Suspended' : 'Would suspend'}: account ${accountId}`,
+      `Households: ${String(effects.length)}, paused: ${String(paused)}`,
+      ...effects.map(({ household, ...effect }) =>
+        [
+          `- ${household}:`,
+          effect.paused ? 'paused' : 'goes on',
+          ...(effect.newHead ? [`new head ${effect.newHead}`] : []),
+          ...(effect.onlyGuardianOf.length > 0
+            ? [`only guardian of ${effect.onlyGuardianOf.join(' ')}`]
+            : []),
+        ].join(' '),
+      ),
+      ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
+    ],
+  };
+}
+
+/** Leaves a household for a suspended account, or deletes the account (ADR-0018 §2, clarification). */
+async function end(
+  context: OperatorContext,
+  command: 'leave' | 'delete',
+  values: {
+    account?: string;
+    email?: string;
+    household?: string;
+    'show-name': boolean;
+    confirm: boolean;
+  },
+): Promise<Answer> {
+  const { confirm } = values;
+  const shownAs = values['show-name'] ? 'name' : 'former member';
+  const does = command === 'leave' ? leaveForSuspended : deleteForSuspended;
+  const result = await does(context, values, { shownAs, preview: !confirm });
+  if (!result.ok) return refused(`Refused: ${result.error}`);
+  const [done, would] = command === 'leave' ? ['Left', 'Would leave'] : ['Deleted', 'Would delete'];
+  return {
+    ok: true,
+    lines: [
+      `${confirm ? done : would}: account ${result.accountId}`,
+      ...result.households.map(({ household, closes, newHead }) =>
+        [
+          `- ${household}: ${closes ? 'closes' : 'goes on'}`,
+          ...(newHead ? [`new head ${newHead}`] : []),
+        ].join(' '),
+      ),
+      ...(result.unguarded
+        ? [`Children left without a guardian: ${String(result.unguarded)}`]
+        : []),
+      ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
+    ],
+  };
+}
+
+/** The program: connects as the worker does, runs one command, prints its answer and says how it went. */
+async function main(args: string[], env: Record<string, string | undefined>) {
+  const url = env.DATABASE_URL;
+  const origin = env.ORIGIN;
+  if (!url || !origin) throw new Error('Set DATABASE_URL and ORIGIN (.env.example).');
+  const { db, close } = await connect(url, () => undefined);
+  try {
+    const answer = await operate({ db, clock: systemClock, origin }, args);
+    // A refusal apart, so that it never ends up in the file `data` is sent to.
+    const output = answer.ok ? process.stdout : process.stderr;
+    // Fails when it can't be written, so that part of a file never passes for all of it.
+    await promisify<string>(output.write.bind(output))(`${answer.lines.join('\n')}\n`);
+    return answer.ok;
+  } finally {
+    await close();
+  }
+}
+
+if (import.meta.main) process.exit((await main(process.argv.slice(2), process.env)) ? 0 : 1);

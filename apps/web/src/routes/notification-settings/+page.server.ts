@@ -43,8 +43,8 @@ export const load = (async ({ locals }) => {
   // (ADR-0014 §7, clarification). An instance without a key offers none.
   const publicKey = pushPublicKey();
   const device = publicKey ? await devicePushEndpoints(context) : null;
-  // A category is offered once its notifications are released; until then the form keeps its
-  // choice as it is (CODE-20).
+  // A category is offered while its notifications are released and not switched off; until then the
+  // form keeps its choice as it is (CODE-20).
   const flags = { isOn: (flag: FlagKey) => locals.flags[flag] };
   return {
     preferences: formValues(result.preferences),

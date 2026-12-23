@@ -103,7 +103,7 @@ const waiting = async (accountId: string) =>
 const signInWith = async (email: string, input: { code?: string; recoveryCode?: string }) => {
   const first = await signInWithPassword(test.context, { email, password }, client);
   if (first.ok || first.error !== 'needs-code') throw new Error('No code asked');
-  return signInWithCode(test.context, headersWith(...first.cookies), input, client);
+  return signInWithCode(context, headersWith(...first.cookies), input, client);
 };
 
 /** Waits, at most 10 seconds, until a query waits for the transaction of connection `pid`. */
@@ -160,7 +160,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     expect(await accountTwoFactor(context, person.session)).toEqual({ on: false });
   });
 
-  it('needs a right code from the app to finish, and then shows ten recovery codes', async () => {
+  it('needs a right code from the app to finish', async () => {
     const person = await signedIn();
     const started = await startTwoFactor(context, person.session);
     if (!started.ok) throw new Error(started.error);
@@ -193,9 +193,6 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
       factor,
     );
     if (!finished.ok) throw new Error(finished.error);
-    expect(finished.recoveryCodes).toHaveLength(10);
-    for (const code of finished.recoveryCodes) expect(code).toMatch(/^[a-z0-9]{5}-[a-z0-9]{5}$/);
-    expect(new Set(finished.recoveryCodes).size).toBe(10);
     expect(await accountTwoFactor(context, person.session)).toEqual({ on: true });
     expect(await waiting(person.session.accountId)).toEqual(['two-factor-on']);
   });
@@ -510,7 +507,7 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     expect(await twoFactorRow(session.accountId)).toMatchObject({ verified: false });
   });
 
-  it('comes on with its recovery codes and the e-mail about it, or not at all', async () => {
+  it('comes on with the e-mail about it, or not at all', async () => {
     const { session, cookie } = await signedIn();
     const started = await startTwoFactor(context, session);
     if (!started.ok) throw new Error(started.error);
@@ -547,13 +544,12 @@ describe('the secrets of two-factor (ADR-0012 §4, ADR-0017 §7)', () => {
     if (!row) throw new Error('No row');
     expect(row.secret).toMatch(/^\$ba\$1\$[0-9a-f]+$/);
     expect(row.backupCodes).toMatch(/^\$ba\$1\$[0-9a-f]+$/);
-    const raw = JSON.stringify(row);
-    expect(raw).not.toContain(on.key);
-    for (const code of on.recoveryCodes) expect(raw).not.toContain(code);
-    // The TOTP key reads them, and the session secret doesn't.
+    expect(JSON.stringify(row)).not.toContain(on.key);
+    // The library's own list of recovery codes stays empty (ADR-0030 §1). The TOTP key reads it,
+    // and the session secret doesn't.
     const key = test.totpKeys.keys.get(1) ?? '';
     const codes = await symmetricDecrypt({ key, data: row.backupCodes.replace('$ba$1$', '') });
-    expect(JSON.parse(codes)).toEqual(on.recoveryCodes);
+    expect(codes).toBe('[]');
     await expect(
       symmetricDecrypt({ key: test.secret, data: row.secret.replace('$ba$1$', '') }),
     ).rejects.toThrow();
@@ -598,8 +594,9 @@ describe('the secrets of two-factor (ADR-0012 §4, ADR-0017 §7)', () => {
       ),
     ).toMatchObject({ ok: true });
     const withCode = testPasswordFactor(password, on.recoveryCodes[0]);
-    expect(await replaceRecoveryCodes(rotated, on.session, withCode)).toMatchObject({ ok: true });
-    expect((await twoFactorRow(person.session.accountId))?.backupCodes).toMatch(/^\$ba\$2\$/);
+    expect(await turnOffTwoFactor(rotated, on.session, withCode)).toEqual({ ok: true });
+    expect(await startTwoFactor(rotated, on.session)).toMatchObject({ ok: true });
+    expect((await twoFactorRow(person.session.accountId))?.secret).toMatch(/^\$ba\$2\$/);
   });
 });
 
@@ -659,16 +656,11 @@ describe('without TOTP keys (ADR-0010 §2, ADR-0017 §7)', () => {
     expect(await waiting(session.accountId)).toEqual([]);
   });
 
-  it('makes no new recovery codes, and uses none up', async () => {
-    const { session, recoveryCodes, email } = await turnedOn();
-    const withCode = testPasswordFactor(password, recoveryCodes[0]);
-    expect(await replaceRecoveryCodes(keyless(), session, withCode)).toEqual({
-      ok: false,
-      error: 'not-offered',
-    });
-    expect(await signInWith(email, { recoveryCode: recoveryCodes[0] ?? '' })).toMatchObject({
-      ok: true,
-    });
+  it('still makes new recovery codes, which every account has (ADR-0030 §1)', async () => {
+    const { session } = await signedIn();
+    expect(
+      await replaceRecoveryCodes(keyless(), session, testPasswordFactor(password)),
+    ).toMatchObject({ ok: true });
   });
 
   it('never signs in with the password alone once it is on, nor with a code nobody can check', async () => {
@@ -898,7 +890,7 @@ describe('a head’s two factors, changed twice at once (ADR-0010 §3)', () => {
   });
 });
 
-describe('new recovery codes (ADR-0010 §2, ADR-0028 §3)', () => {
+describe('new recovery codes (ADR-0028 §3, ADR-0030 §1)', () => {
   it('replace the old ones, which stop working, and e-mail the member', async () => {
     const person = await signedIn();
     const on = await turnOnTestTwoFactor(
@@ -943,11 +935,11 @@ describe('new recovery codes (ADR-0010 §2, ADR-0028 §3)', () => {
     });
   });
 
-  it('aren’t made while two-factor is off', async () => {
+  it('are made while two-factor is off too (ADR-0030 §1)', async () => {
     const person = await signedIn();
     expect(
       await replaceRecoveryCodes(context, person.session, testPasswordFactor(password)),
-    ).toEqual({ ok: false, error: 'off' });
+    ).toMatchObject({ ok: true });
     const [account] = await test.context.db
       .select({ on: accounts.twoFactorEnabled })
       .from(accounts)

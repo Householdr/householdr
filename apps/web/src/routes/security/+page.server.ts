@@ -9,6 +9,7 @@ import {
   requestEmailChange,
   finishTwoFactor,
   offersTwoFactor,
+  recoveryCodesLeft,
   removePasskey,
   replaceRecoveryCodes,
   signedInDevices,
@@ -35,12 +36,6 @@ function signedIn(locals: App.Locals): Session {
   return locals.session;
 }
 
-/** Changing the address exists while its release flag is on (CODE-20). */
-function emailSession(locals: App.Locals): Session {
-  if (!locals.flags['email-change']) error(404);
-  return requireSession(locals);
-}
-
 /** Whole days since `then`, so the page needs no time zone. */
 const daysSince = (now: Temporal.Instant, then: Temporal.Instant) =>
   Math.floor(now.since(then).total('hours') / 24);
@@ -56,7 +51,15 @@ const listed = (passkeys: Awaited<ReturnType<typeof accountPasskeys>>, now: Temp
 const shown = ({ uri, key }: TwoFactorSetup) => ({ qr: qrCode(uri), key });
 
 /** The pages that send someone here to confirm it's them, and come back after (ADR-0010 §6). */
-const confirmingFor = ['remove-member', 'delete-profile', 'data-export', 'head-role'] as const;
+const confirmingFor = [
+  'remove-member',
+  'delete-profile',
+  'data-export',
+  'approve-device',
+  'head-role',
+  'unlink-account',
+  'delete-account',
+] as const;
 
 export const load = (async ({ locals, url }) => {
   const session = signedIn(locals);
@@ -77,15 +80,14 @@ export const load = (async ({ locals, url }) => {
       daysSinceUse: daysSince(now, lastUsed),
     })),
     passkeys: listed(owned, now),
-    email: locals.flags['email-change'] ? { address } : null,
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14).
     password: { set: await accountHasPassword(context, session), address },
     // Nothing about it for an account without a password, whose passkeys are two factors, nor where
     // the instance has no TOTP keys, unless it is on already (ADR-0017 §7).
     twoFactor: offered || twoFactor?.on ? twoFactor : null,
-    // Making new recovery codes takes those keys too.
-    recoveryCodes: offered,
+    // How many are left (ADR-0030 §1).
+    recoveryCodesLeft: await recoveryCodesLeft(context, session),
     // What the account can confirm a change with (ADR-0028 §3): its password, with a code while
     // two-factor is on, or one of its passkeys.
     factor: {
@@ -129,8 +131,8 @@ export const actions = {
     return { done: 'signed-out-others' as const };
   },
   // Confirms it's you with your password, and a code while two-factor is on, for what still asks for
-  // a sign-in in the last 10 minutes: removing a member, deleting a profile, or a copy of the
-  // account's data (ADR-0010 §6). Neither ever comes back into the page (ADR-0011 §6, clarification).
+  // a sign-in in the last 10 minutes: removing a member, deleting a profile or the account, or a copy
+  // of its data (ADR-0010 §6). Neither ever comes back into the page (ADR-0011 §6, clarification).
   confirm: async ({ locals, request, cookies, getClientAddress, url }) => {
     const session = requireSession(locals);
     const context = await authContext();
@@ -160,7 +162,7 @@ export const actions = {
   // is confirmed there (ADR-0010 §1, §2). The answer is the same whether or not the address has an
   // account, and so is the limit (ADR-0017 §5, clarification).
   email: async ({ locals, request, getClientAddress }) => {
-    const session = emailSession(locals);
+    const session = requireSession(locals);
     const context = await authContext();
     const form = await request.formData();
     const typed = form.get('email');
@@ -235,9 +237,9 @@ export const actions = {
     if (result.error === 'not-offered') error(404);
     return fail(409, { twoFactor: result.error });
   },
-  // Finishes it with a factor, the key this page showed and the app's first code, and shows the
-  // recovery codes this once. The password and the codes don't come back into the page (ADR-0011 §6,
-  // clarification, ADR-0028 §3); the key does, with the setup it belongs to.
+  // Finishes it with a factor, the key this page showed and the app's first code. The password and
+  // the codes don't come back into the page (ADR-0011 §6, clarification, ADR-0028 §3); the key
+  // does, with the setup it belongs to.
   finishTwoFactor: async ({ locals, request, cookies, getClientAddress }) => {
     const session = requireSession(locals);
     const context = await authContext();
@@ -254,7 +256,7 @@ export const actions = {
       for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
       // The page loads with the session that replaced this one.
       locals.session = result.session;
-      return { twoFactor: 'on' as const, recoveryCodes: result.recoveryCodes };
+      return { twoFactor: 'on' as const };
     }
     if (factorFailed(result)) {
       const { status, data } = factorProblem('two-factor-on', result, context.clock.now());
@@ -280,18 +282,15 @@ export const actions = {
     // A head without a passkey, with the reason (ADR-0010 §3).
     return fail(403, { twoFactor: result.error });
   },
-  // Makes new recovery codes, with a factor (ADR-0028 §3); without one, the page asks for it.
+  // Makes new recovery codes, shown this once, with a factor (ADR-0028 §3, ADR-0030 §1); without
+  // one, the page asks for it.
   newRecoveryCodes: async ({ locals, request, getClientAddress }) => {
     const session = requireSession(locals);
     const context = await authContext();
     const factor = factorOf(await request.formData(), request, getClientAddress());
     const result = await replaceRecoveryCodes(context, session, factor);
-    if (result.ok) return { twoFactor: 'new-codes' as const, recoveryCodes: result.recoveryCodes };
-    if (factorFailed(result)) {
-      const { status, data } = factorProblem('recovery-codes', result, context.clock.now());
-      return fail(status, data);
-    }
-    if (result.error === 'not-offered') error(404);
-    return fail(409, { twoFactor: result.error });
+    if (result.ok) return { recoveryCodes: result.recoveryCodes };
+    const { status, data } = factorProblem('recovery-codes', result, context.clock.now());
+    return fail(status, data);
   },
 } satisfies Actions;

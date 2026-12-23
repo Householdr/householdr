@@ -70,7 +70,7 @@ const named = (locals: object, fields: Record<string, string>) => {
 describe('the account page (ADR-0012 §6)', () => {
   it('shows the name and e-mail address, saves a corrected name, and shows it', async () => {
     const { session, email } = await signedIn();
-    const locals = { flags: {}, session };
+    const locals = { session };
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin', email, version: 1 },
       dataExport: { state: 'none', confirm: false },
@@ -86,7 +86,7 @@ describe('the account page (ADR-0012 §6)', () => {
 
   it('keeps what was typed when the name is refused', async () => {
     const { session } = await signedIn();
-    expect(await named({ flags: {}, session }, { name: ' ', version: '1' })).toEqual({
+    expect(await named({ session }, { name: ' ', version: '1' })).toEqual({
       status: 400,
       data: { values: { name: ' ', version: 1 }, invalid: true },
     });
@@ -94,7 +94,7 @@ describe('the account page (ADR-0012 §6)', () => {
 
   it('keeps the name typed at the current version, and shows the name now, after a conflict', async () => {
     const { session } = await signedIn();
-    const locals = { flags: {}, session };
+    const locals = { session };
     await named(locals, { name: 'Rob', version: '1' });
     expect(await named(locals, { name: 'Robbie', version: '1' })).toEqual({
       status: 409,
@@ -103,10 +103,8 @@ describe('the account page (ADR-0012 §6)', () => {
   });
 
   it('sends whoever isn’t signed in to sign in', async () => {
-    expect(await opened({ flags: {}, session: null })).toBe('/sign-in');
-    expect(await named({ flags: {}, session: null }, { name: 'Rob', version: '1' })).toBe(
-      '/sign-in',
-    );
+    expect(await opened({ session: null })).toBe('/sign-in');
+    expect(await named({ session: null }, { name: 'Rob', version: '1' })).toBe('/sign-in');
   });
 });
 
@@ -132,7 +130,7 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 
   it('is asked for, prepared, downloaded as a file no cache keeps, and can be asked for again', async () => {
     const { session, email } = await signedIn();
-    const locals = { flags: {}, session };
+    const locals = { session };
     expect(await opened(locals)).toMatchObject({ dataExport: { state: 'none' } });
     expect(await download(locals)).toBe('/account');
     expect(await asked(locals)).toEqual({ exportLater: false });
@@ -156,7 +154,7 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 
   it('asks to confirm it’s them after an old sign-in, to ask for it and to download it (ADR-0010 §6)', async () => {
     const { session } = await signedIn();
-    const locals = { flags: {}, session };
+    const locals = { session };
     /** Moves the session's sign-in to `minutes` ago, by the context's clock. */
     const signedInAgo = async (minutes: number) => {
       const at = new Date(test.context.clock.now().subtract({ minutes }).epochMilliseconds);
@@ -186,7 +184,7 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 
   it('is downloaded by same-origin requests only (ADR-0017 §4)', async () => {
     const { session } = await signedIn();
-    const locals = { flags: {}, session };
+    const locals = { session };
     await asked(locals);
     await built(session.accountId);
     for (const site of ['cross-site', 'same-site']) {
@@ -201,18 +199,18 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 
   it('gives nobody another account’s', async () => {
     const { session } = await signedIn();
-    await asked({ flags: {}, session });
+    await asked({ session });
     await built(session.accountId);
     const other = await signedIn();
-    expect(await download({ flags: {}, session: other.session })).toBe('/account');
-    expect(await opened({ flags: {}, session: other.session })).toMatchObject({
+    expect(await download({ session: other.session })).toBe('/account');
+    expect(await opened({ session: other.session })).toMatchObject({
       dataExport: { state: 'none' },
     });
   });
 
   it('says to try later once the account has asked too often (ADR-0017 §5)', async () => {
     const { session } = await signedIn();
-    const locals = { flags: {}, session };
+    const locals = { session };
     for (let time = 0; time < 3; time++) {
       await asked(locals);
       await built(session.accountId);
@@ -222,14 +220,13 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
   });
 
   it('sends whoever isn’t signed in to sign in', async () => {
-    const locals = { flags: {}, session: null };
+    const locals = { session: null };
     expect(await asked(locals)).toBe('/sign-in');
     expect(await download(locals)).toBe('/sign-in');
   });
 });
 
 describe('the households the account has left (ADR-0018 §2, clarifications)', () => {
-  const withFormer = { 'former-households': true };
   const chosen = (locals: object, fields: Record<string, string>) => {
     const body = new FormData();
     for (const [key, value] of Object.entries(fields)) body.set(key, value);
@@ -275,7 +272,7 @@ describe('the households the account has left (ADR-0018 §2, clarifications)', (
 
   it('are listed, and show the person as they choose', async () => {
     const { session, sent } = await withLeft();
-    const locals = { flags: withFormer, session };
+    const locals = { session };
     expect(await opened(locals)).toMatchObject({
       formerHouseholds: [{ household: 'Ash Lane', name: 'Robin', shownAs: 'former member' }],
     });
@@ -287,7 +284,7 @@ describe('the households the account has left (ADR-0018 §2, clarifications)', (
 
   it('keep the choice sent when it is refused, with why', async () => {
     const { session, sent } = await withLeft();
-    const locals = { flags: withFormer, session };
+    const locals = { session };
     const refused = (status: number, problem: string, shownAs = 'name', now?: string) => ({
       status,
       data: { shown: { member: sent.member, shownAs, problem, now: now ?? null } },
@@ -297,15 +294,11 @@ describe('the households the account has left (ADR-0018 §2, clarifications)', (
       refused(409, 'conflict', 'name', 'former member'),
     );
     const other = await signedIn();
-    expect(await chosen({ flags: withFormer, session: other.session }, sent)).toEqual(
-      refused(404, 'not-found'),
-    );
+    expect(await chosen({ session: other.session }, sent)).toEqual(refused(404, 'not-found'));
   });
 
-  it('don’t show, nor change, without their flag, nor for whoever isn’t signed in (CODE-20)', async () => {
-    const { session, sent } = await withLeft();
-    expect(await opened({ flags: {}, session })).toMatchObject({ formerHouseholds: [] });
-    expect(await chosen({ flags: {}, session }, sent)).toBe(404);
-    expect(await chosen({ flags: withFormer, session: null }, sent)).toBe('/sign-in');
+  it('can’t be changed by whoever isn’t signed in', async () => {
+    const { sent } = await withLeft();
+    expect(await chosen({ session: null }, sent)).toBe('/sign-in');
   });
 });

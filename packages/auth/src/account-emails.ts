@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
+import type { Clock } from '@householdr/application';
 import {
   accountEmails,
   accounts,
+  accountSuspended,
   queueJob,
   type AccountEmailKind,
   type Database,
@@ -21,7 +23,6 @@ import {
   signUpLinkId,
   type Link,
 } from './links';
-import type { SignInContext } from './sign-in';
 
 /** What preparing and finishing an account e-mail needs from the app. */
 export interface AccountEmailContext {
@@ -43,10 +44,17 @@ export type AccountEmail =
     }
   /**
    * A notice that a way of signing in changed: the password, which every recovery sends
-   * (ADR-0010 §8), the e-mail address, to the previous one, a passkey, two-factor or its recovery
-   * codes (§2).
+   * (ADR-0010 §8), a passkey, two-factor or its recovery codes (§2).
    */
-  | { kind: Exclude<AccountEmailKind, LinkKind | 'data-export-ready'>; to: string }
+  | {
+      kind: Exclude<AccountEmailKind, LinkKind | 'email-changed' | 'data-export-ready'>;
+      to: string;
+    }
+  /**
+   * The same of the e-mail address, to the previous one, with the account's id as the reference to
+   * report it with (ADR-0028 §2, clarification).
+   */
+  | { kind: 'email-changed'; to: string; account: string }
   /**
    * That the account's export can be downloaded, with a link to its own page, which carries no
    * token (ADR-0012 §6, clarification).
@@ -106,7 +114,7 @@ export function queueEmailChangedEmail(
  */
 export async function startEmailChange(
   tx: Transaction,
-  { queue, clock }: Pick<SignInContext, 'clock'> & { queue: JobQueue },
+  { queue, clock }: { queue: JobQueue; clock: Clock },
   { accountId, email, send }: { accountId: string; email: string; send: boolean },
 ) {
   await forgetEmailChanges(tx, accountId);
@@ -146,6 +154,7 @@ export async function prepareAccountEmail(
       address: accountEmails.email,
       accountId: accounts.id,
       to: accounts.email,
+      suspended: accountSuspended(accounts.id),
     })
     .from(accountEmails)
     .leftJoin(accounts, eq(accounts.id, accountEmails.accountId))
@@ -153,12 +162,13 @@ export async function prepareAccountEmail(
   if (!row) return null;
   const { kind, address, accountId, to } = row;
   if (kind === 'sign-up') return address ? signUpEmail(context, id, address) : null;
-  if (!to || !accountId) return null;
+  // Nothing is sent to a suspended account (ADR-0014 §2, clarification).
+  if (!to || !accountId || row.suspended) return null;
   if (kind === 'email-change') {
     return address ? emailChangeEmail(context, { id, accountId, email: address }) : null;
   }
   // To the previous address, which the account no longer has (ADR-0014 §2).
-  if (kind === 'email-changed') return address ? { kind, to: address } : null;
+  if (kind === 'email-changed') return address ? { kind, to: address, account: accountId } : null;
   if (kind === 'data-export-ready') return { kind, to, link: `${origin(context.auth)}/account` };
   if (kind === 'password-reset') return resetEmail(context, accountId);
   return { kind, to };
@@ -312,7 +322,7 @@ export async function forgetAccountEmail(context: AccountEmailContext, id: strin
  * most about 34 hours in all, so only one whose job ended without a last try, or never ran while
  * the worker was down, is that old (ADR-0012 §5, clarification).
  */
-export async function deleteOldAccountEmails(context: Pick<SignInContext, 'db' | 'clock'>) {
+export async function deleteOldAccountEmails(context: { db: Database; clock: Clock }) {
   const before = context.clock.now().subtract({ hours: 3 * 24 });
   await context.db
     .delete(accountEmails)

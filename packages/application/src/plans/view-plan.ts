@@ -24,17 +24,12 @@ import {
 } from '@householdr/domain';
 import { eq, inArray } from 'drizzle-orm';
 import { inPlanWeek } from '../completions/completion-week';
-import { byShownName, shownName } from '../households/former-members';
+import { isSinceUnlinked } from '../households/account-link';
+import { byShownName, named, shownName, type Named } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from './planning';
 import { pendingSwaps, type PendingSwap } from './swaps';
 import { byName, taskNameOf, type TaskName } from '../tasks/task-name';
-
-/** A member a completion names, by id and name: none for a former member (ADR-0012 §6). */
-interface Named {
-  id: string;
-  name: string | null;
-}
 
 /** How an occurrence was completed, as the member viewing it may see it (ADR-0006 §4). */
 export interface PlanCompletion {
@@ -50,8 +45,8 @@ export interface PlanCompletion {
   at: Temporal.ZonedDateTime | null;
   /** Who did it, by name. */
   doers: Named[];
-  /** Who logged it, one of them or someone on their behalf. */
-  loggedBy: Named;
+  /** Who logged it, one of them or someone on their behalf; none if it was its only doer. */
+  loggedBy: Named | null;
   /** Whether the member viewing may undo it now: within its plan week (ADR-0006 §4). */
   mayUndo: boolean;
 }
@@ -99,7 +94,8 @@ export interface PlannedAssignment extends PlanItem {
   /**
    * The points it costs the member viewing it, for their own only: another's cost would tell how
    * hard they find the task, which only they see (ADR-0003 §5). None for one carried over that
-   * was done in its own week after all, which is no longer this week's work (ADR-0002 §2).
+   * was done in its own week after all, which is no longer this week's work (ADR-0002 §2), nor in
+   * a plan drafted before another account was unlinked from them (ADR-0030 §3).
    */
   cost: number | null;
   reason: Reason;
@@ -207,6 +203,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         joinedAt: members.joinedAt,
         shownName: shownName(),
         leftAt: members.leftAt,
+        unlinkedAt: members.unlinkedAt,
       })
       .from(members);
     people.sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.name.localeCompare(b.name));
@@ -246,14 +243,14 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
       tx,
       items.filter((row) => row.status === 'done').map((row) => row.occurrence),
     );
-    const named = new Map(people.map((person) => [person.id, person]));
+    const byId = new Map(people.map((person) => [person.id, person]));
     // Completions name members of the household only, whose profiles their keys keep.
     const personOf = (id: string) => {
-      const person = named.get(id);
+      const person = byId.get(id);
       if (!person) throw new Error('A completion names a member who is gone.');
       return person;
     };
-    const nameOf = (id: string): Named => ({ id, name: personOf(id).shownName });
+    const nameOf = (id: string) => named({ id, name: personOf(id).shownName });
     // As permissions see them: their own second factor plays no part in who sees what.
     const asMember = (id: string): Member => {
       const { role, accountId } = personOf(id);
@@ -272,11 +269,15 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         when: pastDay(day, today, calendar),
         at:
           fixed ||
-          credited.some((member) => can(context.member, { action: 'exactTimes.view', member }))
+          credited.some(
+            (member) =>
+              can(context.member, { action: 'exactTimes.view', member }) &&
+              isSinceUnlinked(done.at, personOf(member.id).unlinkedAt),
+          )
             ? at
             : null,
         doers: done.doers.map(nameOf),
-        loggedBy: nameOf(loggedBy),
+        loggedBy: done.doers.every((id) => id === loggedBy) ? null : nameOf(loggedBy),
         mayUndo: can(context.member, {
           action: 'completion.undo',
           loggedBy,
@@ -334,6 +335,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         const doneIn = Temporal.PlainDate.from(done.weekStart);
         return Temporal.PlainDate.compare(doneIn, Temporal.PlainDate.from(plan.weekStart)) < 0;
       };
+      const ownPoints = isSinceUnlinked(plan.draftedAt, personOf(context.member.id).unlinkedAt);
       return {
         start,
         end,
@@ -356,7 +358,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
                 if (row.reason === null) throw new Error('An assignment without a reason.');
                 return {
                   ...item(row, plan),
-                  cost: id === context.member.id && !doneBefore(row) ? row.cost : null,
+                  cost: id === context.member.id && ownPoints && !doneBefore(row) ? row.cost : null,
                   reason: row.reason,
                 };
               })

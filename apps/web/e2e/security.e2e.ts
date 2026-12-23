@@ -3,12 +3,11 @@ import {
   deviceOf,
   expect,
   expectAccessible,
-  forceFlags,
   signInToSecurity,
   test,
   withAuthenticator,
 } from './fixtures';
-import { create, fillIn, household, openSignUpLink } from './sign-up';
+import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
 
 // The security page's signed-in devices (ADR-0010 §6, ADR-0018 §2).
 
@@ -102,14 +101,12 @@ test.describe('an account with only a passkey', () => {
     page,
     context,
     browser,
-    baseURL,
   }) => {
-    const flags = { 'email-change': true };
-    await forceFlags(context, baseURL, flags);
     await withAuthenticator(page);
     await openSignUpLink(page);
     await fillIn(page);
     await create(page).click();
+    await passRecoveryCodes(page);
     await expect(page).toHaveURL(household);
     const why =
       'Confirming this needs one of your passkeys, which this browser can’t use. Try another browser or device, with JavaScript on.';
@@ -136,7 +133,7 @@ test.describe('an account with only a passkey', () => {
 
     // The same sign-in without JavaScript. What `<noscript>` holds shows, but Playwright's text and
     // role locators skip it, so it is found by its element.
-    const plain = await deviceOf(browser, 'plain', { flags, javaScriptEnabled: false });
+    const plain = await deviceOf(browser, 'plain', { javaScriptEnabled: false });
     const { cookies } = await context.storageState();
     await plain.addCookies(cookies.filter(({ httpOnly }) => httpOnly));
     const there = await plain.newPage();

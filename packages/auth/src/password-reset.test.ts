@@ -23,6 +23,7 @@ import { currentSession } from './sessions';
 import { signInWithPassword } from './sign-in';
 import {
   createTestAccount,
+  lastTestRecoveryCode,
   testPasswordFactor,
   testSignInContext,
   totpCode,
@@ -544,7 +545,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
       await setNewPassword(context, { token, password: newPassword, code: wrongCode(account.key) }),
     ).toEqual({ ok: false, error: 'incorrect-code' });
     expect(
-      await setNewPassword(context, { token, password: newPassword, code: 'aaaaa-aaaaa' }),
+      await setNewPassword(context, { token, password: newPassword, code: 'AAAA-AAAA-AAAA-AAAA' }),
     ).toEqual({ ok: false, error: 'incorrect-code' });
     // Counted as at sign-in.
     expect(await wrongCodes(account.id)).toBe(2);
@@ -570,22 +571,34 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
       error: 'needs-code',
     });
     const [recoveryCode] = account.recoveryCodes;
-    for (const code of [codeNow(account.key), recoveryCode]) {
-      for (let i = 0; i < 6; i++) {
-        await expect(
-          setNewPassword(keyless, { token, password: newPassword, code }),
-        ).rejects.toThrow('Secret');
-      }
+    const code = codeNow(account.key);
+    for (let i = 0; i < 6; i++) {
+      await expect(setNewPassword(keyless, { token, password: newPassword, code })).rejects.toThrow(
+        'Secret',
+      );
     }
     expect(await wrongCodes(account.id)).toBe(0);
     expect(await resetLink(context, token)).toMatchObject({ code: true });
     expect(await passwordIs(account.email, password)).toBe(true);
     expect(await waiting(account.id)).toEqual([]);
-    // With the keys back, the same codes still work.
-    expect(await signInWith(account.email, { recoveryCode: recoveryCode ?? '' })).toBe(true);
+    // A recovery code needs no keys (ADR-0030 §1).
     expect(
-      await setNewPassword(context, { token, password: newPassword, code: codeNow(account.key) }),
+      await setNewPassword(keyless, { token, password: newPassword, code: recoveryCode }),
     ).toEqual({ ok: true });
+  });
+
+  it('gives ten new recovery codes with the last one (ADR-0030 §1)', async () => {
+    const account = await withTwoFactor();
+    const token = await linkFor(account.id, account.email);
+    const code = await lastTestRecoveryCode(context, account.id, account.recoveryCodes);
+    const saved = await setNewPassword(context, { token, password: newPassword, code });
+    if (!saved.ok) throw new Error(saved.error);
+    expect(saved.recoveryCodes).toHaveLength(10);
+    const emails = await context.db
+      .select({ kind: accountEmails.kind })
+      .from(accountEmails)
+      .where(eq(accountEmails.accountId, account.id));
+    expect(emails).toContainEqual({ kind: 'recovery-codes-changed' });
   });
 
   it('refuses what isn’t a code without counting it', async () => {
@@ -748,14 +761,18 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
     const step = await codeStep(account.email);
     for (let i = 0; i < 3; i++) {
       expect(
-        await signInWithCode(context, step, { recoveryCode: 'aaaaa-aaaaa' }, client),
+        await signInWithCode(context, step, { recoveryCode: 'AAAA-AAAA-AAAA-AAAA' }, client),
       ).toMatchObject({
         error: 'incorrect',
       });
     }
     for (let i = 0; i < 3; i++) {
       expect(
-        await setNewPassword(context, { token, password: newPassword, code: 'bbbbb-bbbbb' }),
+        await setNewPassword(context, {
+          token,
+          password: newPassword,
+          code: 'BBBB-BBBB-BBBB-BBBB',
+        }),
       ).toEqual({ ok: false, error: 'incorrect-code' });
     }
     const until = test.context.clock.now().add({ seconds: 1 });

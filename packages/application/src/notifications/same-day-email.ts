@@ -1,5 +1,6 @@
 import {
   accounts,
+  accountSuspended,
   assignments,
   households,
   inHousehold,
@@ -11,6 +12,7 @@ import {
   queueJob,
   swaps,
   tasks,
+  unavailabilities,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
@@ -25,7 +27,7 @@ import {
   sameDayTasks,
   type NotificationKind,
 } from '@householdr/domain';
-import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { aboutEach, closedQuestions, type NotificationAbout, type TaskWindow } from './about';
 import { eachHousehold } from '../households/each-household';
 import { awayIn } from '../plans/planning';
@@ -50,13 +52,8 @@ const retryAfter = Temporal.Duration.from({ minutes: 5 });
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
-/**
- * Whether same-day e-mails go: once the plan changes they are for are released (CODE-20), a plan
- * published included, and while the morning e-mail, whose switch is theirs too, is switched on
- * (ADR-0015 §4).
- */
-const areOn = ({ flags }: MorningEmailContext) =>
-  flags.isOn('morning-email') && flags.isOn('plan-change-notifications');
+/** Whether same-day e-mails go: while the morning e-mail, whose switch is theirs too, is on (ADR-0015 §4). */
+const areOn = ({ flags }: MorningEmailContext) => flags.isOn('morning-email');
 
 /**
  * Queues a job for each notification that may need the same day, household by household, once it is
@@ -167,14 +164,30 @@ async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subje
     }));
 }
 
+/** Whether member `memberId` can't at `now` ("I can't today", ADR-0005 §3). */
+async function cannot(tx: Transaction, memberId: string, now: Temporal.Instant) {
+  const rows = await tx
+    .select({ id: unavailabilities.id })
+    .from(unavailabilities)
+    .where(
+      and(
+        eq(unavailabilities.memberId, memberId),
+        lte(unavailabilities.startsAt, asDate(now)),
+        gt(unavailabilities.endsAt, asDate(now)),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 /**
  * Decides whether a notification needs the same day, now that it is ready (ADR-0014 §5,
  * clarification), and returns its e-mail to send, or null: then it waits for the next morning
  * e-mail, which leaves out what the member doesn't get by e-mail. It needs it for a swap proposed
  * with a task that closes by then, or a plan change that gives a fixed task whose first reminder is
  * due before then, unless the household is away as that comes (ADR-0005 §5). None for a member who
- * doesn't get it by e-mail, for an offer that has closed since, over the daily ceiling, or while
- * they don't go (`areOn`). It leaves no room for the day's reminders, as it can't wait (§5,
+ * doesn't get it by e-mail or can't now ("I can't today", ADR-0005 §3), for an offer that has closed
+ * since, over the daily ceiling, or while they don't go (`areOn`). It leaves no room for the day's reminders, as it can't wait (§5,
  * clarification). Quiet hours don't hold it: e-mail wakes nobody (§4). It is decided once, and one
  * to send is taken off the morning e-mail first, so neither a job that runs again nor the morning
  * e-mail sends it twice (§7).
@@ -226,15 +239,22 @@ export async function prepareSameDayEmail(
     // link is always for the address the e-mail goes to (ADR-0028 §1). After the notification, the
     // order `takePlace` takes them in. A morning e-mail takes them the other way round, but holds
     // the account no more strongly than this, so neither this nor `takePlace` waits for it.
-    const [address] = await tx
-      .select({ to: accounts.email, culture: accounts.culture })
+    const [recipient] = await tx
+      .select({
+        to: accounts.email,
+        culture: accounts.culture,
+        suspended: accountSuspended(accounts.id),
+      })
       .from(accounts)
       .where(eq(accounts.id, account))
       .for('key share');
-    if (!address) return null;
+    if (!recipient) return null;
     await tx.update(notifications).set({ sameDayAfter: null }).where(eq(notifications.id, row.id));
     // Already e-mailed, or not to be.
     if (row.emailAfter === null) return null;
+    // Nothing is sent to a suspended account (§2, clarification).
+    const { suspended, ...address } = recipient;
+    if (suspended) return null;
     if (!areOn(context) || !isReleased(kind, context.flags) || !isChosen(kind)) return null;
     const preferences = await savedOf(tx, account);
     const hasPush =
@@ -252,6 +272,7 @@ export async function prepareSameDayEmail(
     const morning = emailTime(ready, preferences.quietHours, timeZone);
     // That e-mail is due by now, as after a worker outage: it takes the notification.
     if (Temporal.Instant.compare(morning, now) <= 0) return null;
+    if (await cannot(tx, row.memberId, now)) return null;
     const urgent = sameDayTasks(kind, await tasksOf(tx, row), {
       now,
       morning,

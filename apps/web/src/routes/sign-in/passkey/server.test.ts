@@ -5,6 +5,7 @@ import {
   sessionCookie,
   signInWithPassword,
   type PasskeysContext,
+  suspendAccount,
 } from '@householdr/auth';
 import {
   addTestPasskey,
@@ -17,6 +18,7 @@ import {
 } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { browserCookie } from '#lib/server/client.js';
 import { POST as verify } from './+server';
 import { POST as start } from './options/+server';
 
@@ -66,7 +68,7 @@ const withPasskey = async () => {
     testPasswordFactor(password),
     authenticator,
   );
-  return { session, authenticator };
+  return { email, session, authenticator };
 };
 
 /** Calls `endpoint` from `origin` with `cookies` and `body`, and returns what came of it. */
@@ -85,7 +87,7 @@ const call = async (
   const event = {
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
-    cookies: { set },
+    cookies: { get: () => undefined, set },
     getClientAddress: () => '198.51.100.7',
   };
   try {
@@ -127,11 +129,28 @@ describe('signing in with a passkey through the endpoints', () => {
       [person.session.accountId],
     );
     expect(records).toContainEqual({ ip_address: '198.51.100.7', browser: 'Firefox' });
+    // The one its browser is recognised by too (ADR-0010 §2, clarification).
+    expect(set).toHaveBeenCalledWith(browserCookie.name, expect.any(String), browserCookie.options);
     expect(set).toHaveBeenCalledWith(
       sessionCookie,
       expect.any(String),
       expect.objectContaining({ path: '/', secure: true, httpOnly: true, sameSite: 'lax' }),
     );
+  });
+
+  it('say that the account is suspended, and set no cookie (ADR-0018 §8)', async () => {
+    const person = await withPasskey();
+    const suspending = { email: person.email, reason: 'taken-over', caseNumber: '1' };
+    await suspendAccount(test.context, suspending, { preview: false });
+    const started = await call(start);
+    const options = (await started.response?.json()) as Options;
+    const { response, set } = await call(verify, {
+      cookies: sent(started.set),
+      body: { response: person.authenticator.authenticate(options, site) },
+    });
+    expect(response?.status).toBe(400);
+    expect(await response?.json()).toEqual({ error: 'suspended' });
+    expect(set).not.toHaveBeenCalled();
   });
 
   it('say when signing in didn’t work, and set no cookie', async () => {

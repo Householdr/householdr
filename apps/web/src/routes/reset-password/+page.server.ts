@@ -1,6 +1,7 @@
 import { recoversPasskey, resetLink, setNewPassword } from '@householdr/auth';
 import { fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { clientOf, keepBrowser } from '#lib/server/client.js';
 import { resetCookie } from '#lib/server/reset-link.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -24,17 +25,23 @@ export const load: PageServerLoad = async ({ cookies }) => {
 
 export const actions = {
   // Sets the new password with the link's token, and a code if two-factor is on (ADR-0010 §8).
-  default: async ({ request, cookies }) => {
+  default: async ({ request, cookies, getClientAddress }) => {
     const form = await request.formData();
     const token = cookies.get(resetCookie.name);
     const context = await authContext();
-    const result = await setNewPassword(context, {
-      token,
-      password: form.get('password'),
-      code: form.get('code'),
-    });
+    const client = clientOf({ request, cookies, getClientAddress });
+    const result = await setNewPassword(
+      context,
+      { token, password: form.get('password'), code: form.get('code') },
+      client,
+    );
     if (result.ok || result.error === 'expired') {
       cookies.delete(resetCookie.name, resetCookie.options);
+    }
+    if (result.ok) keepBrowser(cookies, client);
+    // The last recovery code was used, so ten new ones come first (ADR-0030 §1).
+    if ('recoveryCodes' in result && result.recoveryCodes) {
+      return { recoveryCodes: result.recoveryCodes, saved: result.ok };
     }
     if (result.ok) redirect(303, '/sign-in?password=changed');
     if (result.error === 'wait') {

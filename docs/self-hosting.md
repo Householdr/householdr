@@ -143,7 +143,7 @@ without a passkey adds one first, because they can't turn two-factor off without
 This counts the accounts that still need each version:
 
 ```sh
-docker compose exec postgres psql --username postgres --command "
+docker compose exec postgres psql --username postgres --dbname householdr --command "
   select version, count(distinct user_id) as accounts
   from auth.two_factors,
     unnest(array[split_part(secret, '\$', 3), split_part(backup_codes, '\$', 3)]) as version
@@ -172,6 +172,139 @@ The app's logs name a page by its route, never by its address, and leave out the
 from. If your proxy keeps an access log, keep neither the full address nor the `Referer` header in
 it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §2). Some pages take a head's answers in
 their address, such as whether the home has children, and tell them that the answers aren't kept.
+
+## Suspending an account
+
+When an account was taken over, its holder has lost every way in, or it is misused, you can suspend
+it ([ADR-0018](adr/0018-household-safety.md) §8). Do that on evidence, never on a report alone. It is
+signed out everywhere, can't sign in, and gets no e-mail or push until you lift the suspension. Its
+households go on: where it was the only head, another adult with an account becomes head.
+
+First set `ABUSE_CONTACT` in `.env`: the page of a suspended account says to contact you there.
+
+This only shows what it would do, in ids and counts:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js suspend --email person@example.org --reason taken-over --case 2026-1
+```
+
+Add `--confirm` to do it. The reason is `taken-over`, `lost-access` or `misuse`, and the case number is
+your own, of letters, digits and hyphens: your notes belong there, not in the app. The app keeps both
+until a year after the suspension ended.
+
+- **`new head`**: the member who becomes head. They can act as head once they have two factors.
+- **`paused`**: nobody is left who can run the household, so nothing is planned or sent for it until
+  you lift the suspension.
+- **`only guardian of`**: profiles of children without another guardian.
+
+`suspend`, `lift` and `invite-head` take the account by its address, with `--email`, or by its id, with
+`--account <id>`. `suspend` prints the id, and the list of suspensions below shows it. An address can
+change; the id doesn't. Neither is proof of who someone is.
+
+This lifts it again, always:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js lift --account <id>
+```
+
+The account signs in as before. If it was the head of a household that went on, it is an adult member
+there now, and a head can propose it as head again. Lifting doesn't reopen a household that was
+closed.
+
+These list the suspensions there are, to review them every month:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select account_id, reason, case_number, suspended_at from auth.suspensions
+  where ended_at is null order by suspended_at"
+```
+
+And these the households that are paused, by the id the next commands take:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select id from households where closed_at is null and household_paused(id)"
+```
+
+**A paused household** can come back in another way when its head can't recover the account
+([ADR-0030](adr/0030-recovery-codes-for-every-account.md) §4). Once you are certain who they are, this
+makes a link to give them, which works once, for 7 days. They accept it with another account, which
+takes over their profile and the head role, and the household goes on. It isn't for someone you
+suspended for misuse.
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js invite-head --household <id> --account <id>
+```
+
+Close a household that was paused for 6 months, or for 9 if someone came forward and it stays unclear
+who they are. Without `--confirm`, this only shows since when it was paused. It is deleted 14 days after
+you close it.
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js close --household <id>
+```
+
+**Someone who is suspended** can't leave a household, delete their account or download their data in the
+app, but can ask you to ([ADR-0018](adr/0018-household-safety.md) §2). Do it once you are certain who
+asks, within a month ([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). These refuse an account
+that isn't suspended, as its holder does this in the app:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js leave --account <id> --household <id>
+docker compose exec worker /nodejs/bin/node build/operator.js delete --account <id>
+docker compose exec -T worker /nodejs/bin/node build/operator.js data --account <id> > data.json
+```
+
+Without `--confirm`, the first two only show what they would do: which households close and who
+becomes head. `delete` also shows how many children's profiles are left without a guardian. Tell the
+person that first, and that a deleted account can't be brought back. If they agreed to the use of a
+child's data, that is kept as proof, with their name and address. Ask how the households' history
+should show them: as "Former member", or under their name with `--show-name`. Nobody gets an e-mail
+about it, so tell them when it is done.
+
+The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
+to the account's address, and then delete it.
+
+## Changing who guards a child
+
+A head can't correct or delete a child's profile while another guardian has a say, and may come to you
+([ADR-0029](adr/0029-guardians-approve-changes-to-a-childs-profile.md)). A guardian keeps that say when
+a head removed them from the household, or while their account is suspended.
+
+Change nothing on what one parent says. Ask for documented evidence, such as a court's decision
+([ADR-0018](adr/0018-household-safety.md) §6). If it names another guardian, **move** the guardianship
+to them, so that the child is never left without one. There is no command for it. Make a backup first
+(below). This lists the profiles someone guards:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select g.household_id as household, g.member_id as child, m.name, g.account_id as guardian
+  from profile_guardians g join members m on m.id = g.member_id
+  join auth.accounts a on a.id = g.account_id where a.email = 'person@example.org'"
+```
+
+This finds the new guardian's account. Be certain whose account it is. To make the change, they need
+to be a head in the child's household:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select id from auth.accounts where email = 'person@example.org'"
+```
+
+And this moves the guardianship of one profile:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  update profile_guardians set account_id = '<account of the new guardian>'
+  where member_id = '<profile of the child>' and account_id = '<account of the old guardian>'"
+```
+
+It must say `UPDATE 1`. An error about a duplicate means that the new guardian is one already: then
+delete that one row instead, with `delete from profile_guardians` and the same `where`. The child's
+profile in another household and other children have rows of their own.
+
+Note the date, the three ids and which evidence you saw. The new guardian then makes the change in the
+app, as a head.
 
 ## Upgrading
 
@@ -209,9 +342,10 @@ household's data.
 
 A dump doesn't hold the settings in `.env`. Keep a copy of `TOTP_ENCRYPTION_KEYS` and
 `TOTP_ENCRYPTION_KEY_CURRENT` somewhere safe, apart from the dumps: together they give away the
-two-factor secrets. Without those keys, nobody's authenticator app or recovery codes can be checked.
-Accounts with two-factor on then can't sign in with their password, or choose a new one with a reset
-link, until the keys are back. A passkey still signs them in, and can turn two-factor off.
+two-factor secrets. Without those keys, nobody's authenticator app can be checked. Accounts with
+two-factor on then can't sign in with their password until the keys are back, and need a recovery
+code to choose a new one with a reset link. A passkey still signs them in, and can turn two-factor
+off.
 
 Restoring replaces the whole database with the one in the dump, tables a newer release added
 included. These commands stop the app and the worker first, so nothing is connected to it, and

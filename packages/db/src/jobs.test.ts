@@ -133,6 +133,7 @@ describe('the job queue', () => {
       expect.objectContaining({ name: 'expired-account-emails', cron: '37 * * * *' }),
       expect.objectContaining({ name: 'expired-consents', cron: '11 4 * * *' }),
       expect.objectContaining({ name: 'expired-data-exports', cron: '*/5 * * * *' }),
+      expect.objectContaining({ name: 'expired-device-requests', cron: '51 4 * * *' }),
       expect.objectContaining({ name: 'expired-notifications', cron: '41 3 * * *' }),
       expect.objectContaining({ name: 'expired-pushes', cron: '53 * * * *' }),
       expect.objectContaining({ name: 'expired-security-records', cron: '47 4 * * *' }),

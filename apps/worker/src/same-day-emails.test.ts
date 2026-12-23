@@ -19,7 +19,7 @@ import { workQueues } from './index';
 import { deliverSameDayEmail, sameDayEmail } from './same-day-emails';
 
 // A notification that needs the same day, from the tick to the mailer (ADR-0014 §5–§7,
-// clarifications), on a real database and queue (TEST-11), behind its flags (CODE-20). Invented
+// clarifications), on a real database and queue (TEST-11), with invented
 // households and addresses (TEST-8).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
@@ -178,12 +178,11 @@ const household = async () => {
   await draftPlan(scheduler, { week });
   clock.advance(clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
   await publishPlan(scheduler, { week });
-  const flags = settableFlags({ 'plan-change-notifications': true });
   return {
     householdId,
     email,
     member,
-    context: { ...test.context, clock, flags, push: null, origin },
+    context: { ...test.context, clock, flags: settableFlags(), push: null, origin },
   };
 };
 

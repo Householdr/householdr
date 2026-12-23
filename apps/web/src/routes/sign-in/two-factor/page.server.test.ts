@@ -1,8 +1,15 @@
 import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
-import { currentSession, signInWithPassword, type Cookie } from '@householdr/auth';
+import {
+  currentSession,
+  signInWithPassword,
+  suspendAccount,
+  type Cookie,
+  type Session,
+} from '@householdr/auth';
 import {
   createTestAccount,
+  lastTestRecoveryCode,
   testPasswordFactor,
   testSignInContext,
   totpCode,
@@ -11,6 +18,7 @@ import {
 } from '@householdr/auth/testing';
 import { isActionFailure, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { browserCookie } from '#lib/server/client.js';
 import { actions, load } from './+page.server';
 
 // The step that asks for a code after a right password maps the results of `auth` to a redirect
@@ -85,23 +93,34 @@ const submit = async (
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   const set = vi.fn();
+  const locals: { session?: Session } = {};
   const event = {
+    locals,
     request: new Request('https://householdr.example.org/sign-in/two-factor', {
       method: 'POST',
       body,
       headers: { cookie },
     }),
-    cookies: { set },
+    cookies: { get: () => undefined, set },
     getClientAddress: () => '192.0.2.1',
   } as unknown as Parameters<(typeof actions)[typeof action]>[0];
   try {
-    return { returned: await actions[action](event), set };
+    return { returned: await actions[action](event), set, locals };
   } catch (thrown) {
-    return { thrown, set };
+    return { thrown, set, locals };
   }
 };
 
 describe('the code step (ADR-0010 §2)', () => {
+  it('goes to the page that says the account is suspended, after a right code (ADR-0018 §8)', async () => {
+    const { email, key } = await withTwoFactor();
+    const suspending = { email, reason: 'taken-over', caseNumber: '1' };
+    await suspendAccount(test.context, suspending, { preview: false });
+    const { thrown, set } = await submit('code', await step(email), { code: totpCode(key) });
+    expect(isRedirect(thrown) && thrown.location).toBe('/suspended');
+    expect(set).not.toHaveBeenCalled();
+  });
+
   it('sends back to the password without a step that waits for a code', async () => {
     const thrown = await opened('');
     expect(isRedirect(thrown) && thrown.location).toBe('/sign-in');
@@ -113,6 +132,8 @@ describe('the code step (ADR-0010 §2)', () => {
       code: totpCode(person.key),
     });
     expect(isRedirect(thrown) && thrown).toMatchObject({ status: 303, location: '/' });
+    // The one its browser is recognised by too (ADR-0010 §2, clarification).
+    expect(set).toHaveBeenCalledWith(browserCookie.name, expect.any(String), browserCookie.options);
     expect(set).toHaveBeenCalledWith(
       '__Host-householdr.session_token',
       expect.stringMatching(/.+/),
@@ -128,6 +149,21 @@ describe('the code step (ADR-0010 §2)', () => {
     expect(isRedirect(thrown) && thrown.location).toBe('/');
   });
 
+  it('shows ten new recovery codes after the last one, signed in (ADR-0030 §1)', async () => {
+    const person = await withTwoFactor();
+    const { accountId } = person.session;
+    const recoveryCode = await lastTestRecoveryCode(test.context, accountId, person.recoveryCodes);
+    const cookie = await step(person.email);
+    const { returned, set, locals } = await submit('recoveryCode', cookie, { recoveryCode });
+    expect((returned as { recoveryCodes: string[] }).recoveryCodes).toHaveLength(10);
+    expect(set).toHaveBeenCalledWith(
+      '__Host-householdr.session_token',
+      expect.any(String),
+      expect.anything(),
+    );
+    expect(locals.session?.accountId).toBe(accountId);
+  });
+
   it('says which code was wrong, and never sends it back (ADR-0011 §6)', async () => {
     const person = await withTwoFactor();
     const cookie = await step(person.email);
@@ -138,12 +174,12 @@ describe('the code step (ADR-0010 §2)', () => {
       data: { field: 'code', error: 'incorrect' },
     });
     expect(JSON.stringify(code.returned)).not.toContain(wrong);
-    const recovery = await submit('recoveryCode', cookie, { recoveryCode: 'aaaaa-bbbbb' });
+    const recovery = await submit('recoveryCode', cookie, { recoveryCode: 'AAAA-AAAA-BBBB-BBBB' });
     expect(isActionFailure(recovery.returned) && recovery.returned).toMatchObject({
       status: 400,
       data: { field: 'recoveryCode', error: 'incorrect' },
     });
-    expect(JSON.stringify(recovery.returned)).not.toContain('aaaaa');
+    expect(JSON.stringify(recovery.returned)).not.toContain('AAAA');
     expect(code.set).not.toHaveBeenCalled();
   });
 
@@ -157,7 +193,7 @@ describe('the code step (ADR-0010 §2)', () => {
     for (let tries = 0; tries < 2; tries++) {
       const cookie = await step(person.email);
       for (let i = 0; i < 3; i++)
-        await submit('recoveryCode', cookie, { recoveryCode: 'aaaaa-bbbbb' });
+        await submit('recoveryCode', cookie, { recoveryCode: 'AAAA-AAAA-BBBB-BBBB' });
     }
     test.context.clock.advance({ milliseconds: 300 });
     const { returned } = await submit('code', await step(person.email), {

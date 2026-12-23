@@ -22,6 +22,7 @@
   async function signInWithPasskey() {
     if (await passkeys.sign('/sign-in/passkey'))
       await goto(resolve(afterSignIn(page.url)), { refreshAll: true });
+    else if (passkeys.outcome === 'suspended') await goto(resolve('/suspended'));
   }
 
   /** A password sign-in replaces what a passkey's failure said. */
@@ -53,6 +54,8 @@
     <p role="status">{m['sign-in.password-changed']()}</p>
   {:else if data.passkeyAdded && !form}
     <p role="status">{m['sign-in.passkey-added']()}</p>
+  {:else if data.accountDeleted && !form}
+    <p role="status">{m['sign-in.account-deleted']()}</p>
   {/if}
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
@@ -97,6 +100,7 @@
     <Button type="submit" class="mt-2 w-full">{m['sign-in.submit']()}</Button>
   </form>
 
+  <p><a href={resolve('/sign-in/device')} class="underline">{m['sign-in.device']()}</a></p>
   <p>
     <a href={resolve('/forgot-password')} class="underline">{m['sign-in.forgot-password']()}</a>
   </p>

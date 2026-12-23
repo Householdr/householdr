@@ -36,7 +36,6 @@ afterAll(async () => {
 const cookie = '__Host-householdr.email-change';
 const password = 'correct horse battery staple';
 const client = { address: '192.0.2.1', userAgent: null };
-const on = { 'email-change': true };
 let next = 0;
 
 /** A new account, signed in: its ID and session. */
@@ -84,11 +83,11 @@ const cookiesWith = (token: string | undefined, remove = vi.fn()) => ({
   delete: remove,
 });
 
-const opened = async (token: string | undefined, session: Session | null, flags = on) => {
+const opened = async (token: string | undefined, session: Session | null) => {
   try {
     return {
       returned: await load({
-        locals: { flags, session },
+        locals: { session },
         cookies: cookiesWith(token),
       } as unknown as Parameters<typeof load>[0]),
     };
@@ -97,10 +96,10 @@ const opened = async (token: string | undefined, session: Session | null, flags 
   }
 };
 
-const confirmed = async (token: string | undefined, session: Session | null, flags = on) => {
+const confirmed = async (token: string | undefined, session: Session | null) => {
   const remove = vi.fn();
   const event = {
-    locals: { flags, session },
+    locals: { session },
     cookies: cookiesWith(token, remove),
   } as unknown as Parameters<typeof actions.default>[0];
   try {
@@ -161,12 +160,5 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
     const { token } = await linked();
     expect(isHttpError((await opened(token, null)).thrown, 401)).toBe(true);
     expect(isHttpError((await confirmed(token, null)).thrown, 401)).toBe(true);
-  });
-
-  it('isn’t there while its flag is off (CODE-20)', async () => {
-    const { session, token } = await linked();
-    const off = { 'email-change': false };
-    expect(isHttpError((await opened(token, session, off)).thrown, 404)).toBe(true);
-    expect(isHttpError((await confirmed(token, session, off)).thrown, 404)).toBe(true);
   });
 });

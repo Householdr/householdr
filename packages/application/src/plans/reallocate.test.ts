@@ -242,7 +242,7 @@ describe('re-allocation when a member can’t (ADR-0005 §3)', () => {
       'Windows 2026-10-08: Robin (re-allocated: member unavailable)',
     );
     const moved = await h.plan(week);
-    expect(await endUnavailable(h.adult, { member: h.alex })).toEqual({ ok: true });
+    expect(await endUnavailable(h.adult, { member: h.alex })).toMatchObject({ ok: true });
     expect(await h.plan(week)).toEqual(moved);
   });
 

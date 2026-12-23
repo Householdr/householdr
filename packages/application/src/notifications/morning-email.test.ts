@@ -9,6 +9,7 @@ import {
   pushSubscriptions,
   sessions,
   unsubscribeTokens,
+  suspensions,
   type Database,
   type JobQueue,
   type Jobs,
@@ -95,6 +96,15 @@ const choose = (account: string, fields: Partial<typeof notificationPreferences.
     ...fields,
   });
 
+/** Suspends `account`, as the operator does (ADR-0018 §8). */
+const suspend = (account: string) =>
+  db.insert(suspensions).values({
+    accountId: account,
+    reason: 'taken-over',
+    caseNumber: '1',
+    suspendedAt: new Date('2026-10-08T08:00:00Z'),
+  });
+
 /** Until when the member's notifications may go in a morning e-mail, as stored, oldest first. */
 const emailAfter = async (h: PlannedHousehold, member: string) => {
   const rows = await h.inIt((tx) =>
@@ -177,23 +187,17 @@ describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
     });
     expect(moved).toEqual({ ok: true });
     h.clock.advance({ minutes: 3 });
-    const released = {
-      ...context,
-      flags: settableFlags({
-        'plan-change-notifications': true,
-      }),
-    };
     // The e-mail of the day leaves it out; the plan published days ago is too old to send.
-    expect(await prepareMorningEmail(released, alex)).toBeNull();
+    expect(await prepareMorningEmail(context, alex)).toBeNull();
     // Once its 5 minutes are over, it makes no second e-mail that morning.
     h.clock.advance({ minutes: 3 });
-    await queueDueEmails({ ...released, queue, logger });
+    await queueDueEmails({ ...context, queue, logger });
     expect((await waitingFor(h.householdId)).filter((j) => j.member === h.alex)).toEqual([]);
     // It comes the next morning, less than a day after its 5 minutes ended.
     h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-14T05:30:00Z')));
-    await queueDueEmails({ ...released, queue, logger });
+    await queueDueEmails({ ...context, queue, logger });
     expect(await waitingFor(h.householdId)).toContainEqual(alex);
-    const next = await prepareMorningEmail(released, alex);
+    const next = await prepareMorningEmail(context, alex);
     expect(next?.notifications.map(({ kind }) => kind)).toEqual(['plan.changed']);
   });
 
@@ -253,26 +257,16 @@ describe('queueDueEmails after an error in one household (CODE-3)', () => {
 });
 
 describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
-  it('leaves out a kind not yet released, and says who offers what once it is (CODE-20)', async () => {
+  it('says who offers what', async () => {
     const { h, context, job } = await household();
-    // Monday 12 October, 10:00 in Brussels: Alex offers Robin one of their dishes, and another on
-    // Tuesday. Robin has no push, so it falls back to e-mail (ADR-0014 §2, §5).
+    // Monday 12 October, 10:00 in Brussels: Alex offers Robin one of their dishes. Robin has
+    // no push, so it falls back to e-mail (ADR-0014 §2, §5).
     h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
-    const [first, second] = await alexs(h);
-    if (!first || !second) throw new Error('Alex has too little');
+    const [first] = await alexs(h);
+    if (!first) throw new Error('Alex has nothing');
     await proposeSwap(h.adult, { from: h.alex, give: first.id, to: h.robin });
     h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
-    expect(await prepareMorningEmail(context, job)).toBeNull();
-    h.clock.advance({ hours: 1 });
-    await proposeSwap(h.adult, { from: h.alex, give: second.id, to: h.robin });
-    h.clock.advance({ hours: 23 });
-    const released = {
-      ...context,
-      flags: settableFlags({
-        'plan-change-notifications': true,
-      }),
-    };
-    expect((await prepareMorningEmail(released, job))?.notifications).toEqual([
+    expect((await prepareMorningEmail(context, job))?.notifications).toEqual([
       {
         kind: 'swap.proposed',
         week: days,
@@ -294,13 +288,7 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
     h.clock.advance({ hours: 12 });
     expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
     h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
-    const released = {
-      ...context,
-      flags: settableFlags({
-        'plan-change-notifications': true,
-      }),
-    };
-    expect(await prepareMorningEmail(released, job)).toBeNull();
+    expect(await prepareMorningEmail(context, job)).toBeNull();
   });
 
   it('e-mails a naming as head to a member without push, unless they answered it since', async () => {
@@ -325,6 +313,16 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
       answered.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')),
     );
     expect(await prepareMorningEmail(answered.context, answered.job)).toBeNull();
+  });
+
+  it('sends nothing to a suspended account, also not after that is lifted (§2, clarification)', async () => {
+    const { h, account, context, job } = await household();
+    await suspend(account);
+    h.clock.advance(h.clock.now().until(friday));
+    expect(await prepareMorningEmail(context, job)).toBeNull();
+    await db.delete(suspensions).where(eq(suspensions.accountId, account));
+    expect(await prepareMorningEmail(context, job)).toBeNull();
+    expect(await emailAfter(h, h.robin)).toEqual([null, null]);
   });
 
   it('says what the member gets by e-mail, in the order it came, to the address they sign in with, once', async () => {

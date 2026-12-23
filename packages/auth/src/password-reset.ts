@@ -18,10 +18,13 @@ import {
   queueAccountEmail,
 } from './account-emails';
 import { createAuth } from './auth';
+import { CodeUsed, redeemCode } from './code-recovery';
 import { AccountGone, holdAccount } from './holds';
-import { passwordResetInTheMaking, resetLinkId } from './links';
+import { codeLinkId, passwordResetInTheMaking, resetLinkId } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
-import type { SignInContext } from './sign-in';
+import type { NewCodes } from './recovery-codes';
+import type { Client, SignInContext } from './sign-in';
+import { knowOnlyThisBrowser } from './known-browsers';
 import { checkOwnCode } from './two-factor-codes';
 import { countCodeAttempt, eitherCode, twoFactorOn } from './two-factor-sign-in';
 
@@ -63,19 +66,33 @@ export async function requestPasswordReset(
   return { ok: true };
 }
 
+/** What a new password or passkey is set with: a link from an e-mail, or a recovery code. */
+export interface ResetLink {
+  accountId: string;
+  /** Whether a recovery code came with the address, so no other code is needed (ADR-0030 §1). */
+  byCode: boolean;
+}
+
 /**
  * The account of the reset link with `token`, if the link still works: it was never used and is
- * under 30 minutes old (ADR-0010 §8). The link stays as it is.
+ * under 30 minutes old (ADR-0010 §8); or of the recovery code the token was given for (ADR-0030
+ * §1). The link stays as it is.
  */
 export async function linkAccount(
   context: Pick<SignInContext, 'auth' | 'clock'>,
   token: string | undefined,
-): Promise<string | null> {
+): Promise<ResetLink | null> {
   if (!token || token.length > 256) return null;
-  const internal = await context.auth.$context;
-  const link = await internal.internalAdapter.findVerificationValue(resetLinkId(token));
-  if (!link || link.expiresAt.getTime() <= context.clock.now().epochMilliseconds) return null;
-  return link.value;
+  const { internalAdapter } = await context.auth.$context;
+  const find = async (id: string) => {
+    const link = await internalAdapter.findVerificationValue(id);
+    const works = link && link.expiresAt.getTime() > context.clock.now().epochMilliseconds;
+    return works ? link.value : null;
+  };
+  const emailed = await find(resetLinkId(token));
+  if (emailed) return { accountId: emailed, byCode: false };
+  const [accountId] = (await find(codeLinkId(token)))?.split(' ') ?? [];
+  return accountId ? { accountId, byCode: true } : null;
 }
 
 /**
@@ -88,13 +105,13 @@ export async function resetLink(
   context: Pick<SignInContext, 'auth' | 'db' | 'clock'>,
   token: string | undefined,
 ): Promise<{ email: string; code: boolean } | null> {
-  const accountId = await linkAccount(context, token);
-  if (!accountId) return null;
+  const link = await linkAccount(context, token);
+  if (!link) return null;
   const [account] = await context.db
     .select({ email: accounts.email, code: accounts.twoFactorEnabled })
     .from(accounts)
-    .where(eq(accounts.id, accountId));
-  return account ?? null;
+    .where(eq(accounts.id, link.accountId));
+  return account ? { ...account, code: account.code && !link.byCode } : null;
 }
 
 /** Why what a reset link does wasn't done, for want of a right code (ADR-0010 §8). */
@@ -109,16 +126,16 @@ export type LinkCodeFailure =
 type LinkCode = v.InferOutput<typeof eitherCode>;
 
 /**
- * The code that came with a reset link of `accountId`, not checked yet; none if the account has no
- * two-factor on. It is asked for only once the link is known to work, so it shows nothing to anyone
+ * The code that came with a reset link, not checked yet; none if its account has no two-factor on,
+ * or a recovery code got this far. It is asked for only once the link is known to work, so it shows nothing to anyone
  * else.
  */
 export async function linkCode(
   context: Pick<SignInContext, 'db'>,
-  accountId: string,
+  { accountId, byCode }: ResetLink,
   input: unknown,
 ): Promise<{ ok: true; code?: LinkCode } | LinkCodeFailure> {
-  if (!(await twoFactorOn(context, accountId))) return { ok: true };
+  if (byCode || !(await twoFactorOn(context, accountId))) return { ok: true };
   const typed = typeof input === 'string' ? input.trim() : '';
   if (typed === '') return { ok: false, error: 'needs-code' };
   const parsed = v.safeParse(eitherCode, typed);
@@ -132,32 +149,35 @@ export async function linkCode(
  * for the caller to take back.
  */
 export async function checkLinkCode(
-  context: SignInContext,
+  context: SignInContext & { queue: JobQueue },
   accountId: string,
   code: LinkCode,
-): Promise<{ ok: true; counted: { key: string; attempt: CountedAttempt } } | LinkCodeFailure> {
+): Promise<
+  ({ ok: true; counted: { key: string; attempt: CountedAttempt } } & NewCodes) | LinkCodeFailure
+> {
   const { key, attempt } = await countCodeAttempt(context, accountId);
   if ('waitUntil' in attempt) return { ok: false, error: 'wait', until: attempt.waitUntil };
-  let right;
+  let checked;
   try {
-    right = await checkOwnCode(context, accountId, code);
+    checked = await checkOwnCode(context, accountId, code);
   } catch (error) {
     // It wasn't checked, so that was no failure. The error that came first is the one to report.
     await Promise.allSettled([withdrawAttempt(context.db, attempt.counted, key)]);
     throw error;
   }
+  const { right, ...newCodes } = checked;
   if (!right) return { ok: false, error: 'incorrect-code' };
-  return { ok: true, counted: { key, attempt: attempt.counted } };
+  return { ok: true, counted: { key, attempt: attempt.counted }, ...newCodes };
 }
 
 export type NewPasswordResult =
-  | { ok: true }
+  | ({ ok: true } & NewCodes)
   /** At least 12 characters and at most 128 (ADR-0010 §2). */
   | { ok: false; error: 'too-short' | 'too-long' }
   /** In a known breach (ADR-0010 §2). */
   | { ok: false; error: 'breached' }
   /** The link was used already, has expired, or never was one. */
-  | { ok: false; error: 'expired' }
+  | ({ ok: false; error: 'expired' } & NewCodes)
   | LinkCodeFailure;
 
 /**
@@ -166,29 +186,34 @@ export type NewPasswordResult =
  * enough. The code is checked before the link is used or anything changes: a wrong one leaves the
  * link working until it expires, and counts towards the same waits as wrong codes at sign-in
  * (§2, clarification); a right one works once, as at sign-in. The new password ends every session
- * of the account and a change of its address under way, forgets the failed sign-ins of its e-mail
+ * of the account and a change of its address under way, uses up the recovery code that came in the
+ * link's place (ADR-0030 §1), forgets the failed sign-ins of its e-mail
  * address and the wrong codes of the account, and e-mails the member that the password was changed.
  * All but the forgetting is one change: if it fails, the old password, the link and the sessions stay.
  */
 export async function setNewPassword(
   context: PasswordResetContext,
   input: { token?: unknown; password?: unknown; code?: unknown },
+  client: Pick<Client, 'browser'> = {},
 ): Promise<NewPasswordResult> {
   const token = typeof input.token === 'string' ? input.token : '';
   const password = typeof input.password === 'string' ? input.password : '';
   if (token.length === 0 || token.length > 256) return { ok: false, error: 'expired' };
   const length = passwordLengthProblem(password);
   if (length) return { ok: false, error: length };
-  const accountId = await linkAccount(context, token);
-  if (!accountId) return { ok: false, error: 'expired' };
-  const typed = await linkCode(context, accountId, input.code);
+  const link = await linkAccount(context, token);
+  if (!link) return { ok: false, error: 'expired' };
+  const { accountId, byCode } = link;
+  const typed = await linkCode(context, link, input.code);
   if (!typed.ok) return typed;
   if (await passwordBreached(context, password)) return { ok: false, error: 'breached' };
   let counted: { key: string; attempt: CountedAttempt } | undefined;
+  let newCodes: NewCodes = {};
   if (typed.code) {
     const checked = await checkLinkCode(context, accountId, typed.code);
     if (!checked.ok) return checked;
     ({ counted } = checked);
+    if (checked.recoveryCodes) newCodes = { recoveryCodes: checked.recoveryCodes };
   }
   const reset: { account?: { id: string; email: string } } = {};
   try {
@@ -199,23 +224,33 @@ export async function setNewPassword(
       // The library works through this transaction too, and ends every session as it writes the
       // password. A link that is gone undoes all of it.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
+      if (byCode) newCodes = await redeemCode(tx, auth, token, accountId, context.queue);
       await passwordResetInTheMaking.run(reset, () =>
         auth.api.resetPassword({ body: { token, newPassword: password } }),
       );
-      await queueAccountEmail(tx, context.queue, accountId, 'password-changed');
+      await queueAccountEmail(
+        tx,
+        context.queue,
+        accountId,
+        byCode ? 'recovered-with-code' : 'password-changed',
+      );
+      // Signing in here next brings no second e-mail (ADR-0010 §2, clarification).
+      await knowOnlyThisBrowser({ ...context, db: tx }, accountId, client);
     });
   } catch (error) {
     // Whatever went wrong, the code was right: that was no failure.
     if (counted) await withdrawAttempt(context.db, counted.attempt, counted.key);
     // The link went in the meantime.
     const gone =
-      error instanceof AccountGone || (isAPIError(error) && error.body?.code === 'INVALID_TOKEN');
-    if (gone) return { ok: false, error: 'expired' };
+      error instanceof AccountGone ||
+      error instanceof CodeUsed ||
+      (isAPIError(error) && error.body?.code === 'INVALID_TOKEN');
+    if (gone) return { ok: false, error: 'expired', ...newCodes };
     throw error;
   }
   const { account } = reset;
   if (!account) throw new Error('The library reset no password.');
   await forgetCount(context.db, context.counterKey('sign-in:email', account.email));
   await forgetCount(context.db, context.counterKey('sign-in:account', account.id));
-  return { ok: true };
+  return { ok: true, ...newCodes };
 }

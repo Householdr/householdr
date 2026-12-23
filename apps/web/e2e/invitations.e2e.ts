@@ -2,6 +2,7 @@ import type { Browser, Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, signIn, test, withAuthenticator } from './fixtures';
 import { termsUrl } from './global-setup';
 import { forgetMail, signUpLink } from './mail';
+import { passRecoveryCodes } from './sign-up';
 
 // Invitation links (ADR-0010 §5): a head makes one for a profile, someone with an account accepts
 // it and joins as that profile, and the head sees who did.
@@ -181,6 +182,9 @@ test('someone new creates an account with a passkey from the link, and joins', a
   await invitee.getByLabel('Your name').fill('Sam');
   await invitee.getByRole('checkbox', { name: 'I accept the terms' }).check();
   await invitee.getByRole('button', { name: 'Create my account with a passkey and join' }).click();
+  await expect(invitee.getByRole('list', { name: 'Your recovery codes' })).toBeVisible();
+  await expectAccessible(invitee, 'recovery codes');
+  await passRecoveryCodes(invitee);
   await expect(invitee).toHaveURL(`/households/${id}`);
   await expect(membersOf(invitee)).toHaveText([/Robin\s*Head/, /Kim \(you\)\s*Adult/]);
   await expectAccessible(invitee, 'joined');

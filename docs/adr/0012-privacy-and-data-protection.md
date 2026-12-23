@@ -55,6 +55,12 @@ touches it, and how people exercise their rights.
   > **Clarification (2026-12-23):** signing in with another device
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4) needs one more, only on the
   > device that asks (§2, clarification).
+
+  > **Clarification (2026-12-23):** one more recognises a **browser** that signed in before, only to
+  > e-mail an account's holder about a sign-in from a new one
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification). It protects
+  > the account, so it is strictly necessary. It holds a random value and lasts **a year** from the
+  > last sign-in.
 - **Data stays in the EU/EEA.** The hosting ADR picks a provider within that constraint.
 
 ### 2. What is stored, why, and on what basis
@@ -121,6 +127,13 @@ touches it, and how people exercise their rights.
 > and e-mail address. When the child's profile is deleted, it keeps the child's name and birth
 > date. Either way it still proves who consented for which child, on the same basis (c). What it
 > keeps is shown to nobody, guardians included, and kept only as that proof.
+
+> **Clarification (2026-12-23):** a member's record also keeps **whether an account was ever linked**
+> to the profile, as a yes or no. It is membership data, on the same basis, kept as long as the
+> record. It doesn't say which account it was, so it stays when that account is deleted, and it only
+> decides whether a head may delete the profile (§6, clarification). Members who left before this was
+> kept count as having had an account, since their records can't tell: the safe side, as a head then
+> can't delete them.
 
 > **Clarification (2026-12-22):** the **daily overview's time**
 > ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification) is one more notification
@@ -194,6 +207,15 @@ touches it, and how people exercise their rights.
 > value, for an hour. It ties the request to that browser and counts its requests
 > ([ADR-0017](0017-security-baseline.md) §5, clarification). We keep only a keyed hash of it.
 
+> **Clarification (2026-12-23):** for each **browser that signed in** to an account
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification) we keep a keyed
+> hash of its cookie and the account together, and when it last signed in, on the basis of legitimate
+> interest (f). The same browser has another hash for each account, so nothing shows that people
+> share one. As an exception to §6, neither these nor the requests to sign in a **new device**
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4) are in *Download my data*:
+> their hashes say nothing without the browser's own cookie, and an approved device is in the
+> security records, which are.
+
 > **Clarification (2026-12-23):** the **operator's log** of suspended accounts
 > ([ADR-0018](0018-household-safety.md) §8, clarification) keeps the account's id, when it was
 > suspended and when that ended, a reason from a fixed list and a case number, without free text. It
@@ -209,6 +231,13 @@ touches it, and how people exercise their rights.
 > **Clarification (2026-12-23):** a head's **proposal** that a member becomes head keeps who asked whom
 > and whether the head steps down, until it is answered, withdrawn or lapsed
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3, clarification).
+
+> **Clarification (2026-12-23):** a **member's** record also keeps when an account was last unlinked from
+> it, to hide the exact completion times and the points of each task from before
+> ([ADR-0030](0030-recovery-codes-for-every-account.md) §3), and an **invitation** which head invited
+> someone again. The first is kept with the membership, the second until the invitation is accepted,
+> replaced or revoked. As an exception to §6, neither is in *Download my data*: they are about how the
+> profile is linked, not about the person.
 
 What is deliberately **not** stored:
 
@@ -333,6 +362,10 @@ by the fewest people possible, and every such access is logged with its reason.
 > kept until **1 year after the suspension ended**: when it was lifted, or when the account was
 > deleted. The account's id leaves the log with the account; the case number stays.
 
+> **Clarification (2026-12-23):** a **browser that signed in** (§2, clarification) is kept for **1 year**
+> after its last sign-in to the account, or until the account is deleted, or recovered from another
+> browser ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §8).
+
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
 ### 6. People's rights, built into the product
@@ -365,6 +398,17 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
   > child's households share one consent age and one 18th birthday
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1, clarification). Heads keep
   > the birth date of a profile without an account, and the role as before.
+
+  > **Clarification (2026-12-23):** a head can also delete the profile of a **former member who never
+  > had an account** (§2, clarification), from that former member's balance. It works as for a
+  > current profile, with a recent sign-in, and leaves only the nameless record the others' balances
+  > depend on. The household sees a former member without a name, so the page doesn't give one
+  > either. The profile of a former member who had an account is never a head's to delete: how the
+  > history shows them stays that person's choice ([ADR-0018](0018-household-safety.md) §2).
+
+  > **Clarification (2026-12-23):** the same goes for a **current member**: a head deletes only a
+  > profile that **never had an account** (§2, clarification), a child's included. One that ever had
+  > an account can be removed from the household, not deleted, also once it has none any more.
 
   > **Clarification (2026-12-23):** a head turns a child's profile without an account into an
   > adult's only once the **birth date kept** for the child says they are 18 or older. Until then it

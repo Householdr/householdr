@@ -17,6 +17,7 @@ import { basisOf, seen, shareColumns, type ShareRow } from '../shares/member-sha
 import { keepDefaultShare } from '../shares/share-changes';
 import { changeLog } from './change-log';
 import type { HouseholdContext } from './context';
+import { mayDelete } from './delete-profile';
 import { isCurrentMember } from './former-members';
 import { anotherGuardianHasASay } from './guardians';
 import { name } from './name';
@@ -63,9 +64,9 @@ const detailsOf = (row: ShareRow, may: Correctable): ProfileDetails => ({
 const memberId = v.pipe(v.string(), v.uuid());
 
 /** Member `id` of the household now, locked until the transaction ends. */
-export async function lockedProfile(tx: Transaction, id: string): Promise<ShareRow | undefined> {
+async function lockedProfile(tx: Transaction, id: string) {
   const [row] = await tx
-    .select(shareColumns)
+    .select({ ...shareColumns, hadAccount: members.hadAccount })
     .from(members)
     .where(and(eq(members.id, id), isCurrentMember))
     .for('update');
@@ -81,7 +82,7 @@ type ProfileToCorrectResult =
       details: boolean;
       /** Whether it is the profile of the member acting. */
       own: boolean;
-      /** Whether they may delete it: a head, one without an account (ADR-0012 §6). */
+      /** Whether they may delete it: a head, one that never had an account (ADR-0012 §6). */
       deletable: boolean;
     }
   /** No such member in the household now. */
@@ -109,7 +110,7 @@ export async function profileToCorrect(
       profile: detailsOf(row, may),
       details: may.details,
       own: row.id === context.member.id,
-      deletable: can(context.member, { action: 'profile.delete', member: seen(row) }),
+      deletable: mayDelete(context.member, row),
     };
   });
 }

@@ -62,9 +62,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await signIn(page, account, `/households/${id}`);
   await accounts.signedInLongAgo(account.email);
   await page.getByRole('link', { name: 'Remove Alex' }).click();
-  await expect(
-    page.getByText('You signed in more than 10 minutes ago. Confirm it’s you'),
-  ).toBeVisible();
+  await expect(page.getByText('For this, you need to have confirmed it’s you')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove Alex' })).toHaveCount(0);
   const confirmLink = page.getByRole('link', { name: 'Confirm it’s you' });
   await expect(confirmLink).toHaveAttribute('href', '/security?confirm=remove-member');

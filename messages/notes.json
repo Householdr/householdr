@@ -358,16 +358,44 @@
     "note": "Why turning it off is refused: heads must keep two factors (ADR-0010 §3). A passkey counts as two factors.",
     "needsReview": ["nl"]
   },
-  "security.two-factor-already-off": {
-    "note": "When new recovery codes are asked for while two-factor is off, for instance from another tab.",
+  "recovery-codes.title": {
+    "note": "Heading above an account’s ten recovery codes, shown once: after signing up, after making new ones, and after using the last one (ADR-0030 §1).",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.intro": {
+    "note": "What recovery codes are for, and that they’re shown only now. Calm, no urgency beyond the fact; the page can be passed.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.copy": {
+    "note": "Button that copies all ten codes.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.copied": {
+    "note": "Status message after copying them.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.download": {
+    "note": "Link that downloads all ten codes as a text file.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.print": {
+    "note": "Button that prints the page with the codes.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.continue": {
+    "note": "Link below the recovery codes that goes on, whether or not they are saved.",
     "needsReview": ["nl"]
   },
   "security.recovery-codes": {
-    "note": "Heading above the ten recovery codes, shown once after turning two-factor on or making new codes (ADR-0010 §2).",
+    "note": "Heading of the security page’s section about recovery codes (ADR-0030 §1).",
     "needsReview": ["nl"]
   },
   "security.recovery-codes-intro": {
-    "note": "What recovery codes are for, and that they're shown only now. Calm, no urgency beyond the fact.",
+    "note": "What recovery codes are for, and what making new ones does.",
+    "needsReview": ["nl"]
+  },
+  "security.recovery-codes-left": {
+    "note": "Status in the security page’s section about recovery codes: how many weren’t used yet.",
     "needsReview": ["nl"]
   },
   "security.recovery-codes-done": {
@@ -380,6 +408,14 @@
   },
   "security.recovery-codes-made": {
     "note": "Status message after making new recovery codes.",
+    "needsReview": ["nl"]
+  },
+  "security.recovery-codes-failed": {
+    "note": "Heading of the error summary when making new recovery codes was refused.",
+    "needsReview": ["nl"]
+  },
+  "security.factor-last-code": {
+    "note": "Problem next to the code field of a change on the security page: using the last recovery code there would leave the person without any (ADR-0030 §1).",
     "needsReview": ["nl"]
   },
   "security.turn-off": {
@@ -415,7 +451,7 @@
     "needsReview": ["nl"]
   },
   "email.password-changed.not-you": {
-    "note": "For someone who didn't change it: their mailbox is the way in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "note": "For someone who didn't change it: their mailbox is the way in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it. The last sentence is the one of email.recovered-with-code.not-you (ADR-0030).",
     "needsReview": ["nl"]
   },
   "email.passkey-added.subject": {
@@ -439,7 +475,7 @@
     "needsReview": ["nl"]
   },
   "email.passkey-recovered.not-you": {
-    "note": "For someone who didn't add it, in the passkey-recovered e-mail: the link came by e-mail, so someone else reads theirs, as in email.password-changed.not-you.",
+    "note": "For someone who didn't add it, in the passkey-recovered e-mail: the link came by e-mail, so someone else reads theirs, as in email.password-changed.not-you, which also asks for new recovery codes (ADR-0030).",
     "needsReview": ["nl"]
   },
   "email.passkey-removed.subject": {
@@ -488,6 +524,30 @@
   },
   "email.recovery-codes-changed.not-you": {
     "note": "For someone who didn't make new recovery codes. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "needsReview": ["nl"]
+  },
+  "email.device-approved.subject": {
+    "note": "Subject of the e-mail sent when a signed-in device approved signing in a new one (ADR-0010 §4).",
+    "needsReview": ["nl"]
+  },
+  "email.device-approved.done": {
+    "note": "First line of the e-mail about an approved device: what happened, and where.",
+    "needsReview": ["nl"]
+  },
+  "email.device-approved.not-you": {
+    "note": "For someone who didn't approve a device. The quoted text is the security page's button, and must match it.",
+    "needsReview": ["nl"]
+  },
+  "email.new-browser.subject": {
+    "note": "Subject of the e-mail sent when a browser that hadn't signed in to the account before does (ADR-0010 §2).",
+    "needsReview": ["nl"]
+  },
+  "email.new-browser.done": {
+    "note": "First lines of the e-mail: what happened, and why it can be the person's own usual device.",
+    "needsReview": ["nl"]
+  },
+  "email.new-browser.not-you": {
+    "note": "For someone who didn't sign in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
     "needsReview": ["nl"]
   },
   "sign-in.forgot-password": {
@@ -607,11 +667,11 @@
     "needsReview": ["nl"]
   },
   "reset.passkey-unsupported": {
-    "note": "In place of the passkey form, in a browser that can’t make a passkey or without JavaScript. The link still works there for a password.",
+    "note": "In place of the passkey form, in a browser that can’t make a passkey or without JavaScript, also for someone who came with a recovery code instead of a link. A password can still be set there.",
     "needsReview": ["nl"]
   },
   "reset.expired": {
-    "note": "When the reset link was used already, is older than 30 minutes, or isn't one.",
+    "note": "When what let someone choose a new password, the reset link or a recovery code, was used already or is older than 30 minutes, or when a link isn't one.",
     "needsReview": ["nl"]
   },
   "reset.ask-again": {
@@ -1794,6 +1854,10 @@
     "note": "Status message once someone said they can after all.",
     "needsReview": ["nl"]
   },
+  "availability.available-today": {
+    "note": "Status message once someone said they can after all, while they can still do something that day. {tasks} is a list of task names, such as “Cook and Dishes”.",
+    "needsReview": ["nl"]
+  },
   "availability.already-available": {
     "note": "Status message when the “can't” had ended by itself, or someone else ended it a moment earlier.",
     "needsReview": ["nl"]
@@ -2823,7 +2887,7 @@
     "needsReview": ["nl"]
   },
   "remove.confirm": {
-    "note": "Shown instead of the button when the person signed in more than 10 minutes ago, for removing a member, deleting a profile or a copy of the account's data: they confirm their identity on the security page first (ADR-0010 §6).",
+    "note": "Shown instead of the button when the person didn't sign in themselves in the last 10 minutes, for removing a member, deleting a profile, approving a device or a copy of the account's data: they confirm their identity on the security page first (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
   "remove.confirm-link": {
@@ -3743,11 +3807,11 @@
     "needsReview": ["nl"]
   },
   "email.email-changed.not-you": {
-    "note": "What to do if the person didn't change it, in the e-mail to the previous address, in ADR-0028 §2's order: get in with a passkey or a device still signed in; sign out the other devices, change the password, remove passkeys and two-factor they don't recognise (ADR-0018 §8); last, change the address back. Without any way in, a head invites them to their profile again (ADR-0010 §8). The change is one-way, so there is no link to undo it (ADR-0028). A password alone no longer helps, since it signs in with the new address.",
+    "note": "What to do if the person didn't change it, in the e-mail to the previous address, in ADR-0028 §2's order: get in with a passkey or a device still signed in; sign out the other devices, change the password, remove passkeys and two-factor they don't recognise (ADR-0018 §8), make new recovery codes (ADR-0030 §1); last, change the address back. Without any way in, a head invites them to their profile again (ADR-0010 §8). The change is one-way, so there is no link to undo it (ADR-0028). A password alone no longer helps, since it signs in with the new address.",
     "needsReview": ["nl"]
   },
   "email.email-changed.head": {
-    "note": "For a head who lost their account through the change, in the e-mail to the previous address: their way back is a report to whoever runs the instance, who suspends the account only on evidence, never on a report alone, so the copy promises no suspension; the role then passes to another adult, who can invite them again, or the household pauses while there is none (ADR-0028 §2, ADR-0018 §8, clarification). The instance's contact for reports is linked after it when it has one (ADR-0018 §8, clarification). Dutch says \"aanmelden\", as the rest of this e-mail does.",
+    "note": "For a head who lost their account through the change, in the e-mail to the previous address: their way back is a report to whoever runs the instance, who suspends the account only on evidence, never on a report alone, so the copy promises no suspension; the role then passes to another adult, who can invite them again, or the household pauses while there is none (ADR-0028 §2, ADR-0018 §8, clarification). {reference} is the account's id, a UUID. The instance's contact for reports is linked after it when it has one (ADR-0018 §8, clarification). Dutch says \"aanmelden\", as the rest of this e-mail does.",
     "needsReview": ["nl"]
   },
   "email.email-changed.report": {
@@ -4574,6 +4638,330 @@
     "note": "Link from one task’s collection days to the list of tasks that follow an outside calendar.",
     "needsReview": ["nl"]
   },
+  "account-deletion.page-title": {
+    "note": "Page title of the page where someone deletes their own account (ADR-0010 §10).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.failed": {
+    "note": "Heading of the error summary: nothing was done, the account is still there.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.invalid": {
+    "note": "Deleting was sent without a choice of how the histories show the person.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.changed": {
+    "note": "Nothing was deleted because deleting would now do something else than the page said, such as close a household. The page below shows how it is now. Like leave.changed.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.intro": {
+    "note": "What deleting does, first on the page (ADR-0012 §6, ADR-0010 §10).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.changed-last": {
+    "note": "As account-deletion.changed, the second time: the next time the account is deleted whatever changed, so nobody can keep someone from deleting it (ADR-0018 §2).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.households": {
+    "note": "Heading above what happens to each household the person is in.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.leaves": {
+    "note": "One household the person is in, in a list: nothing else happens to it.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.passes": {
+    "note": "One household, in a list, whose last head the person is: the role passes to the adult longest in it (ADR-0018 §2).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.closes": {
+    "note": "One household, in a list: the warning that deleting the account closes it (ADR-0018 §2). As leave.last-adult.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.successor": {
+    "note": "Under the list, when someone else becomes head of one of them (ADR-0010 §10, clarification).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.history": {
+    "note": "What stays with the households (ADR-0012 §6). As leave.history.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.told": {
+    "note": "Who gets to know of it: only that a member left, not that an account was deleted (ADR-0014 §2, ADR-0018 §8). As leave.intro.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.unguarded": {
+    "note": "Warning, which doesn’t stop the deletion: a child, by name, in a household by name, left without a guardian (ADR-0010 §10, clarification).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.unguarded-elsewhere": {
+    "note": "The same warning for one or more children in a household the person isn’t in, whose names they don’t see (ADR-0018 §6).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.agreement": {
+    "note": "Shown when the person agreed to a child’s profile as a parent: what is kept of that after their account is deleted (ADR-0012 §2, clarification). As delete-profile.consent.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.left-before": {
+    "note": "Shown when there are households the person left before; the link below goes to those choices (ADR-0018 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.left-before-link": {
+    "note": "Link to the list of households left on the account page.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.export": {
+    "note": "Shown when a copy of the person’s data is being made or isn’t downloaded yet.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.shown-as": {
+    "note": "Question above the two choices, one answer for all the households the person is in (ADR-0010 §10, clarification).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.as-name": {
+    "note": "The other choice than “Former member”: a name can differ from household to household.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.submit": {
+    "note": "The button that deletes the account at once.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.keep": {
+    "note": "Link back to the account page, without deleting anything.",
+    "needsReview": ["nl"]
+  },
+  "account.delete": {
+    "note": "Link on the account page to the page where the person deletes it.",
+    "needsReview": ["nl"]
+  },
+  "sign-in.account-deleted": {
+    "note": "Status on the sign-in page right after someone deleted their account.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-deletion": {
+    "note": "Status message after confirming it's you to delete the account (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-deletion": {
+    "note": "Above the form that confirms it's you, when the page to delete the account sent the person here (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
+  "sign-in.device": {
+    "note": "Link on the sign-in page: another device that is signed in already approves this one (ADR-0010 §4).",
+    "needsReview": ["nl"]
+  },
+  "device.page-title": {
+    "note": "Page title on the device that wants to sign in.",
+    "needsReview": ["nl"]
+  },
+  "device.code-page-title": {
+    "note": "Page title on the device that wants to sign in, once it shows its code.",
+    "needsReview": ["nl"]
+  },
+  "device.title": {
+    "note": "Heading of the page on the device that wants to sign in.",
+    "needsReview": ["nl"]
+  },
+  "device.intro": {
+    "note": "Above the button that shows the code.",
+    "needsReview": ["nl"]
+  },
+  "device.show-code": {
+    "note": "Button that shows the QR code and the short code.",
+    "needsReview": ["nl"]
+  },
+  "device.step-scan": {
+    "note": "First step. The quoted text is security.approve-device, and must match it.",
+    "needsReview": ["nl"]
+  },
+  "device.step-approve": {
+    "note": "Second step, on the signed-in device.",
+    "needsReview": ["nl"]
+  },
+  "device.qr": {
+    "note": "Name of the QR code for screen readers; the short code below does the same.",
+    "needsReview": ["nl"]
+  },
+  "device.code": {
+    "note": "Label above the short code, on both devices, so the two can be compared.",
+    "needsReview": ["nl"]
+  },
+  "device.valid": {
+    "note": "Below the code. Where scripts don't run, the button below goes on.",
+    "needsReview": ["nl"]
+  },
+  "device.continue": {
+    "note": "Button for going on once the other device approved, if the page didn't by itself.",
+    "needsReview": ["nl"]
+  },
+  "device.new-code": {
+    "note": "Button that replaces the code by a new one.",
+    "needsReview": ["nl"]
+  },
+  "device.other-way": {
+    "note": "Link back to the sign-in page.",
+    "needsReview": ["nl"]
+  },
+  "device.failed": {
+    "note": "Heading of the error summary on the device that wants to sign in.",
+    "needsReview": ["nl"]
+  },
+  "device.limit": {
+    "note": "When this device or its network asked for too many codes in an hour (ADR-0017 §5).",
+    "needsReview": ["nl"]
+  },
+  "device.waiting": {
+    "note": "When someone goes on before the other device approved.",
+    "needsReview": ["nl"]
+  },
+  "device.expired": {
+    "note": "When the code is older than 10 minutes, was used, or its approval ended.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.page-title": {
+    "note": "Page title on the signed-in device, while it asks for the code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.title": {
+    "note": "Heading on the signed-in device, while it asks for the code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.intro": {
+    "note": "Above the field for the code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.code": {
+    "note": "Label of the field for the short code, such as ABCD-EFGH.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.find": {
+    "note": "Button that looks up the device with the typed code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.failed": {
+    "note": "Heading of the error summary on the signed-in device.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.not-found": {
+    "note": "For a mistyped code, and one that expired or was approved already.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.limit": {
+    "note": "When the account looked up too many codes in an hour (ADR-0017 §5).",
+    "needsReview": ["nl"]
+  },
+  "approve-device.found-page-title": {
+    "note": "Page title once a device was found by its code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.found-title": {
+    "note": "Heading once a device was found by its code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.compare": {
+    "note": "Above the details of the device that asks.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.device": {
+    "note": "Label of the device that asks, such as “Firefox on Android”.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.asked": {
+    "note": "Label of when the device asked.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.now": {
+    "note": "When the device asked.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.minutes-ago": {
+    "note": "When the device asked.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.account": {
+    "note": "Label of the account's e-mail address.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.warning": {
+    "note": "Right above the button that approves.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.approve": {
+    "note": "Button that signs the new device in.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.approved-page-title": {
+    "note": "Page title after approving.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.approved-title": {
+    "note": "Heading after approving.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.approved": {
+    "note": "After approving.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.devices": {
+    "note": "Link to the security page, where any device can be signed out.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.page-title": {
+    "note": "Page title on a device right after another one approved it.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.title": {
+    "note": "Heading on a device right after another one approved it.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.account": {
+    "note": "Which account it is, by its e-mail address (ADR-0010 §4, clarification).",
+    "needsReview": ["nl"]
+  },
+  "signed-in.continue": {
+    "note": "Button to the account's households.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.not-you": {
+    "note": "Heading above signing out.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.not-you-intro": {
+    "note": "Above the button that signs out.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.passkey": {
+    "note": "Heading above the offer of a passkey.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.passkey-intro": {
+    "note": "The offer to create a passkey (ADR-0010 §4).",
+    "needsReview": ["nl"]
+  },
+  "signed-in.passkey-add": {
+    "note": "Link to the passkeys on the security page.",
+    "needsReview": ["nl"]
+  },
+  "security.approve-device": {
+    "note": "Link under the signed-in devices. device.step-scan quotes it.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-device": {
+    "note": "Why it asks to confirm it's you, for whoever came from approving a device.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-device": {
+    "note": "After confirming it's you for approving a device.",
+    "needsReview": ["nl"]
+  },
+  "security.back-to-device": {
+    "note": "Button back to approving the device.",
+    "needsReview": ["nl"]
+  },
   "household.propose-head": {
     "note": "Link on the household's page, for heads, under an adult member with an account: to the page that asks {name} to become head (ADR-0010 §3).",
     "needsReview": ["nl"]
@@ -4646,7 +5034,10 @@
     "note": "Heading of the page where a head proposes a member as head.",
     "needsReview": ["nl"]
   },
-  "propose-head.intro": { "note": "What proposing does (ADR-0010 §3).", "needsReview": ["nl"] },
+  "propose-head.intro": {
+    "note": "What proposing does (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
   "propose-head.means": {
     "note": "What making someone head means, before proposing it (ADR-0018 §4).",
     "needsReview": ["nl"]
@@ -4727,6 +5118,54 @@
     "note": "Activity log entry: {subject} became head, as proposed by {actor} (ADR-0018 §5). {who} picks the wording: 'you' when the reader proposed them, 'to-you' when the reader became head, '*' otherwise.",
     "needsReview": ["nl"]
   },
+  "email.recovered-with-code.subject": {
+    "note": "Subject of the e-mail sent when someone used the account’s e-mail address and a recovery code to set a new password or passkey (ADR-0030 §1). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "email.recovered-with-code.done": {
+    "note": "First line of the e-mail about getting back in with a recovery code: what happened, and that the older passkeys still work, as in email.passkey-recovered.done (ADR-0010 §8, clarification).",
+    "needsReview": ["nl"]
+  },
+  "email.recovered-with-code.not-you": {
+    "note": "For someone who didn't use a recovery code. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "needsReview": ["nl"]
+  },
+  "forgot.use-code": {
+    "note": "Link on the page that sends a reset link, to getting back in with a recovery code.",
+    "needsReview": ["nl"]
+  },
+  "recovery.title": {
+    "note": "Heading of the page for getting back into an account with its e-mail address and a recovery code (ADR-0030 §1).",
+    "needsReview": ["nl"]
+  },
+  "recovery.page-title": {
+    "note": "Browser title of that page.",
+    "needsReview": ["nl"]
+  },
+  "recovery.intro": {
+    "note": "What the page asks for and what comes next.",
+    "needsReview": ["nl"]
+  },
+  "recovery.email": {
+    "note": "Label of the e-mail field.",
+    "needsReview": ["nl"]
+  },
+  "recovery.code": {
+    "note": "Label of the field for a recovery code.",
+    "needsReview": ["nl"]
+  },
+  "recovery.submit": {
+    "note": "Button that checks the address and the code, and goes on to choosing a new password or passkey.",
+    "needsReview": ["nl"]
+  },
+  "recovery.failed": {
+    "note": "Heading of the error summary.",
+    "needsReview": ["nl"]
+  },
+  "recovery.incorrect": {
+    "note": "Never says which, so nobody learns whether an address has an account.",
+    "needsReview": ["nl"]
+  },
   "setup.title": {
     "note": "Heading of the part of a household's page that is about setting the household up, for its heads.",
     "needsReview": ["nl"]
@@ -4769,6 +5208,198 @@
   },
   "setup.optional": {
     "note": "Next to the button that goes on to the next step of setting up a household (setup.continue).",
+    "needsReview": ["nl"]
+  },
+  "delete-former.page-title": {
+    "note": "Page title of the page where a head deletes the profile of a former member who never had an account. Never a name: the household sees them as 'Former member'.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.title": {
+    "note": "Link at a former member's balance, and the heading and button of the page it leads to. Never a name.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.intro": {
+    "note": "What deleting a former member's profile does.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.history": {
+    "note": "What stays after deleting a former member's profile.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.consent": {
+    "note": "Like delete-profile.consent, for a former member, who isn't named.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.consent-name": {
+    "note": "Like delete-former.consent, when no birth date is kept.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.logged": {
+    "note": "On the page to delete a former member's profile.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.guarded": {
+    "note": "Like profile.guarded, for a former member, who isn't named. Shown instead of the button.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.back": {
+    "note": "Link back from the page to delete a former member's profile, without deleting it.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.deleted": {
+    "note": "On the balances page, right after a head deleted a former member's profile.",
+    "needsReview": ["nl"]
+  },
+  "activity.profile-deleted": {
+    "note": "Activity log entry: a head deleted the profile of a former member who never had an account. {actor} is a name, or “A former member”. Never whose. {who} picks the wording: 'you' when the reader did it, '*' otherwise.",
+    "needsReview": ["nl"]
+  },
+  "household.account": {
+    "note": "Link on the household's page, for heads, under a member with an account who isn't a head: to the page that unlinks the account from {name}'s profile or invites them again (ADR-0010 §5, §8).",
+    "needsReview": ["nl"]
+  },
+  "household.unlinked": {
+    "note": "Status on the household's page right after a head unlinked a member's account.",
+    "needsReview": ["nl"]
+  },
+  "unlink.page-title": {
+    "note": "Page title. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "unlink.title": {
+    "note": "Heading of the page where a head unlinks {name}'s account from their profile, or invites them again.",
+    "needsReview": ["nl"]
+  },
+  "unlink.stays": {
+    "note": "What unlinking leaves as it is, whether at once or by a new invitation (ADR-0030 §3).",
+    "needsReview": ["nl"]
+  },
+  "unlink.goes": {
+    "note": "What isn't passed on to the next account (ADR-0030 §3).",
+    "needsReview": ["nl"]
+  },
+  "unlink.logged": {
+    "note": "Who learns of the unlinking (ADR-0010 §5, ADR-0018 §5).",
+    "needsReview": ["nl"]
+  },
+  "unlink.told": {
+    "note": "As unlink.logged, before the household has started, when nothing is in the activity log yet.",
+    "needsReview": ["nl"]
+  },
+  "unlink.again-title": {
+    "note": "Heading above inviting a member again who lost access to their account (ADR-0010 §8).",
+    "needsReview": ["nl"]
+  },
+  "unlink.again": {
+    "note": "Under unlink.again-title (ADR-0030 §3).",
+    "needsReview": ["nl"]
+  },
+  "unlink.waiting": {
+    "note": "A link made earlier with unlink.invite still works and wasn't used.",
+    "needsReview": ["nl"]
+  },
+  "unlink.invite": {
+    "note": "Button that makes the new invitation link.",
+    "needsReview": ["nl"]
+  },
+  "unlink.revoked": {
+    "note": "Status after revoking the link of unlink.invite.",
+    "needsReview": ["nl"]
+  },
+  "unlink.now-title": {
+    "note": "Heading above unlinking at once (ADR-0010 §5).",
+    "needsReview": ["nl"]
+  },
+  "unlink.now": {
+    "note": "Under unlink.now-title.",
+    "needsReview": ["nl"]
+  },
+  "unlink.submit": {
+    "note": "Button that unlinks the account at once.",
+    "needsReview": ["nl"]
+  },
+  "unlink.back": {
+    "note": "Link back without changing anything.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-unlink": {
+    "note": "As security.confirm-intro-member, for unlinking an account or inviting a member again.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-unlink": {
+    "note": "As security.confirmed-member, for unlinking an account or inviting a member again.",
+    "needsReview": ["nl"]
+  },
+  "email.account-unlinked.subject": {
+    "note": "Subject of the e-mail to an account that a head unlinked from its profile in a household (ADR-0010 §5). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "email.account-unlinked.done": {
+    "note": "First line of the account-unlinked e-mail. It can't name the household.",
+    "needsReview": ["nl"]
+  },
+  "email.account-unlinked.not-you": {
+    "note": "For someone who didn't expect the account-unlinked e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.account-unlinked.own": {
+    "note": "For someone whose own profile it was, in the account-unlinked e-mail: they no longer see the household, so its data isn't in 'Download my data'. The instance's contact is linked after it when it has one (ADR-0010 §5, ADR-0018 §2, clarifications).",
+    "needsReview": ["nl"]
+  },
+  "email.account-unlinked.ask": {
+    "note": "Text of the link to the instance's contact, after email.account-unlinked.own; only when the instance has one.",
+    "needsReview": ["nl"]
+  },
+  "activity.account-unlinked": {
+    "note": "Activity log entry: {actor} unlinked an account from {subject}'s profile, or invited them again and another account joined (ADR-0018 §5). {who} picks the wording: 'you' when the reader did it, 'to-you' when it is the reader's profile, who joined with another account since, '*' otherwise.",
+    "needsReview": ["nl"]
+  },
+  "activity.member-succeeded": {
+    "note": "Activity log: someone became head by the rule of ADR-0018 §2, which nobody did. {subject}: their name.",
+    "needsReview": ["nl"]
+  },
+  "activity.member-succeeded-you": {
+    "note": "Activity log: the reader became head by the rule of ADR-0018 §2.",
+    "needsReview": ["nl"]
+  },
+  "contact.ask": {
+    "note": "Link to the instance's contact (an e-mail address or a page) on the pages of a suspended account and a paused household (ADR-0018 §8).",
+    "needsReview": ["nl"]
+  },
+  "contact.whoever-runs-it": {
+    "note": "In place of contact.ask, on an instance without a contact.",
+    "needsReview": ["nl"]
+  },
+  "suspended.page-title": {
+    "note": "Browser title of the page after a correct sign-in to a suspended account.",
+    "needsReview": ["nl"]
+  },
+  "suspended.title": {
+    "note": "Heading of that page (ADR-0018 §8).",
+    "needsReview": ["nl"]
+  },
+  "suspended.intro": {
+    "note": "Says no reason. The contact link comes right below (ADR-0018 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "suspended.sign-in": {
+    "note": "Link to the sign-in page.",
+    "needsReview": ["nl"]
+  },
+  "paused.page-title": {
+    "note": "Browser title of the page a child sees for a paused household.",
+    "needsReview": ["nl"]
+  },
+  "paused.title": {
+    "note": "Heading of that page: nobody can run the household now. Without a reason (ADR-0018 §8).",
+    "needsReview": ["nl"]
+  },
+  "paused.intro": {
+    "note": "The one fixed sentence of ADR-0030 §4: how long a paused household is kept, without a reason.",
+    "needsReview": ["nl"]
+  },
+  "paused.account": {
+    "note": "Link to the child's own account page.",
     "needsReview": ["nl"]
   }
 }

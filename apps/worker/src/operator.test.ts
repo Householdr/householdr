@@ -1,0 +1,177 @@
+import { createHousehold } from '@householdr/application';
+import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { operate } from './operator';
+
+// The operator's commands as they are typed, and what they print (ADR-0018 §8, clarifications), on a
+// real database (TEST-11).
+
+let test: Awaited<ReturnType<typeof testSignInContext>>;
+beforeAll(async () => {
+  test = await testSignInContext();
+});
+afterAll(() => test.close());
+
+const run = (line: string) =>
+  operate(
+    {
+      db: test.context.db,
+      clock: test.context.clock,
+      origin: 'https://householdr.example.org',
+    },
+    line.split(' '),
+  );
+
+let next = 0;
+/** Robin, whose account heads Ash Lane alone. */
+const head = async () => {
+  const email = `robin-${String(++next)}@example.org`;
+  const id = await createTestAccount(test.context.auth, { email, password: 'correct horse' });
+  const made = await createHousehold(
+    {
+      db: test.context.db,
+      actor: { account: id, twoFactor: true },
+      account: { id, managed: false, guardians: [] },
+    },
+    {
+      name: 'Ash Lane',
+      headName: 'Robin',
+      country: 'BE',
+      timeZone: 'Europe/Brussels',
+      language: 'en',
+      weekStartDay: 1,
+      adult: true,
+    },
+  );
+  if (!made.ok) throw new Error(`No household: ${made.error}`);
+  return { email, id, household: made.householdId };
+};
+
+describe('the operator’s commands', () => {
+  it('show first what suspending does, in ids and counts, and do it once confirmed', async () => {
+    const { email, id, household } = await head();
+    const suspend = `suspend --email ${email} --reason taken-over --case 2026-1`;
+    const effects = ['Households: 1, paused: 1', `- ${household}: paused`];
+    expect(await run(suspend)).toEqual({
+      ok: true,
+      lines: [
+        `Would suspend: account ${id}`,
+        ...effects,
+        'Nothing has changed. Add --confirm to do it.',
+      ],
+    });
+    expect(await run(`lift --email ${email}`)).toEqual({
+      ok: false,
+      lines: ['Refused: not-suspended'],
+    });
+    expect(await run(`${suspend} --confirm`)).toEqual({
+      ok: true,
+      lines: [`Suspended: account ${id}`, ...effects],
+    });
+    expect(await run(suspend)).toMatchObject({ ok: false });
+    expect(await run(`lift --email ${email}`)).toEqual({
+      ok: true,
+      lines: [`Lifted: account ${id}`],
+    });
+  });
+
+  it('invite the head of a paused household again, and close one once confirmed (ADR-0030 §4)', async () => {
+    const { email, household } = await head();
+    const inviting = `invite-head --household ${household} --email ${email}`;
+    expect(await run(inviting)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
+    await run(`suspend --email ${email} --reason lost-access --case 8 --confirm`);
+    expect(await run(inviting)).toEqual({
+      ok: true,
+      lines: [
+        expect.stringMatching(/^Link, once, until 2/) as string,
+        expect.stringMatching(
+          /^https:\/\/householdr\.example\.org\/invitations\/[\w-]{43}$/,
+        ) as string,
+      ],
+    });
+    const closing = `close --household ${household}`;
+    const since = expect.stringMatching(/^Paused since 2/) as string;
+    for (let i = 0; i < 2; i++) {
+      expect(await run(closing)).toEqual({
+        ok: true,
+        lines: [since, expect.stringMatching(/^Nothing has changed/) as string],
+      });
+    }
+    expect(await run(`${closing} --confirm`)).toEqual({
+      ok: true,
+      lines: [since, 'Closed. It is deleted in 14 days.'],
+    });
+    expect(await run(closing)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
+  });
+
+  it('take an account by its id as by its address, but not by both', async () => {
+    const { email, id, household } = await head();
+    const why = '--reason lost-access --case 9 --confirm';
+    const inviting = `invite-head --household ${household}`;
+    const unknown = `--account ${crypto.randomUUID()}`;
+    expect(await run(`suspend ${unknown} ${why}`)).toMatchObject({
+      ok: false,
+      lines: ['Refused: not-found', expect.any(String) as string],
+    });
+    expect(await run(`suspend --account ${id} ${why}`)).toEqual({
+      ok: true,
+      lines: [`Suspended: account ${id}`, 'Households: 1, paused: 1', `- ${household}: paused`],
+    });
+    expect(await run(`${inviting} ${unknown}`)).toEqual({
+      ok: false,
+      lines: ['Refused: not-head'],
+    });
+    expect(await run(`${inviting} --account ${id}`)).toMatchObject({ ok: true });
+    for (const command of [`suspend ${why}`, 'lift', inviting]) {
+      expect(await run(`${command} --account ${id} --email ${email}`)).toMatchObject({
+        ok: false,
+        lines: [expect.stringMatching(/^Usage:/) as string],
+      });
+    }
+    expect(await run(`lift ${unknown}`)).toEqual({ ok: false, lines: ['Refused: not-found'] });
+    expect(await run(`lift --account ${id}`)).toEqual({
+      ok: true,
+      lines: [`Lifted: account ${id}`],
+    });
+  });
+
+  it('leave, delete and get the data for a suspended account, in ids and counts (ADR-0018 §2)', async () => {
+    const { email, id, household } = await head();
+    const named = `--account ${id}`;
+    const refusal = { ok: false, lines: ['Refused: not-suspended'] };
+    const leave = `leave ${named} --household ${household}`;
+    for (const line of [leave, `delete ${named}`, `data ${named}`]) {
+      expect(await run(line)).toEqual(refusal);
+    }
+    await run(`suspend ${named} --reason taken-over --case 10 --confirm`);
+    const data = await run(`data ${named}`);
+    expect(JSON.parse(data.lines.join('\n'))).toMatchObject({ account: { email } });
+    const nothing = 'Nothing has changed. Add --confirm to do it.';
+    const closes = `- ${household}: closes`;
+    expect(await run(`delete ${named}`)).toEqual({
+      ok: true,
+      lines: [`Would delete: account ${id}`, closes, nothing],
+    });
+    expect(await run(leave)).toEqual({
+      ok: true,
+      lines: [`Would leave: account ${id}`, closes, nothing],
+    });
+    expect(await run(`${leave} --show-name --confirm`)).toEqual({
+      ok: true,
+      lines: [`Left: account ${id}`, closes],
+    });
+    expect(await run(`delete ${named} --confirm`)).toEqual({
+      ok: true,
+      lines: [`Deleted: account ${id}`],
+    });
+  });
+
+  it('say how they are typed when they can’t be read', async () => {
+    for (const line of ['', 'erase', 'suspend now', 'lift --everyone']) {
+      expect(await run(line)).toMatchObject({
+        ok: false,
+        lines: [expect.stringMatching(/^Usage:/) as string],
+      });
+    }
+  });
+});

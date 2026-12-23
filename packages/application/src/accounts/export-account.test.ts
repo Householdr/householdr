@@ -70,7 +70,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'only whether there is a password, never its hash; the tokens are always empty',
   },
   'auth.sessions': {
-    in: 'browser system created_at updated_at expires_at',
+    in: 'browser system created_at updated_at expires_at approved',
     out: 'id token user_id ip_address user_agent',
     why: 'ids, a secret, and two that are always empty',
   },
@@ -90,11 +90,23 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'an id, and how updates are made',
   },
   'auth.security_records': {
-    in: 'occurred_at ip_address browser system',
+    in: 'occurred_at ip_address browser system kind',
     out: 'id account_id',
     why: 'ids',
   },
+  'auth.known_browsers': {
+    out: 'id account_id browser_hash used_at',
+    why: 'a hash that says nothing without the browser’s own cookie',
+  },
+  'auth.device_requests': {
+    out: 'id device_hash code_hash browser system created_at expires_at account_id approved_by_session used_at',
+    why: 'hashes of what no longer works; the device is in its security records',
+  },
   'auth.sent_pushes': { in: 'sent_at', out: 'id account_id', why: 'ids' },
+  'auth.suspensions': {
+    out: 'id account_id reason case_number suspended_at ended_at',
+    why: 'the operator’s log, given on request (ADR-0012 §2, clarification)',
+  },
   'auth.unsubscribe_tokens': {
     in: 'expires_at',
     out: 'token_hash account_id',
@@ -113,6 +125,10 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'id secret backup_codes user_id verified failed_verification_count locked_until created_at updated_at',
     why: 'secrets; whether two factors are on is the account’s',
   },
+  'auth.recovery_codes': {
+    out: 'account_id hash',
+    why: 'an id and secrets',
+  },
   'auth.account_emails': {
     out: 'id kind account_id email created_at',
     why: 'e-mails on their way, deleted once they are sent',
@@ -128,8 +144,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.members': {
     in: 'name role birth_date share_percent joined_at left_at shows_name named_head corrected_before_start',
-    out: 'id household_id account_id former_account_id reminders_email_after version',
-    why: 'ids, what the worker has still to do, and how updates are made',
+    out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after version',
+    why: 'ids, that they had this account, when an earlier one was unlinked, what the worker has still to do, and how updates are made',
   },
   'public.profile_guardians': {
     in: 'member_id',
@@ -138,8 +154,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.parental_consents': {
     in: 'member_id given_at text language',
-    out: 'id household_id given_by child_name child_birth_date profile_deleted_at',
-    why: 'ids, and what is kept of a deleted profile, only as proof and shown to nobody',
+    out: 'id household_id given_by child_name child_birth_date profile_deleted_at giver_name giver_email',
+    why: 'ids, and what is kept of a deleted profile or account, only as proof and shown to nobody',
   },
   'public.temporary_shares': {
     in: 'first_day last_day percent',
@@ -223,8 +239,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'the household’s: who did it is in the completions; and what the worker has still to do',
   },
   'public.invitations': {
-    out: 'member_id household_id token_hash expires_at',
-    why: 'for a profile without an account, and gone once one accepts it',
+    out: 'member_id household_id token_hash expires_at invited_again_by by_operator',
+    why: 'what a head made to invite someone, seen by heads only, and gone once it is accepted',
   },
   'public.schedules': {
     out: 'id household_id rules extra_dates exception_dates version',
@@ -364,6 +380,14 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       browser: 'Firefox',
       system: 'Android',
     });
+    await db.insert(securityRecords).values({
+      accountId: id,
+      kind: 'device-approval',
+      occurredAt: at,
+      ipAddress: '2001:db8::7',
+      browser: 'Safari',
+      system: 'iPadOS',
+    });
     await db.insert(sentPushes).values({ accountId: id, sentAt: at });
     await db
       .insert(unsubscribeTokens)
@@ -395,8 +419,19 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       },
       newEmailToConfirm: 'new@example.org',
       signIn: { password: true, twoFactor: false, passkeys: [{ ...device, addedAt: then }] },
-      sessions: [{ ...device, startedAt: then, lastUsedAt: then, until: until.toISOString() }],
+      sessions: [
+        {
+          ...device,
+          startedAt: then,
+          lastUsedAt: then,
+          until: until.toISOString(),
+          approvedOnOtherDevice: false,
+        },
+      ],
       signIns: [{ at: then, ipAddress: '192.0.2.1', ...device }],
+      deviceApprovals: [
+        { at: then, ipAddress: '2001:db8::7', browser: 'Safari', system: 'iPadOS' },
+      ],
       notificationPreferences: {
         channels: expect.any(Object) as object,
         quietHours: { start: expect.any(String) as string, end: expect.any(String) as string },
@@ -1151,6 +1186,35 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     ]);
     // What the record keeps is shown to nobody, guardians included.
     expect(JSON.stringify(file)).not.toMatch(/Kim|2016-03-01/);
+  });
+
+  it('leave out a consent whose giver’s account is deleted, also for who has their address since (ADR-0012 §2, clarification)', async () => {
+    const h = await plannedHousehold(db);
+    const { householdId } = h;
+    const robin = await accountOf(h, h.robin);
+    const [account] = await db.select().from(accounts).where(eq(accounts.id, robin));
+    if (!account) throw new Error('No account');
+    await h.inIt(async (tx) => {
+      const [kim] = await tx
+        .insert(members)
+        .values({ householdId, name: 'Kim', role: 'child', birthDate: '2016-03-01' })
+        .returning({ id: members.id });
+      if (!kim) throw new Error('No child');
+      // Robin guards Kim, and someone whose account is gone gave the consent.
+      await tx.insert(profileGuardians).values({ householdId, memberId: kim.id, accountId: robin });
+      await tx.insert(parentalConsents).values({
+        householdId,
+        memberId: kim.id,
+        giverName: 'Giver of old',
+        giverEmail: account.email,
+        givenAt: new Date('2026-10-08T08:00:00Z'),
+        text: 'I agree.',
+        language: 'en',
+      });
+    });
+    const file = await exported(h, robin);
+    expect(file.households).toMatchObject([{ guardianOf: [{ name: 'Kim' }], consentsGiven: [] }]);
+    expect(JSON.stringify(file)).not.toContain('Giver of old');
   });
 
   it('leave the consents it gave once their household is deleted, without its name (ADR-0012 §5, §6, clarifications)', async () => {

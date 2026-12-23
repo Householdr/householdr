@@ -1,0 +1,107 @@
+import {
+  accounts,
+  householdPaused,
+  households,
+  inHousehold,
+  members,
+  suspensions,
+  type Database,
+  type Transaction,
+} from '@householdr/db';
+import { and, eq, isNull } from 'drizzle-orm';
+import * as v from 'valibot';
+import { accountNamed, isAccountNamed } from '../accounts/named-account';
+import type { Clock } from '../ports';
+import { closeHousehold } from './end-own-membership';
+import { makeInvitation } from './invitations';
+import { pausedSince } from './suspension';
+
+// What only the operator does for a paused household, which nobody in it can (ADR-0030 §4).
+
+interface OperatorContext {
+  db: Database;
+  clock: Clock;
+}
+
+const householdId = v.pipe(v.string(), v.uuid());
+
+/** No open household by that id that is paused now. */
+type NotPaused = { ok: false; error: 'not-paused' };
+
+/** Works in household `id`, held as leaving holds it, if it is open and paused. */
+async function whilePaused<T>(
+  { db }: OperatorContext,
+  id: unknown,
+  work: (tx: Transaction, household: string) => Promise<T>,
+): Promise<T | NotPaused> {
+  if (!v.is(householdId, id)) return { ok: false, error: 'not-paused' };
+  return inHousehold(db, id, async (tx) => {
+    const [open] = await tx
+      .select({ id: households.id })
+      .from(households)
+      .where(isNull(households.closedAt))
+      .for('no key update');
+    if (!open) return { ok: false, error: 'not-paused' };
+    return (await householdPaused(tx, id)) ? work(tx, id) : { ok: false, error: 'not-paused' };
+  });
+}
+
+type InviteHeadResult =
+  /** The link's token, shown to the operator once: only its hash is kept. */
+  | { ok: true; token: string; expiresAt: Temporal.Instant }
+  | NotPaused
+  /** The account named isn't a suspended head there. */
+  | { ok: false; error: 'not-head' }
+  /** This isn't for someone suspended for misuse. */
+  | { ok: false; error: 'misuse' };
+
+/**
+ * Invites a head of a paused household again, by the account they had (ADR-0030 §4): the account
+ * that accepts takes over the profile and the head role, and the household resumes. The link is as
+ * any invitation's (ADR-0010 §5).
+ */
+export async function inviteHeadAgain(
+  context: OperatorContext,
+  input: { household?: unknown; account?: unknown; email?: unknown },
+): Promise<InviteHeadResult> {
+  const named = v.safeParse(accountNamed, input);
+  return whilePaused(context, input.household, async (tx, household) => {
+    if (!named.success) return { ok: false, error: 'not-head' };
+    const [head] = await tx
+      .select({ id: members.id, reason: suspensions.reason })
+      .from(members)
+      .innerJoin(accounts, eq(accounts.id, members.accountId))
+      .innerJoin(
+        suspensions,
+        and(eq(suspensions.accountId, accounts.id), isNull(suspensions.endedAt)),
+      )
+      .where(and(isAccountNamed(named.output), eq(members.role, 'head')))
+      .for('update', { of: members });
+    if (!head) return { ok: false, error: 'not-head' };
+    if (head.reason === 'misuse') return { ok: false, error: 'misuse' };
+    const made = await makeInvitation(
+      tx,
+      { householdId: household, clock: context.clock },
+      head.id,
+      { byOperator: true },
+    );
+    return { ok: true, ...made };
+  });
+}
+
+/**
+ * Closes a paused household (ADR-0030 §4), which is deleted 14 days later as any closed one
+ * (ADR-0012 §6), and says since when it was paused. Whether that is long enough is the operator's to
+ * see. It changes nothing with `preview`.
+ */
+export async function closePausedHousehold(
+  context: OperatorContext,
+  input: { household?: unknown },
+  { preview }: { preview: boolean },
+): Promise<{ ok: true; since: Temporal.Instant } | NotPaused> {
+  return whilePaused(context, input.household, async (tx) => {
+    const since = await pausedSince(tx);
+    if (!preview) await closeHousehold(tx, context.clock.now());
+    return { ok: true, since } as const;
+  });
+}

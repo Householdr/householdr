@@ -122,6 +122,14 @@ will then be closed.
 > rules. This gives nobody the account, which
 > [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) turned down.
 
+> **Clarification (2026-12-23):** **deleting the account**
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10, clarification) does what its
+> page said in the same way: when that no longer holds in one of the households, nothing happens yet
+> in any of them and the page is shown again as it is now. That happens **at most twice**, so that
+> nobody who keeps changing a household can keep someone from deleting their account. The second
+> time the page says that deleting then goes through, even if something changes once more, and it
+> does.
+
 ### 3. Whereabouts: no more than the plan needs
 
 | Information | What others in the household see |
@@ -188,6 +196,10 @@ Entries say who did what to whom, never a value hidden from the reader: no share
 > founding head sets for other members before the household starts (shares, constraints, acting for a
 > profile without an account) is recorded as one entry when it starts, listing what was set, with the
 > same limits.
+
+> **Clarification (2026-12-23):** a head **deleting a former member's profile**
+> ([ADR-0012](0012-privacy-and-data-protection.md) §6, clarification) is logged as that, without
+> saying whose it was.
 
 > **Clarification (2026-10-09):** **picking up** someone else's occurrence
 > ([ADR-0006](0006-plan-lifecycle-and-completion.md) §3) is logged too, like logging a completion on
@@ -375,6 +387,35 @@ These are excluded on purpose, however often they are requested:
   > **Leaving and deleting.** A suspended adult can't be named as successor, and the pages leave them
   > out of the names. Where only suspended adults with an account would remain, the pages say that the
   > household will be paused, without saying why.
+
+  > **Clarification (2026-12-23):** suspension is built with as little as possible. This replaces what
+  > the clarifications above say on five points.
+  >
+  > - **A pause isn't stored.** A household is paused while it has no adult with an account that isn't
+  >   suspended. Lifting a suspension resumes it by itself.
+  > - **The head role** isn't given back when a suspension is lifted. A head can propose the member
+  >   again ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3). In a household that
+  >   was paused, the account is still head, and acts as one at once.
+  > - **Tasks whose time passed during a pause** aren't closed as "away". They become unassigned as the
+  >   household resumes, so nobody owes them, and then follow their on-miss policy like any other.
+  > - **Invitations** don't record who made them. All open ones of a household are revoked when a
+  >   suspension pauses it, and when the account was one of its heads. None works while it is paused.
+  > - **The pages for leaving and deleting** say nothing special when the role would go to a suspended
+  >   adult. That happens only when the last head leaves and no other adult can take over. The role
+  >   can't be declined, or stepped down from, in favour of someone suspended.
+
+  > **Clarification (2026-12-23):** the **operator's invitation** to the head of a paused household
+  > ([ADR-0030](0030-recovery-codes-for-every-account.md) §4) is a link like any other, which works
+  > while the household is paused. Accepting it ends the old account's link to the profile without an
+  > entry in the activity log (§5), as nobody in the household did it. While a household is paused, no
+  > other invitation to it works.
+
+  > **Clarification (2026-12-23):** the operator's commands for suspending an account, lifting that,
+  > inviting the head of a paused household again and closing one are built. This replaces "isn't
+  > built yet" and "isn't built before that" in the clarifications above. What was still to decide
+  > there is in [ADR-0030](0030-recovery-codes-for-every-account.md) §3 and §4. The commands of §2,
+  > clarification, for someone who is suspended are built too. Suspending a whole household still
+  > isn't.
 
 ## Alternatives considered
 

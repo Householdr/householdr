@@ -11,9 +11,11 @@ import {
 } from '@householdr/db';
 import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError, getSessionFromCtx } from 'better-auth/api';
+import { APIError, createAuthEndpoint, getSessionFromCtx } from 'better-auth/api';
+import { setSessionCookie } from 'better-auth/cookies';
 import { twoFactor } from 'better-auth/plugins/two-factor';
 import { and, eq } from 'drizzle-orm';
+import * as v from 'valibot';
 import { deviceOf } from './device';
 import { libraryLog } from './library-log';
 import {
@@ -38,7 +40,7 @@ export interface AuthSettings {
   /** Signs session cookies: at least 32 random bytes. */
   secret: string;
   /**
-   * The keys that encrypt the secrets of authenticator apps and the recovery codes (ADR-0017 §7).
+   * The keys that encrypt the secrets of authenticator apps (ADR-0017 §7).
    * Absent where nothing reads or writes those, such as in the worker: the library then can't.
    */
   totpKeys?: TotpKeys;
@@ -75,6 +77,27 @@ function totpEncryption(keys: TotpKeys | undefined) {
     }),
   } satisfies BetterAuthPlugin;
 }
+
+/**
+ * Starts a session for an account whose holder approved this device from another one (ADR-0010 §4),
+ * with the library's own cookie. Only `collectSession` calls it, once it has checked the approval:
+ * the library serves no route for it.
+ */
+const approvedSessions = {
+  id: 'approved-sessions',
+  endpoints: {
+    startApprovedSession: createAuthEndpoint.serverOnly(
+      { method: 'POST', body: v.object({ accountId: v.string() }) },
+      async (ctx) => {
+        const { internalAdapter } = ctx.context;
+        const user = await internalAdapter.findUserById(ctx.body.accountId);
+        if (!user) throw new Error('No such account.');
+        const session = await internalAdapter.createSession(user.id, false, { approved: true });
+        await setSessionCookie(ctx, { session, user });
+      },
+    ),
+  },
+} satisfies BetterAuthPlugin;
 
 /**
  * The authentication library over the `auth` tables (ADR-0008 §9 and ADR-0023 §2,
@@ -131,6 +154,8 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
       additionalFields: {
         browser: { type: 'string', required: false, input: false },
         system: { type: 'string', required: false, input: false },
+        // Whether another device approved it (ADR-0010 §4).
+        approved: { type: 'boolean', required: false, input: false },
       },
     },
     advanced: {
@@ -233,9 +258,10 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
           },
         },
       }),
-      // Codes from an authenticator app after the password, with ten recovery codes (ADR-0010
-      // §2). A password sign-in of an account that has them on leaves no session, only a step that
-      // waits for a code for 10 minutes; a passkey sign-in never asks for one.
+      // Codes from an authenticator app after the password (ADR-0010 §2); recovery codes are the
+      // app's own (ADR-0030 §1). A password sign-in of an account that has them on leaves no
+      // session, only a step that waits for a code for 10 minutes; a passkey sign-in never asks for
+      // one.
       twoFactor({
         issuer: 'Householdr',
         twoFactorCookieMaxAge: 10 * 60,
@@ -245,6 +271,7 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
         accountLockout: { enabled: false },
       }),
       totpEncryption(totpKeys),
+      approvedSessions,
     ],
     // Nothing leaves the server, on our hosting or a self-hosted one (SEC-13).
     telemetry: { enabled: false },
@@ -253,3 +280,14 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/** The library as `auth` is set up, with everything it reads and writes inside `tx`. */
+export async function authWithin(auth: Auth, tx: Transaction) {
+  const { baseURL, secret } = auth.options;
+  const { secretConfig } = await auth.$context;
+  if (typeof baseURL !== 'string' || !secret || typeof secretConfig === 'string') {
+    throw new Error('The library has no base URL, secret or TOTP keys.');
+  }
+  const totpKeys = { current: secretConfig.currentVersion, keys: secretConfig.keys };
+  return createAuth({ db: tx, baseUrl: baseURL, secret, totpKeys, clearExpired: false });
+}

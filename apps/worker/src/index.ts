@@ -6,6 +6,7 @@ import {
   systemClock,
   webPush,
   type VapidSettings,
+  reportContactOf,
 } from '@householdr/adapters';
 import {
   buildDataExport,
@@ -18,12 +19,14 @@ import {
   jobQueue,
   logQueueErrors,
   type Jobs,
-  type Logger,
 } from '@householdr/application';
 import {
   createAuth,
   deleteExpiredLinks,
   deleteExpiredSecurityRecords,
+  deleteOldDeviceRequests,
+  deleteOldSuspensions,
+  forgetOldBrowsers,
   deleteOldAccountEmails,
   sessionSecret,
 } from '@householdr/auth';
@@ -71,48 +74,6 @@ function vapidOf(env: Environment): VapidSettings | null {
     );
   }
   return { publicKey, privateKey, subject };
-}
-
-/** One address of a `mailto:` URI: something, an @, and something, without spaces. */
-const mailAddress = /^[^\s@]+@[^\s@]+$/;
-
-/**
- * Whether `contact` is something a link in an e-mail can open: a `mailto:` URI with an address, or
- * an `https:` URL with a host. A bare address or a `tel:` URI, which security.txt allows, isn't.
- */
-function linkable(contact: string) {
-  try {
-    const url = new URL(contact);
-    if (url.protocol === 'https:') return url.hostname !== '';
-    if (url.protocol !== 'mailto:') return false;
-    // Throws on a % that encodes nothing, which a URL may hold.
-    const addresses = decodeURIComponent(url.pathname).split(',');
-    return addresses.every((address) => mailAddress.test(address.trim()));
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Where the instance takes reports of a taken account (ADR-0018 §8, clarification), for the
- * e-mails to link (.env.example): its abuse contact, which must be a link, so a wrong one stops the
- * worker as it starts; else its security contact, when that is one; else none, and the e-mails say
- * to contact whoever runs the instance. The security contact is security.txt's and may be something
- * else, which is no reason to stop: that is logged once.
- */
-export function reportContactOf(env: Environment, logger: Pick<Logger, 'warn'>): string | null {
-  const abuse = env.ABUSE_CONTACT;
-  if (abuse) {
-    if (linkable(abuse)) return abuse;
-    throw new Error(
-      'Set ABUSE_CONTACT to a mailto: URI with an address, or an https: URL (.env.example).',
-    );
-  }
-  const security = env.SECURITY_CONTACT;
-  if (!security) return null;
-  if (linkable(security)) return security;
-  logger.warn('worker.security-contact-not-a-link');
-  return null;
 }
 
 /** Starts working the queues, with the instance's settings (ADR-0008 §13, .env.example). */
@@ -196,8 +157,14 @@ export async function workQueues(context: WorkerContext) {
     deleteOldAccountEmails(context),
   );
   // Like the other deletions, behind no flag (ADR-0012 §5).
-  await queue.work<Jobs['expired-security-records']>('expired-security-records', () =>
-    deleteExpiredSecurityRecords(context),
+  await queue.work<Jobs['expired-security-records']>('expired-security-records', async () => {
+    await deleteExpiredSecurityRecords(context);
+    await forgetOldBrowsers(context);
+    await deleteOldSuspensions(context);
+  });
+  // Like the other deletions, behind no flag (ADR-0012 §5).
+  await queue.work<Jobs['expired-device-requests']>('expired-device-requests', () =>
+    deleteOldDeviceRequests(context),
   );
   // With each job's tries, so the last one can give up.
   await queue.work<Jobs['data-export'], unknown, { includeMetadata: true }>(

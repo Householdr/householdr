@@ -60,7 +60,7 @@ for (const javaScriptEnabled of [true, false]) {
       const section = page.getByRole('region', { name: 'Your data' });
       const ask = section.getByRole('button', { name: 'Ask for a copy of your data' });
       const download = section.getByRole('link', { name: 'Download your data' });
-      const toConfirm = section.getByText('You signed in more than 10 minutes ago.');
+      const toConfirm = section.getByText('For this, you need to have confirmed it’s you');
       /** Confirms on the security page, which says what for, and comes back. */
       const confirmed = async () => {
         await section.getByRole('link', { name: 'Confirm it’s you' }).click();

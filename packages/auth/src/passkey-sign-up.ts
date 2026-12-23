@@ -6,6 +6,8 @@ import { createAuth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
 import { accountInTheMaking, signUpLinkId, type AccountInTheMaking } from './links';
+import { rememberBrowser } from './known-browsers';
+import { giveRecoveryCodes } from './recovery-codes';
 import { recordSignIn } from './security-records';
 import type { Client, SignInContext } from './sign-in';
 
@@ -16,7 +18,7 @@ export interface Terms {
 }
 
 /** What signing up with a passkey needs from the app. */
-export interface PasskeySignUpContext extends Pick<SignInContext, 'auth' | 'db' | 'clock'> {
+export interface PasskeySignUpContext extends SignInContext {
   /**
    * Null on an instance without terms, which asks nothing about them, neither of a founding head nor
    * of someone accepting an invitation (ADR-0007 §2; ADR-0010 §1; clarifications).
@@ -78,8 +80,8 @@ export class NotCreated extends Error {
 }
 
 type CreateAccountResult =
-  /** Created and signed in: the new session's cookie, for the response to set. */
-  | { ok: true; cookies: Cookie[] }
+  /** Created and signed in: the new session's cookie, and its recovery codes, shown this once. */
+  | { ok: true; cookies: Cookie[]; recoveryCodes: string[] }
   /**
    * The sign-up link was used already, has expired, or never was one; or its address has an
    * account by now (ADR-0010 §1, clarification); or what the account joins no longer can be.
@@ -93,9 +95,10 @@ type CreateAccountResult =
  * challenge of `signUpPasskeyOptions` (ADR-0010 §1, §3, clarifications), and lets `joined` create
  * what the account comes with (a household, or a membership) in the same transaction: the account
  * with its confirmed address, culture and accepted terms, its passkey named after its device, its
- * session, the record of this first sign-in (ADR-0012 §2), and the link used up. On any failure,
- * none of it is kept; `joined` throws `NotCreated` to say why. The passkey is the account's first,
- * part of creating it, so no e-mail says one was added (ADR-0010 §2).
+ * session, its ten recovery codes (ADR-0030 §1), the record of this first sign-in (ADR-0012 §2),
+ * and the link used up. On any failure, none of it is kept; `joined` throws `NotCreated` to say why.
+ * The passkey is the account's first, part of creating it, so no e-mail says one was added (ADR-0010
+ * §2).
  */
 export async function createAccountWithPasskey(
   context: PasskeySignUpContext,
@@ -164,7 +167,10 @@ export async function createAccountWithPasskey(
       await tx.update(passkeys).set(deviceOf(client.userAgent)).where(eq(passkeys.id, response.id));
       await joined(tx, response.userId);
       await recordSignIn({ db: tx, clock: context.clock }, response.userId, client);
-      return { ok: true, cookies: cookiesFrom(set) } as const;
+      // This first sign-in is part of creating the account, so no e-mail says there was one.
+      await rememberBrowser({ ...context, db: tx }, response.userId, client);
+      const recoveryCodes = await giveRecoveryCodes(tx, response.userId);
+      return { ok: true, cookies: cookiesFrom(set), recoveryCodes } as const;
     });
   } catch (error) {
     if (error instanceof NotCreated) return { ok: false, error: error.reason };

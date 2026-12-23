@@ -76,9 +76,13 @@ const settled = async ({ sam = false } = {}) => {
   return { ...head, sam: added?.ok ? added.memberId : null };
 };
 
-const opened = async (locals: object) => {
+const opened = async (locals: object, { search = '' } = {}) => {
+  const url = new URL(`https://householdr.example.org/${search}`);
   try {
-    return await load({ locals } as unknown as Parameters<typeof load>[0]);
+    return await load({
+      locals,
+      url,
+    } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -100,6 +104,7 @@ describe('the balances page (ADR-0002 §6)', () => {
       ],
       former: [],
       you: head.member.id,
+      deleted: false,
     };
     const membership = { householdId: head.householdId, member: head.member };
     expect(await opened({ membership })).toEqual(expected);
@@ -108,17 +113,31 @@ describe('the balances page (ADR-0002 §6)', () => {
   });
 
   it('shows a former member’s frozen balance after the members’ (ADR-0005 §4)', async () => {
-    const { sam, ...head } = await settled({ sam: true });
+    const head = await settled({ sam: true });
     expect(await opened({ membership: head })).toMatchObject({
       members: [{ name: 'Robin', balance: -15 }],
       former: [
         {
-          id: sam,
+          id: null,
           name: null,
           balance: -15,
           history: [{ start: '2026-10-12', last: '2026-10-18', change: -15 }],
         },
       ],
+    });
+  });
+
+  it('has the id of a former member’s profile for a head who may delete it, never for another member (ADR-0012 §6)', async () => {
+    // They never had an account, so a head may delete their profile.
+    const { sam, ...head } = await settled({ sam: true });
+    const former = (deletes: string | null) => ({ former: [{ id: null, name: null, deletes }] });
+    expect(sam).not.toBeNull();
+    expect(await opened({ membership: head })).toMatchObject(former(sam));
+    const adult = { ...head, member: { ...head.member, role: 'adult' as const } };
+    expect(await opened({ membership: adult })).toMatchObject(former(null));
+    // Right after deleting it, the page says so.
+    expect(await opened({ membership: head }, { search: '?deleted' })).toMatchObject({
+      deleted: true,
     });
   });
 

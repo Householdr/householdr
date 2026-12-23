@@ -6,6 +6,7 @@ export {
   type AccountEmail,
   type AccountEmailContext,
 } from './account-emails';
+export { holdForDeletion } from './account-deletion';
 export { createAuth, type Auth, type AuthSettings } from './auth';
 export { type Cookie } from './cookies';
 export { counterKeys, type CounterKey } from './counter-keys';
@@ -23,6 +24,17 @@ export {
   type InvitationSignUpContext,
   type InvitationSignUpField,
 } from './invitation-sign-up';
+export {
+  approveDevice,
+  askedToSignIn,
+  askToSignIn,
+  collectSession,
+  deleteOldDeviceRequests,
+  deviceCookie,
+  findAskingDevice,
+  type AskingDevice,
+} from './device-sign-in';
+export { forgetOldBrowsers } from './known-browsers';
 export { factorChallenge, type Factor, type FactorChange, type FactorFailure } from './factor';
 export { confirmWithPasskey, passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
 export { type Terms } from './passkey-sign-up';
@@ -47,6 +59,7 @@ export {
   type NewPasswordResult,
   type PasswordResetContext,
 } from './password-reset';
+export { recoverWithCode } from './code-recovery';
 export { recoverWithPasskey, recoversPasskey, recoveryPasskeyOptions } from './passkey-recovery';
 export {
   passwordSignIn,
@@ -62,6 +75,7 @@ export {
   signUpRequest,
   type SignUpContext,
 } from './sign-up';
+export { recoveryCodesLeft } from './recovery-codes';
 export {
   accountTwoFactor,
   finishTwoFactor,
@@ -87,3 +101,5 @@ export {
   type SessionsContext,
   type SignOutDeviceResult,
 } from './sessions';
+export { deleteForSuspended, exportForSuspended, leaveForSuspended } from './suspended-rights';
+export { deleteOldSuspensions, isSuspended, liftSuspension, suspendAccount } from './suspension';

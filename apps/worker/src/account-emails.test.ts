@@ -1,5 +1,5 @@
 import { askDataExport, dataExportOf } from '@householdr/application';
-import { recordingLogger, recordingMailer, settableFlags } from '@householdr/application/testing';
+import { recordingMailer, settableFlags } from '@householdr/application/testing';
 import {
   createTestAccount,
   testSignInContext,
@@ -7,7 +7,7 @@ import {
 } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deliverAccountEmail, written } from './account-emails';
-import { reportContactOf, workQueues, type WorkerContext } from './index';
+import { workQueues, type WorkerContext } from './index';
 
 // Account e-mails from the queue to the mailer (ADR-0014 §6, §7), on a real database (TEST-11).
 
@@ -90,6 +90,7 @@ describe('the password-changed e-mail (ADR-0010 §8)', () => {
     expect(subject).toBe('Your Householdr password was changed');
     expect(text).toContain('every device was signed out');
     expect(text).toContain('Secure your e-mail account first');
+    expect(text).toContain('make new recovery codes');
     expect(html).not.toContain('<a ');
   });
 });
@@ -106,6 +107,12 @@ describe('the password-set e-mail (ADR-0010 §2, ADR-0014 §2)', () => {
 });
 
 describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', () => {
+  const changed = {
+    kind: 'email-changed',
+    to: 'robin@example.org',
+    account: '0b6f3a52-7c1d-4e8a-9f24-5d3c2b1a0e97',
+  } as const;
+
   it('send the new address a link, naming no account or person (ADR-0017 §5)', () => {
     const link = 'https://householdr.example.org/change-email/a-token';
     const { subject, text, html } = written({ kind: 'email-change', to: 'sam@example.org', link });
@@ -117,7 +124,7 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
   });
 
   it('tell the previous address, without the new one and with no link (ADR-0018 §1)', () => {
-    const { subject, text, html } = written({ kind: 'email-changed', to: 'robin@example.org' });
+    const { subject, text, html } = written(changed);
     expect(subject).toBe('The e-mail address of your Householdr account was changed');
     expect(text).toContain('This address no longer signs in to it');
     // What to do, in ADR-0028 §2's order: get in, secure the account, then change the address back.
@@ -127,6 +134,7 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
       'change your password',
       'remove any passkeys you don’t recognise',
       'turn two-factor off if you didn’t turn it on',
+      'make new recovery codes',
       'Last, change the address back there',
     ].map((step) => text.indexOf(step));
     expect(steps).not.toContain(-1);
@@ -136,7 +144,9 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
     expect(text).toContain('a head of your household can invite you to your profile again');
     // A head reports it to whoever runs the instance, who suspends only what they can confirm
     // (ADR-0028 §2, ADR-0018 §8).
-    expect(text).toContain('report it to whoever runs this Householdr');
+    expect(text).toContain(
+      `report it to whoever runs this Householdr, with this reference: ${changed.account}.`,
+    );
     expect(text).toContain('If they can confirm it, they suspend the account.');
     expect(text).not.toContain('@');
     expect(html).not.toContain('<a ');
@@ -144,60 +154,12 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
 
   it('link where the instance takes reports, for a head, when it says (ADR-0028 §2)', () => {
     const contact = 'mailto:abuse@example.org?subject=<account>';
-    const { text, html } = written({ kind: 'email-changed', to: 'robin@example.org' }, contact);
+    const { text, html } = written(changed, contact);
     expect(text).toContain(`report it to whoever runs this Householdr`);
     expect(text).toContain(`Report it:\n${contact}`);
     expect(html).toContain(
       '<a href="mailto:abuse@example.org?subject=&lt;account&gt;">Report it</a>',
     );
-  });
-
-  it('take reports at the abuse contact, else the security contact (ADR-0018 §8, clarification)', () => {
-    const logger = recordingLogger();
-    const abuse = 'mailto:abuse@example.org?subject=Account';
-    const security = 'https://example.org/security';
-    expect(reportContactOf({ ABUSE_CONTACT: abuse, SECURITY_CONTACT: security }, logger)).toBe(
-      abuse,
-    );
-    expect(reportContactOf({ SECURITY_CONTACT: security }, logger)).toBe(security);
-    expect(reportContactOf({ SECURITY_CONTACT: 'mailto:security@example.org' }, logger)).toBe(
-      'mailto:security@example.org',
-    );
-    expect(reportContactOf({ ABUSE_CONTACT: '', SECURITY_CONTACT: '' }, logger)).toBeNull();
-    expect(logger.lines).toEqual([]);
-  });
-
-  it('stop the worker for an abuse contact that isn’t a link, as .env.example says', () => {
-    const logger = recordingLogger();
-    for (const wrong of [
-      'abuse@example.org',
-      'https:',
-      'https://',
-      'mailto:',
-      'mailto:abuse',
-      'mailto:100%@example.org',
-      'tel:+3212345678',
-    ]) {
-      expect(() => reportContactOf({ ABUSE_CONTACT: wrong }, logger)).toThrow(
-        'Set ABUSE_CONTACT to a mailto: URI with an address, or an https: URL (.env.example).',
-      );
-    }
-  });
-
-  it('link no security contact that isn’t a link, and say so once, without stopping', () => {
-    // security.txt allows the first two (RFC 9116 §2.5.3); an e-mail can't link any of them.
-    for (const other of [
-      'security@example.org',
-      'tel:+3212345678',
-      'https:',
-      'mailto:100%@example.org',
-    ]) {
-      const logger = recordingLogger();
-      expect(reportContactOf({ SECURITY_CONTACT: other }, logger)).toBeNull();
-      expect(logger.lines).toEqual([
-        { level: 'warn', event: 'worker.security-contact-not-a-link', fields: {} },
-      ]);
-    }
   });
 
   it('link no contact in the other notices', () => {
@@ -221,7 +183,7 @@ describe('the passkey e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
   });
 });
 
-describe('the two-factor e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
+describe('the e-mails about two-factor and new devices (ADR-0010 §2, ADR-0014 §2)', () => {
   it('say what changed and what to do if it wasn’t you, with no link and no code', () => {
     const on = written({ kind: 'two-factor-on', to: 'robin@example.org' });
     expect(on.subject).toBe('Two-factor authentication was turned on for your Householdr account');
@@ -235,9 +197,17 @@ describe('the two-factor e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
     const codes = written({ kind: 'recovery-codes-changed', to: 'robin@example.org' });
     expect(codes.subject).toBe('New recovery codes were made for your Householdr account');
     expect(codes.text).toContain('The old ones no longer work.');
-    for (const mail of [on, off, codes]) {
+    const approved = written({ kind: 'device-approved', to: 'robin@example.org' });
+    expect(approved.subject).toBe('A new device can sign in to your Householdr account');
+    expect(approved.text).toContain('on a device that was signed in already');
+    expect(approved.text).toContain('On the security page, sign out all other devices');
+    const browser = written({ kind: 'new-browser', to: 'robin@example.org' });
+    expect(browser.subject).toBe('New sign-in to your Householdr account');
+    expect(browser.text).toContain('in a browser we don’t recognise');
+    expect(browser.text).toContain('“Forgot your password?”');
+    for (const mail of [on, off, codes, approved, browser]) {
       expect(mail.html).not.toContain('<a ');
-      expect(mail.text).not.toMatch(/[a-z0-9]{5}-[a-z0-9]{5}/);
+      expect(mail.text).not.toMatch(/[A-Z2-9]{4}(-[A-Z2-9]{4}){3}/);
     }
   });
 });
@@ -306,6 +276,7 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     const [mail] = context.mailer.sent.splice(0);
     expect(mail?.to).toBe('previous@example.org');
     expect(mail?.text).toContain(`Report it:\n${contact}`);
+    expect(mail?.text).toContain(`with this reference: ${account.id}.`);
   });
 
   it('keeps the row when sending fails, for the job to try again', async () => {
@@ -471,6 +442,31 @@ describe('deleting old security records (ADR-0012 §5)', () => {
   });
 });
 
+describe('deleting old requests to sign in from another device (ADR-0012 §5)', () => {
+  it('is what the worker does with the scheduled job', async () => {
+    const { db, clock } = test.context;
+    const newer = clock.now().subtract({ hours: 7 * 24 - 1 });
+    for (const [code, at] of [
+      ['older', newer.subtract({ hours: 1 })],
+      ['newer', newer],
+    ] as const) {
+      await db.$client.query(
+        'insert into auth.device_requests (device_hash, code_hash, expires_at) values ($1, $1, $2)',
+        [code, at.toString()],
+      );
+    }
+    const queue = await workQueues(context);
+    try {
+      await queue.send('expired-device-requests', {});
+      expect(await queue.drain('expired-device-requests')).toMatchObject({ failed: 0 });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+    const { rows } = await db.$client.query('select code_hash from auth.device_requests');
+    expect(rows).toEqual([{ code_hash: 'newer' }]);
+  });
+});
+
 describe('deleting expired sign-up links (ADR-0012 §5, clarification)', () => {
   it('is what the worker does with the scheduled job', async () => {
     // Links that expired 8 and 6 days ago, by the test's clock.
@@ -561,7 +557,26 @@ describe('the passkey-recovered e-mail (ADR-0010 §8, ADR-0014 §2)', () => {
     expect(text).toContain('every device was signed out');
     expect(text).toContain('If you lost a device, remove its passkey on the security page.');
     expect(text).toContain('Secure your e-mail account first. Then sign in, or use “Forgot your');
-    expect(text).toContain('remove the passkeys you don’t recognise and choose a new password.');
+    expect(text).toContain(
+      'remove the passkeys you don’t recognise, choose a new password and make new recovery codes.',
+    );
     expect(html).not.toContain('<a ');
+  });
+});
+
+describe('the account-unlinked e-mail (ADR-0010 §5, ADR-0030 §3)', () => {
+  it('says what ended and what stays, without naming the household', () => {
+    const { subject, text, html } = written({ kind: 'account-unlinked', to: 'sam@example.org' });
+    expect(subject).toBe('Your Householdr account was unlinked from a household');
+    expect(text).toContain('You no longer see that household. Your account, your other households');
+    expect(text).toContain('Ask a head of that household. They can invite you again.');
+    expect(text).toContain('whoever runs this Householdr can give you your data from it.');
+    expect(html).not.toContain('<a ');
+  });
+
+  it('links where to ask for their data, if the instance has a contact', () => {
+    const contact = 'mailto:abuse@example.org';
+    const { text } = written({ kind: 'account-unlinked', to: 'sam@example.org' }, contact);
+    expect(text).toContain(`Ask for your data:\n${contact}`);
   });
 });

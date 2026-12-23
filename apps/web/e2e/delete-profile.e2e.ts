@@ -1,16 +1,7 @@
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // A head deletes the profile of a member without an account, after a recent sign-in (ADR-0012 §6,
-// ADR-0010 §6). Behind its release flag (CODE-20).
-
-const flags = {
-  'profile-corrections': true,
-  'profile-deletion': true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
+// ADR-0010 §6).
 
 type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
 
@@ -50,6 +41,37 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto(`/households/${id}/activity`);
       await expect(page.getByText('You removed a former member from the household.')).toBeVisible();
       await expect(page.getByText('Sam')).toHaveCount(0);
+    });
+
+    test('a head deletes the profile of a former member who never had an account', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await household(accounts, account.email);
+      await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+      await accounts.publishThisWeek(id);
+      await signIn(page, account, `/households/${id}`);
+      await page.getByRole('link', { name: 'Remove Sam' }).click();
+      await page.getByRole('button', { name: 'Remove Sam' }).click();
+      await expect(page).toHaveURL(`/households/${id}?removed`);
+
+      await page.goto(`/households/${id}/balances`);
+      const former = page.getByRole('region', { name: 'Former members' });
+      const title = 'Delete this former member’s profile';
+      if (javaScriptEnabled) await expectAccessible(page, 'balances');
+      await former.getByRole('link', { name: title }).click();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+      await expect(page.getByText('Sam')).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(page, 'a former member’s');
+      await page.getByRole('button', { name: title }).click();
+
+      await expect(page).toHaveURL(`/households/${id}/balances?deleted`);
+      await expect(page.getByRole('status')).toHaveText('The former member’s profile is deleted.');
+      await expect(former).toContainText('Former member');
+      await expect(former.getByRole('link')).toHaveCount(0);
+      await page.goto(`/households/${id}/activity`);
+      await expect(page.getByText('You deleted a former member’s profile.')).toBeVisible();
     });
   });
 }
@@ -114,19 +136,4 @@ test('a head neither corrects nor deletes a child’s profile while another guar
   await expect(page.getByText(say)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Delete Kim’s profile' })).toHaveCount(0);
   await expectAccessible(page, 'a refused deletion');
-});
-
-test('is not offered while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, 'profile-deletion': false });
-  const id = await household(accounts, account.email);
-  await signIn(page, account, `/households/${id}`);
-  await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Delete Sam’s profile' })).toHaveCount(0);
 });

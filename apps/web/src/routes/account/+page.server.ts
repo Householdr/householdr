@@ -35,9 +35,8 @@ async function dataExport(locals: App.Locals) {
   return { state: found.state, confirm: found.confirm };
 }
 
-/** The households the account has left, none while their release flag is off (CODE-20). */
+/** The households the account has left. */
 async function formerHouseholds(locals: App.Locals) {
-  if (!locals.flags['former-households']) return [];
   const found = await formerHouseholdsOf(await accountContext(locals));
   if (!found.ok) error(403);
   return found.households;
@@ -91,7 +90,6 @@ export const actions = {
   // Changes how a household the account has left shows the person (ADR-0018 §2, clarifications).
   shown: async ({ locals, request }) => {
     const context = await accountContext(locals);
-    if (!locals.flags['former-households']) error(404);
     const form = await request.formData();
     const member = sent(form.get('member')) ?? null;
     const shownAs = sent(form.get('shownAs')) ?? null;

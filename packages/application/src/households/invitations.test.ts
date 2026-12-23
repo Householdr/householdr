@@ -7,7 +7,7 @@ import {
   passkeys,
   type Database,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planningOf } from '../plans/planning';
@@ -23,10 +23,15 @@ import { membership, viewHousehold } from './membership';
 
 let db: Database;
 let close: () => Promise<void>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
+  queue = await startTestQueue(db);
 });
-afterAll(() => close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await close();
+});
 
 let next = 0;
 /** A new account, its address confirmed unless said otherwise. */
@@ -101,6 +106,8 @@ describe('invite (ADR-0010 §5)', () => {
         householdId: head.householdId,
         tokenHash: expect.not.stringContaining(token) as string,
         expiresAt: new Date('2026-10-15T08:00:00Z'),
+        invitedAgainBy: null,
+        byOperator: false,
       },
     ]);
   });
@@ -179,7 +186,7 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
     const { head, kim, clock } = await household();
     const { token } = await linkFor(head, kim);
     const sam = await newAccount();
-    const context = { db, clock };
+    const context = { db, clock, queue };
     expect(await acceptInvitation(context, sam.id, token)).toEqual({
       ok: true,
       householdId: head.householdId,
@@ -211,7 +218,7 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
   it('turns away an account already in the household, which keeps the link working', async () => {
     const { head, kim, account } = await household();
     const { token } = await linkFor(head, kim);
-    const context = { db, clock: head.clock };
+    const context = { db, clock: head.clock, queue };
     expect(await acceptInvitation(context, account, token)).toEqual({ ok: false, error: 'member' });
     expect(await openInvitation(context, token)).not.toBeNull();
   });
@@ -220,7 +227,7 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
     const { head, kim } = await household();
     const { token } = await linkFor(head, kim);
     const unverified = await newAccount(false);
-    expect(await acceptInvitation({ db, clock: head.clock }, unverified.id, token)).toEqual({
+    expect(await acceptInvitation({ db, clock: head.clock, queue }, unverified.id, token)).toEqual({
       ok: false,
       error: 'not-allowed',
     });
@@ -231,7 +238,7 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
     const { token } = await linkFor(head, kim);
     const [sam, alex] = [await newAccount(), await newAccount()];
     const results = await Promise.all(
-      [sam, alex].map(({ id }) => acceptInvitation({ db, clock }, id, token)),
+      [sam, alex].map(({ id }) => acceptInvitation({ db, clock, queue }, id, token)),
     );
     expect(results.filter((result) => result.ok)).toHaveLength(1);
     expect(results.filter((result) => !result.ok)).toEqual([{ ok: false, error: 'expired' }]);
@@ -239,7 +246,7 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
     const other = await household();
     const late = await linkFor(other.head, other.kim);
     other.clock.advance({ hours: 168 });
-    expect(await acceptInvitation({ db, clock: other.clock }, sam.id, late.token)).toEqual({
+    expect(await acceptInvitation({ db, clock: other.clock, queue }, sam.id, late.token)).toEqual({
       ok: false,
       error: 'expired',
     });
@@ -255,7 +262,7 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
       const made = invite(head, { member: kim });
       both = Promise.allSettled([made]);
       await blocked(1);
-      both = Promise.allSettled([made, acceptInvitation({ db, clock }, sam.id, token)]);
+      both = Promise.allSettled([made, acceptInvitation({ db, clock, queue }, sam.id, token)]);
       await blocked(2);
     });
     expect(await both).toMatchObject([
@@ -274,7 +281,7 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
       // As removing them does: the household, then the profile, then its link.
       const planning = await planningOf(tx, { lock: true });
       await tx.select().from(members).where(eq(members.id, kim)).for('update');
-      accepted = acceptInvitation({ db, clock }, sam.id, token);
+      accepted = acceptInvitation({ db, clock, queue }, sam.id, token);
       accepted.catch(() => undefined);
       await blocked(1);
       const now = clock.now();
@@ -299,7 +306,7 @@ describe('accepting as the last adult with an account leaves (ADR-0018 §2, clar
       leaving: ReturnType<typeof leaveHousehold>;
     };
     const start = {
-      accepting: () => (both.accepting = acceptInvitation({ db, clock }, sam.id, token)),
+      accepting: () => (both.accepting = acceptInvitation({ db, clock, queue }, sam.id, token)),
       leaving: () => (both.leaving = leaveHousehold(head, { shownAs: 'name', expected: 'closes' })),
     };
     let settled!: Promise<unknown>;

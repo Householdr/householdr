@@ -471,6 +471,7 @@ describe('confirmEmailChange (ADR-0010 §1, §2, ADR-0014 §2)', () => {
     expect(await prepareAccountEmail(test.context, row?.id ?? '')).toEqual({
       kind: 'email-changed',
       to: email,
+      account: session.accountId,
     });
     // The new address signs in, and this device stays signed in.
     expect((await signInWithPassword(test.context, { email: to, password }, client)).ok).toBe(true);

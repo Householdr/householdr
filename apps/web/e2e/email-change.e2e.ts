@@ -3,7 +3,6 @@ import {
   deviceOf,
   expect,
   expectAccessible,
-  forceFlags,
   signInToSecurity,
   test,
   withAuthenticator,
@@ -12,16 +11,11 @@ import { emailChangeLink, forgetMail, mailTo } from './mail';
 
 // Changing the account's e-mail address on the security page, with the current password (ADR-0028
 // §3), confirmed by a link to the new one while signed in to the account (ADR-0010 §1, §2, ADR-0017
-// §2), and the e-mail that tells the previous one (ADR-0014 §2). Behind its release flag (CODE-20).
-
-const flags = { 'email-change': true };
+// §2), and the e-mail that tells the previous one (ADR-0014 §2).
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
-    test.beforeEach(async ({ context, baseURL }) => {
-      await forceFlags(context, baseURL, flags);
-    });
 
     test('a member changes their address through a link to the new one', async ({
       page,
@@ -134,7 +128,7 @@ for (const javaScriptEnabled of [true, false]) {
         password: account.password,
       };
       await accounts.add(other);
-      const otherDevice = await deviceOf(browser, 'other', { flags, javaScriptEnabled });
+      const otherDevice = await deviceOf(browser, 'other', { javaScriptEnabled });
       const otherPage = await otherDevice.newPage();
       await signInToSecurity(otherPage, other);
       await otherPage.goto(link);
@@ -220,13 +214,10 @@ for (const javaScriptEnabled of [true, false]) {
 
 test('a passkey of the account sends the link in place of the password (ADR-0028 §3)', async ({
   page,
-  context,
-  baseURL,
   account,
 }) => {
   const newAddress = `new-${test.info().testId}@example.org`;
   await forgetMail(newAddress);
-  await forceFlags(context, baseURL, flags);
   await withAuthenticator(page);
   await signInToSecurity(page, account);
   await addPasskeyOnPage(page, account.password);
@@ -241,13 +232,7 @@ test('a passkey of the account sends the link in place of the password (ADR-0028
   await emailChangeLink(newAddress);
 });
 
-test('the account page links to the e-mail address while its flag is on (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  account,
-}) => {
-  await forceFlags(context, baseURL, flags);
+test('the account page links to the e-mail address', async ({ page, account }) => {
   await signInToSecurity(page, account);
   await page.goto('/account');
   const change = page.getByRole('link', { name: 'Change your e-mail address' });
@@ -259,21 +244,4 @@ test('the account page links to the e-mail address while its flag is on (CODE-20
       .getByRole('region', { name: 'E-mail address', exact: true })
       .getByLabel('New e-mail address'),
   ).toBeVisible();
-
-  await forceFlags(context, baseURL, { 'email-change': false });
-  await page.goto('/account');
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Change your e-mail address' })).toHaveCount(0);
-});
-
-test('changing the address isn’t there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { 'email-change': false });
-  await signInToSecurity(page, account);
-  await expect(page.getByRole('region', { name: 'E-mail address', exact: true })).toHaveCount(0);
-  expect((await page.goto('/change-email/a-token'))?.status()).toBe(404);
 });

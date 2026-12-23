@@ -1,16 +1,8 @@
 import type { Page, TestInfo } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // The households an account has left, on its own page, where the person changes how the history of
-// each shows them (ADR-0018 §2, clarifications). Behind its release flag (CODE-20).
-
-const flags = {
-  'former-households': true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
+// each shows them (ADR-0018 §2, clarifications).
 
 /**
  * `household`, whose head is the test's account, with this week's plan published, and Alex, who just
@@ -92,7 +84,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }, testInfo) => {
       const { alex } = await left(page, accounts, account, testInfo);
-      const device = await deviceOf(browser, 'other', { flags, javaScriptEnabled });
+      const device = await deviceOf(browser, 'other', { javaScriptEnabled });
       try {
         const other = await device.newPage();
         await signIn(other, alex, '/');
@@ -131,7 +123,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }, testInfo) => {
       const { id } = await left(page, accounts, account, testInfo);
-      const device = await deviceOf(browser, 'head', { flags, javaScriptEnabled });
+      const device = await deviceOf(browser, 'head', { javaScriptEnabled });
       try {
         // With no other adult with an account, the head's leaving closes it.
         const head = await device.newPage();
@@ -188,18 +180,4 @@ test('a long name fits 320 px, also with text at 200% (UI-16)', async ({
     }, size);
     expect(scrollWidth, `text at ${size}`).toBe(clientWidth);
   }
-});
-
-test('is not there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}, testInfo) => {
-  await left(page, accounts, account, testInfo);
-  await forceFlags(context, baseURL, { ...flags, 'former-households': false });
-  await page.goto('/account');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account');
-  await expect(sectionOf(page)).toHaveCount(0);
 });

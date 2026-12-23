@@ -70,8 +70,16 @@ an address after it was given up, with a job, a school, a provider or a domain.
   household is paused, as ADR-0018 §8, clarification, sets out. Where it wasn't paused, lifting the
   suspension gives the role back if it proved unfounded or the owner recovered the account.
 
+> **Clarification (2026-12-23):** lifting a suspension doesn't give the head role back; a head can
+> propose the person as head again ([ADR-0018](0018-household-safety.md) §8, clarification).
+
 §1 and §2 record what the accepted ADRs already imply: ADR-0010 §1 and §8 and ADR-0018 §2 give the
 previous address no power over the account.
+
+> **Clarification (2026-12-23):** the notice's steps also say to make new recovery codes
+> ([ADR-0030](0030-recovery-codes-for-every-account.md) §1), after the passkeys and two-factor and
+> before changing the address back. Where it sends a head to the operator, it gives the account's id
+> as the reference to report it with. The id names nobody and gives no access.
 
 ### 3. Changing how an account signs in always asks for a factor
 

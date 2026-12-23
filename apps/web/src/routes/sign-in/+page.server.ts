@@ -2,6 +2,7 @@ import { signInWithPassword } from '@householdr/auth';
 import { fail, redirect } from '@sveltejs/kit';
 import { afterSignIn } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
+import { clientOf, keepBrowser } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ url }) => {
@@ -10,6 +11,8 @@ export const load: PageServerLoad = ({ url }) => {
     passwordChanged: url.searchParams.get('password') === 'changed',
     // Or after a new passkey was registered through one.
     passkeyAdded: url.searchParams.get('passkey') === 'added',
+    // Or after someone deleted their account (ADR-0010 §10).
+    accountDeleted: url.searchParams.get('account') === 'deleted',
   };
 };
 
@@ -19,13 +22,15 @@ export const actions = {
     const form = await request.formData();
     const email = form.get('email');
     const context = await authContext();
+    const client = clientOf({ request, cookies, getClientAddress });
     const result = await signInWithPassword(
       context,
       { email, password: form.get('password') },
-      { address: getClientAddress(), userAgent: request.headers.get('user-agent') },
+      client,
     );
     if (result.ok) {
       for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
+      keepBrowser(cookies, client);
       redirect(303, afterSignIn(url));
     }
     // The password was right, and two-factor is on: a code comes next (ADR-0010 §2).
@@ -33,6 +38,7 @@ export const actions = {
       for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
       redirect(303, '/sign-in/two-factor');
     }
+    if (result.error === 'suspended') redirect(303, '/suspended');
     // The e-mail address stays in the form; the password never comes back (UI-10).
     const typed = typeof email === 'string' ? email : '';
     if (result.error === 'wait') {

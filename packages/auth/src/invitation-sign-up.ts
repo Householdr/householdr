@@ -4,6 +4,7 @@ import {
   offeredLanguages,
   openInvitation,
 } from '@householdr/application';
+import type { JobQueue } from '@householdr/db';
 import * as v from 'valibot';
 import type { Cookie } from './cookies';
 import {
@@ -17,7 +18,7 @@ import type { Client } from './sign-in';
 import { signUpLinkAddress } from './sign-up';
 
 /** What joining a household with a new account needs from the app. */
-export type InvitationSignUpContext = PasskeySignUpContext;
+export type InvitationSignUpContext = PasskeySignUpContext & { queue: JobQueue };
 
 /** A field of the new account of someone accepting an invitation. */
 export type InvitationSignUpField = 'name' | 'language' | 'terms';
@@ -74,8 +75,8 @@ export async function invitationPasskeyOptions(
 }
 
 type JoinWithPasskeyResult =
-  /** Created, joined and signed in: the new session's cookie, and the household joined. */
-  | { ok: true; cookies: Cookie[]; householdId: string }
+  /** Created, joined and signed in: with the household, and the recovery codes, shown this once. */
+  | { ok: true; cookies: Cookie[]; householdId: string; recoveryCodes: string[] }
   /** The sign-up link no longer works, or its address has an account by now. */
   | { ok: false; error: 'expired' }
   /** The invitation no longer works. */
@@ -116,7 +117,7 @@ export async function joinWithPasskey(
     client,
     async (tx, accountId) => {
       const accepted = await acceptInvitation(
-        { db: tx, clock: context.clock },
+        { db: tx, clock: context.clock, queue: context.queue },
         accountId,
         invitationToken,
       );
@@ -131,5 +132,6 @@ export async function joinWithPasskey(
     return joined.invitationGone ? { ok: false, error: 'invitation' } : created;
   }
   if (!joined.householdId) throw new Error('Joined no household.');
-  return { ok: true, cookies: created.cookies, householdId: joined.householdId };
+  const { cookies, recoveryCodes } = created;
+  return { ok: true, cookies, householdId: joined.householdId, recoveryCodes };
 }

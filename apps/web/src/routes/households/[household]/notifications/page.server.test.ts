@@ -84,7 +84,9 @@ const withAlex = async (head: Awaited<ReturnType<typeof household>>) => {
     email: `alex-${crypto.randomUUID()}@example.org`,
     password: 'correct horse battery staple',
   });
-  expect(await acceptInvitation(test.context, alexAccount, link.token)).toMatchObject({ ok: true });
+  expect(await acceptInvitation({ ...test.context, queue }, alexAccount, link.token)).toMatchObject(
+    { ok: true },
+  );
   return alexAccount;
 };
 
@@ -140,7 +142,7 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
     await publishPlan(scheduler, { week: '2026-10-12' });
     // Monday 12 October 2026, 17:00 in Brussels.
     clock.advance(clock.now().until(Temporal.Instant.from('2026-10-12T15:00:00Z')));
-    const flags = settableFlags({ reminders: true });
+    const flags = settableFlags();
     await queueDueReminders({
       db,
       clock,
@@ -177,7 +179,7 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
     await queueDueReminders({
       db,
       clock,
-      flags: settableFlags({ reminders: true }),
+      flags: settableFlags(),
       pushOffered: false,
       queue,
       logger: recordingLogger(),

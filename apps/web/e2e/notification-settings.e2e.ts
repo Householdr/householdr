@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // The account's own notification settings (ADR-0014 §3, clarifications): a channel for each
 // category, the locked rows, quiet hours and the e-mail fallback, saved from the version
@@ -116,10 +116,8 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
-test('a member chooses how reminders reach them, once they are released (ADR-0014 §3)', async ({
+test('a member chooses how reminders reach them (ADR-0014 §3)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
@@ -127,10 +125,6 @@ test('a member chooses how reminders reach them, once they are released (ADR-001
   await signIn(page, account, `/households/${id}`);
   await page.goto('/notification-settings');
   const reminders = page.getByLabel('Reminders of tasks at set times');
-  await expect(reminders).toHaveCount(0);
-
-  await forceFlags(context, baseURL, { reminders: true });
-  await page.reload();
   await expect(reminders).toHaveValue('push');
   await expectAccessible(page, 'reminders to choose');
   await reminders.selectOption({ label: 'Only in the app' });

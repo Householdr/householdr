@@ -62,7 +62,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // A link works once.
       await page.goto(link);
-      await expect(page.getByText('This link has expired or was used already.')).toBeVisible();
+      await expect(page.getByText('This page has expired or was used already.')).toBeVisible();
       await expect(page.getByLabel('New password')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'link used');
       await page.getByRole('link', { name: 'Ask for a new link' }).click();
@@ -171,6 +171,7 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
   test('asks for a code while two-factor is on, and not again if no passkey was made', async ({
     page,
     browser,
+    accounts,
     account,
   }) => {
     const old = await deviceOf(browser, 'old');
@@ -184,10 +185,8 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await twoFactor.getByLabel('Code from the app').fill(totpCode(key));
     await twoFactor.getByLabel('Your current password').fill(account.password);
     await twoFactor.getByRole('button', { name: 'Turn on', exact: true }).click();
-    const codes = twoFactor
-      .getByRole('list', { name: 'Your recovery codes' })
-      .getByRole('listitem');
-    const recoveryCode = (await codes.first().textContent()) ?? '';
+    await expect(twoFactor.getByRole('status')).toHaveText('Two-factor authentication is on.');
+    const [recoveryCode = ''] = await accounts.giveRecoveryCodes(account.email);
     await old.close();
 
     await withAuthenticator(page);
@@ -196,7 +195,7 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     const section = page.getByRole('form', { name: 'Or add a new passkey' });
     const code = section.getByLabel('Code from your authenticator app, or a recovery code');
     const add = section.getByRole('button', { name: 'Add a new passkey' });
-    await code.fill('aaaaa-aaaaa');
+    await code.fill('AAAA-AAAA-AAAA-AAAA');
     await add.click();
     const summary = page.getByRole('region', { name: 'Adding a passkey didn’t work' });
     await expect(summary).toContainText('The code is incorrect');

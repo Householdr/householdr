@@ -1,6 +1,6 @@
 import { flagSource, stdoutLogger } from '@householdr/adapters';
-import { flagValues, membership, type Flags } from '@householdr/application';
-import { currentSession, sessionCookie } from '@householdr/auth';
+import { flagValues, isPaused, membership, type Flags } from '@householdr/application';
+import { currentSession, isSuspended, sessionCookie } from '@householdr/auth';
 import { error, redirect } from '@sveltejs/kit';
 import {
   sequence,
@@ -11,12 +11,14 @@ import {
 import { paraglideMiddleware } from './lib/paraglide/server.js';
 import { authContext, checkSessionSecret, checkTotpKeys } from './lib/server/auth';
 import { testFlagsCookie, withForcedFlags } from './lib/server/forced-flags';
+import { reportContact } from './lib/server/report-contact';
 import { securityHeaders } from './security';
 
 /** Runs once, before the server takes requests: an error here stops it. */
 export const init: ServerInit = () => {
   checkSessionSecret();
   checkTotpKeys();
+  reportContact();
 };
 
 /** The pages reached through a token link, from the link's own address to the page it leads to. */
@@ -37,6 +39,8 @@ const tokenLinkPages = new Set([
   '/unsubscribe',
   '/change-email/[token]',
   '/change-email',
+  '/approve-device/[code]',
+  '/approve-device',
 ]);
 
 /**
@@ -84,10 +88,11 @@ export const flag: Handle = ({ event, resolve }) => {
 export const authenticate: Handle = async ({ event, resolve }) => {
   event.locals.session = null;
   if (event.cookies.get(sessionCookie) !== undefined) {
-    const { auth } = await authContext();
+    const { auth, db } = await authContext();
     const { session, cookies } = await currentSession(auth, event.request.headers);
     for (const cookie of cookies) event.cookies.set(cookie.name, cookie.value, cookie.options);
-    event.locals.session = session;
+    // A suspended account can't be used (ADR-0018 §8, clarifications).
+    if (session && !(await isSuspended(db, session.accountId))) event.locals.session = session;
   }
   return resolve(event);
 };
@@ -98,7 +103,14 @@ const open = new Set([
   '/sign-in/passkey/options',
   '/sign-in/passkey',
   '/sign-in/two-factor',
+  '/sign-in/device',
+  '/sign-in/device/session',
+  // Where signing in to a suspended account leads; it says nothing of whose it is (ADR-0018 §8).
+  '/suspended',
+  // The link in a waiting device's QR code; the page it leads to needs a session (ADR-0010 §4).
+  '/approve-device/[code]',
   '/forgot-password',
+  '/recovery-code',
   '/reset-password',
   '/reset-password/passkey/options',
   '/reset-password/passkey',
@@ -136,6 +148,10 @@ export const guard: Handle = async ({ event, resolve }) => {
       ? await membership(await authContext(), session.accountId, householdId)
       : null;
     if (!member) error(404);
+    // Its adults with an account are suspended, so only a child gets here (ADR-0018 §8).
+    if (member.role === 'child' && (await isPaused(await authContext(), householdId))) {
+      redirect(303, '/paused');
+    }
     event.locals.membership = { householdId, member };
   }
   return resolve(event);

@@ -18,7 +18,9 @@ export const POST: RequestHandler = async ({ request, url, cookies }) => {
   });
   if (result.ok) {
     for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
-    return Response.json(result.options);
+    // With ten new recovery codes, if the one that came was the last (ADR-0030 §1).
+    const { options, recoveryCodes } = result;
+    return Response.json({ options, recoveryCodes });
   }
   if (result.error === 'wait') {
     const seconds = Math.ceil(result.until.since(context.clock.now()).total('seconds'));

@@ -1,8 +1,13 @@
 import { defineConfig } from 'vite';
 
-// The worker as one Node module with everything it uses bundled in, so its image needs no
-// node_modules (ADR-0008 §13).
+// The worker, and the operator's commands beside it, with everything they use bundled in, so their
+// image needs no node_modules (ADR-0008 §13).
 export default defineConfig({
-  build: { ssr: 'src/index.ts', outDir: 'build', target: 'node26' },
+  build: {
+    ssr: true,
+    outDir: 'build',
+    target: 'node26',
+    rolldownOptions: { input: ['src/index.ts', 'src/operator.ts'] },
+  },
   ssr: { noExternal: true },
 });

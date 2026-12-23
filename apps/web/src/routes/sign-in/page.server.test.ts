@@ -1,6 +1,6 @@
 import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
-import { currentSession, signInWithPassword } from '@householdr/auth';
+import { currentSession, signInWithPassword, suspendAccount } from '@householdr/auth';
 import {
   createTestAccount,
   testPasswordFactor,
@@ -10,6 +10,7 @@ import {
 } from '@householdr/auth/testing';
 import { isActionFailure, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { browserCookie } from '#lib/server/client.js';
 import { actions, load } from './+page.server';
 
 // The sign-in route maps the results of `auth` to a redirect or form errors (TEST-4), against a
@@ -30,6 +31,7 @@ afterAll(async () => {
 });
 
 const password = 'correct horse battery staple';
+const anyBrowser = expect.stringMatching(/^[\w-]{43}$/) as string;
 let next = 0;
 const newAccount = async () => {
   const email = `person-${String(++next)}@example.org`;
@@ -48,7 +50,7 @@ const submit = async (
   const event = {
     request: new Request(address, { method: 'POST', body }),
     url: new URL(address),
-    cookies: { set },
+    cookies: { get: () => undefined, set },
     getClientAddress: () => '192.0.2.1',
   } as unknown as Parameters<typeof actions.default>[0];
   try {
@@ -67,10 +69,12 @@ describe('the sign-in page (ADR-0010 §2)', () => {
     expect(opened('https://householdr.example.org/sign-in?password=changed')).toEqual({
       passwordChanged: true,
       passkeyAdded: false,
+      accountDeleted: false,
     });
     expect(opened('https://householdr.example.org/sign-in')).toEqual({
       passwordChanged: false,
       passkeyAdded: false,
+      accountDeleted: false,
     });
   });
 
@@ -79,14 +83,27 @@ describe('the sign-in page (ADR-0010 §2)', () => {
       load({
         url: new URL('https://householdr.example.org/sign-in?passkey=added'),
       } as unknown as Parameters<typeof load>[0]),
-    ).toEqual({ passwordChanged: false, passkeyAdded: true });
+    ).toEqual({ passwordChanged: false, passkeyAdded: true, accountDeleted: false });
+  });
+
+  it('says the account is deleted when deleting it led here (ADR-0010 §10)', () => {
+    const url = new URL('https://householdr.example.org/sign-in?account=deleted');
+    const event = { url };
+    expect(load(event as unknown as Parameters<typeof load>[0])).toEqual({
+      passwordChanged: false,
+      passkeyAdded: false,
+      accountDeleted: true,
+    });
   });
 
   it('sets the session’s cookie and goes to the account’s households', async () => {
     const email = await newAccount();
     const { thrown, set } = await submit({ email, password });
     expect(isRedirect(thrown) && thrown).toMatchObject({ status: 303, location: '/' });
-    expect(set).toHaveBeenCalledExactlyOnceWith(
+    // And the one its browser is recognised by (ADR-0010 §2, clarification).
+    expect(set).toHaveBeenCalledTimes(2);
+    expect(set).toHaveBeenCalledWith(browserCookie.name, anyBrowser, browserCookie.options);
+    expect(set).toHaveBeenCalledWith(
       '__Host-householdr.session_token',
       expect.any(String),
       expect.objectContaining({ path: '/', secure: true, httpOnly: true, sameSite: 'lax' }),
@@ -113,6 +130,15 @@ describe('the sign-in page (ADR-0010 §2)', () => {
       data: { email, error: 'incorrect' },
     });
     expect(JSON.stringify(returned)).not.toContain('not the password');
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('goes to the page that says the account is suspended, signing nobody in (ADR-0018 §8)', async () => {
+    const email = await newAccount();
+    const suspending = { email, reason: 'taken-over', caseNumber: '1' };
+    await suspendAccount(test.context, suspending, { preview: false });
+    const { thrown, set } = await submit({ email, password });
+    expect(isRedirect(thrown) && thrown).toMatchObject({ status: 303, location: '/suspended' });
     expect(set).not.toHaveBeenCalled();
   });
 

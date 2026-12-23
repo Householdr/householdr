@@ -56,8 +56,6 @@ const week = '2026-10-12';
 const monday = '2026-10-12';
 /** Monday 12 October 2026, 17:00 in Brussels, as cooking's window opens. */
 const opens = at('2026-10-12T15:00:00Z');
-const released = { reminders: true };
-
 /** A task at set times every day, on the day itself (ADR-0004 §4). */
 const daily = (name: string, fromTime: string, toTime: string) => ({
   name,
@@ -114,7 +112,7 @@ const household = async (given = [daily('Cook', '17:00', '19:00')], weeks = [wee
     db,
     queue,
     clock: h.clock,
-    flags: settableFlags(released),
+    flags: settableFlags(),
     pushOffered: true,
     logger: recordingLogger(),
   };
@@ -529,7 +527,7 @@ describe('queueDueReminders (ADR-0014 §4, §7)', () => {
     await queueDueReminders(context);
     expect(await preparePush(context, await jobFor(h))).toBeNull();
     goTo(h, at('2026-10-11T19:33:00Z'));
-    expect(await endUnavailable(h.head, { member: h.robin })).toEqual({ ok: true });
+    expect(await endUnavailable(h.head, { member: h.robin })).toMatchObject({ ok: true });
     expect(await dueAt(h)).toBe('2026-10-11T19:33:00.000Z');
     expect(await preparePush(context, await jobFor(h))).toBeNull();
     expect(await dueAt(h)).toBe('2026-10-12T05:30:00.000Z');
@@ -562,9 +560,9 @@ describe('queueDueReminders (ADR-0014 §4, §7)', () => {
     expect(await remindersIn(drafted.h)).toEqual([]);
   });
 
-  it('writes none while reminders aren’t released, and shows and sends none written before (CODE-20)', async () => {
+  it('writes none while reminders are switched off, and shows and sends none written before (ADR-0015 §4)', async () => {
     const { h, context } = await household();
-    const off = { ...context, flags: settableFlags({ ...released, reminders: false }) };
+    const off = { ...context, flags: settableFlags({ reminders: false }) };
     goTo(h, opens);
     await queueDueReminders(off);
     expect(await remindersIn(h)).toEqual([]);
@@ -623,7 +621,7 @@ describe('preparePush for a reminder (ADR-0014 §4, clarification)', () => {
     expect(await preparePush(context, await jobFor(h))).toBeNull();
     expect(await dueAt(h)).toBe('2026-10-12T16:30:00.000Z');
     goTo(h, opens.add({ minutes: 20 }));
-    expect(await endUnavailable(h.head, { member: h.robin })).toEqual({ ok: true });
+    expect(await endUnavailable(h.head, { member: h.robin })).toMatchObject({ ok: true });
     expect(await dueAt(h)).toBe('2026-10-12T15:20:00.000Z');
     expect(await preparePush(context, await jobFor(h))).toMatchObject({
       about: { tasks: [cookUntil(monday)] },
@@ -642,7 +640,7 @@ describe('preparePush for a reminder (ADR-0014 §4, clarification)', () => {
       },
       () => endUnavailable(h.head, { member: h.robin }),
     );
-    expect(ended).toEqual({ ok: true });
+    expect(ended).toMatchObject({ ok: true });
     expect(await dueAt(h)).toBe('2026-10-12T15:00:00.000Z');
   });
 
@@ -800,11 +798,11 @@ describe('the daily ceiling’s room for reminders (ADR-0014 §4, clarification)
     expect(await preparePush(context, await published(h))).not.toBeNull();
   });
 
-  it('leaves none while reminders aren’t released (CODE-20)', async () => {
+  it('leaves none while reminders are switched off (ADR-0015 §4)', async () => {
     const { h, account, context } = await household();
     goTo(h, at('2026-10-12T08:00:00Z'));
     await sent(account, h, 3);
-    const off = { ...context, flags: settableFlags({ ...released, reminders: false }) };
+    const off = { ...context, flags: settableFlags({ reminders: false }) };
     expect(await preparePush(off, await published(h))).not.toBeNull();
   });
 });

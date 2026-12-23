@@ -1,5 +1,6 @@
 import { joinWithPasskey } from '@householdr/auth';
 import { authContext } from '#lib/server/auth.js';
+import { clientOf, keepBrowser } from '#lib/server/client.js';
 import { invitationCookie } from '#lib/server/invitation-link.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
@@ -12,21 +13,24 @@ import type { RequestHandler } from './$types';
 export const POST: RequestHandler = async ({ request, url, cookies, getClientAddress }) => {
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
+  const client = clientOf({ request, cookies, getClientAddress });
   const result = await joinWithPasskey(
     await authContext(),
     cookies.get(signUpCookie.name),
     cookies.get(invitationCookie.name),
     request.headers,
     body,
-    { address: getClientAddress(), userAgent: request.headers.get('user-agent') },
+    client,
   );
   if (!result.ok) {
     const fields = result.error === 'invalid' ? { fields: result.fields } : {};
     return Response.json({ error: result.error, ...fields }, { status: 400 });
   }
   for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
+  keepBrowser(cookies, client);
   // Both links are used up (ADR-0010 §1, §5).
   cookies.delete(signUpCookie.name, signUpCookie.options);
   cookies.delete(invitationCookie.name, invitationCookie.options);
-  return Response.json({ household: result.householdId });
+  const { householdId: household, recoveryCodes } = result;
+  return Response.json({ household, recoveryCodes });
 };

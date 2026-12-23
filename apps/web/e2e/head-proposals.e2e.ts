@@ -1,14 +1,8 @@
 import type { TestInfo } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // A head asks a member to become head, who accepts, and a head steps down (ADR-0010 §3, ADR-0018
 // §4, with their clarifications).
-
-const flags = { 'head-proposals': true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** Ash Lane, whose head is the test's account, and Alex, both with two factors. */
 const household = async (
@@ -44,7 +38,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByText('Asked to become head. Waiting for their answer.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'asked');
 
-      const device = await deviceOf(browser, 'alex', { flags, javaScriptEnabled });
+      const device = await deviceOf(browser, 'alex', { javaScriptEnabled });
       const other = await device.newPage();
       await signIn(other, alex, `/households/${id}`);
       const question = other.getByRole('region', { name: 'Will you become head?' });

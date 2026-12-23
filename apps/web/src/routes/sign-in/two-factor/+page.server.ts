@@ -1,10 +1,13 @@
-import { codeAwaited, signInWithCode } from '@householdr/auth';
+import { codeAwaited, currentSession, signInWithCode } from '@householdr/auth';
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { clientOf, keepBrowser } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The step after a right password, for an account with two-factor on (ADR-0010 §2). */
-export const load: PageServerLoad = async ({ request }) => {
+export const load: PageServerLoad = async ({ locals, request }) => {
+  // The action just signed in with the last recovery code, and shows ten new ones.
+  if (request.method === 'POST' && locals.session) return;
   // Without a step that waits for a code, signing in starts with the password.
   if (!(await codeAwaited(await authContext(), request.headers))) redirect(303, '/sign-in');
 };
@@ -16,20 +19,34 @@ type Field = 'code' | 'recoveryCode';
  * Signs in with the code in `field`, and goes where a password sign-in goes. Codes never come back
  * into the page (ADR-0011 §6, clarification).
  */
-async function signInWith(field: Field, { request, cookies, getClientAddress }: RequestEvent) {
+async function signInWith(
+  field: Field,
+  { locals, request, cookies, getClientAddress }: RequestEvent,
+) {
   const form = await request.formData();
   const context = await authContext();
+  const client = clientOf({ request, cookies, getClientAddress });
   const result = await signInWithCode(
     context,
     request.headers,
     { [field]: form.get(field) },
-    { address: getClientAddress(), userAgent: request.headers.get('user-agent') },
+    client,
   );
   if (result.ok) {
     for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
+    keepBrowser(cookies, client);
+    if (result.recoveryCodes) {
+      // The last one was used, so ten new ones come first (ADR-0030 §1), on a page of this session.
+      const cookie = result.cookies
+        .map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
+        .join('; ');
+      locals.session = (await currentSession(context.auth, new Headers({ cookie }))).session;
+      return { recoveryCodes: result.recoveryCodes };
+    }
     // The account's household, or the list of them (ADR-0005 §1).
     redirect(303, '/');
   }
+  if (result.error === 'suspended') redirect(303, '/suspended');
   if (result.error === 'wait') {
     const seconds = result.until.since(context.clock.now()).total('seconds');
     return fail(429, { field, error: result.error, seconds: Math.ceil(seconds) });
