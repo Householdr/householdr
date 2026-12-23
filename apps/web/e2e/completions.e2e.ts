@@ -12,7 +12,6 @@ const flags = {
   onboarding: true,
   plans: true,
   completions: true,
-  'activity-log': true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {

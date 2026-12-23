@@ -31,49 +31,10 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'household-settings': {
-    kind: 'release',
-    description: "Changing a household's name, country, time zone and language (ADR-0007 §2).",
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'activity-log': {
-    kind: 'release',
-    description: "A household's activity log, which every member sees (ADR-0018 §5).",
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  shares: {
-    kind: 'release',
-    description: "Members' shares, which heads set (ADR-0001 §4, ADR-0007 §2 step 6).",
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'two-factor': {
     kind: 'release',
     description:
       'Two-factor codes from an authenticator app, with recovery codes, for accounts with a password: turning them on and off on the security page, and asking for a code after the password and with a new password from a reset link (ADR-0010 §2, §3, §8).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  tasks: {
-    kind: 'release',
-    description:
-      'A household’s tasks: the list, and heads adding, changing and removing custom tasks on a simple frequency (ADR-0001 §1–§2, ADR-0004 §3–§4, ADR-0007 §2, ADR-0019 §5).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  templates: {
-    kind: 'release',
-    description:
-      'Heads choosing tasks from the template catalogue, grouped by area, while setting up and from the task list; a template the household has a copy of isn’t offered again. Questions about the home tick the tasks that suit it, and tasks that follow an outside calendar, such as waste collection, get their days from a guided schedule (ADR-0007 §2 steps 3 to 5 with their clarifications, §6). Turn it on with tasks.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  comparisons: {
-    kind: 'release',
-    description:
-      'The comparison game, for a member’s own burdens, and what their answers change (ADR-0003 §3a, §5).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
@@ -182,13 +143,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'account-page': {
-    kind: 'release',
-    description:
-      'The account’s own page, where its holder corrects their name (ADR-0012 §6, ADR-0010 §1, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'profile-corrections': {
     kind: 'release',
     description:
@@ -220,7 +174,7 @@ export const flags = {
   'data-export': {
     kind: 'release',
     description:
-      'Download my data, on the account’s own page: asking for a JSON file with everything about the account, which the worker builds and which is kept 24 hours (ADR-0012 §5–§6, clarification). Turn it on with account-page, and only once it is settled which names the file shows of a household the account has left.',
+      'Download my data, on the account’s own page: asking for a JSON file with everything about the account, which the worker builds and which is kept 24 hours (ADR-0012 §5–§6, clarification). Turn it on only once it is settled which names the file shows of a household the account has left.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

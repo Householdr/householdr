@@ -6,7 +6,7 @@ import { forgetMail, mailTo } from './mail';
 // worker, announced by e-mail (ADR-0014 §2) and downloaded while signed in. Behind its release flag
 // (CODE-20).
 
-const flags = { 'sign-in': true, onboarding: true, 'account-page': true, 'data-export': true };
+const flags = { 'sign-in': true, onboarding: true, 'data-export': true };
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {

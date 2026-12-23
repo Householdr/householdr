@@ -23,8 +23,6 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const on = { flags: { tasks: true, templates: true } };
-
 /** A household in Brussels, its founding head with two factors, and their recycling to put out. */
 const founded = async () => {
   const accountId = await createTestAccount(test.context.auth, {
@@ -86,7 +84,7 @@ const opened = (locals: object, task: string) =>
 
 /** Sends the form of task `task`'s days, with `fields`. */
 const sent = (
-  locals: { flags: object; membership: { householdId: string } },
+  locals: { membership: { householdId: string } },
   task: string,
   fields: [string, string][],
 ) => {
@@ -110,7 +108,7 @@ const wednesdays: [string, string][] = [
 describe('setup’s step 5 (ADR-0007 §2)', () => {
   it('lists the tasks that follow an outside calendar, and what the head just did', async () => {
     const { membership, bin, dinner } = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     expect(await listed(locals, '?added=2')).toMatchObject({
       household: 'Ash Lane',
       tasks: [{ id: bin, name: 'Put out the recycling', frequency: 'biweekly' }],
@@ -130,7 +128,7 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
 
   it('shows a task’s simple frequency as a rule, its weekdays and first date still to give', async () => {
     const { membership, bin, dinner } = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     expect(await opened(locals, bin)).toEqual({
       household: 'Ash Lane',
       task: {
@@ -159,7 +157,7 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
 
   it('saves its days, then leads back to the list', async () => {
     const { membership, bin } = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     expect(await sent(locals, bin, wednesdays)).toBe(
       `/households/${membership.householdId}/tasks/calendar?saved=${bin}`,
     );
@@ -170,7 +168,7 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
 
   it('shows the day of the month it is on, which its form asks for again', async () => {
     const { membership, bin } = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     const monthly: [string, string][] = [
       ['version', '1'],
       ['rule-0-kind', 'months'],
@@ -187,7 +185,7 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
 
   it('takes no two-weekly days without the first date, which says which weeks (ADR-0004 §3)', async () => {
     const { membership, bin } = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     const undated = wednesdays.map(([field, value]): [string, string] => [
       field,
       field === 'rule-0-start' ? '' : value,
@@ -200,7 +198,7 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
 
   it('gives a task dates of its own when asked, leaving the task that shared them (ADR-0004 §1)', async () => {
     const { membership, bin, dinner } = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     const context = { db: test.context.db, clock: test.context.clock, ...membership };
     const shared = await editTask(context, {
       ...{ taskId: dinner, version: 1, duration: 45, frequency: 'shared', sharedWith: bin },
@@ -223,7 +221,7 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
 
   it('adds a row without saving, and keeps what was sent when it won’t do (UI-10)', async () => {
     const { membership, bin, dinner } = await founded();
-    const locals = { ...on, membership };
+    const locals = { membership };
     expect(await sent(locals, bin, [...wednesdays, ['change', 'add-extra']])).toMatchObject({
       values: { rules: [{ days: ['3'] }], extraDates: [''], version: 1 },
     });
@@ -244,18 +242,18 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
     expect(await sent(locals, dinner, wednesdays)).toBe(404);
   });
 
-  it('is there for heads only, and only with its flag and the tasks’', async () => {
+  it('is there for heads only', async () => {
     const { membership, bin } = await founded();
     const adult = { ...membership, member: { ...membership.member, role: 'adult' } };
-    const refusals = [
-      [{ ...on, membership: adult }, 403],
-      [{ flags: { tasks: true, templates: false }, membership }, 404],
-      [{ flags: { tasks: false, templates: true }, membership }, 404],
-    ] as const;
-    for (const [locals, status] of refusals) {
-      expect(await listed(locals)).toBe(status);
-      expect(await opened(locals, bin)).toBe(status);
-      expect(await sent(locals, bin, wednesdays)).toBe(status);
-    }
+    const locals = { membership: adult };
+    expect(await listed(locals)).toBe(403);
+    expect(await opened(locals, bin)).toBe(403);
+    expect(await sent(locals, bin, wednesdays)).toBe(403);
+  });
+
+  it('is not found outside a household', async () => {
+    const { bin } = await founded();
+    expect(await listed({ membership: null })).toBe(404);
+    expect(await opened({ membership: null }, bin)).toBe(404);
   });
 });

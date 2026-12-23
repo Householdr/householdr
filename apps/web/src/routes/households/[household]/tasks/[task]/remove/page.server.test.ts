@@ -59,8 +59,6 @@ const founded = async () => {
   return { context, membership: membershipOf, taskId: task.taskId };
 };
 
-const on = { flags: { tasks: true } };
-
 const opened = async (locals: object, task: string) => {
   try {
     return await load({ locals, params: { task } } as unknown as Parameters<typeof load>[0]);
@@ -94,7 +92,7 @@ const removed = async (
 describe('removing a task (ADR-0001 §2)', () => {
   it('asks a head about the task as it is now', async () => {
     const { membership, taskId } = await founded();
-    expect(await opened({ ...on, membership }, taskId)).toEqual({
+    expect(await opened({ membership }, taskId)).toEqual({
       household: 'Ash Lane',
       task: { ...vacuum, id: taskId, version: 1, sharedWith: [], constraints: [] },
     });
@@ -102,29 +100,29 @@ describe('removing a task (ADR-0001 §2)', () => {
 
   it('removes it, and leads back to the tasks, which say so', async () => {
     const { membership, taskId } = await founded();
-    expect(await removed({ ...on, membership }, taskId, '1')).toEqual({
+    expect(await removed({ membership }, taskId, '1')).toEqual({
       status: 303,
       location: `/households/${membership.householdId}/tasks?task=removed`,
     });
-    expect(await opened({ ...on, membership }, taskId)).toBe(404);
+    expect(await opened({ membership }, taskId)).toBe(404);
   });
 
   it('removes nothing changed since, and gives the task now (ADR-0019 §5)', async () => {
     const { context, membership, taskId } = await founded();
     await editTask(context, { ...vacuum, taskId, version: 1, name: 'Hoover' });
-    const late = await removed({ ...on, membership }, taskId, '1');
+    const late = await removed({ membership }, taskId, '1');
     expect(isActionFailure(late) && late).toMatchObject({
       status: 409,
       data: { conflict: { current: { ...vacuum, id: taskId, name: 'Hoover', version: 2 } } },
     });
-    expect(await opened({ ...on, membership }, taskId)).toMatchObject({ task: { version: 2 } });
+    expect(await opened({ membership }, taskId)).toMatchObject({ task: { version: 2 } });
   });
 
   it('names a template’s copy in each reader’s language, now and in a conflict (ADR-0016 §6)', async () => {
     const { context, membership, taskId } = await founded();
     await followTemplate(context, taskId, 'clean-oven');
     const named = async (locale: 'en' | 'nl') => {
-      const page = await inLanguage(locale, () => opened({ ...on, membership }, taskId));
+      const page = await inLanguage(locale, () => opened({ membership }, taskId));
       return typeof page === 'number' ? page : page.task.name;
     };
     expect(await named('en')).toBe('Clean the oven');
@@ -138,7 +136,7 @@ describe('removing a task (ADR-0001 §2)', () => {
       version: 1,
     });
     expect(edited).toMatchObject({ ok: true });
-    const late = await inLanguage('nl', () => removed({ ...on, membership }, taskId, '1'));
+    const late = await inLanguage('nl', () => removed({ membership }, taskId, '1'));
     expect(isActionFailure(late) && late).toMatchObject({
       status: 409,
       data: { conflict: { current: { name: 'De oven poetsen', duration: 45, version: 2 } } },
@@ -149,32 +147,29 @@ describe('removing a task (ADR-0001 §2)', () => {
     const { membership, taskId } = await founded();
     const theirs = await founded();
     for (const task of [theirs.taskId, crypto.randomUUID(), 'vacuum']) {
-      expect(await opened({ ...on, membership }, task)).toBe(404);
-      expect(await removed({ ...on, membership }, task, '1')).toBe(404);
+      expect(await opened({ membership }, task)).toBe(404);
+      expect(await removed({ membership }, task, '1')).toBe(404);
     }
-    await removed({ ...on, membership }, taskId, '1');
-    expect(await removed({ ...on, membership }, taskId, '1')).toBe(404);
+    await removed({ membership }, taskId, '1');
+    expect(await removed({ membership }, taskId, '1')).toBe(404);
   });
 
   it('refuses a version no task has, as only a tampered form sends', async () => {
     const { membership, taskId } = await founded();
-    expect(await removed({ ...on, membership }, taskId, '')).toBe(400);
-    expect(await opened({ ...on, membership }, taskId)).toMatchObject({ task: { version: 1 } });
+    expect(await removed({ membership }, taskId, '')).toBe(400);
+    expect(await opened({ membership }, taskId)).toMatchObject({ task: { version: 1 } });
   });
 
   it('is forbidden to anyone but a head with two factors (ADR-0001 §2)', async () => {
     const { membership, taskId } = await founded();
     const adult = { ...membership, member: { ...membership.member, role: 'adult' } };
-    expect(await opened({ ...on, membership: adult }, taskId)).toBe(403);
-    expect(await removed({ ...on, membership: adult }, taskId, '1')).toBe(403);
-    expect(await opened({ ...on, membership }, taskId)).toMatchObject({ task: { version: 1 } });
+    expect(await opened({ membership: adult }, taskId)).toBe(403);
+    expect(await removed({ membership: adult }, taskId, '1')).toBe(403);
+    expect(await opened({ membership }, taskId)).toMatchObject({ task: { version: 1 } });
   });
 
-  it('is not found until the tasks’ flag is on (CODE-20), or outside a household', async () => {
-    const { membership, taskId } = await founded();
-    const off = { flags: { tasks: false } };
-    expect(await opened({ ...off, membership }, taskId)).toBe(404);
-    expect(await removed({ ...off, membership }, taskId, '1')).toBe(404);
-    expect(await opened({ ...on, membership: null }, taskId)).toBe(404);
+  it('is not found outside a household', async () => {
+    const { taskId } = await founded();
+    expect(await opened({ membership: null }, taskId)).toBe(404);
   });
 });

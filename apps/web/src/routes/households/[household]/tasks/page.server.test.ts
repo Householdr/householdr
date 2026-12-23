@@ -48,8 +48,6 @@ const founded = async () => {
 };
 
 type Membership = Awaited<ReturnType<typeof founded>>;
-const on = { flags: { tasks: true } };
-
 const opened = async (locals: object, url = new URL('https://householdr.example.org/')) => {
   try {
     return await load({ locals, url } as unknown as Parameters<typeof load>[0]);
@@ -112,7 +110,7 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
   it('shows a head the tasks, and the days a new one can start on', async () => {
     const membership = await founded();
     // The test clock reads 10:00 on 8 October 2026 in Brussels.
-    expect(await opened({ ...on, membership })).toEqual({
+    expect(await opened({ membership })).toEqual({
       household: 'Ash Lane',
       tasks: [],
       oneOffs: [],
@@ -130,15 +128,15 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
   it('shows a template’s copy in each reader’s language, in order among the household’s own (ADR-0016 §6)', async () => {
     const membership = await founded();
     for (const name of ['Collect parcels', 'Oven', 'Dishes']) {
-      await add({ ...on, membership }, { ...vacuum, name });
+      await add({ membership }, { ...vacuum, name });
     }
-    const listed = await opened({ ...on, membership });
+    const listed = await opened({ membership });
     if (typeof listed === 'number') throw new Error('Not shown');
     const oven = listed.tasks.find((task) => task.name === 'Oven');
     if (!oven) throw new Error('No oven');
     await followTemplate({ db: test.context.db, ...membership }, oven.id, 'clean-oven');
     const names = async (locale: 'en' | 'nl') => {
-      const shown = await inLanguage(locale, () => opened({ ...on, membership }));
+      const shown = await inLanguage(locale, () => opened({ membership }));
       return typeof shown === 'number' ? shown : shown.tasks.map((task) => task.name);
     };
     expect(await names('en')).toEqual(['Clean the oven', 'Collect parcels', 'Dishes']);
@@ -148,21 +146,19 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
   it('says a task is removed when the task’s own page leads back after removing it', async () => {
     const membership = await founded();
     const back = new URL('https://householdr.example.org/?task=removed');
-    expect(await opened({ ...on, membership }, back)).toMatchObject({ removed: true });
+    expect(await opened({ membership }, back)).toMatchObject({ removed: true });
   });
 
   it('says how many tasks the catalogue added when its page leads here, and nothing for anything else (ADR-0007 §2)', async () => {
     const membership = await founded();
-    const count = async (query: string, templates = true) => {
+    const count = async (query: string) => {
       const shown = await opened(
-        { flags: { tasks: true, templates }, membership },
+        { membership },
         new URL(`https://householdr.example.org/?${query}`),
       );
       return typeof shown === 'number' ? shown : shown.added;
     };
     expect(await count('added=3')).toBe(3);
-    // Not while the catalogue's flag is off (CODE-20).
-    expect(await count('added=3', false)).toBe(0);
     for (const query of [
       'added=0',
       'added=-2',
@@ -177,13 +173,13 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
 
   it('adds tasks that roll over or lapse, says so, and lists them (ADR-0002 §2, ADR-0004 §3)', async () => {
     const membership = await founded();
-    expect(await add({ ...on, membership }, { ...vacuum, name: ' Vacuum ' })).toEqual({
+    expect(await add({ membership }, { ...vacuum, name: ' Vacuum ' })).toEqual({
       added: 'Vacuum',
     });
-    expect(
-      await add({ ...on, membership }, { ...vacuum, name: 'Bins out', onMiss: 'lapse' }),
-    ).toEqual({ added: 'Bins out' });
-    expect(await opened({ ...on, membership })).toMatchObject({
+    expect(await add({ membership }, { ...vacuum, name: 'Bins out', onMiss: 'lapse' })).toEqual({
+      added: 'Bins out',
+    });
+    expect(await opened({ membership })).toMatchObject({
       tasks: [
         { name: 'Bins out', duration: 30, frequency: 'weekly', onMiss: 'lapse' },
         { name: 'Vacuum', duration: 30, frequency: 'weekly', onMiss: 'roll over' },
@@ -202,8 +198,8 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
       everyUnit: 'weeks',
       start: '2026-10-08',
     };
-    expect(await add({ ...on, membership }, oven)).toEqual({ added: 'Oven' });
-    expect(await opened({ ...on, membership })).toMatchObject({
+    expect(await add({ membership }, oven)).toEqual({ added: 'Oven' });
+    expect(await opened({ membership })).toMatchObject({
       tasks: [
         {
           name: 'Oven',
@@ -214,7 +210,7 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
         },
       ],
     });
-    const refused = await add({ ...on, membership }, { ...oven, everyCount: '' });
+    const refused = await add({ membership }, { ...oven, everyCount: '' });
     expect(isActionFailure(refused) && refused.data).toMatchObject({ invalid: ['everyCount'] });
   });
 
@@ -233,7 +229,7 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
       },
     );
     expect(added).toMatchObject({ ok: true });
-    expect(await opened({ ...on, membership })).toMatchObject({
+    expect(await opened({ membership })).toMatchObject({
       tasks: [
         {
           name: 'Vacuum',
@@ -268,8 +264,8 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
       extraDates: ['2026-12-24', ''],
       exceptionDates: [''],
     };
-    expect(await add({ ...on, membership }, recycling)).toEqual({ added: 'Recycling' });
-    expect(await opened({ ...on, membership })).toMatchObject({
+    expect(await add({ membership }, recycling)).toEqual({ added: 'Recycling' });
+    expect(await opened({ membership })).toMatchObject({
       tasks: [
         {
           name: 'Recycling',
@@ -298,27 +294,27 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
     };
     const rule = { kind: 'months', every: '2', days: [], which: [], day: '', start: '2026-10-31' };
     const added = { kind: 'weeks', every: '1', days: [], which: [], day: '1', start: '' };
-    expect(await add({ ...on, membership }, { ...typed, change: 'add-rule' })).toMatchObject({
+    expect(await add({ membership }, { ...typed, change: 'add-rule' })).toMatchObject({
       values: { name: 'Vacuum', rules: [rule, added], extraDates: ['2026-12-24'] },
     });
-    expect(await add({ ...on, membership }, { ...typed, change: 'remove-rule-0' })).toMatchObject({
+    expect(await add({ membership }, { ...typed, change: 'remove-rule-0' })).toMatchObject({
       values: { rules: [], extraDates: ['2026-12-24'] },
     });
-    expect(await add({ ...on, membership }, { ...typed, change: 'add-exception' })).toMatchObject({
+    expect(await add({ membership }, { ...typed, change: 'add-exception' })).toMatchObject({
       values: { rules: [rule], exceptionDates: [''] },
     });
-    expect(await add({ ...on, membership }, { ...typed, change: 'remove-extra-0' })).toMatchObject({
+    expect(await add({ membership }, { ...typed, change: 'remove-extra-0' })).toMatchObject({
       values: { extraDates: [] },
     });
-    expect(await opened({ ...on, membership })).toMatchObject({ tasks: [] });
+    expect(await opened({ membership })).toMatchObject({ tasks: [] });
   });
 
   it('adds a task on another task’s dates, which the list says (ADR-0004 §1)', async () => {
     const membership = await founded();
-    expect(await add({ ...on, membership }, { ...vacuum, name: 'Bins out' })).toEqual({
+    expect(await add({ membership }, { ...vacuum, name: 'Bins out' })).toEqual({
       added: 'Bins out',
     });
-    const page = await opened({ ...on, membership });
+    const page = await opened({ membership });
     if (typeof page === 'number') throw new Error(`No page: ${String(page)}`);
     const [bins] = page.shareable;
     if (!bins) throw new Error('Nothing to share.');
@@ -333,8 +329,8 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
       'rule-0-every': '1',
       'rule-0-start': '2026-10-08',
     };
-    expect(await add({ ...on, membership }, back)).toEqual({ added: 'Bins in' });
-    expect(await opened({ ...on, membership })).toMatchObject({
+    expect(await add({ membership }, back)).toEqual({ added: 'Bins in' });
+    expect(await opened({ membership })).toMatchObject({
       tasks: [
         { name: 'Bins in', frequency: 'weekly', sharedWith: ['Bins out'] },
         { name: 'Bins out', frequency: 'weekly', sharedWith: ['Bins in'] },
@@ -344,7 +340,7 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
 
   it('starts a task today when no day is sent', async () => {
     const membership = await founded();
-    expect(await add({ ...on, membership }, { ...vacuum, start: '' })).toEqual({
+    expect(await add({ membership }, { ...vacuum, start: '' })).toEqual({
       added: 'Vacuum',
     });
   });
@@ -358,39 +354,35 @@ describe('a household’s tasks page (ADR-0001 §1)', () => {
       start: '2026-10-07',
       onMiss: 'never',
     };
-    const refused = await add({ ...on, membership }, typed);
+    const refused = await add({ membership }, typed);
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 400,
       data: { invalid: ['name', 'duration', 'frequency', 'start', 'onMiss'], values: typed },
     });
-    expect(await opened({ ...on, membership })).toMatchObject({ tasks: [] });
+    expect(await opened({ membership })).toMatchObject({ tasks: [] });
   });
 
   it('shows other members the tasks, but adds none of theirs (ADR-0001 §2)', async () => {
     const head = await founded();
-    await add({ ...on, membership: head }, vacuum);
+    await add({ membership: head }, vacuum);
     const adult = asAdult(head);
-    expect(await opened({ ...on, membership: adult })).toMatchObject({
+    expect(await opened({ membership: adult })).toMatchObject({
       tasks: [{ name: 'Vacuum' }],
       mayChangeTasks: false,
     });
-    expect(await add({ ...on, membership: adult }, vacuum)).toBe(403);
+    expect(await add({ membership: adult }, vacuum)).toBe(403);
   });
 
   it('is forbidden to a member who can’t view it', async () => {
     const { householdId, member } = await founded();
     const profile = { householdId, member: { ...member, hasAccount: false } };
-    expect(await opened({ ...on, membership: profile })).toBe(403);
-    expect(await add({ ...on, membership: profile }, vacuum)).toBe(403);
+    expect(await opened({ membership: profile })).toBe(403);
+    expect(await add({ membership: profile }, vacuum)).toBe(403);
   });
 
-  it('is not found until the tasks’ flag is on (CODE-20), or outside a household', async () => {
-    const membership = await founded();
-    const off = { flags: { tasks: false } };
-    expect(await opened({ ...off, membership })).toBe(404);
-    expect(await add({ ...off, membership }, vacuum)).toBe(404);
-    expect(await opened({ ...on, membership: null })).toBe(404);
-    expect(await add({ ...on, membership: null }, vacuum)).toBe(404);
+  it('is not found outside a household', async () => {
+    expect(await opened({ membership: null })).toBe(404);
+    expect(await add({ membership: null }, vacuum)).toBe(404);
   });
 });
 
@@ -398,16 +390,16 @@ describe('one-off tasks on the tasks page (ADR-0004 §4, ADR-0006 §3)', () => {
   it('lets every member with an account add one, and lists them by date', async () => {
     const head = await founded();
     const adult = asAdult(head);
-    expect(await addOneOff({ ...on, membership: adult }, shelf)).toEqual({
+    expect(await addOneOff({ membership: adult }, shelf)).toEqual({
       addedOneOff: 'Fix the shelf',
     });
     expect(
       await addOneOff(
-        { ...on, membership: head },
+        { membership: head },
         { ...shelf, name: 'Post the parcel', date: '2026-10-09', deadline: '2026-10-16' },
       ),
     ).toEqual({ addedOneOff: 'Post the parcel' });
-    expect(await opened({ ...on, membership: adult })).toMatchObject({
+    expect(await opened({ membership: adult })).toMatchObject({
       oneOffs: [
         {
           name: 'Post the parcel',
@@ -426,18 +418,16 @@ describe('one-off tasks on the tasks page (ADR-0004 §4, ADR-0006 §3)', () => {
   it('keeps what was typed in the one-off form, and names the fields that won’t do (UI-10)', async () => {
     const membership = await founded();
     const typed = { ...shelf, name: ' ', date: '2026-10-07', deadline: '2026-10-01' };
-    const refused = await addOneOff({ ...on, membership }, typed);
+    const refused = await addOneOff({ membership }, typed);
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 400,
       data: { invalidOneOff: ['name', 'date', 'deadline'], oneOffValues: typed },
     });
   });
 
-  it('is forbidden to a profile without an account, and not found while the tasks’ flag is off', async () => {
+  it('is forbidden to a profile without an account', async () => {
     const { householdId, member } = await founded();
     const profile = { householdId, member: { ...member, hasAccount: false } };
-    expect(await addOneOff({ ...on, membership: profile }, shelf)).toBe(403);
-    const off = { flags: { tasks: false } };
-    expect(await addOneOff({ ...off, membership: { householdId, member } }, shelf)).toBe(404);
+    expect(await addOneOff({ membership: profile }, shelf)).toBe(403);
   });
 });

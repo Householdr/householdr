@@ -74,7 +74,7 @@ describe('the activity page (ADR-0018 §5)', () => {
         version: 1,
       },
     );
-    expect(await opened({ flags: { 'activity-log': true }, membership: head })).toEqual({
+    expect(await opened({ membership: head })).toEqual({
       timeZone: 'Europe/Brussels',
       entries: [
         {
@@ -95,7 +95,7 @@ describe('the activity page (ADR-0018 §5)', () => {
     // Starting it lists what was set for others before, by name: nothing here (ADR-0007 §2).
     test.context.clock.advance({ hours: 1 });
     await startHousehold({ ...test.context, ...head }, { when: 'week start' });
-    expect(await opened({ flags: { 'activity-log': true }, membership: head })).toMatchObject({
+    expect(await opened({ membership: head })).toMatchObject({
       entries: [
         {
           actor: 'Robin',
@@ -110,8 +110,7 @@ describe('the activity page (ADR-0018 §5)', () => {
         { action: 'household.name', setBeforeStart: null },
       ],
     });
-    expect(await opened({ flags: { 'activity-log': false }, membership: head })).toBe(404);
-    expect(await opened({ flags: { 'activity-log': true }, membership: null })).toBe(404);
+    expect(await opened({ membership: null })).toBe(404);
   });
 
   it('shows whose share and days away a head changed after the start, never a value', async () => {
@@ -150,7 +149,7 @@ describe('the activity page (ADR-0018 §5)', () => {
     const day = today.add({ days: 1 }).toString();
     await addAbsence(context, { member: sam.memberId, firstDay: day, lastDay: day });
     // Whom, and nothing that says the share or the days (ADR-0018 §5).
-    expect(await opened({ flags: { 'activity-log': true }, membership: head })).toEqual({
+    expect(await opened({ membership: head })).toEqual({
       timeZone: 'Europe/Brussels',
       entries: [
         {
@@ -254,9 +253,7 @@ describe('the activity page (ADR-0018 §5)', () => {
     const moved = { assignment: item.id, version: item.version, member: other.id };
     expect(await moveAssignment(context, moved)).toEqual({ ok: true });
     const tasks = async (locale: 'en' | 'nl') => {
-      const page = await inLanguage(locale, () =>
-        opened({ flags: { 'activity-log': true }, membership: head }),
-      );
+      const page = await inLanguage(locale, () => opened({ membership: head }));
       if (typeof page === 'number') return page;
       return [...new Set(page.entries.flatMap(({ task }) => (task === null ? [] : [task])))];
     };

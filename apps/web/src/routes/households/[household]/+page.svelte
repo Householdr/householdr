@@ -128,7 +128,7 @@
   {/if}
 
   <!-- Step 4 of setting up, for heads, until the household has started (ADR-0007 §2). -->
-  {#if data.flags.templates && data.flags.tasks && data.mayStart}
+  {#if data.mayStart}
     <section aria-labelledby="choose-tasks" class="flex flex-col gap-4 rounded-lg border p-4">
       <h2 id="choose-tasks" class="text-lg font-semibold">{m['household.tasks-title']()}</h2>
       <p>{m['household.tasks-intro']()}</p>
@@ -394,7 +394,7 @@
         {m['household.notifications']()}
       </a>
     {/if}
-    {#if data.flags['household-settings'] && data.mayChangeSettings}
+    {#if data.mayChangeSettings}
       <a
         href={resolve('/households/[household]/settings', params)}
         class="underline underline-offset-4"
@@ -402,14 +402,12 @@
         {m['household.settings']()}
       </a>
     {/if}
-    {#if data.flags['activity-log']}
-      <a
-        href={resolve('/households/[household]/activity', params)}
-        class="underline underline-offset-4"
-      >
-        {m['household.activity']()}
-      </a>
-    {/if}
+    <a
+      href={resolve('/households/[household]/activity', params)}
+      class="underline underline-offset-4"
+    >
+      {m['household.activity']()}
+    </a>
     {#if data.flags.balances}
       <a
         href={resolve('/households/[household]/balances', params)}
@@ -418,30 +416,21 @@
         {m['household.balances']()}
       </a>
     {/if}
-    {#if data.flags.shares}
-      <a
-        href={resolve('/households/[household]/shares', params)}
-        class="underline underline-offset-4"
-      >
-        {m['household.shares']()}
-      </a>
-    {/if}
-    {#if data.flags.tasks}
-      <a
-        href={resolve('/households/[household]/tasks', params)}
-        class="underline underline-offset-4"
-      >
-        {m['tasks.title']()}
-      </a>
-    {/if}
-    {#if data.flags.comparisons}
-      <a
-        href={resolve('/households/[household]/comparisons', params)}
-        class="underline underline-offset-4"
-      >
-        {m['comparisons.title']()}
-      </a>
-    {/if}
+    <a
+      href={resolve('/households/[household]/shares', params)}
+      class="underline underline-offset-4"
+    >
+      {m['household.shares']()}
+    </a>
+    <a href={resolve('/households/[household]/tasks', params)} class="underline underline-offset-4">
+      {m['tasks.title']()}
+    </a>
+    <a
+      href={resolve('/households/[household]/comparisons', params)}
+      class="underline underline-offset-4"
+    >
+      {m['comparisons.title']()}
+    </a>
     {#if data.flags.availability}
       <a
         href={resolve('/households/[household]/availability', params)}
@@ -450,9 +439,7 @@
         {m['availability.title']()}
       </a>
     {/if}
-    {#if data.flags['account-page']}
-      <a href={resolve('/account')} class="underline underline-offset-4">{m['account.title']()}</a>
-    {/if}
+    <a href={resolve('/account')} class="underline underline-offset-4">{m['account.title']()}</a>
     <a href={resolve('/security')} class="underline underline-offset-4">{m['security.title']()}</a>
     {#if data.flags['notification-preferences']}
       <a href={resolve('/notification-settings')} class="underline underline-offset-4">

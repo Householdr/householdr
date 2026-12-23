@@ -3,9 +3,9 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Heads set members' shares (ADR-0001 §4), which only they and the member see (ADR-0018 §4), from
 // the version they saw (ADR-0019 §5); once the household has started, the activity log shows whose
-// changed (ADR-0018 §5). Behind its flag (CODE-20).
+// changed (ADR-0018 §5).
 
-const flags = { 'sign-in': true, onboarding: true, shares: true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -227,8 +227,8 @@ test('after the start, the activity log says whose share a head changed, never t
   accounts,
   account,
 }) => {
-  // Starting takes the plans' flag, and the log its own (ADR-0007 §2, ADR-0018 §5).
-  await forceFlags(context, baseURL, { ...flags, plans: true, 'activity-log': true });
+  // Starting takes the plans' flag (ADR-0007 §2).
+  await forceFlags(context, baseURL, { ...flags, plans: true });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addProfile(id, 'Sam');
@@ -289,18 +289,4 @@ test('a guardian also sees their own child’s share, which they can’t change'
   await expect(items(page)).toHaveText([/^Alex \(you\)/, /^Kim.*this week, by age/]);
   await expect(page.getByRole('spinbutton')).toHaveCount(0);
   await expectAccessible(page);
-});
-
-test('the page isn’t there while its flag is off', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, shares: false });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Shares' })).toHaveCount(0);
-  expect((await page.goto(`/households/${id}/shares`))?.status()).toBe(404);
 });

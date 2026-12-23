@@ -9,11 +9,10 @@ import type { PageServerLoad } from './$types';
 /**
  * The household's tasks that usually follow an outside calendar, as setup's step 5 (ADR-0007 §2),
  * for a head; the guard has checked that they are one of its members (ADR-0017 §2). Also how many
- * tasks the catalogue just added, when it leads here, and the task whose days were just saved. The
- * page exists only while the templates' release flag is on, with the tasks' (CODE-20).
+ * tasks the catalogue just added, when it leads here, and the task whose days were just saved.
  */
 export const load = (async ({ locals, url }) => {
-  if (!locals.flags.templates || !locals.flags.tasks || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   const result = await calendarTasks({ db, clock, ...locals.membership });
   if (!result.ok) error(403);

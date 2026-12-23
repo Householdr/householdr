@@ -16,7 +16,6 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const on = { flags: { tasks: true } };
 const vacuum = {
   name: 'Vacuum',
   duration: '30',
@@ -92,7 +91,7 @@ describe('a task’s page (ADR-0001 §2)', () => {
   it('shows a head the task, its version and the days its first time can be', async () => {
     const { membership, taskId } = await founded();
     // The test clock reads 10:00 on 8 October 2026 in Brussels.
-    expect(await opened({ ...on, membership }, taskId)).toEqual({
+    expect(await opened({ membership }, taskId)).toEqual({
       household: 'Ash Lane',
       task: {
         ...vacuum,
@@ -138,11 +137,11 @@ describe('a task’s page (ADR-0001 §2)', () => {
       'rule-0-days': ['1', '4'],
       'rule-0-start': '2026-10-12',
     };
-    expect(
-      await saved({ ...on, membership }, taskId, { ...advanced, change: 'add-extra' }),
-    ).toMatchObject({ values: { extraDates: [''], version: 1 } });
-    expect(await saved({ ...on, membership }, taskId, advanced)).toEqual({ saved: true });
-    expect(await opened({ ...on, membership }, taskId)).toMatchObject({
+    expect(await saved({ membership }, taskId, { ...advanced, change: 'add-extra' })).toMatchObject(
+      { values: { extraDates: [''], version: 1 } },
+    );
+    expect(await saved({ membership }, taskId, advanced)).toEqual({ saved: true });
+    expect(await opened({ membership }, taskId)).toMatchObject({
       task: {
         frequency: 'advanced',
         schedule: {
@@ -159,11 +158,11 @@ describe('a task’s page (ADR-0001 §2)', () => {
     const { membership, taskId } = await founded();
     const robin = membership.member.id;
     const who = { ...vacuum, version: '1', minimumAge: '12', [`constraint-${robin}`]: 'bound' };
-    expect(await saved({ ...on, membership }, taskId, who)).toEqual({ saved: true });
-    expect(await opened({ ...on, membership }, taskId)).toMatchObject({
+    expect(await saved({ membership }, taskId, who)).toEqual({ saved: true });
+    expect(await opened({ membership }, taskId)).toMatchObject({
       who: { minimumAge: '12', constraints: { [robin]: 'bound' } },
     });
-    const refused = await saved({ ...on, membership }, taskId, {
+    const refused = await saved({ membership }, taskId, {
       ...who,
       version: '2',
       minimumAge: '18',
@@ -185,22 +184,22 @@ describe('a task’s page (ADR-0001 §2)', () => {
       toDay: '0',
       toTime: '07:00',
     };
-    expect(await saved({ ...on, membership }, taskId, set)).toEqual({ saved: true });
+    expect(await saved({ membership }, taskId, set)).toEqual({ saved: true });
     const window = { from: { dayOffset: -1, time: '18:00' }, to: { dayOffset: 0, time: '07:00' } };
-    expect(await opened({ ...on, membership }, taskId)).toMatchObject({
+    expect(await opened({ membership }, taskId)).toMatchObject({
       task: { when: 'set', fromDay: '-1', fromTime: '18:00', toDay: '0', toTime: '07:00', window },
     });
-    const backwards = await saved({ ...on, membership }, taskId, {
+    const backwards = await saved({ membership }, taskId, {
       ...set,
       version: '2',
       fromDay: '1',
     });
     expect(isActionFailure(backwards) && backwards.data).toMatchObject({ invalid: ['window'] });
     // A form without scripts sends the window too; any time that week leaves it out.
-    expect(
-      await saved({ ...on, membership }, taskId, { ...set, version: '2', when: 'week' }),
-    ).toEqual({ saved: true });
-    expect(await opened({ ...on, membership }, taskId)).toMatchObject({
+    expect(await saved({ membership }, taskId, { ...set, version: '2', when: 'week' })).toEqual({
+      saved: true,
+    });
+    expect(await opened({ membership }, taskId)).toMatchObject({
       task: { when: 'week', window: undefined, version: 3 },
     });
   });
@@ -208,8 +207,8 @@ describe('a task’s page (ADR-0001 §2)', () => {
   it('saves a change, and says so', async () => {
     const { membership, taskId } = await founded();
     const changed = { ...vacuum, name: 'Hoover', frequency: 'monthly', version: '1' };
-    expect(await saved({ ...on, membership }, taskId, changed)).toEqual({ saved: true });
-    expect(await opened({ ...on, membership }, taskId)).toMatchObject({
+    expect(await saved({ membership }, taskId, changed)).toEqual({ saved: true });
+    expect(await opened({ membership }, taskId)).toMatchObject({
       task: { name: 'Hoover', frequency: 'monthly', version: 2 },
     });
   });
@@ -218,18 +217,18 @@ describe('a task’s page (ADR-0001 §2)', () => {
     const { membership, taskId } = await founded();
     await followTemplate({ db: test.context.db, ...membership }, taskId, 'clean-oven');
     const nameIn = async (locale: 'en' | 'nl') => {
-      const shown = await inLanguage(locale, () => opened({ ...on, membership }, taskId));
+      const shown = await inLanguage(locale, () => opened({ membership }, taskId));
       return typeof shown === 'number' ? shown : shown.task.name;
     };
     expect(await nameIn('en')).toBe('Clean the oven');
     // Saved with the name it showed, it still follows its template, in every language.
     const unchanged = { ...vacuum, name: 'Clean the oven', 'shown-name': 'Clean the oven' };
     const asShown = { ...unchanged, duration: '45', version: '1' };
-    expect(await saved({ ...on, membership }, taskId, asShown)).toEqual({ saved: true });
+    expect(await saved({ membership }, taskId, asShown)).toEqual({ saved: true });
     expect(await nameIn('nl')).toBe('De oven poetsen');
     // Any change, even of case, makes it the household's own name.
     const renamed = { ...unchanged, name: 'clean the oven', version: '2' };
-    expect(await saved({ ...on, membership }, taskId, renamed)).toEqual({ saved: true });
+    expect(await saved({ membership }, taskId, renamed)).toEqual({ saved: true });
     expect(await nameIn('nl')).toBe('clean the oven');
   });
 
@@ -242,8 +241,8 @@ describe('a task’s page (ADR-0001 §2)', () => {
       everyUnit: 'weeks',
       version: '1',
     };
-    expect(await saved({ ...on, membership }, taskId, counted)).toEqual({ saved: true });
-    expect(await opened({ ...on, membership }, taskId)).toMatchObject({
+    expect(await saved({ membership }, taskId, counted)).toEqual({ saved: true });
+    expect(await opened({ membership }, taskId)).toMatchObject({
       task: {
         frequency: 'since-last-done',
         every: { count: 6, unit: 'weeks' },
@@ -258,7 +257,7 @@ describe('a task’s page (ADR-0001 §2)', () => {
   it('keeps what was typed in the form, and names the fields that won’t do (UI-10)', async () => {
     const { membership, taskId } = await founded();
     const typed = { ...vacuum, name: ' ', duration: '0', start: '2026-10-07' };
-    const refused = await saved({ ...on, membership }, taskId, { ...typed, version: '1' });
+    const refused = await saved({ membership }, taskId, { ...typed, version: '1' });
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 400,
       data: { values: { ...typed, version: 1 }, invalid: ['name', 'duration', 'start'] },
@@ -267,8 +266,8 @@ describe('a task’s page (ADR-0001 §2)', () => {
 
   it('keeps what was typed on a conflict, at the current version, with the task now (ADR-0019 §5)', async () => {
     const { membership, taskId } = await founded();
-    await saved({ ...on, membership }, taskId, { ...vacuum, name: 'Hoover', version: '1' });
-    const late = await saved({ ...on, membership }, taskId, {
+    await saved({ membership }, taskId, { ...vacuum, name: 'Hoover', version: '1' });
+    const late = await saved({ membership }, taskId, {
       ...vacuum,
       duration: '45',
       version: '1',
@@ -292,7 +291,7 @@ describe('a task’s page (ADR-0001 §2)', () => {
       { ...own, form: vacuum },
       { ...copy, form: { ...vacuum, name: 'Clean the oven', 'shown-name': 'Clean the oven' } },
     ]) {
-      const locals = { ...on, membership };
+      const locals = { membership };
       const renamed = await saved(locals, taskId, { ...form, name: 'Hoover', version: '1' });
       expect(renamed).toEqual({ saved: true });
       const late = await saved(locals, taskId, { ...form, version: '1' });
@@ -311,25 +310,20 @@ describe('a task’s page (ADR-0001 §2)', () => {
     const { membership } = await founded();
     const theirs = await founded();
     for (const task of [theirs.taskId, crypto.randomUUID(), 'vacuum']) {
-      expect(await opened({ ...on, membership }, task)).toBe(404);
-      expect(await saved({ ...on, membership }, task, { ...vacuum, version: '1' })).toBe(404);
+      expect(await opened({ membership }, task)).toBe(404);
+      expect(await saved({ membership }, task, { ...vacuum, version: '1' })).toBe(404);
     }
   });
 
   it('is forbidden to anyone but a head with two factors (ADR-0001 §2)', async () => {
     const { membership, taskId } = await founded();
     const adult = { ...membership, member: { ...membership.member, role: 'adult' } };
-    expect(await opened({ ...on, membership: adult }, taskId)).toBe(403);
-    expect(await saved({ ...on, membership: adult }, taskId, { ...vacuum, version: '1' })).toBe(
-      403,
-    );
+    expect(await opened({ membership: adult }, taskId)).toBe(403);
+    expect(await saved({ membership: adult }, taskId, { ...vacuum, version: '1' })).toBe(403);
   });
 
-  it('is not found until the tasks’ flag is on (CODE-20), or outside a household', async () => {
-    const { membership, taskId } = await founded();
-    const off = { flags: { tasks: false } };
-    expect(await opened({ ...off, membership }, taskId)).toBe(404);
-    expect(await saved({ ...off, membership }, taskId, { ...vacuum, version: '1' })).toBe(404);
-    expect(await opened({ ...on, membership: null }, taskId)).toBe(404);
+  it('is not found outside a household', async () => {
+    const { taskId } = await founded();
+    expect(await opened({ membership: null }, taskId)).toBe(404);
   });
 });

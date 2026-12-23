@@ -3,10 +3,9 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 import type { TestAccount } from '@householdr/auth/testing';
 
 // The account's own page, where its holder corrects their name (ADR-0012 §6, ADR-0010 §1,
-// clarification), saved from the version the form was loaded with (ADR-0019 §5). Behind its
-// release flag (CODE-20).
+// clarification), saved from the version the form was loaded with (ADR-0019 §5).
 
-const flags = { 'sign-in': true, onboarding: true, 'account-page': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -100,17 +99,3 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
-
-test('the page isn’t there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, 'account-page': false });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Your account' })).toHaveCount(0);
-  expect((await page.goto('/account'))?.status()).toBe(404);
-});

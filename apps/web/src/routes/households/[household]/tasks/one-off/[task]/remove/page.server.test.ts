@@ -51,8 +51,6 @@ const founded = async () => {
   return { context, membership: membershipOf, taskId: task.taskId };
 };
 
-const on = { flags: { tasks: true } };
-
 const opened = async (locals: object, task: string) => {
   try {
     return await load({ locals, params: { task } } as unknown as Parameters<typeof load>[0]);
@@ -92,7 +90,7 @@ const removed = async (
 describe('removing a one-off task (ADR-0006 §3, clarification)', () => {
   it('asks the member who added it about the one-off as it is now', async () => {
     const { membership, taskId } = await founded();
-    expect(await opened({ ...on, membership }, taskId)).toEqual({
+    expect(await opened({ membership }, taskId)).toEqual({
       household: 'Ash Lane',
       oneOff: { ...shelf, id: taskId, deadline: undefined, version: 1 },
     });
@@ -100,40 +98,37 @@ describe('removing a one-off task (ADR-0006 §3, clarification)', () => {
 
   it('removes it, and leads back to the tasks, which say so', async () => {
     const { membership, taskId } = await founded();
-    expect(await removed({ ...on, membership }, taskId, '1')).toEqual({
+    expect(await removed({ membership }, taskId, '1')).toEqual({
       status: 303,
       location: `/households/${membership.householdId}/tasks?task=removed`,
     });
-    expect(await opened({ ...on, membership }, taskId)).toBe(404);
+    expect(await opened({ membership }, taskId)).toBe(404);
   });
 
   it('removes nothing changed since, and gives the one-off now (ADR-0019 §5)', async () => {
     const { context, membership, taskId } = await founded();
     await editOneOff(context, { ...shelf, taskId, version: 1, name: 'Fix the shelves' });
-    const late = await removed({ ...on, membership }, taskId, '1');
+    const late = await removed({ membership }, taskId, '1');
     expect(isActionFailure(late) && late).toMatchObject({
       status: 409,
       data: { conflict: { current: { name: 'Fix the shelves', version: 2 } } },
     });
-    expect(await removed({ ...on, membership }, taskId, '')).toBe(400);
+    expect(await removed({ membership }, taskId, '')).toBe(400);
   });
 
   it('is forbidden to another adult, and not found for no one-off of the household (TEST-4)', async () => {
     const { membership, taskId } = await founded();
-    expect(await opened({ ...on, membership: someoneElse(membership) }, taskId)).toBe(403);
-    expect(await removed({ ...on, membership: someoneElse(membership) }, taskId, '1')).toBe(403);
+    expect(await opened({ membership: someoneElse(membership) }, taskId)).toBe(403);
+    expect(await removed({ membership: someoneElse(membership) }, taskId, '1')).toBe(403);
     const theirs = await founded();
     for (const task of [theirs.taskId, crypto.randomUUID(), 'shelf']) {
-      expect(await opened({ ...on, membership }, task)).toBe(404);
-      expect(await removed({ ...on, membership }, task, '1')).toBe(404);
+      expect(await opened({ membership }, task)).toBe(404);
+      expect(await removed({ membership }, task, '1')).toBe(404);
     }
   });
 
-  it('is not found until the tasks’ flag is on (CODE-20), or outside a household', async () => {
-    const { membership, taskId } = await founded();
-    const off = { flags: { tasks: false } };
-    expect(await opened({ ...off, membership }, taskId)).toBe(404);
-    expect(await removed({ ...off, membership }, taskId, '1')).toBe(404);
-    expect(await opened({ ...on, membership: null }, taskId)).toBe(404);
+  it('is not found outside a household', async () => {
+    const { taskId } = await founded();
+    expect(await opened({ membership: null }, taskId)).toBe(404);
   });
 });

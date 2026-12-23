@@ -136,8 +136,8 @@ export const load = (async ({ locals }) => {
     nextWeek: weekData(result.nextWeek, shown),
     mayPublish: result.mayPublish,
     swaps: shown.swaps ? result.swaps : [],
-    // From the plan, as from the tasks page, while the tasks' flag is on (CODE-20).
-    mayAddOneOffs: locals.flags.tasks && result.mayAddOneOffs,
+    // From the plan, as from the tasks page.
+    mayAddOneOffs: result.mayAddOneOffs,
     you: context.member.id,
   };
 }) satisfies PageServerLoad;

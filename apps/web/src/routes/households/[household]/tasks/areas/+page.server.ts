@@ -5,12 +5,11 @@ import { areaNameText, byName, catalogueAreaNames, changedName } from '#lib/temp
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * The household's context for the member opening its areas; the guard has checked that they are
- * one of its members (ADR-0017 §2). The page exists only while the tasks' release flag is on
- * (CODE-20).
+ * The household's context for the member opening its areas; the guard has checked that they are one
+ * of its members (ADR-0017 §2).
  */
 async function householdContext(locals: App.Locals) {
-  if (!locals.flags.tasks || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }

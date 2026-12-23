@@ -8,12 +8,9 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import type { Actions, PageServerLoad } from './$types';
 
-/**
- * The account's own page (ADR-0012 §6), for whoever is signed in. It exists only while its release
- * flag is on (CODE-20).
- */
+/** The account's own page (ADR-0012 §6), for whoever is signed in. */
 async function accountContext(locals: App.Locals) {
-  if (!locals.flags['sign-in'] || !locals.flags['account-page']) error(404);
+  if (!locals.flags['sign-in']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   const { db, clock, queue, counterKey } = await authContext();
   return { db, clock, queue, counterKey, account: locals.session.accountId };
