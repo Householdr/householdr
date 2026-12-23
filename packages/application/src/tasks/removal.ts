@@ -1,4 +1,5 @@
 import {
+  announceChange,
   assignments,
   nextVersion,
   occurrences,
@@ -17,7 +18,8 @@ import { and, eq, gt, inArray, notExists, or } from 'drizzle-orm';
  * drafts and from plans whose week isn't over, where nobody did it yet. A task that has been in a
  * plan otherwise is hidden, not deleted: done work, past plans and the balances keep it by its name
  * (ADR-0001 §1, clarification). Any other goes, with its schedule unless another task uses it too
- * (ADR-0004 §1). The transaction must hold the household's planning lock (`planningOf`), so no
+ * (ADR-0004 §1). Open pages hear that member `by` changed the plans it was in (ADR-0019 §1). The
+ * transaction must hold the household's planning lock (`planningOf`), so no
  * draft being made meanwhile plans the task again.
  */
 export async function removeClaimed(
@@ -25,8 +27,9 @@ export async function removeClaimed(
   taskId: string,
   scheduleId: string | null,
   today: Temporal.PlainDate,
+  by: string,
 ) {
-  await unplan(tx, taskId, today);
+  await unplan(tx, taskId, today, by);
   const [kept] = await tx
     .select({ id: occurrences.id })
     .from(occurrences)
@@ -58,7 +61,7 @@ export async function removeClaimed(
  * now (ADR-0019 §5). Those no plan holds any more go; one an earlier week's plan still holds stays
  * in it, as it was.
  */
-async function unplan(tx: Transaction, taskId: string, today: Temporal.PlainDate) {
+async function unplan(tx: Transaction, taskId: string, today: Temporal.PlainDate, by: string) {
   // Locked, as completing one locks it, so one done meanwhile keeps its place in the plan.
   const open = await tx
     .select({ id: occurrences.id })
@@ -83,15 +86,14 @@ async function unplan(tx: Transaction, taskId: string, today: Temporal.PlainDate
     )
     .returning({ planId: assignments.planId });
   if (dropped.length > 0) {
-    await tx
+    const changed = [...new Set(dropped.map(({ planId }) => planId))];
+    const drafts = await tx
       .update(plans)
       .set({ version: nextVersion(plans) })
-      .where(
-        and(
-          inArray(plans.id, [...new Set(dropped.map(({ planId }) => planId))]),
-          eq(plans.status, 'draft'),
-        ),
-      );
+      .where(and(inArray(plans.id, changed), eq(plans.status, 'draft')))
+      .returning({ id: plans.id });
+    if (drafts.length > 0) await announceChange(tx, 'draft', by);
+    if (drafts.length < changed.length) await announceChange(tx, 'plan', by);
   }
   await tx
     .delete(occurrences)
