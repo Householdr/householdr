@@ -270,10 +270,11 @@ describe('correctBalance (ADR-0002 §7)', () => {
 });
 
 describe('a correction and the plans (ADR-0002 §3, clarification)', () => {
-  /** A household with dishes every day, 20 minutes, so 140 points a week. */
+  /** A household with dishes every day and the bins, 20 minutes each: 80 points a week for each. */
   const withDishes = async () => {
     const h = await plannedHousehold(db);
     await h.task('Dishes', 20, 'daily', '2026-10-08');
+    await h.task('Bins', 20, 'weekly', '2026-10-14');
     return h;
   };
   const drafted = async (h: PlannedHousehold, week: string) => {
@@ -288,8 +289,9 @@ describe('a correction and the plans (ADR-0002 §3, clarification)', () => {
       if (points) await correct(h.head, filled(h.alex, { points, direction: 'down' }));
       return drafted(h, week1);
     };
-    // A quarter of 200 points is 50 more to do, of the week's 140.
-    expect((await as(200)) - (await as(null))).toBeGreaterThanOrEqual(40);
+    expect(await as(null)).toBe(80);
+    // It catches up on a quarter of 200 points, in tasks of 20.
+    expect(await as(200)).toBeGreaterThanOrEqual(100);
   });
 
   it('stays beside the settlement of a week under way at the same time (TEST-10)', async () => {
