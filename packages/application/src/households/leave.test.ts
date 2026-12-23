@@ -539,6 +539,17 @@ describe('endOwnMembership, in another use case’s transaction', () => {
     await h.inIt(ending);
     expect(await roles(h)).toEqual([{ name: 'Alex', role: 'head', namedHead: false }]);
   });
+
+  it('refuses who can’t become head without changing anything, so that transaction goes on', async () => {
+    const h = await published();
+    await h.inIt(async (tx) => {
+      const ending = (successor: string | null) =>
+        endOwnMembership(tx, h.head, h.head.member, { showsName: false, successor });
+      expect(await ending(crypto.randomUUID())).toEqual({ ok: false, error: 'successor' });
+      expect(await ending(null)).toEqual({ ok: true });
+    });
+    expect(await roles(h)).toEqual([{ name: 'Alex', role: 'head', namedHead: false }]);
+  });
 });
 
 describe('leaveOptions (ADR-0018 §2, §8)', () => {

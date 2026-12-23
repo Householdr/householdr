@@ -33,8 +33,9 @@ type EndOwnMembershipResult =
  * told, in the app, that the membership ended, and an adult they named head that they are
  * (ADR-0014 §2, clarification).
  *
- * It takes the household's planning lock before anything else, and then the member's row
- * (`planningOf`). A refusal has changed nothing.
+ * `tx` is in that household (`inHousehold`), and its caller has locked none of the household's rows
+ * before, as this takes the planning lock first and then the member's row (`planningOf`). A refusal
+ * has changed nothing.
  */
 export async function endOwnMembership(
   tx: Transaction,
