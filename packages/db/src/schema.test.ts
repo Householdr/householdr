@@ -347,10 +347,11 @@ describe('guardians and consents of a child’s profile (ADR-0010 §9)', () => {
     const child = await withChild();
     const detached = { givenBy: null, giverName: 'Robin', giverEmail: 'robin@example.org' };
     expect(await refusal(consentOf(child, detached))).toBeUndefined();
+    // As the account had it, also if that was empty: it never stops the deletion.
+    expect(await refusal(consentOf(child, { ...detached, giverName: '' }))).toBeUndefined();
     for (const fields of [
       { givenBy: null },
       { ...detached, giverName: null },
-      { ...detached, giverName: '' },
       { ...detached, giverEmail: null },
       { ...detached, giverEmail: '' },
       // One given by an account takes its name and address from there.

@@ -1,5 +1,5 @@
 {
-  "id": "d08235e3-7151-48f0-9596-c2eed5554b0d",
+  "id": "62804e10-1cf4-4cd0-92aa-b1eadb4d6525",
   "prevId": "5cdc9f2c-2734-49f6-8c01-9571f995bb88",
   "version": "7",
   "dialect": "postgresql",
@@ -2555,7 +2555,7 @@
         },
         "parental_consents_giver": {
           "name": "parental_consents_giver",
-          "value": "(\"parental_consents\".\"given_by\" is not null and \"parental_consents\".\"giver_name\" is null and \"parental_consents\".\"giver_email\" is null)\n        or (\"parental_consents\".\"given_by\" is null and \"parental_consents\".\"giver_name\" is not null and \"parental_consents\".\"giver_name\" <> ''\n          and \"parental_consents\".\"giver_email\" is not null and \"parental_consents\".\"giver_email\" <> '')"
+          "value": "(\"parental_consents\".\"given_by\" is not null and \"parental_consents\".\"giver_name\" is null and \"parental_consents\".\"giver_email\" is null)\n        or (\"parental_consents\".\"given_by\" is null and \"parental_consents\".\"giver_name\" is not null\n          and \"parental_consents\".\"giver_email\" is not null and \"parental_consents\".\"giver_email\" <> '')"
         },
         "parental_consents_text": {
           "name": "parental_consents_text",

@@ -339,11 +339,12 @@ export const parentalConsents = pgTable(
           and ${t.profileDeletedAt} is not null)`,
     ),
     // Given by an account, or by a deleted one's holder, by name and e-mail address. Each side is
-    // true or false, never null, as above.
+    // true or false, never null, as above. The name is as the account had it, whatever that was, so
+    // it never stops the deletion.
     check(
       'parental_consents_giver',
       sql`(${t.givenBy} is not null and ${t.giverName} is null and ${t.giverEmail} is null)
-        or (${t.givenBy} is null and ${t.giverName} is not null and ${t.giverName} <> ''
+        or (${t.givenBy} is null and ${t.giverName} is not null
           and ${t.giverEmail} is not null and ${t.giverEmail} <> '')`,
     ),
     check('parental_consents_text', sql`${t.text} <> ''`),

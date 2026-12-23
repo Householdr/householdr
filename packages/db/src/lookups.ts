@@ -22,7 +22,10 @@ export async function accountHouseholds(
  * profile it guards or consented for (ADR-0012 §6, ADR-0008 §9, clarifications). Read each one with
  * `inHousehold`, as usual.
  */
-export async function accountDataHouseholds(db: Database, accountId: string): Promise<string[]> {
+export async function accountDataHouseholds(
+  db: Database | Transaction,
+  accountId: string,
+): Promise<string[]> {
   const { rows } = await db.execute<{ id: string }>(
     sql`select account_data_households(${accountId}::uuid) as id`,
   );
