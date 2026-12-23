@@ -105,6 +105,24 @@ async function consentsOf(tx: Transaction, account: string, person: Household['p
 }
 
 /**
+ * A list's entries by the household's day (ADR-0018 §3): of a day first those that show only it, by
+ * what they show, then the account's own by time. Each is made with its moment and whether it is the
+ * account's `own`, as `when` takes them.
+ */
+function byDay<Entry>(
+  { day }: Household,
+  entries: readonly { at: Date; own: boolean; entry: Entry }[],
+): Entry[] {
+  return entries
+    .map(({ at, own, entry }) => {
+      const within = own ? `own ${at.toISOString()}` : `day ${JSON.stringify(entry)}`;
+      return { entry, order: `${day(at)} ${within}` };
+    })
+    .sort((a, b) => (a.order < b.order ? -1 : Number(a.order > b.order)))
+    .map(({ entry }) => entry);
+}
+
+/**
  * What the household of `tx` holds of account `account`. Of a deleted household that is the consents
  * the account gave, while their records are kept, without its name (ADR-0012 §5, §6, clarifications),
  * or null if there are none. It is read in one household's own transaction, like everything else in
@@ -334,20 +352,23 @@ async function completionsOf(tx: Transaction, context: Household, id: string) {
     .innerJoin(completionCredits, eq(completionCredits.completionId, completions.id))
     .where(or(eq(completions.loggedBy, id), inArray(completions.id, mine)))
     .orderBy(asc(completions.at), asc(completions.id));
-  return [...Map.groupBy(rows, (row) => row.completion).values()].flatMap((credits) => {
+  const entries = [...Map.groupBy(rows, (row) => row.completion).values()].flatMap((credits) => {
     const [first] = credits;
     if (!first) return [];
-    const own = credits.find(({ doer }) => doer === id);
-    return {
+    const credit = credits.find(({ doer }) => doer === id);
+    const own = credit !== undefined;
+    const entry = {
       task: context.task(taskNameOf(first.task)),
       date: first.date,
-      at: context.when(first.at, own !== undefined),
+      at: context.when(first.at, own),
       loggedBy: context.person(first.loggedBy),
       doneBy: credits.map(({ doer }) => context.person(doer)),
       // Only their own: what it costs another tells how hard they find it (ADR-0003 §5).
-      points: own?.points ?? null,
+      points: credit?.points ?? null,
     };
+    return [{ at: first.at, own, entry }];
   });
+  return byDay(context, entries);
 }
 
 /** The swaps proposed by or to the member, which a head may have proposed or answered for them. */
@@ -450,7 +471,7 @@ async function activityOf(tx: Transaction, context: Household, { id, leftAt }: M
       ),
     )
     .orderBy(asc(activityLog.at), asc(activityLog.id));
-  return rows.flatMap(({ at, actorId, subjectId, action, setBeforeStart, ...row }) => {
+  const entries = rows.flatMap(({ at, actorId, subjectId, action, setBeforeStart, ...row }) => {
     if (leftAt && at > leftAt) return [];
     const task = taskNameLogged(row);
     const byMe = actorId === id;
@@ -462,15 +483,16 @@ async function activityOf(tx: Transaction, context: Household, { id, leftAt }: M
       .filter((set) => set.for.length > 0);
     if (!byMe && subjectId !== id && before.length === 0) return [];
     const toSomeone = !toNobody.has(action);
-    return [
-      {
-        action,
-        at: context.when(at, byMe && (!toSomeone || subjectId === id)),
-        ...(action === 'member.removed' && subjectId === id ? {} : { by: context.person(actorId) }),
-        ...(toSomeone && { member: context.person(subjectId) }),
-        ...(task && { task: context.task(task) }),
-        ...(before.length > 0 && { setBeforeStart: before }),
-      },
-    ];
+    const own = byMe && (!toSomeone || subjectId === id);
+    const entry = {
+      action,
+      at: context.when(at, own),
+      ...(action === 'member.removed' && subjectId === id ? {} : { by: context.person(actorId) }),
+      ...(toSomeone && { member: context.person(subjectId) }),
+      ...(task && { task: context.task(task) }),
+      ...(before.length > 0 && { setBeforeStart: before }),
+    };
+    return [{ at, own, entry }];
   });
+  return byDay(context, entries);
 }

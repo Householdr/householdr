@@ -51,22 +51,23 @@ const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
 /**
- * Whether same-day e-mails are released (CODE-20): with the plan changes they are for, a plan
- * published included, and while the e-mails of notifications are on at all.
+ * Whether same-day e-mails go: once the plan changes they are for are released (CODE-20), a plan
+ * published included, and while the morning e-mail, whose switch is theirs too, is switched on
+ * (ADR-0015 §4).
  */
-const areReleased = ({ flags }: MorningEmailContext) =>
+const areOn = ({ flags }: MorningEmailContext) =>
   flags.isOn('morning-email') && flags.isOn('plan-change-notifications');
 
 /**
  * Queues a job for each notification that may need the same day, household by household, once it is
- * ready, while same-day e-mails are released (ADR-0014 §5, clarification). Each is keyed by its
+ * ready, while same-day e-mails go (`areOn`; ADR-0014 §5, clarification). Each is keyed by its
  * notification, so a tick that runs twice queues it once (CODE-19). One household's error doesn't
  * keep the others' e-mails from being queued (`eachHousehold`).
  */
 export async function queueDueSameDayEmails(
   context: MorningEmailContext & { queue: JobQueue; logger: Logger },
 ) {
-  if (!areReleased(context)) return;
+  if (!areOn(context)) return;
   const now = asDate(context.clock.now());
   const failure = { logger: context.logger, event: 'same-day-emails.failed' };
   await eachHousehold(await openHouseholds(context.db), failure, (household) =>
@@ -172,8 +173,8 @@ async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subje
  * e-mail, which leaves out what the member doesn't get by e-mail. It needs it for a swap proposed
  * with a task that closes by then, or a plan change that gives a fixed task whose first reminder is
  * due before then, unless the household is away as that comes (ADR-0005 §5). None for a member who
- * doesn't get it by e-mail, for an offer that has closed since, over the daily ceiling, or while it
- * isn't released (CODE-20). It leaves no room for the day's reminders, as it can't wait (§5,
+ * doesn't get it by e-mail, for an offer that has closed since, over the daily ceiling, or while
+ * they don't go (`areOn`). It leaves no room for the day's reminders, as it can't wait (§5,
  * clarification). Quiet hours don't hold it: e-mail wakes nobody (§4). It is decided once, and one
  * to send is taken off the morning e-mail first, so neither a job that runs again nor the morning
  * e-mail sends it twice (§7).
@@ -234,7 +235,7 @@ export async function prepareSameDayEmail(
     await tx.update(notifications).set({ sameDayAfter: null }).where(eq(notifications.id, row.id));
     // Already e-mailed, or not to be.
     if (row.emailAfter === null) return null;
-    if (!areReleased(context) || !isReleased(kind, context.flags) || !isChosen(kind)) return null;
+    if (!areOn(context) || !isReleased(kind, context.flags) || !isChosen(kind)) return null;
     const preferences = await savedOf(tx, account);
     const hasPush =
       context.pushOffered &&

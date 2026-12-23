@@ -8,6 +8,7 @@ import {
   members,
   unavailabilities,
   type Database,
+  type Transaction,
   households,
   startedHouseholds,
   swaps,
@@ -25,6 +26,7 @@ import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { changeShare } from '../shares/shares';
 import { householdActivity } from './activity';
+import { endOwnMembership } from './end-own-membership';
 import { leaveHousehold, leaveOptions } from './leave';
 import { membership, viewHousehold, type HouseholdContext } from './membership';
 import { removeMember } from './remove-member';
@@ -516,6 +518,37 @@ describe('leaveHousehold, as the last head (ADR-0018 §2, clarification)', () =>
     expect(await leave(asHead)).toEqual({ ok: true });
     expect(await alexRow(h)).toMatchObject({ role: 'head', namedHead: false });
     expect(await roles(h)).toEqual([{ name: 'Sam', role: 'head', namedHead: false }]);
+  });
+});
+
+describe('endOwnMembership, in another use case’s transaction', () => {
+  it('ends the membership with that transaction, or not at all', async () => {
+    const h = await published();
+    const ending = (tx: Transaction) =>
+      endOwnMembership(tx, h.head, h.robin, { showsName: true, successor: null });
+    await expect(
+      h.inIt(async (tx) => {
+        expect(await ending(tx)).toEqual({ ok: true });
+        throw new Error('Something after it fails.');
+      }),
+    ).rejects.toThrow('Something after it fails.');
+    expect(await roles(h)).toEqual([
+      { name: 'Alex', role: 'adult', namedHead: false },
+      { name: 'Robin', role: 'head', namedHead: false },
+    ]);
+    await h.inIt(ending);
+    expect(await roles(h)).toEqual([{ name: 'Alex', role: 'head', namedHead: false }]);
+  });
+
+  it('refuses who can’t become head without changing anything, so that transaction goes on', async () => {
+    const h = await published();
+    await h.inIt(async (tx) => {
+      const ending = (successor: string | null) =>
+        endOwnMembership(tx, h.head, h.robin, { showsName: false, successor });
+      expect(await ending(crypto.randomUUID())).toEqual({ ok: false, error: 'successor' });
+      expect(await ending(null)).toEqual({ ok: true });
+    });
+    expect(await roles(h)).toEqual([{ name: 'Alex', role: 'head', namedHead: false }]);
   });
 });
 

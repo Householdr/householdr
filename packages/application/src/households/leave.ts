@@ -1,10 +1,8 @@
-import { assignments, households, inHousehold, members, occurrences } from '@householdr/db';
+import { households, inHousehold, members } from '@householdr/db';
 import { can, supportServiceIn, type SupportService } from '@householdr/domain';
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { notifyMembershipEnded, notifyNamedHead } from '../notifications/notify';
-import { planningOf } from '../plans/planning';
-import { endMembership } from './end-membership';
+import { endOwnMembership } from './end-own-membership';
 import { isCurrentMember } from './former-members';
 import { isLastHead, successors } from './succession';
 import type { HouseholdContext } from './membership';
@@ -56,54 +54,13 @@ export async function leaveHousehold(
   const parsed = v.safeParse(leaving, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { householdId } = context;
-  return inHousehold(context.db, householdId, async (tx): Promise<LeaveHouseholdResult> => {
-    // Locked, as drafting locks it: leaving changes plans.
-    const planning = await planningOf(tx, { lock: true });
-    const [current] = await tx
-      .select({ id: members.id })
-      .from(members)
-      .where(and(eq(members.id, self.id), isCurrentMember))
-      .for('update');
-    if (!current) return { ok: false, error: 'not-allowed' };
-    const { shownAs, successor } = parsed.output;
-    // The role passes as they leave (ADR-0018 §2, clarification).
-    let next: { id: string; named: boolean } | null = null;
-    let closes = false;
-    if (await isLastHead(tx, self)) {
-      const candidates = await successors(tx);
-      const [longest] = candidates;
-      const named = successor === '' ? null : candidates.find(({ id }) => id === successor);
-      if (named === undefined) return { ok: false, error: 'successor' };
-      if (named) next = { id: named.id, named: true };
-      else if (longest) next = { id: longest.id, named: false };
-      else closes = true;
-    }
-    const now = context.clock.now();
-    await endMembership(tx, { householdId, planning, now }, self.id, {
+  const { shownAs, successor } = parsed.output;
+  return inHousehold(context.db, householdId, (tx) =>
+    endOwnMembership(tx, { householdId, clock: context.clock }, self.id, {
       showsName: shownAs === 'name',
-    });
-    if (closes) {
-      await tx.update(households).set({ closedAt: new Date(now.epochMilliseconds) });
-      // The clean-up of what the morning e-mails' lists keep visits it no more (ADR-0012 §1).
-      await tx.update(occurrences).set({ listedFor: null }).where(isNotNull(occurrences.listedFor));
-      await tx
-        .update(assignments)
-        .set({ unlistedOn: null })
-        .where(isNotNull(assignments.unlistedOn));
-      return { ok: true, closed: true };
-    }
-    if (next) {
-      await tx
-        .update(members)
-        .set({ role: 'head', namedHead: next.named, version: sql`${members.version} + 1` })
-        .where(eq(members.id, next.id));
-    }
-    // To the heads it has now, the one who just took the role included.
-    await notifyMembershipEnded(tx, { householdId, at: now }, self.id);
-    // Only one they named is asked, so told (ADR-0014 §2, clarification).
-    if (next?.named) await notifyNamedHead(tx, { householdId, at: now }, next.id);
-    return { ok: true };
-  });
+      successor: successor === '' ? null : successor,
+    }),
+  );
 }
 
 type LeaveOptionsResult =

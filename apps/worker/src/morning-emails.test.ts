@@ -207,7 +207,7 @@ describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
       mailer,
       push: null,
       origin,
-      flags: settableFlags({ 'morning-email': true }),
+      flags: settableFlags(),
     };
     const { householdId, email } = await household(context.db, clock);
     clock.advance(clock.now().until(friday));
@@ -240,7 +240,7 @@ describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
 
   it('list the day’s reminders, and give them back when the e-mail fails', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-    const flags = settableFlags({ 'morning-email': true, reminders: true });
+    const flags = settableFlags({ reminders: true });
     const times = { when: 'set', fromDay: 0, fromTime: '17:00', toDay: 0, toTime: '19:00' };
     const { email } = await household(test.context.db, clock, { ...times, start: week });
     let isDown = true;
@@ -280,7 +280,7 @@ describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
 
   it('give a failed e-mail’s notifications back, for a later one', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-    const flags = settableFlags({ 'morning-email': true });
+    const flags = settableFlags();
     const { householdId, member } = await household(test.context.db, clock);
     clock.advance(clock.now().until(friday));
     const job = { household: householdId, member };
