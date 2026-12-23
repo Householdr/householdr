@@ -27,8 +27,13 @@ export async function isLastHead(tx: Transaction, member: Pick<Member, 'id' | 'r
  * The household's members who can become head when its last head leaves, or the one they named
  * declines, longest in it first (ADR-0018 §2, with its clarifications). Leaving and declining hold
  * the planning lock, as ending any membership does, so they are still members when the role passes.
+ * One whose account is suspended isn't among them. Only leaving asks for those too, `ifNobodyElse`:
+ * the household is then paused rather than closed (ADR-0018 §8, clarification).
  */
-export async function successors(tx: Transaction) {
+export async function successors(
+  tx: Transaction,
+  { ifNobodyElse }: { ifNobodyElse?: 'suspended' } = {},
+) {
   const rows = await tx
     .select({
       id: members.id,
@@ -40,19 +45,18 @@ export async function successors(tx: Transaction) {
     })
     .from(members)
     .where(isCurrentMember);
-  // One whose account is suspended only while there is nobody else: the household is then paused
-  // rather than closed (ADR-0018 §8, clarification).
-  const free = rows.filter(({ suspended }) => !suspended);
-  const someone = free.some(({ role, accountId }) => role === 'adult' && accountId !== null);
-  return headCandidates(
-    (someone ? free : rows).map((row) => ({
-      id: row.id,
-      name: row.name,
-      role: row.role,
-      hasAccount: row.accountId !== null,
-      joinedAt: Temporal.Instant.fromEpochMilliseconds(row.joinedAt.getTime()),
-    })),
-  ).map(({ id, name }) => ({ id, name }));
+  const candidates = (from: typeof rows) =>
+    headCandidates(
+      from.map((row) => ({
+        id: row.id,
+        name: row.name,
+        role: row.role,
+        hasAccount: row.accountId !== null,
+        joinedAt: Temporal.Instant.fromEpochMilliseconds(row.joinedAt.getTime()),
+      })),
+    ).map(({ id, name }) => ({ id, name }));
+  const free = candidates(rows.filter(({ suspended }) => !suspended));
+  return free.length === 0 && ifNobodyElse === 'suspended' ? candidates(rows) : free;
 }
 
 /** The answer of a member the last head named head: they take it on, or decline it (CODE-12). */

@@ -24,6 +24,9 @@ import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addAdult } from './add-adult';
 import { acceptInvitation, invite as inviteAdult } from './invitations';
 import { leaveHousehold, leaveOptions } from './leave';
+import { viewHousehold } from './membership';
+import { stepDownOptions } from './step-down';
+import { answerHeadRole } from './succession';
 import { resumeInHouseholds, suspendInHouseholds } from './suspension';
 
 // What a suspension does in a household (ADR-0018 §8, clarifications), on a real database (TEST-11).
@@ -185,6 +188,23 @@ describe('an adult member whose account is suspended', () => {
     );
     const options = await leaveOptions(h.head);
     expect(options.ok && options.successors?.map(({ name }) => name)).toEqual(['Sam']);
+  });
+
+  it('can’t be passed the head role by one who declines it or steps down', async () => {
+    const h = await plannedHousehold(db);
+    await suspend(h, h.alex);
+    expect(await stepDownOptions({ ...h.head, recentSignIn: true })).toMatchObject({
+      successors: [],
+    });
+    await h.inIt((tx) =>
+      tx.update(members).set({ namedHead: true }).where(eq(members.id, h.robin)),
+    );
+    expect(await viewHousehold(h.head)).toMatchObject({ namedHead: { mayDecline: false } });
+    expect(await answerHeadRole(h.head, { answer: 'decline' })).toEqual({
+      ok: false,
+      error: 'only-adult',
+    });
+    expect(await roles(h)).toEqual({ Robin: 'head', Alex: 'adult' });
   });
 
   it('becomes head of a paused household when the last head leaves it', async () => {

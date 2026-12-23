@@ -21,11 +21,11 @@ function linkable(contact: string) {
 }
 
 /**
- * Where the instance takes reports of a taken account (ADR-0018 §8, clarification), for the
- * app and its e-mails to link (.env.example): its abuse contact, which must be a link, so a wrong one
- * stops the web app and the worker as they start; else its security contact, when that is one; else none, and they say
- * to contact whoever runs the instance. The security contact is security.txt's and may be something
- * else, which is no reason to stop: that is logged once.
+ * Where the instance takes reports of a taken account (ADR-0018 §8, clarification), for the app and
+ * its e-mails to link (.env.example): its abuse contact, which must be a link, so a wrong one stops
+ * the web app and the worker as they start; else its security contact, when that is one; else none,
+ * and they say to contact whoever runs the instance. The security contact is security.txt's and may
+ * be something else, which is no reason to stop: that is logged once.
  */
 export function reportContactOf(
   env: Record<string, string | undefined>,

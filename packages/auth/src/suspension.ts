@@ -8,6 +8,7 @@ import {
   accountEmails,
   accounts,
   accountSuspended,
+  dataExports,
   sessions,
   suspensionReasons,
   suspensions,
@@ -76,9 +77,13 @@ export async function suspendAccount(
       if (!found) return { ok: false, error: 'not-found' };
       if (found.suspended) return { ok: false, error: 'suspended-already' };
       const accountId = found.id;
-      await tx
+      const [suspended] = await tx
         .insert(suspensions)
-        .values({ accountId, reason, caseNumber, suspendedAt: asDate(clock.now()) });
+        .values({ accountId, reason, caseNumber, suspendedAt: asDate(clock.now()) })
+        // Another command suspended it just now.
+        .onConflictDoNothing()
+        .returning({ id: suspensions.id });
+      if (!suspended) return { ok: false, error: 'suspended-already' };
       // The households before the account, as deleting an account takes them.
       const effects = await suspendInHouseholds(tx, clock, accountId);
       await forgetEmailChanges(tx, accountId);
@@ -90,6 +95,7 @@ export async function suspendAccount(
           and(eq(verifications.purpose, 'password-reset'), eq(verifications.value, accountId)),
         );
       await tx.delete(sessions).where(eq(sessions.userId, accountId));
+      await tx.delete(dataExports).where(eq(dataExports.accountId, accountId));
       const result = { ok: true, accountId, effects } as const;
       if (preview) throw new OnlyPreview(result);
       return result;

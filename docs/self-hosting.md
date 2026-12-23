@@ -196,7 +196,7 @@ until a year after the suspension ended.
 
 - **`new head`**: the member who becomes head. They can act as head once they have two factors.
 - **`paused`**: nobody is left who can run the household, so nothing is planned or sent for it until
-  you lift the suspension. Look at paused households every month.
+  you lift the suspension.
 - **`only guardian of`**: profiles of children without another guardian.
 
 This lifts it again, always:
@@ -214,6 +214,13 @@ These list the suspensions there are, to review them every month:
 docker compose exec postgres psql --username postgres --dbname householdr --command "
   select account_id, reason, case_number, suspended_at from auth.suspensions
   where ended_at is null order by suspended_at"
+```
+
+And these the households that are paused:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select id from households where closed_at is null and household_paused(id)"
 ```
 
 ## Upgrading

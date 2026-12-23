@@ -2,6 +2,7 @@ import { recordingLogger, settableClock } from '@householdr/application/testing'
 import {
   accountEmails,
   accounts,
+  dataExports,
   sessions,
   suspensions,
   verifications,
@@ -78,7 +79,7 @@ const logOf = (id: string) =>
   context.db.select().from(suspensions).where(eq(suspensions.accountId, id));
 
 describe('suspending an account (ADR-0018 §8, clarifications)', () => {
-  it('ends its sessions, its links and its unsent e-mails', async () => {
+  it('ends its sessions, its links, its unsent e-mails and its data export', async () => {
     const { id, email } = await newAccount();
     await signedIn(email);
     await requestPasswordReset(context, { email });
@@ -89,6 +90,8 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
     expect(await prepareAccountEmail(context, waiting?.id ?? '')).not.toBeNull();
     const links = () => context.db.select().from(verifications).where(eq(verifications.value, id));
     expect(await links()).toHaveLength(1);
+    const expiresAt = new Date(context.clock.now().add({ hours: 24 }).epochMilliseconds);
+    await context.db.insert(dataExports).values({ accountId: id, file: '{}', expiresAt });
     expect(await suspend(email)).toEqual({ ok: true, accountId: id, effects: [] });
     expect(await isSuspended(context.db, id)).toBe(true);
     expect(await sessionsOf(id)).toEqual([]);
@@ -96,6 +99,7 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
     expect(
       await context.db.select().from(accountEmails).where(eq(accountEmails.accountId, id)),
     ).toEqual([]);
+    expect(await context.db.$count(dataExports, eq(dataExports.accountId, id))).toBe(0);
     expect(await logOf(id)).toMatchObject([
       { reason: 'taken-over', caseNumber: '2026-1', endedAt: null },
     ]);
@@ -126,6 +130,14 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
     expect(await suspend('nobody@example.org')).toEqual({ ok: false, error: 'not-found' });
     expect(await suspend(email.toUpperCase())).toMatchObject({ ok: true });
     expect(await suspend(email)).toEqual({ ok: false, error: 'suspended-already' });
+  });
+
+  it('happens once when two commands ask at the same time', async () => {
+    const { id, email } = await newAccount();
+    const results = await Promise.all([suspend(email), suspend(email)]);
+    expect(results).toContainEqual({ ok: true, accountId: id, effects: [] });
+    expect(results).toContainEqual({ ok: false, error: 'suspended-already' });
+    expect(await logOf(id)).toHaveLength(1);
   });
 });
 
