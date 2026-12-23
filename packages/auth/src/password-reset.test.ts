@@ -588,6 +588,25 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
     expect(await resetLink(context, token)).toBeNull();
   });
 
+  it('counts no wrong code when it fails after a right one', async () => {
+    const account = await withTwoFactor();
+    const token = await linkFor(account.id, account.email);
+    await setNewPassword(context, { token, password: newPassword, code: wrongCode(account.key) });
+    expect(await wrongCodes(account.id)).toBe(1);
+    const failing = vi.spyOn(queue, 'send').mockRejectedValueOnce(new Error('No queue'));
+    try {
+      await expect(
+        setNewPassword(context, { token, password: newPassword, code: codeNow(account.key) }),
+      ).rejects.toThrow('No queue');
+      expect(failing).toHaveBeenCalledOnce();
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(await wrongCodes(account.id)).toBe(1);
+    expect(await passwordIs(account.email, password)).toBe(true);
+    expect(await resetLink(context, token)).toEqual({ code: true });
+  });
+
   it('takes a code from the period before or after, as sign-in does, and none older', async () => {
     const account = await withTwoFactor();
     const token = await linkFor(account.id, account.email);

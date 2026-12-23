@@ -165,13 +165,12 @@ export async function setNewPassword(
       await queueAccountEmail(tx, context.queue, accountId, 'password-changed');
     });
   } catch (error) {
+    // Whatever went wrong, the code was right: that was no failure.
+    if (counted) await withdrawAttempt(context.db, counted.attempt, counted.key);
+    // The link went in the meantime.
     const gone =
       error instanceof AccountGone || (isAPIError(error) && error.body?.code === 'INVALID_TOKEN');
-    if (gone) {
-      // The link went in the meantime, after a right code: that was no failure.
-      if (counted) await withdrawAttempt(context.db, counted.attempt, counted.key);
-      return { ok: false, error: 'expired' };
-    }
+    if (gone) return { ok: false, error: 'expired' };
     throw error;
   }
   const { account } = reset;
