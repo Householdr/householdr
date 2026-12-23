@@ -31,11 +31,11 @@ function aboutData(about: NotificationAbout): NotificationAbout<string, string> 
 
 /**
  * The member's own notifications from the household (ADR-0014 §7, clarification); the guard has
- * checked that they are one of its members (ADR-0017 §2). The page exists only while its release
- * flag is on, and shows the kinds released so far (CODE-20).
+ * checked that they are one of its members (ADR-0017 §2). It shows the kinds released so far
+ * (CODE-20).
  */
 export const load = (async ({ locals }) => {
-  if (!locals.flags.notifications || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   const flags = { isOn: (flag: FlagKey) => locals.flags[flag] };
   const result = await householdNotifications({ db, clock, flags, ...locals.membership });

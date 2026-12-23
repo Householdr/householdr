@@ -59,33 +59,17 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  notifications: {
-    kind: 'release',
-    description:
-      'A member’s own notifications from a household, in a list linked from the household’s page, newest first (ADR-0014 §1, §7, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'notification-preferences': {
-    kind: 'release',
-    description:
-      'The account’s notification settings page: a channel for each category, quiet hours and the e-mail fallback (ADR-0014 §3, clarifications). Turn it on once push and e-mail delivery work, or its choices change nothing.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'push-notifications': {
-    kind: 'release',
+    kind: 'kill-switch',
     description:
-      'Sending each notification as a push to the devices its member turned push on for, as they chose, after quiet hours and within the daily ceiling (ADR-0014 §4, §7, clarifications). Doubles as its kill switch. Turn it on with notification-preferences, where push is turned on.',
+      'Sending each notification as a push to the devices its member turned push on for, as they chose, after quiet hours and within the daily ceiling (ADR-0014 §4, §7, clarifications). While it is off, a push already queued is dropped for good. One not queued yet waits, and goes out once the switch is on again, if it is under a day old. Members with the e-mail fallback get the morning e-mail instead.',
     owner: 'Jens',
-    expires: '2027-03-31',
   },
   'morning-email': {
-    kind: 'release',
+    kind: 'kill-switch',
     description:
-      'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). Doubles as its kill switch. Turn it on with notification-preferences, where e-mail and the fallback are chosen.',
+      'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good. What isn’t queued yet waits, and is e-mailed once the switch is on again, if it is under a day old.',
     owner: 'Jens',
-    expires: '2027-03-31',
   },
   'profile-corrections': {
     kind: 'release',
@@ -132,7 +116,7 @@ export const flags = {
   reminders: {
     kind: 'release',
     description:
-      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. While it is off, none is written, and a push held or queued isn’t sent, so it doubles as their kill switch. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). Turn it on with push-notifications, notification-preferences and morning-email.',
+      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. While it is off, none is written, and a push held or queued isn’t sent, so it doubles as their kill switch. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

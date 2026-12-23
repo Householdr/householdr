@@ -286,7 +286,7 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
       mailer: recordingMailer(),
       push,
       origin: 'https://householdr.example.org',
-      flags: settableFlags({ 'push-notifications': true }),
+      flags: settableFlags(),
     };
     const { householdId, endpoint } = await household(context.db, clock);
     const queue = await workQueues(context);
@@ -331,7 +331,7 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
       mailer: recordingMailer(),
       push,
       origin: 'https://householdr.example.org',
-      flags: settableFlags({ 'push-notifications': true, reminders: true }),
+      flags: settableFlags({ reminders: true }),
     };
     const { householdId, endpoint } = await household(context.db, clock, async (head) => {
       const cook = await addTask(head, {
@@ -383,7 +383,7 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
 
   it('send nothing on an instance without push, and nothing is left to send', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-    const flags = settableFlags({ 'push-notifications': true });
+    const flags = settableFlags();
     const { householdId, notification } = await household(test.context.db, clock);
     const job = { household: householdId, notification: notification.id };
     await deliverPush({ db: test.context.db, clock, flags, push: null }, job);

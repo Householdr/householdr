@@ -38,7 +38,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
-      await page.getByRole('link', { name: 'Settings' }).click();
+      await page.getByRole('link', { name: 'Settings', exact: true }).click();
       await expect(page).toHaveURL(`/households/${id}/settings`);
       await expect(page).toHaveTitle('Household settings · Householdr');
       await expect(page.getByLabel('Household name')).toHaveValue('Ash Lane');
@@ -129,7 +129,7 @@ for (const javaScriptEnabled of [true, false]) {
 test('the settings are only for heads with two factors', async ({ page, accounts, account }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
   expect((await page.goto(`/households/${id}/settings`))?.status()).toBe(403);
 });
 

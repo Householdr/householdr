@@ -71,7 +71,7 @@ const household = async () => {
   const context: PushDeliveryContext = {
     db,
     clock: h.clock,
-    flags: settableFlags({ 'push-notifications': true }),
+    flags: settableFlags(),
     pushOffered: true,
   };
   const job = { household: h.householdId, notification: notification.id };
@@ -153,9 +153,9 @@ describe('queueDuePushes (ADR-0014 §7)', () => {
     ).toEqual([job]);
   });
 
-  it('queues none while push isn’t released or offered (CODE-20)', async () => {
+  it('queues none while push is switched off (ADR-0015 §4) or not offered', async () => {
     const { context, job } = await household();
-    const off = { ...context, flags: settableFlags() };
+    const off = { ...context, flags: settableFlags({ 'push-notifications': false }) };
     await queueDuePushes({ ...off, queue, logger });
     await queueDuePushes({ ...context, pushOffered: false, queue, logger });
     const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
@@ -166,7 +166,7 @@ describe('queueDuePushes (ADR-0014 §7)', () => {
 
   it('queues a naming as head in a household still in setup, which has no plans (ADR-0010 §3)', async () => {
     const h = await plannedHousehold(db, { started: null });
-    const context = { db, clock: h.clock, flags: settableFlags({ 'push-notifications': true }) };
+    const context = { db, clock: h.clock, flags: settableFlags() };
     const job = await namesRobin(h);
     await queueDuePushes({ ...context, pushOffered: true, queue, logger });
     const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
@@ -242,7 +242,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     expect(await dueAt(h, unreleased.notification)).toBeNull();
     const released = {
       ...context,
-      flags: settableFlags({ 'push-notifications': true, 'plan-change-notifications': true }),
+      flags: settableFlags({ 'plan-change-notifications': true }),
     };
     expect(await preparePush(released, await jobOf(second.id))).toMatchObject({
       about: { kind: 'swap.proposed', member: 'Alex', give: { name: 'Dishes' }, take: null },
@@ -268,7 +268,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     const job = { household: h.householdId, notification: row.id };
     const released = {
       ...context,
-      flags: settableFlags({ 'push-notifications': true, 'plan-change-notifications': true }),
+      flags: settableFlags({ 'plan-change-notifications': true }),
     };
     expect(await preparePush(released, job)).toBeNull();
     expect(await dueAt(h, row.id)).toBe('2026-10-13T05:30:00.000Z');
@@ -299,7 +299,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     const job = { household: h.householdId, notification: row.id };
     const released = {
       ...context,
-      flags: settableFlags({ 'push-notifications': true, 'plan-change-notifications': true }),
+      flags: settableFlags({ 'plan-change-notifications': true }),
     };
     const push = await preparePush(released, job);
     if (!push) throw new Error('No push');
@@ -318,7 +318,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
   it('pushes a naming as head at once, and drops one held in quiet hours once answered', async () => {
     const released = (context: PushDeliveryContext) => ({
       ...context,
-      flags: settableFlags({ 'push-notifications': true, 'membership-notifications': true }),
+      flags: settableFlags({ 'membership-notifications': true }),
     });
     // Monday 12 October, 10:00 in Brussels: Alex leaves, naming Robin head. No push while its
     // kind isn't released (CODE-20).
@@ -363,7 +363,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     expect(await dueAt(h, changed.id)).toBe('2026-10-12T08:05:00.000Z');
     const released = {
       ...context,
-      flags: settableFlags({ 'push-notifications': true, 'plan-change-notifications': true }),
+      flags: settableFlags({ 'plan-change-notifications': true }),
     };
     h.clock.advance({ minutes: 5 });
     expect(
@@ -500,9 +500,11 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     expect(await preparePush(context, job)).toMatchObject({ about: { kind: 'plan.drafted' } });
   });
 
-  it('gives none while push isn’t released or offered, and none comes once it is (CODE-20)', async () => {
+  it('gives none while push is switched off (ADR-0015 §4) or not offered, and none comes once it is on again', async () => {
     const { h, context, job } = await household();
-    expect(await preparePush({ ...context, flags: settableFlags() }, job)).toBeNull();
+    expect(
+      await preparePush({ ...context, flags: settableFlags({ 'push-notifications': false }) }, job),
+    ).toBeNull();
     expect(await dueAt(h, job.notification)).toBeNull();
     expect(await preparePush(context, job)).toBeNull();
 

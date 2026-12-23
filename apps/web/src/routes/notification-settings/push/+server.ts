@@ -6,12 +6,12 @@ import { requireSameOrigin } from '#lib/server/same-origin.js';
 import type { RequestHandler } from './$types';
 
 /**
- * The device's context, while the settings page is released and the instance offers push
+ * The device's context, while signing in is released and the instance offers push
  * (CODE-20; ADR-0014 §7, clarification). Push needs JavaScript in the browser anyway, so these are
  * endpoints, like the passkey steps (CODE-13, ADR-0023 §2).
  */
 async function deviceContext(locals: App.Locals, request: Request, url: URL) {
-  if (!locals.flags['sign-in'] || !locals.flags['notification-preferences']) error(404);
+  if (!locals.flags['sign-in']) error(404);
   if (!pushPublicKey()) error(404);
   if (!locals.session) error(401);
   requireSameOrigin(request, url);

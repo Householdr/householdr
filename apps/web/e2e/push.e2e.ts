@@ -4,12 +4,12 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Push on a device, from the notification settings page (ADR-0014 §7, clarification): turned on
 // with the browser's permission, saved with the account and this device's session, and turned off
-// again. Behind the settings page's release flag (CODE-20). A headless browser has no push service
-// to subscribe with and asks nobody for permission, so the tests stand in for both: a person who
-// allows notifications, and a PushManager that hands out a subscription of the test's own. The
-// rest is real: our service worker's registration, and what the server keeps.
+// again. A headless browser has no push service to subscribe with and asks nobody for permission,
+// so the tests stand in for both: a person who allows notifications, and a PushManager that hands
+// out a subscription of the test's own. The rest is real: our service worker's registration, and
+// what the server keeps.
 
-const flags = { 'sign-in': true, onboarding: true, 'notification-preferences': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
