@@ -192,6 +192,10 @@ touches it, and how people exercise their rights.
 > **Requests for a data export** are one more thing the rate-limit counters count per account
 > ([ADR-0017](0017-security-baseline.md) §5, clarification), kept and forgotten as the others are.
 
+> **Clarification (2026-12-23):** a **rate-limit counter** also counts the invitation links a
+> household's heads make ([ADR-0017](0017-security-baseline.md) §5, clarification), under a keyed
+> hash of the household's id. It is kept and forgotten as the others are.
+
 > **Clarification (2026-12-23):** for the **path** in the server logs, the app's logs name a page by
 > its **route**, never by its address, and the page someone came from (the `Referer` header) isn't
 > logged: an address can hold answers the app doesn't keep, such as those about the home

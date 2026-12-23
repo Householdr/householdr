@@ -123,15 +123,16 @@ export const actions = {
   // Makes a profile's invitation link, shown this once (ADR-0010 §5).
   invite: async ({ locals, request, url }) => {
     const context = await householdContext(locals);
+    const { counterKey } = await authContext();
     const member = await memberIn(request);
-    const result = await invite(context, { member });
+    const result = await invite({ ...context, counterKey }, { member });
     if (result.ok) {
       const link = new URL(`/invitations/${result.token}`, url).href;
       // Drawn from plain values on the page, for a phone in the same room (ADR-0010 §5).
       return { invited: member, link, qr: qrCode(link) };
     }
     if (result.error === 'not-allowed') error(403);
-    return fail(404, { notInvitable: true });
+    return fail(result.error === 'later' ? 429 : 404, { notInvited: result.error });
   },
   // Revokes a profile's invitation link (ADR-0010 §5).
   revokeInvitation: async ({ locals, request }) => {

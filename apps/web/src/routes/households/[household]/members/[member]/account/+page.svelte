@@ -7,6 +7,12 @@
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
+
+  /** What the last change to the invitation did, or why it didn't (UI-12). */
+  const invitationStatus = $derived.by(() => {
+    if (form?.later) return m['household.invite-later']();
+    return form?.revoked ? m['unlink.revoked']() : '';
+  });
 </script>
 
 <svelte:head>
@@ -38,7 +44,7 @@
       <section aria-labelledby="again" class="flex flex-col gap-4">
         <h2 id="again" class="text-lg font-semibold">{m['unlink.again-title']()}</h2>
         <p>{m['unlink.again']({ name: data.name })}</p>
-        <p role="status" class="empty:hidden">{form?.revoked ? m['unlink.revoked']() : ''}</p>
+        <p role="status" class="empty:hidden">{invitationStatus}</p>
         {#if form?.link}
           <InvitationLink
             link={form.link}
