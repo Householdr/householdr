@@ -245,7 +245,7 @@
             {/if}
           </div>
 
-          {#if data.flags['profile-corrections'] && member.correctable}
+          {#if member.correctable}
             <a
               href={resolve('/households/[household]/members/[member]', {
                 household: params.household,
