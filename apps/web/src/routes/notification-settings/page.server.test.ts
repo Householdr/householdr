@@ -13,7 +13,7 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const on = { 'sign-in': true, 'notification-preferences': true };
+const on = { 'sign-in': true };
 
 /** A signed-in account of its own. */
 const signedIn = async () => {
@@ -159,12 +159,11 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     });
   });
 
-  it('isn’t there while its flags are off, and sends whoever isn’t signed in to sign in', async () => {
+  it('isn’t there while signing in is off (CODE-20), and sends whoever isn’t signed in to sign in', async () => {
     const session = await signedIn();
-    const off = { ...on, 'notification-preferences': false };
+    const off = { 'sign-in': false };
     expect(await opened({ flags: off, session })).toBe(404);
     expect(await saved({ flags: off, session }, form('0'))).toBe(404);
-    expect(await opened({ flags: { ...on, 'sign-in': false }, session })).toBe(404);
     expect(await opened({ flags: on, session: null })).toBe('/sign-in');
     expect(await saved({ flags: on, session: null }, form('0'))).toBe('/sign-in');
   });
