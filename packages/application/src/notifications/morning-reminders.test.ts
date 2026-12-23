@@ -535,7 +535,9 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     // The clean-up visits no closed household, so closing it forgets at once.
     await h.inIt((tx) => tx.update(assignments).set({ unlistedOn: '2026-10-13' }));
     await h.inIt((tx) => tx.update(occurrences).set({ listedFor: h.robin }));
-    expect(await leaveHousehold(h.head, { shownAs: 'former member' })).toMatchObject({
+    expect(
+      await leaveHousehold(h.head, { shownAs: 'former member', expected: 'closes' }),
+    ).toMatchObject({
       closed: true,
     });
     expect(await leftOut()).toEqual([]);

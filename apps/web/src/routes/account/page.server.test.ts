@@ -75,13 +75,13 @@ describe('the account page (ADR-0012 §6)', () => {
     const locals = { flags: on, session };
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin', email, version: 1 },
-      dataExport: null,
+      dataExport: { state: 'none', confirm: false },
       formerHouseholds: [],
     });
     expect(await named(locals, { name: 'Robin Peeters', version: '1' })).toEqual({ saved: true });
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin Peeters', email, version: 2 },
-      dataExport: null,
+      dataExport: { state: 'none', confirm: false },
       formerHouseholds: [],
     });
   });
@@ -120,7 +120,6 @@ describe('the account page (ADR-0012 §6)', () => {
 });
 
 describe('Download my data on the account page (ADR-0012 §6, clarification)', () => {
-  const withExport = { ...on, 'data-export': true };
   const asked = (locals: object) =>
     outcome(() => actions.export({ locals } as unknown as Parameters<typeof actions.export>[0]));
   const download = (locals: object, site?: string) => {
@@ -142,7 +141,7 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 
   it('is asked for, prepared, downloaded as a file no cache keeps, and can be asked for again', async () => {
     const { session, email } = await signedIn();
-    const locals = { flags: withExport, session };
+    const locals = { flags: on, session };
     expect(await opened(locals)).toMatchObject({ dataExport: { state: 'none' } });
     expect(await download(locals)).toBe('/account');
     expect(await asked(locals)).toEqual({ exportLater: false });
@@ -166,7 +165,7 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 
   it('asks to confirm it’s them after an old sign-in, to ask for it and to download it (ADR-0010 §6)', async () => {
     const { session } = await signedIn();
-    const locals = { flags: withExport, session };
+    const locals = { flags: on, session };
     /** Moves the session's sign-in to `minutes` ago, by the context's clock. */
     const signedInAgo = async (minutes: number) => {
       const at = new Date(test.context.clock.now().subtract({ minutes }).epochMilliseconds);
@@ -196,7 +195,7 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 
   it('is downloaded by same-origin requests only (ADR-0017 §4)', async () => {
     const { session } = await signedIn();
-    const locals = { flags: withExport, session };
+    const locals = { flags: on, session };
     await asked(locals);
     await built(session.accountId);
     for (const site of ['cross-site', 'same-site']) {
@@ -211,18 +210,18 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 
   it('gives nobody another account’s', async () => {
     const { session } = await signedIn();
-    await asked({ flags: withExport, session });
+    await asked({ flags: on, session });
     await built(session.accountId);
     const other = await signedIn();
-    expect(await download({ flags: withExport, session: other.session })).toBe('/account');
-    expect(await opened({ flags: withExport, session: other.session })).toMatchObject({
+    expect(await download({ flags: on, session: other.session })).toBe('/account');
+    expect(await opened({ flags: on, session: other.session })).toMatchObject({
       dataExport: { state: 'none' },
     });
   });
 
   it('says to try later once the account has asked too often (ADR-0017 §5)', async () => {
     const { session } = await signedIn();
-    const locals = { flags: withExport, session };
+    const locals = { flags: on, session };
     for (let time = 0; time < 3; time++) {
       await asked(locals);
       await built(session.accountId);
@@ -232,14 +231,14 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
   });
 
   it('sends whoever isn’t signed in to sign in', async () => {
-    const locals = { flags: withExport, session: null };
+    const locals = { flags: on, session: null };
     expect(await asked(locals)).toBe('/sign-in');
     expect(await download(locals)).toBe('/sign-in');
   });
 
-  it.each(['data-export', 'sign-in'])('doesn’t exist without %s (CODE-20)', async (flag) => {
+  it('doesn’t exist without sign-in (CODE-20)', async () => {
     const { session } = await signedIn();
-    const locals = { flags: { ...withExport, [flag]: false }, session };
+    const locals = { flags: { 'sign-in': false }, session };
     expect(await asked(locals)).toBe(404);
     expect(await download(locals)).toBe(404);
   });

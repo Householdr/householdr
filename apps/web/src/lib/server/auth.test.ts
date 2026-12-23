@@ -54,7 +54,7 @@ describe('authContext (ADR-0008 §13)', () => {
     await expect(
       authContext({
         ...settings,
-        TOTP_ENCRYPTION_KEYS: '1:a-key',
+        TOTP_ENCRYPTION_KEYS: `1:${'a-key'.padEnd(43, '-')}`,
         TOTP_ENCRYPTION_KEY_CURRENT: '2',
       }),
     ).rejects.toThrow('Set TOTP_ENCRYPTION_KEY_CURRENT to a version in TOTP_ENCRYPTION_KEYS');
