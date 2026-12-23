@@ -2395,15 +2395,15 @@
     "needsReview": ["nl"]
   },
   "balances.history": {
-    "note": "Caption of a member's table of weeks, newest first, each with what it changed their balance by.",
+    "note": "Caption of a member's table of what changed their balance, newest first: weeks, and corrections by a head.",
     "needsReview": ["nl"]
   },
-  "balances.week": {
-    "note": "Column heading: the plan week, such as “12–18 October 2026”.",
+  "balances.when": {
+    "note": "Column heading: the plan week, such as “12–18 October 2026”, or the day a head corrected the balance, with who and why.",
     "needsReview": ["nl"]
   },
   "balances.change": {
-    "note": "Column heading: what that week changed the balance by, in points.",
+    "note": "Column heading: what that week or correction changed the balance by, in points. Also the label of a correction's points before confirming.",
     "needsReview": ["nl"]
   },
   "balances.no-history": {
@@ -5676,6 +5676,142 @@
   },
   "how-it-works.child-install": {
     "note": "For children, under a heading that says it is about iPhones and iPads.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.page-title": {
+    "note": "Browser tab title of the page where a head corrects a member's balance (ADR-0002 §7). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.title": {
+    "note": "Link at a member's balance, for heads, and the heading of the page it leads to. {name} is the member, who can be the head themselves.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.now": {
+    "note": "The member's balance before a head corrects it. {points} is a balance in words, such as “-80 points”.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.intro": {
+    "note": "What a correction does (ADR-0002 §3, §7), above the form.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.direction": {
+    "note": "Question above two choices: add points to the balance, or take points off it.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.up": {
+    "note": "Choice: the balance goes up, as when work wasn't logged.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.down": {
+    "note": "Choice: the balance goes down, as when work was logged by mistake. Neutral, never a punishment (UI-24).",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.points": {
+    "note": "Label of the number field: how many points to add or take off.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.points-hint": {
+    "note": "Under the number field. {max} is the most points one correction can change.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.reason": {
+    "note": "Question above the five reasons a head picks from, and the label of the picked one before confirming.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.not-logged": {
+    "note": "Reason for a correction, also shown in the member's balance history: they did work that nobody logged.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.logged-by-mistake": {
+    "note": "Reason for a correction, also shown in the balance history. Blames nobody.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.wrong-points": {
+    "note": "Reason for a correction, also shown in the balance history: the work was logged, for the wrong number of points.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.agreed": {
+    "note": "Reason for a correction, also shown in the balance history. 'We' is the household.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.earlier-correction": {
+    "note": "Reason for a correction, also shown in the balance history: an earlier correction was a mistake.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.next": {
+    "note": "Button that shows the balance before and after, without changing anything yet.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.failed": {
+    "note": "Heading of the summary at the top when the form didn't go through.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.check": {
+    "note": "In that summary, above links to the fields that need changing.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.changed": {
+    "note": "In that summary: another head corrected it or a week was counted between seeing the effect and confirming, so the page shows the new effect.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.invalid-direction": {
+    "note": "Problem next to the two choices, when neither was picked.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.invalid-points": {
+    "note": "Problem next to the number field.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.invalid-reason": {
+    "note": "Problem next to the reasons, when none was picked.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.confirm-title": {
+    "note": "Heading above the balance before and after, for the head to confirm.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.before": {
+    "note": "Label of the balance before the correction.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.after": {
+    "note": "Label of the balance after the correction.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.seen": {
+    "note": "Before confirming: who sees the correction (ADR-0002 §7).",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.confirm": {
+    "note": "Button that confirms the correction.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.change": {
+    "note": "Button back to the form, with what was filled in.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.back": {
+    "note": "Link back to the page with every member's balance.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.done": {
+    "note": "Status on the balances page right after a head confirmed a correction.",
+    "needsReview": ["nl"]
+  },
+  "balances.corrected-by": {
+    "note": "In a balance's history: the head who corrected it. The day is above it and the reason below.",
+    "needsReview": ["nl"]
+  },
+  "balances.corrected-by-you": {
+    "note": "The same, when the reader is that head.",
+    "needsReview": ["nl"]
+  },
+  "balances.corrected-by-former": {
+    "note": "The same, when that head left and didn't choose to appear under their name (ADR-0018 §2).",
+    "needsReview": ["nl"]
+  },
+  "activity.balance-corrected": {
+    "note": "Activity log: a head corrected a member's balance, or their own (ADR-0018 §5). Never by how much or why.",
     "needsReview": ["nl"]
   },
   "whats-new.title": {
