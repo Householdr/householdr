@@ -4732,7 +4732,8 @@
     "needsReview": ["nl"]
   },
   "activity.member-promoted": {
-    "note": "Activity log entry: {subject} became head, as proposed by {actor} (ADR-0018 §5). {who} picks the wording: 'you' when the reader proposed them, 'to-you' when the reader became head, '*' otherwise."
+    "note": "Activity log entry: {subject} became head, as proposed by {actor} (ADR-0018 §5). {who} picks the wording: 'you' when the reader proposed them, 'to-you' when the reader became head, '*' otherwise.",
+    "needsReview": ["nl"]
   },
   "sign-in.device": {
     "note": "Link on the sign-in page: another device that is signed in already approves this one (ADR-0010 §4).",

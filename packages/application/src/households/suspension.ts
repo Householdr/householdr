@@ -142,7 +142,7 @@ export async function resumeInHouseholds(
  * so nobody owes it, and follows its on-miss policy. A week without a published plan isn't planned
  * any more. It takes the planning lock, which its caller's change needs as well.
  */
-export async function endPause(tx: Transaction, householdId: string, clock: Clock) {
+async function endPause(tx: Transaction, householdId: string, clock: Clock) {
   const { calendar, firstWeek } = await planningOf(tx, { lock: true });
   if (!firstWeek || !(await householdPaused(tx, householdId))) return;
   const now = clock.now();
@@ -186,7 +186,7 @@ const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds
  * Since when the household, which is paused, has nobody who can run it: when the last of its adults
  * was suspended, or the last one who wasn't left.
  */
-export async function pausedSince(tx: Transaction): Promise<Temporal.Instant> {
+async function pausedSince(tx: Transaction): Promise<Temporal.Instant> {
   const [suspended] = await tx
     .select({ at: max(suspensions.suspendedAt) })
     .from(members)
