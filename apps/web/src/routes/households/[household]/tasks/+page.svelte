@@ -4,6 +4,8 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import OneOffDetails from '#lib/components/OneOffDetails.svelte';
   import OneOffFields from '#lib/components/OneOffFields.svelte';
+  import SetupContinue from '#lib/components/SetupContinue.svelte';
+  import SetupStep from '#lib/components/SetupStep.svelte';
   import TaskDetails from '#lib/components/TaskDetails.svelte';
   import TaskListItem from '#lib/components/TaskListItem.svelte';
   import TaskFields from '#lib/components/TaskFields.svelte';
@@ -71,6 +73,9 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
+  {#if data.setup}
+    <SetupStep step={4} tasks={data.setup.tasks} household={params.household} />
+  {/if}
   <h1 id="tasks" class="text-2xl font-semibold">{m['tasks.title']()}</h1>
 
   <!-- After a task is removed on its own page, which leads back here. -->
@@ -81,6 +86,10 @@
   <!-- After tasks are added from the catalogue, whose page leads back here (ADR-0007 §2). -->
   {#if data.added > 0 && !form}
     <p role="status">{m['tasks.added-from-catalogue']({ count: data.added })}</p>
+  {/if}
+
+  {#if data.setup && data.tasks.length > 0}
+    <SetupContinue step={4} household={params.household} />
   {/if}
 
   <!-- Every member sees the areas, which group the tasks (ADR-0001 §1, clarification). -->

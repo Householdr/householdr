@@ -3,6 +3,8 @@
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import SetupContinue from '#lib/components/SetupContinue.svelte';
+  import SetupStep from '#lib/components/SetupStep.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -82,6 +84,9 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
+  {#if data.setup}
+    <SetupStep step={6} tasks={data.setup.tasks} household={params.household} />
+  {/if}
   <h1 class="text-2xl font-semibold">{m['shares.title']()}</h1>
   <p>{m['shares.intro']()}</p>
   <!-- Shares can reveal illness or disability, so nobody else sees them (ADR-0018 §4). -->
@@ -304,6 +309,19 @@
       </li>
     {/each}
   </ul>
+
+  <!-- Step 6 is about who does which task too, which each task's page sets (ADR-0007 §2). -->
+  {#if data.setup}
+    <p>{m['setup.constraints']()}</p>
+    <a
+      href={resolve('/households/[household]/tasks', params)}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['setup.tasks']()}
+    </a>
+    <p>{m['setup.optional']()}</p>
+    <SetupContinue step={6} household={params.household} />
+  {/if}
 
   <a href={resolve('/households/[household]', params)} class="underline underline-offset-4">
     {m['settings.back']()}

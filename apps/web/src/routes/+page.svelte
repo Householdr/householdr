@@ -28,7 +28,11 @@
       {#each data.households as household (household.id)}
         <li class="flex flex-col gap-1 p-4">
           <a
-            href={resolve('/households/[household]', { household: household.id })}
+            href={resolve(
+              household.settingUp ? '/households/[household]/setup' : '/households/[household]',
+              { household: household.id },
+            )}
+            data-sveltekit-reload={household.settingUp || undefined}
             class="font-medium underline underline-offset-4"
           >
             {household.name}

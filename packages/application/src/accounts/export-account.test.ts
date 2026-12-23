@@ -117,7 +117,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.households': {
     in: 'name',
-    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now closed_at draft_hours publish_hours rebalance version',
+    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at draft_hours publish_hours rebalance version',
     why: 'the household’s settings, not the person’s',
   },
   'public.members': {
