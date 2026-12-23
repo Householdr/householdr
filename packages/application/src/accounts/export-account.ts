@@ -101,6 +101,8 @@ async function aboutAccount(db: Database, account: string, now: Date) {
         row.termsVersion === null
           ? null
           : { version: row.termsVersion, acceptedAt: row.termsAcceptedAt },
+      // The number of the newest entry of What's new it has seen (ADR-0032).
+      whatsNewSeen: row.whatsNewSeen,
       createdAt: row.createdAt,
     },
     newEmailToConfirm: await newAddress(db, account, now),
