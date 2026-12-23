@@ -81,6 +81,10 @@ previous address no power over the account.
 > before changing the address back. Where it sends a head to the operator, it gives the account's id
 > as the reference to report it with. The id names nobody and gives no access.
 
+> **Clarification (2026-12-23):** in the notice's steps, signing out the other devices comes after
+> removing the passkeys and two-factor, and before making new recovery codes. The other security
+> e-mails that say to remove passkeys keep that order.
+
 ### 3. Changing how an account signs in always asks for a factor
 
 - **Every change to an account's e-mail address, password, passkeys or two-factor settings asks for
