@@ -1,6 +1,6 @@
 import { createHousehold } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
-import { accountEmails, jobQueue, passkeys, sessions, type JobQueue } from '@householdr/db';
+import { accountEmails, passkeys, sessions, type JobQueue } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
@@ -24,6 +24,7 @@ import {
   testAuthenticator,
   testSignInContext,
   turnOnTestTwoFactor,
+  startTestQueue,
 } from './testing';
 
 // Adding and removing passkeys on the security page (ADR-0010 §2, §6), on a real database
@@ -35,7 +36,7 @@ let context: PasskeysContext;
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = { ...test.context, queue, logger: recordingLogger() };
 });
 afterAll(async () => {

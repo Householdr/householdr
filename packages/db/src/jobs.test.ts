@@ -1,10 +1,11 @@
+import { inspect } from 'node:util';
 import { sql } from 'drizzle-orm';
 import type { PgBoss } from 'pg-boss';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Database } from './connection';
 import { jobQueue, queueJob, type Jobs } from './jobs';
 import { migrate } from './migrate';
-import { refusal, testDatabase } from './testing';
+import { refusal, testDatabase, startTestQueue } from './testing';
 
 // The job queue (ADR-0008 §10, clarification), on a real database (TEST-11).
 
@@ -15,7 +16,7 @@ let queue: PgBoss;
 
 beforeAll(async () => {
   ({ db, owner, close } = await testDatabase());
-  queue = await jobQueue(db).start();
+  queue = await startTestQueue(db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
@@ -236,11 +237,35 @@ describe('the app’s role in pg-boss’s tables (ADR-0008 §9, clarification)',
       { state: 'completed' },
     ]);
 
-    const worker = jobQueue(db, { worker: true });
     const errors: unknown[] = [];
-    worker.on('error', (error) => errors.push(error));
+    const worker = jobQueue(db, { worker: true, onError: (error) => errors.push(error) });
     await worker.start();
     await worker.stop({ graceful: false });
     expect(errors).toEqual([]);
+  });
+
+  it('reports a worker’s failed query as an error, with its queue and code only', async () => {
+    let report: (error: Error) => void = () => {};
+    const reported = new Promise<Error>((resolve) => (report = resolve));
+    const worker = await jobQueue(db, {
+      onError: (error) => {
+        report(error);
+      },
+    }).start();
+    const failure = { code: '57P01', detail: 'Key (name)=(Robin)' };
+    const query = vi
+      .spyOn(db.$client, 'query')
+      .mockRejectedValue(Object.assign(new Error('terminating connection'), failure));
+    try {
+      await worker.work('push-tick', () => Promise.resolve());
+      const error = await reported;
+      expect(error).toBeInstanceOf(Error);
+      expect(error.message).toMatch(/^terminating connection \(Queue: push-tick, /);
+      expect(error).toMatchObject({ code: '57P01' });
+      expect(inspect(error, { showHidden: true })).not.toContain('Robin');
+    } finally {
+      query.mockRestore();
+      await worker.stop({ graceful: false });
+    }
   });
 });

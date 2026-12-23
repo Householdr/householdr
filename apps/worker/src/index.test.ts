@@ -45,11 +45,22 @@ it('logs an error of the queue (CODE-3)', async () => {
     origin: 'https://householdr.example.org',
     flags: settableFlags({}),
   });
-  const written = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  let report: (line: string) => void = () => {};
+  const reported = new Promise<string>((resolve) => (report = resolve));
+  vi.spyOn(process.stdout, 'write').mockImplementation((line) => {
+    // Other parts of the queue report errors as well, without a queue's name.
+    if (String(line).includes('Queue: push-tick')) report(String(line));
+    return true;
+  });
+  const query = vi
+    .spyOn(context.db.$client, 'query')
+    .mockRejectedValue(Object.assign(new Error('The database is away'), { code: '57P01' }));
   try {
-    queue.emit('error', new Error('unexpected'));
-    expect(String(written.mock.calls[0]?.[0])).toContain('"event":"queue.failed"');
+    // Has the queue's worker look for jobs now.
+    void queue.drain('push-tick');
+    expect(await reported).toMatch(/The database is away.*"code":"57P01".*"event":"queue.failed"/);
   } finally {
+    query.mockRestore();
     await queue.stop();
     await close();
   }

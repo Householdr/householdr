@@ -64,8 +64,9 @@ describe('authContext (ADR-0008 §13)', () => {
     try {
       await breakConnections(name);
       await lost;
-      context.queue.emit('error', new Error('unexpected'));
-      expect(lines.join('')).toContain('"event":"queue.failed"');
+      // As pg-boss reports a worker's error: an object, whatever its types say.
+      context.queue.emit('error', { message: 'unexpected', queue: 'a-queue' } as never);
+      expect(lines.join('')).toMatch(/"message":"unexpected",.*"event":"queue.failed"/);
       expect((await context.db.execute('select 1 as one')).rows).toEqual([{ one: 1 }]);
     } finally {
       written.mockRestore();

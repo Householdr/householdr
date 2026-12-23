@@ -1,14 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { createHousehold } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
-import {
-  accountEmails,
-  accounts,
-  jobQueue,
-  sessions,
-  twoFactors,
-  type JobQueue,
-} from '@householdr/db';
+import { accountEmails, accounts, sessions, twoFactors, type JobQueue } from '@householdr/db';
 import { symmetricDecrypt } from 'better-auth/crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -24,6 +17,7 @@ import {
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
+  startTestQueue,
 } from './testing';
 import {
   accountTwoFactor,
@@ -44,7 +38,7 @@ let context: TwoFactorContext;
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = { ...test.context, queue, logger: recordingLogger() };
 });
 afterAll(async () => {

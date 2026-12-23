@@ -4,7 +4,7 @@ import {
   systemClock,
   systemRandom,
 } from '@householdr/adapters';
-import { connect, jobQueue, type Random } from '@householdr/application';
+import { connect, jobQueue, logQueueErrors, type Random } from '@householdr/application';
 import {
   counterKeys,
   createAuth,
@@ -80,11 +80,9 @@ async function start(env: Environment): Promise<AuthContext> {
   const { db, close } = await connect(url, (error) => {
     logger.error('database.connection-lost', {}, error);
   });
-  const queue = await jobQueue(db)
-    .on('error', (error) => {
-      logger.error('queue.failed', {}, error);
-    })
-    .start();
+  const queue = await jobQueue(db, {
+    onError: logQueueErrors({ logger, clock: systemClock }),
+  }).start();
   // The queue's timers would keep a stopping server running; it stops with the server instead
   // (ADR-0008 §13).
   process.once('sveltekit:shutdown', () => {

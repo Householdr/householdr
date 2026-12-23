@@ -99,7 +99,7 @@ export async function setTestTimeZone(db: Database, householdId: string, timeZon
   await inHousehold(db, householdId, (tx) => tx.update(households).set({ timeZone }));
 }
 
-export { breakConnections } from '@householdr/db/testing';
+export { breakConnections, startTestQueue } from '@householdr/db/testing';
 
 /**
  * A fresh database for a test server of its own (TEST-11): where to connect, and how to drop it

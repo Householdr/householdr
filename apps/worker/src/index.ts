@@ -7,7 +7,13 @@ import {
   webPush,
   type VapidSettings,
 } from '@householdr/adapters';
-import { connect, deleteExpiredNotifications, jobQueue, type Jobs } from '@householdr/application';
+import {
+  connect,
+  deleteExpiredNotifications,
+  jobQueue,
+  logQueueErrors,
+  type Jobs,
+} from '@householdr/application';
 import { createAuth, deleteExpiredSignUpLinks } from '@householdr/auth';
 import { deliverAccountEmail, type DeliveryContext } from './account-emails';
 import { serveHealth } from './health';
@@ -95,11 +101,10 @@ export async function startWorker(env: Environment = process.env) {
  * stopped.
  */
 export async function workQueues(context: WorkerContext) {
-  const queue = await jobQueue(context.db, { worker: true })
-    .on('error', (error) => {
-      stdoutLogger().error('queue.failed', {}, error);
-    })
-    .start();
+  const queue = await jobQueue(context.db, {
+    worker: true,
+    onError: logQueueErrors({ logger: stdoutLogger(), clock: context.clock }),
+  }).start();
   await queue.work<Jobs['account-email']>('account-email', async (jobs) => {
     for (const job of jobs) await deliverAccountEmail(context, job.data.id);
   });

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { database, refuseBypass } from './connection';
+import { database, refuseBypass, type Database } from './connection';
+import { jobQueue } from './jobs';
 import { migrate } from './migrate';
 
 /**
@@ -87,6 +88,14 @@ export async function testDatabase({ migrated = true } = {}) {
     },
   };
 }
+
+/** The job queue over `db`, started; an error outside any job fails the test run. */
+export const startTestQueue = (db: Database) =>
+  jobQueue(db, {
+    onError: (error) => {
+      throw error;
+    },
+  }).start();
 
 /**
  * Breaks the connections whose URL gives them the `application_name` `name`, as a restart of
