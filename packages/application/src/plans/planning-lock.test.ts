@@ -1,9 +1,12 @@
 import {
+  areas,
   assignments,
   awayPeriods,
   households,
   ledgerEntries,
   members,
+  schedules,
+  tasks,
   type Database,
   type Transaction,
 } from '@householdr/db';
@@ -19,6 +22,8 @@ import { invite } from '../households/invitations';
 import { removeMember } from '../households/remove-member';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { changeShare } from '../shares/shares';
+import { addTask } from '../tasks/add-task';
+import { removeTask } from '../tasks/remove-task';
 import { lockWaits } from '../testing';
 import { draftPlan } from './draft-plan';
 import { moveAssignment } from './move-assignment';
@@ -164,6 +169,39 @@ describe('two changes to one member at the same moment never deadlock', () => {
       removeMember(h.recent, { member: h.kim }),
     );
     expect(both).toMatchObject([done, done]);
+  });
+});
+
+describe('a schedule stays for a task that joins it (ADR-0004 §1)', () => {
+  it('while the task it was made for is removed', async () => {
+    const h = await plannedHousehold(db);
+    const out = await h.task('Put the bins out', 5, 'weekly', '2026-10-14');
+    const [area] = await h.inIt((tx) =>
+      tx
+        .insert(areas)
+        .values({ householdId: h.householdId, name: 'Kitchen' })
+        .returning({ id: areas.id }),
+    );
+    if (!area) throw new Error('No area');
+    const both = await overlapping(
+      h,
+      // Its area is held, so the new task is there, but not for anyone else yet.
+      (tx) => tx.select().from(areas).where(eq(areas.id, area.id)).for('update'),
+      () =>
+        addTask(h.head, {
+          ...{ name: 'Bring the bins in', duration: 5, areaId: area.id },
+          ...{ frequency: 'shared', sharedWith: out, onMiss: 'roll over' },
+        }),
+      () => removeTask(h.head, { taskId: out, version: 1 }),
+    );
+    expect(both).toMatchObject([done, done]);
+    const [schedule, ...others] = await h.inIt((tx) => tx.select().from(schedules));
+    expect(others).toEqual([]);
+    expect(
+      await h.inIt((tx) =>
+        tx.select({ name: tasks.name, scheduleId: tasks.scheduleId }).from(tasks),
+      ),
+    ).toEqual([{ name: 'Bring the bins in', scheduleId: schedule?.id }]);
   });
 });
 

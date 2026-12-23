@@ -41,7 +41,9 @@ export interface Planning {
  *
  * The order: the household first, then a member, then anything else. A use case that changes what
  * those read, or that locks several of these rows, takes this lock before anything else, and reads
- * the time after it.
+ * the time after it. The exceptions are what only a draft reads, such as a task's details
+ * and rules, and a comparison answer: a draft being made meanwhile leaves a change to them out, and
+ * it counts from the next one.
  *
  * The strength: `no key update`, which doesn't hold up a row that only refers to the household, as
  * every insert does. Such an insert may come after a member's row is locked, so holding it up could
