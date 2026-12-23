@@ -18,27 +18,15 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * The household's context for the member opening its plan; the guard has checked that they are one
- * of its members (ADR-0017 §2). The page exists only while the plans' release flag is on (CODE-20).
+ * of its members (ADR-0017 §2).
  */
 async function householdContext(locals: App.Locals) {
-  if (!locals.flags.plans || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }
 
-/** The same, for marking tasks done and undoing it, while their release flag is on too. */
-async function completionContext(locals: App.Locals) {
-  if (!locals.flags.completions) error(404);
-  return householdContext(locals);
-}
-
-/** The same, for moving tasks, while their release flag is on too. */
-async function moveContext(locals: App.Locals) {
-  if (!locals.flags['plan-moves']) error(404);
-  return householdContext(locals);
-}
-
-/** The same, for swaps, while their release flag is on too. */
+/** The same, for swaps, while their release flag is on too (CODE-20). */
 async function swapContext(locals: App.Locals) {
   if (!locals.flags.swaps) error(404);
   return householdContext(locals);
@@ -74,14 +62,10 @@ const inOrder = <T extends Omit<WeekPlan['unassigned'][number], 'cause'>>(
 };
 
 /**
- * A week's plan as page data: days as `YYYY-MM-DD`, a moment as epoch milliseconds. What is done,
- * and marking it done, only while completions' flag is on, and moving a task only while moves'
- * flag is (CODE-20).
+ * A week's plan as page data: days as `YYYY-MM-DD`, a moment as epoch milliseconds. Offering a task
+ * in a swap only while swaps' flag is on (CODE-20).
  */
-const weekData = (
-  plan: WeekPlan | null,
-  { completions, moves, swaps }: { completions: boolean; moves: boolean; swaps: boolean },
-) => {
+const weekData = (plan: WeekPlan | null, swaps: boolean) => {
   if (!plan) return null;
   const item = (i: Omit<WeekPlan['unassigned'][number], 'cause'>) => ({
     id: i.id,
@@ -92,10 +76,10 @@ const weekData = (
     window: i.fixed
       ? { start: i.window.start.epochMilliseconds, end: i.window.end.epochMilliseconds }
       : null,
-    completable: completions && i.completable,
-    completion: completions && i.completion ? completionData(i.completion) : null,
+    completable: i.completable,
+    completion: i.completion ? completionData(i.completion) : null,
     // What moving it sends, for a head who may (ADR-0006 §2–§3, ADR-0019 §5).
-    move: moves && i.movable ? { version: i.version } : null,
+    move: i.movable ? { version: i.version } : null,
     // Whether the reader may offer it in a swap (ADR-0002 §5).
     swappable: i.swappable && swaps,
   });
@@ -124,18 +108,14 @@ export const load = (async ({ locals }) => {
   const context = await householdContext(locals);
   const result = await viewPlan(context);
   if (!result.ok) error(403);
-  const shown = {
-    completions: locals.flags.completions,
-    moves: locals.flags['plan-moves'],
-    swaps: locals.flags.swaps,
-  };
+  const { swaps } = locals.flags;
   return {
     household: result.household,
     timeZone: result.timeZone,
-    thisWeek: weekData(result.thisWeek, shown),
-    nextWeek: weekData(result.nextWeek, shown),
+    thisWeek: weekData(result.thisWeek, swaps),
+    nextWeek: weekData(result.nextWeek, swaps),
     mayPublish: result.mayPublish,
-    swaps: shown.swaps ? result.swaps : [],
+    swaps: swaps ? result.swaps : [],
     // From the plan, as from the tasks page.
     mayAddOneOffs: result.mayAddOneOffs,
     you: context.member.id,
@@ -192,7 +172,7 @@ export const actions = {
 
   // A head gives a task to someone else: in a draft, or after publishing (ADR-0006 §2–§3).
   move: async ({ locals, request }) => {
-    const context = await moveContext(locals);
+    const context = await householdContext(locals);
     const form = await request.formData();
     const occurrence = field(form, 'occurrence');
     const result = await moveAssignment(context, {
@@ -251,7 +231,7 @@ export const actions = {
 
   // One tap: the member marks a task done that they did themselves (ADR-0006 §4).
   complete: async ({ locals, request }) => {
-    const context = await completionContext(locals);
+    const context = await householdContext(locals);
     const form = await request.formData();
     const occurrence = field(form, 'occurrence');
     return completed(occurrence, await completeOccurrence(context, { occurrence }));
@@ -259,7 +239,7 @@ export const actions = {
 
   // Done by the members chosen: on someone's behalf, picked up, or together (ADR-0006 §4).
   completeBy: async ({ locals, request }) => {
-    const context = await completionContext(locals);
+    const context = await householdContext(locals);
     const form = await request.formData();
     const occurrence = field(form, 'occurrence');
     const doers = form.getAll('doer').filter((doer) => typeof doer === 'string');
@@ -273,7 +253,7 @@ export const actions = {
 
   // Undone within its week by whoever logged it, a member it credits, or a head (ADR-0006 §4).
   undo: async ({ locals, request }) => {
-    const context = await completionContext(locals);
+    const context = await householdContext(locals);
     const form = await request.formData();
     const occurrence = field(form, 'occurrence');
     const result = await undoCompletion(context, { completion: field(form, 'completion') });

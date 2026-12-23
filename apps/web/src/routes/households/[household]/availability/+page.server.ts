@@ -13,10 +13,10 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * The household's context for the member opening it; the guard has checked that they are one
- * (ADR-0017 §2). The page exists only while its release flag is on (CODE-20).
+ * (ADR-0017 §2).
  */
 async function householdContext(locals: App.Locals) {
-  if (!locals.flags.availability || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }
@@ -89,10 +89,9 @@ export const actions = {
     // Removed a moment ago by someone else: the page then shows what is left.
     return { done: 'already-removed' as const, member };
   },
-  // "I can't today" (ADR-0005 §3), behind its own release flag (CODE-20).
+  // "I can't today" (ADR-0005 §3).
   unavailable: async ({ locals, request }) => {
     const context = await householdContext(locals);
-    if (!locals.flags.unavailability) error(404);
     const form = await request.formData();
     const input = { member: text(form.get('member')), lastDay: text(form.get('lastDay')) };
     const result = await reportUnavailable(context, input);
@@ -105,7 +104,6 @@ export const actions = {
   // "I can after all" (ADR-0005 §3, clarification).
   available: async ({ locals, request }) => {
     const context = await householdContext(locals);
-    if (!locals.flags.unavailability) error(404);
     const member = text((await request.formData()).get('member'));
     const result = await endUnavailable(context, { member });
     if (result.ok) return { done: 'available' as const, member };

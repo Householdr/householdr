@@ -38,59 +38,10 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  availability: {
-    kind: 'release',
-    description:
-      "Planned absences: who is away when, on a household's availability page (ADR-0005 §2).",
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  unavailability: {
-    kind: 'release',
-    description:
-      'Saying “I can’t today” for the rest of a day or of the plan week, and “I can after all”, which shrink the fair portion (ADR-0005 §2–§3, ADR-0002 §1).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   leaving: {
     kind: 'release',
     description:
       'Leaving a household at once, from its leave page, with the support line of its country; what the member had still to do goes to others (ADR-0005 §4, ADR-0018 §2, §8).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'removing-members': {
-    kind: 'release',
-    description:
-      'Heads removing a member who isn’t a head, after confirming it is them, shown in the activity log; what the member had still to do goes to others (ADR-0005 §4, ADR-0018 §4–§5).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  plans: {
-    kind: 'release',
-    description:
-      'Starting a household, which plans begin with (ADR-0007 §2 step 7, §3); drafting and publishing each week’s plan, by the scheduler and early by heads, and the plan’s page (ADR-0006 §1–§2, ADR-0001 §7).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  completions: {
-    kind: 'release',
-    description:
-      'Marking the occurrences of this week’s published plan done, for oneself, on someone else’s behalf or together, and undoing it within the week (ADR-0006 §4).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  balances: {
-    kind: 'release',
-    description:
-      'Settling each plan week into every member’s balance once it is over, which the next drafts catch up on, and the balances page every member sees (ADR-0002 §1, §3, §6–§7). Turn it on with completions, or every week settles as if nothing was done.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'plan-moves': {
-    kind: 'release',
-    description:
-      'Heads moving an open task of a draft, or of a published plan whose week isn’t over, to another member, kept when the draft is drafted again, and logged once published (ADR-0006 §2–§3, ADR-0018 §5).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
@@ -147,13 +98,6 @@ export const flags = {
     kind: 'release',
     description:
       'A page where a head deletes the profile of a member without an account, linked from the page that corrects it (ADR-0012 §6). Turn it on with profile-corrections.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'password-change': {
-    kind: 'release',
-    description:
-      'Setting or changing the password on the security page, which a passkey-only account uses to add one (ADR-0010 §2, ADR-0018 §2).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

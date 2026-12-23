@@ -12,11 +12,8 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 const flags = {
   'sign-in': true,
   onboarding: true,
-  plans: true,
   notifications: true,
   swaps: true,
-  availability: true,
-  unavailability: true,
   'plan-change-notifications': true,
   leaving: true,
   'membership-notifications': true,

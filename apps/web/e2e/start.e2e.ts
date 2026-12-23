@@ -4,9 +4,9 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // Start, the last step of setting up a household (ADR-0007 §2 step 7, §3): a head starts now and
 // publishes this week's draft for the days left, or starts on the week start day and is told when
 // the first plan comes; the activity log shows who started it, with what was set for others
-// before, never a value (ADR-0018 §5). Behind the plans' release flag (CODE-20).
+// before, never a value (ADR-0018 §5).
 
-const flags = { 'sign-in': true, onboarding: true, plans: true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -201,19 +201,4 @@ test('only heads are led to Start, and its page is forbidden to anyone else', as
   } finally {
     await context.close();
   }
-});
-
-test('Start isn’t there while the plans’ flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, plans: false });
-  await accounts.addSecondFactor(account.email);
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Start the household' })).toHaveCount(0);
-  expect((await page.goto(`/households/${id}/start`))?.status()).toBe(404);
 });

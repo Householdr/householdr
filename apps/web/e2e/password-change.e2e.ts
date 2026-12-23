@@ -10,10 +10,9 @@ import { forgetMail, mailTo } from './mail';
 import { create, fillIn, household, openSignUpLink } from './sign-up';
 
 // Setting a new password on the security page, with the current password or a passkey (ADR-0010
-// §2, ADR-0018 §2, ADR-0028 §3), and the e-mail that says so (ADR-0014 §2). Behind its release flag
-// (CODE-20).
+// §2, ADR-0018 §2, ADR-0028 §3), and the e-mail that says so (ADR-0014 §2).
 
-const flags = { 'sign-in': true, 'password-change': true };
+const flags = { 'sign-in': true };
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -155,15 +154,4 @@ test.describe('an account with only a passkey', () => {
     await expect(page).toHaveURL('/sign-in');
     await signInWithForm(page, { email, password }, home);
   });
-});
-
-test('the password section isn’t there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, 'password-change': false });
-  await signInWithForm(page, account);
-  await expect(page.getByRole('region', { name: 'Password', exact: true })).toHaveCount(0);
 });
