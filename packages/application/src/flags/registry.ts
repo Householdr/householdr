@@ -63,6 +63,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  templates: {
+    kind: 'release',
+    description:
+      'Heads choosing tasks from the template catalogue, grouped by area, while setting up and from the task list; a template the household has a copy of isn’t offered again. Questions about the home tick the tasks that suit it, and tasks that follow an outside calendar, such as waste collection, get their days from a guided schedule (ADR-0007 §2 steps 3 to 5 with their clarifications, §6). Turn it on with tasks.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   comparisons: {
     kind: 'release',
     description:

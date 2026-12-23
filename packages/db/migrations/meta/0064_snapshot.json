@@ -1,6 +1,6 @@
 {
-  "id": "348d236d-f048-4e49-bf31-90f1354e1592",
-  "prevId": "929f26d1-3168-42a6-9c5c-db33ab767541",
+  "id": "469e7721-4ff7-4617-b25a-9aaa8d3bd7c7",
+  "prevId": "5e957983-8ac0-4e84-b02b-4a1687865080",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -188,6 +188,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "task_template": {
+          "name": "task_template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -275,7 +281,7 @@
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
-          "value": "(\"activity_log\".\"action\" in ('one-off.added', 'one-off.removed', 'assignment.given',\n  'assignment.taken')) = (\"activity_log\".\"task_name\" is not null)"
+          "value": "(\"activity_log\".\"action\" in ('one-off.added', 'one-off.removed', 'assignment.given',\n  'assignment.taken')) = (\"activity_log\".\"task_name\" is not null or \"activity_log\".\"task_template\" is not null)\n        and (\"activity_log\".\"task_name\" is null or \"activity_log\".\"task_template\" is null)"
         },
         "activity_log_subject": {
           "name": "activity_log_subject",
@@ -309,7 +315,13 @@
           "name": "name",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "template": {
+          "name": "template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -326,6 +338,27 @@
               "expression": "lower(\"name\")",
               "asc": true,
               "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "areas_household_template": {
+          "name": "areas_household_template",
+          "columns": [
+            {
+              "expression": "household_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "template",
+              "isExpression": false,
+              "asc": true,
               "nulls": "last"
             }
           ],
@@ -376,7 +409,7 @@
       "checkConstraints": {
         "areas_name": {
           "name": "areas_name",
-          "value": "\"areas\".\"name\" <> '' and char_length(\"areas\".\"name\") <= 50"
+          "value": "(\"areas\".\"name\" is not null and \"areas\".\"name\" <> '' and char_length(\"areas\".\"name\") <= 50)\n        or (\"areas\".\"name\" is null and \"areas\".\"template\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -1752,7 +1785,7 @@
       "checkConstraints": {
         "members_name": {
           "name": "members_name",
-          "value": "\"members\".\"name\" <> '' or (\"members\".\"left_at\" is not null and not \"members\".\"shows_name\")"
+          "value": "\"members\".\"name\" <> ''"
         },
         "members_role": {
           "name": "members_role",
@@ -2171,25 +2204,7 @@
           "name": "member_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "child_name": {
-          "name": "child_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "child_birth_date": {
-          "name": "child_birth_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "profile_deleted_at": {
-          "name": "profile_deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "given_by": {
           "name": "given_by",
@@ -2285,10 +2300,6 @@
         }
       },
       "checkConstraints": {
-        "parental_consents_child": {
-          "name": "parental_consents_child",
-          "value": "(\"parental_consents\".\"member_id\" is not null and \"parental_consents\".\"child_name\" is null and \"parental_consents\".\"child_birth_date\" is null\n          and \"parental_consents\".\"profile_deleted_at\" is null)\n        or (\"parental_consents\".\"member_id\" is null and \"parental_consents\".\"child_name\" is not null and \"parental_consents\".\"child_name\" <> ''\n          and \"parental_consents\".\"profile_deleted_at\" is not null)"
-        },
         "parental_consents_text": {
           "name": "parental_consents_text",
           "value": "\"parental_consents\".\"text\" <> ''"
@@ -3097,7 +3108,13 @@
           "name": "name",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "template": {
+          "name": "template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "duration": {
           "name": "duration",
@@ -3195,6 +3212,13 @@
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
+        },
+        "prior": {
+          "name": "prior",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         },
         "linked_to": {
           "name": "linked_to",
@@ -3340,7 +3364,7 @@
       "checkConstraints": {
         "tasks_name": {
           "name": "tasks_name",
-          "value": "\"tasks\".\"name\" <> ''"
+          "value": "(\"tasks\".\"name\" is not null and \"tasks\".\"name\" <> '') or (\"tasks\".\"name\" is null and \"tasks\".\"template\" is not null)"
         },
         "tasks_duration": {
           "name": "tasks_duration",
@@ -3361,6 +3385,10 @@
         "tasks_minimum_age": {
           "name": "tasks_minimum_age",
           "value": "\"tasks\".\"minimum_age\" is null or \"tasks\".\"minimum_age\" between 1 and 17"
+        },
+        "tasks_prior": {
+          "name": "tasks_prior",
+          "value": "\"tasks\".\"prior\" > 0"
         },
         "tasks_linked_to_other": {
           "name": "tasks_linked_to_other",
@@ -3677,7 +3705,7 @@
       "checkConstraints": {
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",
@@ -3937,95 +3965,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "auth.data_exports": {
-      "name": "data_exports",
-      "schema": "auth",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "file": {
-          "name": "file",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "downloaded": {
-          "name": "downloaded",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "data_exports_expires": {
-          "name": "data_exports_expires",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "data_exports_account_id_accounts_id_fk": {
-          "name": "data_exports_account_id_accounts_id_fk",
-          "tableFrom": "data_exports",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "data_exports_accountId_unique": {
-          "name": "data_exports_accountId_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "account_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "data_exports_downloaded": {
-          "name": "data_exports_downloaded",
-          "value": "not \"auth\".\"data_exports\".\"downloaded\" or \"auth\".\"data_exports\".\"file\" is not null"
-        }
-      },
       "isRLSEnabled": false
     },
     "auth.notification_preferences": {

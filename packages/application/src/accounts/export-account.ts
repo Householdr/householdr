@@ -15,12 +15,14 @@ import { hasTwoFactors } from '@householdr/domain';
 import { and, asc, eq, gt, isNotNull, like } from 'drizzle-orm';
 import { savedOf } from '../notifications/preferences';
 import type { Clock } from '../ports';
-import { householdExport } from './export-household';
+import { householdExport, type TemplateName } from './export-household';
 
 /** What building an export needs. */
 export interface ExportContext {
   db: Database;
   clock: Clock;
+  /** A catalogue task's name, until a head renames it, in the reader's language (ADR-0016 §6). */
+  templateName: TemplateName;
 }
 
 /**
@@ -31,7 +33,7 @@ export interface ExportContext {
  * other people only the name their household shows. A table or column added since is in it, or in
  * the list its test keeps of what is left out and why (SEC-12).
  */
-export async function accountExport({ db, clock }: ExportContext, account: string) {
+export async function accountExport({ db, clock, templateName }: ExportContext, account: string) {
   const now = clock.now();
   const about = await aboutAccount(db, account, new Date(now.epochMilliseconds));
   if (!about) return null;
@@ -40,7 +42,7 @@ export async function accountExport({ db, clock }: ExportContext, account: strin
   const households = [];
   for (const id of await accountDataHouseholds(db, account)) {
     const household = await inHousehold(db, id, (tx) =>
-      householdExport(tx, { account, twoFactor }, now),
+      householdExport(tx, { account, twoFactor, templateName }, now),
     );
     // Deleted since it was found.
     if (household) households.push(household);

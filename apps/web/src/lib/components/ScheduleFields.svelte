@@ -35,7 +35,7 @@
     apply: boolean;
     invalid: readonly TaskField[];
     problems: Record<TaskField, () => string>;
-    /** `YYYY-MM-DD`: a new rule's first time. */
+    /** `YYYY-MM-DD`: a new rule's first time; empty to leave it to give. */
     today: string;
     starts: { earliest: string; latest: string };
     dates: { earliest: string; latest: string };

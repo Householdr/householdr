@@ -5,7 +5,7 @@ import type { Database } from './connection';
 import { households, members, taskConstraints, tasks } from './schema';
 import { testDatabase } from './testing';
 
-// Migration 0063 deletes the task constraints of members who left before leaving did (ADR-0001 §3,
+// Migration 0065 deletes the task constraints of members who left before leaving did (ADR-0001 §3,
 // clarification), as the owner, which runs the migrations.
 
 let owner: Database;
@@ -17,7 +17,7 @@ afterAll(() => close());
 
 // The one statement of it that changes rows: the others have run on this database already.
 const migration = readFileSync(
-  new URL('../migrations/0063_profile-deletion.sql', import.meta.url),
+  new URL('../migrations/0065_profile-deletion.sql', import.meta.url),
   'utf8',
 )
   .split('--> statement-breakpoint')

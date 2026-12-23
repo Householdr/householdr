@@ -49,6 +49,7 @@ const on = {
   shares: false,
   'two-factor': false,
   tasks: false,
+  templates: false,
   comparisons: false,
   availability: false,
   unavailability: false,

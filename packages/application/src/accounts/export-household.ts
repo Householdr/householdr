@@ -22,11 +22,12 @@ import {
   type ActivityAction,
   type Transaction,
 } from '@householdr/db';
-import { can, householdDate } from '@householdr/domain';
+import { can, householdDate, type TemplateKey } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { burdenTasks, memberBurdens } from '../burdens/household-burdens';
 import { shownName } from '../households/former-members';
+import { taskNameLogged, taskNameOf, type TaskName } from '../tasks/task-name';
 
 // What a household holds of one account, for its export (ADR-0012 §6, clarification). Everyone else
 // appears by the name the household shows, and by nothing else of theirs (ADR-0018 §1): neither a
@@ -36,6 +37,18 @@ import { shownName } from '../households/former-members';
 type Person = { me: true } | { name: string } | { formerMember: true };
 
 type MemberRow = typeof members.$inferSelect;
+
+/** Says a catalogue task's name, as use cases hold no translated text (CODE-26). */
+export type TemplateName = (template: TemplateKey) => string;
+
+/** The columns that name a task: its own name or, until a head renames it, its template's. */
+const namedBy = <Name, Template>(task: { name: Name; template: Template }) => ({
+  name: task.name,
+  template: task.template,
+});
+
+/** By name, as far as the database can tell: own names first, then templates. */
+const byTask = [asc(tasks.name), asc(tasks.template)];
 
 /**
  * The actions done to nobody. Any other was done to someone, who is no longer named once their
@@ -58,6 +71,8 @@ interface Household {
   /** Whether the account signs in with two factors, which head powers wait for (ADR-0010 §3). */
   twoFactor: boolean;
   person: (memberId: string | null) => Person;
+  /** A task by its name (ADR-0012 §6, clarification), as the account reads it (ADR-0016 §6). */
+  task: (name: TaskName) => string;
   /** The day of a moment, in the household's time zone. */
   day: (at: Date) => string;
   /**
@@ -76,7 +91,11 @@ interface Household {
  */
 export async function householdExport(
   tx: Transaction,
-  { account, twoFactor }: { account: string; twoFactor: boolean },
+  {
+    account,
+    twoFactor,
+    templateName,
+  }: { account: string; twoFactor: boolean; templateName: TemplateName },
   now: Temporal.Instant,
 ) {
   const [household] = await tx
@@ -108,6 +127,7 @@ export async function householdExport(
       const name = id === null ? null : names.get(id);
       return name ? { name } : { formerMember: true };
     },
+    task: ({ name, template }) => name ?? templateName(template),
     day,
     when: (at, exact) => (exact ? at : day(at)),
     today: householdDate(now, household.timeZone),
@@ -156,17 +176,21 @@ async function membershipExport(tx: Transaction, context: Household, member: Mem
     correctedBeforeStart: member.correctedBeforeStart,
     share: await shareOf(tx, member),
     ...(await availabilityOf(tx, context, id)),
-    constraints: await tx
-      .select({ task: tasks.name, constraint: taskConstraints.constraint })
-      .from(taskConstraints)
-      .innerJoin(tasks, eq(tasks.id, taskConstraints.taskId))
-      .where(eq(taskConstraints.memberId, id))
-      .orderBy(asc(tasks.name)),
-    oneOffTasksAdded: await tx
-      .select({ task: tasks.name, date: tasks.once, deadline: tasks.deadline })
-      .from(tasks)
-      .where(eq(tasks.addedBy, id))
-      .orderBy(asc(tasks.once), asc(tasks.name)),
+    constraints: (
+      await tx
+        .select({ task: namedBy(tasks), constraint: taskConstraints.constraint })
+        .from(taskConstraints)
+        .innerJoin(tasks, eq(tasks.id, taskConstraints.taskId))
+        .where(eq(taskConstraints.memberId, id))
+        .orderBy(...byTask)
+    ).map(({ task, constraint }) => ({ task: context.task(taskNameOf(task)), constraint })),
+    oneOffTasksAdded: (
+      await tx
+        .select({ task: namedBy(tasks), date: tasks.once, deadline: tasks.deadline })
+        .from(tasks)
+        .where(eq(tasks.addedBy, id))
+        .orderBy(asc(tasks.once), ...byTask)
+    ).map(({ task, ...days }) => ({ task: context.task(taskNameOf(task)), ...days })),
     assignments: await assignmentsOf(tx, context, member),
     completions: await completionsOf(tx, context, id),
     swaps: await swapsOf(tx, context, id),
@@ -241,14 +265,18 @@ async function availabilityOf(tx: Transaction, context: Household, id: string) {
  * current member who may see it in the app, as nobody else does until it is published (ADR-0006 §2,
  * clarification).
  */
-function assignmentsOf(tx: Transaction, { twoFactor }: Household, { id, role, leftAt }: MemberRow) {
+async function assignmentsOf(
+  tx: Transaction,
+  { twoFactor, task: say }: Household,
+  { id, role, leftAt }: MemberRow,
+) {
   const seesDrafts =
     leftAt === null && can({ id, role, hasAccount: true, twoFactor }, { action: 'plan.draft' });
-  return tx
+  const rows = await tx
     .select({
       week: plans.weekStart,
       plan: plans.status,
-      task: tasks.name,
+      task: namedBy(tasks),
       date: occurrences.date,
       from: assignments.windowStart,
       until: assignments.windowEnd,
@@ -262,7 +290,8 @@ function assignmentsOf(tx: Transaction, { twoFactor }: Household, { id, role, le
     .where(
       and(eq(assignments.memberId, id), seesDrafts ? undefined : eq(plans.status, 'published')),
     )
-    .orderBy(asc(assignments.windowStart), asc(tasks.name));
+    .orderBy(asc(assignments.windowStart), ...byTask);
+  return rows.map(({ task, ...row }) => ({ ...row, task: say(taskNameOf(task)) }));
 }
 
 /**
@@ -277,7 +306,7 @@ async function completionsOf(tx: Transaction, context: Household, id: string) {
   const rows = await tx
     .select({
       completion: completions.id,
-      task: tasks.name,
+      task: namedBy(tasks),
       date: occurrences.date,
       at: completions.at,
       loggedBy: completions.loggedBy,
@@ -295,7 +324,7 @@ async function completionsOf(tx: Transaction, context: Household, id: string) {
     if (!first) return [];
     const own = credits.find(({ doer }) => doer === id);
     return {
-      task: first.task,
+      task: context.task(taskNameOf(first.task)),
       date: first.date,
       at: context.when(first.at, own !== undefined),
       loggedBy: context.person(first.loggedBy),
@@ -318,8 +347,12 @@ async function swapsOf(tx: Transaction, context: Household, id: string) {
     .select({
       from: swaps.fromMember,
       to: swaps.toMember,
-      give: { task: givenTask.name, date: givenOccurrence.date },
-      take: { task: takenTask.name, date: takenOccurrence.date },
+      give: namedBy(givenTask),
+      giveOn: givenOccurrence.date,
+      // Apart, as drizzle drops a left join's object whose first column is null, such as this name.
+      takeName: takenTask.name,
+      takeTemplate: takenTask.template,
+      takeOn: takenOccurrence.date,
       status: swaps.status,
       proposedAt: swaps.proposedAt,
       answeredAt: swaps.answeredAt,
@@ -333,15 +366,20 @@ async function swapsOf(tx: Transaction, context: Household, id: string) {
     .leftJoin(takenTask, eq(takenTask.id, takenOccurrence.taskId))
     .where(or(eq(swaps.fromMember, id), eq(swaps.toMember, id)))
     .orderBy(asc(swaps.proposedAt));
-  return rows.map(({ from, to, take, proposedAt, answeredAt, ...swap }) => ({
-    from: context.person(from),
-    to: context.person(to),
-    ...swap,
-    // None for a hand-off.
-    take: take.task === null ? null : take,
-    proposedAt: context.when(proposedAt, false),
-    answeredAt: answeredAt && context.when(answeredAt, false),
-  }));
+  return rows.map((row) => {
+    const { give, giveOn, takeName, takeTemplate, takeOn, status, proposedAt, answeredAt } = row;
+    const takeTask = { name: takeName, template: takeTemplate };
+    return {
+      from: context.person(row.from),
+      to: context.person(row.to),
+      give: { task: context.task(taskNameOf(give)), date: giveOn },
+      // None for a hand-off.
+      take: takeOn === null ? null : { task: context.task(taskNameOf(takeTask)), date: takeOn },
+      status,
+      proposedAt: context.when(proposedAt, false),
+      answeredAt: answeredAt && context.when(answeredAt, false),
+    };
+  });
 }
 
 /**
@@ -357,14 +395,25 @@ async function burdensOf(tx: Transaction, context: Household, member: MemberRow)
   return {
     answers: (
       await tx
-        .select({ harder: harder.name, easier: easier.name, answeredAt: comparisons.answeredAt })
+        .select({
+          harder: namedBy(harder),
+          easier: namedBy(easier),
+          answeredAt: comparisons.answeredAt,
+        })
         .from(comparisons)
         .innerJoin(harder, eq(harder.id, comparisons.harderTaskId))
         .innerJoin(easier, eq(easier.id, comparisons.easierTaskId))
         .where(eq(comparisons.memberId, member.id))
         .orderBy(asc(comparisons.answeredAt))
-    ).map((answer) => ({ ...answer, answeredAt: context.when(answer.answeredAt, true) })),
-    estimates: list.map(({ id, name }) => ({ task: name, burden: estimates.get(id)?.burden ?? 1 })),
+    ).map((answer) => ({
+      harder: context.task(taskNameOf(answer.harder)),
+      easier: context.task(taskNameOf(answer.easier)),
+      answeredAt: context.when(answer.answeredAt, true),
+    })),
+    estimates: list.map((task) => ({
+      task: context.task(task),
+      burden: estimates.get(task.id)?.burden ?? 1,
+    })),
   };
 }
 
@@ -386,8 +435,9 @@ async function activityOf(tx: Transaction, context: Household, { id, leftAt }: M
       ),
     )
     .orderBy(asc(activityLog.at), asc(activityLog.id));
-  return rows.flatMap(({ at, actorId, subjectId, action, taskName, setBeforeStart }) => {
+  return rows.flatMap(({ at, actorId, subjectId, action, setBeforeStart, ...row }) => {
     if (leftAt && at > leftAt) return [];
+    const task = taskNameLogged(row);
     const byMe = actorId === id;
     const before = Object.entries(setBeforeStart ?? {})
       .map(([what, ids]: [string, string[]]) => ({
@@ -403,7 +453,7 @@ async function activityOf(tx: Transaction, context: Household, { id, leftAt }: M
         at: context.when(at, byMe && (!toSomeone || subjectId === id)),
         ...(action === 'member.removed' && subjectId === id ? {} : { by: context.person(actorId) }),
         ...(toSomeone && { member: context.person(subjectId) }),
-        ...(taskName !== null && { task: taskName }),
+        ...(task && { task: context.task(task) }),
         ...(before.length > 0 && { setBeforeStart: before }),
       },
     ];

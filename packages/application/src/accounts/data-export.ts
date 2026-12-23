@@ -220,6 +220,6 @@ async function finish(
 }
 
 /** Deletes the exports whose 24 hours are over (ADR-0012 §5). Runs twice harmlessly. */
-export async function deleteExpiredExports({ db, clock }: ExportContext) {
+export async function deleteExpiredExports({ db, clock }: Pick<ExportContext, 'db' | 'clock'>) {
   await db.delete(dataExports).where(lte(dataExports.expiresAt, asDate(clock.now())));
 }

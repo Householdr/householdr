@@ -18,6 +18,7 @@ import {
   shareChanges,
   swaps,
   taskConstraints,
+  tasks,
   temporaryShares,
   unavailabilities,
   unsubscribeTokens,
@@ -34,6 +35,7 @@ import { removeMember } from '../households/remove-member';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { followTemplate } from '../testing';
 import { accountExport } from './export-account';
 
 // What Download my data holds (ADR-0012 §6, clarification), on a real database (TEST-11) with a
@@ -185,13 +187,13 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'ids, and what the worker still has to send',
   },
   'public.activity_log': {
-    in: 'at actor_id action set_before_start subject_id task_name',
+    in: 'at actor_id action set_before_start subject_id task_name task_template',
     out: 'id household_id',
     why: 'ids',
   },
   'public.tasks': {
-    in: 'name once deadline added_by',
-    out: 'id household_id duration schedule_id every_count every_unit start removed timing window_from_day window_from_time window_to_day window_to_time on_miss minimum_age linked_to area_id version',
+    in: 'name template once deadline added_by',
+    out: 'id household_id prior duration schedule_id every_count every_unit start removed timing window_from_day window_from_time window_to_day window_to_time on_miss minimum_age linked_to area_id version',
     why: 'the household’s task, not the person’s',
   },
   'public.plans': {
@@ -213,7 +215,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'the household’s, about no one',
   },
   'public.areas': {
-    out: 'id household_id name',
+    out: 'id household_id name template',
     why: 'the household’s, about no one',
   },
   'public.away_periods': {
@@ -262,9 +264,12 @@ interface Membership {
   burdens: { answers: unknown[]; estimates: { task: string; burden: number }[] };
 }
 
+/** A catalogue task's name in words, as the worker says it. */
+const templateName = (key: string) => `The ${key}`;
+
 /** The export as the file holds it, once written as JSON and read again. */
 const exported = async (h: Pick<PlannedHousehold, 'clock'>, account: string) => {
-  const made = await accountExport({ db, clock: h.clock }, account);
+  const made = await accountExport({ db, clock: h.clock, templateName }, account);
   if (!made) throw new Error('No export');
   return JSON.parse(JSON.stringify(made)) as {
     [key: string]: unknown;
@@ -387,7 +392,8 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
 
   it('is nothing for an account that is gone', async () => {
     const h = await plannedHousehold(db);
-    expect(await accountExport({ db, clock: h.clock }, crypto.randomUUID())).toBeNull();
+    const context = { db, clock: h.clock, templateName };
+    expect(await accountExport(context, crypto.randomUUID())).toBeNull();
   });
 });
 
@@ -558,6 +564,67 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         },
         { ...sides, give: dishes('2026-10-09'), take: null, status: 'pending', answeredAt: null },
       ]),
+    );
+  });
+
+  it('holds a catalogue task by the name its reader sees, until a head renames it (ADR-0016 §6)', async () => {
+    const h = await published();
+    const windows = await h.sinceLastDone('Windows', 45, { count: 3, unit: 'weeks' }, '2026-10-12');
+    await followTemplate({ db, householdId: h.householdId }, h.dishes, 'wash-up');
+    await followTemplate({ db, householdId: h.householdId }, windows, 'clean-windows');
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.alex] });
+    const own = { householdId: h.householdId, memberId: h.alex };
+    const at = new Date('2026-10-08T07:00:00Z');
+    await h.inIt(async (tx) => {
+      await tx.insert(taskConstraints).values({ ...own, taskId: windows, constraint: 'excluded' });
+      await tx
+        .insert(comparisons)
+        .values({ ...own, harderTaskId: windows, easierTaskId: h.dishes, answeredAt: at });
+      await tx.insert(activityLog).values({
+        householdId: h.householdId,
+        at,
+        actorId: h.robin,
+        action: 'assignment.given',
+        subjectId: h.alex,
+        taskTemplate: 'wash-up',
+      });
+      const { rows } = await tx.execute<{ id: string }>(sql`
+        select a.id from assignments a join occurrences o on o.id = a.occurrence_id
+        order by o.date limit 2`);
+      const [give = '', take = ''] = rows.map(({ id }) => id);
+      const swap = { householdId: h.householdId, fromMember: h.alex, toMember: h.robin };
+      await tx
+        .insert(swaps)
+        .values({ ...swap, give, take, status: 'accepted', proposedAt: at, answeredAt: at });
+    });
+    const account = await accountOf(h, h.alex);
+    const membership = async () => (await exported(h, account)).households[0]?.memberships[0];
+
+    const file = await membership();
+    expect(file).toMatchObject({
+      constraints: [{ task: 'The clean-windows' }],
+      completions: [{ task: 'The wash-up' }],
+      swaps: [{ give: { task: 'The wash-up' }, take: { task: 'The wash-up' } }],
+      burdens: { answers: [{ harder: 'The clean-windows', easier: 'The wash-up' }] },
+    });
+    expect(file?.assignments).toHaveLength(4);
+    for (const assignment of file?.assignments ?? []) {
+      expect(assignment).toMatchObject({ task: 'The wash-up' });
+    }
+    expect(file?.burdens.estimates.map(({ task }) => task).toSorted()).toEqual([
+      'The clean-windows',
+      'The wash-up',
+    ]);
+    expect(file?.activity).toContainEqual(
+      expect.objectContaining({ action: 'assignment.given', task: 'The wash-up' }),
+    );
+
+    // Renamed, it shows as typed; the log keeps the name it had then.
+    await h.inIt((tx) => tx.update(tasks).set({ name: 'Pans' }).where(eq(tasks.id, h.dishes)));
+    const renamed = await membership();
+    expect(renamed).toMatchObject({ completions: [{ task: 'Pans' }] });
+    expect(renamed?.activity).toContainEqual(
+      expect.objectContaining({ action: 'assignment.given', task: 'The wash-up' }),
     );
   });
 

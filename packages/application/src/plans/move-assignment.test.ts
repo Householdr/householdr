@@ -3,9 +3,12 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
+import { householdActivity } from '../households/activity';
+import { followTemplate } from '../testing';
 import { draftPlan } from './draft-plan';
 import { moveAssignment } from './move-assignment';
 import { publishPlan } from './publish-plan';
+import { viewPlan } from './view-plan';
 import { plannedHousehold, type PlannedHousehold } from './testing';
 
 // Heads moving an occurrence in a draft or after publishing (ADR-0006 §2–§3), on a real database
@@ -196,5 +199,37 @@ describe('moveAssignment (ADR-0006 §2–§3)', () => {
         member: h.alex,
       }),
     ).toEqual({ ok: false, error: 'not-found' });
+  });
+
+  it('names a template’s copy by its template in the plan and the log (ADR-0016 §6)', async () => {
+    const h = await plannedHousehold(db);
+    const vacuum = await h.task('Vacuum', 30, 'weekly', '2026-10-14');
+    await followTemplate(h.head, vacuum, 'vacuum');
+    await draftPlan(h.scheduler, { week });
+    await publishPlan(h.scheduler, { week });
+    h.clock.advance({ hours: 4 * 24 });
+    const plan = await h.plan(week);
+    const row = plan?.rows.find((r) => r.task === 'vacuum');
+    const ids = await h.inIt((tx) => tx.query.assignments.findMany());
+    const stored = ids.find((a) => a.occurrenceId === row?.occurrence);
+    if (!row || !stored) throw new Error('No vacuuming');
+    const moved = { assignment: stored.id, version: row.version, member: other(h, row.member) };
+    expect(await moveAssignment(h.head, moved)).toEqual({ ok: true });
+    const logged = await h.inIt((tx) =>
+      tx
+        .select({ name: activityLog.taskName, template: activityLog.taskTemplate })
+        .from(activityLog),
+    );
+    expect(logged).toEqual([{ name: null, template: 'vacuum' }]);
+    expect(await householdActivity(h.head)).toMatchObject({
+      ok: true,
+      entries: [{ task: { template: 'vacuum' } }],
+    });
+    const shown = await viewPlan(h.head);
+    if (!shown.ok) throw new Error('Not shown');
+    const items = [shown.thisWeek, shown.nextWeek].flatMap(
+      (week) => week?.members.flatMap((m) => m.assignments) ?? [],
+    );
+    expect(items.map((item) => item.task)).toEqual([{ template: 'vacuum' }]);
   });
 });

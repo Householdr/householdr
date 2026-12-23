@@ -1,11 +1,11 @@
 <script lang="ts">
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import OwnDates from '#lib/components/OwnDates.svelte';
   import ScheduleFields from '#lib/components/ScheduleFields.svelte';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { NativeSelect, NativeSelectOption } from '#lib/components/ui/native-select/index.js';
   import { useTaskRepeat } from '#lib/hooks/use-task-repeat.svelte.js';
-  import { listOf } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { ScheduleValues } from '#lib/task-schedule.js';
   import { edgeDays, edgeDayWords, onMissWords, repeatWords, unitWords } from '#lib/task-words.js';
@@ -196,22 +196,12 @@
   <FieldProblem id="sharedWith-problem" problem={problemOf('sharedWith')} />
 </div>
 {#if sharesWith.length > 0}
-  <!-- New dates for a task that shares them change theirs too, unless they are its own. -->
-  <div class="flex flex-col gap-1" hidden={repeat.running && (repeat.counted || repeat.sharing)}>
-    <p class="text-sm wrap-break-word">
-      {m['tasks.shared-note']({ tasks: listOf(sharesWith, locale) })}
-    </p>
-    <label class="flex min-h-11 items-center gap-3">
-      <input
-        type="checkbox"
-        name="ownDates"
-        checked={values.ownDates === 'on'}
-        disabled={repeat.running && (repeat.counted || repeat.sharing)}
-        class="size-5 shrink-0 accent-primary"
-      />
-      {m['tasks.own-dates']()}
-    </label>
-  </div>
+  <OwnDates
+    {sharesWith}
+    checked={values.ownDates === 'on'}
+    apply={!repeat.running || !(repeat.counted || repeat.sharing)}
+    {locale}
+  />
 {/if}
 <!-- Made again with the form's values after each change of its rows, which the server sends. -->
 {#key values}

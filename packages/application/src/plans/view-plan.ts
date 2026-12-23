@@ -28,6 +28,7 @@ import { shownName } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from './planning';
 import { pendingSwaps, type PendingSwap } from './swaps';
+import { byName, taskNameOf, type TaskName } from '../tasks/task-name';
 
 /** A member a completion names, by id and name: none for a former member (ADR-0012 §6). */
 interface Named {
@@ -61,8 +62,8 @@ interface PlanItem {
   id: string;
   /** Its occurrence's id, which completing it names. */
   occurrence: string;
-  /** Its task's name, as typed (ADR-0016 §6). */
-  task: string;
+  /** Its task's name, as typed, or its template's (ADR-0016 §6). */
+  task: TaskName;
   /** Its schedule date. */
   date: Temporal.PlainDate;
   /** When it can be done in this plan, in the household's time zone. */
@@ -226,7 +227,8 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
               occurrence: occurrences.id,
               status: occurrences.status,
               date: occurrences.date,
-              task: tasks.name,
+              name: tasks.name,
+              template: tasks.template,
               timing: tasks.timing,
             })
             .from(assignments)
@@ -289,7 +291,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
     const item = (row: (typeof items)[number], plan: (typeof visible)[number]): PlanItem => ({
       id: row.id,
       occurrence: row.occurrence,
-      task: row.task,
+      task: taskNameOf(row),
       date: Temporal.PlainDate.from(row.date),
       window: { start: zoned(row.windowStart), end: zoned(row.windowEnd) },
       fixed: row.timing === 'fixed',
@@ -317,8 +319,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
     const inOrder = (a: PlanItem, b: PlanItem) =>
       Temporal.ZonedDateTime.compare(a.window.start, b.window.start) ||
       Temporal.PlainDate.compare(a.date, b.date) ||
-      a.task.localeCompare(b.task) ||
-      a.id.localeCompare(b.id);
+      byName({ ...a.task, id: a.id }, { ...b.task, id: b.id });
 
     const weekPlan = (start: Temporal.PlainDate): WeekPlan | null => {
       const plan = visible.find((p) => p.weekStart === start.toString());

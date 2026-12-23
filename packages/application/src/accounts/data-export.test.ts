@@ -48,6 +48,7 @@ const signedIn = async () => {
     db,
     queue,
     account: row.id,
+    templateName: (key: string) => key,
     clock: settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z')),
     counterKey: (kind: string, account: string) => `${kind} ${account}`,
   };

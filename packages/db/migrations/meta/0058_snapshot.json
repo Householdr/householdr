@@ -1,5 +1,5 @@
 {
-  "id": "af6f2a83-8e81-4461-ae33-eae6a86d41db",
+  "id": "c0dbc515-cd72-452f-86fb-246cdb407e03",
   "prevId": "2c70e035-512e-4867-a805-76a9988cee72",
   "version": "7",
   "dialect": "postgresql",
@@ -188,6 +188,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "task_template": {
+          "name": "task_template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -275,7 +281,7 @@
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
-          "value": "(\"activity_log\".\"action\" in ('one-off.added', 'one-off.removed', 'assignment.given',\n  'assignment.taken')) = (\"activity_log\".\"task_name\" is not null)"
+          "value": "(\"activity_log\".\"action\" in ('one-off.added', 'one-off.removed', 'assignment.given',\n  'assignment.taken')) = (\"activity_log\".\"task_name\" is not null or \"activity_log\".\"task_template\" is not null)\n        and (\"activity_log\".\"task_name\" is null or \"activity_log\".\"task_template\" is null)"
         },
         "activity_log_subject": {
           "name": "activity_log_subject",
@@ -309,7 +315,13 @@
           "name": "name",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "template": {
+          "name": "template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -326,6 +338,27 @@
               "expression": "lower(\"name\")",
               "asc": true,
               "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "areas_household_template": {
+          "name": "areas_household_template",
+          "columns": [
+            {
+              "expression": "household_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "template",
+              "isExpression": false,
+              "asc": true,
               "nulls": "last"
             }
           ],
@@ -376,7 +409,7 @@
       "checkConstraints": {
         "areas_name": {
           "name": "areas_name",
-          "value": "\"areas\".\"name\" <> '' and char_length(\"areas\".\"name\") <= 50"
+          "value": "(\"areas\".\"name\" is not null and \"areas\".\"name\" <> '' and char_length(\"areas\".\"name\") <= 50)\n        or (\"areas\".\"name\" is null and \"areas\".\"template\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -3029,7 +3062,13 @@
           "name": "name",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "template": {
+          "name": "template",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "duration": {
           "name": "duration",
@@ -3272,7 +3311,7 @@
       "checkConstraints": {
         "tasks_name": {
           "name": "tasks_name",
-          "value": "\"tasks\".\"name\" <> ''"
+          "value": "(\"tasks\".\"name\" is not null and \"tasks\".\"name\" <> '') or (\"tasks\".\"name\" is null and \"tasks\".\"template\" is not null)"
         },
         "tasks_duration": {
           "name": "tasks_duration",
@@ -3679,13 +3718,6 @@
           "notNull": true,
           "default": false
         },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3817,6 +3849,21 @@
         }
       },
       "indexes": {
+        "credentials_user": {
+          "name": "credentials_user",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "credentials_one_password": {
           "name": "credentials_one_password",
           "columns": [
@@ -3829,21 +3876,6 @@
           ],
           "isUnique": true,
           "where": "\"auth\".\"credentials\".\"provider_id\" = 'credential'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "credentials_user": {
-          "name": "credentials_user",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -12,6 +12,8 @@ import {
 } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
+import { nameOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -54,6 +56,24 @@ const completionData = ({ id, day, when, at, doers, loggedBy, mayUndo }: PlanCom
 });
 
 /**
+ * A week's tasks in the order the plan shows them: by when, then by name in the reader's language
+ * (ADR-0016 §6). It mirrors `viewPlan`'s order (window start, date, name, id), with the names
+ * translated; keep the two the same.
+ */
+const inOrder = <T extends Omit<WeekPlan['unassigned'][number], 'cause'>>(
+  items: readonly T[],
+): T[] => {
+  const locale = getLocale();
+  return items.toSorted(
+    (a, b) =>
+      Temporal.ZonedDateTime.compare(a.window.start, b.window.start) ||
+      Temporal.PlainDate.compare(a.date, b.date) ||
+      nameOf(a.task).localeCompare(nameOf(b.task), locale) ||
+      a.id.localeCompare(b.id),
+  );
+};
+
+/**
  * A week's plan as page data: days as `YYYY-MM-DD`, a moment as epoch milliseconds. What is done,
  * and marking it done, only while completions' flag is on, and moving a task only while moves'
  * flag is (CODE-20).
@@ -66,7 +86,7 @@ const weekData = (
   const item = (i: Omit<WeekPlan['unassigned'][number], 'cause'>) => ({
     id: i.id,
     occurrence: i.occurrence,
-    task: i.task,
+    task: nameOf(i.task),
     date: i.date.toString(),
     // A task at set times shows its window, as epoch milliseconds (ADR-0004 §4, ADR-0018 §3).
     window: i.fixed
@@ -88,9 +108,13 @@ const weekData = (
     members: plan.members.map(({ id, name, assignments }) => ({
       id,
       name,
-      assignments: assignments.map((a) => ({ ...item(a), cost: a.cost, reason: a.reason })),
+      assignments: inOrder(assignments).map((a) => ({
+        ...item(a),
+        cost: a.cost,
+        reason: a.reason,
+      })),
     })),
-    unassigned: plan.unassigned.map((u) => ({ ...item(u), cause: u.cause })),
+    unassigned: inOrder(plan.unassigned).map((u) => ({ ...item(u), cause: u.cause })),
     joinedSince: plan.joinedSince,
   };
 };

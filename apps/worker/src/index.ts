@@ -30,6 +30,7 @@ import {
   type PlansContext,
 } from './plans';
 import { deliverPush, forgetSentPushes, tickPushes, type PushesContext } from './pushes';
+import { templateName } from './template-names';
 
 /**
  * What the worker's jobs need: sending account e-mails, pushes and morning e-mails, the time for
@@ -173,7 +174,7 @@ export async function workQueues(context: WorkerContext) {
     async (jobs) => {
       for (const job of jobs) {
         const last = job.retryCount >= job.retryLimit;
-        await buildDataExport({ ...context, queue }, job.data.id, { last });
+        await buildDataExport({ ...context, queue, templateName }, job.data.id, { last });
       }
     },
   );

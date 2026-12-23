@@ -127,6 +127,21 @@
     </section>
   {/if}
 
+  <!-- Step 4 of setting up, for heads, until the household has started (ADR-0007 §2). -->
+  {#if data.flags.templates && data.flags.tasks && data.mayStart}
+    <section aria-labelledby="choose-tasks" class="flex flex-col gap-4 rounded-lg border p-4">
+      <h2 id="choose-tasks" class="text-lg font-semibold">{m['household.tasks-title']()}</h2>
+      <p>{m['household.tasks-intro']()}</p>
+      <Button
+        href={resolve('/households/[household]/tasks/catalogue', params)}
+        variant="outline"
+        class="w-full"
+      >
+        {m['household.tasks-link']()}
+      </Button>
+    </section>
+  {/if}
+
   <!-- The last step of setting up, for heads, until the household has started (ADR-0007 §2). -->
   {#if data.flags.plans && data.mayStart}
     <section aria-labelledby="start" class="flex flex-col gap-4 rounded-lg border p-4">

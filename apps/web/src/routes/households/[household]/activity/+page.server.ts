@@ -1,6 +1,7 @@
 import { householdActivity } from '@householdr/application';
 import { error } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { nameOf } from '#lib/template-names.js';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -22,7 +23,8 @@ export const load = (async ({ locals }) => {
       actor: entry.actor,
       action: entry.action,
       subject: entry.subject,
-      task: entry.task,
+      // As it was named then, or its template's name in the reader's language (ADR-0016 §6).
+      task: entry.task && nameOf(entry.task),
       setBeforeStart: entry.setBeforeStart,
       byReader: entry.byReader,
       toReader: entry.toReader,

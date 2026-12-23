@@ -126,7 +126,7 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
     );
     const [row] = rows;
     if (!row) throw new Error('No export');
-    await buildDataExport({ ...test.context, queue }, row.id);
+    await buildDataExport({ ...test.context, queue, templateName: (key) => key }, row.id);
   };
 
   it('is asked for, prepared, downloaded as a file no cache keeps, and can be asked for again', async () => {
