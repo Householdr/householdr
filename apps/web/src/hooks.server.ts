@@ -1,8 +1,8 @@
-import { flagSource } from '@householdr/adapters';
+import { flagSource, stdoutLogger } from '@householdr/adapters';
 import { flagValues, membership, type Flags } from '@householdr/application';
 import { currentSession, sessionCookie } from '@householdr/auth';
 import { error, redirect } from '@sveltejs/kit';
-import { sequence, type Handle } from '@sveltejs/kit/hooks';
+import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
 import { authContext } from './lib/server/auth';
 import { testFlagsCookie, withForcedFlags } from './lib/server/forced-flags';
@@ -126,3 +126,13 @@ export const guard: Handle = async ({ event, resolve }) => {
 
 // Hardening comes first, so it also covers any response the localisation returns itself.
 export const handle = sequence(harden, localise, flag, authenticate, guard);
+
+/**
+ * An unexpected error is logged as the worker logs one, so without a failed query's values (SEC-3,
+ * CODE-3), and names its route by its id: an address can hold a link's token. An expected error, or
+ * a page that isn't there, is no failure to log. The visitor sees SvelteKit's own answer.
+ */
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+  if (kind !== 'unknown') return;
+  stdoutLogger().error('request.failed', { route: event.route.id, status: 500 }, error);
+};

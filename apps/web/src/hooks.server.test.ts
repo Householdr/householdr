@@ -1,10 +1,10 @@
-import { createHousehold } from '@householdr/application';
+import { createHousehold, membership } from '@householdr/application';
 import { sessionCookie, signInWithPassword, type Cookie } from '@householdr/auth';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect, type RequestEvent } from '@sveltejs/kit';
-import type { Handle, ResolveOptions } from '@sveltejs/kit/hooks';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { authenticate, flag, guard, harden, localise } from './hooks.server';
+import type { CaughtError, Handle, ResolveOptions } from '@sveltejs/kit/hooks';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { authenticate, flag, guard, handleError, harden, localise } from './hooks.server';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 vi.mock('./lib/server/auth', () => ({ authContext: () => Promise.resolve(test.context) }));
@@ -307,5 +307,61 @@ describe('the guard (ADR-0017 §2)', () => {
       const { household } = await founder();
       expect(await outcome(signedOut, route, { household })).toBe('→ /sign-in');
     });
+  });
+});
+
+describe('the log of a failed request (SEC-3, CODE-3)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** What the hook answers to `caught` on a page reached through a link, and what it logs. */
+  async function failed(caught: CaughtError) {
+    const lines: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((line) => {
+      lines.push(String(line));
+      return true;
+    });
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const url = new URL('https://householdr.example.org/reset-password/a-link?next=somewhere');
+    const event = {
+      url,
+      request: new Request(url),
+      route: { id: '/reset-password/[token]' },
+      params: { token: 'a-link' },
+    } as unknown as RequestEvent;
+    const answer = await handleError({ ...caught, event });
+    expect(printed).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    return { answer, lines };
+  }
+
+  it('names the route and a failed query’s cause, without its values or the address', async () => {
+    const error: unknown = await membership(test.context, 'Robin', crypto.randomUUID()).catch(
+      (thrown: unknown) => thrown,
+    );
+    expect(String(error)).toContain('params: Robin');
+    const { lines } = await failed({ kind: 'unknown', error });
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0] ?? '')).toMatchObject({
+      level: 'error',
+      event: 'request.failed',
+      route: '/reset-password/[token]',
+      status: 500,
+      message: expect.stringMatching(/^Failed query: /) as string,
+      code: '22P02',
+    });
+    expect(lines[0]).not.toMatch(/Robin|a-link|somewhere/);
+  });
+
+  it('leaves the answer to the visitor as it is', async () => {
+    const { answer } = await failed({ kind: 'unknown', error: new Error('unexpected') });
+    expect(answer).toBeUndefined();
+  });
+
+  it('has nothing on an expected error or a page that isn’t there', async () => {
+    const error = { status: 404, message: 'Not Found' };
+    expect(await failed({ kind: 'app', error })).toEqual({ answer: undefined, lines: [] });
+    expect(await failed({ kind: 'framework', error })).toEqual({ answer: undefined, lines: [] });
   });
 });
