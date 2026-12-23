@@ -15,7 +15,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     plans: false,
     completions: false,
     balances: false,
-    'page-transitions': false,
     notifications: false,
     'notification-preferences': false,
     'push-notifications': false,

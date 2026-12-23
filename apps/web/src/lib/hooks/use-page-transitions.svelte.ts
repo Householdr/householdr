@@ -5,11 +5,11 @@ import { directionOf } from '#lib/page-depth.js';
  * Page transitions by depth (ADR-0008 §7, clarification): a deeper page comes in over this one from
  * the end side, and going back up, this one slides off to it; pages at the same depth just change.
  * The browser's View Transitions draw it, where there are any; app.css says how. Never under
- * `prefers-reduced-motion` (UI-13, ADR-0011), and only while `enabled` says so (CODE-20).
+ * `prefers-reduced-motion` (UI-13, ADR-0011).
  */
-export function usePageTransitions(enabled: () => boolean) {
+export function usePageTransitions() {
   onNavigate((navigation) => {
-    if (!enabled() || !navigation.from || !navigation.to) return;
+    if (!navigation.from || !navigation.to) return;
     if (!('startViewTransition' in document)) return;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const direction = directionOf(navigation.from.url, navigation.to.url);
