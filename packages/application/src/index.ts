@@ -112,6 +112,7 @@ export {
   type PreferencesField,
   type SavedPreferences,
 } from './notifications/preferences';
+export { accountNamed, isAccountNamed } from './accounts/named-account';
 export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
 export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {

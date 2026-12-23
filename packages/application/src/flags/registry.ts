@@ -50,13 +50,6 @@ export const flags = {
       'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good. What isn’t queued yet waits, and is e-mailed once the switch is on again, if it is under a day old.',
     owner: 'Jens',
   },
-  'account-suspension': {
-    kind: 'release',
-    description:
-      'The operator’s command that suspends an account (ADR-0018 §8, clarifications). An account that is suspended stays so whatever the flag, and lifting that needs none.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'email-change': {
     kind: 'release',
     description:

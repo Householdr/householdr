@@ -182,7 +182,7 @@ it ([ADR-0018](adr/0018-household-safety.md) §8). Do that on evidence, never on
 signed out everywhere, can't sign in, and gets no e-mail or push until you lift the suspension. Its
 households go on: where it was the only head, another adult with an account becomes head.
 
-> The command is behind the release flag `account-suspension`, which is off until it is released.
+First set `ABUSE_CONTACT` in `.env`: the page of a suspended account says to contact you there.
 
 This only shows what it would do, in ids and counts:
 
@@ -199,10 +199,14 @@ until a year after the suspension ended.
   you lift the suspension.
 - **`only guardian of`**: profiles of children without another guardian.
 
+`suspend`, `lift` and `invite-head` take the account by its address, with `--email`, or by its id, with
+`--account <id>`. `suspend` prints the id, and the list of suspensions below shows it. An address can
+change; the id doesn't. Neither is proof of who someone is.
+
 This lifts it again, always:
 
 ```sh
-docker compose exec worker /nodejs/bin/node build/operator.js lift --email person@example.org
+docker compose exec worker /nodejs/bin/node build/operator.js lift --account <id>
 ```
 
 The account signs in as before. If it was the head of a household that went on, it is an adult member
@@ -231,7 +235,7 @@ takes over their profile and the head role, and the household goes on. It isn't 
 suspended for misuse.
 
 ```sh
-docker compose exec worker /nodejs/bin/node build/operator.js invite-head --household <id> --email person@example.org
+docker compose exec worker /nodejs/bin/node build/operator.js invite-head --household <id> --account <id>
 ```
 
 Close a household that was paused for 6 months, or for 9 if someone came forward and it stays unclear

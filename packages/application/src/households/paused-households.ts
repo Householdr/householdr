@@ -10,6 +10,7 @@ import {
 } from '@householdr/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import * as v from 'valibot';
+import { accountNamed, isAccountNamed } from '../accounts/named-account';
 import type { Clock } from '../ports';
 import { closeHousehold } from './end-own-membership';
 import { makeInvitation } from './invitations';
@@ -49,22 +50,23 @@ type InviteHeadResult =
   /** The link's token, shown to the operator once: only its hash is kept. */
   | { ok: true; token: string; expiresAt: Temporal.Instant }
   | NotPaused
-  /** The account at that address isn't a head there. */
+  /** The account named isn't a suspended head there. */
   | { ok: false; error: 'not-head' }
   /** This isn't for someone suspended for misuse. */
   | { ok: false; error: 'misuse' };
 
 /**
- * Invites a head of a paused household again, whose account is at `email` (ADR-0030 §4): the account
+ * Invites a head of a paused household again, by the account they had (ADR-0030 §4): the account
  * that accepts takes over the profile and the head role, and the household resumes. The link is as
  * any invitation's (ADR-0010 §5).
  */
 export async function inviteHeadAgain(
   context: OperatorContext,
-  input: { household?: unknown; email?: unknown },
+  input: { household?: unknown; account?: unknown; email?: unknown },
 ): Promise<InviteHeadResult> {
-  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+  const named = v.safeParse(accountNamed, input);
   return whilePaused(context, input.household, async (tx, household) => {
+    if (!named.success) return { ok: false, error: 'not-head' };
     const [head] = await tx
       .select({ id: members.id, reason: suspensions.reason })
       .from(members)
@@ -73,7 +75,7 @@ export async function inviteHeadAgain(
         suspensions,
         and(eq(suspensions.accountId, accounts.id), isNull(suspensions.endedAt)),
       )
-      .where(and(eq(accounts.email, email), eq(members.role, 'head')))
+      .where(and(isAccountNamed(named.output), eq(members.role, 'head')))
       .for('update', { of: members });
     if (!head) return { ok: false, error: 'not-head' };
     if (head.reason === 'misuse') return { ok: false, error: 'misuse' };

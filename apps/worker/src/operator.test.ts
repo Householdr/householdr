@@ -1,5 +1,4 @@
-import { createHousehold, type Flags } from '@householdr/application';
-import { settableFlags } from '@householdr/application/testing';
+import { createHousehold } from '@householdr/application';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { operate } from './operator';
@@ -13,13 +12,11 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const released = settableFlags({ 'account-suspension': true });
-const run = (line: string, flags: Flags = released) =>
+const run = (line: string) =>
   operate(
     {
       db: test.context.db,
       clock: test.context.clock,
-      flags,
       origin: 'https://householdr.example.org',
     },
     line.split(' '),
@@ -78,17 +75,6 @@ describe('the operator’s commands', () => {
     });
   });
 
-  it('suspend nobody while the flag is off, but still lift (CODE-20)', async () => {
-    const { email } = await head();
-    const suspend = `suspend --email ${email} --reason misuse --case 7 --confirm`;
-    expect(await run(suspend, settableFlags())).toEqual({
-      ok: false,
-      lines: ['Refused: not released'],
-    });
-    await run(suspend);
-    expect(await run(`lift --email ${email}`, settableFlags())).toMatchObject({ ok: true });
-  });
-
   it('invite the head of a paused household again, and close one once confirmed (ADR-0030 §4)', async () => {
     const { email, household } = await head();
     const inviting = `invite-head --household ${household} --email ${email}`;
@@ -116,6 +102,37 @@ describe('the operator’s commands', () => {
       lines: [since, 'Closed. It is deleted in 14 days.'],
     });
     expect(await run(closing)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
+  });
+
+  it('take an account by its id as by its address, but not by both', async () => {
+    const { email, id, household } = await head();
+    const why = '--reason lost-access --case 9 --confirm';
+    const inviting = `invite-head --household ${household}`;
+    const unknown = `--account ${crypto.randomUUID()}`;
+    expect(await run(`suspend ${unknown} ${why}`)).toMatchObject({
+      ok: false,
+      lines: ['Refused: not-found', expect.any(String) as string],
+    });
+    expect(await run(`suspend --account ${id} ${why}`)).toEqual({
+      ok: true,
+      lines: [`Suspended: account ${id}`, 'Households: 1, paused: 1', `- ${household}: paused`],
+    });
+    expect(await run(`${inviting} ${unknown}`)).toEqual({
+      ok: false,
+      lines: ['Refused: not-head'],
+    });
+    expect(await run(`${inviting} --account ${id}`)).toMatchObject({ ok: true });
+    for (const command of [`suspend ${why}`, 'lift', inviting]) {
+      expect(await run(`${command} --account ${id} --email ${email}`)).toMatchObject({
+        ok: false,
+        lines: [expect.stringMatching(/^Usage:/) as string],
+      });
+    }
+    expect(await run(`lift ${unknown}`)).toEqual({ ok: false, lines: ['Refused: not-found'] });
+    expect(await run(`lift --account ${id}`)).toEqual({
+      ok: true,
+      lines: [`Lifted: account ${id}`],
+    });
   });
 
   it('say how they are typed when they can’t be read', async () => {

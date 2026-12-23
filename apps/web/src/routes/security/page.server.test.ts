@@ -80,7 +80,6 @@ const on = {
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
-  'account-suspension': false,
   'email-change': false,
 };
 type Locals = App.Locals;
