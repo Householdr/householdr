@@ -353,6 +353,19 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > it doesn't count toward the e-mails anyone can make us send to an address
 > ([ADR-0017](0017-security-baseline.md) §5).
 
+> **Clarification (2026-12-23):** three more rules for *Download my data*:
+>
+> - Asking for it and downloading the file need a recent sign-in, as for other sensitive actions
+>   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6, clarification).
+> - The file has the **names of others only while the account shares the household**. In a household
+>   it isn't in when the file is made, everyone but the person themselves is "a member", also who
+>   shows there as a former member, and also a child whose profile the account still guards or gave
+>   consent for: a guardian sees nothing of a household they don't belong to
+>   ([ADR-0018](0018-household-safety.md) §6). Someone who comes back shares it again, so the names
+>   are there for their earlier membership too.
+> - The **consents the account gave** in a household that has been deleted stay in the file while
+>   their records are kept (§5), without the household's name or the child's (§2, clarification).
+
 > **Clarification (2026-12-22):** **deleting a household** goes in steps:
 >
 > - Any head **starts** it from the household's settings. Until **every other head** has confirmed

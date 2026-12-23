@@ -218,6 +218,10 @@
     "note": "Status message after confirming it's you for deleting the profile of a member without an account, when the page for that sent the person here (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
+  "security.confirmed-export": {
+    "note": "Status message after confirming it's you for a copy of the account's data, when the account page sent the person here (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
   "security.confirm-code": {
     "note": "Label of the code field when confirming it's you, shown when two-factor is on. Use the same term for 'authenticator app' everywhere.",
     "needsReview": ["nl"]
@@ -280,6 +284,10 @@
   },
   "security.confirm-intro-profile": {
     "note": "Why it's asked, when the page for deleting a member's profile sent the person here (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-export": {
+    "note": "Why it's asked, when the account page sent the person here for a copy of their data (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
   "security.two-factor": {
@@ -2711,11 +2719,11 @@
     "needsReview": ["nl"]
   },
   "remove.confirm": {
-    "note": "Shown instead of the button when the head signed in more than 10 minutes ago: they confirm their identity on the security page first (ADR-0010 §6).",
+    "note": "Shown instead of the button when the person signed in more than 10 minutes ago, for removing a member, deleting a profile or a copy of the account's data: they confirm their identity on the security page first (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
   "remove.confirm-link": {
-    "note": "Link to the security page, where the head confirms it's them; the same words as that page's heading.",
+    "note": "Link to the security page, where the person confirms it's them; the same words as that page's heading.",
     "needsReview": ["nl"]
   },
   "remove.submit": {

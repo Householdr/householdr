@@ -1,4 +1,5 @@
 import { buildDataExport, type JobQueue } from '@householdr/application';
+import { currentSession, signInWithPassword } from '@householdr/auth';
 import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -27,11 +28,21 @@ const on = { 'sign-in': true, 'account-page': true };
 /** A signed-in account of its own, and its address. */
 const signedIn = async () => {
   const email = `robin-${crypto.randomUUID()}@example.org`;
-  const accountId = await createTestAccount(test.context.auth, {
-    email,
-    password: 'correct horse battery staple',
-  });
-  return { session: { id: 'a-session', accountId, culture: 'en-BE' }, email };
+  const password = 'correct horse battery staple';
+  await createTestAccount(test.context.auth, { email, password });
+  const result = await signInWithPassword(
+    test.context,
+    { email, password },
+    { address: '192.0.2.1', userAgent: null },
+  );
+  if (!result.ok) throw new Error(`Not signed in: ${result.error}`);
+  const cookie = result.cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`);
+  const { session } = await currentSession(
+    test.context.auth,
+    new Headers({ cookie: cookie.join('; ') }),
+  );
+  if (!session) throw new Error('No session');
+  return { session, email };
 };
 
 /** What the route does, or the status or redirect it ends in. */
@@ -132,16 +143,16 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
   it('is asked for, prepared, downloaded as a file no cache keeps, and can be asked for again', async () => {
     const { session, email } = await signedIn();
     const locals = { flags: withExport, session };
-    expect(await opened(locals)).toMatchObject({ dataExport: 'none' });
+    expect(await opened(locals)).toMatchObject({ dataExport: { state: 'none' } });
     expect(await download(locals)).toBe('/account');
     expect(await asked(locals)).toEqual({ exportLater: false });
     // Again, as from another device: there is one already.
     expect(await asked(locals)).toEqual({ exportLater: false });
-    expect(await opened(locals)).toMatchObject({ dataExport: 'preparing' });
+    expect(await opened(locals)).toMatchObject({ dataExport: { state: 'preparing' } });
     expect(await download(locals)).toBe('/account');
 
     await built(session.accountId);
-    expect(await opened(locals)).toMatchObject({ dataExport: 'ready' });
+    expect(await opened(locals)).toMatchObject({ dataExport: { state: 'ready' } });
     const response = await download(locals);
     if (!(response instanceof Response)) throw new Error('No file');
     expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8');
@@ -150,7 +161,37 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
     );
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(await response.json()).toMatchObject({ account: { name: 'Robin', email } });
-    expect(await opened(locals)).toMatchObject({ dataExport: 'downloaded' });
+    expect(await opened(locals)).toMatchObject({ dataExport: { state: 'downloaded' } });
+  });
+
+  it('asks to confirm it’s them after an old sign-in, to ask for it and to download it (ADR-0010 §6)', async () => {
+    const { session } = await signedIn();
+    const locals = { flags: withExport, session };
+    /** Moves the session's sign-in to `minutes` ago, by the context's clock. */
+    const signedInAgo = async (minutes: number) => {
+      const at = new Date(test.context.clock.now().subtract({ minutes }).epochMilliseconds);
+      await test.context.db.$client.query(
+        'update auth.sessions set created_at = $1 where id = $2',
+        [at, session.id],
+      );
+    };
+    await signedInAgo(11);
+    expect(await opened(locals)).toMatchObject({ dataExport: { state: 'none', confirm: true } });
+    expect(await asked(locals)).toBe('/account');
+    expect(await opened(locals)).toMatchObject({ dataExport: { state: 'none' } });
+
+    await signedInAgo(9);
+    expect(await opened(locals)).toMatchObject({ dataExport: { state: 'none', confirm: false } });
+    expect(await asked(locals)).toEqual({ exportLater: false });
+    await built(session.accountId);
+
+    await signedInAgo(11);
+    expect(await opened(locals)).toMatchObject({ dataExport: { state: 'ready', confirm: true } });
+    expect(await download(locals)).toBe('/account');
+    // It doesn't count as downloaded.
+    expect(await opened(locals)).toMatchObject({ dataExport: { state: 'ready' } });
+    await signedInAgo(9);
+    expect(await download(locals)).toBeInstanceOf(Response);
   });
 
   it('is downloaded by same-origin requests only (ADR-0017 §4)', async () => {
@@ -162,7 +203,7 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
       expect(await download(locals, site)).toBe(403);
     }
     // Refused before it counts as downloaded.
-    expect(await opened(locals)).toMatchObject({ dataExport: 'ready' });
+    expect(await opened(locals)).toMatchObject({ dataExport: { state: 'ready' } });
     for (const site of ['same-origin', 'none', undefined]) {
       expect(await download(locals, site)).toBeInstanceOf(Response);
     }
@@ -175,7 +216,7 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
     const other = await signedIn();
     expect(await download({ flags: withExport, session: other.session })).toBe('/account');
     expect(await opened({ flags: withExport, session: other.session })).toMatchObject({
-      dataExport: 'none',
+      dataExport: { state: 'none' },
     });
   });
 
