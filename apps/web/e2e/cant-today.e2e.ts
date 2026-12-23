@@ -39,7 +39,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       await you.getByRole('button', { name: 'I can after all' }).click();
       await expect(you.getByRole('status')).toHaveText(
-        'Noted: can after all. Still to do today: Dishes.',
+        'Noted: can after all. Can still be done today: Dishes.',
       );
       await expect(you).not.toContainText('Can’t today.');
       await expect(you.getByRole('button', { name: 'I can after all' })).toHaveCount(0);

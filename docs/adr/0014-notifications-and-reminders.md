@@ -344,7 +344,7 @@ home screen) at the moments it would have helped, at most once a week.
 > not past their window.
 
 > **Clarification (2026-12-23):** no **same-day e-mail** about a task goes to a member who can't at
-> that moment; it is in the next morning e-mail they get.
+> that moment; its notification is in the app, and waits for the next morning e-mail.
 
 ### 6. Content
 

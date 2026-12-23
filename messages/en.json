@@ -548,7 +548,7 @@
   "availability.they-can": "{name} can after all",
   "availability.unavailable": "Noted. Others see until which day, never why.",
   "availability.available": "Noted: can after all.",
-  "availability.available-today": "Noted: can after all. Still to do today: {tasks}.",
+  "availability.available-today": "Noted: can after all. Can still be done today: {tasks}.",
   "availability.already-available": "That had already ended.",
   "availability.cant-invalid-day": "Choose today or a later day of this week.",
   "plan.title": "Plan",
