@@ -547,13 +547,6 @@
       "when": 1798020253328,
       "tag": "0077_morning-reminders",
       "breakpoints": true
-    },
-    {
-      "idx": 78,
-      "version": "7",
-      "when": 1798035810083,
-      "tag": "0078_security-records",
-      "breakpoints": true
     }
   ]
 }
