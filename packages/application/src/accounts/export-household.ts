@@ -40,6 +40,13 @@ import { taskNameLogged, taskNameOf, type TaskName } from '../tasks/task-name';
  */
 type Person = { me: true } | { name: string } | { formerMember: true } | { member: true };
 
+/** By what the file says of them: its owner, then the others by name, then those without one. */
+function byShown(a: Person, b: Person): number {
+  const place = (person: Person) => ('me' in person ? 0 : 'name' in person ? 1 : 2);
+  if ('name' in a && 'name' in b) return a.name.localeCompare(b.name);
+  return place(a) - place(b);
+}
+
 type MemberRow = typeof members.$inferSelect;
 
 /** Says a catalogue task's name, as use cases hold no translated text (CODE-26). */
@@ -362,7 +369,7 @@ async function completionsOf(tx: Transaction, context: Household, id: string) {
       date: first.date,
       at: context.when(first.at, own),
       loggedBy: context.person(first.loggedBy),
-      doneBy: credits.map(({ doer }) => context.person(doer)),
+      doneBy: credits.map(({ doer }) => context.person(doer)).sort(byShown),
       // Only their own: what it costs another tells how hard they find it (ADR-0003 §5).
       points: credit?.points ?? null,
     };
