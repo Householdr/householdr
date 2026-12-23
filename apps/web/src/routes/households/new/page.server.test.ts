@@ -90,6 +90,17 @@ describe('starting a household with an account (ADR-0018 §4)', () => {
     expect(await accountHouseholdList(test.context, locals.session.accountId)).toEqual([]);
   });
 
+  it('says how many days it waits after a recovery with a code (ADR-0030 §2)', async () => {
+    const locals = await signedIn();
+    await test.context.db.$client.query(
+      "update auth.accounts set recovered_at = $2::timestamptz, waits_until = $2::timestamptz + interval '7 days' where id = $1",
+      [locals.session.accountId, test.context.clock.now().toString()],
+    );
+    expect(await opened(locals)).toMatchObject({ form: null, waitDays: 7 });
+    expect(await sent(locals, fields)).toBe('→ /households/new');
+    expect(await accountHouseholdList(test.context, locals.session.accountId)).toEqual([]);
+  });
+
   it('needs a session, and isn’t there while onboarding is off (CODE-20)', async () => {
     const nobody = { flags: { onboarding: true }, session: null };
     const off = await signedIn(true, false);

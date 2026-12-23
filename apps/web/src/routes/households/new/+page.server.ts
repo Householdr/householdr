@@ -27,6 +27,7 @@ export const load = (async ({ locals }) => {
   const context = await ownContext(locals);
   const result = await ownHouseholdToCreate(context);
   if (!result.ok && result.error === 'in-household') redirect(303, '/');
+  if (!result.ok && result.error === 'not-allowed') error(403);
   return {
     form: result.ok
       ? { name: result.name, terms: result.asksTerms ? (context.terms?.url ?? null) : null }

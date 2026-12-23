@@ -39,7 +39,13 @@ const alex = async ({
   const n = String(++next);
   const [row] = await db
     .insert(accounts)
-    .values({ name: 'Alex', email: `alex-${n}@example.org`, culture: 'en-BE', ...values })
+    .values({
+      name: 'Alex',
+      email: `alex-${n}@example.org`,
+      culture: 'en-BE',
+      emailVerified: true,
+      ...values,
+    })
     .returning({ id: accounts.id });
   if (!row) throw new Error('No account');
   if (passkey) {
@@ -109,6 +115,14 @@ describe('starting a household with an account (ADR-0018 §4)', () => {
     const waited = await alex({ recoveredAt, waitsUntil });
     const later = { ...waited, clock: settableClock(now.add(recoveryWaitTime)) };
     expect(await createOwnHousehold(later, input)).toMatchObject({ ok: true });
+  });
+
+  it('needs a confirmed e-mail address (ADR-0010 §1)', async () => {
+    const context = await alex({ emailVerified: false });
+    const refused = { ok: false, error: 'not-allowed' };
+    expect(await ownHouseholdToCreate(context)).toEqual(refused);
+    expect(await createOwnHousehold(context, input)).toEqual(refused);
+    expect(await households(context.account)).toEqual([]);
   });
 
   it('is for someone 18 or older, with every field valid (ADR-0010 §1)', async () => {

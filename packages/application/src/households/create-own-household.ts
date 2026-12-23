@@ -24,6 +24,8 @@ export interface OwnHouseholdContext {
 
 /** Why an account can't start one now. */
 type NotNow =
+  /** Its e-mail address isn't confirmed (ADR-0010 §1), as a managed account's isn't (§7). */
+  | { ok: false; error: 'not-allowed' }
   /** It is in a household already. */
   | { ok: false; error: 'in-household' }
   /** A head signs in with two factors, from the start (ADR-0010 §3). */
@@ -31,15 +33,24 @@ type NotNow =
   /** It would make them a head, whose powers wait after a recovery with a code (ADR-0030 §2). */
   | RecoveryWaits;
 
+/** What is read of the account itself. */
+const own = {
+  name: accounts.name,
+  verified: accounts.emailVerified,
+  termsVersion: accounts.termsVersion,
+};
+
 /** Whether the account in `row` accepts the terms with the household: not a version it did before. */
 const asksTerms = ({ terms }: OwnHouseholdContext, row: { termsVersion: string | null }) =>
   terms !== null && row.termsVersion !== terms.version;
 
-/** Whether the account may start a household now, read through `db`. */
+/** Whether the account, read as `row`, may start a household now, read through `db`. */
 async function mayStart(
   { clock, account }: OwnHouseholdContext,
   db: Database | Transaction,
+  row: { verified: boolean },
 ): Promise<{ ok: true } | NotNow> {
+  if (!row.verified) return { ok: false, error: 'not-allowed' };
   if ((await accountHouseholds(db, account)).length > 0)
     return { ok: false, error: 'in-household' };
   if (await recoveryWait({ db, clock }, account)) return { ok: false, error: 'recovery-wait' };
@@ -55,12 +66,9 @@ type OwnHouseholdToCreateResult =
 export async function ownHouseholdToCreate(
   context: OwnHouseholdContext,
 ): Promise<OwnHouseholdToCreateResult> {
-  const [row] = await context.db
-    .select({ name: accounts.name, termsVersion: accounts.termsVersion })
-    .from(accounts)
-    .where(eq(accounts.id, context.account));
+  const [row] = await context.db.select(own).from(accounts).where(eq(accounts.id, context.account));
   if (!row) throw new Error('A session without its account.');
-  const may = await mayStart(context, context.db);
+  const may = await mayStart(context, context.db, row);
   return may.ok ? { ok: true, name: row.name, asksTerms: asksTerms(context, row) } : may;
 }
 
@@ -78,8 +86,7 @@ const accepted = v.object({ terms: v.literal(true) });
 /**
  * Creates a household with the signed-in account as its only head, as the first step of onboarding
  * does for a new account (ADR-0007 §2, ADR-0010 §1, §3). The account's row is held, so sending the
- * form twice creates one household. No child's account exists yet (ADR-0010 §7). Once one does, this
- * reads whether the account is one, and refuses it (§1).
+ * form twice creates one household.
  */
 export async function createOwnHousehold(
   context: OwnHouseholdContext,
@@ -87,13 +94,9 @@ export async function createOwnHousehold(
 ): Promise<CreateOwnHouseholdResult> {
   const { account, clock, terms } = context;
   return context.db.transaction(async (tx): Promise<CreateOwnHouseholdResult> => {
-    const [row] = await tx
-      .select({ termsVersion: accounts.termsVersion })
-      .from(accounts)
-      .where(eq(accounts.id, account))
-      .for('update');
+    const [row] = await tx.select(own).from(accounts).where(eq(accounts.id, account)).for('update');
     if (!row) throw new Error('A session without its account.');
-    const may = await mayStart(context, tx);
+    const may = await mayStart(context, tx, row);
     if (!may.ok) return may;
     const asked = asksTerms(context, row);
     const fields: OwnHouseholdField[] = invalidHouseholdFields(input);
