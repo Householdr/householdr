@@ -2,12 +2,11 @@ import type { Page, TestInfo } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Someone deletes their own account, from the account page, after reading what it does to each of
-// their households (ADR-0010 §10, ADR-0012 §6, clarifications). Behind its release flag (CODE-20).
+// their households (ADR-0010 §10, ADR-0012 §6, clarifications).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  'account-deletion': true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {

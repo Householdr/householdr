@@ -63,13 +63,6 @@ export const flags = {
       'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). While it is off, none is written, those written before and the category aren’t shown, and a push queued or held until then is dropped for good. A reminder due meanwhile comes once the switch is on again, if its task’s window is still open.',
     owner: 'Jens',
   },
-  'account-deletion': {
-    kind: 'release',
-    description:
-      'A page where someone deletes their own account, linked from the account page: it ends their memberships in all their households as leaving does, says first what that does to each, and asks once how their histories show them (ADR-0010 §10, ADR-0012 §6, clarifications).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;

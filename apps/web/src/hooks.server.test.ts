@@ -154,7 +154,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'morning-email': true,
       reminders: true,
       'email-change': false,
-      'account-deletion': false,
     });
   });
 
@@ -171,7 +170,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'morning-email': true,
       reminders: true,
       'email-change': false,
-      'account-deletion': false,
     });
   });
 });

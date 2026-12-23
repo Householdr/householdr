@@ -12,7 +12,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'morning-email': true,
     reminders: true,
     'email-change': false,
-    'account-deletion': false,
   };
 
   it('turns the flags a test names on or off, and leaves the rest', () => {
