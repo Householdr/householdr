@@ -150,7 +150,7 @@ describe('the page about a member’s account (ADR-0010 §5, §8)', () => {
     expect(await membership(test.context, h.sam.id, h.params.household)).not.toBeNull();
   });
 
-  it('says when the household made too many links today (ADR-0017 §5)', async () => {
+  it('says when the household made too many links within 24 hours (ADR-0017 §5)', async () => {
     const h = await founded();
     // One made Sam a member.
     for (let link = 1; link < 20; link += 1) {

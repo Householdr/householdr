@@ -267,7 +267,7 @@ describe('inviteAgain (ADR-0010 §8, ADR-0030 §3)', () => {
     expect(await acceptInvitation(context, await newAccount(), token)).toMatchObject({ ok: false });
   });
 
-  it('counts with the household’s other links, 20 a day (ADR-0017 §5)', async () => {
+  it('counts with the household’s other links, 20 within 24 hours (ADR-0017 §5)', async () => {
     const h = await lived();
     const again = (recent = true) => inviteAgain(recently(h.head, recent), { member: h.alex });
     expect(await again(false)).toEqual({ ok: false, error: 'not-recent' });

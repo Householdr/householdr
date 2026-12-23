@@ -138,7 +138,7 @@ type InviteAgainResult =
   | { ok: true; token: string; expiresAt: Temporal.Instant }
   | NotUnlinkable
   | NotRecent
-  /** The household's heads made 20 links in a day: again tomorrow (ADR-0017 §5). */
+  /** The household's heads made 20 links within 24 hours: again later (ADR-0017 §5). */
   | { ok: false; error: 'later' };
 
 /**

@@ -186,18 +186,14 @@ A CSP violation during end-to-end tests fails the test (§10).
   > **Clarification (2026-12-23):** the approver isn't told about the network any more
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4, clarification).
 
-  > **Clarification (2026-12-23):** the last rows get their values.
+  > **Clarification (2026-12-23):** invitations get their value:
   >
   > | What | Limit |
   > |---|---|
   > | Invitation links | 20 per household per day, made by its heads, inviting someone again included |
-  > | Requests in general | By the reverse proxy, per IP address; no counter in the app |
   >
-  > The first link starts the day of 24 hours. Over the limit, the screen says to try again tomorrow,
-  > and links made before keep working. A link the operator makes doesn't count. A counter in the
-  > database for every request would cost more than it brings. The proxy's limit covers starting to sign
-  > in with a passkey as well, which the app never slows down
-  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification).
+  > The day is the 24 hours from the first link. Over the limit, the screen says to try again later,
+  > and links made before keep working. A link the operator makes doesn't count.
 - **No user-written text goes into e-mails** to other people: an invitation e-mail says who invited
   you to which household and nothing more. That keeps our sending domain from carrying someone else's
   phishing message.

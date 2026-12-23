@@ -46,11 +46,11 @@ export interface InvitingContext {
   counterKey: (kind: 'invitations:day', household: string) => string;
 }
 
-/** The links the heads of one household make: 20 a day (ADR-0017 §5). */
+/** The links the heads of one household make: 20 within 24 hours of the first (ADR-0017 §5). */
 const invitationsAllowed = { max: 20, window: Temporal.Duration.from({ hours: 24 }) };
 
 /**
- * Counts one more link of the household's heads in `tx`, or says that today's are used up. Its
+ * Counts one more link of the household's heads in `tx`, or says that they are used up. Its
  * caller already holds the member's row, and makes the link right after, once nothing else can
  * refuse it: so the count is always locked last, and a link that isn't made isn't counted.
  */
@@ -80,7 +80,7 @@ type InviteResult =
   | { ok: false; error: 'not-allowed' }
   /** No adult's profile without an account by that id in the household. */
   | { ok: false; error: 'not-found' }
-  /** The household's heads made 20 links in a day: again tomorrow (ADR-0017 §5). */
+  /** The household's heads made 20 links within 24 hours: again later (ADR-0017 §5). */
   | { ok: false; error: 'later' };
 
 /**

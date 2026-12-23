@@ -140,7 +140,7 @@ describe('invite (ADR-0010 §5)', () => {
     }
   });
 
-  it('is for 20 links a day in each household, and leaves the last one as it was (ADR-0017 §5)', async () => {
+  it('is for 20 links within 24 hours in each household, and leaves the last one as it was (ADR-0017 §5)', async () => {
     const { head, kim, clock } = await household();
     const other = await household();
     // Refused for something else, so not counted.

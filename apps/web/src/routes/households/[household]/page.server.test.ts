@@ -345,7 +345,7 @@ describe('invitation links on a household’s page (ADR-0010 §5)', () => {
     });
   });
 
-  it('says when the household made too many links today (ADR-0017 §5)', async () => {
+  it('says when the household made too many links within 24 hours (ADR-0017 §5)', async () => {
     const { locals, kim } = await withKim();
     for (let link = 0; link < 20; link += 1) {
       expect(await aboutMember('invite', locals, kim)).toHaveProperty('link');

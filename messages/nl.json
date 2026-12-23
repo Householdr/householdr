@@ -353,7 +353,7 @@
   "household.copied": "De link is gekopieerd.",
   "household.revoked": "De link van {name} is ingetrokken: hij werkt niet meer.",
   "household.not-invitable": "Dat profiel kan niet meer uitgenodigd worden. Misschien is die persoon al aangesloten.",
-  "household.invite-later": "Je huishouden maakte op één dag 20 uitnodigingslinks, het maximum. Probeer het morgen opnieuw.",
+  "household.invite-later": "Je huishouden maakte 20 uitnodigingslinks binnen 24 uur, het maximum. Probeer het later opnieuw.",
   "household.joined-as": "Aangesloten als {name}, {email}",
   "invitation.page-title": "Uitnodiging · Householdr",
   "invitation.title": "Aansluiten bij {household}",

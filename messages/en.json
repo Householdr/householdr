@@ -353,7 +353,7 @@
   "household.copied": "The link is copied.",
   "household.revoked": "{name}’s link is revoked: it no longer works.",
   "household.not-invitable": "That profile can’t be invited any more. It may have joined already.",
-  "household.invite-later": "Your household made 20 invitation links in a day, the most it can. Try again tomorrow.",
+  "household.invite-later": "Your household made 20 invitation links within 24 hours, the most it can. Try again later.",
   "household.joined-as": "Joined as {name}, {email}",
   "invitation.page-title": "Invitation · Householdr",
   "invitation.title": "Join {household}",

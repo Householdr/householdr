@@ -1075,7 +1075,7 @@
     "needsReview": ["nl"]
   },
   "household.invite-later": {
-    "note": "When the household's heads made as many invitation links as they can in a day (ADR-0017 §5).",
+    "note": "When the household's heads made as many invitation links as they can within 24 hours (ADR-0017 §5).",
     "needsReview": ["nl"]
   },
   "household.joined-as": {

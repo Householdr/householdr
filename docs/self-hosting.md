@@ -170,10 +170,10 @@ Caddy passes on the visitor's address in `X-Forwarded-For`, which the app uses t
 sign-ins per address; `ADDRESS_HEADER` and `XFF_DEPTH` in `.env` are already set for one proxy in
 front. Another proxy works the same way, as long as it sets that header and terminates TLS.
 
-The app has its own limits on signing in, sending e-mails and making invitations, but none on
-requests in general: that is for the proxy ([ADR-0017](adr/0017-security-baseline.md) §5). Caddy
-can't do it as it comes, so this `Caddyfile` doesn't: it needs a build with a rate-limit module, or
-a firewall or another service in front that limits requests per address.
+The app limits signing in, sending e-mails and making invitations. The proxy adds a coarse limit per
+address in front ([ADR-0017](adr/0017-security-baseline.md) §5). Caddy can't do that as it comes, so
+this `Caddyfile` doesn't: it needs a build with a rate-limit module, or a firewall that limits new
+connections per address.
 
 The app's logs name a page by its route, never by its address, and leave out the page someone came
 from. If your proxy keeps an access log, keep neither the full address nor the `Referer` header in
