@@ -119,9 +119,9 @@ repositories, from the first commit:
   > ([ADR-0007](0007-onboarding.md) §2, clarification). Without one, it asks nothing about terms. Our
   > hosted service sets both for its own terms.
 
-  > **Clarification (2026-12-23):** an operator also sets the keys that encrypt the two-factor secrets
-  > ([ADR-0017](0017-security-baseline.md) §7). An instance without them has no two-factor
-  > authentication, and its heads secure their account with a passkey
+  > **Clarification (2026-12-23):** an operator can also set the keys that encrypt the two-factor
+  > secrets ([ADR-0017](0017-security-baseline.md) §7). An instance without them doesn't offer
+  > two-factor authentication, and its heads secure their account with a passkey
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3).
 
 - **Nothing goes back to us**: no telemetry, no product events, no update checks, no licence server.
