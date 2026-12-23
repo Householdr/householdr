@@ -526,7 +526,10 @@ async function activityOf(
     const entry = {
       action,
       at: context.when(at, own),
-      ...(action === 'member.removed' && subjectId === id ? {} : { by: context.person(actorId) }),
+      // Nobody did what happened by the rule.
+      ...(action === 'member.succeeded' || (action === 'member.removed' && subjectId === id)
+        ? {}
+        : { by: context.person(actorId) }),
       ...(toSomeone && { member: context.person(subjectId) }),
       ...(task && { task: context.task(task) }),
       ...(before.length > 0 && { setBeforeStart: before }),

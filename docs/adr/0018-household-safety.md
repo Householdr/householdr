@@ -388,6 +388,22 @@ These are excluded on purpose, however often they are requested:
   > out of the names. Where only suspended adults with an account would remain, the pages say that the
   > household will be paused, without saying why.
 
+  > **Clarification (2026-12-23):** suspension is built with as little as possible. This replaces what
+  > the clarifications above say on five points.
+  >
+  > - **A pause isn't stored.** A household is paused while it has no adult with an account that isn't
+  >   suspended. Lifting a suspension resumes it by itself.
+  > - **The head role** isn't given back when a suspension is lifted. A head can propose the member
+  >   again ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3). In a household that
+  >   was paused, the account is still head, and acts as one at once.
+  > - **Tasks whose time passed during a pause** aren't closed as "away". They become unassigned as the
+  >   household resumes, so nobody owes them, and then follow their on-miss policy like any other.
+  > - **Invitations** don't record who made them. All open ones of a household are revoked when a
+  >   suspension pauses it, and when the account was one of its heads. None works while it is paused.
+  > - **The pages for leaving and deleting** say nothing special when the role would go to a suspended
+  >   adult. That happens only when the last head leaves and no other adult can take over. The role
+  >   can't be declined, or stepped down from, in favour of someone suspended.
+
 ## Alternatives considered
 
 - **Heads as full administrators of other adults' accounts.** Simpler to explain, and it matches how

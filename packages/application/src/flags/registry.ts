@@ -64,6 +64,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'account-suspension': {
+    kind: 'release',
+    description:
+      'The operator’s command that suspends an account (ADR-0018 §8, clarifications). An account that is suspended stays so whatever the flag, and lifting that needs none.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'email-change': {
     kind: 'release',
     description:

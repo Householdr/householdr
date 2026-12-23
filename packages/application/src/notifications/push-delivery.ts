@@ -1,5 +1,6 @@
 import {
   accounts,
+  accountSuspended,
   households,
   inHousehold,
   members,
@@ -130,6 +131,7 @@ export async function preparePush(
         role: members.role,
         account: members.accountId,
         culture: accounts.culture,
+        suspended: accountSuspended(accounts.id),
         household: households.name,
         timeZone: households.timeZone,
         weekStart: plans.weekStart,
@@ -157,8 +159,9 @@ export async function preparePush(
       .where(and(eq(notifications.id, job.notification), lte(notifications.pushAfter, asDate(now))))
       .for('update', { of: notifications });
     if (!row) return null;
-    // Whom it is for left or lost their account while it was held: nobody to send it to.
-    if (row.account === null || row.culture === null) {
+    // Whom it is for left or lost their account while it was held: nobody to send it to. Nor is
+    // anything sent to a suspended account (§2, clarification).
+    if (row.account === null || row.culture === null || row.suspended) {
       await noPush(tx, job.notification);
       return null;
     }

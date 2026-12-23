@@ -100,3 +100,4 @@ export {
   type SessionsContext,
   type SignOutDeviceResult,
 } from './sessions';
+export { deleteOldSuspensions, isSuspended, liftSuspension, suspendAccount } from './suspension';

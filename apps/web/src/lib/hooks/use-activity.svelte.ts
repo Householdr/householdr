@@ -94,6 +94,10 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return m['activity.account-unlinked'](toWhom);
       case 'member.promoted':
         return m['activity.member-promoted'](toWhom);
+      case 'member.succeeded':
+        return entry.toReader
+          ? m['activity.member-succeeded-you']()
+          : m['activity.member-succeeded']({ subject: toWhom.subject });
       // Whose, never what was wrong or right (ADR-0018 §5).
       case 'profile.corrected':
         return m['activity.profile-corrected'](toWhom);

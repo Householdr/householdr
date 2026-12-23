@@ -1,5 +1,6 @@
 import {
   accounts,
+  accountSuspended,
   households,
   inHousehold,
   members,
@@ -308,7 +309,11 @@ export async function prepareMorningEmail(
     // Held from before its address is read until the e-mail's unsubscribe link is made, so that the
     // link is always for the address the e-mail goes to (ADR-0028 §1).
     const [account] = await tx
-      .select({ to: accounts.email, culture: accounts.culture })
+      .select({
+        to: accounts.email,
+        culture: accounts.culture,
+        suspended: accountSuspended(accounts.id),
+      })
       .from(accounts)
       .where(eq(accounts.id, member.account))
       .for('key share');
@@ -367,6 +372,8 @@ export async function prepareMorningEmail(
       context.flags.isOn('push-notifications') &&
       (await workingPush(tx, member.account, now)).length > 0;
     const isEmailed = (kind: NotificationKind) =>
+      // Nothing is sent to a suspended account (§2, clarification).
+      !account.suspended &&
       // One the catalogue keeps in the app is never e-mailed (ADR-0018 §8).
       isChosen(kind) &&
       channelsFor(kind, {

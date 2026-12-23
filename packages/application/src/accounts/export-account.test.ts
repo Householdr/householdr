@@ -103,6 +103,10 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'hashes of what no longer works; the device is in its security records',
   },
   'auth.sent_pushes': { in: 'sent_at', out: 'id account_id', why: 'ids' },
+  'auth.suspensions': {
+    out: 'id account_id reason case_number suspended_at ended_at',
+    why: 'the operator’s log, given on request (ADR-0012 §2, clarification)',
+  },
   'auth.unsubscribe_tokens': {
     in: 'expires_at',
     out: 'token_hash account_id',

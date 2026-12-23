@@ -19,7 +19,9 @@ export function usePasskeys() {
   /** Null until the page runs in the browser. */
   let supported = $state<boolean | null>(null);
   let busy = $state(false);
-  let outcome = $state<'added' | 'not-added' | 'refused' | 'expired' | 'not-signed' | null>(null);
+  let outcome = $state<
+    'added' | 'not-added' | 'refused' | 'expired' | 'not-signed' | 'suspended' | null
+  >(null);
   /** The change a passkey last didn't confirm, if it was one (ADR-0028 §3). */
   let failedChange = $state<string | null>(null);
   // Every failed attempt counts, so its error summary appears, and takes the focus, anew.
@@ -71,7 +73,7 @@ export function usePasskeys() {
 
   /**
    * Has a passkey sign the challenge from `path`/options and sends it to `path`: to sign in, or to
-   * confirm it's you. Says whether it was accepted.
+   * confirm it's you. Says whether it signed in or confirmed.
    */
   async function sign(path: string) {
     if (busy) return false;
@@ -87,8 +89,12 @@ export function usePasskeys() {
       const credential = await navigator.credentials.get({ publicKey });
       if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey used.');
       const finished = await post(path, { response: credential.toJSON() });
-      if (!finished.ok) throw new Error('Not accepted.');
-      return true;
+      if (finished.ok) return true;
+      const { error } = (await finished.json()) as { error?: string };
+      if (error !== 'suspended') throw new Error('Not accepted.');
+      // The passkey was right, but its account can't be used (ADR-0018 §8, clarifications).
+      outcome = 'suspended';
+      return false;
     } catch {
       // Cancelled, timed out, refused by the authenticator, or not accepted.
       outcome = 'not-signed';

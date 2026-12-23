@@ -42,6 +42,8 @@ export type SignInResult =
    * a step that waits 10 minutes for a code (`signInWithCode`, ADR-0010 §2).
    */
   | { ok: false; error: 'needs-code'; cookies: Cookie[] }
+  /** The password was right, and no code is needed, but the account is suspended (ADR-0018 §8). */
+  | { ok: false; error: 'suspended' }
   /** Turned away unchecked, after repeated failures (ADR-0010 §2, clarification). */
   | { ok: false; error: 'wait'; until: Temporal.Instant };
 
@@ -77,7 +79,8 @@ export async function signInWithPassword(
 ): Promise<SignInResult> {
   const result = await passwordSession(context, input, client);
   if (!result.ok) return result;
-  await finishSignIn(context, result.accountId, client);
+  const finished = await finishSignIn(context, result.accountId, client);
+  if (!finished) return { ok: false, error: 'suspended' };
   return { ok: true, cookies: result.cookies };
 }
 

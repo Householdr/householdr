@@ -45,6 +45,11 @@ export {
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
 export { deleteProfile, profileToDelete } from './households/delete-profile';
+export {
+  resumeInHouseholds,
+  suspendInHouseholds,
+  type SuspensionEffect,
+} from './households/suspension';
 export { deleteClosedHouseholds } from './households/closed-households';
 export { deleteExpiredConsents } from './households/expired-consents';
 export type { ProfileProblem } from './households/profile-fields';
@@ -78,6 +83,7 @@ export {
   accountHouseholdList,
   mayRemoveAccountPasskey,
   mayTurnOffTwoFactor,
+  isPaused,
   membership,
   viewHousehold,
   type AccountHousehold,

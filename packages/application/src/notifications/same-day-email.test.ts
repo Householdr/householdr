@@ -10,6 +10,7 @@ import {
   sentPushes,
   sessions,
   tasks,
+  suspensions,
   type Database,
   type JobQueue,
   type Jobs,
@@ -173,6 +174,15 @@ const choose = (account: string, fields: Partial<typeof notificationPreferences.
     ...fields,
   });
 
+/** Suspends `account`, as the operator does (ADR-0018 §8). */
+const suspend = (account: string) =>
+  db.insert(suspensions).values({
+    accountId: account,
+    reason: 'taken-over',
+    caseNumber: '1',
+    suspendedAt: new Date('2026-10-08T08:00:00Z'),
+  });
+
 /** Turns push on for `account` on a phone it is signed in on, and gives its endpoint. */
 const withPush = async (account: string) => {
   const [session] = await db
@@ -232,6 +242,12 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
     // Once, and not again in the morning.
     expect(await prepareSameDayEmail(context, job)).toBeNull();
     expect(await nextMorning(h, context, h.alex)).toEqual([]);
+  });
+
+  it('doesn’t go to a suspended account (§2, clarification)', async () => {
+    const { context, alex, job } = await given();
+    await suspend(alex.id);
+    expect(await prepareSameDayEmail(context, job)).toBeNull();
   });
 
   it('waits for the morning with a task that morning’s e-mail listed for them', async () => {
