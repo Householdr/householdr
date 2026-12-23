@@ -1,4 +1,4 @@
-import { createHousehold } from '@householdr/application';
+import { createHousehold, membership, startHousehold } from '@householdr/application';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -55,9 +55,16 @@ const opened = async (accountId: string, onboarding = true, search = '') => {
 };
 
 describe('the start page (ADR-0005 §1)', () => {
-  it('goes to the account’s household when it has one', async () => {
+  it('goes to the account’s household when it has one, where its setup resumes for a head', async () => {
     const robin = await newAccount();
     const id = await household(robin, 'Ash Lane');
+    // Only the start page leads there (ADR-0007 §2, clarification).
+    expect(await opened(robin)).toBe(`→ /households/${id}/setup`);
+    const { db, clock } = test.context;
+    const member = await membership(test.context, robin, id);
+    if (!member) throw new Error('Not a member');
+    const head = { db, clock, householdId: id, member: { ...member, twoFactor: true } };
+    expect(await startHousehold(head, { when: 'now' })).toMatchObject({ ok: true });
     expect(await opened(robin)).toBe(`→ /households/${id}`);
   });
 
@@ -67,8 +74,8 @@ describe('the start page (ADR-0005 §1)', () => {
     const ash = await household(robin, 'Ash Lane');
     expect(await opened(robin)).toEqual({
       households: [
-        { id: ash, name: 'Ash Lane', role: 'head' },
-        { id: birch, name: 'Birch Court', role: 'head' },
+        { id: ash, name: 'Ash Lane', role: 'head', settingUp: true },
+        { id: birch, name: 'Birch Court', role: 'head', settingUp: true },
       ],
       left: false,
     });
@@ -79,7 +86,7 @@ describe('the start page (ADR-0005 §1)', () => {
     const robin = await newAccount();
     const id = await household(robin, 'Ash Lane');
     expect(await opened(robin, true, '?left')).toEqual({
-      households: [{ id, name: 'Ash Lane', role: 'head' }],
+      households: [{ id, name: 'Ash Lane', role: 'head', settingUp: true }],
       left: true,
     });
   });

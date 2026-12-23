@@ -14,6 +14,9 @@ export const load = (async ({ locals, url }) => {
   const households = await accountHouseholdList(await authContext(), locals.session.accountId);
   const left = url.searchParams.has('left');
   const [only] = households;
-  if (only && households.length === 1 && !left) redirect(303, `/households/${only.id}`);
+  // Only from here is a head in setup taken to where it resumes (ADR-0007 §2, clarification).
+  if (only && households.length === 1 && !left) {
+    redirect(303, `/households/${only.id}${only.settingUp ? '/setup' : ''}`);
+  }
   return { households, left };
 }) satisfies PageServerLoad;

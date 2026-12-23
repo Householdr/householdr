@@ -12,6 +12,7 @@ import {
   type RebalancePreset,
   type ReminderKind,
   type Role,
+  type SetupStep,
   type TemplateKey,
   type Timing,
   type UnassignedCause,
@@ -85,6 +86,11 @@ export const households = pgTable(
      */
     startedNow: boolean().notNull().default(false),
     /**
+     * While it is in setup, the first step that no head finished or skipped, where setting up
+     * resumes (ADR-0007 §2, clarification). Step 1 created it, and the last step ends setup.
+     */
+    setupStep: smallint().$type<SetupStep>().notNull().default(2),
+    /**
      * When it closed, as the last adult with an account left: nobody can open it any more, and
      * nothing is planned or sent for it (ADR-0018 §2, clarification). None while it is open.
      */
@@ -104,6 +110,7 @@ export const households = pgTable(
     check('households_language', sql`${t.language} ~ '^[a-z]{2,3}$'`),
     check('households_time_zone', sql`${t.timeZone} <> ''`),
     check('households_week_start_day', sql`${t.weekStartDay} between 1 and 7`),
+    check('households_setup_step', sql`${t.setupStep} between 2 and 7`),
     // A change of start day has both its date and its previous day, which differs from the current
     // one and is the weekday of the date (ADR-0006 §1, clarification). Both sides are true or false,
     // never null, which a check would let through.

@@ -4726,5 +4726,49 @@
   "activity.member-promoted": {
     "note": "Activity log entry: {subject} became head, as proposed by {actor} (ADR-0018 §5). {who} picks the wording: 'you' when the reader proposed them, 'to-you' when the reader became head, '*' otherwise.",
     "needsReview": ["nl"]
+  },
+  "setup.title": {
+    "note": "Heading of the part of a household's page that is about setting the household up, for its heads.",
+    "needsReview": ["nl"]
+  },
+  "setup.step": {
+    "note": "Above the title of a page that is a step of setting up a household.",
+    "needsReview": ["nl"]
+  },
+  "setup.back": {
+    "note": "Link to the step before this one, while setting up a household.",
+    "needsReview": ["nl"]
+  },
+  "setup.members": {
+    "note": "On a household's page while its heads set it up: the members and the forms to add them are further down. 'Continue' is setup.continue.",
+    "needsReview": ["nl"]
+  },
+  "setup.reached": {
+    "note": "On a household's page, when setting it up is further than step 2, which is this page's list of members.",
+    "needsReview": ["nl"]
+  },
+  "setup.resume": {
+    "note": "Link to the step where setting up a household resumes.",
+    "needsReview": ["nl"]
+  },
+  "setup.continue": {
+    "note": "Button that finishes or skips a step of setting up a household, and goes on to the next.",
+    "needsReview": ["nl"]
+  },
+  "setup.skip-questions": {
+    "note": "Link past the questions about the home (home.question) to the tasks, while setting up a household.",
+    "needsReview": ["nl"]
+  },
+  "setup.constraints": {
+    "note": "On the page of the members' shares, while setting up a household.",
+    "needsReview": ["nl"]
+  },
+  "setup.tasks": {
+    "note": "Link to the list of tasks, after setup.constraints.",
+    "needsReview": ["nl"]
+  },
+  "setup.optional": {
+    "note": "Next to the button that goes on to the next step of setting up a household (setup.continue).",
+    "needsReview": ["nl"]
   }
 }

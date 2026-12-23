@@ -445,6 +445,32 @@ describe('deleting old account e-mails (ADR-0012 §5, clarification)', () => {
   });
 });
 
+describe('deleting old security records (ADR-0012 §5)', () => {
+  it('is what the worker does with the scheduled job', async () => {
+    const { db, clock } = test.context;
+    const { id } = await newAccount();
+    const newer = clock.now().subtract({ hours: 90 * 24 - 1 });
+    for (const at of [newer.subtract({ hours: 1 }), newer]) {
+      await db.$client.query(
+        'insert into auth.security_records (account_id, occurred_at, ip_address) values ($1, $2, $3)',
+        [id, at.toString(), '192.0.2.1'],
+      );
+    }
+    const queue = await workQueues(context);
+    try {
+      await queue.send('expired-security-records', {});
+      expect(await queue.drain('expired-security-records')).toMatchObject({ failed: 0 });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+    const { rows } = await db.$client.query<{ at: Date }>(
+      'select occurred_at as at from auth.security_records where account_id = $1',
+      [id],
+    );
+    expect(rows).toEqual([{ at: new Date(newer.epochMilliseconds) }]);
+  });
+});
+
 describe('deleting expired sign-up links (ADR-0012 §5, clarification)', () => {
   it('is what the worker does with the scheduled job', async () => {
     // Links that expired 8 and 6 days ago, by the test's clock.

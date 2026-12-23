@@ -1,4 +1,4 @@
-import type { HouseholdCalendar, RebalancePreset } from '@householdr/domain';
+import type { HouseholdCalendar, RebalancePreset, SetupStep } from '@householdr/domain';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inHousehold, type Database, type Transaction } from './connection';
@@ -82,6 +82,7 @@ describe('households', () => {
       // ADR-0002 §3).
       firstPlanWeek: null,
       startedNow: false,
+      setupStep: 2,
       closedAt: null,
       draftHours: 48,
       publishHours: 12,
@@ -105,6 +106,13 @@ describe('households', () => {
     expect(
       await refusal(addHousehold({ startedNow: true, firstPlanWeek: '2026-10-05' })),
     ).toBeUndefined();
+  });
+
+  it('resumes setting up at one of the steps after the first (ADR-0007 §2)', async () => {
+    expect(await refusal(addHousehold({ setupStep: 7 }))).toBeUndefined();
+    for (const setupStep of [1, 8] as unknown as SetupStep[]) {
+      expect(await refusal(addHousehold({ setupStep }))).toBe('households_setup_step');
+    }
   });
 
   it('catches up at one of the rebalance rates (ADR-0002 §3)', async () => {

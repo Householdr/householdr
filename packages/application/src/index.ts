@@ -63,6 +63,7 @@ export {
   type CreateHouseholdContext,
   type NewHouseholdField,
 } from './households/create-household';
+export { finishSetupStep, setupProgress } from './households/setup-steps';
 export { startHousehold, startOptions } from './households/start-household';
 export {
   acceptInvitation,

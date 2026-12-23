@@ -1,5 +1,5 @@
 {
-  "id": "203f2db7-1ef0-4518-bc41-1d0f1c432205",
+  "id": "748b6b91-ed07-4525-9566-e431624a8d6e",
   "prevId": "f4b7758f-9517-4180-bdde-0579372568e5",
   "version": "7",
   "dialect": "postgresql",
@@ -1341,6 +1341,13 @@
           "notNull": true,
           "default": false
         },
+        "setup_step": {
+          "name": "setup_step",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
+        },
         "closed_at": {
           "name": "closed_at",
           "type": "timestamp with time zone",
@@ -1412,6 +1419,10 @@
         "households_week_start_day": {
           "name": "households_week_start_day",
           "value": "\"households\".\"week_start_day\" between 1 and 7"
+        },
+        "households_setup_step": {
+          "name": "households_setup_step",
+          "value": "\"households\".\"setup_step\" between 2 and 7"
         },
         "households_week_start_change": {
           "name": "households_week_start_change",
@@ -2244,7 +2255,7 @@
       "checkConstraints": {
         "notifications_kind": {
           "name": "notifications_kind",
-          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'reminder.due')"
+          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'reminder.due')"
         },
         "notifications_week": {
           "name": "notifications_week",
@@ -2268,11 +2279,11 @@
         },
         "notifications_subject_id": {
           "name": "notifications_subject_id",
-          "value": "\"notifications\".\"kind\" in ('membership.ended', 'guardianship.ended') or \"notifications\".\"subject_id\" is null"
+          "value": "\"notifications\".\"kind\" = 'membership.ended' or \"notifications\".\"subject_id\" is null"
         },
         "notifications_in_app_only": {
           "name": "notifications_in_app_only",
-          "value": "\"notifications\".\"kind\" not in ('membership.ended', 'guardianship.ended') or (\"notifications\".\"push_after\" is null and \"notifications\".\"email_after\" is null and \"notifications\".\"same_day_after\" is null)"
+          "value": "\"notifications\".\"kind\" <> 'membership.ended' or (\"notifications\".\"push_after\" is null and \"notifications\".\"email_after\" is null and \"notifications\".\"same_day_after\" is null)"
         }
       },
       "isRLSEnabled": false
