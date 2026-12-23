@@ -20,6 +20,13 @@ export const shownName = (
     string | null
   >`case when ${table.leftAt} is null or ${table.showsName} then ${table.name} end`;
 
+/** A member by the id and name they show: neither for one who shows as "Former member". */
+export type Named = { id: string; name: string } | { id: null; name: null };
+
+/** Member `id` as they show, by `name`, their `shownName`. */
+export const named = ({ id, name }: { id: string; name: string | null }): Named =>
+  name === null ? { id: null, name } : { id, name };
+
 /**
  * The order of a list of members: by the name it shows, former members last. Those it shows alike
  * are in the fixed order of their ids.

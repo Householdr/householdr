@@ -2,7 +2,7 @@ import { inHousehold, ledgerEntries, members, plans, type Transaction } from '@h
 import { can, wholePoints, type RebalancePreset, type Role } from '@householdr/domain';
 import { asc, desc, eq, isNotNull, lt, sql } from 'drizzle-orm';
 import type { HouseholdContext } from '../households/context';
-import { isCurrentMember, shownName } from '../households/former-members';
+import { isCurrentMember, named, shownName, type Named } from '../households/former-members';
 import { planningOf } from '../plans/planning';
 
 /**
@@ -49,9 +49,7 @@ export interface MemberBalance {
  * A former member's frozen balance and its history (ADR-0005 §4, clarification): by name if they
  * chose it, or none, for "Former member" (ADR-0018 §2, clarification).
  */
-interface FormerMemberBalance extends Omit<MemberBalance, 'name'> {
-  name: string | null;
-}
+type FormerMemberBalance = Named & Omit<MemberBalance, 'id' | 'name'>;
 
 type HouseholdBalancesResult =
   | {
@@ -122,7 +120,7 @@ export async function householdBalances(
       rebalance,
       members: people.map(({ id, name }) => ({ id, name, ...balanceOf(id) })),
       // After the current members, frozen, each theirs alone (ADR-0005 §4, clarifications).
-      former: former.map(({ id, name }) => ({ id, name, ...balanceOf(id) })),
+      former: former.map((member) => ({ ...named(member), ...balanceOf(member.id) })),
     };
   });
 }
