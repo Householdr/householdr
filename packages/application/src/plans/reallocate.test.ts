@@ -510,6 +510,24 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
       expect(await on(nextWeek, nextWeek)).toEqual(['Cook: Robin', 'Dishes: Robin']);
     });
 
+    it('isn’t made with a later occurrence by one that rolled over', async () => {
+      const h = await published(async (h, { dishes }) => {
+        // Sunday's fridge goes with Sunday's dishes, but nobody else may do both.
+        const fridge = await h.task('Fridge', 30, 'biweekly', '2026-10-11');
+        const sam = await add(h, 'Sam');
+        const excluded = (memberId: string) => [{ memberId, constraint: 'excluded' as const }];
+        await rules(h, fridge, { constraints: excluded(h.robin), linkedTo: dishes });
+        await rules(h, dishes, { constraints: excluded(sam) });
+      });
+      await publishNext(h);
+      expect(await leaveHousehold(h.adult, { shownAs: 'former member' })).toEqual({ ok: true });
+      expect(await have(h, 'Fridge')).toEqual(['- (nobody eligible)']);
+      // It is in next week's plan too, where Monday's dishes aren't its own.
+      const next = (await h.plan(nextWeek))?.rows ?? [];
+      expect(next.find((row) => row.task === 'Fridge')?.member).toBe('Sam');
+      expect(next.find((row) => row.date === nextWeek)?.member).toBe('Robin');
+    });
+
     it('goes on its own when the member had done the first part', async () => {
       const h = await bins(() => Promise.resolve());
       const out = (await h.plan(week))?.rows.find((row) => row.task === 'Bins out');

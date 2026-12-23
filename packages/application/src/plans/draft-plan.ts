@@ -33,9 +33,9 @@ import { lastDoneOf } from '../tasks/last-done';
 import { scheduleOf } from '../tasks/stored-schedule';
 import { timingColumns, timingOf } from '../tasks/stored-task';
 import { rulesByTask } from '../tasks/task-rules';
-import { carriedLinks } from './carried-links';
 import { membersOf } from './allocation-members';
 import { allocationTasks } from './allocation-tasks';
+import { earlierLinks } from './earlier-links';
 import {
   awayIn,
   awaySince,
@@ -273,8 +273,9 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
           people.some((person) => person.id === member),
       ),
     ),
-    // A link from an occurrence assigned last week goes to the same member (ADR-0001 §7).
-    carried: await carriedLinks(tx, week.start, calendar.timeZone, rules, weekResult.occurrences),
+    // The occurrences of earlier weeks that links are worked out over too, and who a link from one
+    // assigned last week goes to: the same member (ADR-0001 §7).
+    ...(await earlierLinks(tx, week.start, calendar.timeZone, rules, weekResult.occurrences)),
   });
 
   const planId = await storePlan(tx, draft);

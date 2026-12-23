@@ -15,7 +15,12 @@ export {
   type Constraint,
   type TaskRules,
 } from './allocation/eligibility';
-export { allocationUnits, linkedPairs, type PlannedOccurrence } from './allocation/units';
+export {
+  allocationUnits,
+  linkedPairs,
+  type PairedOccurrence,
+  type PlannedOccurrence,
+} from './allocation/units';
 export {
   availabilityInWeek,
   availableWindows,

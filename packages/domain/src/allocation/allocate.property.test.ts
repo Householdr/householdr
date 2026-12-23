@@ -10,6 +10,10 @@ import { allocationUnits } from './units';
 const calendar: HouseholdCalendar = { timeZone: 'Europe/Brussels', weekStartDay: 1 };
 const monday = Temporal.PlainDate.from('2026-10-12');
 const memberIds = ['m0', 'm1', 'm2', 'm3'];
+const wholeWeek = {
+  start: monday.toZonedDateTime({ timeZone: calendar.timeZone }),
+  end: monday.add({ weeks: 1 }).toZonedDateTime({ timeZone: calendar.timeZone }),
+};
 const taskIds = ['t0', 't1', 't2', 't3'];
 
 const household = (options: { constrained: boolean }): fc.Arbitrary<AllocationInput> =>
@@ -47,10 +51,12 @@ const household = (options: { constrained: boolean }): fc.Arbitrary<AllocationIn
         { minLength: 4, maxLength: 4 },
       ),
       occurrences: fc.array(
-        fc.tuple(fc.integer({ min: 0, max: 3 }), fc.integer({ min: 0, max: 7 * 24 - 2 })),
+        // By task and hour from the week's start; those of the two weeks before rolled over.
+        fc.tuple(fc.integer({ min: 0, max: 3 }), fc.integer({ min: -14 * 24, max: 7 * 24 - 2 })),
         { maxLength: 14 },
       ),
-      // Re-allocating only some of a plan's occurrences (ADR-0006 §3), or drafting them all.
+      // Only some of those links are worked out over, as when others were done in an earlier week
+      // or when re-allocating (ADR-0006 §3), or all of them.
       taken: fc.option(fc.array(fc.boolean(), { minLength: 14, maxLength: 14 }), {
         nil: undefined,
       }),
@@ -63,7 +69,8 @@ const household = (options: { constrained: boolean }): fc.Arbitrary<AllocationIn
           id: `o${String(i)}`,
           task: taskIds[t] ?? '',
           date: start.toPlainDate(),
-          window: { start, end: start.add({ hours: 2 }) },
+          // One that rolled over is flexible across the whole week (ADR-0002 §2, clarification).
+          window: hour < 0 ? wholeWeek : { start, end: start.add({ hours: 2 }) },
         };
       });
       return {
@@ -97,7 +104,7 @@ const household = (options: { constrained: boolean }): fc.Arbitrary<AllocationIn
           ...(t.linkedTo ? { linkedTo: t.linkedTo } : {}),
         })),
         occurrences: taken ? plan.filter((_, i) => taken[i]) : plan,
-        ...(taken && { plan }),
+        ...(taken && { pairedAmong: plan }),
         preAssigned: new Map(),
         carried: new Map(),
       };
@@ -129,7 +136,7 @@ describe('allocation invariants (ADR-0001 §7)', () => {
     await fc.assert(
       fc.property(household({ constrained: true }), (input) => {
         const assigned = new Map(allocate(input).assignments.map((a) => [a.occurrence, a.member]));
-        for (const unit of allocationUnits(input.occurrences, links(input), input.plan)) {
+        for (const unit of allocationUnits(input.occurrences, links(input), input.pairedAmong)) {
           const holders = new Set(unit.map((part) => assigned.get(part.id)));
           expect(holders.size).toBe(1);
           const [holder] = holders;
@@ -165,12 +172,12 @@ describe('allocation invariants (ADR-0001 §7)', () => {
     );
   });
 
-  it('gives the same draft when told that its occurrences are the whole plan', async () => {
+  it('gives the same draft when told that links are worked out over its own occurrences', async () => {
     await fc.assert(
       fc.property(household({ constrained: true }), (input) => {
         const { occurrences } = input;
-        expect(allocate({ ...input, plan: occurrences })).toEqual(
-          allocate({ ...input, plan: undefined }),
+        expect(allocate({ ...input, pairedAmong: occurrences })).toEqual(
+          allocate({ ...input, pairedAmong: undefined }),
         );
       }),
     );
@@ -184,7 +191,7 @@ describe('allocation invariants (ADR-0001 §7)', () => {
           loads.set(a.member, (loads.get(a.member) ?? 0) + a.cost);
         const largest = Math.max(
           0,
-          ...allocationUnits(input.occurrences, links(input), input.plan).map((unit) =>
+          ...allocationUnits(input.occurrences, links(input), input.pairedAmong).map((unit) =>
             unit.reduce(
               (sum, part) => sum + (input.tasks.find((t) => t.id === part.task)?.duration ?? 0),
               0,
