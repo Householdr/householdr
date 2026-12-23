@@ -260,14 +260,12 @@
       </form>
     {/if}
     <p role="status">{status}</p>
-    {#if data.flags['device-sign-in']}
-      <a
-        href={resolve('/approve-device')}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['security.approve-device']()}
-      </a>
-    {/if}
+    <a
+      href={resolve('/approve-device')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['security.approve-device']()}
+    </a>
   </section>
 
   <!-- Where confirming it's you can be asked: takes no room while empty, but stays in place to be
