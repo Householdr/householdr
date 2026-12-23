@@ -53,6 +53,9 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Show what this means' }).click();
       const words = 'Every other week, from Friday 18:00 to Friday 18:00.';
       await expect(preview(page)).toContainText(words);
+      const button = page.getByRole('button', { name: 'Show what this means' });
+      // The page loads again without scripts, and starts at the preview.
+      await expect(javaScriptEnabled ? button : preview(page).locator('> div')).toBeFocused();
       const times = preview(page).getByRole('list', { name: 'The next times:' });
       // Those from today on, which may include one that began before.
       await expect(times.getByRole('listitem')).toHaveCount(5);
@@ -139,6 +142,7 @@ for (const javaScriptEnabled of [true, false]) {
       }
       await page.getByLabel('Until time').fill('08:00');
       await page.getByRole('button', { name: 'Show what this means' }).click();
+      await expect(summary).toBeFocused();
       await summary.getByRole('link', { name: 'Enter a time that leaves some time away.' }).click();
       await expect(page.getByLabel('Until time')).toBeFocused();
       await expect(page.getByLabel('Until time')).toHaveAttribute('aria-invalid', 'true');
