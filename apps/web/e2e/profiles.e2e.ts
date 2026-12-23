@@ -273,11 +273,6 @@ test('a child who turned 18 is an adult, which the heads and guardians are told 
   await notice.click();
   await expect(page).toHaveURL(`/households/${id}`);
 
-  // By nobody, and without saying that it was a birthday (ADR-0018 §5, clarification).
-  await page.goto(`/households/${id}/activity`);
-  await expect(page.getByText('Kim is an adult in the household now.')).toBeVisible();
-  await expectAccessible(page, 'activity');
-
   await page.goto('/notification-settings');
   await expect(page.getByText('A child turned 18')).toBeVisible();
   await expectAccessible(page, 'notification settings');

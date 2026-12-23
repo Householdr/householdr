@@ -1884,8 +1884,6 @@
   ],
   "activity.member-succeeded": "{subject} became head, as the adult who has been in the household longest.",
   "activity.member-succeeded-you": "You became head, as the adult who has been in the household longest.",
-  "activity.came-of-age": "{subject} is an adult in the household now.",
-  "activity.came-of-age-you": "You’re an adult in the household now.",
   "privacy.read": "Read the privacy policy (opens in a new tab)",
   "contact.ask": "Ask about this",
   "contact.whoever-runs-it": "For questions, contact whoever runs this Householdr.",

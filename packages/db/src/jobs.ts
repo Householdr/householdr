@@ -28,8 +28,8 @@ export interface Jobs {
    */
   'closed-households': Record<string, never>;
   /**
-   * Makes an adult of the children who are 18, every hour, as midnight comes at another hour in each
-   * time zone: carries nothing (ADR-0010 §7, clarification).
+   * Makes an adult of the children who are 18, every hour, as midnight comes at another hour in
+   * each time zone: carries nothing (ADR-0010 §7, clarification).
    */
   'coming-of-age': Record<string, never>;
   /**
@@ -185,8 +185,8 @@ const keys: { [Q in QueueName]?: (data: Jobs[Q]) => string } = {
 
 /**
  * The queues that get a job on a schedule, in cron's terms and UTC: the deletion jobs (ADR-0012 §5,
- * §6, ADR-0014 §4, §7), the children who turn 18 (ADR-0010 §7), the plans' tick (ADR-0008 §10), the pushes' (ADR-0014 §7) and the
- * e-mails' (§5).
+ * §6, ADR-0014 §4, §7), the children who turn 18 (ADR-0010 §7), the plans' tick (ADR-0008 §10), the
+ * pushes' (ADR-0014 §7) and the e-mails' (§5).
  */
 const schedules: Partial<Record<QueueName, string>> = {
   // Every hour, off the full hour that other schedules crowd.

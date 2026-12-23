@@ -523,8 +523,6 @@ export type ActivityAction =
   | 'member.promoted'
   /** They became head by the rule, not by anyone's doing (ADR-0018 §2, §8, clarification). */
   | 'member.succeeded'
-  /** They turned 18, so are an adult now, by nobody's doing (ADR-0010 §7, ADR-0018 §5). */
-  | 'member.came-of-age'
   /**
    * Once it has started, a head corrected the profile of its subject: a name, role or birth date,
    * never which or to what (ADR-0012 §6, ADR-0018 §5).
@@ -560,7 +558,7 @@ const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given
 const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.picked-up',
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
-  'member.promoted', 'member.succeeded', 'member.came-of-age', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
+  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
   'account.unlinked'`);
 
 /**
@@ -671,8 +669,7 @@ export const activityLog = pgTable(
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
-        'profile.deleted', 'account.unlinked', 'member.succeeded',
-        'member.came-of-age')`,
+        'profile.deleted', 'account.unlinked', 'member.succeeded')`,
     ),
     // The actions about a task name it, and only they.
     check(
@@ -1629,8 +1626,8 @@ export const notifications = pgTable(
       sql`${t.given} is null or (jsonb_typeof(${t.given}) = 'object' and ${t.kind} in ('plan.published', 'plan.changed', 'swap.accepted'))`,
     ),
     // Only a notice that a member is no longer in the household, that a guardianship ended, or that a
-    // child turned 18, names one, and all are in the list alone: never pushed or e-mailed, so that leaving stays quiet
-    // (ADR-0018 §8, ADR-0029).
+    // child turned 18, names one, and all are in the list alone: never pushed or e-mailed, so that
+    // leaving stays quiet (ADR-0018 §8, ADR-0029).
     check(
       'notifications_subject_id',
       sql`${t.kind} in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or ${t.subjectId} is null`,

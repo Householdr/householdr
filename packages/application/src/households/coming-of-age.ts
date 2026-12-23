@@ -1,5 +1,4 @@
 import {
-  activityLog,
   householdPaused,
   inHousehold,
   members,
@@ -35,37 +34,50 @@ export async function makeGrownChildrenAdults(
   );
 }
 
-/** Makes an adult of every child of household `householdId` who is 18 or older, unless it is paused. */
+/**
+ * Makes an adult of every child of household `householdId` who is 18 or older, unless it is paused.
+ * It looks first without the lock, so that a household with nobody to change never waits for it.
+ */
 export async function makeGrownAdultsIn(
   context: HouseholdsContext & { clock: Clock },
   householdId: string,
 ) {
   await inHousehold(context.db, householdId, async (tx) => {
+    const seen = await grownChildren(tx, await planningOf(tx), context.clock.now());
+    if (seen.length === 0) return;
     const planning = await planningOf(tx, { lock: true });
     if (await householdPaused(tx, householdId)) return;
     const now = context.clock.now();
-    const today = householdDate(now, planning.calendar.timeZone);
-    const children = await tx
-      .select({ ...shareColumns, leftAt: members.leftAt })
-      .from(members)
-      .where(eq(members.role, 'child'))
-      .orderBy(members.id)
-      .for('update');
-    for (const child of children) {
-      if (child.birthDate === null) throw new Error('A child without a birth date.');
-      if (!isAdultOn(Temporal.PlainDate.from(child.birthDate), today)) continue;
+    for (const child of await grownChildren(tx, planning, now, { lock: true })) {
       await comeOfAge(tx, planning, now, { householdId, child });
     }
   });
+}
+
+/** The children who are 18 or older at `now`, former members included; `lock` holds every child. */
+async function grownChildren(
+  tx: Transaction,
+  { calendar }: Planning,
+  now: Temporal.Instant,
+  { lock = false } = {},
+) {
+  const query = tx
+    .select({ ...shareColumns, leftAt: members.leftAt })
+    .from(members)
+    .where(eq(members.role, 'child'))
+    .orderBy(members.id);
+  const today = householdDate(now, calendar.timeZone);
+  return (lock ? await query.for('update') : await query).filter(
+    ({ birthDate }) => birthDate !== null && isAdultOn(Temporal.PlainDate.from(birthDate), today),
+  );
 }
 
 /**
  * Makes an adult of `child`, who is 18: their birth date goes, as adults have none (ADR-0012 §2), and
  * so does the guardianship of their profile (ADR-0029). The weeks whose plan is published keep the
  * share they were planned with, and who does what in them stays (ADR-0001 §4). The heads and the
- * guardians are told, and the activity log says so, as done by nobody (ADR-0014 §2, ADR-0018 §5,
- * clarifications); of a former member neither does. Its caller holds the planning lock and the
- * member's row.
+ * guardians are told, unless the child is a former member (ADR-0014 §2, clarification). Its caller
+ * holds the planning lock and the member's row.
  */
 async function comeOfAge(
   tx: Transaction,
@@ -84,14 +96,6 @@ async function comeOfAge(
     .update(members)
     .set({ role: 'adult', birthDate: null, version: nextVersion(members) })
     .where(eq(members.id, memberId));
-  if (child.leftAt === null) {
-    await notifyCameOfAge(tx, { householdId, at: now }, memberId);
-    await tx.insert(activityLog).values({
-      householdId,
-      at: new Date(now.epochMilliseconds),
-      action: 'member.came-of-age',
-      subjectId: memberId,
-    });
-  }
+  if (child.leftAt === null) await notifyCameOfAge(tx, { householdId, at: now }, memberId);
   await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, memberId));
 }

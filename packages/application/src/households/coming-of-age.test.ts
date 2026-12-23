@@ -1,5 +1,4 @@
 import {
-  activityLog,
   households,
   members,
   notifications,
@@ -16,7 +15,6 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { recordingLogger, settableClock } from '../testing';
-import { householdActivity } from './activity';
 import { makeGrownChildrenAdults } from './coming-of-age';
 import { correctProfile } from './correct-profile';
 
@@ -99,13 +97,6 @@ const told = (h: WithKim) =>
       .from(notifications)
       .where(eq(notifications.subjectId, h.kim)),
   );
-const logged = (h: WithKim) =>
-  h.inIt((tx) =>
-    tx
-      .select({ action: activityLog.action, actor: activityLog.actorId })
-      .from(activityLog)
-      .where(eq(activityLog.subjectId, h.kim)),
-  );
 
 describe('a child who turns 18 (ADR-0010 §7)', () => {
   it('becomes an adult, without a birth date or guardians, and heads and guardians are told once', async () => {
@@ -127,17 +118,10 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     expect(listed.ok && listed.notifications).toMatchObject([
       { about: { kind: 'member.came-of-age', member: 'Kim' } },
     ]);
-    // By nobody, for every member to see (ADR-0018 §5, clarification).
-    const activity = await householdActivity(h.adult);
-    expect(activity.ok && activity.entries).toMatchObject([
-      { action: 'member.came-of-age', actor: null, subject: 'Kim', byReader: false },
-    ]);
-
     // Run again, nothing more happens (CODE-19).
     await run('2026-10-08T01:03:00Z');
     expect(await kimNow(h)).toEqual(adult);
     expect(await told(h)).toHaveLength(2);
-    expect(await logged(h)).toHaveLength(1);
   });
 
   it('does so on that day in the household’s time zone, not before', async () => {
@@ -166,7 +150,6 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     const h = await withKim('2008-09-20', { started: null });
     await run('2026-10-08T08:00:00Z');
     expect(await kimNow(h)).toEqual(adult);
-    expect(await logged(h)).toEqual([{ action: 'member.came-of-age', actor: null }]);
   });
 
   it('waits while the household is closed or paused, and is caught up on once it goes on', async () => {
@@ -231,7 +214,15 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     expect(await kimNow(h)).toEqual(adult);
     expect(await guardians(h)).toEqual([]);
     expect(await told(h)).toEqual([]);
-    expect(await logged(h)).toEqual([]);
+  });
+
+  it('is looked for without waiting for whoever changes a household where nobody is 18', async () => {
+    const h = await withKim('2016-03-01');
+    await h.inIt(async (tx) => {
+      await tx.select().from(households).for('update');
+      await run('2026-10-08T08:00:00Z');
+    });
+    expect(await kimNow(h)).toEqual(child('2016-03-01'));
   });
 
   it('leaves younger children as they are', async () => {
@@ -248,7 +239,6 @@ describe('a child who turns 18 at the same moment as something else (TEST-10)', 
     await Promise.all([run('2026-10-08T08:00:00Z'), run('2026-10-08T08:00:00Z')]);
     expect(await kimNow(h)).toEqual(adult);
     expect(await told(h)).toHaveLength(2);
-    expect(await logged(h)).toHaveLength(1);
   });
 
   it('becomes an adult once when a head makes the change too', async () => {
@@ -265,9 +255,8 @@ describe('a child who turns 18 at the same moment as something else (TEST-10)', 
     ]);
     expect(await kimNow(h)).toEqual(adult);
     // Whoever came first did it, and the other changed nothing.
-    const [entry, ...others] = await logged(h);
-    expect(others).toEqual([]);
-    expect(entry?.action).toBe(corrected.ok ? 'profile.corrected' : 'member.came-of-age');
+    const kinds = new Set((await told(h)).map(({ kind }) => kind));
+    expect([...kinds]).toEqual([corrected.ok ? 'guardianship.ended' : 'member.came-of-age']);
     if (!corrected.ok) expect(corrected.error).toBe('conflict');
   });
 });

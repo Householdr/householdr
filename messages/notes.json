@@ -5486,14 +5486,6 @@
     "note": "Activity log: the reader became head by the rule of ADR-0018 §2.",
     "needsReview": ["nl"]
   },
-  "activity.came-of-age": {
-    "note": "Activity log: a child turned 18, so the app made them an adult, which nobody did (ADR-0010 §7). It doesn't say that it was their birthday: only heads see a birth date. {subject}: their name.",
-    "needsReview": ["nl"]
-  },
-  "activity.came-of-age-you": {
-    "note": "Activity log: the reader turned 18, so the app made them an adult (ADR-0010 §7).",
-    "needsReview": ["nl"]
-  },
   "privacy.read": {
     "note": "Link to the instance's own privacy policy, where someone signs up or creates their account, and on the account page (ADR-0012 §9).",
     "needsReview": ["nl"]

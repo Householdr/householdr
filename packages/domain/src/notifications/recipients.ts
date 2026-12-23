@@ -6,7 +6,8 @@ import type { Role } from '../permissions/household';
  * changed, a swap is proposed, accepted, declined, or closed as it no longer applies, a member is
  * no longer in the household, as they left or were removed, the household's last head named an
  * adult head as they left, a head proposed an adult as head, a child's profile became an adult's,
- * which ends its guardianship (ADR-0029), a child turned 18 (ADR-0010 §7), or fixed tasks of a member's are due soon.
+ * which ends its guardianship (ADR-0029), a child turned 18 (ADR-0010 §7), or fixed tasks of a
+ * member's are due soon.
  */
 export type NotificationKind =
   | 'plan.drafted'
@@ -76,8 +77,8 @@ export type NotificationEvent =
  * changed, the member a swap is proposed to, the member who proposed it once it is answered or
  * closed, heads for a member no longer in the household, the adult named or proposed as head, and
  * the guardians of a child's profile that became an adult's, with the heads if it did by turning 18.
- * Only members with an account, who can
- * read it, and never `actor`, whose own action it was: a head who removed the member.
+ * Only members with an account, who can read it, and never `actor`, whose own action it was: a head
+ * who removed the member.
  */
 export function recipients(
   event: NotificationEvent,

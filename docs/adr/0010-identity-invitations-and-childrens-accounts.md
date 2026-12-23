@@ -348,7 +348,8 @@ A child can take part in three ways, in increasing independence:
 > guardianship of the profile ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)).
 > Published plans stay as they are, and a share that a head set stays until a head changes it
 > ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §4). For a child who is no longer a member,
-> the birth date and guardianship go too, and nobody is told.
+> the birth date and guardianship go too, and nobody is told. The activity log has no entry of it, as
+> nobody did anything ([ADR-0018](0018-household-safety.md) §5).
 
 ### 8. Account recovery
 
