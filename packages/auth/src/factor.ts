@@ -1,5 +1,5 @@
 import { sessions, verifications } from '@householdr/db';
-import { eq } from 'drizzle-orm';
+import { eq, like } from 'drizzle-orm';
 import * as v from 'valibot';
 import { accountAddress } from './account';
 import type { Cookie } from './cookies';
@@ -62,6 +62,10 @@ const factorChallengeId = (challenge: string) => `factor-challenge:${challenge}`
 
 /** What it binds the challenge to: the session, then the change, apart by a space. */
 const factorChallengeValue = (session: Session, change: FactorChange) => `${session.id} ${change}`;
+
+/** Which rows of the library's table bind a challenge to a change of the session `sessionId`. */
+export const factorChallengesOf = (sessionId: string) =>
+  like(verifications.value, `${sessionId} %`);
 
 /** What the page asks a challenge for (CODE-12). */
 const challengeRequest = v.object({ change: v.picklist(factorChanges) });
