@@ -92,6 +92,10 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'id identifier created_at updated_at',
     why: 'a new address to confirm, without its token; the rest are secrets that last minutes',
   },
+  'auth.data_exports': {
+    out: 'id account_id file downloaded expires_at',
+    why: 'the export itself, deleted after 24 hours',
+  },
   'auth.two_factors': {
     out: 'id secret backup_codes user_id verified failed_verification_count locked_until created_at updated_at',
     why: 'secrets; whether two factors are on is the account’s',

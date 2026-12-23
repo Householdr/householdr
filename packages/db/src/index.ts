@@ -1,6 +1,13 @@
 // Schema, migrations and queries (ADR-0008 §3, §9).
 export { connect, database, inHousehold, type Database, type Transaction } from './connection';
-export { jobQueue, queueJob, type JobQueue, type Jobs, type QueueName } from './jobs';
+export {
+  dataExportBuildTime,
+  jobQueue,
+  queueJob,
+  type JobQueue,
+  type Jobs,
+  type QueueName,
+} from './jobs';
 export {
   accountDataHouseholds,
   accountHouseholds,

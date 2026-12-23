@@ -1,3 +1,4 @@
+import { askDataExport, dataExportOf } from '@householdr/application';
 import { recordingLogger, recordingMailer, settableFlags } from '@householdr/application/testing';
 import {
   createTestAccount,
@@ -475,6 +476,62 @@ describe('deleting expired sign-up links (ADR-0012 §5, clarification)', () => {
       await queue.send('expired-sign-up-links', {});
       expect(await queue.drain('expired-sign-up-links')).toMatchObject({ failed: 0 });
       expect(await links()).toEqual(['expired-6@example.org']);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+});
+
+describe('Download my data (ADR-0012 §6, clarification)', () => {
+  /** Asks for the export of a new account, and gives the worker's queue to build it. */
+  const asked = async () => {
+    const account = await newAccount();
+    const queue = await workQueues(context);
+    const asking = { ...test.context, account: account.id, queue };
+    expect(await askDataExport(asking)).toEqual({ ok: true });
+    return { ...account, queue, asking };
+  };
+
+  it('is built by the worker, which tells its account by an e-mail that links to its page', async () => {
+    const { email, queue, asking } = await asked();
+    try {
+      expect(await queue.drain('data-export')).toMatchObject({ failed: 0 });
+      expect(await queue.drain('account-email')).toMatchObject({ failed: 0 });
+      expect(context.mailer.sent.at(-1)).toMatchObject({
+        to: email,
+        subject: 'Your Householdr data is ready to download',
+        // No token, and nothing of what is in it (ADR-0014 §6).
+        text: [
+          'The copy of your data that you asked for is ready.',
+          'Download it from your account:\nhttps://householdr.example.org/account',
+          'You need to be signed in. It’s there for 24 hours, then it’s deleted.',
+          'Wasn’t it you? Then someone else is signed in to your account. On the security page, sign out all other devices, change your password if you have one, remove any passkeys you don’t recognise, and turn two-factor off if you didn’t turn it on.',
+        ].join('\n\n'),
+      });
+      expect(await dataExportOf(asking)).toEqual({ ok: true, state: 'ready' });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+
+  it('is deleted by the scheduled job once its 24 hours are over (ADR-0012 §5)', async () => {
+    const { id, queue } = await asked();
+    const kept = async () =>
+      (
+        await test.context.db.$client.query(
+          'select id from auth.data_exports where account_id = $1',
+          [id],
+        )
+      ).rowCount;
+    try {
+      await queue.drain('data-export');
+      await queue.send('expired-data-exports', {});
+      await queue.drain('expired-data-exports');
+      expect(await kept()).toBe(1);
+      test.context.clock.advance({ hours: 24 });
+      await queue.send('expired-data-exports', {});
+      expect(await queue.drain('expired-data-exports')).toMatchObject({ failed: 0 });
+      expect(await kept()).toBe(0);
     } finally {
       await queue.stop({ graceful: false });
     }

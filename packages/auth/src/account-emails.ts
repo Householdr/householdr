@@ -45,7 +45,12 @@ export type AccountEmail =
    * (ADR-0010 §8), the e-mail address, to the previous one, a passkey, two-factor or its recovery
    * codes (§2).
    */
-  | { kind: Exclude<AccountEmailKind, LinkKind>; to: string };
+  | { kind: Exclude<AccountEmailKind, LinkKind | 'data-export-ready'>; to: string }
+  /**
+   * That the account's export can be downloaded, with a link to its own page, which carries no
+   * token (ADR-0012 §6, clarification).
+   */
+  | { kind: 'data-export-ready'; to: string; link: string };
 
 /**
  * E-mails to one address: 3 an hour and 12 a day, verification, reset and invitation e-mails
@@ -131,6 +136,7 @@ export async function prepareAccountEmail(
   }
   // To the previous address, which the account no longer has (ADR-0014 §2).
   if (kind === 'email-changed') return address ? { kind, to: address } : null;
+  if (kind === 'data-export-ready') return { kind, to, link: `${origin(context.auth)}/account` };
   if (kind !== 'password-reset') return { kind, to };
   const link: Link = { purpose: kind };
   // The reset link lasts 30 minutes and works once (ADR-0010 §8).

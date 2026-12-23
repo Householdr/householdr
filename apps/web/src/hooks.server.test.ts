@@ -133,6 +133,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'profile-deletion': false,
       'password-change': false,
       'email-change': false,
+      'data-export': false,
     });
   });
 
@@ -170,6 +171,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'profile-deletion': false,
       'password-change': false,
       'email-change': false,
+      'data-export': false,
     });
   });
 });
@@ -235,6 +237,9 @@ describe('the guard (ADR-0017 §2)', () => {
       // A new address is confirmed by its own account, signed in.
       '/change-email/[token]',
       '/change-email',
+      // Only the account itself downloads its data (ADR-0012 §6, clarification).
+      '/account',
+      '/account/export',
     ]) {
       expect(await outcome(signedOut, route)).toBe('→ /sign-in');
     }

@@ -234,7 +234,8 @@ export type AccountEmailKind =
   | 'passkey-removed'
   | 'two-factor-on'
   | 'two-factor-off'
-  | 'recovery-codes-changed';
+  | 'recovery-codes-changed'
+  | 'data-export-ready';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
 export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;
@@ -256,7 +257,7 @@ export const accountEmails = auth.table(
   (t) => [
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to
@@ -388,4 +389,30 @@ export const unsubscribeTokens = auth.table(
     expiresAt: timestamp({ withTimezone: true }).notNull(),
   },
   (t) => [index('unsubscribe_tokens_expires').on(t.expiresAt)],
+);
+
+/**
+ * An account's export, *Download my data* (ADR-0012 §6, clarification): one at a time, kept 24 hours
+ * (§5). Only the account itself, signed in, can download it.
+ */
+export const dataExports = auth.table(
+  'data_exports',
+  {
+    /** New each time one is asked for, so a job still building an older one can't fill it. */
+    id: key(),
+    accountId: uuid()
+      .notNull()
+      .unique()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** The JSON file, once the worker has built it. */
+    file: text(),
+    /** Whether it has been downloaded, so a new one can be asked for. */
+    downloaded: boolean().notNull().default(false),
+    /** 24 hours after it was built; until then, when no try to build it can be left. */
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('data_exports_expires').on(t.expiresAt),
+    check('data_exports_downloaded', sql`not ${t.downloaded} or ${t.file} is not null`),
+  ],
 );

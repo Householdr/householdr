@@ -11,7 +11,9 @@ type CounterKind =
   | 'emails:hour'
   | 'emails:day'
   | 'email-changes:hour'
-  | 'email-changes:day';
+  | 'email-changes:day'
+  | 'data-exports:hour'
+  | 'data-exports:day';
 
 /** The key a count is stored under, for one kind and value. */
 export type CounterKey = (kind: CounterKind, value: string) => string;

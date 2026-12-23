@@ -70,6 +70,7 @@ const on = {
   'profile-deletion': false,
   'password-change': false,
   'email-change': false,
+  'data-export': false,
 };
 let next = 0;
 

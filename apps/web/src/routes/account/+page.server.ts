@@ -1,4 +1,9 @@
-import { accountDetailsOf, changeAccountName } from '@householdr/application';
+import {
+  accountDetailsOf,
+  askDataExport,
+  changeAccountName,
+  dataExportOf,
+} from '@householdr/application';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -10,14 +15,18 @@ import type { Actions, PageServerLoad } from './$types';
 async function accountContext(locals: App.Locals) {
   if (!locals.flags['sign-in'] || !locals.flags['account-page']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
-  const { db } = await authContext();
-  return { db, account: locals.session.accountId };
+  const { db, clock, queue, counterKey } = await authContext();
+  return { db, clock, queue, counterKey, account: locals.session.accountId };
 }
 
 export const load = (async ({ locals }) => {
-  const result = await accountDetailsOf(await accountContext(locals));
+  const context = await accountContext(locals);
+  const result = await accountDetailsOf(context);
   if (!result.ok) error(403);
-  return { details: result.details };
+  if (!locals.flags['data-export']) return { details: result.details, dataExport: null };
+  const found = await dataExportOf(context);
+  if (!found.ok) error(403);
+  return { details: result.details, dataExport: found.state };
 }) satisfies PageServerLoad;
 
 export const actions = {
@@ -40,5 +49,15 @@ export const actions = {
       values: { ...values, version: result.current.version },
       conflict: result.current.name,
     });
+  },
+  // Asks for a copy of the account's data (ADR-0012 §6), which the page then shows is being made.
+  export: async ({ locals }) => {
+    const context = await accountContext(locals);
+    if (!locals.flags['data-export']) error(404);
+    const result = await askDataExport(context);
+    if (!result.ok && result.error === 'not-allowed') error(403);
+    if (!result.ok && result.error === 'later') return fail(429, { exportLater: true });
+    // Asked for, now or on another device a moment ago: the page shows that one.
+    return { exportLater: false };
   },
 } satisfies Actions;

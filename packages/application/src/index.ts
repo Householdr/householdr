@@ -92,6 +92,13 @@ export {
 } from './notifications/preferences';
 export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
 export {
+  askDataExport,
+  buildDataExport,
+  dataExportOf,
+  deleteExpiredExports,
+  downloadDataExport,
+} from './accounts/data-export';
+export {
   morningEmailFailed,
   prepareMorningEmail,
   queueDueEmails,

@@ -3673,5 +3673,61 @@
   "delete-profile.consent-name": {
     "note": "The same, for someone corrected to an adult since: the profile has no birth date any more, so only the name is kept.",
     "needsReview": ["nl"]
+  },
+  "account.data-title": {
+    "note": "Heading of the account page's section where the person downloads everything kept about them (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "account.data-intro": {
+    "note": "What the copy holds, above the button that asks for it. JSON is the file format.",
+    "needsReview": ["nl"]
+  },
+  "account.data-ask": {
+    "note": "Button that asks for the copy, which is made in the background.",
+    "needsReview": ["nl"]
+  },
+  "account.data-preparing": {
+    "note": "Status message after asking, until the copy is ready.",
+    "needsReview": ["nl"]
+  },
+  "account.data-ready": {
+    "note": "Shown with the download button. The copy is deleted 24 hours after it was made (ADR-0012 §5).",
+    "needsReview": ["nl"]
+  },
+  "account.data-download": {
+    "note": "Button that downloads the copy.",
+    "needsReview": ["nl"]
+  },
+  "account.data-again": {
+    "note": "Button shown once the copy was downloaded; a new copy replaces it.",
+    "needsReview": ["nl"]
+  },
+  "account.data-failed": {
+    "note": "Heading of the box that says why asking for a copy didn't work.",
+    "needsReview": ["nl"]
+  },
+  "account.data-later": {
+    "note": "Shown when the account asked for more copies than the limit allows (ADR-0017 §5).",
+    "needsReview": ["nl"]
+  },
+  "email.data-export-ready.subject": {
+    "note": "Subject of the e-mail that the copy of the account's data is ready (ADR-0014 §2).",
+    "needsReview": ["nl"]
+  },
+  "email.data-export-ready.done": {
+    "note": "First sentence of the e-mail that the copy of the account's data is ready.",
+    "needsReview": ["nl"]
+  },
+  "email.data-export-ready.action": {
+    "note": "Link to the account page in the e-mail that the copy is ready. \"It\" is the copy of the data.",
+    "needsReview": ["nl"]
+  },
+  "email.data-export-ready.expiry": {
+    "note": "How to get the copy, and until when, in the e-mail that it is ready.",
+    "needsReview": ["nl"]
+  },
+  "email.data-export-ready.not-you": {
+    "note": "What to do if the person didn't ask for the copy, in the e-mail that it is ready.",
+    "needsReview": ["nl"]
   }
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { enhance, type SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
+  import { tick } from 'svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
@@ -14,6 +15,17 @@
   const values = $derived(form?.values ?? data.details);
   /** Why the name wasn't accepted, next to its field (UI-10). */
   const problem = $derived(form?.invalid ? m['account.name-invalid']() : undefined);
+
+  let dataHeading: HTMLHeadingElement | undefined = $state();
+  // Once a copy is asked for, its button leaves, so the focus goes to the section's heading, above
+  // what happens now (UI-7). When it is refused, the error summary takes it.
+  const askExport: SubmitFunction =
+    () =>
+    async ({ result, update }) => {
+      await update();
+      await tick();
+      if (result.type === 'success') dataHeading?.focus();
+    };
 </script>
 
 <svelte:head>
@@ -73,5 +85,35 @@
     >
       {m['account.change-email']()}
     </a>
+  {/if}
+
+  {#if data.dataExport}
+    <section aria-labelledby="data-title" class="flex flex-col gap-4">
+      <h2 id="data-title" tabindex="-1" bind:this={dataHeading} class="text-lg font-semibold">
+        {m['account.data-title']()}
+      </h2>
+      {#key form}
+        {#if form?.exportLater}
+          <ErrorSummary heading={m['account.data-failed']()} message={m['account.data-later']()} />
+        {/if}
+      {/key}
+      <p>{m['account.data-intro']()}</p>
+      <p role="status" class="empty:hidden">
+        {data.dataExport === 'preparing' ? m['account.data-preparing']() : ''}
+      </p>
+      {#if data.dataExport === 'ready' || data.dataExport === 'downloaded'}
+        <p>{m['account.data-ready']()}</p>
+        <Button href={resolve('/account/export')} data-sveltekit-reload>
+          {m['account.data-download']()}
+        </Button>
+      {/if}
+      {#if data.dataExport === 'none' || data.dataExport === 'downloaded'}
+        <form method="POST" action="?/export" use:enhance={askExport} class="flex flex-col">
+          <Button type="submit" variant="outline">
+            {data.dataExport === 'none' ? m['account.data-ask']() : m['account.data-again']()}
+          </Button>
+        </form>
+      {/if}
+    </section>
   {/if}
 </main>
