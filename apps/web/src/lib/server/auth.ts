@@ -15,6 +15,7 @@ import {
   type Terms,
   type TotpKeys,
 } from '@householdr/auth';
+import { newestOf, released } from './whats-new';
 
 type Environment = Record<string, string | undefined>;
 
@@ -120,5 +121,6 @@ async function start(env: Environment): Promise<AuthContext> {
         ? undefined
         : (password: string) => checkBreachedPassword(password),
     terms,
+    whatsNew: newestOf(released),
   };
 }

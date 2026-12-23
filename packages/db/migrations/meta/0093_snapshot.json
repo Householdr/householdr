@@ -1,5 +1,5 @@
 {
-  "id": "17a7f687-46a5-4a68-97ef-e10f35ad7dd8",
+  "id": "6cea765c-a3d8-4470-9b89-dddd5a2e2c45",
   "prevId": "a5b098ab-1b05-4c68-b999-24608b613af4",
   "version": "7",
   "dialect": "postgresql",
@@ -1843,13 +1843,6 @@
         },
         "corrected_before_start": {
           "name": "corrected_before_start",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "first_round_over": {
-          "name": "first_round_over",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -4224,6 +4217,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "whats_new_seen": {
+          "name": "whats_new_seen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "version": {
           "name": "version",

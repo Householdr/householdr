@@ -1931,5 +1931,9 @@
   "how-it-works.child-points": "You get points for the tasks you do. Didn’t get to one? That’s OK. Nobody gets punished: you catch up later.",
   "how-it-works.child-comparisons": "The app asks you which of two tasks is harder. It shows your answers to nobody else, not even your parents. If you share a tablet, others can look at it there.",
   "how-it-works.child-privacy": "The app keeps things like your name, your birthday, your tasks and your answers. Everyone at home can see the plan and what you did. There are no ads.",
-  "how-it-works.child-install": "Want reminders? Ask a grown-up to put Householdr on your home screen."
+  "how-it-works.child-install": "Want reminders? Ask a grown-up to put Householdr on your home screen.",
+  "whats-new.title": "What’s new",
+  "whats-new.page-title": "What’s new · Householdr",
+  "whats-new.marker": "New",
+  "whats-new.unread": "(not read yet)"
 }
