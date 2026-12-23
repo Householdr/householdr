@@ -4,7 +4,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
 import { editTask, type EditTaskResult } from './edit-task';
-import { linkableTasks } from './task-rules';
+import { constrainedMembers, linkableTasks } from './task-rules';
 import { advanced, taskReference } from './task-fields';
 import { byName } from './task-name';
 import { editableDays, readTask, type EditableTask } from './task-to-edit';
@@ -77,7 +77,9 @@ export async function setCalendarDays(
   const kept = await inHousehold(context.db, context.householdId, async (tx) => {
     if (!(await calendarTaskIds(tx)).includes(taskId)) return undefined;
     const found = await readTask(tx, taskId);
-    return found && unchanged(found.task, await linkableTasks(tx, taskId));
+    return (
+      found && unchanged(found.task, await linkableTasks(tx, taskId), await constrainedMembers(tx))
+    );
   });
   if (!kept) return { ok: false, error: 'not-found' };
   // Should the task change in between, its version does too, and `editTask` says so (ADR-0019 §5).
@@ -96,9 +98,14 @@ export async function setCalendarDays(
 /**
  * What `editTask` takes to leave everything but a task's dates as it is, its name included, which
  * it keeps when none is sent. A link to a task since removed, which no longer counts (ADR-0001 §7,
- * clarification), goes, as when the task's own page saves it.
+ * clarification), goes, as when the task's own page saves it, and so does a constraint for someone
+ * who is no longer a member (§3, clarification).
  */
-function unchanged(task: EditableTask, linkable: readonly { id: string }[]) {
+function unchanged(
+  task: EditableTask,
+  linkable: readonly { id: string }[],
+  current: readonly { id: string }[],
+) {
   const { duration, areaId, onMiss, window, minimumAge, constraints, linkedTo } = task;
   return {
     duration,
@@ -112,7 +119,7 @@ function unchanged(task: EditableTask, linkable: readonly { id: string }[]) {
       toTime: window.to.time.toString({ smallestUnit: 'minute' }),
     }),
     minimumAge,
-    constraints,
+    constraints: constraints.filter(({ memberId }) => current.some(({ id }) => id === memberId)),
     linkedTo: linkable.some(({ id }) => id === linkedTo) ? linkedTo : undefined,
   };
 }

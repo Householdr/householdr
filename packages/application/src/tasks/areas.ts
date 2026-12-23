@@ -3,6 +3,7 @@ import { can, catalogueAreas, type CatalogueArea } from '@householdr/domain';
 import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
+import { planningOf } from '../plans/planning';
 import { areaNameOf, byName, type AreaName } from './task-name';
 
 /**
@@ -80,7 +81,7 @@ async function areaNamed(
 }
 
 /**
- * Takes the household's lock, as adding a template's copy does, so that a name is still free when
+ * Takes the household's lock (`planningOf`), as adding a template's copy does, so that a name is still free when
  * it is given (CODE-3; ADR-0007 §6, clarification), and gives the catalogue's area names in the
  * household's language, if `names` has them.
  */
@@ -88,7 +89,7 @@ async function lockedNames(tx: Transaction, names: v.InferOutput<typeof catalogu
   const [household] = await tx
     .select({ language: households.language })
     .from(households)
-    .for('update');
+    .for('no key update');
   if (!household) throw new Error('The household of a member is gone.');
   return namesIn(names, household.language);
 }
@@ -228,6 +229,9 @@ export async function removeArea(
   if (!target.success) return { ok: false, error: 'not-found' };
   const { areaId } = target.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<RemoveAreaResult> => {
+    // Locked, as changing a task locks it: this changes several tasks at once, as new dates for the
+    // tasks on a schedule do, and the two could wait for each other's in a circle.
+    await planningOf(tx, { lock: true });
     await tx.update(tasks).set({ areaId: null }).where(eq(tasks.areaId, areaId));
     const [removed] = await tx
       .delete(areas)

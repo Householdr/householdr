@@ -19,6 +19,7 @@ import { householdPasskeyOptions } from './household-sign-up';
 import {
   addTestPasskey,
   createTestAccount,
+  meetingMidway,
   signUpLinkTo,
   testAuthenticator,
   testSignInContext,
@@ -387,5 +388,26 @@ describe('the passkeys table', () => {
         .set({ name: 'Robin’s phone' })
         .where(eq(passkeys.userId, person.session.accountId)),
     ).rejects.toThrow();
+  });
+});
+
+describe('adding a passkey and removing it at the same moment', () => {
+  it('adds it, and then removes it', async () => {
+    const person = await signedIn();
+    const { session } = person;
+    expect(
+      await meetingMidway(
+        test.context.db,
+        () => added(person),
+        async () => {
+          const [passkey] = await accountPasskeys(context, session);
+          return removePasskey(context, session, { passkey: passkey?.id });
+        },
+      ),
+    ).toEqual([
+      { status: 'fulfilled', value: { ok: true } },
+      { status: 'fulfilled', value: { ok: true } },
+    ]);
+    expect(await accountPasskeys(context, session)).toEqual([]);
   });
 });

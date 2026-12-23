@@ -130,6 +130,40 @@ describe('same-person links (ADR-0001 §7, clarification)', () => {
     ]);
   });
 
+  it('don’t carry over past the occurrence they belong with, when nobody has that one', async () => {
+    const h = await plannedHousehold(db);
+    const cook = await h.task('Cook', 30, 'daily', '2026-10-12');
+    const dishes = await h.task('Dishes', 20, 'daily', '2026-10-12');
+    await editTask(h.head, {
+      ...weekly(cook, 'Cook', '2026-10-12', dishes),
+      duration: 30,
+      frequency: 'daily',
+    });
+    expect(await draftPlan(h.scheduler, { week: week1 })).toMatchObject({ ok: true });
+    // Alex cooks on Sunday, nobody has that day's dishes, and Alex is away the week after.
+    await h.inIt((tx) => tx.update(assignments).set({ memberId: h.alex }));
+    const [sunday] = await h.inIt((tx) =>
+      tx
+        .select({ id: occurrences.id })
+        .from(occurrences)
+        .where(and(eq(occurrences.taskId, dishes), eq(occurrences.date, '2026-10-18'))),
+    );
+    if (!sunday) throw new Error('No dishes on Sunday');
+    await h.inIt((tx) =>
+      tx
+        .update(assignments)
+        .set({ memberId: null, cost: null, reason: null, unassignedCause: 'nobody eligible' })
+        .where(eq(assignments.occurrenceId, sunday.id)),
+    );
+    await h.absent(h.alex, week2, '2026-10-25');
+    expect(await draftPlan(h.scheduler, { week: week2 })).toMatchObject({ ok: true });
+    for (const task of [cook, dishes]) {
+      expect(await assignedOn(h, task, week2)).toEqual([
+        { memberId: h.robin, reason: 'only eligible member' },
+      ]);
+    }
+  });
+
   it('go when the task linked to is removed', async () => {
     const h = await plannedHousehold(db);
     const out = await h.task('Put the bins out', 10, 'weekly', '2026-10-13');

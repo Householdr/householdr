@@ -20,6 +20,7 @@ import { signInWithPassword } from './sign-in';
 import {
   addTestPasskey,
   createTestAccount,
+  meetingMidway,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
@@ -427,5 +428,64 @@ describe('new recovery codes (ADR-0010 §2)', () => {
       .from(accounts)
       .where(eq(accounts.id, person.session.accountId));
     expect(account?.on).toBe(false);
+  });
+});
+
+describe('two changes to two-factor at the same moment', () => {
+  const done = { status: 'fulfilled', value: { ok: true } };
+
+  /** Another session of the account of `email`, as on a second device. */
+  const elsewhere = async (email: string) => {
+    const result = await signInWithPassword(test.context, { email, password }, client);
+    if (!result.ok) throw new Error(`Not signed in: ${result.error}`);
+    const { session } = await currentSession(test.context.auth, headersWith(...result.cookies));
+    if (!session) throw new Error('No session');
+    return session;
+  };
+
+  /** Turning two-factor on in a new account, from the code on, and a second session of it. */
+  const finishing = async () => {
+    const { session, cookie, email } = await signedIn();
+    const other = await elsewhere(email);
+    const started = await startTwoFactor(context, session);
+    if (!started.ok) throw new Error(started.error);
+    const code = { code: totpCode(started.setup.key) };
+    return { other, finish: () => finishTwoFactor(context, session, headersWith(cookie), code) };
+  };
+
+  it('makes new recovery codes, and then turns it off', async () => {
+    const person = await signedIn();
+    const { session } = await turnOnTestTwoFactor(context, person.session, person.cookie);
+    expect(
+      await meetingMidway(
+        test.context.db,
+        () => replaceRecoveryCodes(context, session),
+        () => turnOffTwoFactor(context, session),
+      ),
+    ).toMatchObject([done, done]);
+    expect(await accountTwoFactor(context, session)).toEqual({ on: false });
+    expect(await waiting(session.accountId)).toEqual([
+      'two-factor-on',
+      'recovery-codes-changed',
+      'two-factor-off',
+    ]);
+  });
+
+  it('finishes turning it on, and then turns it off', async () => {
+    const { other, finish } = await finishing();
+    expect(
+      await meetingMidway(test.context.db, finish, () => turnOffTwoFactor(context, other)),
+    ).toMatchObject([done, done]);
+    expect(await accountTwoFactor(context, other)).toEqual({ on: false });
+    expect(await waiting(other.accountId)).toEqual(['two-factor-on', 'two-factor-off']);
+  });
+
+  it('finishes turning it on, and then makes new recovery codes', async () => {
+    const { other, finish } = await finishing();
+    expect(
+      await meetingMidway(test.context.db, finish, () => replaceRecoveryCodes(context, other)),
+    ).toMatchObject([done, done]);
+    expect(await accountTwoFactor(context, other)).toEqual({ on: true });
+    expect(await waiting(other.accountId)).toEqual(['two-factor-on', 'recovery-codes-changed']);
   });
 });

@@ -1,5 +1,6 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
+  accounts,
   households,
   jobQueue,
   members,
@@ -15,9 +16,11 @@ import {
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { leaveHousehold } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
+import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { settableFlags } from '../testing';
+import { recordingLogger, settableFlags } from '../testing';
 import {
   deleteExpiredPushes,
   preparePush,
@@ -32,6 +35,7 @@ import {
 let db: Database;
 let close: () => Promise<void>;
 let queue: JobQueue;
+const logger = recordingLogger();
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
   queue = await jobQueue(db).start();
@@ -112,8 +116,8 @@ const choose = (account: string, fields: Partial<typeof notificationPreferences.
 describe('queueDuePushes (ADR-0014 §7)', () => {
   it('queues each notification whose push is due, once, by its key', async () => {
     const { context, job } = await household();
-    await queueDuePushes({ ...context, queue });
-    await queueDuePushes({ ...context, queue });
+    await queueDuePushes({ ...context, queue, logger });
+    await queueDuePushes({ ...context, queue, logger });
     const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
       batchSize: 100,
     });
@@ -125,8 +129,8 @@ describe('queueDuePushes (ADR-0014 §7)', () => {
   it('queues none while push isn’t released or offered (CODE-20)', async () => {
     const { context, job } = await household();
     const off = { ...context, flags: settableFlags() };
-    await queueDuePushes({ ...off, queue });
-    await queueDuePushes({ ...context, pushOffered: false, queue });
+    await queueDuePushes({ ...off, queue, logger });
+    await queueDuePushes({ ...context, pushOffered: false, queue, logger });
     const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
       batchSize: 100,
     });
@@ -136,11 +140,40 @@ describe('queueDuePushes (ADR-0014 §7)', () => {
   it('queues none from a household that closed (ADR-0018 §2, clarification)', async () => {
     const { h, context, job } = await household();
     await h.inIt((tx) => tx.update(households).set({ closedAt: new Date() }));
-    await queueDuePushes({ ...context, queue });
+    await queueDuePushes({ ...context, queue, logger });
     const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
       batchSize: 100,
     });
     expect(waiting.filter((j) => j.data.notification === job.notification)).toEqual([]);
+  });
+});
+
+describe('queueDuePushes after an error in one household (CODE-3)', () => {
+  it('goes on to the others, logs it by the household’s ID, and fails at the end', async () => {
+    const [one, two, three] = [await household(), await household(), await household()];
+    const [first, last] = [one.h.householdId, two.h.householdId];
+    // Whichever comes first, one that fails comes before another.
+    const failing: Pick<JobQueue, 'send'> = {
+      send: (...args: unknown[]) => {
+        const { household: of } = args[1] as Jobs['notification-push'];
+        if (of === first || of === last) throw new Error('Not queued.');
+        return (queue.send as (...sent: unknown[]) => Promise<string | null>)(...args);
+      },
+    };
+    const own = recordingLogger();
+    const context = { ...three.context, queue: failing as JobQueue, logger: own };
+    await expect(queueDuePushes(context)).rejects.toThrow(/^pushes\.failed: 2 of \d+ households$/);
+    const waiting = await queue.fetch<Jobs['notification-push']>('notification-push', {
+      batchSize: 100,
+    });
+    expect(waiting.map((j) => j.data)).toContainEqual(three.job);
+    expect(own.lines.map(({ level, event }) => [level, event])).toEqual([
+      ['error', 'pushes.failed'],
+      ['error', 'pushes.failed'],
+    ]);
+    expect(new Set(own.lines.map(({ fields }) => fields.household))).toEqual(
+      new Set([first, last]),
+    );
   });
 });
 
@@ -165,6 +198,47 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     expect(await dueAt(h, job.notification)).toBeNull();
     expect(await preparePush(context, job)).toBeNull();
   });
+
+  it.each(['leaves', 'loses their account'])(
+    'gives none once the member %s while it is held, and it isn’t queued again',
+    async (how) => {
+      const { h, account, context, job } = await household();
+      const queued = async () => {
+        await queueDuePushes({ ...context, queue, logger });
+        const jobs = await queue.fetch<Jobs['notification-push']>('notification-push', {
+          batchSize: 100,
+        });
+        // Done, as the worker leaves them, so that the next tick may queue them again.
+        for (const { id } of jobs) await queue.complete('notification-push', id);
+        return jobs.filter((j) => j.data.notification === job.notification).length;
+      };
+      // 22:00 in Brussels, in the default quiet hours: it waits until 07:30.
+      h.clock.advance({ hours: 12 });
+      expect(await preparePush(context, job)).toBeNull();
+      expect(await dueAt(h, job.notification)).toBe('2026-10-09T05:30:00.000Z');
+      if (how === 'leaves') {
+        // With work in a published plan, their profile stays, and so do their notifications.
+        await publishPlan(h.scheduler, { week });
+        const left = await leaveHousehold(h.head, { shownAs: 'former member', successor: h.alex });
+        expect(left).toEqual({ ok: true });
+      } else {
+        await db.delete(accounts).where(eq(accounts.id, account));
+      }
+      h.clock.advance({ hours: 10 });
+      expect(await queued()).toBe(1);
+      expect(await preparePush(context, job)).toBeNull();
+      expect(await dueAt(h, job.notification)).toBeNull();
+      expect(await queued()).toBe(0);
+      // The notification itself stays, for its 90 days.
+      const kept = await h.inIt((tx) =>
+        tx
+          .select({ id: notifications.id })
+          .from(notifications)
+          .where(eq(notifications.id, job.notification)),
+      );
+      expect(kept).toHaveLength(1);
+    },
+  );
 
   it('gives none to a member who chose no push, and none comes later', async () => {
     const { h, account, context, job } = await household();

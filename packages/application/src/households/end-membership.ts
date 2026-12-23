@@ -7,18 +7,22 @@ import {
   invitations,
   ledgerEntries,
   members,
+  nextVersion,
   parentalConsents,
   plans,
   swaps,
+  taskConstraints,
+  tasks,
   temporaryShares,
   unavailabilities,
   type Transaction,
 } from '@householdr/db';
 import { householdDate } from '@householdr/domain';
-import { and, eq, gt, gte, lte, or, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
 import { reallocateLeaver } from '../plans/reallocate';
+import { keepShareChange } from '../shares/share-changes';
 
 /** When a membership ends, and in which household. */
 interface Ending {
@@ -34,10 +38,11 @@ interface Ending {
  * one go to others, or are left unassigned, and a draft is drafted again without them. Every swap
  * waiting for an answer that they proposed, or that was proposed to them, is void: it can no
  * longer go through, and nobody is asked to answer for someone who left (ADR-0019 §6). Their fair
- * portion of this week counts up to now. Their comparison answers and invitation link go, and their
- * absences, times they couldn't and temporary shares that start after now; the others go once this
- * week is settled, which counts them. A profile with nothing to keep is deleted instead. Its caller
- * holds the household's planning lock, as drafting does, and decides who may end it.
+ * portion of this week counts up to now. Their comparison answers, invitation link and task
+ * constraints go (ADR-0001 §3, clarification), and their absences, times they couldn't and temporary
+ * shares that start after now; the others go once this week is settled, which counts them. A profile
+ * with nothing to keep is deleted instead. Its caller holds the household's planning lock, as
+ * drafting does, and decides who may end it.
  */
 export async function endMembership(
   tx: Transaction,
@@ -47,6 +52,7 @@ export async function endMembership(
 ) {
   const keep = await hasHistory(tx, memberId, householdDate(now, planning.calendar.timeZone));
   const leftAt = new Date(now.epochMilliseconds);
+  await keepShare(tx, { householdId, planning, now }, memberId);
   await tx
     .update(members)
     .set({
@@ -67,6 +73,24 @@ export async function endMembership(
         or(eq(swaps.fromMember, memberId), eq(swaps.toMember, memberId)),
       ),
     );
+  // Before their work goes to others and the drafts are made again: a task bound only to them would
+  // otherwise go to nobody. Each such task is at a new version, so a form a head loaded before is
+  // told that the task changed (ADR-0019 §5).
+  const constrained = await tx
+    .delete(taskConstraints)
+    .where(eq(taskConstraints.memberId, memberId))
+    .returning({ taskId: taskConstraints.taskId });
+  if (constrained.length > 0) {
+    await tx
+      .update(tasks)
+      .set({ version: nextVersion(tasks) })
+      .where(
+        inArray(
+          tasks.id,
+          constrained.map(({ taskId }) => taskId),
+        ),
+      );
+  }
   await reallocateLeaver(tx, { planning, now }, memberId);
   await redraftOpen(tx, { householdId, planning, now });
 
@@ -84,6 +108,26 @@ export async function endMembership(
     .delete(unavailabilities)
     .where(and(eq(unavailabilities.memberId, memberId), gte(unavailabilities.startsAt, leftAt)));
   if (!keep) await tx.delete(members).where(eq(members.id, memberId));
+}
+
+/**
+ * Keeps the share a head had set for member `memberId`, which goes from their record, for settling
+ * the weeks up to when they left (ADR-0002 §1, clarification). One set before the household started
+ * was on that record alone. The default follows from their role and age, which stay.
+ */
+async function keepShare(
+  tx: Transaction,
+  { householdId, planning, now }: Ending,
+  memberId: string,
+) {
+  const [member] = await tx
+    .select({ percent: members.sharePercent })
+    .from(members)
+    .where(eq(members.id, memberId));
+  if (!member) throw new Error('No such member.');
+  const { percent } = member;
+  if (percent === null) return;
+  await keepShareChange(tx, planning, now, { householdId, memberId, previous: percent, percent });
 }
 
 /**

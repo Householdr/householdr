@@ -1,13 +1,8 @@
-import {
-  households,
-  inHousehold,
-  members,
-  parentalConsents,
-  profileGuardians,
-} from '@householdr/db';
+import { inHousehold, members, parentalConsents, profileGuardians } from '@householdr/db';
 import { can, householdDate, isAdultOn } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import type { HouseholdContext } from './membership';
 import { name } from './name';
@@ -95,12 +90,12 @@ export async function addChild(context: AddChildContext, input: unknown): Promis
   if (!can(context.member, { action: 'household.invite' })) {
     return { ok: false, error: 'not-allowed' };
   }
-  const now = context.clock.now();
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx) => {
-    const [household] = await tx.select({ timeZone: households.timeZone }).from(households);
-    if (!household) throw new Error('The household of a member is gone.');
-    const parsed = v.safeParse(newChild(householdDate(now, household.timeZone)), input);
+    // As drafting locks it: a plan drafted once they joined counts on them (ADR-0002 §1).
+    const { calendar } = await planningOf(tx, { lock: true });
+    const now = context.clock.now();
+    const parsed = v.safeParse(newChild(householdDate(now, calendar.timeZone)), input);
     if (!parsed.success) {
       return { ok: false as const, error: 'invalid' as const, problems: problemsOf(parsed.issues) };
     }

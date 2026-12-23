@@ -123,7 +123,7 @@ export async function changeHouseholdSettings(
         version: households.version,
       })
       .from(households)
-      .for('update');
+      .for('no key update');
     if (!current) throw new Error('The household of a member is gone.');
     const conflict = async () => {
       // The last change of a setting, not of anything else the log shows, such as the start.

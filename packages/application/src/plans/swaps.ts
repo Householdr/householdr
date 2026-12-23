@@ -186,6 +186,8 @@ export async function answerSwap(
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { swap: swapId, accept } = parsed.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<AnswerSwapResult> => {
+    // Before the swap and its members, as leaving locks them, so the two never deadlock.
+    const { calendar } = await planningOf(tx, { lock: true });
     const [swap] = await tx
       .select()
       .from(swaps)
@@ -204,7 +206,6 @@ export async function answerSwap(
       await logForProfile(tx, context, 'swap.answered', answerer);
       return { ok: true };
     }
-    const { calendar } = await planningOf(tx);
     const today = householdDate(context.clock.now(), calendar.timeZone);
     const found = await swappable(tx, swap.take ? [swap.give, swap.take] : [swap.give], today);
     const given = found.get(swap.give);

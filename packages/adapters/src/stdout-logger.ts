@@ -21,9 +21,36 @@ function withoutEmail(text: string) {
   return text.replace(emailAddress, '[e-mail]');
 }
 
+const queryParameters = /(Failed query: [\s\S]*?)\nparams: [\s\S]*$/;
+
+/** A failed query's message, from Drizzle, ends with its parameters, which can hold anything. */
+function withoutParameters(message: string) {
+  return message.replace(queryParameters, '$1');
+}
+
+/** The code of a PostgreSQL error (SQLSTATE), as `40P01` for a deadlock. */
+const postgresCode = /^[0-9A-Z]{5}$/;
+
+/**
+ * What first caused `error`, down its chain of causes: its name and, from PostgreSQL, its code.
+ * Never its message or detail, which can hold a row's values. Nothing for an error without a cause.
+ */
+function rootCause(error: Error): LogFields {
+  let root = error;
+  const seen = new Set<unknown>([error]);
+  while (root.cause instanceof Error && !seen.has(root.cause)) {
+    root = root.cause;
+    seen.add(root);
+  }
+  if (root === error) return {};
+  const code = 'code' in root && typeof root.code === 'string' ? root.code : '';
+  return { cause: root.name, ...(postgresCode.test(code) ? { code } : {}) };
+}
+
 /**
  * The logger of the app and the worker: one JSON object per line on stdout (ADR-0008 §13), with
- * the time, the level, the event and its scrubbed fields.
+ * the time, the level, the event and its scrubbed fields. An error is logged by its name, its
+ * message and what caused it.
  */
 export function stdoutLogger(
   write: (line: string) => void = (line) => process.stdout.write(`${line}\n`),
@@ -34,7 +61,11 @@ export function stdoutLogger(
     (event: string, fields: LogFields = {}, error?: unknown) => {
       const failure =
         error instanceof Error
-          ? { error: error.name, message: withoutEmail(error.message) }
+          ? {
+              error: error.name,
+              message: withoutEmail(withoutParameters(error.message)),
+              ...rootCause(error),
+            }
           : error === undefined
             ? {}
             : { error: 'unknown' };

@@ -1,6 +1,7 @@
 import { areas, households, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { planningOf } from '../plans/planning';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { areaNamesByLanguage as areaNames, catalogueArea, untilWaitedOn } from '../testing';
 import { addTask } from './add-task';
@@ -64,7 +65,7 @@ describe('areas (ADR-0001 §1, clarification)', () => {
     let added: { id: string } | undefined;
     await h.inIt(async (tx) => {
       // As adding a template's copy does: the household's lock, then the area.
-      await tx.select({ id: households.id }).from(households).for('update');
+      await planningOf(tx, { lock: true });
       [added] = await tx
         .insert(areas)
         .values({ householdId: h.householdId, name: 'Keuken' })
@@ -83,7 +84,7 @@ describe('areas (ADR-0001 §1, clarification)', () => {
     let kitchen: { id: string } | undefined;
     await h.inIt(async (tx) => {
       // As adding a template's copy does: the household's lock, then its catalogue area.
-      await tx.select({ id: households.id }).from(households).for('update');
+      await planningOf(tx, { lock: true });
       [kitchen] = await tx
         .insert(areas)
         .values({ householdId: h.householdId, name: null, template: 'kitchen' })

@@ -198,6 +198,7 @@ export async function finishTwoFactor(
   const recoveryCodes = newRecoveryCodes();
   const backupCodes = await encrypt(context.auth, JSON.stringify(recoveryCodes));
   await context.db.transaction(async (tx) => {
+    await holdAccount(tx, session.accountId);
     await tx
       .update(twoFactors)
       .set({ backupCodes, updatedAt: new Date() })
@@ -228,7 +229,7 @@ export async function turnOffTwoFactor(
     const { totp } = await holdAccount(tx, session.accountId);
     // Already off: nothing changes, and nobody is e-mailed again.
     if (!totp) return { ok: true } as const;
-    if (!(await mayTurnOffTwoFactor(context, session.accountId, tx))) {
+    if (!(await mayTurnOffTwoFactor(session.accountId, tx))) {
       return { ok: false, error: 'head' } as const;
     }
     await tx.delete(twoFactors).where(eq(twoFactors.userId, session.accountId));
@@ -261,6 +262,7 @@ export async function replaceRecoveryCodes(
   const recoveryCodes = newRecoveryCodes();
   const backupCodes = await encrypt(context.auth, JSON.stringify(recoveryCodes));
   return context.db.transaction(async (tx) => {
+    await holdAccount(tx, session.accountId);
     const replaced = await tx
       .update(twoFactors)
       .set({ backupCodes, updatedAt: new Date() })

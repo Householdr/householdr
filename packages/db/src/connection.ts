@@ -57,10 +57,19 @@ export async function refuseBypass(pool: pg.Pool) {
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** The household the transaction `tx` is in, or an empty string if it is in none. */
+async function currentHousehold(tx: Transaction) {
+  const { rows } = await tx.execute<{ id: string | null }>(
+    sql`select current_setting('householdr.household_id', true) as id`,
+  );
+  return rows[0]?.id ?? '';
+}
+
 /**
  * Runs `work` in one transaction that sees and changes only `householdId`'s rows: row-level security
  * keys on a setting that lasts for this transaction only (ADR-0008 §9, CODE-17). Outside it, the
- * household tables show and accept nothing. Given a transaction, `work` joins it.
+ * household tables show and accept nothing. Given a transaction, `work` joins it, and the transaction
+ * goes on in the household it had before, if any.
  */
 export async function inHousehold<T>(
   db: Database | Transaction,
@@ -68,8 +77,15 @@ export async function inHousehold<T>(
   work: (tx: Transaction) => Promise<T>,
 ): Promise<T> {
   if (!uuid.test(householdId)) throw new RangeError(`Not a household id: ${householdId}`);
+  const setTo = (tx: Transaction, id: string) =>
+    tx.execute(sql`select set_config('householdr.household_id', ${id}, true)`);
+  // Only a transaction can be rolled back, and only one can have a household already.
+  const before = 'rollback' in db ? await currentHousehold(db) : null;
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('householdr.household_id', ${householdId}, true)`);
-    return work(tx);
+    await setTo(tx, householdId);
+    const result = await work(tx);
+    // When `work` fails, rolling back restores the setting.
+    if (before !== null) await setTo(tx, before);
+    return result;
   });
 }

@@ -1,4 +1,4 @@
-import { households, taskConstraints, tasks, type Database } from '@householdr/db';
+import { households, members, taskConstraints, tasks, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -139,6 +139,26 @@ describe('setCalendarDays (ADR-0007 §2 step 5)', () => {
     expect((await only(h)).linkedTo).toBeUndefined();
   });
 
+  it('drops the constraint of someone who left, as the task’s own page does (ADR-0001 §3)', async () => {
+    const h = await plannedHousehold(db);
+    const taskId = await added(h, 'bin-recycling');
+    const { householdId } = h;
+    await h.inIt(async (tx) => {
+      await tx.insert(taskConstraints).values([
+        { householdId, taskId, memberId: h.robin, constraint: 'allowed' },
+        { householdId, taskId, memberId: h.alex, constraint: 'excluded' },
+      ]);
+      // As one who left before their constraints went with them.
+      await tx
+        .update(members)
+        .set({ leftAt: new Date('2026-10-07T00:00:00Z'), accountId: null, sharePercent: null })
+        .where(eq(members.id, h.alex));
+    });
+    const { version } = await only(h);
+    expect(await setCalendarDays(h.head, { taskId, version, ...tuesdays })).toEqual({ ok: true });
+    expect((await only(h)).constraints).toEqual([{ memberId: h.robin, constraint: 'allowed' }]);
+  });
+
   it('changes the dates of the tasks that share them too, unless it gets its own (ADR-0004 §1)', async () => {
     const h = await plannedHousehold(db);
     const paper = await added(h, 'bin-paper');
@@ -159,8 +179,18 @@ describe('setCalendarDays (ADR-0007 §2 step 5)', () => {
     expect(shared).toEqual({ ok: true });
     const set = async (days: object) =>
       setCalendarDays(h.head, { taskId: paper, version: (await of(paper)).version, ...days });
+    const before = await of(general);
     expect(await set(tuesdays)).toEqual({ ok: true });
     expect((await of(general)).schedule).toEqual((await of(paper)).schedule);
+    // Its page loaded before, which has the dates it had, is told of the change (ADR-0019 §5).
+    expect(
+      await setCalendarDays(h.head, {
+        taskId: general,
+        version: before.version,
+        ...tuesdays,
+        extraDates: [],
+      }),
+    ).toMatchObject({ ok: false, error: 'conflict' });
     expect(await set({ ...tuesdays, exceptionDates: [], ownDates: true })).toEqual({ ok: true });
     expect((await of(paper)).schedule?.exceptionDates).toEqual([]);
     expect((await of(general)).schedule?.exceptionDates.map(String)).toEqual(['2026-11-10']);

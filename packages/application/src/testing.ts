@@ -185,3 +185,15 @@ export async function untilWaitedOn(tx: Transaction, ms = 10_000): Promise<void>
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
+
+/**
+ * How many connections to this database wait for another one's lock now: for tests that hold a row
+ * until those they started wait for it, so that what overlaps is set, never left to chance (TEST-10).
+ */
+export async function lockWaits(db: Database): Promise<number> {
+  const { rows } = await db.execute(
+    sql`select pid from pg_stat_activity
+    where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
+  );
+  return rows.length;
+}

@@ -12,6 +12,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
+import { planningOf } from '../plans/planning';
 import { areaNamesByLanguage as areaNames, settableClock, untilWaitedOn } from '../testing';
 import { addTemplates } from './add-templates';
 import { addArea, renameArea } from './areas';
@@ -184,7 +185,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
     let adding: ReturnType<typeof addTemplates> | undefined;
     await inHousehold(db, dutch.householdId, async (tx) => {
       // As adding an area does: the household's lock, then the area.
-      await tx.select({ id: households.id }).from(households).for('update');
+      await planningOf(tx, { lock: true });
       await tx.insert(areas).values({ householdId: dutch.householdId, name: 'Keuken' });
       adding = addTemplates(dutch, { templates: [{ template: 'clean-oven' }], areaNames });
       await untilWaitedOn(tx);
@@ -427,7 +428,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
     let adding: ReturnType<typeof addTemplates> | undefined;
     await inHousehold(db, head.householdId, async (tx) => {
       // As another add does: the household's lock, then the copy.
-      await tx.select({ id: households.id }).from(households).for('update');
+      await planningOf(tx, { lock: true });
       await tx.insert(tasks).values({
         householdId: head.householdId,
         name: null,

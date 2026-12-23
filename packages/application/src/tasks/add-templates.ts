@@ -106,7 +106,7 @@ export async function addTemplates(
   if (!valid) return { ok: false, error: 'invalid' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AddTemplatesResult> => {
-    // Locked, as adding an area locks it, so that two adds at once don't both add a catalogue
+    // Locked (`planningOf`), as adding an area locks it, so that two adds at once don't both add a catalogue
     // area or a copy of one template, nor one add a "Keuken" another is adding (CODE-3; ADR-0007
     // §2, §6, clarifications).
     const [household] = await tx
@@ -116,7 +116,7 @@ export async function addTemplates(
         firstPlanWeek: households.firstPlanWeek,
       })
       .from(households)
-      .for('update');
+      .for('no key update');
     if (!household) throw new Error('The household of a member is gone.');
     // The names the household reads the catalogue's areas by, in its language now.
     const areaNames = namesIn(parsed.output.areaNames, household.language);
