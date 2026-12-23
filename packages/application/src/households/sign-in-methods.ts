@@ -1,6 +1,8 @@
 import { accounts, credentials, passkeys, type Database, type Transaction } from '@householdr/db';
-import type { SignInMethods } from '@householdr/domain';
+import { hasTwoFactors, type SignInMethods } from '@householdr/domain';
 import { and, eq, isNotNull, ne } from 'drizzle-orm';
+import { recoveryWait } from '../accounts/recovery-wait';
+import type { Clock } from '../ports';
 
 /**
  * How the account signs in: with a passkey, a password, and codes from an app (ADR-0010 §2). With
@@ -29,4 +31,16 @@ export async function signInMethods(
     password: password !== undefined,
     totp: account?.totp ?? false,
   };
+}
+
+/**
+ * Whether the account can do what only heads and guardians can: it signs in with two factors
+ * (ADR-0010 §3), and nobody got back into it with a recovery code in the last 7 days (ADR-0030 §2).
+ */
+export async function hasHeadPowers(
+  context: { db: Database | Transaction; clock: Clock },
+  accountId: string,
+): Promise<boolean> {
+  if (await recoveryWait(context, accountId)) return false;
+  return hasTwoFactors(await signInMethods(context.db, accountId));
 }

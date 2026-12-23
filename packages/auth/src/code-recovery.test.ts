@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
@@ -10,14 +11,17 @@ import {
   verifications,
   type JobQueue,
 } from '@householdr/db';
-import { eq, like } from 'drizzle-orm';
+import { and, eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { prepareAccountEmail } from './account-emails';
 import { recoverWithCode } from './code-recovery';
 import type { Cookie } from './cookies';
+import { approveDevice } from './device-sign-in';
+import { checkFactor } from './factor';
 import { rememberBrowser } from './known-browsers';
 import { recoverWithPasskey, recoversPasskey, recoveryPasskeyOptions } from './passkey-recovery';
 import type { PasskeysContext } from './passkeys';
-import { resetLink, setNewPassword } from './password-reset';
+import { requestPasswordReset, resetLink, setNewPassword } from './password-reset';
 import { currentSession } from './sessions';
 import { signInWithPassword, type Client } from './sign-in';
 import { suspendAccount } from './suspension';
@@ -32,6 +36,7 @@ import {
   testSignInContext,
   type TestAuthenticator,
 } from './testing';
+import { startTwoFactor } from './two-factor';
 
 // Getting back into an account with its e-mail address and a recovery code (ADR-0030 §1), on a real
 // database (TEST-11).
@@ -93,6 +98,9 @@ const standing = async (id: string) => {
     emails: emails.map(({ kind }) => kind),
   };
 };
+
+const asInstant = (date: Date | null | undefined) =>
+  Temporal.Instant.fromEpochMilliseconds(date?.getTime() ?? 0);
 
 const incorrect = { ok: false, error: 'incorrect' };
 const expired = { ok: false, error: 'expired' };
@@ -273,5 +281,146 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     await tokenFor(email, codes[0]);
     const counted = await context.db.select().from(rateLimits);
     expect(counted.filter(({ count, key }) => count > 0 && key)).toEqual([]);
+  });
+});
+
+describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
+  // By the system's clock, as the library's own times of a passkey are.
+  let fixed: PasskeysContext;
+  beforeAll(() => {
+    fixed = context;
+    context = { ...context, clock: { now: () => Temporal.Now.instant() } };
+  });
+  afterAll(() => {
+    context = fixed;
+  });
+
+  const passkeysOf = async (id: string) =>
+    (await context.db.select().from(passkeys).where(eq(passkeys.userId, id))).map((row) => row.id);
+
+  /** An account with a passkey of its own, recovered with its first code. */
+  const recovered = async () => {
+    const { id, email, codes, session, cookie } = await person();
+    await addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
+    const own = await passkeysOf(id);
+    await setNewPassword(
+      context,
+      { token: await tokenFor(email, codes[0]), password: newPassword },
+      client,
+    );
+    const signedIn = await signInWithPassword(context, { email, password: newPassword }, client);
+    const [since] = signedIn.ok ? signedIn.cookies : [];
+    const now = await currentSession(context.auth, headersWith(...(since ? [since] : [])));
+    if (!since || !now.session) throw new Error('Not signed in');
+    return { id, email, codes, own, cookie: since, session: now.session };
+  };
+
+  /** When the account was first recovered, and until when it waits. */
+  const waitOf = async (id: string) => {
+    const [row] = await context.db
+      .select({ since: accounts.recoveredAt, until: accounts.waitsUntil })
+      .from(accounts)
+      .where(eq(accounts.id, id));
+    return row;
+  };
+
+  /** A reset link e-mailed to the address. */
+  const linkFor = async (id: string, email: string) => {
+    await requestPasswordReset(context, { email });
+    const [waiting] = await context.db
+      .select({ id: accountEmails.id })
+      .from(accountEmails)
+      .where(and(eq(accountEmails.accountId, id), eq(accountEmails.kind, 'password-reset')));
+    const sent = await prepareAccountEmail(context, waiting?.id ?? '');
+    if (sent?.kind !== 'password-reset') throw new Error('No link');
+    return sent.link.split('/').at(-1) ?? '';
+  };
+
+  it('refuses changes to how the account signs in, but for a password and a passkey', async () => {
+    const { id, cookie, session } = await recovered();
+    const factor = testPasswordFactor(newPassword);
+    const until = asInstant((await waitOf(id))?.until);
+    const waits = { ok: false, error: 'recovery-wait', until };
+    for (const change of [
+      'email',
+      'remove-passkey',
+      'two-factor-on',
+      'two-factor-off',
+      'recovery-codes',
+    ] as const) {
+      expect(await checkFactor(context, session, change, factor)).toEqual(waits);
+    }
+    expect(await startTwoFactor(context, session)).toEqual(waits);
+    const device = { device: randomUUID() };
+    expect(await approveDevice(context, session, device, client)).toEqual(waits);
+    await addTestPasskey(context, session, cookie, client, factor);
+    expect(await checkFactor(context, session, 'password', factor)).toEqual({ ok: true });
+    // Once they are over, it is as before.
+    const later = { ...context, clock: { now: () => until } };
+    expect(await checkFactor(later, session, 'recovery-codes', factor)).toEqual({ ok: true });
+  });
+
+  it('keep when the first code was used, also after another', async () => {
+    const { id, email, codes } = await recovered();
+    const first = await waitOf(id);
+    const token = await tokenFor(email, codes[1]);
+    await setNewPassword(context, { token, password }, client);
+    const second = await waitOf(id);
+    expect(second?.since).toEqual(first?.since);
+    expect(second?.until?.getTime()).toBeGreaterThan(first?.until?.getTime() ?? 0);
+  });
+
+  it('are undone by a link from an e-mail, with a new password', async () => {
+    const { id, email, codes, own, cookie, session } = await recovered();
+    await addTestPasskey(context, session, cookie, client, testPasswordFactor(newPassword));
+    const token = await linkFor(id, email);
+    const result = await setNewPassword(
+      context,
+      { token, password: 'one of my own again' },
+      client,
+    );
+    if (!result.ok) throw new Error(result.error);
+    expect(result.recoveryCodes).toHaveLength(10);
+    // The one from before is still there, and only that one.
+    expect(await passkeysOf(id)).toEqual(own);
+    expect(await waitOf(id)).toEqual({ since: null, until: null });
+    const signIn = (typed: string) =>
+      signInWithPassword(context, { email, password: typed }, client);
+    expect(await signIn(newPassword)).toMatchObject({ ok: false });
+    expect(await signIn('one of my own again')).toMatchObject({ ok: true });
+    expect(await recoverWithCode(context, { email, code: codes[2] }, client)).toEqual(incorrect);
+    expect((await standing(id)).emails).toContain('recovery-codes-changed');
+  });
+
+  it('are undone with a new passkey too, which leaves no password set since', async () => {
+    const { id, email, own } = await recovered();
+    const token = await linkFor(id, email);
+    const started = await recoveryPasskeyOptions(context, token, {});
+    if (!started.ok) throw new Error(started.error);
+    const response = testAuthenticator().register(
+      started.options as Parameters<TestAuthenticator['register']>[0],
+      site,
+    );
+    const headers = headersWith(...started.cookies);
+    const added = await recoverWithPasskey(context, token, headers, { response }, client);
+    if (!added.ok) throw new Error(added.error);
+    expect(added.recoveryCodes).toHaveLength(10);
+    const left = await passkeysOf(id);
+    expect(left).toHaveLength(2);
+    expect(left).toEqual(expect.arrayContaining(own));
+    const signIn = await signInWithPassword(context, { email, password: newPassword }, client);
+    expect(signIn).toMatchObject({ ok: false });
+  });
+
+  it('leave everything once they are over, as a link does for anyone', async () => {
+    const { id, email } = await recovered();
+    const token = await linkFor(id, email);
+    const now = Temporal.Now.instant();
+    await context.db
+      .update(accounts)
+      .set({ waitsUntil: new Date(now.epochMilliseconds) })
+      .where(eq(accounts.id, id));
+    expect(await setNewPassword(context, { token, password }, client)).toEqual({ ok: true });
+    expect(await standing(id)).toMatchObject({ passkeys: 1, codes: 9 });
   });
 });

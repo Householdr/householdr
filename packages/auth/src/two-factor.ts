@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { mayTurnOffTwoFactor } from '@householdr/application';
+import { mayTurnOffTwoFactor, recoveryWait, type RecoveryWaits } from '@householdr/application';
 import { accounts, forgetCount, twoFactors, type Transaction } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { generateRandomString, symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';
@@ -113,6 +113,7 @@ type StartResult =
   | { ok: true; setup: TwoFactorSetup }
   /** Only an account with a password, and two-factor off, can turn it on. */
   | { ok: false; error: 'unavailable' }
+  | RecoveryWaits
   | NotOffered;
 
 /**
@@ -128,6 +129,8 @@ export async function startTwoFactor(
   session: Session,
 ): Promise<StartResult> {
   if (!(await offersTwoFactor(context))) return { ok: false, error: 'not-offered' };
+  const until = await recoveryWait(context, session.accountId);
+  if (until) return { ok: false, error: 'recovery-wait', until };
   const account = await accountOf(context, session);
   if (!account.password) return { ok: false, error: 'unavailable' };
   // As long and as random as the library's own.

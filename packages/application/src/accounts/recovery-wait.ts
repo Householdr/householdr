@@ -1,0 +1,33 @@
+import { accounts, type Database, type Transaction } from '@householdr/db';
+import { eq } from 'drizzle-orm';
+import type { Clock } from '../ports';
+
+/** How long risky actions wait after a recovery with a code (ADR-0030 §2). */
+export const recoveryWaitTime = Temporal.Duration.from({ hours: 7 * 24 });
+
+/** The action waits, as someone got back into the account with a recovery code (ADR-0030 §2). */
+export interface RecoveryWaits {
+  ok: false;
+  error: 'recovery-wait';
+  /** From when it works. */
+  until: Temporal.Instant;
+}
+
+/**
+ * Until when the risky actions of the account wait, as someone got back into it with a recovery
+ * code; null when they don't (ADR-0030 §2). This is the one place that says so: whatever waits asks
+ * it. The wait starts as every session of the account ends, so one read by a session's request
+ * holds for that request.
+ */
+export async function recoveryWait(
+  { db, clock }: { db: Database | Transaction; clock: Clock },
+  accountId: string,
+): Promise<Temporal.Instant | null> {
+  const [account] = await db
+    .select({ until: accounts.waitsUntil })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  if (!account?.until) return null;
+  const until = Temporal.Instant.fromEpochMilliseconds(account.until.getTime());
+  return Temporal.Instant.compare(until, clock.now()) > 0 ? until : null;
+}

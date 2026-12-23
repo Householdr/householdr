@@ -62,7 +62,7 @@ const household = async (
   if (!created.ok) throw new Error('No household');
   const householdId = created.householdId;
   await startTestHousehold(db, householdId, week);
-  const member = await membership({ db }, account, householdId);
+  const member = await membership({ db, clock }, account, householdId);
   if (!member) throw new Error('Not a member');
   // Robin signs in with two factors, as a head must to add a task (ADR-0010 §3).
   const head = { db, clock, householdId, member: { ...member, twoFactor: true } };

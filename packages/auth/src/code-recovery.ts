@@ -1,10 +1,20 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { accounts, withdrawAttempt, type JobQueue, type Transaction } from '@householdr/db';
-import { eq } from 'drizzle-orm';
+import { recoveryWait, recoveryWaitTime, type Clock } from '@householdr/application';
+import {
+  accounts,
+  credentials,
+  passkeys,
+  withdrawAttempt,
+  type JobQueue,
+  type Transaction,
+} from '@householdr/db';
+import { and, eq, gte } from 'drizzle-orm';
 import * as v from 'valibot';
+import { queueAccountEmail } from './account-emails';
 import type { Auth } from './auth';
 import { codeLinkId, codeLinkValue, resetLinkId } from './links';
 import {
+  giveRecoveryCodes,
   recoveryCode,
   unusedRecoveryCode,
   useRecoveryCodeOf,
@@ -68,20 +78,22 @@ export async function recoverWithCode(
   return { ok: true, token };
 }
 
+const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
+
 /** The code was used or replaced, or the account suspended, since its token was given. */
 export class CodeUsed extends Error {}
 
 /**
  * Uses up the recovery code that `token` was given for, inside `tx`, which holds the account, and
  * makes the token a reset link's, for what sets the new password or passkey to use up. `auth` works
- * through `tx` too.
+ * through `tx` too. From now on the account's risky actions wait 7 days (ADR-0030 §2).
  */
 export async function redeemCode(
   tx: Transaction,
   auth: Auth,
   token: string,
   accountId: string,
-  queue: JobQueue,
+  { clock, queue }: { clock: Clock; queue: JobQueue },
 ): Promise<NewCodes> {
   const { internalAdapter } = await auth.$context;
   const link = await internalAdapter.consumeVerificationValue(codeLinkId(token));
@@ -90,10 +102,51 @@ export async function redeemCode(
   // One suspended meanwhile keeps its code, as nothing of this is kept.
   if (!link || !ok || (await isSuspended(tx, accountId)))
     throw new CodeUsed('The recovery code can’t be used any more.');
+  const now = clock.now();
+  const waiting = await recoveryWait({ db: tx, clock }, accountId);
+  await tx
+    .update(accounts)
+    .set({
+      ...(waiting ? {} : { recoveredAt: asDate(now) }),
+      waitsUntil: asDate(now.add(recoveryWaitTime)),
+    })
+    .where(eq(accounts.id, accountId));
   await internalAdapter.createVerificationValue({
     identifier: resetLinkId(token),
     value: accountId,
     expiresAt: link.expiresAt,
   });
   return 'recoveryCodes' in rest ? rest : {};
+}
+
+/**
+ * Undoes a recovery with a code, for a link e-mailed to the account's address that is being used
+ * inside `tx`, which holds the account (ADR-0030 §2): every password and passkey set since the first
+ * code goes, the codes make way for ten new ones, and the wait ends. Nothing when none is under way.
+ */
+export async function undoRecovery(
+  tx: Transaction,
+  { clock, queue }: { clock: Clock; queue: JobQueue },
+  accountId: string,
+): Promise<NewCodes> {
+  if (!(await recoveryWait({ db: tx, clock }, accountId))) return {};
+  const [account] = await tx
+    .select({ since: accounts.recoveredAt })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  if (!account?.since) throw new Error('An account waits without having been recovered.');
+  const { since } = account;
+  await tx
+    .delete(passkeys)
+    .where(and(eq(passkeys.userId, accountId), gte(passkeys.createdAt, since)));
+  await tx
+    .delete(credentials)
+    .where(and(eq(credentials.userId, accountId), gte(credentials.updatedAt, since)));
+  await tx
+    .update(accounts)
+    .set({ recoveredAt: null, waitsUntil: null })
+    .where(eq(accounts.id, accountId));
+  const recoveryCodes = await giveRecoveryCodes(tx, accountId);
+  await queueAccountEmail(tx, queue, accountId, 'recovery-codes-changed');
+  return { recoveryCodes };
 }

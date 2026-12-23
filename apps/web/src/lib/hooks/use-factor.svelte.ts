@@ -6,9 +6,12 @@ import { useOneSubmit } from './use-one-submit.svelte.js';
 /** What a change's form action said about the factor that came with it (ADR-0028 §3). */
 interface FactorForm {
   change?: string;
-  factor?: 'factor' | 'incorrect' | 'incorrect-code' | 'last-code' | 'passkey' | 'wait';
+  factor?:
+    'factor' | 'incorrect' | 'incorrect-code' | 'last-code' | 'passkey' | 'wait' | 'recovery-wait';
   /** How long to wait, after repeated failures. */
   seconds?: number;
+  /** In how many days it works, after a recovery with a code. */
+  days?: number;
 }
 
 /** What the passkeys hook knows of a passkey that didn't confirm a change. */
@@ -63,6 +66,8 @@ export function useFactor(data: () => FactorData, passkeys: PasskeyAttempts) {
         return { message: passkeyFailed };
       case 'wait':
         return { message: waitFor(form.seconds ?? 0) };
+      case 'recovery-wait':
+        return { message: m['recovery-wait.security']({ count: form.days ?? 0 }) };
       default:
         return undefined;
     }

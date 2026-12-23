@@ -22,6 +22,7 @@ import {
 } from 'drizzle-orm';
 import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
+import { recoveryWait, type RecoveryWaits } from './recovery-wait';
 import { accountExport, type ExportContext } from './export-account';
 
 // Download my data (ADR-0012 §6, clarification): the account asks for it, the worker builds it, and
@@ -97,6 +98,7 @@ type AskDataExportResult =
   | { ok: false; error: 'not-allowed' }
   /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6, clarification). */
   | { ok: false; error: 'not-recent' }
+  | RecoveryWaits
   /** There is one already, being built or not downloaded yet. */
   | { ok: false; error: 'waiting' }
   /** The account asked too often: try again later (ADR-0017 §5). */
@@ -111,6 +113,8 @@ type AskDataExportResult =
  */
 export async function askDataExport(context: AskingContext): Promise<AskDataExportResult> {
   if (!mayExport(context)) return { ok: false, error: 'not-allowed' };
+  const until = await recoveryWait(context, context.account);
+  if (until) return { ok: false, error: 'recovery-wait', until };
   if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
   const { db, account, queue, counterKey } = context;
   const state = await stateOf(context);
@@ -155,6 +159,7 @@ type DownloadDataExportResult =
   | { ok: false; error: 'not-allowed' }
   /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6, clarification). */
   | { ok: false; error: 'not-recent' }
+  | RecoveryWaits
   /** None that is built and hasn't expired. */
   | { ok: false; error: 'not-found' };
 
@@ -166,6 +171,8 @@ export async function downloadDataExport(
   context: RecentContext,
 ): Promise<DownloadDataExportResult> {
   if (!mayExport(context)) return { ok: false, error: 'not-allowed' };
+  const until = await recoveryWait(context, context.account);
+  if (until) return { ok: false, error: 'recovery-wait', until };
   if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
   const [row] = await context.db
     .update(dataExports)

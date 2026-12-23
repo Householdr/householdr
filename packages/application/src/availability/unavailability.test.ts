@@ -52,7 +52,7 @@ const add = async (household: PlannedHousehold, name: string, role: Role, withAc
   );
   if (!row) throw new Error('No member');
   if (!account) return { id: row.id, context: null };
-  const member = await membership({ db }, account.id, household.householdId);
+  const member = await membership(household.head, account.id, household.householdId);
   if (!member) throw new Error('Not a member');
   const context: HouseholdContext = { ...household.head, member };
   return { id: row.id, context };

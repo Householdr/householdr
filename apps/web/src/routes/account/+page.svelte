@@ -173,7 +173,10 @@
     {#if data.dataExport.state === 'ready' || data.dataExport.state === 'downloaded'}
       <p>{m['account.data-ready']()}</p>
     {/if}
-    {#if data.dataExport.state !== 'preparing' && data.dataExport.confirm}
+    {#if data.waitDays}
+      <!-- After a recovery with a code (ADR-0030 §2). -->
+      <p>{m['recovery-wait.export']({ count: data.waitDays })}</p>
+    {:else if data.dataExport.state !== 'preparing' && data.dataExport.confirm}
       <!-- Asking for a copy and downloading it need a recent sign-in (ADR-0010 §6,
            clarification); the security page says so. -->
       <p>{m['remove.confirm']()}</p>

@@ -166,8 +166,8 @@
   "email.passkey-recovered.done": "Er is net een nieuwe passkey toegevoegd aan je Householdr-account met de link uit een e-mail, en elk apparaat is uitgelogd. Je logt ermee in zonder je wachtwoord. Je andere passkeys, en je wachtwoord als je er een hebt, blijven werken. Ben je een apparaat kwijt, verwijder dan de passkey ervan op de beveiligingspagina.",
   "email.passkey-recovered.not-you": "Was jij het niet? Dan kan iemand anders je e-mail lezen. Beveilig eerst je e-mailaccount. Log dan in, of gebruik “Wachtwoord vergeten?” op de inlogpagina als dat niet meer lukt. Kies op de beveiligingspagina “Uitloggen op alle andere apparaten”, verwijder de passkeys die je niet herkent, kies een nieuw wachtwoord en maak nieuwe herstelcodes.",
   "email.recovered-with-code.subject": "Iemand kwam met een herstelcode weer in je Householdr-account",
-  "email.recovered-with-code.done": "Iemand heeft net met je e-mailadres en een van je herstelcodes een nieuw wachtwoord of een nieuwe passkey ingesteld voor je Householdr-account. Elk apparaat is uitgelogd. Passkeys die je al had, blijven werken. Ben je een apparaat kwijt, verwijder dan de passkey ervan op de beveiligingspagina.",
-  "email.recovered-with-code.not-you": "Was jij het niet? Dan heeft iemand anders een van je herstelcodes. Kies een nieuw wachtwoord met “Wachtwoord vergeten?” op de inlogpagina. Verwijder daarna op de beveiligingspagina de passkeys die je niet herkent, en maak nieuwe herstelcodes.",
+  "email.recovered-with-code.done": "Iemand heeft net met je e-mailadres en een van je herstelcodes een nieuw wachtwoord of een nieuwe passkey ingesteld voor je Householdr-account. Elk apparaat is uitgelogd. Passkeys die je al had, blijven werken. Ben je een apparaat kwijt, dan kun je de passkey ervan na 7 dagen verwijderen op de beveiligingspagina.",
+  "email.recovered-with-code.not-you": "Was jij het niet? Dan heeft iemand anders een van je herstelcodes. Gebruik binnen 7 dagen “Wachtwoord vergeten?” op de inlogpagina en open de link die we je mailen. Die verwijdert elk wachtwoord en elke passkey die sindsdien zijn ingesteld, en geeft je nieuwe herstelcodes. In die 7 dagen kan wie het ook was je e-mailadres niet wijzigen en je account niet verwijderen.",
   "email.passkey-removed.subject": "Er is een passkey verwijderd van je Householdr-account",
   "email.passkey-removed.done": "Er is net een passkey verwijderd van je Householdr-account. Daarmee kun je je niet meer aanmelden.",
   "email.passkey-removed.not-you": "Was jij het niet? Dan is iemand anders aangemeld op je account. Meld alle andere apparaten af op de beveiligingspagina. Kies daarna een nieuw wachtwoord met “Wachtwoord vergeten?” op de inlogpagina.",
@@ -188,7 +188,7 @@
   "email.new-browser.not-you": "Was jij het niet? Dan kan iemand anders in je account. Kies een nieuw wachtwoord met “Wachtwoord vergeten?” op de inlogpagina: daarmee worden alle apparaten uitgelogd. Verwijder daarna op de beveiligingspagina de passkeys die je niet herkent.",
   "sign-in.forgot-password": "Wachtwoord vergeten?",
   "sign-in.password-changed": "Je wachtwoord is gewijzigd. Log in met het nieuwe.",
-  "sign-in.passkey-added": "Je nieuwe passkey is toegevoegd. Log ermee in. Ben je een apparaat kwijt, verwijder dan de passkey ervan op de beveiligingspagina: tot dan werkt die nog.",
+  "sign-in.passkey-added": "Je nieuwe passkey is toegevoegd. Log ermee in. Ben je een apparaat kwijt, verwijder dan de passkey ervan op de beveiligingspagina: tot dan werkt die nog. Na een herstelcode kan dat pas over 7 dagen.",
   "forgot.title": "Wachtwoord vergeten?",
   "forgot.page-title": "Wachtwoord vergeten? · Householdr",
   "forgot.intro": "Vul het e-mailadres van je account in, dan sturen we je een link om een nieuw wachtwoord te kiezen.",
@@ -1821,6 +1821,66 @@
         "who=you": "Je hebt het account van {subject} losgekoppeld van het profiel.",
         "who=to-you": "{actor} heeft je vorige account losgekoppeld van je profiel.",
         "who=*": "{actor} heeft het account van {subject} losgekoppeld van het profiel."
+      }
+    }
+  ],
+  "recovery-wait.security": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je pas over {count} dag je e-mailadres wijzigen, een passkey verwijderen, tweestapsverificatie aan- of uitzetten en nieuwe herstelcodes maken.",
+        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je pas over {count} dagen je e-mailadres wijzigen, een passkey verwijderen, tweestapsverificatie aan- of uitzetten en nieuwe herstelcodes maken."
+      }
+    }
+  ],
+  "recovery-wait.export": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je je gegevens pas over {count} dag downloaden.",
+        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je je gegevens pas over {count} dagen downloaden."
+      }
+    }
+  ],
+  "recovery-wait.delete": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je je account pas over {count} dag verwijderen.",
+        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je je account pas over {count} dagen verwijderen."
+      }
+    }
+  ],
+  "recovery-wait.approve": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je een ander apparaat pas over {count} dag goedkeuren.",
+        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je een ander apparaat pas over {count} dagen goedkeuren."
+      }
+    }
+  ],
+  "recovery-wait.head": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je pas over {count} dag doen wat alleen hoofden kunnen.",
+        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je pas over {count} dagen doen wat alleen hoofden kunnen."
+      }
+    }
+  ],
+  "recovery-wait.leave": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Je account is hersteld met een herstelcode. Als je nu weggaat, sluit het huishouden. Voor de zekerheid kan dat pas over {count} dag.",
+        "countPlural=other": "Je account is hersteld met een herstelcode. Als je nu weggaat, sluit het huishouden. Voor de zekerheid kan dat pas over {count} dagen."
       }
     }
   ],

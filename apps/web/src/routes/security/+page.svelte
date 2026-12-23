@@ -156,6 +156,8 @@
         return m['security.setup-gone']();
       case 'unavailable':
         return m['security.two-factor-unavailable']();
+      case 'recovery-wait':
+        return m['recovery-wait.security']({ count: data.waitDays ?? 0 });
       case 'head':
         return m['security.two-factor-head']();
       default:

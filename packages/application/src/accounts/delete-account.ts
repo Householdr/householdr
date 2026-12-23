@@ -21,6 +21,7 @@ import { endOwnMembership, outcomeOf } from '../households/end-own-membership';
 import { isLastHead, successors } from '../households/succession';
 import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
+import { recoveryWait, type RecoveryWaits } from './recovery-wait';
 
 // Deleting one's own account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications).
 
@@ -227,6 +228,7 @@ type DeleteAccountResult =
   | { ok: true }
   /** A child's account, which isn't deleted this way (ADR-0010 §10, clarification). */
   | { ok: false; error: 'not-allowed' }
+  | RecoveryWaits
   /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
   | { ok: false; error: 'not-recent' }
   /** The session that asked for it has ended since. */
@@ -262,6 +264,8 @@ export async function deleteAccount(
   input: unknown,
 ): Promise<DeleteAccountResult> {
   if (!mayDelete(context)) return { ok: false, error: 'not-allowed' };
+  const until = await recoveryWait(context, context.account);
+  if (until) return { ok: false, error: 'recovery-wait', until };
   if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
   const parsed = v.safeParse(deletion, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };

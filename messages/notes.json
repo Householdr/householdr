@@ -5354,6 +5354,30 @@
     "note": "Activity log entry: {actor} unlinked an account from {subject}'s profile, or invited them again and another account joined (ADR-0018 §5). {who} picks the wording: 'you' when the reader did it, 'to-you' when it is the reader's profile, who joined with another account since, '*' otherwise.",
     "needsReview": ["nl"]
   },
+  "recovery-wait.security": {
+    "note": "On the security page, when one of these changes is refused: for 7 days after someone got back in with a recovery code (ADR-0030 §2).",
+    "needsReview": ["nl"]
+  },
+  "recovery-wait.export": {
+    "note": "On the account page, in place of asking for or downloading a copy of the account's data: for 7 days after someone got back in with a recovery code (ADR-0030 §2).",
+    "needsReview": ["nl"]
+  },
+  "recovery-wait.delete": {
+    "note": "On the page to delete the account, in place of its form: for 7 days after someone got back in with a recovery code (ADR-0030 §2).",
+    "needsReview": ["nl"]
+  },
+  "recovery-wait.approve": {
+    "note": "On the page that approves signing in another device, in place of its button: for 7 days after someone got back in with a recovery code (ADR-0030 §2).",
+    "needsReview": ["nl"]
+  },
+  "recovery-wait.head": {
+    "note": "On a household's page and the page to step down as head, in place of what a head can do: for 7 days after someone got back in with a recovery code (ADR-0030 §2).",
+    "needsReview": ["nl"]
+  },
+  "recovery-wait.leave": {
+    "note": "On the page to leave a household, in place of its form, for the last adult with an account: for 7 days after someone got back in with a recovery code (ADR-0030 §2).",
+    "needsReview": ["nl"]
+  },
   "activity.member-succeeded": {
     "note": "Activity log: someone became head by the rule of ADR-0018 §2, which nobody did. {subject}: their name.",
     "needsReview": ["nl"]

@@ -66,9 +66,9 @@ const founded = async (name = 'Ash Lane') => {
     },
   );
   if (!result.ok) throw new Error(`Not created: ${result.error}`);
-  const member = await membership({ db }, account, result.householdId);
-  if (!member) throw new Error('Not a member');
   const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+  const member = await membership({ db, clock }, account, result.householdId);
+  if (!member) throw new Error('Not a member');
   const context = { db, clock, householdId: result.householdId, member };
   const task = async (taskName: string) => {
     const added = await addTask(context, {
@@ -92,7 +92,7 @@ const joined = async (head: Household) => {
       .insert(members)
       .values({ householdId: head.householdId, name: 'Sam', role: 'adult', accountId: account }),
   );
-  const member = await membership({ db }, account, head.householdId);
+  const member = await membership(head, account, head.householdId);
   if (!member) throw new Error('Not a member');
   return { ...head, member };
 };

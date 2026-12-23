@@ -107,6 +107,8 @@ async function aboutAccount(db: Database, account: string, now: Date) {
     signIn: {
       password: password !== undefined,
       twoFactor: row.twoFactorEnabled,
+      // The last time someone got back in with a recovery code (ADR-0030 §2).
+      recovery: row.recoveredAt && { at: row.recoveredAt, waitedUntil: row.waitsUntil },
       passkeys: await db
         .select({ browser: passkeys.browser, system: passkeys.system, addedAt: passkeys.createdAt })
         .from(passkeys)

@@ -12,7 +12,6 @@ import {
 import {
   can,
   comingPlanTimes,
-  hasTwoFactors,
   householdDate,
   mayRemovePasskey,
   mayTurnOffTotp,
@@ -23,9 +22,10 @@ import {
 import { and, eq, isNull } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf, type Planning } from '../plans/planning';
+import type { Clock } from '../ports';
 import type { HouseholdContext, HouseholdsContext } from './context';
 import { isCurrentMember } from './former-members';
-import { signInMethods } from './sign-in-methods';
+import { hasHeadPowers, signInMethods } from './sign-in-methods';
 import { isLastHead, successors } from './succession';
 
 export type { HouseholdContext, HouseholdsContext } from './context';
@@ -35,10 +35,11 @@ const householdId = v.pipe(v.string(), v.uuid());
 /**
  * The member the signed-in account is in household `id`, as permissions see them, or null if it is
  * none of its members: what the guard checks before anything in a household (ADR-0017 §2). Head
- * powers wait for two factors: a passkey, or a password with TOTP (ADR-0010 §3).
+ * powers wait for two factors: a passkey, or a password with TOTP (ADR-0010 §3). For 7 days after a
+ * recovery with a code they wait too, as without them (ADR-0030 §2).
  */
 export async function membership(
-  context: HouseholdsContext,
+  context: HouseholdsContext & { clock: Clock },
   accountId: string,
   id: string,
 ): Promise<Member | null> {
@@ -52,7 +53,7 @@ export async function membership(
       .where(and(eq(members.accountId, accountId), isNull(households.closedAt))),
   );
   if (!member) return null;
-  const twoFactor = hasTwoFactors(await signInMethods(context.db, accountId));
+  const twoFactor = await hasHeadPowers(context, accountId);
   return { ...member, hasAccount: true, twoFactor };
 }
 

@@ -1,6 +1,7 @@
 import { leaveHousehold, leaveOptions } from '@householdr/application';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -18,7 +19,14 @@ export const load = (async ({ locals }) => {
   const result = await leaveOptions(await householdContext(locals));
   if (!result.ok) error(403);
   const { household, name, successors, expected, support } = result;
-  return { household, name, successors, expected, support };
+  return {
+    household,
+    name,
+    successors,
+    expected,
+    support,
+    waitDays: await recoveryWaitDays(locals),
+  };
 }) satisfies PageServerLoad;
 
 /** A field as sent, if it was. */
@@ -26,7 +34,7 @@ const sent = (value: FormDataEntryValue | null) => (typeof value === 'string' ? 
 
 export const actions = {
   // Leaves at once, then to the account's households, which say so (ADR-0018 §2).
-  default: async ({ locals, request }) => {
+  default: async ({ locals, params, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
     const [shownAs, successor] = [sent(form.get('shownAs')), sent(form.get('successor'))];
@@ -35,6 +43,8 @@ export const actions = {
     const result = await leaveHousehold(context, { shownAs, successor, expected });
     if (result.ok) redirect(303, '/?left');
     if (result.error === 'not-allowed') error(403);
+    // After a recovery with a code, closing the household waits, and the page says so (ADR-0030 §2).
+    if (result.error === 'recovery-wait') redirect(303, `/households/${params.household}/leave`);
     // The choices stay chosen (UI-10).
     return fail(result.error === 'invalid' ? 400 : 409, {
       problem: result.error,

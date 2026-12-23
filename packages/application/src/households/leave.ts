@@ -2,6 +2,7 @@ import { households, inHousehold, members } from '@householdr/db';
 import { can, supportServiceIn, type SupportService } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { recoveryWait, type RecoveryWaits } from '../accounts/recovery-wait';
 import { endOwnMembership, outcomeOf } from './end-own-membership';
 import { isCurrentMember } from './former-members';
 import { isLastHead, successors } from './succession';
@@ -33,7 +34,9 @@ type LeaveHouseholdResult =
   /** Leaving does something else to the household by now than the page they sent said. */
   | { ok: false; error: 'changed' }
   /** Not a way to be shown, or not a member to name. */
-  | { ok: false; error: 'invalid' };
+  | { ok: false; error: 'invalid' }
+  /** It would close the household, which waits after a recovery with a code (ADR-0030 §2). */
+  | RecoveryWaits;
 
 /**
  * The member acting leaves the household, at once and without anyone's permission (ADR-0005 §4,
@@ -61,13 +64,23 @@ export async function leaveHousehold(
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { householdId } = context;
   const { shownAs, successor, expected } = parsed.output;
-  return inHousehold(context.db, householdId, (tx) =>
-    endOwnMembership(tx, { householdId, clock: context.clock }, self.id, {
+  return inHousehold(context.db, householdId, async (tx) => {
+    // Only what the page said is done, so this is asked for whatever closes the household.
+    if (expected === 'closes') {
+      const [own] = await tx
+        .select({ account: members.accountId })
+        .from(members)
+        .where(eq(members.id, self.id));
+      const { clock } = context;
+      const until = own?.account ? await recoveryWait({ db: tx, clock }, own.account) : null;
+      if (until) return { ok: false, error: 'recovery-wait', until } as const;
+    }
+    return endOwnMembership(tx, { householdId, clock: context.clock }, self.id, {
       showsName: shownAs === 'name',
       successor: successor === '' ? null : successor,
       expected,
-    }),
-  );
+    });
+  });
 }
 
 type LeaveOptionsResult =

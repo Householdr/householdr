@@ -61,7 +61,10 @@
       </div>
     </dl>
     <p class="font-medium">{m['approve-device.warning']()}</p>
-    {#if data.confirm}
+    {#if data.waitDays}
+      <!-- After a recovery with a code (ADR-0030 §2). -->
+      <p>{m['recovery-wait.approve']({ count: data.waitDays })}</p>
+    {:else if data.confirm}
       <!-- Approving needs a recent sign-in (ADR-0010 §4, §6); the security page confirms it. -->
       <p>{m['remove.confirm']()}</p>
       <a

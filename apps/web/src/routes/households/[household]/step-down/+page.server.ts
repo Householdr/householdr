@@ -1,6 +1,7 @@
 import { stepDown, stepDownOptions } from '@householdr/application';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { signInContext } from '#lib/server/sign-in-context.js';
+import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** What stepping down does, and for the last head, who can become head (ADR-0018 §4). */
@@ -14,6 +15,7 @@ export const load = (async ({ locals }) => {
     successors,
     needsTwoFactors,
     confirm,
+    waitDays: await recoveryWaitDays(locals),
   };
 }) satisfies PageServerLoad;
 

@@ -67,11 +67,12 @@ const founded = async (language: 'en' | 'nl' = 'en') => {
   if (!result.ok) throw new Error(`Not created: ${result.error}`);
   // In Dutch, as a household can be once Dutch is offered (ADR-0016 §1, §2).
   await inHousehold(db, result.householdId, (tx) => tx.update(households).set({ language }));
-  const member = await membership({ db }, account.id, result.householdId);
+  const clock = settableClock(morning);
+  const member = await membership({ db, clock }, account.id, result.householdId);
   if (!member) throw new Error('Not a member');
   return {
     db,
-    clock: settableClock(morning),
+    clock,
     householdId: result.householdId,
     member,
     areaNames,

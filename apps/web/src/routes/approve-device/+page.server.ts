@@ -8,6 +8,7 @@ import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { deviceCodeCookie } from '#lib/server/device-code.js';
 import { needsDeviceSignIn } from '#lib/server/device-sign-in.js';
+import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** What approving needs, for whoever is signed in. */
@@ -47,6 +48,7 @@ export const load = (async (event) => {
     email: await accountAddress(context, session),
     // An older sign-in confirms it's you first (ADR-0010 §6).
     confirm: !(await signedInRecently(context, session)),
+    waitDays: await recoveryWaitDays(event.locals),
     approved: event.url.searchParams.has('approved'),
   };
 }) satisfies PageServerLoad;
@@ -72,6 +74,8 @@ export const actions = {
     const result = await approveDevice(context, session, { device }, client);
     // The page says to confirm it's them.
     if (!result.ok && result.error === 'confirm') redirect(303, '/approve-device');
+    // After a recovery with a code, it says from when it works (ADR-0030 §2).
+    if (!result.ok && result.error === 'recovery-wait') redirect(303, '/approve-device');
     cookies.delete(deviceCodeCookie.name, deviceCodeCookie.options);
     if (!result.ok) return fail(410, { typed: '', error: result.error });
     redirect(303, '/approve-device?approved');

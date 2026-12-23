@@ -166,8 +166,8 @@
   "email.passkey-recovered.done": "A new passkey was just added to your Householdr account with the link from an e-mail, and every device was signed out. It signs in to your account without your password. Your other passkeys and your password, if you have one, still work. If you lost a device, remove its passkey on the security page.",
   "email.passkey-recovered.not-you": "Wasn’t it you? Then someone else can read your e-mail. Secure your e-mail account first. Then sign in, or use “Forgot your password?” on the sign-in page if that no longer works. On the security page, sign out all other devices, remove the passkeys you don’t recognise, choose a new password and make new recovery codes.",
   "email.recovered-with-code.subject": "Someone got back into your Householdr account with a recovery code",
-  "email.recovered-with-code.done": "Someone just used your e-mail address and one of your recovery codes to set a new password or passkey for your Householdr account. Every device was signed out. Passkeys you already had still work. If you lost a device, remove its passkey on the security page.",
-  "email.recovered-with-code.not-you": "Wasn’t it you? Then someone else has one of your recovery codes. Choose a new password with “Forgot your password?” on the sign-in page. Then, on the security page, remove any passkeys you don’t recognise and make new recovery codes.",
+  "email.recovered-with-code.done": "Someone just used your e-mail address and one of your recovery codes to set a new password or passkey for your Householdr account. Every device was signed out. Passkeys you already had still work. If you lost a device, you can remove its passkey on the security page after 7 days.",
+  "email.recovered-with-code.not-you": "Wasn’t it you? Then someone else has one of your recovery codes. Within 7 days, use “Forgot your password?” on the sign-in page and open the link we e-mail you. It removes every password and passkey set since, and gives you new recovery codes. In those 7 days, whoever it was can’t change your e-mail address or delete your account.",
   "email.passkey-removed.subject": "A passkey was removed from your Householdr account",
   "email.passkey-removed.done": "A passkey was just removed from your Householdr account. It no longer signs in.",
   "email.passkey-removed.not-you": "Wasn’t it you? Then someone else is signed in to your account. On the security page, sign out all other devices, then choose a new password with “Forgot your password?” on the sign-in page.",
@@ -188,7 +188,7 @@
   "email.new-browser.not-you": "Wasn’t it you? Then someone else can get into your account. Use “Forgot your password?” on the sign-in page to choose a new password: that signs out every device. Then remove any passkeys you don’t recognise on the security page.",
   "sign-in.forgot-password": "Forgot your password?",
   "sign-in.password-changed": "Your password is changed. Sign in with the new one.",
-  "sign-in.passkey-added": "Your new passkey is added. Sign in with it. If you lost a device, remove its passkey on the security page: until then it still works.",
+  "sign-in.passkey-added": "Your new passkey is added. Sign in with it. If you lost a device, remove its passkey on the security page: until then it still works. After a recovery code, you can do that in 7 days.",
   "forgot.title": "Forgot your password?",
   "forgot.page-title": "Forgot your password? · Householdr",
   "forgot.intro": "Enter the e-mail address of your account, and we’ll send you a link to choose a new password.",
@@ -1821,6 +1821,66 @@
         "who=you": "You unlinked {subject}’s account from their profile.",
         "who=to-you": "{actor} unlinked your earlier account from your profile.",
         "who=*": "{actor} unlinked {subject}’s account from their profile."
+      }
+    }
+  ],
+  "recovery-wait.security": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your account was recovered with a recovery code. To be safe, changing your e-mail address, removing a passkey, turning two-factor authentication on or off and making new recovery codes only work in {count} day.",
+        "countPlural=other": "Your account was recovered with a recovery code. To be safe, changing your e-mail address, removing a passkey, turning two-factor authentication on or off and making new recovery codes only work in {count} days."
+      }
+    }
+  ],
+  "recovery-wait.export": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your account was recovered with a recovery code. To be safe, you can download your data in {count} day.",
+        "countPlural=other": "Your account was recovered with a recovery code. To be safe, you can download your data in {count} days."
+      }
+    }
+  ],
+  "recovery-wait.delete": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your account was recovered with a recovery code. To be safe, you can delete your account in {count} day.",
+        "countPlural=other": "Your account was recovered with a recovery code. To be safe, you can delete your account in {count} days."
+      }
+    }
+  ],
+  "recovery-wait.approve": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your account was recovered with a recovery code. To be safe, you can approve another device in {count} day.",
+        "countPlural=other": "Your account was recovered with a recovery code. To be safe, you can approve another device in {count} days."
+      }
+    }
+  ],
+  "recovery-wait.head": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your account was recovered with a recovery code. To be safe, you can do what only heads can in {count} day.",
+        "countPlural=other": "Your account was recovered with a recovery code. To be safe, you can do what only heads can in {count} days."
+      }
+    }
+  ],
+  "recovery-wait.leave": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Your account was recovered with a recovery code. Leaving now would close the household. To be safe, you can do that in {count} day.",
+        "countPlural=other": "Your account was recovered with a recovery code. Leaving now would close the household. To be safe, you can do that in {count} days."
       }
     }
   ],
