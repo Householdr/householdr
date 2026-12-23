@@ -216,6 +216,26 @@ describe('a task’s rule for a profile never deadlocks with another change to i
     expect(both).toMatchObject([done, done]);
     expect(await rules(h)).toEqual([]);
   });
+
+  it('removing someone who was in a plan, whose rules go though their record stays', async () => {
+    const h = await published('robin');
+    const [task] = await h.inIt((tx) => tx.select().from(tasks));
+    if (!task) throw new Error('No task');
+    const both = await overlapping(
+      h,
+      // Its row is held, so the change has read who may be bound, but written nothing yet.
+      (tx) => tx.select().from(tasks).where(eq(tasks.id, task.id)).for('update'),
+      () =>
+        editTask(h.head, {
+          ...{ taskId: task.id, version: task.version, name: task.name, duration: 30 },
+          ...{ frequency: 'weekly', start: '2026-10-14', onMiss: 'roll over' },
+          constraints: [{ memberId: h.kim, constraint: 'bound' }],
+        }),
+      () => removeMember(h.recent, { member: h.kim }),
+    );
+    expect(both).toMatchObject([done, done]);
+    expect(await rules(h)).toEqual([]);
+  });
 });
 
 describe('a schedule stays for a task that joins it (ADR-0004 §1)', () => {
