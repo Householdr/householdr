@@ -24,6 +24,7 @@ import {
   createAuth,
   deleteExpiredLinks,
   deleteExpiredSecurityRecords,
+  deleteOldDeviceRequests,
   deleteOldAccountEmails,
   sessionSecret,
 } from '@householdr/auth';
@@ -198,6 +199,10 @@ export async function workQueues(context: WorkerContext) {
   // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-security-records']>('expired-security-records', () =>
     deleteExpiredSecurityRecords(context),
+  );
+  // Like the other deletions, behind no flag (ADR-0012 §5).
+  await queue.work<Jobs['expired-device-requests']>('expired-device-requests', () =>
+    deleteOldDeviceRequests(context),
   );
   // With each job's tries, so the last one can give up.
   await queue.work<Jobs['data-export'], unknown, { includeMetadata: true }>(

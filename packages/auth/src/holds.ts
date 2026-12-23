@@ -1,6 +1,5 @@
 import { accounts, sessions, type Database, type Transaction } from '@householdr/db';
 import { and, eq } from 'drizzle-orm';
-import type { Session } from './sessions';
 
 // What the changes of an account hold until they are done, always in this order, so no two wait for
 // each other in a circle: its unsent e-mails, its links to confirm a new address and its
@@ -44,7 +43,7 @@ class SessionEnded extends Error {}
  */
 export async function whileSignedIn<T>(
   { db }: { db: Database },
-  session: Session,
+  session: { id: string; accountId: string },
   change: (tx: Transaction, hold: () => Promise<void>) => Promise<T>,
 ): Promise<T | { ok: false; error: 'factor' }> {
   try {

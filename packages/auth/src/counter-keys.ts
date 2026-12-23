@@ -13,7 +13,12 @@ type CounterKind =
   | 'email-changes:hour'
   | 'email-changes:day'
   | 'data-exports:hour'
-  | 'data-exports:day';
+  | 'data-exports:day'
+  | 'device-sign-in:device'
+  | 'device-sign-in:address'
+  | 'device-sign-in:codes'
+  // Not a count, but kept the same way: what a request to sign in from another device is found by.
+  | 'device-sign-in:code';
 
 /** The key a count is stored under, for one kind and value. */
 export type CounterKey = (kind: CounterKind, value: string) => string;

@@ -235,7 +235,11 @@ describe('the two-factor e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
     const codes = written({ kind: 'recovery-codes-changed', to: 'robin@example.org' });
     expect(codes.subject).toBe('New recovery codes were made for your Householdr account');
     expect(codes.text).toContain('The old ones no longer work.');
-    for (const mail of [on, off, codes]) {
+    const approved = written({ kind: 'device-approved', to: 'robin@example.org' });
+    expect(approved.subject).toBe('A new device can sign in to your Householdr account');
+    expect(approved.text).toContain('on a device that was signed in already');
+    expect(approved.text).toContain('On the security page, sign out all other devices');
+    for (const mail of [on, off, codes, approved]) {
       expect(mail.html).not.toContain('<a ');
       expect(mail.text).not.toMatch(/[a-z0-9]{5}-[a-z0-9]{5}/);
     }
@@ -468,6 +472,31 @@ describe('deleting old security records (ADR-0012 §5)', () => {
       [id],
     );
     expect(rows).toEqual([{ at: new Date(newer.epochMilliseconds) }]);
+  });
+});
+
+describe('deleting old requests to sign in from another device (ADR-0012 §5)', () => {
+  it('is what the worker does with the scheduled job', async () => {
+    const { db, clock } = test.context;
+    const newer = clock.now().subtract({ hours: 7 * 24 - 1 });
+    for (const [code, at] of [
+      ['older', newer.subtract({ hours: 1 })],
+      ['newer', newer],
+    ] as const) {
+      await db.$client.query(
+        'insert into auth.device_requests (device_hash, code_hash, expires_at) values ($1, $1, $2)',
+        [code, at.toString()],
+      );
+    }
+    const queue = await workQueues(context);
+    try {
+      await queue.send('expired-device-requests', {});
+      expect(await queue.drain('expired-device-requests')).toMatchObject({ failed: 0 });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+    const { rows } = await db.$client.query('select code_hash from auth.device_requests');
+    expect(rows).toEqual([{ code_hash: 'newer' }]);
   });
 });
 
