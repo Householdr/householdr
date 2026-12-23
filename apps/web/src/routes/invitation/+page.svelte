@@ -67,6 +67,7 @@
         profile={data.invitation.profile}
         languages={data.signUp.languages}
         terms={data.signUp.terms}
+        privacy={data.signUp.privacy}
         onjoined={(as: Joined) => {
           joined = as;
         }}

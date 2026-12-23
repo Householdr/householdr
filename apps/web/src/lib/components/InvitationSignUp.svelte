@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -15,20 +16,22 @@
 
   /**
    * Creating an account to join a household through an invitation (ADR-0010 §1, §5): the address
-   * the sign-up link confirmed, the person's name and language, the instance's terms if it has
-   * any, and a passkey.
+   * the sign-up link confirmed, the person's name and language, the instance's terms and
+   * privacy policy if it has them, and a passkey.
    */
   let {
     email,
     profile,
     languages,
     terms,
+    privacy,
     onjoined,
   }: {
     email: string;
     profile: string;
     languages: readonly string[];
     terms: string | null;
+    privacy: string | null;
     onjoined: (as: Joined) => void;
   } = $props();
   // The profile and the offered languages don't change while the page is open.
@@ -136,6 +139,7 @@
         <FieldProblem id="terms-problem" problem={problemOf('terms')} />
       </div>
     {/if}
+    <PrivacyLink href={privacy} />
     <p>{m['invitation.passkey']()}</p>
     <!-- Only a browser that can make the passkey gets the button (PRIN-5); others are told,
          with JavaScript off as well as without passkeys. -->

@@ -1,6 +1,6 @@
 import { text } from 'node:stream/consumers';
 import { expect, expectAccessible, forceFlags, test, withAuthenticator } from './fixtures';
-import { termsUrl } from './global-setup';
+import { privacyUrl, termsUrl } from './global-setup';
 import { subjectsTo } from './mail';
 import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
 
@@ -41,6 +41,12 @@ test.describe('with JavaScript and passkeys', () => {
     const terms = page.getByRole('link', { name: 'Read the terms (opens in a new tab)' });
     await expect(terms).toHaveAttribute('href', termsUrl);
     await expect(terms).toHaveAttribute('target', '_blank');
+    // The instance's privacy policy (ADR-0012 §9), in a new tab so the form stays.
+    const privacy = page.getByRole('link', {
+      name: 'Read the privacy policy (opens in a new tab)',
+    });
+    await expect(privacy).toHaveAttribute('href', privacyUrl);
+    await expect(privacy).toHaveAttribute('target', '_blank');
     await expectAccessible(page, 'step 1');
 
     await fillIn(page);

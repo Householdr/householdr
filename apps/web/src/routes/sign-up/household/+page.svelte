@@ -2,6 +2,7 @@
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -252,6 +253,7 @@
         </fieldset>
 
         <div class="flex flex-col gap-4">
+          <PrivacyLink href={data.privacy} />
           <p>{m['household-setup.passkey']()}</p>
           <!-- Only a browser that can make the passkey gets the button (PRIN-5); others are told,
              with JavaScript off as well as without passkeys. -->

@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -49,6 +50,7 @@
         value={form?.email ?? ''}
       />
     </div>
+    <PrivacyLink href={data.privacy} />
     <Button type="submit" class="mt-2 w-full">{m['sign-up.submit']()}</Button>
   </form>
 

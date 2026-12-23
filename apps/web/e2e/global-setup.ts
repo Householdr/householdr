@@ -9,6 +9,8 @@ import { addressHeader, protocolHeader } from './proxy';
 
 /** The test server's terms (ADR-0021 §5, clarification), invented like all test data (TEST-8). */
 export const termsUrl = 'https://householdr.example.org/terms';
+/** And its privacy policy (ADR-0012 §9). */
+export const privacyUrl = 'https://householdr.example.org/privacy';
 
 /**
  * Starts the test build (`pnpm build:test`) and the built worker on a fresh database, and returns
@@ -41,6 +43,7 @@ export default async function startServer(config: FullConfig) {
       // accept them (ADR-0007 §2, clarification); an instance without is unit-tested.
       TERMS_URL: termsUrl,
       TERMS_VERSION: '2026-10-01',
+      PRIVACY_URL: privacyUrl,
       // A key of its own for two-factor secrets, as every instance has (ADR-0017 §7).
       TOTP_ENCRYPTION_KEYS: `1:${randomBytes(32).toString('base64')}`,
       TOTP_ENCRYPTION_KEY_CURRENT: '1',

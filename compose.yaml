@@ -62,6 +62,7 @@ services:
       BREACHED_PASSWORD_CHECK: ${BREACHED_PASSWORD_CHECK:-true}
       TERMS_URL: ${TERMS_URL:-}
       TERMS_VERSION: ${TERMS_VERSION:-}
+      PRIVACY_URL: ${PRIVACY_URL:-}
       # Whom the page for a suspended account names (ADR-0018 §8, clarifications).
       ABUSE_CONTACT: ${ABUSE_CONTACT:-}
       SECURITY_CONTACT: ${SECURITY_CONTACT:-}

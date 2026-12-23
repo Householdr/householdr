@@ -4,6 +4,7 @@
   import { tick } from 'svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import PrivacyLink from '#lib/components/PrivacyLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -199,6 +200,8 @@
       {/if}
     {/if}
   </section>
+
+  <PrivacyLink href={data.privacy} />
 
   <a
     href={resolve('/account/delete')}

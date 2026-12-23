@@ -56,6 +56,15 @@ describe('the sign-up page (ADR-0010 §1)', () => {
     expect(isHttpError(thrown, 404)).toBe(true);
   });
 
+  it('links to the instance’s privacy policy, where it has one (ADR-0021 §5, clarification)', () => {
+    const open = () =>
+      load({ locals: { flags: { onboarding: true } } } as unknown as Parameters<typeof load>[0]);
+    expect(open()).toEqual({ privacy: null });
+    vi.stubEnv('PRIVACY_URL', 'https://householdr.example.org/privacy');
+    expect(open()).toEqual({ privacy: 'https://householdr.example.org/privacy' });
+    vi.unstubAllEnvs();
+  });
+
   it('queues a link for an address without an account', async () => {
     const before = await waiting();
     expect(await submit('new@example.org')).toEqual({
