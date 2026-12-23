@@ -21,6 +21,8 @@ import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { addAdult } from './add-adult';
+import { acceptInvitation, invite as inviteAdult } from './invitations';
 import { leaveHousehold, leaveOptions } from './leave';
 import { resumeInHouseholds, suspendInHouseholds } from './suspension';
 
@@ -212,6 +214,28 @@ describe('a household nobody can run (ADR-0018 §8, clarifications)', () => {
     expect(await roles(h)).toMatchObject({ Robin: 'head', Alex: 'adult' });
     expect(await openInvitations(h)).toEqual([]);
     expect(await startedHouseholds(db)).not.toContain(h.householdId);
+  });
+
+  it('lets nobody in with an invitation it still had when its last adult left', async () => {
+    const h = await plannedHousehold(db);
+    await suspend(h, h.alex);
+    const kim = await addAdult(h.head, { name: 'Kim' });
+    if (!kim.ok) throw new Error('No profile.');
+    const invited = await inviteAdult(h.head, { member: kim.memberId });
+    if (!invited.ok) throw new Error('Not invited.');
+    expect(await leaveHousehold(h.head, { shownAs: 'name', expected: h.alex })).toEqual({
+      ok: true,
+    });
+    const [sam] = await db
+      .insert(accounts)
+      .values({ name: 'Sam', email: 'sam@example.org', emailVerified: true, culture: 'en-BE' })
+      .returning({ id: accounts.id });
+    const context = { db, clock: h.clock };
+    expect(await acceptInvitation(context, sam?.id ?? '', invited.token)).toEqual({
+      ok: false,
+      error: 'expired',
+    });
+    expect(await paused(h)).toBe(true);
   });
 
   it('resumes with its head, or with whoever’s suspension is lifted first', async () => {

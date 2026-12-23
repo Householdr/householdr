@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
   accounts,
+  householdPaused,
   households,
   inHousehold,
   invitationHousehold,
@@ -187,7 +188,10 @@ export async function acceptInvitation(
       .select({ id: households.id })
       .from(households)
       .where(isNull(households.closedAt));
-    if (!open) return { ok: false, error: 'expired' } as const;
+    // Nor does a paused one's work (ADR-0018 §8, clarifications).
+    if (!open || (await householdPaused(tx, found.householdId))) {
+      return { ok: false, error: 'expired' } as const;
+    }
     const now = new Date(context.clock.now().epochMilliseconds);
     // Then the profile, before its invitation, as inviting it again does: the two would otherwise
     // wait for each other in a circle.

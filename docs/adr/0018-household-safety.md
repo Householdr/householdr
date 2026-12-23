@@ -386,8 +386,8 @@ These are excluded on purpose, however often they are requested:
   >   was paused, the account is still head, and acts as one at once.
   > - **Tasks whose time passed during a pause** aren't closed as "away". They become unassigned as the
   >   household resumes, so nobody owes them, and then follow their on-miss policy like any other.
-  > - **Invitations** don't record who made them. All open ones of a household are revoked when it
-  >   pauses, and when the account was one of its heads.
+  > - **Invitations** don't record who made them. All open ones of a household are revoked when a
+  >   suspension pauses it, and when the account was one of its heads. None works while it is paused.
   > - **The pages for leaving and deleting** say nothing special when the role would go to a suspended
   >   adult. Someone suspended is left out as a successor while another adult can take over.
 
