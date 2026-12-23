@@ -8,7 +8,7 @@ export const flags = {
   'sign-in': {
     kind: 'release',
     description:
-      'Signing in with a password, and the signed-in devices on the security page (ADR-0010 §2, §6).',
+      'Signing in with a password, signing in a new device by approving it on another one, and the signed-in devices and the recovery codes on the security page (ADR-0010 §2, §4, §6, ADR-0030 §1).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
@@ -34,14 +34,7 @@ export const flags = {
   'two-factor': {
     kind: 'release',
     description:
-      'Two-factor codes from an authenticator app, with recovery codes, for accounts with a password: turning them on and off on the security page, and asking for a code after the password and with a new password from a reset link (ADR-0010 §2, §3, §8).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'device-sign-in': {
-    kind: 'release',
-    description:
-      'Signing in a new device by approving it on one that is signed in already, with a QR code or a short code (ADR-0010 §4). It needs sign-in.',
+      'Two-factor codes from an authenticator app, for accounts with a password: turning them on and off on the security page, and asking for a code after the password and with a new password from a reset link (ADR-0010 §2, §3, §8).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
@@ -124,6 +117,13 @@ export const flags = {
     kind: 'release',
     description:
       'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. While it is off, none is written, and a push held or queued isn’t sent, so it doubles as their kill switch. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'account-deletion': {
+    kind: 'release',
+    description:
+      'A page where someone deletes their own account, linked from the account page: it ends their memberships in all their households as leaving does, says first what that does to each, and asks once how their histories show them (ADR-0010 §10, ADR-0012 §6, clarifications). Turn it on with former-households, which it links to.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

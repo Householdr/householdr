@@ -78,8 +78,8 @@ export async function householdPasskeyOptions(
 }
 
 type CreateHouseholdWithPasskeyResult =
-  /** Created and signed in: the new session's cookie, for the response to set. */
-  | { ok: true; cookies: Cookie[] }
+  /** Created and signed in: the new session's cookie, and the head's recovery codes, shown this once. */
+  | { ok: true; cookies: Cookie[]; recoveryCodes: string[] }
   /**
    * The sign-up link was used already, has expired, or never was one; or its address has an
    * account by now (ADR-0010 §1, clarification).

@@ -32,3 +32,9 @@ export const household = /\/households\/[0-9a-f-]{36}$/;
 
 export const create = (page: Page) =>
   page.getByRole('button', { name: 'Create the household with a passkey' });
+
+/** The page with a new account's ten recovery codes, which can be passed (ADR-0030 §1). */
+export async function passRecoveryCodes(page: Page) {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your recovery codes');
+  await page.getByRole('link', { name: 'Continue' }).click();
+}

@@ -3,11 +3,15 @@
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import InvitationSignUp from '#lib/components/InvitationSignUp.svelte';
+  import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import type { Joined } from '#lib/hooks/use-invitation-sign-up.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
+  /** Once someone joined with a new account: its recovery codes come first (ADR-0030 §1). */
+  let joined = $state.raw<Joined>();
 
   /** Why joining didn't work, in words (CODE-13); an expired link shows as such instead. */
   const problem = $derived.by(() => {
@@ -25,7 +29,16 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
-  {#if data.invitation}
+  {#if joined}
+    <RecoveryCodes
+      codes={joined.recoveryCodes}
+      level={1}
+      next={{
+        href: resolve('/households/[household]', { household: joined.household }),
+        text: m['recovery-codes.continue'](),
+      }}
+    />
+  {:else if data.invitation}
     <h1 class="text-2xl font-semibold wrap-break-word">
       {m['invitation.title']({ household: data.invitation.household })}
     </h1>
@@ -54,6 +67,9 @@
         profile={data.invitation.profile}
         languages={data.signUp.languages}
         terms={data.signUp.terms}
+        onjoined={(as: Joined) => {
+          joined = as;
+        }}
       />
     {:else}
       <p>{m['invitation.sign-in-first']()}</p>

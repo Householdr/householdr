@@ -1,11 +1,15 @@
-import { goto } from '$app/navigation';
-import { resolve } from '$app/paths';
 import { onMount } from 'svelte';
 import { languageName } from '#lib/intl.js';
 import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
 
 /** A field of the new account of someone accepting an invitation, by its endpoints' name. */
 export type JoinField = 'name' | 'language' | 'terms';
+
+/** The household joined, and the new account's recovery codes (ADR-0030 §1). */
+export interface Joined {
+  household: string;
+  recoveryCodes: string[];
+}
 
 /** The fields in the order the form shows them, which its error summary follows. */
 const order: JoinField[] = ['name', 'language', 'terms'];
@@ -17,7 +21,11 @@ const order: JoinField[] = ['name', 'language', 'terms'];
  * browser's own WebAuthn (PRIN-4); a browser without it can't create the account, which the page
  * says.
  */
-export function useInvitationSignUp(profile: string, languages: readonly string[]) {
+export function useInvitationSignUp(
+  profile: string,
+  languages: readonly string[],
+  joined: (as: Joined) => void,
+) {
   const fields = $state({ name: profile, language: languages[0] ?? '', terms: false });
   /** Whether the browser can make the passkey; unknown until the page runs there. */
   let supported = $state<boolean | null>(null);
@@ -64,7 +72,7 @@ export function useInvitationSignUp(profile: string, languages: readonly string[
 
   /**
    * Checks the fields on the server, has the browser make the passkey, then creates the account
-   * with it, joins, and goes to the household, signed in.
+   * with it, joins, and tells the page, signed in.
    */
   async function join() {
     if (busy) return;
@@ -90,8 +98,7 @@ export function useInvitationSignUp(profile: string, languages: readonly string[
         await refused(finished);
         return;
       }
-      const { household } = (await finished.json()) as { household: string };
-      await goto(resolve('/households/[household]', { household }));
+      joined((await finished.json()) as Joined);
     } catch {
       // Cancelled, timed out, or refused by the browser or the authenticator.
       outcome = 'not-created';

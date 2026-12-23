@@ -6,6 +6,7 @@ export {
   type AccountEmail,
   type AccountEmailContext,
 } from './account-emails';
+export { holdForDeletion } from './account-deletion';
 export { createAuth, type Auth, type AuthSettings } from './auth';
 export { type Cookie } from './cookies';
 export { counterKeys, type CounterKey } from './counter-keys';
@@ -73,6 +74,7 @@ export {
   signUpRequest,
   type SignUpContext,
 } from './sign-up';
+export { recoveryCodesLeft } from './recovery-codes';
 export {
   accountTwoFactor,
   finishTwoFactor,

@@ -20,6 +20,8 @@ import { deleteOldSuspensions, isSuspended, liftSuspension, suspendAccount } fro
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestRecoveryCodes,
+  lastTestRecoveryCode,
   startTestQueue,
   testAuthenticator,
   testPasswordFactor,
@@ -177,6 +179,27 @@ describe('a suspended account', () => {
       error: 'suspended',
     });
     expect(await sessionsOf(id)).toEqual([]);
+  });
+
+  it('is told so after a recovery code too, and keeps it (ADR-0030 §1)', async () => {
+    const { id, email } = await newAccount();
+    const { session, cookie } = await signedIn(email);
+    await turnOnTestTwoFactor(context, session, cookie, testPasswordFactor(password));
+    // Its last one, which would make ten new ones.
+    const codes = await giveTestRecoveryCodes(context, id);
+    const recoveryCode = await lastTestRecoveryCode(context, id, codes);
+    await suspend(email);
+    const withCode = async () => {
+      const step = await signIn(email);
+      if (step.ok || step.error !== 'needs-code') throw new Error('No code asked.');
+      return signInWithCode(context, headersWith(...step.cookies), { recoveryCode }, client);
+    };
+    expect(await withCode()).toEqual({ ok: false, error: 'suspended' });
+    expect(await sessionsOf(id)).toEqual([]);
+    expect(await liftSuspension(context, { email })).toMatchObject({ ok: true });
+    const result = await withCode();
+    expect(result).toMatchObject({ ok: true });
+    expect(result.ok && result.recoveryCodes).toHaveLength(10);
   });
 
   it('gets no e-mail (ADR-0014 §2, clarification)', async () => {

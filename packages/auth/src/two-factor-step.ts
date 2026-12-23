@@ -1,5 +1,6 @@
-import type { Database } from '@householdr/db';
+import { verifications, type Database, type Transaction } from '@householdr/db';
 import { parseCookies } from 'better-auth/cookies';
+import { eq } from 'drizzle-orm';
 import type { Auth } from './auth';
 import type { Cookie } from './cookies';
 import { hashOf } from './links';
@@ -41,6 +42,10 @@ export async function bindStep(context: { auth: Auth }, cookies: Cookie[], passw
   });
 }
 
+/** The condition that finds what binds a step to the password stored as `passwordHash`. */
+export const stepBindingsOf = (passwordHash: string) =>
+  eq(verifications.value, hashOf(passwordHash));
+
 /**
  * The step the request's cookie carries, if any: its account, and whether that still has the
  * password the step was started with. Only the identifier is looked up, without its signature:
@@ -55,8 +60,8 @@ export async function stepIn(context: { auth: Auth; db: Database }, headers: Hea
   const bound = await internal.internalAdapter.findVerificationValue(stepPasswordId(identifier));
   if (!step || !bound) return null;
   const accountId = step.value;
-  const passwordKept = async () => {
-    const hash = await settledPasswordHash(context, accountId);
+  const passwordKept = async (db: Database | Transaction = context.db) => {
+    const hash = await settledPasswordHash({ db }, accountId);
     return hash !== null && hashOf(hash) === bound.value;
   };
   return (await passwordKept()) ? { accountId, passwordKept } : null;

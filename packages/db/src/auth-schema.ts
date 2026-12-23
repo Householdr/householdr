@@ -7,6 +7,7 @@ import {
   integer,
   jsonb,
   pgSchema,
+  primaryKey,
   text,
   time,
   timestamp,
@@ -282,9 +283,9 @@ export const passkeys = auth.table(
 const encrypted = (column: AnyPgColumn) => sql`${column} like '$ba$%'`;
 
 /**
- * The authenticator app of an account with a password, and its recovery codes (ADR-0010 §2): the
- * library's `twoFactor`. Both are encrypted in the application with a versioned key before they
- * reach the database, never stored as they are (ADR-0012 §4, ADR-0017 §7).
+ * The authenticator app of an account with a password (ADR-0010 §2): the library's `twoFactor`. Its
+ * secret is encrypted in the application with a versioned key before it reaches the database, never
+ * stored as it is (ADR-0012 §4, ADR-0017 §7).
  */
 export const twoFactors = auth.table(
   'two_factors',
@@ -292,7 +293,10 @@ export const twoFactors = auth.table(
     id: key(),
     /** The shared secret of the authenticator app, encrypted. */
     secret: text().notNull(),
-    /** The recovery codes not used yet, encrypted together; each works once. */
+    /**
+     * The library's own recovery codes: an empty list, encrypted, as every account has its codes in
+     * `recovery_codes` (ADR-0030 §1).
+     */
     backupCodes: text().notNull(),
     userId: uuid()
       .notNull()
@@ -312,6 +316,24 @@ export const twoFactors = auth.table(
   (t) => [
     check('two_factors_secret_encrypted', encrypted(t.secret)),
     check('two_factors_backup_codes_encrypted', encrypted(t.backupCodes)),
+  ],
+);
+
+/**
+ * The recovery codes an account hasn't used yet, ten when they are new, by their hash (ADR-0030 §1):
+ * each works once, and its row then goes.
+ */
+export const recoveryCodes = auth.table(
+  'recovery_codes',
+  {
+    accountId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    hash: text().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.accountId, t.hash] }),
+    check('recovery_codes_hashed', sql`${t.hash} ~ '^[A-Za-z0-9_-]{43}$'`),
   ],
 );
 

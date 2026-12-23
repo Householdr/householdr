@@ -614,15 +614,29 @@
     {
       "idx": 87,
       "version": "7",
-      "when": 1798047514111,
-      "tag": "0087_suspensions",
+      "when": 1798047511430,
+      "tag": "0087_consent-giver",
       "breakpoints": true
     },
     {
       "idx": 88,
       "version": "7",
-      "when": 1798047514702,
-      "tag": "0088_operator-invitations",
+      "when": 1798048077808,
+      "tag": "0088_recovery-codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798049417497,
+      "tag": "0089_suspensions",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798049548894,
+      "tag": "0090_operator-invitations",
       "breakpoints": true
     }
   ]

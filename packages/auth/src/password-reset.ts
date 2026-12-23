@@ -21,6 +21,7 @@ import { createAuth } from './auth';
 import { AccountGone, holdAccount } from './holds';
 import { passwordResetInTheMaking, resetLinkId } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
+import type { NewCodes } from './recovery-codes';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
 import { checkOwnCode } from './two-factor-codes';
@@ -136,29 +137,32 @@ export async function checkLinkCode(
   context: SignInContext,
   accountId: string,
   code: LinkCode,
-): Promise<{ ok: true; counted: { key: string; attempt: CountedAttempt } } | LinkCodeFailure> {
+): Promise<
+  ({ ok: true; counted: { key: string; attempt: CountedAttempt } } & NewCodes) | LinkCodeFailure
+> {
   const { key, attempt } = await countCodeAttempt(context, accountId);
   if ('waitUntil' in attempt) return { ok: false, error: 'wait', until: attempt.waitUntil };
-  let right;
+  let checked;
   try {
-    right = await checkOwnCode(context, accountId, code);
+    checked = await checkOwnCode(context, accountId, code);
   } catch (error) {
     // It wasn't checked, so that was no failure. The error that came first is the one to report.
     await Promise.allSettled([withdrawAttempt(context.db, attempt.counted, key)]);
     throw error;
   }
+  const { right, ...newCodes } = checked;
   if (!right) return { ok: false, error: 'incorrect-code' };
-  return { ok: true, counted: { key, attempt: attempt.counted } };
+  return { ok: true, counted: { key, attempt: attempt.counted }, ...newCodes };
 }
 
 export type NewPasswordResult =
-  | { ok: true }
+  | ({ ok: true } & NewCodes)
   /** At least 12 characters and at most 128 (ADR-0010 §2). */
   | { ok: false; error: 'too-short' | 'too-long' }
   /** In a known breach (ADR-0010 §2). */
   | { ok: false; error: 'breached' }
   /** The link was used already, has expired, or never was one. */
-  | { ok: false; error: 'expired' }
+  | ({ ok: false; error: 'expired' } & NewCodes)
   | LinkCodeFailure;
 
 /**
@@ -187,10 +191,12 @@ export async function setNewPassword(
   if (!typed.ok) return typed;
   if (await passwordBreached(context, password)) return { ok: false, error: 'breached' };
   let counted: { key: string; attempt: CountedAttempt } | undefined;
+  let newCodes: NewCodes = {};
   if (typed.code) {
     const checked = await checkLinkCode(context, accountId, typed.code);
     if (!checked.ok) return checked;
     ({ counted } = checked);
+    if (checked.recoveryCodes) newCodes = { recoveryCodes: checked.recoveryCodes };
   }
   const reset: { account?: { id: string; email: string } } = {};
   try {
@@ -214,12 +220,12 @@ export async function setNewPassword(
     // The link went in the meantime.
     const gone =
       error instanceof AccountGone || (isAPIError(error) && error.body?.code === 'INVALID_TOKEN');
-    if (gone) return { ok: false, error: 'expired' };
+    if (gone) return { ok: false, error: 'expired', ...newCodes };
     throw error;
   }
   const { account } = reset;
   if (!account) throw new Error('The library reset no password.');
   await forgetCount(context.db, context.counterKey('sign-in:email', account.email));
   await forgetCount(context.db, context.counterKey('sign-in:account', account.id));
-  return { ok: true };
+  return { ok: true, ...newCodes };
 }

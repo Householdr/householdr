@@ -122,6 +122,14 @@ will then be closed.
 > rules. This gives nobody the account, which
 > [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) turned down.
 
+> **Clarification (2026-12-23):** **deleting the account**
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10, clarification) does what its
+> page said in the same way: when that no longer holds in one of the households, nothing happens yet
+> in any of them and the page is shown again as it is now. That happens **at most twice**, so that
+> nobody who keeps changing a household can keep someone from deleting their account. The second
+> time the page says that deleting then goes through, even if something changes once more, and it
+> does.
+
 ### 3. Whereabouts: no more than the plan needs
 
 | Information | What others in the household see |

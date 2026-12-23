@@ -20,7 +20,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'account-suspension': false,
     'email-change': false,
     'former-households': false,
-    'device-sign-in': false,
+    'account-deletion': false,
   };
 
   it('turns the flags a test names on or off, and leaves the rest', () => {

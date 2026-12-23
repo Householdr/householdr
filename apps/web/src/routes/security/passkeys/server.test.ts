@@ -58,7 +58,7 @@ const on = {
   'account-suspension': false,
   'email-change': false,
   'former-households': false,
-  'device-sign-in': false,
+  'account-deletion': false,
 };
 let next = 0;
 

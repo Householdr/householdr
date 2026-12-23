@@ -113,6 +113,7 @@ export {
   type SavedPreferences,
 } from './notifications/preferences';
 export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
+export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {
   askDataExport,
   buildDataExport,

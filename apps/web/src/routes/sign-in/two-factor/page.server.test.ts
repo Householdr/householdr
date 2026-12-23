@@ -1,8 +1,15 @@
 import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
-import { currentSession, signInWithPassword, suspendAccount, type Cookie } from '@householdr/auth';
+import {
+  currentSession,
+  signInWithPassword,
+  suspendAccount,
+  type Cookie,
+  type Session,
+} from '@householdr/auth';
 import {
   createTestAccount,
+  lastTestRecoveryCode,
   testPasswordFactor,
   testSignInContext,
   totpCode,
@@ -90,8 +97,9 @@ const submit = async (
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   const set = vi.fn();
+  const locals: { flags: typeof on; session?: Session } = { flags: on };
   const event = {
-    locals: { flags: on },
+    locals,
     request: new Request('https://householdr.example.org/sign-in/two-factor', {
       method: 'POST',
       body,
@@ -101,9 +109,9 @@ const submit = async (
     getClientAddress: () => '192.0.2.1',
   } as unknown as Parameters<(typeof actions)[typeof action]>[0];
   try {
-    return { returned: await actions[action](event), set };
+    return { returned: await actions[action](event), set, locals };
   } catch (thrown) {
-    return { thrown, set };
+    return { thrown, set, locals };
   }
 };
 
@@ -155,6 +163,21 @@ describe('the code step (ADR-0010 §2)', () => {
     expect(isRedirect(thrown) && thrown.location).toBe('/');
   });
 
+  it('shows ten new recovery codes after the last one, signed in (ADR-0030 §1)', async () => {
+    const person = await withTwoFactor();
+    const { accountId } = person.session;
+    const recoveryCode = await lastTestRecoveryCode(test.context, accountId, person.recoveryCodes);
+    const cookie = await step(person.email);
+    const { returned, set, locals } = await submit('recoveryCode', cookie, { recoveryCode });
+    expect((returned as { recoveryCodes: string[] }).recoveryCodes).toHaveLength(10);
+    expect(set).toHaveBeenCalledWith(
+      '__Host-householdr.session_token',
+      expect.any(String),
+      expect.anything(),
+    );
+    expect(locals.session?.accountId).toBe(accountId);
+  });
+
   it('says which code was wrong, and never sends it back (ADR-0011 §6)', async () => {
     const person = await withTwoFactor();
     const cookie = await step(person.email);
@@ -165,12 +188,12 @@ describe('the code step (ADR-0010 §2)', () => {
       data: { field: 'code', error: 'incorrect' },
     });
     expect(JSON.stringify(code.returned)).not.toContain(wrong);
-    const recovery = await submit('recoveryCode', cookie, { recoveryCode: 'aaaaa-bbbbb' });
+    const recovery = await submit('recoveryCode', cookie, { recoveryCode: 'AAAA-AAAA-BBBB-BBBB' });
     expect(isActionFailure(recovery.returned) && recovery.returned).toMatchObject({
       status: 400,
       data: { field: 'recoveryCode', error: 'incorrect' },
     });
-    expect(JSON.stringify(recovery.returned)).not.toContain('aaaaa');
+    expect(JSON.stringify(recovery.returned)).not.toContain('AAAA');
     expect(code.set).not.toHaveBeenCalled();
   });
 
@@ -184,7 +207,7 @@ describe('the code step (ADR-0010 §2)', () => {
     for (let tries = 0; tries < 2; tries++) {
       const cookie = await step(person.email);
       for (let i = 0; i < 3; i++)
-        await submit('recoveryCode', cookie, { recoveryCode: 'aaaaa-bbbbb' });
+        await submit('recoveryCode', cookie, { recoveryCode: 'AAAA-AAAA-BBBB-BBBB' });
     }
     test.context.clock.advance({ milliseconds: 300 });
     const { returned } = await submit('code', await step(person.email), {
