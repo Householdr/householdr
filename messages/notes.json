@@ -430,6 +430,18 @@
     "note": "For someone who didn't add it: someone else is signed in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
     "needsReview": ["nl"]
   },
+  "email.passkey-recovered.subject": {
+    "note": "Subject of the e-mail sent when someone who lost their passkey registered a new one with the link from a password reset e-mail (ADR-0010 §8). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "email.passkey-recovered.done": {
+    "note": "First line of the passkey-recovered e-mail: what happened, what a passkey can do, and that the older ones still work (ADR-0010 §8, clarification).",
+    "needsReview": ["nl"]
+  },
+  "email.passkey-recovered.not-you": {
+    "note": "For someone who didn't add it, in the passkey-recovered e-mail: the link came by e-mail, so someone else reads theirs, as in email.password-changed.not-you.",
+    "needsReview": ["nl"]
+  },
   "email.passkey-removed.subject": {
     "note": "Subject of the e-mail sent when a passkey was removed from the account. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
@@ -486,6 +498,10 @@
     "note": "Status message on the sign-in page after a new password was saved.",
     "needsReview": ["nl"]
   },
+  "sign-in.passkey-added": {
+    "note": "Status on the sign-in page after a new passkey was registered through a reset link, with how to remove the passkey of a lost device (ADR-0010 §8, clarification).",
+    "needsReview": ["nl"]
+  },
   "forgot.title": {
     "note": "Heading of the page to ask for a link to choose a new password (ADR-0010 §8).",
     "needsReview": ["nl"]
@@ -496,6 +512,10 @@
   },
   "forgot.intro": {
     "note": "Explains the forgotten-password page.",
+    "needsReview": ["nl"]
+  },
+  "forgot.passkey": {
+    "note": "Below forgot.intro, on the page that sends a reset link: the link also registers a new passkey (ADR-0010 §8).",
     "needsReview": ["nl"]
   },
   "forgot.email": {
@@ -552,6 +572,38 @@
   },
   "reset.breached": {
     "note": "When the new password is in Have I Been Pwned's list of breached passwords (ADR-0010 §2). Calm: it says why, without blame.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey": {
+    "note": "Heading below the new-password form, for someone who lost their passkey (ADR-0010 §8).",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-intro": {
+    "note": "Below reset.passkey: what it does.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-submit": {
+    "note": "Button that has the browser make the passkey.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-failed": {
+    "note": "Heading of the error summary when no passkey was added.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-not-added": {
+    "note": "In the error summary when making the passkey was cancelled, timed out or refused.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-exists": {
+    "note": "In the error summary when the browser says the device already has a passkey for the account.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-unsure": {
+    "note": "In the error summary when the passkey was sent but no answer came, such as when the connection dropped.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-unsupported": {
+    "note": "In place of the passkey form, in a browser that can’t make a passkey or without JavaScript. The link still works there for a password.",
     "needsReview": ["nl"]
   },
   "reset.expired": {
@@ -2650,6 +2702,10 @@
     "note": "Second choice: shown under their own name, {name}.",
     "needsReview": ["nl"]
   },
+  "leave.shown-as-hint": {
+    "note": "Under the choice of how the household's history shows the member: what 'Former member' (leave.as-former, worded the same) does and doesn't do. One plain sentence, no warning.",
+    "needsReview": ["nl"]
+  },
   "leave.submit": {
     "note": "Button that leaves the household at once.",
     "needsReview": ["nl"]
@@ -3852,6 +3908,46 @@
   },
   "account.data-later": {
     "note": "Shown when the account asked for more copies than the limit allows (ADR-0017 §5).",
+    "needsReview": ["nl"]
+  },
+  "account.former-title": {
+    "note": "Heading of the account page's section with the households the person left or was removed from; the words must fit both, and someone who has come back since (ADR-0018 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "account.former-intro": {
+    "note": "Under the heading. Changing the choice is quiet: nothing is logged and nobody in the household gets a message. That mustn't read as if nobody can notice.",
+    "needsReview": ["nl"]
+  },
+  "account.former-legend": {
+    "note": "Legend of the choice for one household, {household} being its name. The two choices are leave.as-former and leave.as-name.",
+    "needsReview": ["nl"]
+  },
+  "account.former-until": {
+    "note": "Under the legend: {day} is the day their membership ended, such as 8 October 2026. It tells two households with the same name, or two stays in one, apart.",
+    "needsReview": ["nl"]
+  },
+  "account.former-save": {
+    "note": "Button that saves the choice for one household, {household} being its name.",
+    "needsReview": ["nl"]
+  },
+  "account.former-shows-former": {
+    "note": "How the household shows them now, as a status once saved, and after a conflict to compare with the choice still in the form: as 'Former member', the same words the history uses.",
+    "needsReview": ["nl"]
+  },
+  "account.former-shows-name": {
+    "note": "As account.former-shows-former, but under the name they had there.",
+    "needsReview": ["nl"]
+  },
+  "account.former-failed": {
+    "note": "Heading of the summary of why the choice wasn't saved.",
+    "needsReview": ["nl"]
+  },
+  "account.former-conflict": {
+    "note": "The same person saved another choice from another device after this page loaded (ADR-0019 §5). The choice made here stays selected.",
+    "needsReview": ["nl"]
+  },
+  "account.former-gone": {
+    "note": "The household was deleted since the page loaded, so it left the list.",
     "needsReview": ["nl"]
   },
   "email.data-export-ready.subject": {

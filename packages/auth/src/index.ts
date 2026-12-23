@@ -47,6 +47,7 @@ export {
   type NewPasswordResult,
   type PasswordResetContext,
 } from './password-reset';
+export { recoverWithPasskey, recoversPasskey, recoveryPasskeyOptions } from './passkey-recovery';
 export {
   passwordSignIn,
   signInWithPassword,

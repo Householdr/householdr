@@ -79,8 +79,21 @@ describe('the sign-in page (ADR-0010 §2)', () => {
       } as unknown as Parameters<typeof load>[0]);
     expect(opened('https://householdr.example.org/sign-in?password=changed')).toEqual({
       passwordChanged: true,
+      passkeyAdded: false,
     });
-    expect(opened('https://householdr.example.org/sign-in')).toEqual({ passwordChanged: false });
+    expect(opened('https://householdr.example.org/sign-in')).toEqual({
+      passwordChanged: false,
+      passkeyAdded: false,
+    });
+  });
+
+  it('says the passkey is added when a reset link’s sent it here (ADR-0010 §8)', () => {
+    expect(
+      load({
+        locals: { flags: { 'sign-in': true } },
+        url: new URL('https://householdr.example.org/sign-in?passkey=added'),
+      } as unknown as Parameters<typeof load>[0]),
+    ).toEqual({ passwordChanged: false, passkeyAdded: true });
   });
 
   it('sets the session’s cookie and goes to the account’s households', async () => {
