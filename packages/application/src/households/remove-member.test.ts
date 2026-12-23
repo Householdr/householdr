@@ -7,6 +7,7 @@ import {
   profileGuardians,
   swaps,
   taskConstraints,
+  tasks,
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
@@ -16,6 +17,7 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { editTask } from '../tasks/edit-task';
 import { taskToEdit } from '../tasks/task-to-edit';
 import { householdActivity } from './activity';
 import { leaveHousehold } from './leave';
@@ -119,8 +121,14 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
       const h = await started();
       const bins = await h.task('Bins', 10, 'weekly', '2026-10-12');
       const { householdId } = h;
+      const [dish] = await h.inIt((tx) =>
+        tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.name, 'Dishes')),
+      );
+      if (!dish) throw new Error('No dishes');
+      await h.inIt((tx) => tx.update(assignments).set({ memberId: h.alex }));
       await h.inIt((tx) =>
         tx.insert(taskConstraints).values([
+          { householdId, taskId: dish.id, memberId: h.alex, constraint: 'bound' },
           { householdId, taskId: bins, memberId: h.alex, constraint: 'bound' },
           { householdId, taskId: bins, memberId: h.robin, constraint: 'allowed' },
         ]),
@@ -138,12 +146,28 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
           : await leaveHousehold(h.adult, { shownAs: 'former member' }),
       ).toMatchObject({ ok: true });
       expect(await whose()).toEqual([{ member: 'Robin', cause: null }]);
+      // This week's plan is published: what they still had to do in it goes to Robin too.
+      const dishes = (await h.plan(thisWeek))?.rows.map(({ member, cause }) => ({ member, cause }));
+      expect(new Set(dishes?.map((row) => JSON.stringify(row)))).toEqual(
+        new Set([JSON.stringify({ member: 'Robin', cause: null })]),
+      );
       expect(await h.inIt((tx) => tx.select().from(taskConstraints))).toMatchObject([
         { memberId: h.robin },
       ]);
       // The task's page offers a constraint to who is there now.
       const task = await taskToEdit(h.head, { taskId: bins });
       expect(task.ok && task.members.map(({ name }) => name)).toEqual(['Robin']);
+      // A form loaded before, with only a new name, hears that the task changed (ADR-0019 §5).
+      expect(
+        await editTask(h.head, {
+          ...{ taskId: bins, version: 1, name: 'Bins out', duration: 10, onMiss: 'roll over' },
+          ...{ frequency: 'weekly', start: '2026-10-12' },
+          constraints: [
+            { memberId: h.alex, constraint: 'bound' },
+            { memberId: h.robin, constraint: 'allowed' },
+          ],
+        }),
+      ).toMatchObject({ ok: false, error: 'conflict', current: { name: 'Bins', version: 2 } });
     },
   );
 
