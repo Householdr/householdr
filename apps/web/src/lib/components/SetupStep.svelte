@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { m } from '#lib/paraglide/messages.js';
-  import { setupPath } from '#lib/setup-paths.js';
+  import { setupRoutes } from '#lib/setup-routes.js';
   import { setupStepCount, stepBefore, type SetupStep, type SetupTasks } from '@householdr/domain';
 
   /**
@@ -18,7 +19,7 @@
   </p>
   {#if before}
     <a
-      href={setupPath(before, household)}
+      href={resolve(setupRoutes[before], { household })}
       class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['setup.back']()}
