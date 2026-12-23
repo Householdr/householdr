@@ -35,10 +35,19 @@ async function lockedDeletable(tx: Transaction, id: string) {
 
 /** Why a profile isn't deleted, or shown to be. */
 type NotDeletable =
-  /** No such member in the household now, nor a former one who never had an account. */
+  /** No such member in the household now, nor a former one whose profile they may delete. */
   | { ok: false; error: 'not-found' }
   /** Only a head with two factors deletes, and only a profile without an account (ADR-0012 §6). */
   | { ok: false; error: 'not-allowed' };
+
+/**
+ * What whoever may not delete `row` gets: for a former member's, the same as for one that isn't
+ * there, whichever it is.
+ */
+const notAllowed = ({ former }: { former: boolean }): NotDeletable => ({
+  ok: false,
+  error: former ? 'not-found' : 'not-allowed',
+});
 
 type ProfileToDeleteResult =
   | {
@@ -71,7 +80,7 @@ export async function profileToDelete(
       const row = await lockedDeletable(tx, parsed.output.member);
       if (!row) return { ok: false, error: 'not-found' };
       if (!can(context.member, { action: 'profile.delete', member: seen(row) })) {
-        return { ok: false, error: 'not-allowed' };
+        return notAllowed(row);
       }
       const [household] = await tx
         .select({ name: households.name, firstPlanWeek: households.firstPlanWeek })
@@ -129,7 +138,7 @@ export async function deleteProfile(
     const row = await lockedDeletable(tx, parsed.output.member);
     if (!row) return { ok: false, error: 'not-found' };
     if (!can(context.member, { action: 'profile.delete', member: seen(row) })) {
-      return { ok: false, error: 'not-allowed' };
+      return notAllowed(row);
     }
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     const now = context.clock.now();

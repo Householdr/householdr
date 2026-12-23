@@ -253,10 +253,24 @@ describe('deleteProfile (ADR-0012 §6)', () => {
       logged: true,
     });
     const left = (await row(h, h.kim))?.leftAt;
-    expect(await deleteProfile(recently(h.adult), { member: h.kim })).toEqual({
-      ok: false,
-      error: 'not-allowed',
-    });
+    // Anyone who isn't a head gets the same for every former member, as for one who isn't there.
+    const [sam] = await h.inIt((tx) =>
+      tx
+        .insert(members)
+        .values({
+          householdId: h.householdId,
+          name: 'Sam',
+          role: 'adult',
+          hadAccount: true,
+          leftAt: new Date(h.clock.now().epochMilliseconds),
+        })
+        .returning({ id: members.id }),
+    );
+    for (const ask of [profileToDelete, deleteProfile]) {
+      for (const member of [h.kim, sam?.id, crypto.randomUUID()]) {
+        expect(await ask(recently(h.adult), { member })).toEqual({ ok: false, error: 'not-found' });
+      }
+    }
     expect(await deleteProfile(recently(h.head, false), { member: h.kim })).toEqual({
       ok: false,
       error: 'not-recent',
