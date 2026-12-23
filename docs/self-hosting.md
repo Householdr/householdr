@@ -257,12 +257,12 @@ docker compose exec worker /nodejs/bin/node build/operator.js delete --account <
 docker compose exec -T worker /nodejs/bin/node build/operator.js data --account <id> > data.json
 ```
 
-Without `--confirm`, the first two only show what they would do: which households close, who becomes
-head, and how many children's profiles are left without a guardian. Tell the person that first, and
-that a deleted account can't be brought back. If they agreed to the use of a child's data, that is
-kept as proof, with their name and address. Ask how the households' history should show them: as
-"Former member", or under their name with `--show-name`. Nobody gets an e-mail about it, so tell them
-when it is done.
+Without `--confirm`, the first two only show what they would do: which households close and who
+becomes head. `delete` also shows how many children's profiles are left without a guardian. Tell the
+person that first, and that a deleted account can't be brought back. If they agreed to the use of a
+child's data, that is kept as proof, with their name and address. Ask how the households' history
+should show them: as "Former member", or under their name with `--show-name`. Nobody gets an e-mail
+about it, so tell them when it is done.
 
 The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
 to the account's address, and then delete it.
@@ -280,12 +280,20 @@ to them, so that the child is never left without one. There is no command for it
 
 ```sh
 docker compose exec postgres psql --username postgres --dbname householdr --command "
-  select g.member_id as child, m.name, g.account_id as guardian
+  select g.household_id as household, g.member_id as child, m.name, g.account_id as guardian
   from profile_guardians g join members m on m.id = g.member_id
   join auth.accounts a on a.id = g.account_id where a.email = 'person@example.org'"
 ```
 
-And this moves one of them:
+This finds the new guardian's account. Be certain whose account it is. To make the change, they need
+to be a head in the child's household:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select id from auth.accounts where email = 'person@example.org'"
+```
+
+And this moves the guardianship of one profile:
 
 ```sh
 docker compose exec postgres psql --username postgres --dbname householdr --command "
