@@ -18,6 +18,15 @@ import { frequencyOf } from './frequency';
 const date = (iso: string) => Temporal.PlainDate.from(iso);
 const start = date('2026-10-15');
 
+const summer = {
+  from: Temporal.PlainMonthDay.from('07-01'),
+  to: Temporal.PlainMonthDay.from('08-31'),
+};
+const restOfYear = {
+  from: Temporal.PlainMonthDay.from('09-01'),
+  to: Temporal.PlainMonthDay.from('06-30'),
+};
+
 const dates = (advanced: Partial<AdvancedSchedule>, from: string, to: string) =>
   expand(
     scheduleOfAdvanced({ rules: [], extraDates: [], exceptionDates: [], ...advanced }),
@@ -54,6 +63,46 @@ describe('advancedRule (ADR-0004 §3)', () => {
       '2026-11-04',
       '2026-11-10',
       '2026-11-11',
+    ]);
+  });
+
+  it('collects the PMD every week in summer, and twice a month in the rest of the year', () => {
+    const pmd = [
+      {
+        kind: 'weekdays-of-month',
+        every: 1,
+        which: [2, 4],
+        day: 2,
+        start,
+        season: restOfYear,
+      },
+      { kind: 'weeks', every: 1, days: [2], start, season: summer },
+    ] as const;
+    expect(dates({ rules: pmd }, '2027-06-01', '2027-07-31')).toEqual([
+      '2027-06-08',
+      '2027-06-22',
+      '2027-07-06',
+      '2027-07-13',
+      '2027-07-20',
+      '2027-07-27',
+    ]);
+    // Over new year, and back to twice a month after summer.
+    expect(dates({ rules: pmd }, '2026-12-20', '2027-01-20')).toEqual(['2026-12-22', '2027-01-12']);
+    expect(dates({ rules: pmd }, '2027-08-24', '2027-09-14')).toEqual([
+      '2027-08-24',
+      '2027-08-31',
+      '2027-09-14',
+    ]);
+  });
+
+  it('keeps a season to 29 February up to the 28th in other years', () => {
+    const season = { from: summer.from, to: Temporal.PlainMonthDay.from('02-29') };
+    const rule = { kind: 'weeks', every: 1, days: [1, 2, 7], start, season } as const;
+    expect(dates({ rules: [rule] }, '2027-02-27', '2027-03-02')).toEqual(['2027-02-28']);
+    expect(dates({ rules: [rule] }, '2028-02-27', '2028-03-02')).toEqual([
+      '2028-02-27',
+      '2028-02-28',
+      '2028-02-29',
     ]);
   });
 
@@ -108,6 +157,9 @@ describe('advancedRuleOf (ADR-0004 §3)', () => {
       { kind: 'months', every: 12, start },
       { kind: 'weekdays-of-month', every: 2, which: [1, 3, -1], day: 7, start },
       { kind: 'year', start },
+      { kind: 'weeks', every: 1, days: [2], start, season: summer },
+      { kind: 'months', every: 1, start, season: restOfYear },
+      { kind: 'weekdays-of-month', every: 1, which: [2], day: 2, start, season: restOfYear },
     ];
     for (const rule of rules) expect(advancedRuleOf(advancedRule(rule))).toEqual(rule);
   });
@@ -121,10 +173,6 @@ describe('advancedRuleOf (ADR-0004 §3)', () => {
   });
 
   it('is none for a rule beyond the editor', () => {
-    const summer = {
-      from: Temporal.PlainMonthDay.from('07-01'),
-      to: Temporal.PlainMonthDay.from('08-31'),
-    };
     for (const rule of [
       { rrule: 'FREQ=DAILY', start },
       { rrule: 'FREQ=WEEKLY', start },
@@ -134,7 +182,7 @@ describe('advancedRuleOf (ADR-0004 §3)', () => {
       { rrule: 'FREQ=MONTHLY;BYMONTHDAY=15', start },
       { rrule: 'FREQ=YEARLY;INTERVAL=2', start },
       { rrule: 'FREQ=WEEKLY;INTERVAL=0;BYDAY=MO', start },
-      { rrule: 'FREQ=WEEKLY;BYDAY=TU', start, season: summer },
+      { rrule: 'FREQ=YEARLY', start, season: summer },
     ]) {
       expect(advancedRuleOf(rule)).toBeUndefined();
     }
@@ -172,6 +220,21 @@ describe('isAdvancedRule (ADR-0004 §3, clarification)', () => {
     const which = (list: Extract<AdvancedRule, { kind: 'weekdays-of-month' }>['which']) =>
       isAdvancedRule({ kind: 'weekdays-of-month', every: 1, which: list, day: 2, start });
     expect([which([]), which([-1, -1]), which([1, -1])]).toEqual([false, false, true]);
+  });
+});
+
+describe('isAdvancedRule with a season (ADR-0004 §3, clarification)', () => {
+  it('needs a date in it within two years', () => {
+    const every12Months = (from: string) =>
+      isAdvancedRule({ kind: 'months', every: 12, start: date(from), season: summer });
+    expect(every12Months('2026-10-15')).toBe(false);
+    expect(every12Months('2027-07-15')).toBe(true);
+    const oneDay = Temporal.PlainMonthDay.from('07-10');
+    const season = { from: oneDay, to: oneDay };
+    expect(isAdvancedRule({ kind: 'months', every: 1, start, season })).toBe(false);
+    expect(isAdvancedRule({ kind: 'weeks', every: 1, days: [2], start, season: restOfYear })).toBe(
+      true,
+    );
   });
 });
 
