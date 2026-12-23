@@ -1,9 +1,10 @@
 import type { Clock } from '@householdr/application';
-import { sessions, type Database } from '@householdr/db';
-import { and, eq, gt, ne } from 'drizzle-orm';
+import { deviceRequests, sessions, type Database } from '@householdr/db';
+import { and, eq, gt, isNull, ne } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
+import { holdAccount } from './holds';
 
 /** The session's cookie (ADR-0017 §4): a request without it has no session to look up. */
 export const sessionCookie = '__Host-householdr.session_token';
@@ -106,11 +107,21 @@ export async function signOutDevice(
   return ended.length > 0 ? { ok: true } : { ok: false, error: 'not-found' };
 }
 
-/** Signs every device of the account out except this one (ADR-0010 §6). */
+/**
+ * Signs every device of the account out except this one (ADR-0010 §6). An approval that a device
+ * hasn't collected yet lapses with them (§4, clarification): the account is held, so none is
+ * collected meanwhile.
+ */
 export async function signOutOtherDevices(context: SessionsContext, session: Session) {
-  await context.db
-    .delete(sessions)
-    .where(and(eq(sessions.userId, session.accountId), ne(sessions.id, session.id)));
+  await context.db.transaction(async (tx) => {
+    await holdAccount(tx, session.accountId);
+    await tx
+      .delete(deviceRequests)
+      .where(and(eq(deviceRequests.accountId, session.accountId), isNull(deviceRequests.usedAt)));
+    await tx
+      .delete(sessions)
+      .where(and(eq(sessions.userId, session.accountId), ne(sessions.id, session.id)));
+  });
 }
 
 /** Signs this device out, and returns the cookie that clears its session. */

@@ -1,5 +1,5 @@
 {
-  "id": "cca97d8c-bfab-4881-a5eb-24e7993de163",
+  "id": "8d834568-c8f2-4b6d-90d7-27c70473eee8",
   "prevId": "6a4d2363-c179-4db5-bd27-b36f1d23b0e9",
   "version": "7",
   "dialect": "postgresql",
@@ -4914,12 +4914,6 @@
           "notNull": true,
           "default": "'sign-in'"
         },
-        "approved_by": {
-          "name": "approved_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "occurred_at": {
           "name": "occurred_at",
           "type": "timestamp with time zone",
@@ -4946,21 +4940,6 @@
         }
       },
       "indexes": {
-        "security_records_approved_by": {
-          "name": "security_records_approved_by",
-          "columns": [
-            {
-              "expression": "approved_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "security_records_account": {
           "name": "security_records_account",
           "columns": [
@@ -5012,20 +4991,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "security_records_approved_by_accounts_id_fk": {
-          "name": "security_records_approved_by_accounts_id_fk",
-          "tableFrom": "security_records",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "approved_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5035,10 +5000,6 @@
         "security_records_kind": {
           "name": "security_records_kind",
           "value": "\"auth\".\"security_records\".\"kind\" in ('sign-in', 'device-approval')"
-        },
-        "security_records_approved_by": {
-          "name": "security_records_approved_by",
-          "value": "\"auth\".\"security_records\".\"kind\" = 'device-approval' or \"auth\".\"security_records\".\"approved_by\" is null"
         }
       },
       "isRLSEnabled": false

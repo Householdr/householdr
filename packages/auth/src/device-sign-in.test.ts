@@ -23,7 +23,13 @@ import {
 } from './device-sign-in';
 import { confirmWithPassword, signedInRecently } from './passkeys';
 import { requestPasswordReset, setNewPassword } from './password-reset';
-import { currentSession, signedInDevices, signOutDevice, type Session } from './sessions';
+import {
+  currentSession,
+  signedInDevices,
+  signOutDevice,
+  signOutOtherDevices,
+  type Session,
+} from './sessions';
 import { signInWithPassword } from './sign-in';
 import { createTestAccount, startTestQueue, testSignInContext } from './testing';
 import type { TwoFactorContext } from './two-factor';
@@ -327,7 +333,6 @@ describe('approving a device (ADR-0010 §4)', () => {
       context.db.select().from(securityRecords).where(eq(securityRecords.accountId, id));
     const approved = {
       kind: 'device-approval',
-      approvedBy: id,
       ipAddress: phone.address,
       browser: 'Firefox',
       system: 'Linux',
@@ -339,7 +344,6 @@ describe('approving a device (ADR-0010 §4)', () => {
     expect(both).toContainEqual(
       expect.objectContaining({
         kind: 'sign-in',
-        approvedBy: null,
         ipAddress: laptop.address,
         system: 'Linux',
       }),
@@ -376,6 +380,15 @@ describe('an approval that wasn’t collected yet (ADR-0010 §4, clarification)'
     const { secret, code } = await ask();
     await approve(session, code);
     await signOutDevice(context, other, { session: session.id });
+    expect(await collectSession(context, secret, laptop)).toEqual({ ok: false, error: 'expired' });
+    expect(await sessionsOf(id)).toHaveLength(1);
+  });
+
+  it('lapses when that session signs out all other devices', async () => {
+    const { id, session } = await signedIn();
+    const { secret, code } = await ask();
+    await approve(session, code);
+    await signOutOtherDevices(context, session);
     expect(await collectSession(context, secret, laptop)).toEqual({ ok: false, error: 'expired' });
     expect(await sessionsOf(id)).toHaveLength(1);
   });
