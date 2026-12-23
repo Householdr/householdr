@@ -1,5 +1,5 @@
 {
-  "id": "0cf38c83-bd24-48a3-98a1-eb749cab36ec",
+  "id": "646f7fb2-0b9c-44f0-86c0-f7cbcc645e3d",
   "prevId": "6cea765c-a3d8-4470-9b89-dddd5a2e2c45",
   "version": "7",
   "dialect": "postgresql",
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -285,7 +285,7 @@
         },
         "activity_log_subject": {
           "name": "activity_log_subject",
-          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked')"
+          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked', 'balance.corrected')"
         },
         "activity_log_set_before_start": {
           "name": "activity_log_set_before_start",
@@ -467,12 +467,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "charged_cost": {
-          "name": "charged_cost",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -635,10 +629,6 @@
         "assignments_cost": {
           "name": "assignments_cost",
           "value": "\"assignments\".\"cost\" >= 0"
-        },
-        "assignments_charged_cost": {
-          "name": "assignments_charged_cost",
-          "value": "\"assignments\".\"charged_cost\" >= 0"
         },
         "assignments_reason": {
           "name": "assignments_reason",
@@ -1613,7 +1603,7 @@
           "name": "week",
           "type": "date",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "change": {
           "name": "change",
@@ -1626,6 +1616,18 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "corrected_by": {
+          "name": "corrected_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1714,6 +1716,21 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "ledger_entries_corrected_by": {
+          "name": "ledger_entries_corrected_by",
+          "tableFrom": "ledger_entries",
+          "tableTo": "members",
+          "columnsFrom": [
+            "household_id",
+            "corrected_by"
+          ],
+          "columnsTo": [
+            "household_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "ledger_entries_week": {
           "name": "ledger_entries_week",
           "tableFrom": "ledger_entries",
@@ -1747,7 +1764,15 @@
       "checkConstraints": {
         "ledger_entries_kind": {
           "name": "ledger_entries_kind",
-          "value": "\"ledger_entries\".\"kind\" in ('settlement')"
+          "value": "\"ledger_entries\".\"kind\" in ('settlement', 'correction')"
+        },
+        "ledger_entries_correction": {
+          "name": "ledger_entries_correction",
+          "value": "(\"ledger_entries\".\"kind\" = 'settlement') = (\"ledger_entries\".\"week\" is not null)\n        and (\"ledger_entries\".\"kind\" = 'correction') = (\"ledger_entries\".\"corrected_by\" is not null)\n        and (\"ledger_entries\".\"kind\" = 'correction') = (\"ledger_entries\".\"reason\" is not null)"
+        },
+        "ledger_entries_reason": {
+          "name": "ledger_entries_reason",
+          "value": "\"ledger_entries\".\"reason\" in ('not-logged', 'logged-by-mistake', 'wrong-points', 'agreed',\n        'earlier-correction')"
         }
       },
       "isRLSEnabled": false
