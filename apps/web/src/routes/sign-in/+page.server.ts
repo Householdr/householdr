@@ -2,6 +2,7 @@ import { signInWithPassword } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { afterSignIn } from '#lib/after-sign-in.js';
 import { authContext } from '#lib/server/auth.js';
+import { clientOf, keepBrowser } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The page exists only while its release flag is on (CODE-20). */
@@ -28,13 +29,15 @@ export const actions = {
     const form = await request.formData();
     const email = form.get('email');
     const context = await authContext();
+    const client = clientOf({ request, cookies, getClientAddress });
     const result = await signInWithPassword(
       context,
       { email, password: form.get('password') },
-      { address: getClientAddress(), userAgent: request.headers.get('user-agent') },
+      client,
     );
     if (result.ok) {
       for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
+      keepBrowser(cookies, client);
       redirect(303, afterSignIn(url));
     }
     // The password was right, and two-factor is on: a code comes next (ADR-0010 §2).

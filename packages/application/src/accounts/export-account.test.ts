@@ -94,6 +94,10 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'id account_id',
     why: 'ids',
   },
+  'auth.known_browsers': {
+    out: 'id account_id browser_hash used_at',
+    why: 'a hash that says nothing without the browser’s own cookie',
+  },
   'auth.device_requests': {
     out: 'id device_hash code_hash browser system created_at expires_at account_id approved_by_session used_at',
     why: 'hashes of what no longer works; the device is in its security records',
@@ -132,8 +136,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.members': {
     in: 'name role birth_date share_percent joined_at left_at shows_name named_head corrected_before_start',
-    out: 'id household_id account_id former_account_id had_account reminders_email_after version',
-    why: 'ids, that they had this account, what the worker has still to do, and how updates are made',
+    out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after version',
+    why: 'ids, that they had this account, when an earlier one was unlinked, what the worker has still to do, and how updates are made',
   },
   'public.profile_guardians': {
     in: 'member_id',
@@ -227,8 +231,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'the household’s: who did it is in the completions; and what the worker has still to do',
   },
   'public.invitations': {
-    out: 'member_id household_id token_hash expires_at',
-    why: 'for a profile without an account, and gone once one accepts it',
+    out: 'member_id household_id token_hash expires_at invited_again_by',
+    why: 'what a head made to invite someone, seen by heads only, and gone once it is accepted',
   },
   'public.schedules': {
     out: 'id household_id rules extra_dates exception_dates version',

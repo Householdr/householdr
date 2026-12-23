@@ -1,0 +1,156 @@
+import {
+  accounts,
+  households,
+  inHousehold,
+  invitations,
+  members,
+  type JobQueue,
+  type Transaction,
+} from '@householdr/db';
+import { can } from '@householdr/domain';
+import { and, eq } from 'drizzle-orm';
+import * as v from 'valibot';
+import { asMember, profile } from '../availability/whose';
+import { planningOf } from '../plans/planning';
+import { endAccountLink } from './account-link';
+import { isCurrentMember } from './former-members';
+import { makeInvitation } from './invitations';
+import { whom, type RemovingContext } from './remove-member';
+
+// A head ends the link between an account and a member's profile (ADR-0010 §5, §8; ADR-0030 §3): at
+// once, or by inviting the person again, as another account accepts.
+
+type NotUnlinkable =
+  /** No member with an account by that id in the household now. */
+  | { ok: false; error: 'not-found' }
+  /** Only a head with two factors unlinks, and never a head's account (ADR-0018 §4). */
+  | { ok: false; error: 'not-allowed' };
+
+/** The head's sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
+type NotRecent = { ok: false; error: 'not-recent' };
+
+/**
+ * The member of `input` with their account, if the head may unlink it, locked until the transaction
+ * ends.
+ */
+async function unlinkable(tx: Transaction, context: RemovingContext, input: unknown) {
+  const parsed = v.safeParse(whom, input);
+  const [row] = parsed.success
+    ? await tx
+        .select({ ...profile, name: members.name })
+        .from(members)
+        .where(and(eq(members.id, parsed.output.member), isCurrentMember))
+        .for('update')
+    : [];
+  if (!row?.accountId) return { ok: false, error: 'not-found' } as const;
+  if (!can(context.member, { action: 'account.unlink', member: asMember(row) })) {
+    return { ok: false, error: 'not-allowed' } as const;
+  }
+  return { ok: true, member: { ...row, accountId: row.accountId } } as const;
+}
+
+type AccountToUnlinkResult =
+  | {
+      ok: true;
+      household: string;
+      name: string;
+      /** The account's own name and address, as heads see them (ADR-0010 §5). */
+      account: { name: string; email: string };
+      /** Whether an adult: only adults are invited (ADR-0010 §5). */
+      invitable: boolean;
+      /** Until when a link to invite them again works, if there is one. */
+      invitationExpiresAt: Temporal.Instant | null;
+      /** Whether the head has to confirm it is them first (ADR-0010 §6). */
+      confirm: boolean;
+      /** Whether the activity log shows it: once the household has started (ADR-0018 §5). */
+      logged: boolean;
+    }
+  | NotUnlinkable;
+
+/** The member whose account a head may unlink, or whom they may invite again. */
+export async function accountToUnlink(
+  context: RemovingContext,
+  input: unknown,
+): Promise<AccountToUnlinkResult> {
+  return inHousehold(
+    context.db,
+    context.householdId,
+    async (tx): Promise<AccountToUnlinkResult> => {
+      const found = await unlinkable(tx, context, input);
+      if (!found.ok) return found;
+      const { member } = found;
+      const [household] = await tx
+        .select({ name: households.name, firstPlanWeek: households.firstPlanWeek })
+        .from(households);
+      const [account] = await tx
+        .select({ name: accounts.name, email: accounts.email })
+        .from(accounts)
+        .where(eq(accounts.id, member.accountId));
+      if (!household || !account) throw new Error('A member without their household or account.');
+      const [invitation] = await tx
+        .select({ expiresAt: invitations.expiresAt })
+        .from(invitations)
+        .where(eq(invitations.memberId, member.id));
+      const expiresAt =
+        invitation && Temporal.Instant.fromEpochMilliseconds(invitation.expiresAt.getTime());
+      return {
+        ok: true,
+        household: household.name,
+        name: member.name,
+        account,
+        invitable: member.role === 'adult',
+        // A link that has expired is as good as none.
+        invitationExpiresAt:
+          expiresAt && Temporal.Instant.compare(expiresAt, context.clock.now()) > 0
+            ? expiresAt
+            : null,
+        confirm: !context.recentSignIn,
+        logged: household.firstPlanWeek !== null,
+      };
+    },
+  );
+}
+
+type UnlinkAccountResult = { ok: true } | NotUnlinkable | NotRecent;
+
+/**
+ * A head unlinks a member's account from their profile, at once (ADR-0010 §5): the profile stays,
+ * without an account, and what ends with the link is in `endAccountLink`.
+ */
+export async function unlinkAccount(
+  context: RemovingContext & { queue: JobQueue },
+  input: unknown,
+): Promise<UnlinkAccountResult> {
+  return inHousehold(context.db, context.householdId, async (tx): Promise<UnlinkAccountResult> => {
+    // The household before the member's row, the order Start locks them in.
+    await planningOf(tx, { lock: true });
+    const found = await unlinkable(tx, context, input);
+    if (!found.ok) return found;
+    if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
+    const { id: memberId, accountId } = found.member;
+    await endAccountLink(tx, context, { memberId, accountId, by: context.member.id });
+    return { ok: true };
+  });
+}
+
+type InviteAgainResult =
+  /** The link's token, shown to the head once: only its hash is kept. */
+  { ok: true; token: string; expiresAt: Temporal.Instant } | NotUnlinkable | NotRecent;
+
+/**
+ * A head invites an adult again who can't get back into their account (ADR-0010 §8): a link as any
+ * other, which replaces the one before. Their account stays linked until another accepts it
+ * (ADR-0030 §3).
+ */
+export async function inviteAgain(
+  context: RemovingContext,
+  input: unknown,
+): Promise<InviteAgainResult> {
+  return inHousehold(context.db, context.householdId, async (tx): Promise<InviteAgainResult> => {
+    const found = await unlinkable(tx, context, input);
+    if (!found.ok) return found;
+    if (found.member.role !== 'adult') return { ok: false, error: 'not-allowed' };
+    if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
+    return { ok: true, ...(await makeInvitation(tx, context, found.member.id, context.member.id)) };
+  });
+}

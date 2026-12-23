@@ -1,5 +1,5 @@
 {
-  "id": "452ca6fd-ba7d-4026-9738-1b41709b78a4",
+  "id": "dde5266f-32b8-480a-a63c-0761d1249126",
   "prevId": "d06e2c5b-f8c2-4eb7-bb02-062e8356990b",
   "version": "7",
   "dialect": "postgresql",
@@ -2578,19 +2578,7 @@
           "name": "given_by",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "giver_name": {
-          "name": "giver_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "giver_email": {
-          "name": "giver_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "given_at": {
           "name": "given_at",
@@ -2683,10 +2671,6 @@
         "parental_consents_child": {
           "name": "parental_consents_child",
           "value": "(\"parental_consents\".\"member_id\" is not null and \"parental_consents\".\"child_name\" is null and \"parental_consents\".\"child_birth_date\" is null\n          and \"parental_consents\".\"profile_deleted_at\" is null)\n        or (\"parental_consents\".\"member_id\" is null and \"parental_consents\".\"child_name\" is not null and \"parental_consents\".\"child_name\" <> ''\n          and \"parental_consents\".\"profile_deleted_at\" is not null)"
-        },
-        "parental_consents_giver": {
-          "name": "parental_consents_giver",
-          "value": "(\"parental_consents\".\"given_by\" is not null and \"parental_consents\".\"giver_name\" is null and \"parental_consents\".\"giver_email\" is null)\n        or (\"parental_consents\".\"given_by\" is null and \"parental_consents\".\"giver_name\" is not null\n          and \"parental_consents\".\"giver_email\" is not null and \"parental_consents\".\"giver_email\" <> '')"
         },
         "parental_consents_text": {
           "name": "parental_consents_text",
@@ -4102,7 +4086,7 @@
       "checkConstraints": {
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready', 'device-approved')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready', 'device-approved', 'new-browser')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",
@@ -4633,6 +4617,96 @@
           "value": "\"auth\".\"device_requests\".\"used_at\" is null or \"auth\".\"device_requests\".\"account_id\" is not null"
         }
       },
+      "isRLSEnabled": false
+    },
+    "auth.known_browsers": {
+      "name": "known_browsers",
+      "schema": "auth",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "browser_hash": {
+          "name": "browser_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "known_browsers_account_browser": {
+          "name": "known_browsers_account_browser",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "browser_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "known_browsers_used_at": {
+          "name": "known_browsers_used_at",
+          "columns": [
+            {
+              "expression": "used_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "known_browsers_account_id_accounts_id_fk": {
+          "name": "known_browsers_account_id_accounts_id_fk",
+          "tableFrom": "known_browsers",
+          "tableTo": "accounts",
+          "schemaTo": "auth",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "auth.notification_preferences": {

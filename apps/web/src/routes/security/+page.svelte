@@ -10,6 +10,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { deviceName } from '#lib/device-name.js';
   import { useFactor, waitFor } from '#lib/hooks/use-factor.svelte.js';
   import { usePasskeys } from '#lib/hooks/use-passkeys.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -28,15 +29,6 @@
   let setupHeading = $state<HTMLElement>();
   let codesHeading = $state<HTMLElement>();
   const passkeys = usePasskeys();
-
-  /** A device by its browser and system, as far as they are known. */
-  const name = ({ browser, system }: { browser: string | null; system: string | null }) =>
-    browser || system
-      ? m['security.device']({
-          browser: browser ?? m['security.unknown-browser'](),
-          system: system ?? m['security.unknown-system'](),
-        })
-      : m['security.unknown-device']();
 
   const lastUsed = (days: number) =>
     days < 1 ? m['security.used-today']() : m['security.used-days']({ count: days });
@@ -205,8 +197,10 @@
     if (data.confirmFor === 'remove-member') return m['security.confirmed-member']();
     if (data.confirmFor === 'delete-profile') return m['security.confirmed-profile']();
     if (data.confirmFor === 'data-export') return m['security.confirmed-export']();
+    if (data.confirmFor === 'approve-device') return m['security.confirmed-device']();
     if (data.confirmFor === 'head-role') return m['security.confirmed-head']();
     if (data.confirmFor === 'delete-account') return m['security.confirmed-deletion']();
+    if (data.confirmFor === 'unlink-account') return m['security.confirmed-unlink']();
     return '';
   });
 
@@ -240,7 +234,7 @@
       {#each data.devices as device (device.id)}
         <li class="flex flex-wrap items-center justify-between gap-3 p-4">
           <div id="device-{device.id}">
-            <p class="font-medium">{name(device)}</p>
+            <p class="font-medium">{deviceName(device)}</p>
             <p class="text-sm text-muted-foreground">
               {device.current ? m['security.this-device']() : lastUsed(device.daysSinceUse)}
             </p>
@@ -268,6 +262,12 @@
       </form>
     {/if}
     <p role="status">{status}</p>
+    <a
+      href={resolve('/approve-device')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['security.approve-device']()}
+    </a>
   </section>
 
   <!-- Where confirming it's you can be asked: takes no room while empty, but stays in place to be
@@ -275,6 +275,12 @@
   <p role="status" class="empty:-mb-6">
     {confirmedStatus}
   </p>
+  {#if data.confirmed && data.changeable && data.confirmFor === 'approve-device'}
+    <!-- A code works for minutes, so there is a way straight back (ADR-0010 §4). -->
+    <Button href={resolve('/approve-device')} class="self-start">
+      {m['security.back-to-device']()}
+    </Button>
+  {/if}
 
   {#if data.confirming}
     <!-- For the page that sent someone here: it asks for a sign-in in the last 10 minutes (ADR-0010
@@ -286,10 +292,14 @@
           {m['security.confirm-intro-profile']()}
         {:else if data.confirmFor === 'data-export'}
           {m['security.confirm-intro-export']()}
+        {:else if data.confirmFor === 'approve-device'}
+          {m['security.confirm-intro-device']()}
         {:else if data.confirmFor === 'head-role'}
           {m['security.confirm-intro-head']()}
         {:else if data.confirmFor === 'delete-account'}
           {m['security.confirm-intro-deletion']()}
+        {:else if data.confirmFor === 'unlink-account'}
+          {m['security.confirm-intro-unlink']()}
         {:else}
           {m['security.confirm-intro-member']()}
         {/if}
@@ -487,7 +497,7 @@
           {#each data.passkeys as passkey (passkey.id)}
             <li class="flex flex-wrap items-center justify-between gap-3 p-4">
               <div id="passkey-{passkey.id}">
-                <p class="font-medium">{name(passkey)}</p>
+                <p class="font-medium">{deviceName(passkey)}</p>
                 <p class="text-sm text-muted-foreground">{added(passkey.daysSinceAdded)}</p>
               </div>
               <!-- Asks for a factor first, below the list (ADR-0028 §3). -->
@@ -519,7 +529,7 @@
           class="flex flex-col gap-4"
         >
           <h3 id="remove-passkey" tabindex="-1" bind:this={removeHeading} class="font-semibold">
-            {m['security.remove-passkey-heading']({ device: name(removing) })}
+            {m['security.remove-passkey-heading']({ device: deviceName(removing) })}
           </h3>
           {#key form}
             {#key passkeys.attempts}

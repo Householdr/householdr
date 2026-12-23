@@ -80,6 +80,8 @@ export const load = (async ({ locals, url }) => {
         : null,
     // Right after a head removed a member, who isn't named (ADR-0018 §2, clarification).
     removed: url.searchParams.has('removed'),
+    // Right after a head unlinked a member's account (ADR-0010 §5).
+    unlinked: url.searchParams.has('unlinked'),
     // Right after a head asked a member to become head, or stepped down (ADR-0018 §4).
     proposed: url.searchParams.has('proposed'),
     steppedDown: url.searchParams.has('stepped-down'),

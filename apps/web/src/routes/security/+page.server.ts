@@ -56,7 +56,7 @@ function emailSession(locals: App.Locals): Session {
 /**
  * The session that sets a password (ADR-0010 §2), or confirms it's you, for what still asks for a
  * sign-in in the last 10 minutes (ADR-0010 §6): removing a member, deleting a profile or the account,
- * or a copy of its data.
+ * approving a device, or a copy of the account's data.
  */
 function formSession(locals: App.Locals): Session {
   if (!locals.flags['sign-in']) error(404);
@@ -83,7 +83,9 @@ const confirmingFor = [
   'remove-member',
   'delete-profile',
   'data-export',
+  'approve-device',
   'head-role',
+  'unlink-account',
   'delete-account',
 ] as const;
 

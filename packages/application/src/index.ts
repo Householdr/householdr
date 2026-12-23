@@ -65,6 +65,7 @@ export {
 } from './households/create-household';
 export { finishSetupStep, setupProgress } from './households/setup-steps';
 export { startHousehold, startOptions } from './households/start-household';
+export { accountToUnlink, inviteAgain, unlinkAccount } from './households/unlink-account';
 export {
   acceptInvitation,
   invite,

@@ -37,6 +37,8 @@ const tokenLinkPages = new Set([
   '/unsubscribe',
   '/change-email/[token]',
   '/change-email',
+  '/approve-device/[code]',
+  '/approve-device',
 ]);
 
 /**
@@ -98,6 +100,10 @@ const open = new Set([
   '/sign-in/passkey/options',
   '/sign-in/passkey',
   '/sign-in/two-factor',
+  '/sign-in/device',
+  '/sign-in/device/session',
+  // The link in a waiting device's QR code; the page it leads to needs a session (ADR-0010 §4).
+  '/approve-device/[code]',
   '/forgot-password',
   '/reset-password',
   '/reset-password/passkey/options',

@@ -11,12 +11,14 @@ import {
   type Database,
   type Transaction,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { deleteProfile } from '../households/delete-profile';
+import { acceptInvitation } from '../households/invitations';
 import { leaveHousehold } from '../households/leave';
+import { inviteAgain, unlinkAccount } from '../households/unlink-account';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { planningOf } from '../plans/planning';
@@ -29,10 +31,15 @@ import { accountDeletionOf, deleteAccount } from './delete-account';
 
 let db: Database;
 let close: () => Promise<void>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
+  queue = await startTestQueue(db);
 });
-afterAll(() => close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await close();
+});
 
 const clock = settableClock(Temporal.Instant.from('2026-10-09T08:00:00Z'));
 const week = '2026-10-05';
@@ -290,6 +297,41 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
         },
       ]);
     }
+  });
+
+  it('leaves a profile it was unlinked from as it is, and ends its guardianships (ADR-0030 §3)', async () => {
+    const h = await published();
+    const alex = await accountOf(h, h.alex);
+    await guards(h, await add(h, 'Kim', null, true), alex, true);
+    const head = { ...h.head, queue, recentSignIn: true };
+    expect(await unlinkAccount(head, { member: h.alex })).toEqual({ ok: true });
+    const unlinked = await memberOf(h, h.alex);
+    expect(unlinked).toMatchObject({ leftAt: null, accountId: null, hadAccount: true });
+    expect(await pageOf(alex)).toMatchObject({
+      households: [],
+      children: [{ name: null, household: null }],
+    });
+    expect(await erase(alex)).toEqual({ ok: true });
+    expect(await exists(alex)).toBe(false);
+    expect(await memberOf(h, h.alex)).toEqual(unlinked);
+    expect(await h.inIt((tx) => tx.select().from(profileGuardians))).toEqual([]);
+  });
+
+  it('ends the membership of someone invited again too, and the link they were sent', async () => {
+    const h = await published();
+    const alex = await accountOf(h, h.alex);
+    const head = { ...h.head, queue, recentSignIn: true };
+    const invited = await inviteAgain(head, { member: h.alex });
+    if (!invited.ok) throw new Error(invited.error);
+    expect(await erase(alex)).toEqual({ ok: true });
+    expect(await memberOf(h, h.alex)).toMatchObject({ accountId: null, formerAccountId: null });
+    const elsewhere = await published();
+    const accepting = await accountOf(elsewhere, elsewhere.alex);
+    await db.update(accounts).set({ emailVerified: true }).where(eq(accounts.id, accepting));
+    expect(await acceptInvitation({ db, clock, queue }, accepting, invited.token)).toEqual({
+      ok: false,
+      error: 'expired',
+    });
   });
 
   it('isn’t stopped by an account without a name', async () => {

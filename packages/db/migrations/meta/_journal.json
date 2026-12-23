@@ -600,8 +600,22 @@
     {
       "idx": 85,
       "version": "7",
-      "when": 1798046411590,
-      "tag": "0085_consent-giver",
+      "when": 1798046767592,
+      "tag": "0085_known-browsers",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798046970183,
+      "tag": "0086_account-unlinking",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798047511430,
+      "tag": "0087_consent-giver",
       "breakpoints": true
     }
   ]

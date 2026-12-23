@@ -3,6 +3,7 @@ import type { InvitationSignUpContext } from '@householdr/auth';
 import {
   createTestAccount,
   signUpLinkTo,
+  startTestQueue,
   testAuthenticator,
   testSignInContext,
   type TestAuthenticator,
@@ -17,13 +18,18 @@ import { POST as start } from './options/+server';
 // real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 let context: InvitationSignUpContext;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(context) }));
 beforeAll(async () => {
   test = await testSignInContext();
-  context = { ...test.context, terms: null };
+  queue = await startTestQueue(test.context.db);
+  context = { ...test.context, terms: null, queue };
 });
-afterAll(() => test.close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await test.close();
+});
 
 const site = 'https://householdr.example.org';
 const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';

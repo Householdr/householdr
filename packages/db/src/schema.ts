@@ -191,6 +191,12 @@ export const members = pgTable(
      */
     hadAccount: boolean().notNull().default(false),
     /**
+     * When an account was last unlinked from the profile, by a head or by a new invitation: exact
+     * completion times, and the points of each task, from before it aren't shown to the account linked
+     * now (ADR-0030 §3).
+     */
+    unlinkedAt: timestamp({ withTimezone: true }),
+    /**
      * Whether the household's last head named them head as they left, and they haven't yet said
      * whether they take it on: they hold the role meanwhile, and declining passes it on (ADR-0018
      * §2, clarification).
@@ -240,8 +246,9 @@ export const members = pgTable(
 );
 
 /**
- * The invitation link of a profile without an account (ADR-0010 §5): one per profile, since making
- * a new one replaces the old, and only the hash of its token, which is in the link alone (SEC-7).
+ * The invitation link of a profile without an account, or of one whose person is invited again
+ * (ADR-0010 §5, §8): one per profile, since making a new one replaces the old, and only the hash of
+ * its token, which is in the link alone (SEC-7).
  */
 export const invitations = pgTable(
   'invitations',
@@ -256,8 +263,21 @@ export const invitations = pgTable(
     tokenHash: text().notNull().unique('invitations_token_hash'),
     /** A link works for 7 days (ADR-0010 §5). */
     expiresAt: timestamp({ withTimezone: true }).notNull(),
+    /**
+     * The head who invited the person again while the profile has an account: accepting ends that
+     * account's link, as done by them (ADR-0030 §3). Null for a profile without an account.
+     */
+    invitedAgainBy: uuid(),
   },
-  (t) => [householdOnly(t.householdId), index('invitations_household').on(t.householdId)],
+  (t) => [
+    householdOnly(t.householdId),
+    index('invitations_household').on(t.householdId),
+    foreignKey({
+      name: 'invitations_invited_again_by',
+      columns: [t.householdId, t.invitedAgainBy],
+      foreignColumns: [members.householdId, members.id],
+    }).onDelete('cascade'),
+  ],
 );
 
 /**
@@ -486,6 +506,11 @@ export type ActivityAction =
   /** Once it has started, a head deleted a former member's profile, never whose (ADR-0012 §6). */
   | 'profile.deleted'
   /**
+   * A head unlinked its subject's account from their profile, or invited them again and another
+   * account accepted, once the household has started (ADR-0010 §5, ADR-0030 §3).
+   */
+  | 'account.unlinked'
+  /**
    * Its subject became head: they accepted a head's proposal (ADR-0010 §3, ADR-0018 §5). It is by
    * the head who proposed them.
    */
@@ -525,7 +550,8 @@ const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given
 const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.picked-up',
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
-  'member.promoted', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected'`);
+  'member.promoted', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
+  'account.unlinked'`);
 
 /**
  * What was set before the household started, which its start entry lists
@@ -635,7 +661,7 @@ export const activityLog = pgTable(
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
-        'profile.deleted')`,
+        'profile.deleted', 'account.unlinked')`,
     ),
     // The actions about a task name it, and only they.
     check(

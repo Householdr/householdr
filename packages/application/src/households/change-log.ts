@@ -14,6 +14,7 @@ type SetForMember = Extract<
   | 'unavailable.ended'
   | 'member.removed'
   | 'profile.deleted'
+  | 'account.unlinked'
   | 'profile.corrected'
   | 'swap.proposed'
   | 'swap.answered'
@@ -27,7 +28,10 @@ type SetForMember = Extract<
  * other and the change is either listed at Start or logged on its own, never neither. Call it
  * before locking a member's row, the order Start locks them in.
  */
-export async function changeLog(tx: Transaction, context: HouseholdContext) {
+export async function changeLog(
+  tx: Transaction,
+  context: Pick<HouseholdContext, 'householdId' | 'clock'> & { member: { id: string } },
+) {
   const { firstWeek } = await planningOf(tx, { lock: true });
   return async (action: SetForMember, subjectId: string | null) => {
     if (!firstWeek) return;

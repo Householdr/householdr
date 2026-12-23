@@ -169,6 +169,27 @@ export const deviceRequests = auth.table(
   ],
 );
 
+/**
+ * A browser that signed in to an account (ADR-0010 §2, clarification), so its holder is e-mailed
+ * about a sign-in from another one: only a keyed hash of the browser's cookie and the account.
+ * Deleted a year after its last sign-in (ADR-0012 §5).
+ */
+export const knownBrowsers = auth.table(
+  'known_browsers',
+  {
+    id: key(),
+    accountId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    browserHash: text().notNull(),
+    usedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('known_browsers_account_browser').on(t.accountId, t.browserHash),
+    index('known_browsers_used_at').on(t.usedAt),
+  ],
+);
+
 /** What a security record is of (ADR-0012 §2). */
 export type SecurityRecordKind = 'sign-in' | 'device-approval';
 
@@ -304,8 +325,10 @@ export type AccountEmailKind =
   | 'two-factor-on'
   | 'two-factor-off'
   | 'recovery-codes-changed'
+  | 'account-unlinked'
   | 'data-export-ready'
-  | 'device-approved';
+  | 'device-approved'
+  | 'new-browser';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
 export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;
@@ -327,7 +350,7 @@ export const accountEmails = auth.table(
   (t) => [
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready', 'device-approved')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to

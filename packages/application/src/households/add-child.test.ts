@@ -161,6 +161,7 @@ describe('addChild (ADR-0007 §2, ADR-0010 §9)', () => {
           correctable: true,
           proposable: false,
           headProposal: null,
+          unlinkable: false,
         },
         {
           id: added.memberId,
@@ -173,6 +174,7 @@ describe('addChild (ADR-0007 §2, ADR-0010 §9)', () => {
           correctable: true,
           proposable: false,
           headProposal: null,
+          unlinkable: false,
         },
       ],
       mayAddMembers: true,
