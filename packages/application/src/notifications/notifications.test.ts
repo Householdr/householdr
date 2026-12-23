@@ -834,7 +834,7 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
     for (const successor of ['alex', '']) {
       const h = await household();
       await underWay(h);
-      const leaving = { shownAs: 'name', successor: successor && h.alex };
+      const leaving = { shownAs: 'name', successor: successor && h.alex, expected: h.alex };
       expect(await leaveHousehold(h.head, leaving)).toEqual({ ok: true });
       expect(await ended(h)).toEqual([{ to: 'Alex', push: null, email: null }]);
     }
@@ -867,7 +867,9 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
   it('tells nobody that they are head when the role passes by the rule, who isn’t asked', async () => {
     const h = await household();
     await underWay(h);
-    expect(await leaveHousehold(h.head, { shownAs: 'name' })).toEqual({ ok: true });
+    expect(await leaveHousehold(h.head, { shownAs: 'name', expected: h.alex })).toEqual({
+      ok: true,
+    });
     const named = await h.inIt((tx) =>
       tx.select().from(notifications).where(eq(notifications.kind, 'head.named')),
     );
@@ -877,7 +879,10 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
   it('tells nobody when leaving closes the household', async () => {
     const h = await household();
     await h.inIt((tx) => tx.update(members).set({ accountId: null }).where(eq(members.id, h.alex)));
-    expect(await leaveHousehold(h.head, { shownAs: 'name' })).toEqual({ ok: true, closed: true });
+    expect(await leaveHousehold(h.head, { shownAs: 'name', expected: 'closes' })).toEqual({
+      ok: true,
+      closed: true,
+    });
     expect(await ended(h)).toEqual([]);
   });
 
