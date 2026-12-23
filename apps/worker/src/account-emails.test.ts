@@ -477,7 +477,7 @@ describe('Download my data (ADR-0012 §6, clarification)', () => {
   const asked = async () => {
     const account = await newAccount();
     const queue = await workQueues(context);
-    const asking = { ...test.context, account: account.id, queue };
+    const asking = { ...test.context, account: account.id, queue, recentSignIn: true };
     expect(await askDataExport(asking)).toEqual({ ok: true });
     return { ...account, queue, asking };
   };

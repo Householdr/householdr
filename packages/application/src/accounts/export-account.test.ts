@@ -468,7 +468,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
           date: '2026-10-08',
           at: '2026-10-08T08:00:00.000Z',
           loggedBy: { me: true },
-          doneBy: expect.arrayContaining([{ me: true }, { name: 'Robin' }]) as unknown[],
+          doneBy: expect.arrayContaining([{ me: true }, { name: 'Robin' }]) as unknown as unknown[],
           points: 20,
         },
       ],
@@ -893,7 +893,9 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
     const shared = await exported(h, alex);
     expect(shared.households[0]?.memberships).toMatchObject([
       {
-        completions: [{ doneBy: expect.arrayContaining([{ me: true }, { name: 'Robin' }]) }],
+        completions: [
+          { doneBy: expect.arrayContaining([{ me: true }, { name: 'Robin' }]) as unknown },
+        ],
         swaps: [{ from: { me: true }, to: { name: 'Robin' } }],
       },
     ]);
@@ -910,14 +912,14 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
             completions: [
               {
                 loggedBy: { me: true },
-                doneBy: expect.arrayContaining([{ me: true }, { member: true }]),
+                doneBy: expect.arrayContaining([{ me: true }, { member: true }]) as unknown,
               },
             ],
             swaps: [{ from: { me: true }, to: { member: true } }],
             activity: expect.arrayContaining([
               expect.objectContaining({ by: { member: true }, member: { me: true } }),
               expect.objectContaining({ by: { me: true }, member: { member: true } }),
-            ]),
+            ]) as unknown,
           },
         ],
       },
@@ -949,7 +951,7 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
             name: 'Alex',
             leftOn: '2026-10-08',
             shownAs: 'name',
-            completions: [{ doneBy: expect.arrayContaining([{ name: 'Robin' }]) }],
+            completions: [{ doneBy: expect.arrayContaining([{ name: 'Robin' }]) as unknown }],
           },
           { name: 'Lex', leftOn: null, joinedOn: '2026-10-20' },
         ],
