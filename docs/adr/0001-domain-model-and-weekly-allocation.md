@@ -103,11 +103,20 @@ the week by default, which makes balancing easier.
 > counts from the next draft, as a share's does (§4), and a member's constraints go with them.
 
 > **Clarification (2026-12-23):** "counts from the next draft" means that a change of a task's
-> **minimum age** or **constraints** changes nothing in a plan already made. When some of a
-> published plan's work is allocated again ([ADR-0006](0006-plan-lifecycle-and-completion.md) §3),
-> because someone can't or is no longer in the household, it goes by the rules as they are **at that
-> moment**: a plan doesn't keep those it was drafted by, and nobody is given a task a head has
-> excluded them from since.
+> **minimum age** or **constraints** by itself moves nothing in a plan already made. The rules count as
+> they are **at that moment** when a task of such a plan goes to someone else; a plan doesn't keep
+> those it was drafted by:
+>
+> - **allocated again** after publishing ([ADR-0006](0006-plan-lifecycle-and-completion.md) §3),
+>   because someone can't or is no longer in the household: all of them count, so nobody is given a
+>   task a head has excluded them from since;
+> - **swapped** or **picked up**: `excluded` and the minimum age count, and it is refused
+>   ([ADR-0002](0002-balance-ledger.md) §4–§5, clarifications);
+> - **moved** by a head: `excluded` and the minimum age count, and the head is warned (§7,
+>   clarification).
+>
+> Constraints stay for heads to see: a refusal tells a member only that the task isn't for them, and
+> tells nobody else anything.
 
 ### 4. Shares
 
@@ -243,6 +252,11 @@ Deterministic greedy allocation, run when the week's draft plan is generated, an
 > A change of a **link** counts as a change of a task's constraints does (§3, clarification): it changes
 > nothing in a plan already made, and work allocated again after publishing goes by the links as they
 > are at that moment.
+
+> **Clarification (2026-12-23):** a head who moves an occurrence, in a draft or after publishing, to a
+> member who is `excluded` or younger than the task's minimum age on the first day of the plan week,
+> unless allowed or bound (§3), gets a **warning** that says which, and can go ahead. Being away or
+> having a share of 0 gives no warning.
 
 ## Alternatives considered
 

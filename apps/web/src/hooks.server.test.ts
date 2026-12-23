@@ -108,6 +108,8 @@ describe('the security headers (ADR-0017 §4)', () => {
     for (const route of [
       '/reset-password/[token]',
       '/reset-password',
+      '/reset-password/passkey/options',
+      '/reset-password/passkey',
       '/sign-up/[token]',
       '/sign-up/household',
       '/sign-up/household/passkey/options',
@@ -147,7 +149,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'profile-corrections': false,
       'profile-deletion': false,
       'email-change': false,
-      'data-export': false,
       'former-households': false,
     });
   });
@@ -169,7 +170,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'profile-corrections': false,
       'profile-deletion': false,
       'email-change': false,
-      'data-export': false,
       'former-households': false,
     });
   });
@@ -249,6 +249,8 @@ describe('the guard (ADR-0017 §2)', () => {
       '/sign-in/two-factor',
       '/forgot-password',
       '/reset-password',
+      '/reset-password/passkey/options',
+      '/reset-password/passkey',
       '/reset-password/[token]',
       '/sign-up',
       '/sign-up/[token]',

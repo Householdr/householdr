@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { HouseholdCalendar } from '../schedules/week';
-import { isEligible, type Candidate, type Constraint, type TaskRules } from './eligibility';
+import {
+  isEligible,
+  ruleAgainst,
+  type Candidate,
+  type Constraint,
+  type TaskRules,
+} from './eligibility';
 
 const date = (iso: string) => Temporal.PlainDate.from(iso);
 const at = (iso: string) => Temporal.ZonedDateTime.from(`${iso}[Europe/Brussels]`);
@@ -97,5 +103,36 @@ describe('isEligible (ADR-0001 §7)', () => {
     expect(eligible(until19, task())).toBe(true);
     expect(eligible(allEvening, task())).toBe(false);
     expect(eligible(allEvening, task(undefined, [['ann', 'bound']]))).toBe(false);
+  });
+});
+
+describe('ruleAgainst (ADR-0001 §3, §7)', () => {
+  const against = (member: Candidate, rules: TaskRules) =>
+    ruleAgainst(member, rules, date('2026-10-12'));
+
+  it('says which rule keeps a task from a member, or none', () => {
+    expect(against(adult, task(16))).toBeNull();
+    expect(against(adult, task(undefined, [['ann', 'excluded']]))).toBe('excluded');
+    expect(against(child('2014-10-12'), task(12))).toBeNull();
+    expect(against(child('2014-10-13'), task(12))).toBe('too-young');
+    expect(against(child('2014-10-13'), task(12, [['sam', 'excluded']]))).toBe('excluded');
+  });
+
+  it('lets a head allow a younger child, or bind them', () => {
+    for (const constraint of ['allowed', 'bound'] as const) {
+      expect(against(child('2018-01-01'), task(12, [['sam', constraint]]))).toBeNull();
+    }
+  });
+
+  it('counts neither being away nor a share of 0', () => {
+    const away = {
+      ...adult,
+      fairFraction: 0,
+      availability: {
+        absences: [{ from: date('2026-10-12'), to: date('2026-10-18') }],
+        unavailable: [],
+      },
+    };
+    expect(against(away, task())).toBeNull();
   });
 });

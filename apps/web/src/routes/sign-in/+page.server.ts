@@ -12,7 +12,11 @@ function needsFlag(locals: App.Locals) {
 export const load: PageServerLoad = ({ locals, url }) => {
   needsFlag(locals);
   // After a new password was saved through a reset link (ADR-0010 §8).
-  return { passwordChanged: url.searchParams.get('password') === 'changed' };
+  return {
+    passwordChanged: url.searchParams.get('password') === 'changed',
+    // Or after a new passkey was registered through one.
+    passkeyAdded: url.searchParams.get('passkey') === 'added',
+  };
 };
 
 export const actions = {
