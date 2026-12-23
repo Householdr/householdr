@@ -91,8 +91,7 @@ const founded = async (minutesAgo = 1) => {
   const sam = await account('sam');
   const joined = await acceptInvitation({ ...test.context, queue }, sam.id, invited.token);
   if (!joined.ok) throw new Error(`Not joined: ${joined.error}`);
-  const flags = { onboarding: true, 'account-unlinking': true };
-  const locals = { flags, session, membership: { householdId, member: head } };
+  const locals = { session, membership: { householdId, member: head } };
   return { locals, params: { household: householdId, member: added.memberId }, sam };
 };
 
@@ -159,7 +158,7 @@ describe('the page about a member’s account (ADR-0010 §5, §8)', () => {
     expect(await send('invite', h)).toEqual(back);
   });
 
-  it('refuses a head’s own account, and is nothing without its flag (CODE-20)', async () => {
+  it('refuses a head’s own account', async () => {
     const h = await founded();
     const own = {
       ...h,
@@ -167,10 +166,5 @@ describe('the page about a member’s account (ADR-0010 §5, §8)', () => {
     };
     expect(await page(own)).toBe(403);
     expect(await send('unlink', own)).toBe(403);
-    const off = { ...h, locals: { ...h.locals, flags: { onboarding: true } } };
-    expect(await page(off)).toBe(404);
-    expect(await send('unlink', off)).toBe(404);
-    expect(await send('invite', off)).toBe(404);
-    expect(await send('revoke', off)).toBe(404);
   });
 });

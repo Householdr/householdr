@@ -5,7 +5,7 @@ import type { Actions, PageServerLoad } from './$types';
 
 /** The member a head is asked to confirm proposing as head (ADR-0010 §3, clarification). */
 export const load = (async ({ locals, params }) => {
-  const result = await memberToPropose(await signInContext(locals, 'head-proposals'), {
+  const result = await memberToPropose(await signInContext(locals), {
     member: params.member,
   });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
@@ -16,7 +16,7 @@ export const load = (async ({ locals, params }) => {
 export const actions = {
   // Asks the member, then shows the household, which lists them as asked (ADR-0010 §3).
   default: async ({ locals, params }) => {
-    const result = await proposeHead(await signInContext(locals, 'head-proposals'), {
+    const result = await proposeHead(await signInContext(locals), {
       member: params.member,
     });
     if (result.ok) redirect(303, `/households/${params.household}?proposed`);
