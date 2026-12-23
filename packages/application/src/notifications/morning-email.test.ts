@@ -606,13 +606,22 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
     expect((await savedOf(db, account)).emailFallback).toBe(false);
   });
 
-  it('works for 30 days from its e-mail, and never with a made-up token', async () => {
+  it('works for at least 30 days from its e-mail, until that day ends in UTC, and never made up', async () => {
     const { h, account, context, job } = await household();
     await choose(account, { channels: { 'plan.drafted': 'email' } });
     h.clock.advance(h.clock.now().until(friday));
     const token = (await prepareMorningEmail(context, job))?.unsubscribe;
     const links = { db, clock: h.clock };
+    const [stored] = await db
+      .select({ expiresAt: unsubscribeTokens.expiresAt })
+      .from(unsubscribeTokens)
+      .where(eq(unsubscribeTokens.accountId, account));
+    expect(stored?.expiresAt.toISOString()).toBe('2026-11-09T00:00:00.000Z');
     h.clock.advance({ hours: 30 * 24 });
+    expect(await unsubscribeLinkWorks(links, token)).toBe(true);
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-11-08T23:59:59.999Z')));
+    expect(await unsubscribeLinkWorks(links, token)).toBe(true);
+    h.clock.advance({ milliseconds: 1 });
     expect(await unsubscribe(links, token)).toEqual({ ok: false, error: 'expired' });
     expect(await unsubscribe(links, 'made-up')).toEqual({ ok: false, error: 'expired' });
     expect(await unsubscribe(links, undefined)).toEqual({ ok: false, error: 'expired' });

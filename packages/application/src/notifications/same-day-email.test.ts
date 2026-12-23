@@ -13,6 +13,7 @@ import {
   type Database,
   type JobQueue,
   type Jobs,
+  unsubscribeTokens,
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import type { NotificationKind } from '@householdr/domain';
@@ -620,6 +621,16 @@ describe('the daily ceiling (ADR-0014 §4–§5, clarifications)', () => {
 });
 
 describe('the unsubscribe link of a same-day e-mail (ADR-0014 §6, ADR-0017 §4, clarifications)', () => {
+  it('expires at the end of a day in UTC, so its expiry doesn’t show when it went (ADR-0012 §5)', async () => {
+    const { context, alex, job } = await given();
+    expect(await prepareSameDayEmail(context, job)).not.toBeNull();
+    const [stored] = await db
+      .select({ expiresAt: unsubscribeTokens.expiresAt })
+      .from(unsubscribeTokens)
+      .where(eq(unsubscribeTokens.accountId, alex.id));
+    expect(stored?.expiresAt.toISOString()).toMatch(/T00:00:00\.000Z$/);
+  });
+
   it('waits for a change of the account that drops its links, and is for the new address', async () => {
     const { h, context, alex, job } = await given();
     const address = `new-${alex.id}@example.org`;

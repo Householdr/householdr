@@ -110,6 +110,10 @@ A CSP violation during end-to-end tests fails the test (§10).
 > page like the others: the token moves into a cookie and out of the address bar, and the page
 > sends `Referrer-Policy: same-origin`.
 
+> **Clarification (2026-12-23):** an **unsubscribe link** lasts at least 30 days, until the end of
+> that day in UTC, so its stored expiry doesn't show the moment its e-mail went
+> ([ADR-0012](0012-privacy-and-data-protection.md) §5, clarification).
+
 ### 5. Rate limits and abuse
 
 | What | Limit (initial values, tuned with use) |
