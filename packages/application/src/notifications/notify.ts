@@ -1,4 +1,11 @@
-import { assignments, members, notifications, plans, type Transaction } from '@householdr/db';
+import {
+  assignments,
+  members,
+  notifications,
+  plans,
+  profileGuardians,
+  type Transaction,
+} from '@householdr/db';
 import {
   gatheredAt,
   joinsChanges,
@@ -12,8 +19,8 @@ import { and, desc, eq, inArray, min } from 'drizzle-orm';
 
 /** A notification about a plan: what happened, to the plan of which week, and in which swap. */
 interface PlanNotification {
-  /** Never one about the membership, which has no plan (`notifyMembershipEnded`). */
-  event: Exclude<NotificationEvent, { kind: 'membership.ended' }>;
+  /** Never one about the membership or a guardianship, which have no plan. */
+  event: Exclude<NotificationEvent, { kind: 'membership.ended' | 'guardianship.ended' }>;
   /** The first day of the plan's week. */
   week: Temporal.PlainDate;
   /** For a swap's notification, the swap. */
@@ -104,6 +111,41 @@ export async function notifyMembershipEnded(
       kind: 'membership.ended' as const,
       at: new Date(at.epochMilliseconds),
       subjectId: kept ? member : null,
+      pushAfter: null,
+      emailAfter: null,
+    })),
+  );
+}
+
+/**
+ * Writes inside `tx` that child profile `member` became an adult's at `at`, which ends its
+ * guardianship (ADR-0029): to its guardians in the household, never `actor`, the head who made the
+ * change, and in their lists only (ADR-0014 §2, clarification). Its caller ends the guardianship
+ * after.
+ */
+export async function notifyGuardianshipEnded(
+  tx: Transaction,
+  { householdId, at, actor }: { householdId: string; at: Temporal.Instant; actor: string },
+  member: string,
+) {
+  const guardians = await tx
+    .select({ id: members.id })
+    .from(profileGuardians)
+    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
+    .where(eq(profileGuardians.memberId, member));
+  const told = recipients(
+    { kind: 'guardianship.ended', guardians: new Set(guardians.map(({ id }) => id)) },
+    await notifiable(tx),
+    actor,
+  );
+  if (told.length === 0) return;
+  await tx.insert(notifications).values(
+    told.map((memberId) => ({
+      householdId,
+      memberId,
+      kind: 'guardianship.ended' as const,
+      at: new Date(at.epochMilliseconds),
+      subjectId: member,
       pushAfter: null,
       emailAfter: null,
     })),

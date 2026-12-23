@@ -215,14 +215,19 @@ describe('deleteProfile (ADR-0012 §6)', () => {
       .values({ name: 'Pat', email: 'pat@example.org', culture: 'en-BE' })
       .returning({ id: accounts.id });
     if (!account) throw new Error('No account');
-    // A guardian who isn't a member, so the profile alone ties them to the household.
-    await h.inIt((tx) =>
-      tx
+    // A guardian who was a member and left, so has no say (ADR-0029).
+    const { householdId } = h;
+    const left = { householdId, name: 'Pat', role: 'adult' as const, formerAccountId: account.id };
+    await h.inIt(async (tx) => {
+      await tx.insert(members).values({ ...left, leftAt: new Date('2026-10-07T10:00:00Z') });
+      await tx
         .insert(profileGuardians)
-        .values({ householdId: h.householdId, memberId: h.kim, accountId: account.id }),
-    );
+        .values({ householdId, memberId: h.kim, accountId: account.id });
+    });
     expect(await accountDataHouseholds(db, account.id)).toEqual([h.householdId]);
     expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+    // Without their own former membership, nothing ties them to it.
+    await h.inIt((tx) => tx.delete(members).where(eq(members.formerAccountId, account.id)));
     expect(await accountDataHouseholds(db, account.id)).toEqual([]);
     expect(await row(h, h.kim)).toMatchObject({ accountId: null, formerAccountId: null });
   });
@@ -541,6 +546,7 @@ describe('profileToDelete (ADR-0012 §6)', () => {
       name: 'Kim',
       consent: true,
       birthDate: true,
+      guarded: false,
       confirm: false,
       logged: true,
     });

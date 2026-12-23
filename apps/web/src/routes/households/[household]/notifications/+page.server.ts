@@ -11,6 +11,7 @@ import type { PageServerLoad } from './$types';
 function aboutData(about: NotificationAbout): NotificationAbout<string, string> {
   switch (about.kind) {
     case 'membership.ended':
+    case 'guardianship.ended':
     case 'head.named':
     case 'head.proposed':
       return about;
