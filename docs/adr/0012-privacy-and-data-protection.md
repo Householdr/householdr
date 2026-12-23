@@ -335,7 +335,8 @@ by the fewest people possible, and every such access is logged with its reason.
 > deleted. The account's id leaves the log with the account; the case number stays.
 
 > **Clarification (2026-12-23):** a **browser that signed in** (§2, clarification) is kept for **1 year**
-> after its last sign-in to the account, or until the account is deleted.
+> after its last sign-in to the account, or until the account is deleted, or recovered from another
+> browser ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §8).
 
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
