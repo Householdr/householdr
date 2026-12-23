@@ -273,6 +273,30 @@ describe('adding a passkey (ADR-0010 §2)', () => {
     expect(await waiting(person.session.accountId)).toEqual([]);
   });
 
+  it('asks for a passkey that verifies the person, and refuses one made without (§2, clarification)', async () => {
+    const person = await signedIn();
+    await confirmed(person);
+    const options = await passkeyOptions(
+      context,
+      person.session,
+      tokenOf(person.session),
+      headersWith(person.cookie),
+    );
+    expect(options.ok && options.options).toMatchObject({
+      authenticatorSelection: { userVerification: 'required' },
+    });
+    const authenticator = testAuthenticator();
+    const factor = testPasswordFactor(password);
+    const adding = () =>
+      addTestPasskey(context, person.session, person.cookie, client, factor, authenticator);
+    authenticator.verifies = false;
+    expect(await adding()).toEqual({ ok: false, error: 'failed' });
+    expect(await accountPasskeys(context, person.session)).toEqual([]);
+    expect(await waiting(person.session.accountId)).toEqual([]);
+    authenticator.verifies = true;
+    expect(await adding()).toEqual({ ok: true });
+  });
+
   it('checks it against the site’s own address, not the one the request names', async () => {
     const person = await signedIn();
     await confirmed(person);

@@ -189,6 +189,10 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
         rpID: new URL(baseUrl).hostname,
         rpName: 'Householdr',
         origin: new URL(baseUrl).origin,
+        // A passkey is two factors because the device also checks who holds it, with a fingerprint,
+        // a face, a PIN or its screen lock (ADR-0010 §2, clarification). The library asks browsers
+        // for that, and refuses every new passkey and every answer that says it wasn't done.
+        authenticatorSelection: { userVerification: 'required' },
         // Signing up makes the account's first passkey before the account exists (ADR-0010 §1, §3,
         // clarification). Anywhere else a passkey needs the session of its account, which
         // `passkeys.ts` checks has confirmed adding it with a factor (ADR-0028 §3).
