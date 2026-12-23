@@ -46,13 +46,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'schedule-seasons': {
-    kind: 'release',
-    description:
-      'Rules of an advanced schedule that keep to part of the year (ADR-0004 §2, §3, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'push-notifications': {
     kind: 'kill-switch',
     description:
