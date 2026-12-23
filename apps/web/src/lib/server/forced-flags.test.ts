@@ -13,7 +13,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     reminders: true,
     'account-unlinking': false,
     'head-proposals': false,
-    'account-suspension': false,
     'email-change': false,
     'account-deletion': false,
   };

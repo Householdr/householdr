@@ -1,15 +1,13 @@
 // The operator's commands (ADR-0018 §8, clarifications), run by hand in the worker's container:
 // docs/self-hosting.md says how. They print ids and counts, never a name or an address (SEC-3).
-import { setTimeout } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { flagSource, systemClock } from '@householdr/adapters';
+import { systemClock } from '@householdr/adapters';
 import {
   closePausedHousehold,
   connect,
   inviteHeadAgain,
   type Clock,
   type Database,
-  type Flags,
 } from '@householdr/application';
 import { liftSuspension, suspendAccount } from '@householdr/auth';
 
@@ -32,7 +30,6 @@ const refused = (...lines: string[]): Answer => ({ ok: false, lines });
 interface OperatorContext {
   db: Database;
   clock: Clock;
-  flags: Flags;
   origin: string;
 }
 
@@ -100,8 +97,6 @@ async function suspend(
   context: OperatorContext,
   values: { email?: string; reason?: string; case?: string; confirm: boolean },
 ): Promise<Answer> {
-  // Lifting has no flag: what is suspended can always be undone (CODE-20).
-  if (!context.flags.isOn('account-suspension')) return refused('Refused: not released');
   const { email, reason, case: caseNumber, confirm } = values;
   const result = await suspendAccount(
     context,
@@ -136,15 +131,9 @@ async function main(args: string[], env: Record<string, string | undefined>) {
   const url = env.DATABASE_URL;
   const origin = env.ORIGIN;
   if (!url || !origin) throw new Error('Set DATABASE_URL and ORIGIN (.env.example).');
-  const flags = flagSource(env);
-  // Flags from Flipt arrive a moment after it starts (ADR-0015 §4).
-  for (let tries = 0; env.FLIPT_URL && tries < 50; tries++) {
-    if (flags.isOn('account-suspension')) break;
-    await setTimeout(100);
-  }
   const { db, close } = await connect(url, () => undefined);
   try {
-    const answer = await operate({ db, clock: systemClock, flags, origin }, args);
+    const answer = await operate({ db, clock: systemClock, origin }, args);
     process.stdout.write(`${answer.lines.join('\n')}\n`);
     return answer.ok;
   } finally {
@@ -152,5 +141,4 @@ async function main(args: string[], env: Record<string, string | undefined>) {
   }
 }
 
-// Exits by itself: the connection to Flipt would keep it running.
 if (import.meta.main) process.exit((await main(process.argv.slice(2), process.env)) ? 0 : 1);

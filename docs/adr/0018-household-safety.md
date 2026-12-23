@@ -410,6 +410,12 @@ These are excluded on purpose, however often they are requested:
   > entry in the activity log (§5), as nobody in the household did it. While a household is paused, no
   > other invitation to it works.
 
+  > **Clarification (2026-12-23):** suspending an account is built, with its commands for the
+  > operator. This replaces "isn't built yet" and "isn't built before that" in the clarifications
+  > above. What was still to decide there is in
+  > [ADR-0030](0030-recovery-codes-for-every-account.md) §3 and §4. Suspending a whole household still
+  > isn't built.
+
 ## Alternatives considered
 
 - **Heads as full administrators of other adults' accounts.** Simpler to explain, and it matches how

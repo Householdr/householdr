@@ -1,5 +1,4 @@
-import { createHousehold, type Flags } from '@householdr/application';
-import { settableFlags } from '@householdr/application/testing';
+import { createHousehold } from '@householdr/application';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { operate } from './operator';
@@ -13,13 +12,11 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const released = settableFlags({ 'account-suspension': true });
-const run = (line: string, flags: Flags = released) =>
+const run = (line: string) =>
   operate(
     {
       db: test.context.db,
       clock: test.context.clock,
-      flags,
       origin: 'https://householdr.example.org',
     },
     line.split(' '),
@@ -76,17 +73,6 @@ describe('the operator’s commands', () => {
       ok: true,
       lines: [`Lifted: account ${id}`],
     });
-  });
-
-  it('suspend nobody while the flag is off, but still lift (CODE-20)', async () => {
-    const { email } = await head();
-    const suspend = `suspend --email ${email} --reason misuse --case 7 --confirm`;
-    expect(await run(suspend, settableFlags())).toEqual({
-      ok: false,
-      lines: ['Refused: not released'],
-    });
-    await run(suspend);
-    expect(await run(`lift --email ${email}`, settableFlags())).toMatchObject({ ok: true });
   });
 
   it('invite the head of a paused household again, and close one once confirmed (ADR-0030 §4)', async () => {

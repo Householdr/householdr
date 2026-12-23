@@ -182,8 +182,6 @@ it ([ADR-0018](adr/0018-household-safety.md) §8). Do that on evidence, never on
 signed out everywhere, can't sign in, and gets no e-mail or push until you lift the suspension. Its
 households go on: where it was the only head, another adult with an account becomes head.
 
-> The command is behind the release flag `account-suspension`, which is off until it is released.
-
 This only shows what it would do, in ids and counts:
 
 ```sh
