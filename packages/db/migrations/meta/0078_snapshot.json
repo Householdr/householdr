@@ -1,5 +1,5 @@
 {
-  "id": "2faeb6af-4a04-4c74-b6b8-b92c040abbd4",
+  "id": "42197d13-8c72-4def-b008-5e6e918d5054",
   "prevId": "5cdc9f2c-2734-49f6-8c01-9571f995bb88",
   "version": "7",
   "dialect": "postgresql",
@@ -1228,13 +1228,6 @@
           "notNull": true,
           "default": false
         },
-        "setup_step": {
-          "name": "setup_step",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 2
-        },
         "closed_at": {
           "name": "closed_at",
           "type": "timestamp with time zone",
@@ -1306,10 +1299,6 @@
         "households_week_start_day": {
           "name": "households_week_start_day",
           "value": "\"households\".\"week_start_day\" between 1 and 7"
-        },
-        "households_setup_step": {
-          "name": "households_setup_step",
-          "value": "\"households\".\"setup_step\" between 2 and 7"
         },
         "households_week_start_change": {
           "name": "households_week_start_change",
@@ -3966,7 +3955,7 @@
       "checkConstraints": {
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",
