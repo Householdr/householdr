@@ -115,7 +115,7 @@ export async function preparePush(
   job: PushJob,
 ): Promise<PreparedPush | null> {
   const now = context.clock.now();
-  const room = await reminderRoom(context, job);
+  const room = await reminderRoom(context, job, now);
   return inHousehold(context.db, job.household, async (tx) => {
     const [row] = await tx
       .select({

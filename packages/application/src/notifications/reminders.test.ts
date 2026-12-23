@@ -706,6 +706,32 @@ describe('the daily ceiling’s room for reminders (ADR-0014 §4, clarification)
     expect(await preparePush(context, await published(h))).toBeNull();
   });
 
+  it('counts one the tick notifies between its reads of those to come and those notified', async () => {
+    const { h, account, context } = await household();
+    goTo(h, opens);
+    await sent(account, h, 3);
+    const job = await published(h);
+    // The push has read nothing of the plans yet, and goes on once the tick has committed.
+    const push = await db.transaction(async (tx) => {
+      await tx.execute(sql`lock table ${plans} in access exclusive mode`);
+      const deciding = preparePush(context, job);
+      const waiting = async () => {
+        const { rows } = await db.execute<{ count: number }>(
+          sql`select count(distinct pid)::int as count
+            from pg_locks join pg_stat_activity using (pid)
+            where not granted and datname = current_database()`,
+        );
+        return rows[0]?.count ?? 0;
+      };
+      while ((await waiting()) < 1) await new Promise((resolve) => setTimeout(resolve, 5));
+      await queueDueReminders({ ...context, db: tx as unknown as Database });
+      return { deciding };
+    });
+    // 3 went, the first reminder is to go now and the second at 18:00.
+    expect(await push.deciding).toBeNull();
+    expect(await remindersIn(h)).toHaveLength(1);
+  });
+
   it('counts those from the account’s other households', async () => {
     const { h, account, context } = await household([]);
     const birch = await household();

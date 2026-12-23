@@ -261,24 +261,32 @@ export async function releaseReminders(tx: Transaction, member: string, now: Dat
 /**
  * When the pushes of fixed-task reminders still to come go out to the account of notification
  * `job`, from any of its households, for the daily ceiling to leave them room (ADR-0014 §4,
- * clarification): none if it is a reminder itself, or if the account doesn't get them by push. Read
- * before the notification is decided, as each household is read in its own transaction.
+ * clarification): none if it is a reminder itself or has its place already, or if the account
+ * doesn't get them by push. Read before the notification is decided, as each household is read in
+ * its own transaction.
  */
 export async function reminderRoom(
   context: PushDeliveryContext,
   job: { household: string; notification: string },
+  now: Temporal.Instant,
 ): Promise<Temporal.Instant[]> {
-  const { db, flags, clock } = context;
+  const { db, flags } = context;
   if (!context.pushOffered || !flags.isOn('push-notifications')) return [];
   if (!isReleased('reminder.due', flags)) return [];
-  const now = clock.now();
   const account = await inHousehold(db, job.household, async (tx) => {
     const [row] = await tx
-      .select({ kind: notifications.kind, account: members.accountId, role: members.role })
+      .select({
+        kind: notifications.kind,
+        pushCounted: notifications.pushCounted,
+        emailCounted: notifications.emailCounted,
+        account: members.accountId,
+        role: members.role,
+      })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
       .where(eq(notifications.id, job.notification));
     if (!row?.account || row.kind === 'reminder.due') return null;
+    if (row.pushCounted || row.emailCounted) return null;
     const { channels, emailFallback } = await savedOf(tx, row.account);
     const { push } = channelsFor('reminder.due', {
       choice: channels.reminders,
@@ -297,6 +305,9 @@ export async function reminderRoom(
         .from(members)
         .where(eq(members.accountId, account));
       if (!member) return;
+      // Those not yet due first, then those notified: each query sees what was committed as it
+      // starts, so one the tick notifies in between counts twice at worst, never not at all.
+      const reminders = await remindersOf(tx, now);
       const pending = await tx
         .select({ at: notifications.at, reminded: notifications.reminded })
         .from(notifications)
@@ -309,7 +320,7 @@ export async function reminderRoom(
         );
       times.push(
         ...reminderPushTimes(
-          await remindersOf(tx, now),
+          reminders,
           member.id,
           pending.map(({ at, reminded }) => ({
             notifiedAt: asInstant(at),
