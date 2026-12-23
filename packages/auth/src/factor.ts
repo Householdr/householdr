@@ -128,8 +128,9 @@ export async function checkFactor(
   factor: Factor,
 ): Promise<{ ok: true } | FactorFailure> {
   if (waitingChanges.includes(change)) {
-    const until = await recoveryWait(context, session.accountId);
-    if (until) return { ok: false, error: 'recovery-wait', until };
+    if (await recoveryWait(context, session.accountId)) {
+      return { ok: false, error: 'recovery-wait' };
+    }
   }
   if (given(factor.passkey)) {
     const confirmed = await passkeyFactor(context, session, change, factor);

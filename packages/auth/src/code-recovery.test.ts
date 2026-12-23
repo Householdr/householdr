@@ -109,7 +109,7 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
   it('sets a new password, ends every session and e-mails the address', async () => {
     const { id, email, codes } = await person();
     const token = await tokenFor(email.toUpperCase(), codes[0]?.toLowerCase());
-    expect(await resetLink(context, token)).toEqual({ email, code: false });
+    expect(await resetLink(context, token)).toEqual({ email, code: false, undoes: false });
     // Nothing changed yet, so who stops here loses nothing.
     expect(await standing(id)).toEqual({ sessions: 1, passkeys: 0, codes: 10, emails: [] });
     const known = () =>
@@ -141,7 +141,7 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     const { id, email, codes } = await person();
     await context.db.update(accounts).set({ twoFactorEnabled: true }).where(eq(accounts.id, id));
     const token = await tokenFor(email, codes[0]);
-    expect(await resetLink(context, token)).toEqual({ email, code: false });
+    expect(await resetLink(context, token)).toEqual({ email, code: false, undoes: false });
     expect(await setNewPassword(context, { token, password: newPassword }, client)).toEqual({
       ok: true,
     });
@@ -340,7 +340,7 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
     const { id, cookie, session } = await recovered();
     const factor = testPasswordFactor(newPassword);
     const until = asInstant((await waitOf(id))?.until);
-    const waits = { ok: false, error: 'recovery-wait', until };
+    const waits = { ok: false, error: 'recovery-wait' };
     for (const change of [
       'email',
       'remove-passkey',
@@ -374,6 +374,8 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
     const { id, email, codes, own, cookie, session } = await recovered();
     await addTestPasskey(context, session, cookie, client, testPasswordFactor(newPassword));
     const token = await linkFor(id, email);
+    // Its page says so first.
+    expect(await resetLink(context, token)).toEqual({ email, code: false, undoes: true });
     const result = await setNewPassword(
       context,
       { token, password: 'one of my own again' },
@@ -420,6 +422,7 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
       .update(accounts)
       .set({ waitsUntil: new Date(now.epochMilliseconds) })
       .where(eq(accounts.id, id));
+    expect(await resetLink(context, token)).toMatchObject({ undoes: false });
     expect(await setNewPassword(context, { token, password }, client)).toEqual({ ok: true });
     expect(await standing(id)).toMatchObject({ passkeys: 1, codes: 9 });
   });

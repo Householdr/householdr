@@ -1,4 +1,4 @@
-import { accounts, type Database, type Transaction } from '@householdr/db';
+import { accounts, members, type Database, type Transaction } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import type { Clock } from '../ports';
 
@@ -9,8 +9,6 @@ export const recoveryWaitTime = Temporal.Duration.from({ hours: 7 * 24 });
 export interface RecoveryWaits {
   ok: false;
   error: 'recovery-wait';
-  /** From when it works. */
-  until: Temporal.Instant;
 }
 
 /**
@@ -30,4 +28,14 @@ export async function recoveryWait(
   if (!account?.until) return null;
   const until = Temporal.Instant.fromEpochMilliseconds(account.until.getTime());
   return Temporal.Instant.compare(until, clock.now()) > 0 ? until : null;
+}
+
+/** Whether the risky actions of member `memberId`'s own account wait, if it has one (ADR-0030 §2). */
+export async function memberWaits(tx: Transaction, clock: Clock, memberId: string) {
+  const [own] = await tx
+    .select({ account: members.accountId })
+    .from(members)
+    .where(eq(members.id, memberId));
+  if (!own?.account) return false;
+  return (await recoveryWait({ db: tx, clock }, own.account)) !== null;
 }

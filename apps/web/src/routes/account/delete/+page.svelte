@@ -79,7 +79,7 @@
 
   {#if data.waitDays}
     <!-- After a recovery with a code (ADR-0030 §2). -->
-    <p>{m['recovery-wait.delete']({ count: data.waitDays })}</p>
+    <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>
   {:else if data.confirm}
     <!-- Deleting the account needs a recent sign-in (ADR-0010 §6); the security page says so. -->
     <p>{m['remove.confirm']()}</p>

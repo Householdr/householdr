@@ -1,5 +1,4 @@
 import type { Factor, FactorChange, FactorFailure } from '@householdr/auth';
-import { daysUntil } from './recovery-wait.js';
 
 /**
  * The factor a change's form sends with it (ADR-0028 §3): the current password, with a code while
@@ -41,10 +40,6 @@ export function factorProblem<Change extends FactorChange>(
   if (result.error === 'wait') {
     const seconds = Math.ceil(result.until.since(now).total('seconds'));
     return { status: 429, data: { change, factor: result.error, seconds } };
-  }
-  if (result.error === 'recovery-wait') {
-    const days = daysUntil(now, result.until);
-    return { status: 403, data: { change, factor: result.error, days } };
   }
   const status = result.error === 'factor' ? 400 : 403;
   return { status, data: { change, factor: result.error } };

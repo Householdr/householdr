@@ -188,7 +188,7 @@
   "email.new-browser.not-you": "Was jij het niet? Dan kan iemand anders in je account. Kies een nieuw wachtwoord met “Wachtwoord vergeten?” op de inlogpagina: daarmee worden alle apparaten uitgelogd. Verwijder daarna op de beveiligingspagina de passkeys die je niet herkent.",
   "sign-in.forgot-password": "Wachtwoord vergeten?",
   "sign-in.password-changed": "Je wachtwoord is gewijzigd. Log in met het nieuwe.",
-  "sign-in.passkey-added": "Je nieuwe passkey is toegevoegd. Log ermee in. Ben je een apparaat kwijt, verwijder dan de passkey ervan op de beveiligingspagina: tot dan werkt die nog. Na een herstelcode kan dat pas over 7 dagen.",
+  "sign-in.passkey-added": "Je nieuwe passkey is toegevoegd. Log ermee in. Ben je een apparaat kwijt, verwijder dan de passkey ervan op de beveiligingspagina: tot dan werkt die nog. Heb je een herstelcode gebruikt, dan kan dat pas na 7 dagen.",
   "forgot.title": "Wachtwoord vergeten?",
   "forgot.page-title": "Wachtwoord vergeten? · Householdr",
   "forgot.intro": "Vul het e-mailadres van je account in, dan sturen we je een link om een nieuw wachtwoord te kiezen.",
@@ -210,6 +210,7 @@
   "reset.title": "Kies een nieuw wachtwoord",
   "reset.page-title": "Kies een nieuw wachtwoord · Householdr",
   "reset.account": "Voor het Householdr-account van {email}.",
+  "reset.undoes": "Je account is hersteld met een herstelcode. Met deze link maak je dat ongedaan: elk wachtwoord en elke passkey die sindsdien zijn ingesteld, worden verwijderd, en je krijgt tien nieuwe herstelcodes, want de oude werken dan niet meer.",
   "reset.password": "Nieuw wachtwoord",
   "reset.hint": "Minstens 12 tekens, zonder andere regels.",
   "reset.submit": "Bewaar het nieuwe wachtwoord",
@@ -218,7 +219,8 @@
   "reset.too-long": "Gebruik hoogstens 128 tekens.",
   "reset.breached": "Dit wachtwoord dook elders op in een datalek, dus anderen kunnen het proberen. Kies een ander.",
   "reset.passkey": "Of voeg een nieuwe passkey toe",
-  "reset.passkey-intro": "Je passkey kwijt? Voeg op dit apparaat een nieuwe toe. Heb je een wachtwoord, dan blijft het zoals het is. Elk apparaat wordt uitgelogd, en je logt in met de nieuwe passkey.",
+  "reset.passkey-intro": "Je passkey kwijt? Voeg op dit apparaat een nieuwe toe. Elk apparaat wordt uitgelogd, en je logt in met de nieuwe passkey.",
+  "reset.passkey-keeps": "Heb je een wachtwoord, dan blijft het zoals het is.",
   "reset.passkey-submit": "Voeg een nieuwe passkey toe",
   "reset.passkey-failed": "Een passkey toevoegen is niet gelukt",
   "reset.passkey-not-added": "Er is geen passkey toegevoegd. Probeer het opnieuw.",
@@ -1829,38 +1831,18 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je pas over {count} dag je e-mailadres wijzigen, een passkey verwijderen, tweestapsverificatie aan- of uitzetten en nieuwe herstelcodes maken.",
-        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je pas over {count} dagen je e-mailadres wijzigen, een passkey verwijderen, tweestapsverificatie aan- of uitzetten en nieuwe herstelcodes maken."
+        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid moet je nog {count} dag wachten om je e-mailadres te wijzigen, een passkey te verwijderen, tweestapsverificatie aan of uit te zetten of nieuwe herstelcodes te maken.",
+        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid moet je nog {count} dagen wachten om je e-mailadres te wijzigen, een passkey te verwijderen, tweestapsverificatie aan of uit te zetten of nieuwe herstelcodes te maken."
       }
     }
   ],
-  "recovery-wait.export": [
+  "recovery-wait.action": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je je gegevens pas over {count} dag downloaden.",
-        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je je gegevens pas over {count} dagen downloaden."
-      }
-    }
-  ],
-  "recovery-wait.delete": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je je account pas over {count} dag verwijderen.",
-        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je je account pas over {count} dagen verwijderen."
-      }
-    }
-  ],
-  "recovery-wait.approve": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je een ander apparaat pas over {count} dag goedkeuren.",
-        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je een ander apparaat pas over {count} dagen goedkeuren."
+        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid moet je hier nog {count} dag mee wachten.",
+        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid moet je hier nog {count} dagen mee wachten."
       }
     }
   ],
@@ -1869,18 +1851,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je pas over {count} dag doen wat alleen hoofden kunnen.",
-        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid kun je pas over {count} dagen doen wat alleen hoofden kunnen."
-      }
-    }
-  ],
-  "recovery-wait.leave": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Je account is hersteld met een herstelcode. Als je nu weggaat, sluit het huishouden. Voor de zekerheid kan dat pas over {count} dag.",
-        "countPlural=other": "Je account is hersteld met een herstelcode. Als je nu weggaat, sluit het huishouden. Voor de zekerheid kan dat pas over {count} dagen."
+        "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid moet je nog {count} dag wachten met wat alleen hoofden kunnen.",
+        "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid moet je nog {count} dagen wachten met wat alleen hoofden kunnen."
       }
     }
   ],

@@ -43,7 +43,7 @@
   {/if}
   {#if leave.closes && data.waitDays}
     <!-- Closing the household waits after a recovery with a code (ADR-0030 §2). -->
-    <p>{m['recovery-wait.leave']({ count: data.waitDays })}</p>
+    <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>
   {:else}
     <form method="POST" use:enhance={leave.send} class="flex flex-col gap-6">
       <!-- What this page says leaving does: if that has changed, the page is shown again. -->

@@ -559,7 +559,7 @@
     "needsReview": ["nl"]
   },
   "sign-in.passkey-added": {
-    "note": "Status on the sign-in page after a new passkey was registered through a reset link, with how to remove the passkey of a lost device (ADR-0010 §8, clarification).",
+    "note": "Status on the sign-in page after a new passkey was registered through a reset link or with a recovery code, with how to remove the passkey of a lost device (ADR-0010 §8, clarification), which waits 7 days after a recovery code (ADR-0030 §2).",
     "needsReview": ["nl"]
   },
   "forgot.title": {
@@ -610,6 +610,10 @@
     "note": "Below the title of the page to choose a new password or add a passkey: whose account it is for, by its e-mail address.",
     "needsReview": ["nl"]
   },
+  "reset.undoes": {
+    "note": "Above both forms of the page reached from the reset link, when someone got back in with a recovery code in the last 7 days (ADR-0030 §2): what saving a new password or adding a passkey there does.",
+    "needsReview": ["nl"]
+  },
   "reset.password": {
     "note": "Label of the new password field.",
     "needsReview": ["nl"]
@@ -644,6 +648,10 @@
   },
   "reset.passkey-intro": {
     "note": "Below reset.passkey: what it does.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-keeps": {
+    "note": "After reset.passkey-intro, except when reset.undoes shows.",
     "needsReview": ["nl"]
   },
   "reset.passkey-submit": {
@@ -5355,27 +5363,15 @@
     "needsReview": ["nl"]
   },
   "recovery-wait.security": {
-    "note": "On the security page, when one of these changes is refused: for 7 days after someone got back in with a recovery code (ADR-0030 §2).",
+    "note": "At the top of the security page, for 7 days after someone got back in with a recovery code: which changes there wait (ADR-0030 §2).",
     "needsReview": ["nl"]
   },
-  "recovery-wait.export": {
-    "note": "On the account page, in place of asking for or downloading a copy of the account's data: for 7 days after someone got back in with a recovery code (ADR-0030 §2).",
-    "needsReview": ["nl"]
-  },
-  "recovery-wait.delete": {
-    "note": "On the page to delete the account, in place of its form: for 7 days after someone got back in with a recovery code (ADR-0030 §2).",
-    "needsReview": ["nl"]
-  },
-  "recovery-wait.approve": {
-    "note": "On the page that approves signing in another device, in place of its button: for 7 days after someone got back in with a recovery code (ADR-0030 §2).",
+  "recovery-wait.action": {
+    "note": "In place of the button for downloading your data, deleting your account, approving a device or leaving a household that closes with it, and when a change on the security page is refused: for 7 days after someone got back in with a recovery code (ADR-0030 §2). “This” is what the page or form is for.",
     "needsReview": ["nl"]
   },
   "recovery-wait.head": {
-    "note": "On a household's page and the page to step down as head, in place of what a head can do: for 7 days after someone got back in with a recovery code (ADR-0030 §2).",
-    "needsReview": ["nl"]
-  },
-  "recovery-wait.leave": {
-    "note": "On the page to leave a household, in place of its form, for the last adult with an account: for 7 days after someone got back in with a recovery code (ADR-0030 §2).",
+    "note": "On a household's page and the page to step down as head, in place of what a head can do: for 7 days after someone got back in with a recovery code (ADR-0030 §2). Also shown to a head without two factors, who needs those too afterwards.",
     "needsReview": ["nl"]
   },
   "activity.member-succeeded": {

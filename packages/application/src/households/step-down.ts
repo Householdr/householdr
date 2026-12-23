@@ -2,6 +2,7 @@ import { headProposals, households, inHousehold } from '@householdr/db';
 import { can } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { memberWaits, type RecoveryWaits } from '../accounts/recovery-wait';
 import { notifyHeadRole } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import { becomeAdult, isHeadNow } from './head-proposals';
@@ -67,6 +68,7 @@ type StepDownResult =
   | { ok: true; waits: boolean }
   /** Not a head, or the last one, without the two factors proposing needs (ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' }
+  | RecoveryWaits
   /** Their sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
   | { ok: false; error: 'not-recent' }
   /** Stepping down does something else by now than the page they sent said. */
@@ -97,6 +99,7 @@ export async function stepDown(context: RemovingContext, input: unknown): Promis
     // Locked, as leaving locks it: of two heads stepping down at once, one stays the last.
     await planningOf(tx, { lock: true });
     if (!(await isHeadNow(tx, self.id))) return { ok: false, error: 'not-allowed' };
+    if (await memberWaits(tx, context.clock, self.id)) return { ok: false, error: 'recovery-wait' };
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     const outcome: Outcome = (await isLastHead(tx, self)) ? 'successor' : 'at once';
     if (outcome !== expected) return { ok: false, error: 'changed' };

@@ -33,6 +33,8 @@ export const actions = {
     const household = `/households/${params.household}`;
     if (result.ok) redirect(303, `${household}?${result.waits ? 'proposed' : 'stepped-down'}`);
     if (result.error === 'not-allowed') error(403);
+    // After a recovery with a code, the page says how long it waits (ADR-0030 §2).
+    if (result.error === 'recovery-wait') redirect(303, `${household}/step-down`);
     // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6).
     if (result.error === 'not-recent') redirect(303, `${household}/step-down`);
     // The choice stays chosen (UI-10).

@@ -128,10 +128,11 @@ class NotRecovered extends Error {
 
 /**
  * Registers the passkey the browser made for a challenge of `recoveryPasskeyOptions`, with the same
- * reset link, or the recovery code in its place (ADR-0030 §1), which it uses up (ADR-0010 §8). It ends every session of the account and a change of
- * its address under way, and e-mails the member, as a new password does; nobody is signed in by it. A link by e-mail also undoes a recovery with a code of the last 7
- * days (ADR-0030 §2).
- * It is all one change: if it fails, the link and the sessions stay, and no passkey is kept.
+ * reset link, or the recovery code in its place (ADR-0030 §1), which it uses up (ADR-0010 §8). It
+ * ends every session of the account and a change of its address under way, and e-mails the member,
+ * as a new password does; nobody is signed in by it. A link by e-mail also undoes a recovery with a
+ * code of the last 7 days (ADR-0030 §2). It is all one change: if it fails, the link and the
+ * sessions stay, and no passkey is kept.
  */
 export async function recoverWithPasskey(
   context: PasskeysContext,

@@ -188,7 +188,7 @@
   "email.new-browser.not-you": "Wasn’t it you? Then someone else can get into your account. Use “Forgot your password?” on the sign-in page to choose a new password: that signs out every device. Then remove any passkeys you don’t recognise on the security page.",
   "sign-in.forgot-password": "Forgot your password?",
   "sign-in.password-changed": "Your password is changed. Sign in with the new one.",
-  "sign-in.passkey-added": "Your new passkey is added. Sign in with it. If you lost a device, remove its passkey on the security page: until then it still works. After a recovery code, you can do that in 7 days.",
+  "sign-in.passkey-added": "Your new passkey is added. Sign in with it. If you lost a device, remove its passkey on the security page: until then it still works. If you used a recovery code, that works only after 7 days.",
   "forgot.title": "Forgot your password?",
   "forgot.page-title": "Forgot your password? · Householdr",
   "forgot.intro": "Enter the e-mail address of your account, and we’ll send you a link to choose a new password.",
@@ -210,6 +210,7 @@
   "reset.title": "Choose a new password",
   "reset.page-title": "Choose a new password · Householdr",
   "reset.account": "For the Householdr account of {email}.",
+  "reset.undoes": "Your account was recovered with a recovery code. Using this link undoes that: every password and passkey set since is removed, and you get ten new recovery codes, as the old ones stop working.",
   "reset.password": "New password",
   "reset.hint": "At least 12 characters, and no other rules.",
   "reset.submit": "Save the new password",
@@ -218,7 +219,8 @@
   "reset.too-long": "Use at most 128 characters.",
   "reset.breached": "This password appeared in a data breach elsewhere, so others may try it. Choose another one.",
   "reset.passkey": "Or add a new passkey",
-  "reset.passkey-intro": "Lost your passkey? Add a new one on this device, and keep your password as it is, if you have one. Every device is signed out, and you sign in with the new passkey.",
+  "reset.passkey-intro": "Lost your passkey? Add a new one on this device. Every device is signed out, and you sign in with the new passkey.",
+  "reset.passkey-keeps": "Your password, if you have one, stays as it is.",
   "reset.passkey-submit": "Add a new passkey",
   "reset.passkey-failed": "Adding a passkey didn’t work",
   "reset.passkey-not-added": "No passkey was added. Try again.",
@@ -1829,38 +1831,18 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Your account was recovered with a recovery code. To be safe, changing your e-mail address, removing a passkey, turning two-factor authentication on or off and making new recovery codes only work in {count} day.",
-        "countPlural=other": "Your account was recovered with a recovery code. To be safe, changing your e-mail address, removing a passkey, turning two-factor authentication on or off and making new recovery codes only work in {count} days."
+        "countPlural=one": "Your account was recovered with a recovery code. To be safe, changing your e-mail address, removing a passkey, turning two-factor authentication on or off and making new recovery codes have to wait {count} more day.",
+        "countPlural=other": "Your account was recovered with a recovery code. To be safe, changing your e-mail address, removing a passkey, turning two-factor authentication on or off and making new recovery codes have to wait {count} more days."
       }
     }
   ],
-  "recovery-wait.export": [
+  "recovery-wait.action": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Your account was recovered with a recovery code. To be safe, you can download your data in {count} day.",
-        "countPlural=other": "Your account was recovered with a recovery code. To be safe, you can download your data in {count} days."
-      }
-    }
-  ],
-  "recovery-wait.delete": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Your account was recovered with a recovery code. To be safe, you can delete your account in {count} day.",
-        "countPlural=other": "Your account was recovered with a recovery code. To be safe, you can delete your account in {count} days."
-      }
-    }
-  ],
-  "recovery-wait.approve": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Your account was recovered with a recovery code. To be safe, you can approve another device in {count} day.",
-        "countPlural=other": "Your account was recovered with a recovery code. To be safe, you can approve another device in {count} days."
+        "countPlural=one": "Your account was recovered with a recovery code. To be safe, this has to wait {count} more day.",
+        "countPlural=other": "Your account was recovered with a recovery code. To be safe, this has to wait {count} more days."
       }
     }
   ],
@@ -1869,18 +1851,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Your account was recovered with a recovery code. To be safe, you can do what only heads can in {count} day.",
-        "countPlural=other": "Your account was recovered with a recovery code. To be safe, you can do what only heads can in {count} days."
-      }
-    }
-  ],
-  "recovery-wait.leave": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Your account was recovered with a recovery code. Leaving now would close the household. To be safe, you can do that in {count} day.",
-        "countPlural=other": "Your account was recovered with a recovery code. Leaving now would close the household. To be safe, you can do that in {count} days."
+        "countPlural=one": "Your account was recovered with a recovery code. To be safe, what only heads can do has to wait {count} more day.",
+        "countPlural=other": "Your account was recovered with a recovery code. To be safe, what only heads can do has to wait {count} more days."
       }
     }
   ],

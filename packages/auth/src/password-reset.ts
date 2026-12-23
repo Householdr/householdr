@@ -1,5 +1,5 @@
 import type { BreachCheck } from '@householdr/adapters';
-import type { Logger } from '@householdr/application';
+import { recoveryWait, type Logger } from '@householdr/application';
 import {
   accounts,
   countAllowed,
@@ -98,21 +98,24 @@ export async function linkAccount(
 
 /**
  * What the reset link with `token` is for and asks for, if it still works, so a page can say before
- * a new password is typed: its account's address, where the link was e-mailed, and whether a code is
- * needed too, as the account has two-factor on (ADR-0010 §8). Both show only to someone who holds a
- * link that works. Null for a link that doesn't.
+ * a new password is typed: its account's address, where the link was e-mailed, whether a code is
+ * needed too, as the account has two-factor on (ADR-0010 §8), and whether it undoes a recovery with
+ * a code (ADR-0030 §2). They show only to someone who holds a link that works. Null for a link that
+ * doesn't.
  */
 export async function resetLink(
   context: Pick<SignInContext, 'auth' | 'db' | 'clock'>,
   token: string | undefined,
-): Promise<{ email: string; code: boolean } | null> {
+): Promise<{ email: string; code: boolean; undoes: boolean } | null> {
   const link = await linkAccount(context, token);
   if (!link) return null;
   const [account] = await context.db
     .select({ email: accounts.email, code: accounts.twoFactorEnabled })
     .from(accounts)
     .where(eq(accounts.id, link.accountId));
-  return account ? { ...account, code: account.code && !link.byCode } : null;
+  if (!account) return null;
+  const undoes = !link.byCode && (await recoveryWait(context, link.accountId)) !== null;
+  return { ...account, code: account.code && !link.byCode, undoes };
 }
 
 /** Why what a reset link does wasn't done, for want of a right code (ADR-0010 §8). */
@@ -128,8 +131,8 @@ type LinkCode = v.InferOutput<typeof eitherCode>;
 
 /**
  * The code that came with a reset link, not checked yet; none if its account has no two-factor on,
- * or a recovery code got this far. It is asked for only once the link is known to work, so it shows nothing to anyone
- * else.
+ * or a recovery code got this far. It is asked for only once the link is known to work, so it shows
+ * nothing to anyone else.
  */
 export async function linkCode(
   context: Pick<SignInContext, 'db'>,

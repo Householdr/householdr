@@ -264,8 +264,7 @@ export async function deleteAccount(
   input: unknown,
 ): Promise<DeleteAccountResult> {
   if (!mayDelete(context)) return { ok: false, error: 'not-allowed' };
-  const until = await recoveryWait(context, context.account);
-  if (until) return { ok: false, error: 'recovery-wait', until };
+  if (await recoveryWait(context, context.account)) return { ok: false, error: 'recovery-wait' };
   if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
   const parsed = v.safeParse(deletion, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };

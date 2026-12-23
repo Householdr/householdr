@@ -129,8 +129,7 @@ export async function startTwoFactor(
   session: Session,
 ): Promise<StartResult> {
   if (!(await offersTwoFactor(context))) return { ok: false, error: 'not-offered' };
-  const until = await recoveryWait(context, session.accountId);
-  if (until) return { ok: false, error: 'recovery-wait', until };
+  if (await recoveryWait(context, session.accountId)) return { ok: false, error: 'recovery-wait' };
   const account = await accountOf(context, session);
   if (!account.password) return { ok: false, error: 'unavailable' };
   // As long and as random as the library's own.

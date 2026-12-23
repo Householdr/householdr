@@ -59,7 +59,7 @@ describe('the page for getting back in with a recovery code (ADR-0030 §1)', () 
     });
     const [[name, token]] = set.mock.calls as [[string, string]];
     expect(name).toBe('__Host-householdr.reset');
-    expect(await resetLink(test.context, token)).toEqual({ email, code: false });
+    expect(await resetLink(test.context, token)).toEqual({ email, code: false, undoes: false });
   });
 
   it('keeps the address and not the code, and says in whole seconds how long to wait', async () => {

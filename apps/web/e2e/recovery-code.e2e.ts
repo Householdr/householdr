@@ -121,24 +121,28 @@ test('what is risky waits 7 days, and a link from an e-mail undoes it (ADR-0030 
   await page.goto('/security');
 
   const recovered = 'Your account was recovered with a recovery code. ';
+  const waits = `${recovered}To be safe, this has to wait 7 more days.`;
+  // Said before anyone tries.
+  const changes = 'and making new recovery codes have to wait 7 more days.';
+  await expect(page.getByText(changes)).toBeVisible();
   await page.getByRole('button', { name: 'Make new recovery codes' }).click();
   const summary = page.getByRole('region', { name: 'No new recovery codes were made' });
   await expect(summary).toBeFocused();
-  await expect(summary).toContainText('only work in 7 days');
+  await expect(summary).toContainText(waits);
   await expectAccessible(page, 'changes wait');
   const pages = [
-    [`/households/${id}`, 'To be safe, you can do what only heads can in 7 days.'],
     [
-      `/households/${id}/leave`,
-      'Leaving now would close the household. To be safe, you can do that in 7 days.',
+      `/households/${id}`,
+      `${recovered}To be safe, what only heads can do has to wait 7 more days.`,
     ],
-    ['/account', 'To be safe, you can download your data in 7 days.'],
-    ['/account/delete', 'To be safe, you can delete your account in 7 days.'],
+    [`/households/${id}/leave`, waits],
+    ['/account', waits],
+    ['/account/delete', waits],
   ] as const;
-  for (const [path, waits] of pages) {
+  for (const [path, text] of pages) {
     await page.goto(path);
-    await expect(page.getByText(recovered + waits)).toBeVisible();
-    await expectAccessible(page, waits);
+    await expect(page.getByText(text)).toBeVisible();
+    await expectAccessible(page, path);
   }
   await expect(page.getByRole('button', { name: 'Delete your account' })).toHaveCount(0);
 
@@ -147,6 +151,9 @@ test('what is risky waits 7 days, and a link from an e-mail undoes it (ADR-0030 
   await page.getByLabel('E-mail address').fill(account.email);
   await page.getByRole('button', { name: 'Send the link' }).click();
   await page.goto(await resetLink(account.email));
+  // The page says what that does before it happens.
+  await expect(page.getByText('Using this link undoes that')).toBeVisible();
+  await expectAccessible(page, 'a link that undoes a recovery');
   await page.getByLabel('New password').fill(`${password} again`);
   await page.getByRole('button', { name: 'Save the new password' }).click();
   // Those from before don't work any more, so ten new ones come first.

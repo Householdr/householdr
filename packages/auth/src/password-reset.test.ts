@@ -403,6 +403,7 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
     expect(await resetLink(at(expiry.subtract({ seconds: 1 })), token)).toEqual({
       email: account.email,
       code: false,
+      undoes: false,
     });
     expect(await resetLink(at(expiry), token)).toBeNull();
     expect(await resetLink(context, 'made-up')).toBeNull();

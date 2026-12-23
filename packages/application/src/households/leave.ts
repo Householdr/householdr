@@ -2,7 +2,7 @@ import { households, inHousehold, members } from '@householdr/db';
 import { can, supportServiceIn, type SupportService } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { recoveryWait, type RecoveryWaits } from '../accounts/recovery-wait';
+import { memberWaits, type RecoveryWaits } from '../accounts/recovery-wait';
 import { endOwnMembership, outcomeOf } from './end-own-membership';
 import { isCurrentMember } from './former-members';
 import { isLastHead, successors } from './succession';
@@ -66,14 +66,8 @@ export async function leaveHousehold(
   const { shownAs, successor, expected } = parsed.output;
   return inHousehold(context.db, householdId, async (tx) => {
     // Only what the page said is done, so this is asked for whatever closes the household.
-    if (expected === 'closes') {
-      const [own] = await tx
-        .select({ account: members.accountId })
-        .from(members)
-        .where(eq(members.id, self.id));
-      const { clock } = context;
-      const until = own?.account ? await recoveryWait({ db: tx, clock }, own.account) : null;
-      if (until) return { ok: false, error: 'recovery-wait', until } as const;
+    if (expected === 'closes' && (await memberWaits(tx, context.clock, self.id))) {
+      return { ok: false, error: 'recovery-wait' } as const;
     }
     return endOwnMembership(tx, { householdId, clock: context.clock }, self.id, {
       showsName: shownAs === 'name',

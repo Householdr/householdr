@@ -249,8 +249,7 @@ export async function approveDevice(
   const parsed = v.safeParse(approval, input);
   if (!parsed.success) return { ok: false, error: 'not-found' };
   const { accountId } = session;
-  const until = await recoveryWait(context, accountId);
-  if (until) return { ok: false, error: 'recovery-wait', until };
+  if (await recoveryWait(context, accountId)) return { ok: false, error: 'recovery-wait' };
   if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
   try {
     const result = await whileSignedIn(context, session, async (tx, hold) => {

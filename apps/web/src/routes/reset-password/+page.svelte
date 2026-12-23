@@ -93,6 +93,9 @@
       <p><a href={resolve('/forgot-password')} class="underline">{m['reset.ask-again']()}</a></p>
     {:else}
       <p class="wrap-break-word">{m['reset.account']({ email: data.account ?? '' })}</p>
+      {#if data.undoes}
+        <p>{m['reset.undoes']()}</p>
+      {/if}
       {#key sent}
         {#if problem}
           <ErrorSummary heading={m['reset.failed']()} message={problem} />
@@ -161,7 +164,10 @@
           }}
         >
           <h2 id="new-passkey" class="text-lg font-semibold">{m['reset.passkey']()}</h2>
-          <p>{m['reset.passkey-intro']()}</p>
+          <p>
+            {m['reset.passkey-intro']()}
+            {#if !data.undoes}{m['reset.passkey-keeps']()}{/if}
+          </p>
           {#key passkey.attempts}
             {#if passkeyProblem}
               <ErrorSummary

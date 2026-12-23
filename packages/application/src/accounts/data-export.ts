@@ -113,8 +113,7 @@ type AskDataExportResult =
  */
 export async function askDataExport(context: AskingContext): Promise<AskDataExportResult> {
   if (!mayExport(context)) return { ok: false, error: 'not-allowed' };
-  const until = await recoveryWait(context, context.account);
-  if (until) return { ok: false, error: 'recovery-wait', until };
+  if (await recoveryWait(context, context.account)) return { ok: false, error: 'recovery-wait' };
   if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
   const { db, account, queue, counterKey } = context;
   const state = await stateOf(context);
@@ -171,8 +170,7 @@ export async function downloadDataExport(
   context: RecentContext,
 ): Promise<DownloadDataExportResult> {
   if (!mayExport(context)) return { ok: false, error: 'not-allowed' };
-  const until = await recoveryWait(context, context.account);
-  if (until) return { ok: false, error: 'recovery-wait', until };
+  if (await recoveryWait(context, context.account)) return { ok: false, error: 'recovery-wait' };
   if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
   const [row] = await context.db
     .update(dataExports)

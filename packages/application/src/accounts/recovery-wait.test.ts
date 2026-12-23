@@ -1,10 +1,12 @@
-import { accounts, members, type Database } from '@householdr/db';
+import { accounts, headProposals, members, passkeys, type Database } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leaveHousehold, leaveOptions } from '../households/leave';
 import { membership } from '../households/membership';
+import { answerHeadProposal, proposeHead } from '../households/propose-head';
 import { hasHeadPowers } from '../households/sign-in-methods';
+import { stepDown } from '../households/step-down';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { askDataExport, downloadDataExport } from './data-export';
 import { accountDeletionOf, deleteAccount } from './delete-account';
@@ -25,14 +27,8 @@ afterAll(async () => {
   await close();
 });
 
-/** Robin's household, where Robin is the head, with their account recovered just now. */
-const recovered = async () => {
-  const h = await plannedHousehold(db);
-  const [robin] = await h.inIt((tx) =>
-    tx.select().from(members).where(eq(members.id, h.head.member.id)),
-  );
-  const account = robin?.accountId;
-  if (!account) throw new Error('No account');
+/** Has the account wait, as it does once someone got back into it just now; until when. */
+const wait = async (h: PlannedHousehold, account: string) => {
   const until = h.clock.now().add({ hours: 7 * 24 });
   await db
     .update(accounts)
@@ -41,8 +37,22 @@ const recovered = async () => {
       waitsUntil: new Date(until.epochMilliseconds),
     })
     .where(eq(accounts.id, account));
-  return { h, account, waits: { ok: false, error: 'recovery-wait', until } };
+  return until;
 };
+
+/** Robin's household, where Robin is the head, with their account recovered just now. */
+const recovered = async () => {
+  const h = await plannedHousehold(db);
+  const [robin] = await h.inIt((tx) =>
+    tx.select().from(members).where(eq(members.id, h.head.member.id)),
+  );
+  const account = robin?.accountId;
+  if (!account) throw new Error('No account');
+  const until = await wait(h, account);
+  return { h, account, until };
+};
+
+const waits = { ok: false, error: 'recovery-wait' };
 
 /** Seven days later, to the minute. */
 const pass = (h: PlannedHousehold) => {
@@ -51,9 +61,9 @@ const pass = (h: PlannedHousehold) => {
 
 describe('for 7 days after a recovery with a code (ADR-0030 §2)', () => {
   it('says until when, and nothing once they are over', async () => {
-    const { h, account, waits } = await recovered();
+    const { h, account, until } = await recovered();
     const context = { db, clock: h.clock };
-    expect(await recoveryWait(context, account)).toEqual(waits.until);
+    expect(await recoveryWait(context, account)).toEqual(until);
     pass(h);
     expect(await recoveryWait(context, account)).toBeNull();
   });
@@ -68,8 +78,40 @@ describe('for 7 days after a recovery with a code (ADR-0030 §2)', () => {
     expect(await member()).toMatchObject({ role: 'head', twoFactor: true });
   });
 
+  it('has nobody accept to become head, who can once they are over', async () => {
+    // Alex recovered theirs as well, and has the two factors a head needs.
+    const h = await plannedHousehold(db);
+    const [alex] = await h.inIt((tx) => tx.select().from(members).where(eq(members.id, h.alex)));
+    const account = alex?.accountId ?? '';
+    await db.insert(passkeys).values({
+      userId: account,
+      publicKey: 'a-key',
+      credentialID: `credential-${account}`,
+      counter: 0,
+      deviceType: 'singleDevice',
+      backedUp: false,
+    });
+    await wait(h, account);
+    await proposeHead({ ...h.head, recentSignIn: true }, { member: h.alex });
+    const [asked] = await h.inIt((tx) => tx.select({ id: headProposals.id }).from(headProposals));
+    const accepting = { proposal: asked?.id, answer: 'accept' };
+    const refused = { ok: false, error: 'two-factors' };
+    expect(await answerHeadProposal(h.adult, accepting)).toEqual(refused);
+    pass(h);
+    expect(await answerHeadProposal(h.adult, accepting)).toEqual({ ok: true });
+  });
+
+  it('has a head not step down, also while another remains', async () => {
+    const { h } = await recovered();
+    await h.inIt((tx) => tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex)));
+    const context = { ...h.head, recentSignIn: true };
+    expect(await stepDown(context, { expected: 'at once' })).toEqual(waits);
+    pass(h);
+    expect(await stepDown(context, { expected: 'at once' })).toEqual({ ok: true, waits: false });
+  });
+
   it('refuses a copy of the data and deleting the account', async () => {
-    const { h, account, waits } = await recovered();
+    const { h, account } = await recovered();
     const context = {
       db,
       clock: h.clock,
@@ -102,7 +144,7 @@ describe('for 7 days after a recovery with a code (ADR-0030 §2)', () => {
       tx.update(members).set({ accountId: null }).where(eq(members.id, alone.h.alex)),
     );
     const closing = { shownAs: 'former member', expected: 'closes' };
-    expect(await leaveHousehold(alone.h.head, closing)).toEqual(alone.waits);
+    expect(await leaveHousehold(alone.h.head, closing)).toEqual(waits);
     expect(await leaveHousehold(h.head, { shownAs: 'former member', expected })).toEqual({
       ok: true,
     });
