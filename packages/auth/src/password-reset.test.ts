@@ -9,7 +9,7 @@ import {
   type JobQueue,
 } from '@householdr/db';
 import { and, eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prepareAccountEmail, startEmailChange } from './account-emails';
 import type { Cookie } from './cookies';
 import {
@@ -27,6 +27,7 @@ import {
   totpCode,
   turnOnTestTwoFactor,
 } from './testing';
+import { finishTwoFactor, startTwoFactor } from './two-factor';
 import { signInWithCode } from './two-factor-sign-in';
 
 // Resetting a forgotten password (ADR-0010 §8), on a real database (TEST-11).
@@ -182,6 +183,71 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
       holding.release(true);
     }
     expect(await resetting).toEqual({ ok: true });
+    expect(
+      await test.context.db.select().from(sessions).where(eq(sessions.userId, account.id)),
+    ).toEqual([]);
+  });
+
+  it('waits for a session being put in place of another, and ends it too', async () => {
+    const account = await newAccount();
+    const token = await linkFor(account.id, account.email);
+    const holding = await test.context.db.$client.connect();
+    let resetting;
+    try {
+      // As a change that holds the account does.
+      await holding.query('begin');
+      await holding.query('select from auth.accounts where id = $1 for update', [account.id]);
+      await holding.query(
+        `insert into auth.sessions (id, user_id, token, expires_at)
+        values (gen_random_uuid(), $1, $2, now() + interval '1 day')`,
+        [account.id, `token-${account.id}`],
+      );
+      resetting = setNewPassword(context, { token, password: newPassword });
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+      await holding.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      holding.release(true);
+    }
+    expect(await resetting).toEqual({ ok: true });
+    expect(
+      await test.context.db.select().from(sessions).where(eq(sessions.userId, account.id)),
+    ).toEqual([]);
+  });
+
+  it('ends the session that finishing two-factor puts in place of its own', async () => {
+    const account = await newAccount();
+    const result = await signIn(account.email, password);
+    const cookie = result.ok ? result.cookies[0] : undefined;
+    if (!cookie) throw new Error('Not signed in');
+    const headers = new Headers({ cookie: `${cookie.name}=${encodeURIComponent(cookie.value)}` });
+    const { session } = await currentSession(test.context.auth, headers);
+    if (!session) throw new Error('No session');
+    const token = await linkFor(account.id, account.email);
+    const started = await startTwoFactor(context, session);
+    if (!started.ok) throw new Error(started.error);
+    const { key } = started.setup;
+    const factor = testPasswordFactor(password);
+    // Finishing has replaced the session, and waits to queue its e-mail.
+    const [replaced, goOn] = [Promise.withResolvers<null>(), Promise.withResolvers<null>()];
+    const send = queue.send.bind(queue);
+    vi.spyOn(queue, 'send').mockImplementationOnce(async (...args: Parameters<typeof send>) => {
+      replaced.resolve(null);
+      await goOn.promise;
+      return send(...args);
+    });
+    const input = { key, code: totpCode(key) };
+    const finishing = finishTwoFactor(context, session, headers, input, factor);
+    let resetting;
+    try {
+      await Promise.race([replaced.promise, finishing]);
+      resetting = setNewPassword(context, { token, password: newPassword });
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+    } finally {
+      goOn.resolve(null);
+      vi.restoreAllMocks();
+    }
+    expect(await Promise.all([finishing, resetting])).toMatchObject([{ ok: true }, { ok: true }]);
     expect(
       await test.context.db.select().from(sessions).where(eq(sessions.userId, account.id)),
     ).toEqual([]);

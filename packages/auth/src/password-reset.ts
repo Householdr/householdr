@@ -14,6 +14,7 @@ import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { emailAllowances, forgetEmailChanges, queueAccountEmail } from './account-emails';
+import { holdAccount } from './holds';
 import { passwordResetInTheMaking } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
 import type { SignInContext } from './sign-in';
@@ -163,13 +164,15 @@ export async function setNewPassword(
   }
   const { account } = reset;
   if (!account) throw new Error('The library reset no password.');
-  await forgetCount(context.db, context.counterKey('sign-in:email', account.email));
-  await forgetCount(context.db, context.counterKey('sign-in:account', account.id));
   await context.db.transaction(async (tx) => {
     await forgetEmailChanges(tx, account.id);
+    // A change that puts a session in place of another holds the account, so it is done by now.
+    await holdAccount(tx, account.id);
     // With the new password stored, every session ends, one started in the meantime too (§8).
     await tx.delete(sessions).where(eq(sessions.userId, account.id));
     await queueAccountEmail(tx, context.queue, account.id, 'password-changed');
   });
+  await forgetCount(context.db, context.counterKey('sign-in:email', account.email));
+  await forgetCount(context.db, context.counterKey('sign-in:account', account.id));
   return { ok: true };
 }

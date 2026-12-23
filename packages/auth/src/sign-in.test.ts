@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { lockWaits, settableClock } from '@householdr/application/testing';
-import { rateLimits, sessions, type Database } from '@householdr/db';
+import { credentials, rateLimits, sessions, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAuth } from './auth';
 import { addressPrefix, counterKeys } from './counter-keys';
 import { signInWithPassword, type SignInContext } from './sign-in';
@@ -149,6 +149,26 @@ describe('signing in with a password (ADR-0010 §2)', () => {
     expect(await db.select().from(sessions).where(eq(sessions.userId, account.id))).toHaveLength(
       left,
     );
+  });
+
+  it('takes the new password as the change to it is made (ADR-0010 §8)', async () => {
+    const account = await newAccount();
+    const internal = await context.auth.$context;
+    const hash = await internal.password.hash('a whole new password');
+    // The sign-in has begun, and the change is made before the password is checked.
+    const check = context.auth.api.signInEmail;
+    vi.spyOn(context.auth.api, 'signInEmail').mockImplementationOnce(
+      async (...args: Parameters<typeof check>) => {
+        await db
+          .update(credentials)
+          .set({ password: hash })
+          .where(eq(credentials.userId, account.id));
+        return check(...args);
+      },
+    );
+    const signingIn = signIn(account.email, 'a whole new password');
+    expect(await signingIn).toMatchObject({ ok: true });
+    vi.restoreAllMocks();
   });
 
   it('turns away what isn’t an e-mail address and a password, without counting it', async () => {

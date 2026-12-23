@@ -16,6 +16,7 @@ import {
 } from './account-emails';
 import type { CounterKey } from './counter-keys';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
+import { whileSignedIn } from './holds';
 import { emailChangeLinkId } from './links';
 import type { PasswordResetContext } from './password-reset';
 import type { Session } from './sessions';
@@ -78,7 +79,7 @@ export async function requestEmailChange(
   if (!checked.ok) return checked;
   const { email } = parsed.output;
   const now = context.clock.now();
-  return context.db.transaction(async (tx) => {
+  return whileSignedIn(context, session, async (tx, hold) => {
     const [owner] = await tx
       .select({ id: accounts.id })
       .from(accounts)
@@ -91,6 +92,7 @@ export async function requestEmailChange(
     const allowances = emailAllowances(context.counterKey, email);
     const send = !owner && (await countAllowed(tx, allowances, now));
     await startEmailChange(tx, context, { accountId: session.accountId, email, send });
+    await hold();
     return { ok: true, email } as const;
   });
 }
@@ -111,7 +113,7 @@ async function emailChangeLink(
 
 type EmailChangeLinkState =
   | { ok: true; email: string }
-  /** The link was used already, has expired, or never was one. */
+  /** The link was used already, has expired, or never was one, or the session ended meanwhile. */
   | { ok: false; error: 'expired' }
   /** The link was made for another account than the session's, which it leaves alone. */
   | { ok: false; error: 'other-account' };
@@ -155,7 +157,9 @@ export async function confirmEmailChange(
   if (link.accountId !== session.accountId) return { ok: false, error: 'other-account' };
   const at = new Date(context.clock.now().epochMilliseconds);
   try {
-    return await confirmed(context, link, at);
+    const result = await confirmed(context, session, link, at);
+    if (!result.ok && result.error === 'factor') return { ok: false, error: 'expired' };
+    return result;
   } catch (error) {
     // Signed up with, or confirmed for another account, in the meantime. The link is kept, and
     // gives the same answer again.
@@ -171,10 +175,11 @@ export async function confirmEmailChange(
  */
 function confirmed(
   context: Pick<PasswordResetContext, 'db' | 'queue'>,
+  session: Session,
   link: { id: string; accountId: string; email: string },
   at: Date,
-): Promise<EmailChangeResult> {
-  return context.db.transaction(async (tx) => {
+) {
+  return whileSignedIn(context, session, async (tx, hold) => {
     // Its e-mail first, if that waits to be sent again: whoever needs both takes them in this order.
     await tx
       .select({ id: accountEmails.id })
@@ -206,6 +211,8 @@ function confirmed(
       .update(accounts)
       .set({ email: link.email, emailVerified: true, updatedAt: at })
       .where(eq(accounts.id, link.accountId));
+    // After the account's own change, which takes the stronger hold on it.
+    await hold();
     await tx
       .delete(verifications)
       .where(

@@ -10,7 +10,8 @@ import { queueAccountEmail } from './account-emails';
 import { createAuth, type Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
-import { holdAccount, type PasskeysContext } from './passkeys';
+import { holdAccount, whileSignedIn } from './holds';
+import type { PasskeysContext } from './passkeys';
 import { currentSession, type Session } from './sessions';
 import { appCode } from './two-factor-sign-in';
 
@@ -194,7 +195,8 @@ type FinishResult =
   | (FactorFailure & { setup: TwoFactorSetup })
   /**
    * The setup the page showed doesn't wait to be finished: it was finished, or another was started
-   * since. The same whether or not another waits, so a session without its key learns nothing of it.
+   * since. The same whether or not another waits, so a session without its key learns nothing of it,
+   * and for a session that ended in the meantime.
    */
   | { ok: false; error: 'setup-gone' };
 
@@ -219,10 +221,11 @@ export async function finishTwoFactor(
   if (!checked.ok) return { ...checked, setup };
   const code = v.safeParse(appCode, input.code);
   if (!code.success) return { ok: false, error: 'setup-code', setup };
-  return context.db.transaction(async (tx) => {
+  const finished = await whileSignedIn(context, session, async (tx, hold) => {
     // Held from before the library reads the secret until it is on: a start in another tab can't put
     // a new secret there in between, which the library would then turn on without the app having it.
     await holdAccount(tx, session.accountId);
+    await hold();
     // The library works through this transaction too, so it doesn't wait for the hold.
     const auth = await authWithin(context.auth, tx);
     const held = await unfinishedSetup({ auth, db: tx }, session);
@@ -257,6 +260,8 @@ export async function finishTwoFactor(
     await queueAccountEmail(tx, context.queue, session.accountId, 'two-factor-on');
     return { ok: true, recoveryCodes, session: replaced.session, cookies } as const;
   });
+  if (!finished.ok && finished.error === 'factor') return { ok: false, error: 'setup-gone' };
+  return finished;
 }
 
 type TurnOffResult =
@@ -278,8 +283,9 @@ export async function turnOffTwoFactor(
 ): Promise<TurnOffResult> {
   const checked = await checkFactor(context, session, 'two-factor-off', factor);
   if (!checked.ok) return checked;
-  return context.db.transaction(async (tx) => {
+  return whileSignedIn(context, session, async (tx, hold) => {
     const { totp } = await holdAccount(tx, session.accountId);
+    await hold();
     // Already off: nothing changes, and nobody is e-mailed again.
     if (!totp) return { ok: true } as const;
     if (!(await mayTurnOffTwoFactor(session.accountId, tx))) {
@@ -316,8 +322,9 @@ export async function replaceRecoveryCodes(
   if (!checked.ok) return checked;
   const recoveryCodes = newRecoveryCodes();
   const backupCodes = await encrypt(context.auth, JSON.stringify(recoveryCodes));
-  return context.db.transaction(async (tx) => {
+  return whileSignedIn(context, session, async (tx, hold) => {
     await holdAccount(tx, session.accountId);
+    await hold();
     const replaced = await tx
       .update(twoFactors)
       .set({ backupCodes, updatedAt: new Date() })
