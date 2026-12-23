@@ -7,7 +7,7 @@ import {
 } from '@householdr/db';
 import { and, eq, ne } from 'drizzle-orm';
 import * as v from 'valibot';
-import { emailAllowances, queueAddressChangeEmail } from './account-emails';
+import { emailAllowances, queueEmailChangedEmail, startEmailChange } from './account-emails';
 import type { CounterKey } from './counter-keys';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { emailChangeLinkId } from './links';
@@ -54,8 +54,9 @@ type EmailChangeRequestResult =
  * with one of its factors (ADR-0028 §3). The new address gets a link that makes the change, within the limit
  * on e-mails to it, and the account within its limit on requests (ADR-0017 §5, clarifications);
  * until the link is used the account keeps its address. An address that has an account, or is over
- * its limit, gets nothing; the answer and what the account then holds are the same, so neither ever
- * shows whether an address has one (ADR-0010 §2).
+ * its limit, gets nothing. The answer is the same, and so is what the account then holds: every
+ * request replaces its older link at once, so neither shows whether an address has one (ADR-0010
+ * §2).
  * A managed account must be refused here once there are any: taking one over has rules of its own,
  * and its address is never mailed (ADR-0010 §7, clarification).
  */
@@ -83,9 +84,7 @@ export async function requestEmailChange(
     }
     const allowances = emailAllowances(context.counterKey, email);
     const send = !owner && (await countAllowed(tx, allowances, now));
-    await queueAddressChangeEmail(tx, context.queue, session.accountId, 'email-change', email, {
-      send,
-    });
+    await startEmailChange(tx, context, { accountId: session.accountId, email, send });
     return { ok: true, email } as const;
   });
 }
@@ -201,13 +200,7 @@ function confirmed(
         and(eq(verifications.purpose, 'password-reset'), eq(verifications.value, link.accountId)),
       );
     await tx.delete(unsubscribeTokens).where(eq(unsubscribeTokens.accountId, link.accountId));
-    await queueAddressChangeEmail(
-      tx,
-      context.queue,
-      link.accountId,
-      'email-changed',
-      account.email,
-    );
+    await queueEmailChangedEmail(tx, context.queue, link.accountId, account.email);
     return { ok: true, email: link.email } as const;
   });
 }

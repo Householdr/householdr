@@ -156,7 +156,7 @@ export async function workQueues(context: WorkerContext) {
     async (jobs) => {
       for (const job of jobs) {
         const last = job.retryCount >= job.retryLimit;
-        await deliverAccountEmail(context, job.data.id, { last, send: job.data.send });
+        await deliverAccountEmail(context, job.data.id, { last });
       }
     },
   );

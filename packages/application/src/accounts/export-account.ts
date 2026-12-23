@@ -138,7 +138,7 @@ async function aboutAccount(db: Database, account: string, now: Date) {
  */
 async function newAddress(db: Database, account: string, now: Date) {
   const [link] = await db
-    .select({ value: verifications.value, until: verifications.expiresAt })
+    .select({ value: verifications.value })
     .from(verifications)
     .where(
       and(
@@ -147,5 +147,5 @@ async function newAddress(db: Database, account: string, now: Date) {
         gt(verifications.expiresAt, now),
       ),
     );
-  return link ? { email: link.value.slice(account.length + 1), until: link.until } : null;
+  return link ? link.value.slice(account.length + 1) : null;
 }

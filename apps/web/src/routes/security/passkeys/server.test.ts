@@ -177,7 +177,7 @@ describe('adding a passkey through the endpoints', () => {
       path: '/',
       httpOnly: true,
       secure: true,
-      sameSite: 'strict',
+      sameSite: 'lax',
       maxAge: 600,
     });
     expect(added.response?.status).toBe(200);

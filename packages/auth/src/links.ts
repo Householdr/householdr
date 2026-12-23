@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
 import type { LinkKind } from '@householdr/db';
 
 /** A link the library makes for an account e-mail: what it is for, and its token once made. */
@@ -18,6 +19,9 @@ export const linkInTheMaking = new AsyncLocalStorage<Link>();
  * the reset links it makes itself.
  */
 export const signUpLinkId = (token: string) => `sign-up:${token}`;
+
+/** What a token is stored as (SEC-7): the same hash as the library's, which looks links up by it. */
+export const hashOf = (token: string) => createHash('sha256').update(token).digest('base64url');
 
 /** How the library's table knows a link to confirm a new e-mail address by its token, hashed. */
 export const emailChangeLinkId = (token: string) => `email-change:${token}`;

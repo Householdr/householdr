@@ -334,58 +334,60 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
     ]);
   });
 
-  it('ends a change of address and a confirmation to add a passkey under way (ADR-0028 §3)', async () => {
-    const { session, other, cookie } = await signedIn();
-    const someone = await signedIn();
-    /** Asks for a new address, and confirms adding a passkey: what each needs to go on. */
-    const underWay = async (by: Session) => {
-      const asked = async () => {
-        await requestEmailChange(
-          context,
-          by,
-          { email: `new-${String(++next)}@example.org` },
-          factor,
-        );
-        const rows = await test.context.db
+  it.each([
+    ['sent', true],
+    ['not sent yet', false],
+  ])(
+    'ends a change of address, %s, and a confirmation to add a passkey (ADR-0028 §3)',
+    async (_, send) => {
+      const { session, other, cookie } = await signedIn();
+      const someone = await signedIn();
+      /** Asks for a new address, and confirms adding a passkey: what each needs to go on. */
+      const underWay = async (by: Session) => {
+        const email = `new-${String(++next)}@example.org`;
+        await requestEmailChange(context, by, { email }, factor);
+        const [row] = await test.context.db
           .select({ id: accountEmails.id })
           .from(accountEmails)
-          .where(eq(accountEmails.accountId, by.accountId));
-        return rows.at(-1)?.id ?? '';
+          .where(eq(accountEmails.email, email));
+        const id = row?.id ?? '';
+        const prepare = async () => {
+          const sent = await prepareAccountEmail(context, id);
+          return sent?.kind === 'email-change' ? sent.link.split('/').at(-1) : undefined;
+        };
+        const link = send ? await prepare() : undefined;
+        const adding = await confirmAddingPasskey(context, by, factor);
+        if (!adding.ok) throw new Error(`Not confirmed: ${adding.error}`);
+        return { link: async () => link ?? (await prepare()), token: adding.token };
       };
-      const sent = await prepareAccountEmail(context, await asked());
-      if (sent?.kind !== 'email-change') throw new Error('No link');
-      await test.context.db.delete(accountEmails).where(eq(accountEmails.accountId, by.accountId));
-      const adding = await confirmAddingPasskey(context, by, factor);
-      if (!adding.ok) throw new Error(`Not confirmed: ${adding.error}`);
-      return { link: sent.link.split('/').at(-1), unsent: await asked(), token: adding.token };
-    };
-    // On the account's other device, and in another account.
-    const [mine, theirs] = [await underWay(other), await underWay(someone.session)];
+      // On the account's other device, and in another account.
+      const [mine, theirs] = [await underWay(other), await underWay(someone.session)];
 
-    expect((await changePassword(context, session, { password: newPassword }, factor)).ok).toBe(
-      true,
-    );
+      expect((await changePassword(context, session, { password: newPassword }, factor)).ok).toBe(
+        true,
+      );
 
-    expect(await emailChangeAddress(context, other, mine.link)).toEqual({
-      ok: false,
-      error: 'expired',
-    });
-    expect(await prepareAccountEmail(context, mine.unsent)).toBeNull();
-    expect(await waiting(session.accountId)).toEqual(['password-set']);
-    const headers = headersWith(cookie);
-    expect(await passkeyOptions(context, other, mine.token, headers)).toEqual({
-      ok: false,
-      error: 'factor',
-    });
-    // Another account's go on.
-    expect((await emailChangeAddress(context, someone.session, theirs.link)).ok).toBe(true);
-    expect(await waiting(someone.session.accountId)).toEqual(['email-change']);
-    expect(
-      await passkeyOptions(context, someone.session, theirs.token, headersWith(someone.cookie)),
-    ).toMatchObject({ ok: true });
-  });
+      expect(await emailChangeAddress(context, other, await mine.link())).toEqual({
+        ok: false,
+        error: 'expired',
+      });
+      expect(await waiting(session.accountId)).toEqual(['password-set']);
+      expect(await passkeyOptions(context, other, mine.token, headersWith(cookie))).toEqual({
+        ok: false,
+        error: 'factor',
+      });
+      // Another account's go on.
+      expect((await emailChangeAddress(context, someone.session, await theirs.link())).ok).toBe(
+        true,
+      );
+      expect(await waiting(someone.session.accountId)).toEqual(['email-change']);
+      expect(
+        await passkeyOptions(context, someone.session, theirs.token, headersWith(someone.cookie)),
+      ).toMatchObject({ ok: true });
+    },
+  );
 
-  it('waits for a link being made for an e-mail about to go out, and ends it too', async () => {
+  it('waits for a link given its token as its e-mail goes out, and ends it too', async () => {
     const { session } = await signedIn();
     await requestEmailChange(
       context,
@@ -400,9 +402,9 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
     const holding = await test.context.db.$client.connect();
     let both;
     try {
-      // The worker holds the e-mail and waits to write its link.
+      // The worker waits to give the link its token.
       await holding.query('begin');
-      await holding.query('lock table auth.verifications in share mode');
+      await holding.query('select from auth.verifications where id = $1 for update', [row?.id]);
       const preparing = prepareAccountEmail(context, row?.id ?? '');
       await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
       const changing = changePassword(context, session, { password: newPassword }, factor);

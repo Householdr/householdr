@@ -10,7 +10,7 @@ import {
 } from '@householdr/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { prepareAccountEmail } from './account-emails';
+import { prepareAccountEmail, startEmailChange } from './account-emails';
 import type { Cookie } from './cookies';
 import {
   requestPasswordReset,
@@ -159,6 +159,33 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
     expect(await waiting(account.id)).toEqual(['password-changed']);
     expect(await signIn(account.email, password)).toMatchObject({ error: 'incorrect' });
     expect(await signIn(account.email, newPassword)).toMatchObject({ ok: true });
+  });
+
+  it('ends a change of address under way, sent or not (ADR-0028 §3)', async () => {
+    for (const sent of [true, false]) {
+      const account = await newAccount();
+      const token = await linkFor(account.id, account.email);
+      await test.context.db.transaction((tx) =>
+        startEmailChange(tx, context, {
+          accountId: account.id,
+          email: `new-${account.email}`,
+          send: true,
+        }),
+      );
+      const [row] = await test.context.db
+        .select({ id: accountEmails.id })
+        .from(accountEmails)
+        .where(eq(accountEmails.accountId, account.id));
+      if (sent) expect(await prepareAccountEmail(test.context, row?.id ?? '')).not.toBeNull();
+      expect(await setNewPassword(context, { token, password: newPassword })).toEqual({ ok: true });
+      expect(await waiting(account.id)).toEqual(['password-changed']);
+      expect(
+        await test.context.db
+          .select()
+          .from(verifications)
+          .where(eq(verifications.id, row?.id ?? '')),
+      ).toEqual([]);
+    }
   });
 
   it('forgets the failed sign-ins of the address', async () => {

@@ -15,8 +15,8 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies }) =>
   requireSameOrigin(request, url);
   const token = cookies.get(addingPasskeyCookie.name);
   const result = await passkeyOptions(await authContext(), session, token, request.headers);
-  // Adding wasn't confirmed with a factor in this browser and session, or it was over five minutes ago: the page
-  // asks for one (ADR-0028 §3).
+  // Adding wasn't confirmed with a factor in this browser and session, or it was over five minutes
+  // ago: the page asks for one (ADR-0028 §3).
   if (!result.ok) return Response.json({ error: result.error }, { status: 403 });
   for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
   return Response.json(result.options);

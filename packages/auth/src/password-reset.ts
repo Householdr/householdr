@@ -12,7 +12,7 @@ import {
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { emailAllowances, queueAccountEmail } from './account-emails';
+import { emailAllowances, forgetEmailChanges, queueAccountEmail } from './account-emails';
 import { passwordResetInTheMaking } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
 import type { SignInContext } from './sign-in';
@@ -108,8 +108,8 @@ export type NewPasswordResult =
  * enough. The code is checked before the link is used or anything changes: a wrong one leaves the
  * link working until it expires, and counts towards the same waits as wrong codes at sign-in
  * (§2, clarification); a right one works once, as at sign-in. The new password ends every session
- * of the account, forgets the failed sign-ins of its e-mail address and the wrong codes of the
- * account, and e-mails the member that the password was changed.
+ * of the account and a change of its address under way, forgets the failed sign-ins of its e-mail
+ * address and the wrong codes of the account, and e-mails the member that the password was changed.
  */
 export async function setNewPassword(
   context: PasswordResetContext,
@@ -164,8 +164,9 @@ export async function setNewPassword(
   if (!account) throw new Error('The library reset no password.');
   await forgetCount(context.db, context.counterKey('sign-in:email', account.email));
   await forgetCount(context.db, context.counterKey('sign-in:account', account.id));
-  await context.db.transaction((tx) =>
-    queueAccountEmail(tx, context.queue, account.id, 'password-changed'),
-  );
+  await context.db.transaction(async (tx) => {
+    await forgetEmailChanges(tx, account.id);
+    await queueAccountEmail(tx, context.queue, account.id, 'password-changed');
+  });
   return { ok: true };
 }

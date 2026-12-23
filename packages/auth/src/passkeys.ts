@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { mayRemoveAccountPasskey } from '@householdr/application';
 import { accounts, passkeys, sessions, verifications, type Transaction } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
@@ -10,6 +10,7 @@ import { recentSignIn } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
 import { checkFactor, signInAgain, type Factor, type FactorFailure } from './factor';
+import { hashOf } from './links';
 import type { PasswordResetContext } from './password-reset';
 import type { Session } from './sessions';
 import type { Client } from './sign-in';
@@ -129,9 +130,6 @@ const addingId = (session: Session) => `add-passkey:${session.id}`;
 
 /** What every confirmation to add a passkey to the account holds first, to find them all by. */
 const addingValue = (accountId: string) => `add-passkey ${accountId} `;
-
-/** A token as the table keeps it: only its hash (SEC-7). */
-const hashOf = (token: string) => createHash('sha256').update(token).digest('base64url');
 
 /** Whether `value`, of a stored confirmation, is of the session's account and of `token`. */
 function confirmedWith(value: string, session: Session, token: string | undefined) {
