@@ -17,14 +17,15 @@ function needsFlag(locals: App.Locals) {
 export const load: PageServerLoad = async ({ locals, cookies }) => {
   needsFlag(locals);
   // A link that no longer works says so before a new password is typed, and one that does says
-  // whether a code is needed too.
+  // which account it is for and whether a code is needed too.
   const context = await authContext();
   const token = cookies.get(resetCookie.name);
   const link = await resetLink(context, token);
   // The same link registers a new passkey, while passkeys are released (ADR-0010 §8, CODE-20).
   const passkeys = locals.flags['sign-in'] && locals.flags.passkeys;
   return {
-    link: link !== null,
+    // The address of the account the link is for; null for a link that no longer works.
+    account: link?.email ?? null,
     code: link?.code ?? false,
     passkey: passkeys && (await recoversPasskey(context, token)),
   };

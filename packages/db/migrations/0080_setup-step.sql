@@ -1,0 +1,2 @@
+ALTER TABLE "households" ADD COLUMN "setup_step" smallint DEFAULT 2 NOT NULL;--> statement-breakpoint
+ALTER TABLE "households" ADD CONSTRAINT "households_setup_step" CHECK ("households"."setup_step" between 2 and 7);

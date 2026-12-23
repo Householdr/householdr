@@ -1,5 +1,5 @@
-import { addAdult, createHousehold, membership } from '@householdr/application';
-import { keptConsents } from '@householdr/application/testing';
+import { addAdult, addChild, createHousehold, membership } from '@householdr/application';
+import { keptConsents, onlyGuardian } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -50,6 +50,15 @@ const founded = async () => {
     membership: { householdId, member: head },
   };
   return { locals, householdId, robin: head.id, sam: sam.memberId };
+};
+
+/** Makes another account the only guardian of child `child`, as if it had added them. */
+const guardedByAnother = async (householdId: string, child: string) => {
+  const account = await createTestAccount(test.context.auth, {
+    email: `alex-${crypto.randomUUID()}@example.org`,
+    password: 'correct horse battery staple',
+  });
+  await onlyGuardian(test.context.db, { householdId, child, account });
 };
 
 /** What the route does, or the status it ends in. */
@@ -150,5 +159,21 @@ describe('correcting a profile (ADR-0012 §6)', () => {
     const off = { ...locals, flags: { 'profile-corrections': false } };
     expect(await opened(off, robin)).toBe(404);
     expect(await sent(off, robin, fields)).toBe(404);
+  });
+
+  it('says that another guardian has a say, and keeps what was entered (ADR-0029)', async () => {
+    const { locals, householdId } = await founded();
+    const { db, clock } = test.context;
+    const kim = await addChild(
+      { db, clock, ...locals.membership, consentText: { text: 'I agree.', language: 'en' } },
+      { name: 'Kim', birthDate: '2016-03-01', consent: true },
+    );
+    if (!kim.ok) throw new Error('No Kim');
+    await guardedByAnother(householdId, kim.memberId);
+    const fields = { name: 'Kimi', role: 'child', birthDate: '2016-03-01' };
+    expect(await sent(locals, kim.memberId, { ...fields, version: '1' })).toEqual({
+      status: 403,
+      data: { values: { ...fields, consent: false, version: 1 }, guarded: true },
+    });
   });
 });

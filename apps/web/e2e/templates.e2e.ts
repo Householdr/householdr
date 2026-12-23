@@ -287,8 +287,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(recycling).toContainText('From the day before at 18:00');
 
       // The other can be skipped: it stays on its simple frequency (ADR-0007 §2).
-      await page.getByRole('link', { name: 'Continue to the tasks' }).click();
-      await expect(page).toHaveURL(`/households/${id}/tasks`);
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await expect(page).toHaveURL(`/households/${id}/shares`);
+      await page.goto(`/households/${id}/tasks`);
       const waste = page.getByRole('list', { name: 'Waste and recycling' });
       await expect(waste).toContainText(/Put out the general waste\s*How often\s*Every week/);
       await expect(waste).toContainText('Every 2nd and 4th Tuesday of the month');

@@ -38,7 +38,7 @@
       : m['reset.wait-minutes']({ count: Math.ceil(seconds / 60) });
   const wait = $derived(form?.error === 'wait' ? waitFor(form.seconds) : undefined);
   const expired = $derived(
-    !data.link || form?.error === 'expired' || passkey.problem?.error === 'expired',
+    data.account === null || form?.error === 'expired' || passkey.problem?.error === 'expired',
   );
   // Also when two-factor was turned on after the page was opened.
   const asksCode = $derived(data.code || codeProblem !== undefined || wait !== undefined);
@@ -72,6 +72,7 @@
     <p>{m['reset.expired']()}</p>
     <p><a href={resolve('/forgot-password')} class="underline">{m['reset.ask-again']()}</a></p>
   {:else}
+    <p class="wrap-break-word">{m['reset.account']({ email: data.account ?? '' })}</p>
     {#key form}
       {#if problem}
         <ErrorSummary heading={m['reset.failed']()} message={problem} />

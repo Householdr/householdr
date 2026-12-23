@@ -28,14 +28,20 @@ function isDay(text: string) {
   }
 }
 
-/** A child's birth date, on the household's date `today`: no later, and under 18 (ADR-0010 §7). */
-export const childBirthDate = (today: Temporal.PlainDate) =>
+/** A birth date, on the household's date `today`: no later. */
+export const birthDay = (today: Temporal.PlainDate) =>
   v.pipe(
     v.string(),
     v.isoDate(),
     v.check(isDay),
     v.transform((text) => Temporal.PlainDate.from(text)),
     v.check((date) => Temporal.PlainDate.compare(date, today) <= 0),
+  );
+
+/** A child's birth date, on the household's date `today`: no later, and under 18 (ADR-0010 §7). */
+export const childBirthDate = (today: Temporal.PlainDate) =>
+  v.pipe(
+    birthDay(today),
     // The message tells this problem apart from the others.
     v.check((date) => !isAdultOn(date, today), 'adult'),
   );

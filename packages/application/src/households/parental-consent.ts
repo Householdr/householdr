@@ -15,8 +15,7 @@ export interface ConsentingContext extends HouseholdContext {
 /**
  * Keeps that the head acting consents to the use of the service by the child of profile `memberId`,
  * with who gave it, when and the text they were shown, and makes them the profile's first guardian
- * (ADR-0010 §9 and clarification). A profile that has guardians keeps them, and only those: they
- * invite any other (§9).
+ * (ADR-0010 §9 and clarification): it has none yet, as an adult's profile never has (ADR-0029).
  */
 export async function keepConsent(tx: Transaction, context: ConsentingContext, memberId: string) {
   const { householdId, consentText } = context;
@@ -26,14 +25,7 @@ export async function keepConsent(tx: Transaction, context: ConsentingContext, m
     .from(members)
     .where(eq(members.id, context.member.id));
   if (!head?.accountId) throw new Error('A head without an account.');
-  const [guardian] = await tx
-    .select({ id: profileGuardians.id })
-    .from(profileGuardians)
-    .where(eq(profileGuardians.memberId, memberId))
-    .limit(1);
-  if (!guardian) {
-    await tx.insert(profileGuardians).values({ householdId, memberId, accountId: head.accountId });
-  }
+  await tx.insert(profileGuardians).values({ householdId, memberId, accountId: head.accountId });
   await tx.insert(parentalConsents).values({
     householdId,
     memberId,

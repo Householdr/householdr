@@ -80,18 +80,22 @@ export async function linkAccount(
 }
 
 /**
- * What the reset link with `token` asks for, if it still works, so a page can say before a new
- * password is typed: a code too, when its account has two-factor on (ADR-0010 §8). Whether an
- * account has two-factor shows only to someone who holds a link that works. Null for a link that
- * doesn't.
+ * What the reset link with `token` is for and asks for, if it still works, so a page can say before
+ * a new password is typed: its account's address, where the link was e-mailed, and whether a code is
+ * needed too, as the account has two-factor on (ADR-0010 §8). Both show only to someone who holds a
+ * link that works. Null for a link that doesn't.
  */
 export async function resetLink(
   context: Pick<SignInContext, 'auth' | 'db' | 'clock'>,
   token: string | undefined,
-): Promise<{ code: boolean } | null> {
+): Promise<{ email: string; code: boolean } | null> {
   const accountId = await linkAccount(context, token);
   if (!accountId) return null;
-  return { code: await twoFactorOn(context, accountId) };
+  const [account] = await context.db
+    .select({ email: accounts.email, code: accounts.twoFactorEnabled })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  return account ?? null;
 }
 
 /** Why what a reset link does wasn't done, for want of a right code (ADR-0010 §8). */
