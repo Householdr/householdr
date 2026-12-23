@@ -54,7 +54,6 @@ const on = {
   'profile-corrections': false,
   'profile-deletion': false,
   'email-change': false,
-  'data-export': false,
   'former-households': false,
 };
 let next = 0;

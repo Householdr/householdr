@@ -41,7 +41,7 @@ export const flags = {
   swaps: {
     kind: 'release',
     description:
-      'Swaps on the plan page: offering an open task of this week’s published plan to another member, for one of theirs or nothing, which they accept or decline after seeing what it does to both balances (ADR-0002 §5).',
+      'Swaps on the plan page: offering an open task of this week’s published plan to another member, for one of theirs or nothing, which they accept or decline after each sees what it does to their own balance (ADR-0002 §5).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
@@ -75,13 +75,6 @@ export const flags = {
     kind: 'release',
     description:
       'Changing the account’s e-mail address on the security page, with one of its factors, confirmed by a link to the new one; the change is one-way (ADR-0010 §1, §2, ADR-0028 §1, §3). Held back until the operator can suspend an account (ADR-0018 §8, clarification): the notice to the previous address tells a head that their way back is a suspension (ADR-0028 §2).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'data-export': {
-    kind: 'release',
-    description:
-      'Download my data, on the account’s own page: asking for a JSON file with everything about the account, which the worker builds and which is kept 24 hours (ADR-0012 §5–§6, clarification). Turn it on only once it is settled which names the file shows of a household the account has left.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

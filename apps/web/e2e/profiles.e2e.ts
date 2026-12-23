@@ -98,6 +98,15 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(consent).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'a child’s profile');
 
+      // Under 18 by that date, so they stay a child (ADR-0012 §6, clarification).
+      await page.getByRole('radio', { name: 'Adult' }).check();
+      await page.getByRole('button', { name: 'Save' }).click();
+      await expect(summary).toBeFocused();
+      await expect(summary.getByRole('link')).toHaveText([
+        'By the birth date kept here, 1 March 2016, they’re under 18, so they can’t be made an adult yet.',
+      ]);
+      if (javaScriptEnabled) await expectAccessible(page, 'a child who can’t be made an adult');
+
       await page.goto(`/households/${id}/activity`);
       await expect(page.getByText('You corrected Sammy’s profile.')).toBeVisible();
     });
@@ -156,6 +165,7 @@ test('a child’s form can still be saved after another device made them an adul
   await page.getByRole('button', { name: 'Save' }).click();
   await saved(page);
   await expect(consent).toHaveCount(0);
+  await accounts.turnEighteen(id, 'Sam');
 
   const device = await deviceOf(browser, 'other', flags);
   try {
