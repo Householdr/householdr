@@ -263,7 +263,6 @@ export async function answerSwap(
     const found = await swappable(tx, swap.take ? [swap.give, swap.take] : [swap.give], today);
     const given = found.get(swap.give);
     const taken = swap.take ? found.get(swap.take) : undefined;
-    const againstRule = await rulesAgainst(tx);
     const still =
       given?.live === true &&
       given.memberId === swap.fromMember &&
@@ -283,6 +282,7 @@ export async function answerSwap(
       }
       return { ok: false, error: 'gone' };
     }
+    const againstRule = await rulesAgainst(tx);
     if (againstRule(given.taskId, swap.toMember, given.weekStart)) {
       return { ok: false, error: 'not-for-them' };
     }

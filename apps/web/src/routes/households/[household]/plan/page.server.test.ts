@@ -353,6 +353,7 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
     };
     expect(await move({ ...on, membership }, fields)).toEqual({
       occurrence: item.occurrence,
+      assignment: item.id,
       moved: true,
     });
     expect(await opened({ ...on, membership })).toMatchObject({
@@ -367,7 +368,7 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
     const again = await move({ ...on, membership }, fields);
     expect(isActionFailure(again) && again).toMatchObject({
       status: 409,
-      data: { occurrence: item.occurrence, problem: 'move-conflict' },
+      data: { occurrence: item.occurrence, assignment: item.id, problem: 'move-conflict' },
     });
     expect(await move({ ...on, membership }, { ...fields, member: 'Alex' })).toBe(400);
     expect(await move({ ...on, membership: asAdult(membership) }, fields)).toBe(403);
@@ -407,10 +408,17 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
     const warned = await move({ ...on, membership }, fields);
     expect(isActionFailure(warned) && warned).toMatchObject({
       status: 409,
-      data: { occurrence, problem: 'against-rule', rule: 'excluded', member: kim },
+      data: {
+        occurrence,
+        assignment: robins.id,
+        problem: 'against-rule',
+        rule: 'excluded',
+        member: kim,
+      },
     });
     expect(await move({ ...on, membership }, { ...fields, despiteRule: 'true' })).toEqual({
       occurrence,
+      assignment: robins.id,
       moved: true,
     });
   });

@@ -135,11 +135,11 @@ A member can log work beyond their assignment:
 All of these are credited into `done` at exactly their cost. There is **no bonus multiplier**: a point is
 a point whether it was planned or extra, so the balance stays a measure of effort and not a game to farm.
 
-> **Clarification (2026-12-23):** a member can't **pick up** a task that is `excluded` for them or whose
-> minimum age they are under ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §3, §7). It is
-> refused when they log it themselves, or when a head logs it for them. Only heads see constraints, so
-> when another member logs it for them, it is recorded like any pick-up. Doing it together with its
-> assignee isn't a pick-up.
+> **Clarification (2026-12-23):** a member can't **pick up** a task that is `excluded` for them or
+> whose minimum age they are under ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §3, §7). It
+> is refused when they log it themselves, or when a head signed in with two factors logs it for them.
+> Only heads see constraints, so when another member logs it for them, it is recorded like any pick-up.
+> Doing it together with its assignee isn't a pick-up.
 
 ### 5. Swaps
 

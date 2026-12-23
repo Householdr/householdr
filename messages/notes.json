@@ -2095,7 +2095,7 @@
     "needsReview": ["nl"]
   },
   "plan.pick-up-not-for": {
-    "note": "The same, for a head who marks it done by others: {names} is a list of names, the reader as 'Name (you)'.",
+    "note": "The same, for a head, with what they can do instead: {names} is a list of names, the reader as 'Name (you)'; {move} is the text of 'plan.move', which opens giving the task to someone else.",
     "needsReview": ["nl"]
   },
   "plan.week-over": {
@@ -3115,7 +3115,7 @@
     "needsReview": ["nl"]
   },
   "task.who-hint": {
-    "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend.",
+    "note": "Who does a task, on the task's page, which only heads see (ADR-0001 §3). Hint under the legend. A task goes to someone else when it is swapped, picked up or moved.",
     "needsReview": ["nl"]
   },
   "task.minimum-age": {

@@ -186,6 +186,8 @@ export interface ShownWeek {
 /** What the last form sent about a task came to, as the plan's action answers. */
 export interface ItemOutcome {
   occurrence?: string;
+  /** The assignment moved, as a task carried over has one in each week's plan. */
+  assignment?: string;
   completed?: boolean;
   undone?: boolean;
   moved?: boolean;
@@ -333,7 +335,7 @@ export function usePlan(
       const own = assignee === you;
       const last = outcome();
       const warned =
-        last?.occurrence === row.occurrence && last.rule
+        last?.assignment === row.id && last.rule
           ? people.find((person) => person.id === last.member)
           : undefined;
       const label = m['plan.done-label']({ task: row.task, day });
@@ -546,13 +548,19 @@ export function usePlan(
 
   /** The task the last form sent was about, with the week it is in. */
   const lastItem = $derived.by(() => {
-    const occurrence = outcome()?.occurrence;
-    for (const week of weeks) {
-      const items = [...week.members.flatMap((member) => member.items), ...week.unassigned];
-      const found = items.find((item) => item.occurrence === occurrence);
-      if (found) return { week: week.start, item: found };
-    }
-    return null;
+    const last = outcome();
+    const items = weeks.flatMap((week) =>
+      [...week.members.flatMap((member) => member.items), ...week.unassigned].map((item) => ({
+        week: week.start,
+        item,
+      })),
+    );
+    return (
+      items.find(({ item }) => item.id === last?.assignment) ??
+      // No assignment was sent, or it is gone since, as when the draft was made again.
+      items.find(({ item }) => item.occurrence === last?.occurrence) ??
+      null
+    );
   });
 
   return {
@@ -607,10 +615,12 @@ export function usePlan(
           const people = weeks.flatMap((shownWeek) => shownWeek.members);
           return {
             heading: m['plan.complete-failed'](),
-            message: kept.every((id) => id === data().you)
+            // Whoever may move it can still have it done by them (ADR-0001 §7, clarification).
+            message: !lastItem.item.move
               ? m['plan.pick-up-not-for-you']({ task })
               : m['plan.pick-up-not-for']({
                   task,
+                  move: m['plan.move'](),
                   names: listOf(
                     kept.map((id) => people.find((person) => person.id === id)?.heading ?? ''),
                     data().locale,

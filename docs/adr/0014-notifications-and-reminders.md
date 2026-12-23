@@ -127,6 +127,11 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > 07:30 until the member picks another time, read in the household's time zone (§4); chosen by
 > e-mail, it is part of that day's morning e-mail (§5).
 
+> **Clarification (2026-12-23):** *your swap answered* also goes to the proposer when the swap closes
+> as it is accepted because one of its tasks may no longer go to them
+> ([ADR-0002](0002-balance-ledger.md) §5, clarification). It is the same notice as for any swap that no
+> longer applies, and gives no other reason.
+
 ### 3. Preferences
 
 - Each member chooses, for each category, **how they receive it**: by push, by e-mail, both, or only

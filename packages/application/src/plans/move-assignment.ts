@@ -51,11 +51,11 @@ type MoveAssignmentResult =
  * Moves an open occurrence of a plan to a member, by a head (ADR-0006 §2–§3): in a draft, as a
  * pre-assignment that drafting it again keeps (ADR-0001 §7); in a published plan whose week isn't
  * over, as a reassignment, the explicit event that changes a frozen plan. Either way its reason is
- * "assigned by head", and it costs the member its minutes times their own burden (ADR-0003 §1). A reassignment after publishing is
- * logged, naming whom it was taken from and given to (ADR-0018 §5), and both are told their plan
- * changed (ADR-0014 §2, clarification); one in a draft isn't either, as only heads see a draft
- * (ADR-0006 §2, clarification). To someone the task's rules keep it from, only once the head was
- * warned and goes ahead (ADR-0001 §7, clarification).
+ * "assigned by head", and it costs the member its minutes times their own burden (ADR-0003 §1). A
+ * reassignment after publishing is logged, naming whom it was taken from and given to (ADR-0018
+ * §5), and both are told their plan changed (ADR-0014 §2, clarification); one in a draft isn't
+ * either, as only heads see a draft (ADR-0006 §2, clarification). To someone the task's rules keep
+ * it from, only once the head was warned and goes ahead (ADR-0001 §7, clarification).
  */
 export async function moveAssignment(
   context: HouseholdContext,

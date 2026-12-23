@@ -179,23 +179,32 @@ export const actions = {
     const context = await householdContext(locals);
     const form = await request.formData();
     const occurrence = field(form, 'occurrence');
+    // Which week's: a task carried over is in this week's plan and in next week's draft.
+    const assignment = field(form, 'assignment');
     const member = field(form, 'member');
     const result = await moveAssignment(context, {
-      assignment: field(form, 'assignment'),
+      assignment,
       version: Number(form.get('version')),
       member,
-      despiteRule: form.has('despiteRule'),
+      despiteRule: form.get('despiteRule') === 'true',
     });
-    if (result.ok) return { occurrence, moved: true };
+    if (result.ok) return { occurrence, assignment, moved: true };
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'invalid') error(400);
     // Not theirs by the task's rules: the head is warned, and can go ahead (ADR-0001 §7).
     if (result.error === 'against-rule') {
-      return fail(409, { occurrence, problem: result.error, rule: result.rule, member });
+      return fail(409, {
+        occurrence,
+        assignment,
+        problem: result.error,
+        rule: result.rule,
+        member,
+      });
     }
     // Changed or gone in the meantime: the page then shows what there is.
     return fail(409, {
       occurrence,
+      assignment,
       problem: result.error === 'conflict' ? ('move-conflict' as const) : ('not-movable' as const),
     });
   },

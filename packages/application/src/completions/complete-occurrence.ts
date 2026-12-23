@@ -67,15 +67,16 @@ type CompleteOccurrenceResult =
  * of the week's own, or one carried over into it from an earlier week. One the next week's plan
  * carries over is still this week's until the next begins (ADR-0002 §2, clarifications); done by
  * then, the next plan shows it done, as no work of its own. By whoever did it, or by any member
- * with an account on their behalf, the completion recording who did it and who logged it. Those
- * who did it together are each credited at their own cost (ADR-0002 §1); one who isn't its
- * assignee picks it up, and the weekly settlement credits them, not the assignee (§4). Logging it
- * for someone else is written to the activity log, once per member credited besides whoever logs
- * it (ADR-0018 §5), and so is picking it up, once per member credited, as done to its assignee
- * (§5, clarification). A pick-up by someone the task's rules keep it from is refused when they log it
+ * with an account on their behalf, the completion recording who did it and who logged it. Those who
+ * did it together are each credited at their own cost (ADR-0002 §1); one who isn't its assignee
+ * picks it up, and the weekly settlement credits them, not the assignee (§4). Logging it for
+ * someone else is written to the activity log, once per member credited besides whoever logs it
+ * (ADR-0018 §5), and so is picking it up, once per member credited, as done to its assignee (§5,
+ * clarification). A pick-up by someone the task's rules keep it from is refused when they log it
  * themselves, or a head who sees those rules does; logged by another member, who may not learn of
- * them, it is recorded as any other (ADR-0002 §4, clarification). An occurrence is done once: the same completion sent again changes nothing,
- * and any other finds it done, with who did it (ADR-0019 §6).
+ * them, it is recorded as any other (ADR-0002 §4, clarification). An occurrence is done once: the
+ * same completion sent again changes nothing, and any other finds it done, with who did it
+ * (ADR-0019 §6).
  */
 export async function completeOccurrence(
   context: HouseholdContext,
