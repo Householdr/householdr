@@ -3,8 +3,8 @@ import {
   addChild,
   answerHeadProposal,
   answerHeadRole,
+  firstRounds,
   invite,
-  isFirstRoundOffered,
   revokeInvitation,
   viewHousehold,
   withdrawHeadProposal,
@@ -45,10 +45,14 @@ export const load = (async ({ locals, url }) => {
   if (!result.ok) error(403);
   const now = context.clock.now();
   const { firstPlan } = result;
+  // The first round of the comparison game: their own until they finish or skip it, and those of
+  // children without an account, for heads (ADR-0007 §4).
+  const rounds = locals.flags['first-comparisons'] ? await firstRounds(context) : null;
   return {
     name: result.name,
     members: result.members.map(({ invitationExpiresAt, ...member }) => ({
       ...member,
+      firstRound: rounds?.children.find(({ child }) => child === member.id) ?? null,
       invitationDaysLeft: invitationExpiresAt ? daysUntil(now, invitationExpiresAt) : null,
     })),
     mayAddMembers: result.mayAddMembers,
@@ -80,8 +84,7 @@ export const load = (async ({ locals, url }) => {
     proposed: url.searchParams.has('proposed'),
     steppedDown: url.searchParams.has('stepped-down'),
     you: context.member.id,
-    // Their first round of the comparison game, until they finish or skip it (ADR-0007 §4).
-    firstRound: locals.flags['first-comparisons'] && (await isFirstRoundOffered(context)),
+    firstRound: rounds?.offered ?? false,
   };
 }) satisfies PageServerLoad;
 

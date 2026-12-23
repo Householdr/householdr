@@ -183,6 +183,13 @@ Week start may be days away. At step 7 the head chooses:
 >   ([ADR-0012](0012-privacy-and-data-protection.md) §2, clarification). Whoever joins another
 >   household, or is linked to a profile whose earlier account was unlinked
 >   ([ADR-0030](0030-recovery-codes-for-every-account.md) §3), is offered it there as a new member.
+>
+> For a **child without an account**, any head with two factors can start it from the household's page,
+> as for anything they do for such a profile
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7), not only a guardian: neither
+> ever sees the answers. The head's page says what to do, and the next is the child's, with nothing of
+> the head's on it. A child who stops early can go on another time. Once it is done, heads see that and
+> can't start it again. It is the child who answers, so it isn't in the activity log.
 
 ### 5. Explaining the system
 

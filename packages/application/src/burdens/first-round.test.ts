@@ -18,12 +18,7 @@ import { membership } from '../households/membership';
 import { addTask } from '../tasks/add-task';
 import { settableClock } from '../testing';
 import { answerComparison } from './answer-comparison';
-import {
-  answerFirstRound,
-  isFirstRoundOffered,
-  skipFirstRound,
-  viewFirstRound,
-} from './first-round';
+import { answerFirstRound, firstRounds, skipFirstRound, viewFirstRound } from './first-round';
 
 // A member's first round of the comparison game (ADR-0007 §4), on a real database (TEST-11).
 
@@ -116,6 +111,7 @@ const withTasks = async (head: Context, ...tasks: (string | [string, string])[])
   return ids;
 };
 
+const isFirstRoundOffered = async (context: Context) => (await firstRounds(context)).offered;
 const viewed = async (context: Context, input: unknown = {}) => {
   const result = await viewFirstRound(context, input);
   if (!result.ok) throw new Error(`Not viewed: ${result.error}`);
@@ -148,6 +144,7 @@ describe('a member’s first round (ADR-0007 §4)', () => {
     expect(await viewed(head)).toEqual({
       ok: true,
       household: 'Ash Lane',
+      player: 'Robin',
       skipped: 0,
       next: null,
     });
@@ -296,5 +293,123 @@ describe('whose first round it is (TEST-4)', () => {
     );
     expect(await skipFirstRound(profile)).toEqual(refused);
     expect(await isFirstRoundOffered(head)).toBe(true);
+  });
+});
+
+describe('a child without an account, on a device a head hands over (ADR-0007 §4, ADR-0010 §7)', () => {
+  /** Adds a profile without an account to `head`'s household, and returns its member's ID. */
+  const profile = async (head: Context, role: 'adult' | 'child' = 'child') => {
+    const [row] = await inHousehold(db, head.householdId, (tx) =>
+      tx
+        .insert(members)
+        .values({
+          householdId: head.householdId,
+          name: 'Mia',
+          role,
+          birthDate: role === 'child' ? '2018-05-01' : null,
+        })
+        .returning({ id: members.id }),
+    );
+    if (!row) throw new Error('No profile');
+    return row.id;
+  };
+  const refused = { ok: false, error: 'not-allowed' };
+
+  it('plays as themselves, and the head sees only that it was done', async () => {
+    const head = await founded();
+    const mia = await profile(head);
+    expect(await firstRounds(head)).toEqual({ offered: false, children: [] });
+    const { Dishes, Ironing } = await withTasks(head, 'Dishes', 'Ironing');
+    expect(await firstRounds(head)).toEqual({
+      offered: true,
+      children: [{ child: mia, done: false }],
+    });
+    expect(await viewed(head, { member: mia })).toMatchObject({
+      player: 'Mia',
+      next: { question: 1, questions: 1 },
+    });
+    const answer = { member: mia, tasks: [Dishes, Ironing], harder: Ironing };
+    expect(await answerFirstRound(head, answer)).toEqual({ ok: true });
+    expect(await answersIn(head.householdId)).toMatchObject([
+      { memberId: mia, harderTaskId: Ironing, easierTaskId: Dishes },
+    ]);
+    // The head's own round is untouched, and nothing says what Mia answered.
+    expect(await firstRounds(head)).toEqual({
+      offered: true,
+      children: [{ child: mia, done: true }],
+    });
+    expect(await viewed(head, { member: mia })).toEqual({
+      ok: true,
+      household: 'Ash Lane',
+      player: 'Mia',
+      skipped: 0,
+      next: null,
+    });
+    // Once it is done, nothing can be added to it.
+    await withTasks(head, 'Vacuum');
+    expect(await answerFirstRound(head, { ...answer, harder: Dishes })).toEqual({ ok: true });
+    expect(await answersIn(head.householdId)).toHaveLength(1);
+  });
+
+  it('is for heads with two factors only, and only for such a child', async () => {
+    const head = await founded();
+    const { Dishes, Ironing } = await withTasks(head, 'Dishes', 'Ironing');
+    const mia = await profile(head);
+    const grown = await profile(head, 'adult');
+    const adult = await joined(head);
+    const child = await joined(head, 'child');
+    const answer = { tasks: [Dishes, Ironing], harder: Ironing };
+    const withoutTwoFactors = { ...head, member: { ...head.member, twoFactor: false } };
+    for (const [context, member] of [
+      [withoutTwoFactors, mia],
+      [adult, mia],
+      [child, mia],
+      [head, grown],
+      [head, adult.member.id],
+      [head, child.member.id],
+      [adult, head.member.id],
+    ] as const) {
+      expect(await viewFirstRound(context, { member })).toEqual(refused);
+      expect(await answerFirstRound(context, { ...answer, member })).toEqual(refused);
+    }
+    expect((await firstRounds(head)).children).toEqual([{ child: mia, done: false }]);
+    for (const context of [withoutTwoFactors, adult, child]) {
+      expect((await firstRounds(context)).children).toEqual([]);
+    }
+    expect(await answersIn(head.householdId)).toEqual([]);
+  });
+
+  it('is nothing to another household, nor once the child was removed (TEST-4)', async () => {
+    const head = await founded();
+    const { Dishes, Ironing } = await withTasks(head, 'Dishes', 'Ironing');
+    const mia = await profile(head);
+    const birch = await founded('Birch Court');
+    await withTasks(birch, 'Windows', 'Oven');
+    const missing = { ok: false, error: 'not-found' };
+    const answer = { member: mia, tasks: [Dishes, Ironing], harder: Ironing };
+    expect(await viewFirstRound(birch, { member: mia })).toEqual(missing);
+    expect(await answerFirstRound(birch, answer)).toEqual(missing);
+    expect(await firstRounds(birch)).toEqual({ offered: true, children: [] });
+    await inHousehold(db, head.householdId, (tx) =>
+      tx.update(members).set({ leftAt: new Date() }).where(eq(members.id, mia)),
+    );
+    expect(await viewFirstRound(head, { member: mia })).toEqual(missing);
+    expect(await answerFirstRound(head, answer)).toEqual(missing);
+    expect((await firstRounds(head)).children).toEqual([]);
+    expect(await viewFirstRound(head, { member: 'mia' })).toEqual({ ok: false, error: 'invalid' });
+  });
+
+  it('tells nobody: no notification and nothing in the activity log (ADR-0003 §5)', async () => {
+    const head = await founded();
+    const { Dishes, Ironing } = await withTasks(head, 'Dishes', 'Ironing');
+    const member = await profile(head);
+    const told = () =>
+      inHousehold(db, head.householdId, async (tx) => [
+        await tx.select().from(notifications),
+        await tx.select().from(activityLog),
+      ]);
+    const before = await told();
+    await answerFirstRound(head, { member, tasks: [Dishes, Ironing], harder: Ironing });
+    expect(await told()).toEqual(before);
   });
 });

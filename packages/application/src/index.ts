@@ -22,7 +22,7 @@ export { answerComparison } from './burdens/answer-comparison';
 export { comparisonGame, type ComparedTask } from './burdens/comparison-game';
 export {
   answerFirstRound,
-  isFirstRoundOffered,
+  firstRounds,
   skipFirstRound,
   viewFirstRound,
 } from './burdens/first-round';
