@@ -155,7 +155,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       reminders: true,
       'account-suspension': false,
       'email-change': false,
-      'account-deletion': false,
     });
   });
 
@@ -173,7 +172,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       reminders: true,
       'account-suspension': false,
       'email-change': false,
-      'account-deletion': false,
     });
   });
 });
