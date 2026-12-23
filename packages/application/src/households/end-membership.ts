@@ -22,7 +22,7 @@ import {
 } from '@householdr/db';
 import { householdDate } from '@householdr/domain';
 import { and, eq, gt, gte, inArray, lte, or, sql } from 'drizzle-orm';
-import { approveWaiting } from '../completions/approval';
+import { endApproval } from '../completions/approval';
 import { notify } from '../notifications/notify';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
@@ -81,12 +81,12 @@ interface Ending {
  * and nobody is asked to answer for someone who left (ADR-0019 §6). Their fair portion of this week
  * counts up to now. Whoever gets an occurrence of theirs is told only if head `removedBy` removed
  * them. What a child did that still waits for a head's approval is approved (ADR-0006 §4,
- * clarification). Their comparison answers, invitation link, proposals as head and task constraints go
- * (ADR-0001 §3, clarification), and their absences, times they couldn't and temporary shares that
- * start after now; the others go once this week is settled, which counts them. A profile with
- * nothing to keep is deleted instead, unless a head removed a child's guardian once the household
- * has started: their record stays, so that the activity log still shows that a head removed them
- * (ADR-0029). Its caller holds the household's planning lock, as drafting does, and decides who may
+ * clarification). Their comparison answers, invitation link, proposals as head and task
+ * constraints go (ADR-0001 §3, clarification), and their absences, times they couldn't and temporary
+ * shares that start after now; the others go once this week is settled, which counts them. A profile
+ * with nothing to keep is deleted instead, unless a head removed a child's guardian once the
+ * household has started: their record stays, so that the activity log still shows that a head removed
+ * them (ADR-0029). Its caller holds the household's planning lock, as drafting does, and decides who may
  * end it.
  */
 export async function endMembership(
@@ -102,6 +102,7 @@ export async function endMembership(
       (await isGuardian(tx, memberId)));
   const leftAt = new Date(now.epochMilliseconds);
   await keepShare(tx, { householdId, planning, now }, memberId);
+  await endApproval(tx, memberId);
   await tx
     .update(members)
     .set({
@@ -114,12 +115,10 @@ export async function endMembership(
       sharePercent: null,
       showsName,
       namedHead: false,
-      needsApproval: false,
       remindersEmailAfter: null,
       version: sql`${members.version} + 1`,
     })
     .where(eq(members.id, memberId));
-  await approveWaiting(tx, now, { member: memberId });
   await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
   // Silently: whoever proposed them, or was proposed by them, sees it is gone (ADR-0018 §8).
   await dropHeadProposals(tx, memberId);

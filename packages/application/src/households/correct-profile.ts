@@ -11,7 +11,7 @@ import {
 import { can, householdDate, isAdultOn, type Member, type Role } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { approveWaiting } from '../completions/approval';
+import { endApproval } from '../completions/approval';
 import { notifyGuardianshipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import { basisOf, seen, shareColumns, type ShareRow } from '../shares/member-share';
@@ -265,14 +265,14 @@ export async function correctProfile(
         set: row.sharePercent,
       });
     }
+    // Only a child's completions are approved (ADR-0006 §4).
+    if (!child && row.role === 'child') await endApproval(tx, id);
     await tx
       .update(members)
       .set({
         name,
         role,
         birthDate,
-        // Only a child's completions are approved (ADR-0006 §4).
-        ...(!child && { needsApproval: false }),
         version: nextVersion(members),
         // Listed in the start entry, as nothing is logged yet.
         ...(forAnother && !planning.firstWeek && { correctedBeforeStart: true }),
@@ -283,7 +283,6 @@ export async function correctProfile(
       await tx.delete(invitations).where(eq(invitations.memberId, id));
     }
     if (endsGuardianship) {
-      await approveWaiting(tx, now, { member: id });
       const actor = context.member.id;
       await notifyGuardianshipEnded(tx, { householdId, at: now, actor }, id);
       await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, id));

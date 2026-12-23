@@ -8,28 +8,25 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { can } from '@householdr/domain';
-import { and, eq, exists, gte, inArray, sql } from 'drizzle-orm';
+import { and, eq, exists, inArray, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { changeLog } from '../households/change-log';
 import type { HouseholdContext } from '../households/context';
-import { isCurrentMember } from '../households/former-members';
 import { planningOf } from '../plans/planning';
-import { membersOf, thisPlanWeek } from './completion-week';
+import { membersOf } from './completion-week';
 
 const id = v.pipe(v.string(), v.uuid());
 
 /**
- * Approves what waits for approval of a member or in a completion (ADR-0006 §4, clarification): what
- * was done in this plan week or the one before; anything older never counts. It counts in its own
- * week's settlement, or in the next one if that was posted already (ADR-0002 §1), at the points
- * stored when it was done. The transaction must hold the household's planning lock.
+ * Approves what waits for approval of a member or in a completion, however long ago it was done
+ * (ADR-0006 §4, clarification). It counts in its own week's settlement, or in the next one if that
+ * was posted already (ADR-0002 §1), at the points stored when it was done. The transaction must hold
+ * the household's planning lock.
  */
-export async function approveWaiting(
+async function approveWaiting(
   tx: Transaction,
-  now: Temporal.Instant,
   of: { member: string } | { completion: string; members: readonly string[] },
 ) {
-  const { start } = await thisPlanWeek(tx, now);
   const settlement = tx
     .select({ id: ledgerEntries.id })
     .from(ledgerEntries)
@@ -42,8 +39,6 @@ export async function approveWaiting(
     .where(
       and(
         eq(completionCredits.approval, 'pending'),
-        // The week before ends as this one starts.
-        gte(plans.weekEnd, start.toString()),
         'member' in of
           ? eq(completionCredits.memberId, of.member)
           : and(
@@ -60,6 +55,16 @@ export async function approveWaiting(
       .set({ approval: settled ? 'late' : null })
       .where(inArray(completionCredits.id, ids));
   }
+}
+
+/**
+ * Ends approval of what member `member` does, and approves what still waits (ADR-0006 §4,
+ * clarification): when a head turns it off, and before they become an adult, leave or are removed.
+ * The transaction must hold the household's planning lock.
+ */
+export async function endApproval(tx: Transaction, member: string) {
+  await tx.update(members).set({ needsApproval: false }).where(eq(members.id, member));
+  await approveWaiting(tx, { member });
 }
 
 type SetApprovalResult =
@@ -92,11 +97,8 @@ export async function setApproval(
     }
     if (!v.is(v.boolean(), on)) return { ok: false, error: 'invalid' };
     if (member.needsApproval === on) return { ok: true };
-    await tx
-      .update(members)
-      .set({ needsApproval: on })
-      .where(and(eq(members.id, memberId), isCurrentMember));
-    if (!on) await approveWaiting(tx, context.clock.now(), { member: memberId });
+    if (on) await tx.update(members).set({ needsApproval: on }).where(eq(members.id, memberId));
+    else await endApproval(tx, memberId);
     await log('approval.changed', memberId);
     return { ok: true };
   });
@@ -110,9 +112,7 @@ type ApproveCompletionResult =
   /** No such completion: undone meanwhile, or never made. */
   | { ok: false; error: 'not-found' }
   /** Only a head with two factors, and only what a child did (ADR-0006 §4, clarification). */
-  | { ok: false; error: 'not-allowed' }
-  /** Done before last week, so it doesn't count any more. */
-  | { ok: false; error: 'too-late' };
+  | { ok: false; error: 'not-allowed' };
 
 /**
  * A head approves a completion of a child's (ADR-0006 §4), for each child it credits. Approving it
@@ -142,20 +142,8 @@ export async function approveCompletion(
         )
       ).filter((member) => can(context.member, { action: 'completion.approve', member }));
       if (children.length === 0) return { ok: false, error: 'not-allowed' };
-      const ids = children.map((child) => child.id);
-      await approveWaiting(tx, context.clock.now(), { completion, members: ids });
-      const [left] = await tx
-        .select({ id: completionCredits.id })
-        .from(completionCredits)
-        .where(
-          and(
-            eq(completionCredits.completionId, completion),
-            inArray(completionCredits.memberId, ids),
-            eq(completionCredits.approval, 'pending'),
-          ),
-        )
-        .limit(1);
-      return left ? { ok: false, error: 'too-late' } : { ok: true };
+      await approveWaiting(tx, { completion, members: children.map((child) => child.id) });
+      return { ok: true };
     },
   );
 }

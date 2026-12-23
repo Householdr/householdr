@@ -170,7 +170,7 @@ describe('setApproval (ADR-0006 §4)', () => {
     expect(await setApproval(early.head, { member: early.alex, on: true })).toEqual(missing);
   });
 
-  it('approves what waits when turned off, but nothing older than last week', async () => {
+  it('approves all that waits when turned off, however long ago it was done', async () => {
     const h = await household();
     const old = await done(h, h.child);
     await h.publish(week2);
@@ -180,7 +180,7 @@ describe('setApproval (ADR-0006 §4)', () => {
     at(h, begins3);
     const now = await done(h, h.child, { week: week3 });
     await setApproval(h.head, { member: h.kim, on: false });
-    expect(await credits(h, old)).toEqual({ Kim: 'pending' });
+    expect(await credits(h, old)).toEqual({ Kim: null });
     expect(await credits(h, last)).toEqual({ Kim: null });
     expect(await credits(h, now)).toEqual({ Kim: null });
   });
@@ -290,15 +290,22 @@ describe('approveCompletion (ADR-0006 §4)', () => {
     expect(await credits(h, completion)).toEqual({ Kim: 'pending' });
   });
 
-  it('approves last week’s, and nothing older, which never counts', async () => {
-    const h = await household();
-    const completion = await done(h, h.child);
-    at(h, begins3);
-    expect(await approveCompletion(h.head, { completion })).toEqual({
-      ok: false,
-      error: 'too-late',
-    });
-    expect(await credits(h, completion)).toEqual({ Kim: 'pending' });
+  it('approves what was done long ago, which counts in the next settlement', async () => {
+    const [approved, waiting] = [await household(), await household()];
+    for (const h of [approved, waiting]) {
+      const completion = await done(h, h.child);
+      await h.publish(week2);
+      await h.publish(week3);
+      at(h, begins2);
+      await settled(h, week1);
+      at(h, begins3);
+      await settled(h, week2);
+      if (h === approved) expect(await approveCompletion(h.head, { completion })).toEqual(ok);
+      expect(await credits(h, completion)).toEqual({ Kim: h === approved ? 'late' : 'pending' });
+      at(h, '2026-11-02T00:30:00Z');
+    }
+    const [counted, not] = [await settled(approved, week3), await settled(waiting, week3)];
+    expect((counted ?? 0) - (not ?? 0)).toBeCloseTo(20, 9);
   });
 });
 

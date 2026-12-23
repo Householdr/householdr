@@ -107,11 +107,11 @@ current loads of the week as its starting point.
 > - A completion counts for the points it had when it was done, not when it is approved. What waits
 >   counts nowhere; approved after its week was settled, it counts in the next settlement
 >   ([ADR-0002](0002-balance-ledger.md) §1).
-> - There is no "no": a completion that isn't right is undone, within its week as any other. A head
->   approves what was done this plan week or the one before. Older ones never count; a head can still
->   correct the balance ([ADR-0002](0002-balance-ledger.md) §7).
-> - When approval ends, what can still be approved is approved: a head turns it off, or the child
->   becomes an adult, leaves or is removed.
+> - There is no "no": a completion that isn't right is undone, within its week as any other. What
+>   isn't undone waits until a head approves it, however long that takes.
+> - When approval ends, what still waits is approved: a head turns it off, or the child becomes an
+>   adult, leaves or is removed. A head can put a balance right with a correction
+>   ([ADR-0002](0002-balance-ledger.md) §7).
 > - Turning it on or off is in the activity log, as it affects another member
 >   ([ADR-0018](0018-household-safety.md) §5); approving isn't.
 

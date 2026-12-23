@@ -391,7 +391,8 @@ async function completionsOf(tx: Transaction, context: Household, { id, unlinked
       // Only their own: what it costs another tells how hard they find it (ADR-0003 §5), also
       // whoever's account was linked before (ADR-0030 §3).
       points: own ? credit.points : null,
-      // Also only of their own: whether a head approved another's is not theirs to know.
+      // Of whatever this member is credited with, whichever account was linked then; never of what
+      // is credited to others alone.
       waitsForApproval: credit ? credit.approval === 'pending' : null,
     };
     return [{ at: first.at, own, entry }];
