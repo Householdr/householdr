@@ -385,8 +385,8 @@ describe('guardians and consents of a child’s profile (ADR-0010 §9)', () => {
   });
 
   it('keep a consent: nothing deletes it along with what it is about (ADR-0012 §5)', async () => {
-    // The record outlives the profile by a year, which the code deleting profiles, households and
-    // accounts will see to; until then the database refuses to lose it on the way.
+    // The record outlives the profile by a year. The code deleting a profile or a household detaches
+    // it first (`detachConsents`); without that, the database refuses to lose it on the way.
     const child = await withChild();
     await consentOf(child);
     expect(

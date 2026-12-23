@@ -44,6 +44,16 @@ export async function invitationHousehold(
 }
 
 /**
+ * The ids of the closed households, found before one is set, for the job that deletes them after 14
+ * days (ADR-0018 §2, ADR-0012 §6, ADR-0008 §9, clarifications). Read each one with `inHousehold`, as
+ * usual.
+ */
+export async function closedHouseholds(db: Database): Promise<string[]> {
+  const { rows } = await db.execute<{ id: string }>(sql`select closed_households() as id`);
+  return rows.map((row) => row.id);
+}
+
+/**
  * The ids of the households with a consent record of a deleted profile, found before one is set, for
  * the job that deletes those records after their year (ADR-0012 §5, ADR-0008 §9, clarifications).
  * Read each one with `inHousehold`, as usual.

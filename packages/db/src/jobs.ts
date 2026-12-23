@@ -21,6 +21,11 @@ export interface Jobs {
    * (ADR-0012 §5, clarifications).
    */
   'expired-consents': Record<string, never>;
+  /**
+   * Deletes the households closed 14 days ago, every night: carries nothing (ADR-0018 §2, ADR-0012
+   * §6, clarifications).
+   */
+  'closed-households': Record<string, never>;
   /** Forgets when pushes were sent, two days on: carries nothing (ADR-0014 §4, clarification). */
   'expired-pushes': Record<string, never>;
   /**
@@ -98,6 +103,7 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'expired-sign-up-links': { retryLimit: 0 },
   'expired-notifications': { retryLimit: 0 },
   'expired-consents': { retryLimit: 0 },
+  'closed-households': { retryLimit: 0 },
   'expired-pushes': { retryLimit: 0 },
   'expired-account-emails': { retryLimit: 0 },
   'data-export': dataExport,
@@ -137,7 +143,7 @@ const keys: { [Q in QueueName]?: (data: Jobs[Q]) => string } = {
 };
 
 /**
- * The queues that get a job on a schedule, in cron's terms and UTC: the deletion jobs (ADR-0012 §5,
+ * The queues that get a job on a schedule, in cron's terms and UTC: the deletion jobs (ADR-0012 §5, §6,
  * ADR-0014 §4, §7), the plans' tick (ADR-0008 §10), the pushes' (ADR-0014 §7) and the morning
  * e-mails' (§5).
  */
@@ -148,6 +154,8 @@ const schedules: Partial<Record<QueueName, string>> = {
   'expired-notifications': '41 3 * * *',
   // Every night, off the other deletions.
   'expired-consents': '11 4 * * *',
+  // Every night, off the other deletions.
+  'closed-households': '29 4 * * *',
   // Every hour, off the full hour and the other deletions.
   'expired-pushes': '53 * * * *',
   // Every hour, off the full hour and the other deletions.

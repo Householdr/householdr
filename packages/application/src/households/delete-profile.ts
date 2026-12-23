@@ -5,17 +5,17 @@ import {
   notifications,
   parentalConsents,
   profileGuardians,
-  type Transaction,
 } from '@householdr/db';
 import { can } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf } from '../plans/planning';
-import { basisOf, seen, type ShareRow } from '../shares/member-share';
+import { basisOf, seen } from '../shares/member-share';
 import { dropDeletedShares, keepDefaultShare } from '../shares/share-changes';
 import { changeLog } from './change-log';
 import { lockedProfile } from './correct-profile';
 import { endMembership } from './end-membership';
+import { detachConsents } from './parental-consent';
 import { whom, type RemovingContext } from './remove-member';
 
 /** Why a profile isn't deleted, or shown to be. */
@@ -115,7 +115,7 @@ export async function deleteProfile(
     const now = context.clock.now();
     // Logged first, while the profile is there to be named.
     await log('member.removed', row.id);
-    await detachConsents(tx, row, now);
+    await detachConsents(tx, now, { householdId, memberId: row.id });
     // The default share goes with their role and birth date, and the settlement needs it still.
     await keepDefaultShare(tx, planning, now, {
       householdId,
@@ -135,20 +135,4 @@ export async function deleteProfile(
     await dropDeletedShares(tx, planning, now);
     return { ok: true };
   });
-}
-
-/**
- * Detaches the consent records of profile `child`, which is deleted at `now`: they keep the
- * child's name and birth date instead, and their year starts (ADR-0012 §2, §5, clarifications).
- */
-async function detachConsents(tx: Transaction, child: ShareRow, now: Temporal.Instant) {
-  await tx
-    .update(parentalConsents)
-    .set({
-      memberId: null,
-      childName: child.name,
-      childBirthDate: child.birthDate,
-      profileDeletedAt: new Date(now.epochMilliseconds),
-    })
-    .where(eq(parentalConsents.memberId, child.id));
 }

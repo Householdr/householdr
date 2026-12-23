@@ -11,6 +11,7 @@ export {
 export {
   accountDataHouseholds,
   accountHouseholds,
+  closedHouseholds,
   deletedProfileHouseholds,
   invitationHousehold,
   startedHouseholds,

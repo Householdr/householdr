@@ -477,6 +477,13 @@
       "when": 1797987625532,
       "tag": "0067_consent-retention",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798020244328,
+      "tag": "0068_closed-households-lookup",
+      "breakpoints": true
     }
   ]
 }

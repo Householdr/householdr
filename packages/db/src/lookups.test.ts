@@ -5,6 +5,7 @@ import { inHousehold, type Database } from './connection';
 import {
   accountDataHouseholds,
   accountHouseholds,
+  closedHouseholds,
   deletedProfileHouseholds,
   invitationHousehold,
   startedHouseholds,
@@ -166,6 +167,26 @@ describe('startedHouseholds (ADR-0007 §2, ADR-0008 §10)', () => {
   });
 });
 
+describe('closedHouseholds (ADR-0018 §2, ADR-0008 §9, clarifications)', () => {
+  it('finds the closed households, in setup or past it, and no open one', async () => {
+    const [inSetup, started] = [await newHousehold(), await newHousehold()];
+    await newHousehold();
+    const closedAt = new Date('2026-10-08T08:00:00Z');
+    await inHousehold(db, inSetup, (tx) => tx.update(households).set({ closedAt }));
+    await inHousehold(db, started, (tx) =>
+      tx.update(households).set({ closedAt, firstPlanWeek: '2026-10-05' }),
+    );
+    // Beside those another test closed.
+    const found = await closedHouseholds(db);
+    expect(found).toEqual(expect.arrayContaining([inSetup, started]));
+    const open = await inHousehold(db, inSetup, (tx) =>
+      tx.update(households).set({ closedAt: null }).returning({ id: households.id }),
+    );
+    expect(open).toHaveLength(1);
+    expect(await closedHouseholds(db)).toEqual(found.filter((id) => id !== inSetup));
+  });
+});
+
 describe('deletedProfileHouseholds (ADR-0012 §5, ADR-0008 §9, clarifications)', () => {
   it('finds the households with a consent record of a deleted profile, once each, and no others', async () => {
     const robin = await newAccount();
@@ -198,6 +219,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
     expect(rows.map((row) => row.name)).toEqual([
       'account_data_households',
       'account_households',
+      'closed_households',
       'deleted_profile_households',
       'invitation_household',
       'started_households',
@@ -212,6 +234,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
     expect(rows.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
       { name: 'account_data_households', result: 'SETOF uuid' },
       { name: 'account_households', result: 'SETOF uuid' },
+      { name: 'closed_households', result: 'SETOF uuid' },
       { name: 'deleted_profile_households', result: 'SETOF uuid' },
       { name: 'invitation_household', result: 'SETOF uuid' },
       { name: 'started_households', result: 'SETOF uuid' },

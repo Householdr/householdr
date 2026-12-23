@@ -10,6 +10,7 @@ import {
 import {
   buildDataExport,
   connect,
+  deleteClosedHouseholds,
   deleteExpiredConsents,
   deleteExpiredExports,
   deleteExpiredNotifications,
@@ -208,6 +209,10 @@ export async function workQueues(context: WorkerContext) {
   // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-consents']>('expired-consents', () =>
     deleteExpiredConsents({ ...context, logger: stdoutLogger() }),
+  );
+  // Like the other deletions, behind no flag (ADR-0012 §6, ADR-0018 §2, clarifications).
+  await queue.work<Jobs['closed-households']>('closed-households', () =>
+    deleteClosedHouseholds({ ...context, logger: stdoutLogger() }),
   );
   // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-pushes']>('expired-pushes', () => forgetSentPushes(context));
