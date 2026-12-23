@@ -25,3 +25,22 @@ it('logs each error of the queue at once, and the same one once a minute (CODE-3
   log(pushes);
   expect(logged.slice(2)).toEqual([['queue.failed', pushes]]);
 });
+
+it('takes errors with the same message but another code as different (CODE-3)', () => {
+  const logged: unknown[] = [];
+  const logger = {
+    info: () => undefined,
+    warn: () => undefined,
+    error: (_event: string, _fields: unknown, error: unknown) => logged.push(error),
+  };
+  const log = logQueueErrors({
+    logger,
+    clock: settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z')),
+  });
+  const errors = ['ECONNREFUSED', 'ETIMEDOUT'].map((code) =>
+    Object.assign(new Error('Queue: push-tick'), { code }),
+  );
+  for (const error of [...errors, ...errors]) log(error);
+  expect(logged).toEqual(errors);
+  expect(logged).toHaveLength(2);
+});

@@ -10,11 +10,13 @@ export function logQueueErrors({ logger, clock }: { logger: Logger; clock: Clock
   return (error: Error) => {
     const minuteAgo = clock.now().subtract({ minutes: 1 });
     // What was logged longer ago may be logged again, and needs no keeping.
-    for (const [message, at] of logged) {
-      if (Temporal.Instant.compare(at, minuteAgo) <= 0) logged.delete(message);
+    for (const [key, at] of logged) {
+      if (Temporal.Instant.compare(at, minuteAgo) <= 0) logged.delete(key);
     }
-    if (logged.has(error.message)) return;
-    logged.set(error.message, clock.now());
+    // A message can leave out what went wrong, as when every address of the database fails.
+    const same = `${error.message}\n${'code' in error ? String(error.code) : ''}`;
+    if (logged.has(same)) return;
+    logged.set(same, clock.now());
     logger.error('queue.failed', {}, error);
   };
 }
