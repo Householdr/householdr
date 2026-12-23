@@ -68,7 +68,8 @@ const lastDoneField = 'lastDone-';
 
 export const actions = {
   // Adds copies of the ticked templates, each counted from the day typed next to it, if any
-  // (ADR-0004 §8, ADR-0007 §2, §6), then leads to the task list, which says how many it added.
+  // (ADR-0004 §8, ADR-0007 §2, §6), then leads to setup's step 5 if one of them needs it, or else
+  // to the task list; either says how many it added.
   add: async ({ locals, request, params }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
@@ -90,7 +91,9 @@ export const actions = {
       })),
     });
     if (result.ok) {
-      redirect(303, `/households/${params.household}/tasks?added=${String(result.taskIds.length)}`);
+      const next = result.calendarNext ? 'tasks/calendar' : 'tasks';
+      const added = String(result.taskIds.length);
+      redirect(303, `/households/${params.household}/${next}?added=${added}`);
     }
     if (result.error === 'not-allowed') error(403);
     const refused: TemplateKey[] =

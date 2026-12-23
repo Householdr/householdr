@@ -5,8 +5,9 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // the chores that suit it, or lists only those later (ADR-0007 §2); then ticks chores from the
 // template catalogue, grouped by the area each joins, and adds them; one counted from when it was
 // last done asks when that was (ADR-0004 §8, ADR-0007 §2, §6). A template the household has a copy
-// of isn't offered, nor added, again (ADR-0007 §2, clarification). Behind the templates' flag, with
-// the tasks' (CODE-20).
+// of isn't offered, nor added, again (ADR-0007 §2, clarification). Then step 5: the days of the
+// tasks that follow an outside calendar, such as the waste collection's (§2, §6). Behind the
+// templates' flag, with the tasks' (CODE-20).
 
 const flags = { 'sign-in': true, onboarding: true, tasks: true, templates: true };
 
@@ -204,6 +205,94 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(none).toBeVisible();
       await expect(page.getByRole('button', { name: 'Add the tasks' })).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'none left for the home');
+    });
+
+    test('a head in setup sets the days of a task that follows an outside calendar (ADR-0007 §2)', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/tasks/catalogue`);
+      await untickAll(page);
+      await page.getByRole('checkbox', { name: 'Put out the general waste' }).check();
+      await page.getByRole('checkbox', { name: 'Put out the recycling' }).check();
+      await page.getByRole('button', { name: 'Add the tasks' }).click();
+
+      // Step 5, with each task on its simple frequency until its days are set.
+      await expect(page).toHaveURL(`/households/${id}/tasks/calendar?added=2`);
+      await expect(page).toHaveTitle('Collection days · Ash Lane · Householdr');
+      await expect(page.getByRole('status')).toHaveText('2 tasks are added from the catalogue.');
+      const bins = page.getByRole('list', { name: 'Set the collection days' });
+      const recycling = bins.getByRole('listitem').filter({ hasText: 'Put out the recycling' });
+      await expect(bins.getByRole('listitem')).toHaveCount(2);
+      await expect(recycling).toContainText(/How often\s*Every two weeks/);
+      if (javaScriptEnabled) await expectAccessible(page, 'collection days');
+
+      await page.getByRole('link', { name: 'Set the days Put out the recycling' }).click();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Put out the recycling: which days is it collected?',
+      );
+      // As it is now, with the first date it has, above the form.
+      const now = page.getByRole('region', { name: 'The task now' });
+      await expect(now).toContainText(/How often\s*Every two weeks/);
+      await expect(now.locator('time')).toHaveAttribute('datetime', today().toString());
+      await expect(
+        page.getByText(
+          'Set times, around each of these days: From the day before at 18:00 to the day itself at 07:00',
+        ),
+      ).toBeVisible();
+      const first = page.getByRole('group', { name: 'Rule 1' });
+      await expect(first.getByLabel('Every how many weeks or months')).toHaveValue('2');
+
+      // Which weeks is the calendar's to say, so the first date isn't filled in (ADR-0004 §3).
+      const firstDate = first.getByLabel('First date');
+      await expect(firstDate).toHaveValue('');
+      await expect(page.getByText('As the first date, give the next collection.')).toBeVisible();
+      const next = today().add({ days: 5 }).toString();
+      await firstDate.fill(next);
+
+      // Without a day, it is refused, and what was filled in stays.
+      await page.getByRole('button', { name: 'Save the days' }).click();
+      const summary = page.getByRole('region', { name: 'Saving the days didn’t work' });
+      await expect(summary).toBeFocused();
+      await expect(first.getByLabel('Every how many weeks or months')).toHaveValue('2');
+      await expect(firstDate).toHaveValue(next);
+      if (javaScriptEnabled) await expectAccessible(page, 'no collection day');
+
+      await first
+        .getByLabel('Repeats')
+        .selectOption({ label: 'Every few months, on a weekday of the month' });
+      await first.getByLabel('Every how many weeks or months').fill('1');
+      await first.getByRole('checkbox', { name: '2nd' }).check();
+      await first.getByRole('checkbox', { name: '4th' }).check();
+      await first.getByLabel('Weekday').selectOption({ label: 'Tuesday' });
+      // A collection moved by a holiday.
+      await page.getByRole('button', { name: 'Add an extra date' }).click();
+      const extra = page.getByLabel('Extra date 1');
+      if (javaScriptEnabled) await expect(extra).toBeFocused();
+      await extra.fill(today().add({ days: 40 }).toString());
+      await expect(first.getByRole('checkbox', { name: '4th' })).toBeChecked();
+      if (javaScriptEnabled) await expectAccessible(page, 'days chosen');
+      await page.getByRole('button', { name: 'Save the days' }).click();
+
+      await expect(page).toHaveURL(new RegExp(`/households/${id}/tasks/calendar\\?saved=`));
+      await expect(page.getByRole('status')).toHaveText(
+        'The days of “Put out the recycling” are saved.',
+      );
+      await expect(recycling).toContainText(
+        /How often\s*Every 2nd and 4th Tuesday of the month; also on \d/,
+      );
+      await expect(recycling).toContainText('From the day before at 18:00');
+
+      // The other can be skipped: it stays on its simple frequency (ADR-0007 §2).
+      await page.getByRole('link', { name: 'Continue to the tasks' }).click();
+      await expect(page).toHaveURL(`/households/${id}/tasks`);
+      const waste = page.getByRole('list', { name: 'Waste and recycling' });
+      await expect(waste).toContainText(/Put out the general waste\s*How often\s*Every week/);
+      await expect(waste).toContainText('Every 2nd and 4th Tuesday of the month');
     });
 
     test('a head is told what won’t do, and nothing ticked or typed is lost (UI-10)', async ({

@@ -1360,5 +1360,19 @@
   "home.show": "Taken tonen",
   "catalogue.choices": "Taken om toe te voegen",
   "catalogue.intro-choosing": "De taken die bij jullie huis passen, zijn al aangevinkt: vink uit wat jullie huishouden niet doet en vink aan wat ontbreekt. Zodra ze toegevoegd zijn, pas je op de pagina van elke taak aan hoe vaak en hoe lang die duurt.",
-  "catalogue.none-fit": "Geen andere taak in de catalogus past bij deze antwoorden."
+  "catalogue.none-fit": "Geen andere taak in de catalogus past bij deze antwoorden.",
+  "calendar.page-title": "Ophaaldagen · {household} · Householdr",
+  "calendar.title": "Stel de ophaaldagen in",
+  "calendar.intro": "Deze taken volgen meestal de kalender van iemand anders, zoals die van de afvalophaling. Neem de dagen van elke taak over uit die kalender. Zolang je dat niet doet, blijft ze op het schema dat hier staat.",
+  "calendar.none": "Geen van je taken volgt meestal de kalender van iemand anders.",
+  "calendar.set": "Dagen instellen",
+  "calendar.saved": "De dagen van “{task}” zijn bewaard.",
+  "calendar.continue": "Verder naar de taken",
+  "calendar.task-page-title": "Ophaaldagen van {task} · {household} · Householdr",
+  "calendar.task-title": "{task}: op welke dagen wordt het opgehaald?",
+  "calendar.task-intro": "Geef de dagen van de ophaling zelf, zoals ze in de kalender staan. Vul als eerste datum de eerstvolgende ophaling in. Verschuift een ophaling door een feestdag? Voeg dan de nieuwe dag toe als extra datum en de oude als datum om over te slaan.",
+  "calendar.window": "Vaste tijden, rond elk van deze dagen: {window}",
+  "calendar.save": "Dagen bewaren",
+  "calendar.failed": "De dagen bewaren is niet gelukt",
+  "calendar.back": "Terug naar de ophaaldagen"
 }

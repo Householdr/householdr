@@ -27,7 +27,7 @@ import {
   writeRules,
 } from './task-rules';
 
-type EditTaskResult =
+export type EditTaskResult =
   | { ok: true }
   /** Only heads change tasks, once signed in with two factors (ADR-0001 §2, ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' }

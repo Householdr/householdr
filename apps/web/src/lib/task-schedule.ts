@@ -1,4 +1,4 @@
-import type { TaskSummary } from '@householdr/application';
+import type { Repeat, TaskSummary } from '@householdr/application';
 import {
   weekdays,
   weekdaysOfMonth,
@@ -54,7 +54,7 @@ export interface ScheduleValues {
   exceptionDates: string[];
 }
 
-/** The fields of a new rule: every week, from `start`, on days still to choose. */
+/** The fields of a new rule: every week, from `start`, or empty to give, on days still to choose. */
 export const newRule = (start: string): RuleValues => ({
   kind: 'weeks',
   every: '1',
@@ -84,6 +84,29 @@ export function scheduleValues(schedule: ScheduleData | undefined, today: string
     extraDates: [...schedule.extraDates],
     exceptionDates: [...schedule.exceptionDates],
   };
+}
+
+/** A simple frequency's rule in the advanced editor, where it isn't every week's. */
+const rulesOfFrequencies: Partial<Record<Repeat, Partial<RuleValues>>> = {
+  biweekly: { every: '2' },
+  monthly: { kind: 'months' },
+  'tri-monthly': { kind: 'months', every: '3' },
+  yearly: { kind: 'year' },
+};
+
+/**
+ * The schedule fields of a task that follows an outside calendar (ADR-0007 §2 step 5): those of
+ * its advanced schedule, or its simple frequency as a rule. Its weekdays and its first date, which
+ * picks the weeks or the day that count, are left to give: the task's first time may be the day it
+ * was added, which says nothing about the calendar's.
+ */
+export function calendarValues(task: {
+  frequency: Repeat;
+  schedule?: ScheduleData | undefined;
+}): ScheduleValues {
+  const values = scheduleValues(task.schedule, '');
+  if (task.schedule) return values;
+  return { ...values, rules: [{ ...newRule(''), ...rulesOfFrequencies[task.frequency] }] };
 }
 
 /** The texts of a form's field that are sent more than once, such as checked boxes. */
@@ -151,8 +174,8 @@ const change = /^(add|remove)-(rule|extra|exception)(?:-(\d+))?$/;
 
 /**
  * The schedule fields after the change a button of its form asked for, adding a rule, whose first
- * time the form fills in with today, or a date to fill in, or removing one; or undefined if it
- * asked for none. The page shows the form again with them, with or without scripts (CODE-10).
+ * time the form fills in with today or leaves to give, or a date to fill in, or removing one; or
+ * undefined if it asked for none. The page shows the form again with them, with or without scripts (CODE-10).
  */
 export function changedSchedule(values: ScheduleValues, asked: string): ScheduleValues | undefined {
   const [, action, row, at] = change.exec(asked) ?? [];

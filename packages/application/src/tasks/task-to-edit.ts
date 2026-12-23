@@ -77,6 +77,25 @@ export async function readTask(tx: Transaction, taskId: string) {
   return { task, schedule };
 }
 
+/**
+ * The days the date pickers of `task`'s form offer, given `today`: for a first time
+ * (`changedStartRange`), and for an extra or exception date (`scheduleDateRange`), stretched to the
+ * earliest it has already (ADR-0004 §3, clarification).
+ */
+export function editableDays(task: EditableTask, today: Temporal.PlainDate) {
+  const { earliest, latest } = scheduleDateRange(today);
+  const kept = [...(task.schedule?.extraDates ?? []), ...(task.schedule?.exceptionDates ?? [])];
+  return {
+    starts: changedStartRange(today, task.start),
+    dates: {
+      earliest: [earliest, ...kept].reduce((a, b) =>
+        Temporal.PlainDate.compare(a, b) <= 0 ? a : b,
+      ),
+      latest,
+    },
+  };
+}
+
 type TaskToEditResult =
   | {
       ok: true;
@@ -124,22 +143,11 @@ export async function taskToEdit(
     const found = await readTask(tx, target.output.taskId);
     if (!found) return { ok: false, error: 'not-found' };
     const today = context.clock.now().toZonedDateTimeISO(household.timeZone).toPlainDate();
-    const { earliest, latest } = scheduleDateRange(today);
-    const kept = [
-      ...(found.task.schedule?.extraDates ?? []),
-      ...(found.task.schedule?.exceptionDates ?? []),
-    ];
     return {
       ok: true,
       household: household.name,
       task: found.task,
-      starts: changedStartRange(today, found.task.start),
-      dates: {
-        earliest: [earliest, ...kept].reduce((a, b) =>
-          Temporal.PlainDate.compare(a, b) <= 0 ? a : b,
-        ),
-        latest,
-      },
+      ...editableDays(found.task, today),
       today,
       shareable: [...(await tasksBySchedule(tx)).entries()]
         .filter(([scheduleId]) => scheduleId !== found.schedule?.id)

@@ -173,6 +173,18 @@ describe('the catalogue page (ADR-0007 §2 step 4, §6)', () => {
     expect(listed).toContain('clean-fridge');
   });
 
+  it('leads to step 5 in setup when a task it adds follows an outside calendar (ADR-0007 §2)', async () => {
+    const membership = await founded();
+    const result = await sent({ ...on, membership }, [
+      ['template', 'cook-dinner'],
+      ['template', 'bin-paper'],
+    ]);
+    expect(result).toEqual({
+      status: 303,
+      location: `/households/${membership.householdId}/tasks/calendar?added=2`,
+    });
+  });
+
   it('keeps what was ticked and typed, and says why it won’t do (UI-10)', async () => {
     const membership = await founded();
     const locals = { ...on, membership };

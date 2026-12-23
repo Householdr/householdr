@@ -1,5 +1,6 @@
 import { addOneOff, addTask, listTasks } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
+import { addedCount } from '#lib/added-count.js';
 import { authContext } from '#lib/server/auth.js';
 import { changedSchedule, scheduleData, scheduleFields, sentSchedule } from '#lib/task-schedule.js';
 import { windowData, windowInput } from '#lib/task-window.js';
@@ -55,15 +56,9 @@ export const load = (async ({ locals, url }) => {
     areas: byName(result.areas.map((area) => ({ id: area.id, name: areaNameText(area) }))),
     removed: url.searchParams.get('task') === 'removed',
     // Only while the catalogue is there to lead here (CODE-20).
-    added: locals.flags.templates ? addedCount(url.searchParams.get('added')) : 0,
+    added: locals.flags.templates ? addedCount(url) : 0,
   };
 }) satisfies PageServerLoad;
-
-/** How many tasks the catalogue added, as its page says when it leads here; none otherwise. */
-const addedCount = (sent: string | null) => {
-  const count = Number(sent);
-  return sent && Number.isSafeInteger(count) && count > 0 ? count : 0;
-};
 
 /** The text of a form's field, or nothing. */
 const text = (form: FormData, field: string) => {
