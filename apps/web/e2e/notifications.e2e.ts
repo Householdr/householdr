@@ -6,13 +6,11 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // members with tasks that a plan is published, a member that their plan changed, never why, and
 // that a swap is offered to them or theirs answered, heads that a member is no longer in the
 // household, an adult the last head named head that they are, and whoever has a task at set times
-// that it can be done (§2). Behind their release flags
-// (CODE-20).
+// that it can be done (§2). Some of what they tell about is still behind release flags (CODE-20).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  notifications: true,
   swaps: true,
   'plan-change-notifications': true,
   leaving: true,
@@ -300,20 +298,6 @@ test('an adult the last head names head hears of it, on the page that asks them'
   await named.click();
   await expect(page).toHaveURL(`/households/${id}`);
   await expect(page.getByRole('region', { name: 'You’re head now' })).toBeVisible();
-});
-
-test('the notifications aren’t there while their flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, notifications: false });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Notifications', exact: true })).toHaveCount(0);
-  expect((await page.goto(`/households/${id}/notifications`))?.status()).toBe(404);
 });
 
 test('a household’s notifications are not found for anyone outside it', async ({

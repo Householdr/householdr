@@ -27,7 +27,7 @@ beforeEach(() => {
   return () => vi.unstubAllEnvs();
 });
 
-const on = { 'sign-in': true, 'notification-preferences': true };
+const on = { 'sign-in': true };
 const site = 'https://householdr.example.org';
 
 const password = 'correct horse battery staple';
@@ -119,12 +119,12 @@ describe('push on a device (ADR-0014 §7, clarification)', () => {
     });
   });
 
-  it('refuses another site, no session, its flag off, and an instance without push', async () => {
+  it('refuses another site, no session, signing in off (CODE-20), and an instance without push', async () => {
     const { locals } = await device();
     expect(await sent(POST, locals, subscription(), 'https://example.org')).toBe(403);
     expect(await sent(POST, locals, subscription(), null)).toBe(403);
     expect(await sent(POST, { flags: on, session: null }, subscription())).toBe(401);
-    const off = { ...locals, flags: { ...on, 'notification-preferences': false } };
+    const off = { ...locals, flags: { 'sign-in': false } };
     expect(await sent(POST, off, subscription())).toBe(404);
     vi.stubEnv('VAPID_PUBLIC_KEY', '');
     expect(await sent(POST, locals, subscription())).toBe(404);

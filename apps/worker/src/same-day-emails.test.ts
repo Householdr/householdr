@@ -178,7 +178,7 @@ const household = async () => {
   await draftPlan(scheduler, { week });
   clock.advance(clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
   await publishPlan(scheduler, { week });
-  const flags = settableFlags({ 'morning-email': true, 'plan-change-notifications': true });
+  const flags = settableFlags({ 'plan-change-notifications': true });
   return {
     householdId,
     email,

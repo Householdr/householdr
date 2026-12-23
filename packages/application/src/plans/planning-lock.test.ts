@@ -119,7 +119,7 @@ const holdAssignment = (id: string) => (tx: Transaction) =>
 const done = { status: 'fulfilled', value: { ok: true } };
 
 describe('the morning e-mails’ lists wait for a change to the household (ADR-0014 §5)', () => {
-  const flags = settableFlags({ 'morning-email': true, reminders: true });
+  const flags = settableFlags({ reminders: true });
   const lists = (h: PlannedHousehold) => ({
     db,
     clock: h.clock,

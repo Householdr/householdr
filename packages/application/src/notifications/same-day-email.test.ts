@@ -59,8 +59,6 @@ const monday10 = at('2026-10-12T08:00:00Z');
 const tuesdayMorning = at('2026-10-13T05:30:00Z');
 
 const flags = {
-  'morning-email': true,
-  'push-notifications': true,
   'plan-change-notifications': true,
 };
 
@@ -724,7 +722,7 @@ describe('the jobs of same-day e-mails (ADR-0014 §7)', () => {
     return jobs.filter((j) => j.data.household === household).map((j) => j.data);
   };
 
-  it('are queued once a notification is ready, once, by its key, while released (CODE-20)', async () => {
+  it('are queued once a notification is ready, once, by its key, while released (CODE-20) and switched on', async () => {
     const { h, context, job } = await given();
     const logger = recordingLogger();
     for (const off of ['morning-email', 'plan-change-notifications']) {
@@ -763,7 +761,7 @@ describe('the jobs of same-day e-mails (ADR-0014 §7)', () => {
   it('send none while it isn’t released: it waits for the morning e-mail', async () => {
     const { h, context } = await household({ published: false });
     await publishPlan(h.scheduler, { week });
-    const off = { ...context, flags: settableFlags({ 'morning-email': true }) };
+    const off = { ...context, flags: settableFlags() };
     expect(await prepareSameDayEmail(off, await jobOf(h, h.robin, 'plan.published'))).toBeNull();
     expect(await nextMorning(h, off, h.robin)).toEqual(['plan.published']);
   });

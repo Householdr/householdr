@@ -3,13 +3,11 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 
 // The account's own notification settings (ADR-0014 §3, clarifications): a channel for each
 // category, the locked rows, quiet hours and the e-mail fallback, saved from the version
-// the form was loaded with (ADR-0019 §5). Behind its release flag (CODE-20).
+// the form was loaded with (ADR-0019 §5).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  notifications: true,
-  'notification-preferences': true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -175,22 +173,6 @@ test('that a member left shows as a locked row once its notices are released (AD
   // On and locked: nothing to choose for it.
   await expect(page.getByLabel('A member left or was removed')).toHaveCount(0);
   await expectAccessible(page, 'the locked membership row');
-});
-
-test('the settings aren’t there while their flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, 'notification-preferences': false });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Notification settings' })).toHaveCount(0);
-  await page.goto(`/households/${id}/notifications`);
-  await expect(page.getByRole('link', { name: 'Choose how you get notifications' })).toHaveCount(0);
-  expect((await page.goto('/notification-settings'))?.status()).toBe(404);
 });
 
 test('the list of notifications leads to the settings', async ({ page, accounts, account }) => {
