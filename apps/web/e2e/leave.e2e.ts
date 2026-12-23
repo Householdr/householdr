@@ -49,7 +49,9 @@ for (const javaScriptEnabled of [true, false]) {
       });
       await expect(shownAs.getByRole('radio', { name: 'As “Former member”' })).toBeChecked();
       await expect(shownAs.getByRole('radio', { name: 'Under your name, Alex' })).not.toBeChecked();
-      await expect(shownAs).toContainText('In a small household, people may still know it was you');
+      await expect(shownAs).toHaveAccessibleDescription(
+        'In a small household, people may still work out who “Former member” is.',
+      );
       await expect(page.getByRole('textbox')).toHaveCount(0);
       await expect(page.getByText(told)).toBeVisible();
       await expect(
@@ -220,7 +222,7 @@ test('the last adult with an account is told that leaving closes the household, 
   // No one is left to take work over, or to invite them again.
   await expect(page.getByText('goes to others')).toHaveCount(0);
   await expect(page.getByText('you need a new invitation')).toHaveCount(0);
-  await expect(page.getByText('people may still know it was you')).toHaveCount(0);
+  await expect(page.getByText('people may still work out who')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Leave the household' })).toHaveCount(0);
   await expectAccessible(page, 'last adult');
 });

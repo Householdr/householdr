@@ -927,7 +927,7 @@
   "leave.shown-as": "How should the household’s history show you?",
   "leave.as-former": "As “Former member”",
   "leave.as-name": "Under your name, {name}",
-  "leave.shown-as-hint": "In a small household, people may still know it was you, even as “Former member”.",
+  "leave.shown-as-hint": "In a small household, people may still work out who “Former member” is.",
   "leave.submit": "Leave the household",
   "leave.support": "If you don’t feel safe at home, {service} can help: call {phone} or go to {website}.",
   "home.left": "You’ve left the household.",
