@@ -111,11 +111,11 @@ const noPush = (tx: Transaction, id: string) =>
 
 /**
  * Decides a notification's push, now that it is due (ADR-0014 §3–§5, §7, clarifications), and
- * returns it to send, or null. None while push isn't offered or released, for a member who chose
- * no push or has no device with it on, a day after the notification, or over the daily ceiling:
- * the notification stays in the list. One due in quiet hours waits until they end, in the
- * household's time zone. A push to send is taken off the notification first, so a job that runs
- * again never sends it twice (ADR-0014 §7).
+ * returns it to send, or null. None while push isn't offered or released, for a member who has no
+ * account any more, chose no push or has no device with it on, a day after the notification, or
+ * over the daily ceiling: the notification stays in the list. One due in quiet hours waits until
+ * they end, in the household's time zone. A push to send is taken off the notification first, so a
+ * job that runs again never sends it twice (ADR-0014 §7).
  */
 export async function preparePush(
   context: PushDeliveryContext,
@@ -137,7 +137,7 @@ export async function preparePush(
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
-      .innerJoin(accounts, eq(accounts.id, members.accountId))
+      .leftJoin(accounts, eq(accounts.id, members.accountId))
       .innerJoin(households, eq(households.id, notifications.householdId))
       .innerJoin(
         plans,
@@ -148,7 +148,12 @@ export async function preparePush(
       )
       .where(and(eq(notifications.id, job.notification), lte(notifications.pushAfter, asDate(now))))
       .for('update', { of: notifications });
-    if (!row?.account) return null;
+    if (!row) return null;
+    // Whom it is for left or lost their account while it was held: nobody to send it to.
+    if (row.account === null || row.culture === null) {
+      await noPush(tx, job.notification);
+      return null;
+    }
     const notifiedAt = Temporal.Instant.fromEpochMilliseconds(row.at.getTime());
     if (!context.pushOffered || !context.flags.isOn('push-notifications')) {
       await noPush(tx, job.notification);
