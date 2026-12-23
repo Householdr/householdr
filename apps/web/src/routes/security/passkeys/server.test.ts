@@ -55,7 +55,6 @@ const on = {
   'profile-deletion': false,
   'email-change': false,
   'former-households': false,
-  'device-sign-in': false,
 };
 let next = 0;
 

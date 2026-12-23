@@ -38,13 +38,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'device-sign-in': {
-    kind: 'release',
-    description:
-      'Signing in a new device by approving it on one that is signed in already, with a QR code or a short code (ADR-0010 §4). It needs sign-in.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   swaps: {
     kind: 'release',
     description:

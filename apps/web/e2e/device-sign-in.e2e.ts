@@ -9,10 +9,10 @@ import {
   withAuthenticator,
 } from './fixtures';
 
-// Signing in a new device by approving it on one that is signed in (ADR-0010 §4), behind its release
-// flag (CODE-20). The new device is a browser of its own, from another network.
+// Signing in a new device by approving it on one that is signed in (ADR-0010 §4). The new device is a
+// browser of its own, from another network.
 
-const flags = { 'sign-in': true, passkeys: true, 'device-sign-in': true };
+const flags = { 'sign-in': true, passkeys: true };
 
 /** The code the new device shows, once it is asked for one. */
 async function showCode(page: Page) {
