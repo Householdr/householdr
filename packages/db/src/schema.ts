@@ -284,7 +284,7 @@ export const profileGuardians = pgTable(
  * clarification), so it is never deleted along with the profile, its household or the account
  * that gave it: the database refuses that while the record refers to them. Deleting the profile
  * detaches the record first, with the child's name and birth date in it, and deleting the account
- * does so with the giver's name and e-mail address (§2, clarification).
+ * will do so with the giver's name and e-mail address (§2, clarification).
  */
 export const parentalConsents = pgTable(
   'parental_consents',

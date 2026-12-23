@@ -379,6 +379,34 @@ describe('guardians and consents of a child’s profile (ADR-0010 §9)', () => {
     ]);
   });
 
+  it('keep a consent that has lost both, by the names it then has (ADR-0012 §2, §5)', async () => {
+    const child = await withChild();
+    await consentOf(child);
+    const profileDeletedAt = new Date('2026-10-09T08:00:00Z');
+    const kim = { childName: 'Kim', childBirthDate: '2016-03-01', profileDeletedAt };
+    const giver = { giverName: 'Robin', giverEmail: 'robin@example.org' };
+    // In either order, one after the other.
+    await inHousehold(db, child.householdId, async (tx) => {
+      await tx.update(parentalConsents).set({ memberId: null, ...kim });
+      await tx.delete(members);
+      await tx.update(parentalConsents).set({ givenBy: null, ...giver });
+    });
+    await db.delete(accounts).where(eq(accounts.id, child.accountId));
+    const kept = await inHousehold(db, child.householdId, (tx) =>
+      tx.select().from(parentalConsents),
+    );
+    expect(kept).toMatchObject([{ memberId: null, ...kim, givenBy: null, ...giver }]);
+    const other = await withChild();
+    await consentOf(other, { givenBy: null, ...giver });
+    expect(
+      await refusal(
+        inHousehold(db, other.householdId, (tx) =>
+          tx.update(parentalConsents).set({ memberId: null, ...kim }),
+        ),
+      ),
+    ).toBeUndefined();
+  });
+
   it('keep the consent’s text, and its language as a language tag', async () => {
     const child = await withChild();
     for (const language of ['nl', 'en', 'nl-BE', 'fil', 'en-XA']) {
