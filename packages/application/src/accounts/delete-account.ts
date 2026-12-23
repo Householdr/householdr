@@ -1,4 +1,4 @@
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import {
   accountDataHouseholds,
@@ -65,8 +65,9 @@ interface EndingMembership {
 
 /** A child's profile that only this account guards. */
 interface UnguardedChild {
-  /** None in a household the account isn't in, which it sees nothing of (ADR-0018 §6). */
+  /** Neither in a household the account isn't in, which it sees nothing of (ADR-0018 §6). */
   name: string | null;
+  household: string | null;
 }
 
 /** What deleting the account does in one household. */
@@ -77,6 +78,8 @@ interface Effect {
   /** What ending that membership does to the household (`outcomeOf`). */
   outcome: string;
   children: UnguardedChild[];
+  /** Whether the account agreed there to a child's profile. */
+  agreed: boolean;
   /** All of it in one line, to tell whether it changed since the page showed it. */
   says: string;
 }
@@ -109,6 +112,11 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
       ),
     )
     .orderBy(asc(members.name), asc(members.id));
+  const [agreement] = await tx
+    .select({ id: parentalConsents.id })
+    .from(parentalConsents)
+    .where(eq(parentalConsents.givenBy, account))
+    .limit(1);
   return {
     self: self ? { id: self.id, role: self.role } : null,
     ending: self
@@ -119,7 +127,10 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
         }
       : null,
     outcome,
-    children: alone.map(({ name }) => ({ name: self ? name : null })),
+    children: alone.map(({ name }) =>
+      self ? { name, household: self.household } : { name: null, household: null },
+    ),
+    agreed: agreement !== undefined,
     says: [household, self ? `in:${outcome}` : 'out', ...alone.map(({ id }) => id).sort()].join(
       ' ',
     ),
@@ -128,14 +139,18 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
 
 /**
  * What `effects` come to, for the page to send back. Only what they say matters: a household the
- * account has left, where nothing happens, isn't in it. On one line, as a browser sends the line
- * ends in a form's fields as others than it was given.
+ * account has left, where nothing happens, isn't in it. Hashed, as it is only compared, so the page
+ * holds no ids of others; and so on one line, as a browser sends line ends otherwise than given.
  */
 const expectedOf = (effects: readonly Effect[]) =>
-  effects
-    .filter(({ self, children }) => self !== null || children.length > 0)
-    .map(({ says }) => says)
-    .join(',');
+  createHash('sha256')
+    .update(
+      effects
+        .filter(({ self, children }) => self !== null || children.length > 0)
+        .map(({ says }) => says)
+        .join(','),
+    )
+    .digest('base64url');
 
 /** The households something of the account's is in, in the order deleting it takes them in. */
 const householdsOf = async (db: Database | Transaction, account: string) =>
@@ -148,6 +163,8 @@ type AccountDeletionResult =
       households: EndingMembership[];
       /** The children left without a guardian: those named, by name, then any others. */
       children: UnguardedChild[];
+      /** Whether it gave an agreement for a child, which is kept with its name and address. */
+      agreed: boolean;
       /** Whether to confirm it is them before deleting it (ADR-0010 §6). */
       confirm: boolean;
       /** What this says deleting does, which the page sends back. */
@@ -178,6 +195,7 @@ export async function accountDeletionOf(context: DeletionContext): Promise<Accou
       .flatMap(({ ending }) => ending ?? [])
       .sort((a, b) => byName(a.household, b.household)),
     children: effects.flatMap(({ children }) => children).sort((a, b) => byName(a.name, b.name)),
+    agreed: effects.some(({ agreed }) => agreed),
     confirm: !context.recentSignIn,
     expected: expectedOf(effects),
   };

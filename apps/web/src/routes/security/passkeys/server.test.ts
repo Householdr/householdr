@@ -56,6 +56,7 @@ const on = {
   'email-change': false,
   'data-export': false,
   'former-households': false,
+  'account-deletion': false,
 };
 let next = 0;
 
