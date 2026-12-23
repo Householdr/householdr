@@ -1,4 +1,4 @@
-import { buildDataExport, type JobQueue } from '@householdr/application';
+import { buildDataExport, createHousehold, type JobQueue } from '@householdr/application';
 import { currentSession, signInWithPassword } from '@householdr/auth';
 import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
@@ -76,11 +76,13 @@ describe('the account page (ADR-0012 §6)', () => {
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin', email, version: 1 },
       dataExport: null,
+      formerHouseholds: [],
     });
     expect(await named(locals, { name: 'Robin Peeters', version: '1' })).toEqual({ saved: true });
     expect(await opened(locals)).toEqual({
       details: { name: 'Robin Peeters', email, version: 2 },
       dataExport: null,
+      formerHouseholds: [],
     });
   });
 
@@ -240,5 +242,87 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
     const locals = { flags: { ...withExport, [flag]: false }, session };
     expect(await asked(locals)).toBe(404);
     expect(await download(locals)).toBe(404);
+  });
+});
+
+describe('the households the account has left (ADR-0018 §2, clarifications)', () => {
+  const withFormer = { ...on, 'former-households': true };
+  const chosen = (locals: object, fields: Record<string, string>) => {
+    const body = new FormData();
+    for (const [key, value] of Object.entries(fields)) body.set(key, value);
+    const request = new Request('https://householdr.example.org/account', { method: 'POST', body });
+    return outcome(() =>
+      actions.shown({ locals, request } as unknown as Parameters<typeof actions.shown>[0]),
+    );
+  };
+  /** An account that has left Ash Lane, where it was Robin, and what its form sends. */
+  const withLeft = async () => {
+    const { session } = await signedIn();
+    const { db } = test.context;
+    const { accountId } = session;
+    const created = await createHousehold(
+      {
+        db,
+        actor: { account: accountId, twoFactor: true },
+        account: { id: accountId, managed: false, guardians: [] },
+      },
+      {
+        ...{ name: 'Ash Lane', headName: 'Robin', country: 'BE', timeZone: 'Europe/Brussels' },
+        ...{ language: 'en', weekStartDay: 1, adult: true },
+      },
+    );
+    if (!created.ok) throw new Error('No household');
+    const household = created.householdId;
+    const client = await db.$client.connect();
+    try {
+      await client.query('begin');
+      await client.query("select set_config('householdr.household_id', $1, true)", [household]);
+      const { rows } = await client.query<{ id: string }>(
+        `update members set account_id = null, former_account_id = account_id,
+           left_at = '2026-10-08T09:00:00Z' returning id`,
+      );
+      await client.query('commit');
+      const [row] = rows;
+      if (!row) throw new Error('No member');
+      return { session, sent: { household, member: row.id, shownAs: 'name', version: '1' } };
+    } finally {
+      client.release();
+    }
+  };
+
+  it('are listed, and show the person as they choose', async () => {
+    const { session, sent } = await withLeft();
+    const locals = { flags: withFormer, session };
+    expect(await opened(locals)).toMatchObject({
+      formerHouseholds: [{ household: 'Ash Lane', name: 'Robin', shownAs: 'former member' }],
+    });
+    expect(await chosen(locals, sent)).toEqual({
+      shown: { member: sent.member, shownAs: 'name', problem: null, now: null },
+    });
+    expect(await opened(locals)).toMatchObject({ formerHouseholds: [{ shownAs: 'name' }] });
+  });
+
+  it('keep the choice sent when it is refused, with why', async () => {
+    const { session, sent } = await withLeft();
+    const locals = { flags: withFormer, session };
+    const refused = (status: number, problem: string, shownAs = 'name', now?: string) => ({
+      status,
+      data: { shown: { member: sent.member, shownAs, problem, now: now ?? null } },
+    });
+    expect(await chosen(locals, { ...sent, shownAs: 'x' })).toEqual(refused(400, 'invalid', 'x'));
+    expect(await chosen(locals, { ...sent, version: '9' })).toEqual(
+      refused(409, 'conflict', 'name', 'former member'),
+    );
+    const other = await signedIn();
+    expect(await chosen({ flags: withFormer, session: other.session }, sent)).toEqual(
+      refused(404, 'not-found'),
+    );
+  });
+
+  it('don’t show, nor change, without their flag, nor for whoever isn’t signed in (CODE-20)', async () => {
+    const { session, sent } = await withLeft();
+    expect(await opened({ flags: on, session })).toMatchObject({ formerHouseholds: [] });
+    expect(await chosen({ flags: on, session }, sent)).toBe(404);
+    expect(await chosen({ flags: withFormer, session: null }, sent)).toBe('/sign-in');
   });
 });
