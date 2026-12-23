@@ -1,10 +1,11 @@
-import { jobQueue, type JobQueue } from '@householdr/application';
+import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import { currentSession, signInWithPassword } from '@householdr/auth';
 import {
   createTestAccount,
   testSignInContext,
   turnOnTestTwoFactor,
+  startTestQueue,
 } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -20,7 +21,7 @@ vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.
 let queue: JobQueue;
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });

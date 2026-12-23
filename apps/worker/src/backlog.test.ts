@@ -1,6 +1,5 @@
-import { jobQueue } from '@householdr/application';
 import { recordingMailer, settableFlags } from '@householdr/application/testing';
-import { testSignInContext } from '@householdr/auth/testing';
+import { startTestQueue, testSignInContext } from '@householdr/auth/testing';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { deliverAccountEmail } from './account-emails';
 import { workQueues } from './index';
@@ -41,7 +40,7 @@ it.each([
   ['plan-publish', publishScheduledPlan],
 ] as const)('%s jobs that wait come one after the other, once each', async (name, deliver) => {
   const ids = Array.from({ length: 10 }, () => crypto.randomUUID());
-  const sender = await jobQueue(test.context.db).start();
+  const sender = await startTestQueue(test.context.db);
   for (const id of ids) await sender.send(name, { id }, { singletonKey: id });
   await sender.stop({ graceful: false });
 

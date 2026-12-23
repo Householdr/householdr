@@ -2,7 +2,6 @@ import { recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   credentials,
-  jobQueue,
   rateLimits,
   sessions,
   verifications,
@@ -20,7 +19,13 @@ import {
 } from './password-reset';
 import { currentSession } from './sessions';
 import { signInWithPassword } from './sign-in';
-import { createTestAccount, testSignInContext, totpCode, turnOnTestTwoFactor } from './testing';
+import {
+  createTestAccount,
+  testSignInContext,
+  totpCode,
+  turnOnTestTwoFactor,
+  startTestQueue,
+} from './testing';
 import { signInWithCode } from './two-factor-sign-in';
 
 // Resetting a forgotten password (ADR-0010 §8), on a real database (TEST-11).
@@ -32,7 +37,7 @@ let breach: 'breached' | 'not-breached' | 'unknown' = 'not-breached';
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = {
     ...test.context,
     queue,
