@@ -451,7 +451,7 @@
     "needsReview": ["nl"]
   },
   "email.password-changed.not-you": {
-    "note": "For someone who didn't change it: their mailbox is the way in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "note": "For someone who didn't change it: their mailbox is the way in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it. The last sentence is the one of email.recovered-with-code.not-you (ADR-0030).",
     "needsReview": ["nl"]
   },
   "email.passkey-added.subject": {
@@ -475,7 +475,7 @@
     "needsReview": ["nl"]
   },
   "email.passkey-recovered.not-you": {
-    "note": "For someone who didn't add it, in the passkey-recovered e-mail: the link came by e-mail, so someone else reads theirs, as in email.password-changed.not-you.",
+    "note": "For someone who didn't add it, in the passkey-recovered e-mail: the link came by e-mail, so someone else reads theirs, as in email.password-changed.not-you, which also asks for new recovery codes (ADR-0030).",
     "needsReview": ["nl"]
   },
   "email.passkey-removed.subject": {

@@ -90,6 +90,7 @@ describe('the password-changed e-mail (ADR-0010 §8)', () => {
     expect(subject).toBe('Your Householdr password was changed');
     expect(text).toContain('every device was signed out');
     expect(text).toContain('Secure your e-mail account first');
+    expect(text).toContain('make new recovery codes');
     expect(html).not.toContain('<a ');
   });
 });
@@ -546,7 +547,9 @@ describe('the passkey-recovered e-mail (ADR-0010 §8, ADR-0014 §2)', () => {
     expect(text).toContain('every device was signed out');
     expect(text).toContain('If you lost a device, remove its passkey on the security page.');
     expect(text).toContain('Secure your e-mail account first. Then sign in, or use “Forgot your');
-    expect(text).toContain('remove the passkeys you don’t recognise and choose a new password.');
+    expect(text).toContain(
+      'remove the passkeys you don’t recognise, choose a new password and make new recovery codes.',
+    );
     expect(html).not.toContain('<a ');
   });
 });
