@@ -4,179 +4,97 @@
 - **Date:** 2026-12-23
 - **Deciders:** Jens
 - **Related:** [ADR-0007](0007-onboarding.md) §2 (setup step 1);
-  [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §1–§3, §5, §7–§9 (accounts,
-  recovery, invitations, guardians); [ADR-0012](0012-privacy-and-data-protection.md) §2 (what is
-  stored); [ADR-0014](0014-notifications-and-reminders.md) §2 (security e-mails);
-  [ADR-0017](0017-security-baseline.md) §5 (limits);
+  [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2–§5, §8, §9 (signing in, recovery,
+  invitations, guardians); [ADR-0018](0018-household-safety.md) §8 (suspending an account);
   [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §2, §3 (the way back, factors)
 - **Supersedes:**
   - in [ADR-0010](0010-identity-invitations-and-childrens-accounts.md): §2, that recovery codes come
-    with two-factor only and stand in only for the app's code (§1, §2); §3 and §4, that two factors are
-    enough to act as head or guardian, and a recent sign-in to approve a device, for 7 days after
-    getting in with a code (§3); §5, that only heads make
-    invitations (§6) and that an invited person takes over the burdens (§5); §8, that someone with
-    only a recovery code has lost everything (§2), and that a new invitation closes the old account
-    (§5)
-  - in [ADR-0012](0012-privacy-and-data-protection.md) §6: that only heads can restore a household,
-    and that a deletion stands still for as long as a pause lasts (§7); for those 7 days, that someone
-    can delete their account or download their data at any time (§3)
-  - in [ADR-0018](0018-household-safety.md): §2, the same for those 7 days, and for leaving where it
-    closes the household (§3), and that nobody can restore a household without a head (§7); §8,
-    clarification of 2026-12-22, that an account is closed when the person is invited again (§5), and
-    that a paused household isn't closed (§7)
-  - in [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md): §2, that a new invitation is the
-    next way back after signing in (§2), and that nobody can invite someone again to a household they
-    head (§6); §3, that nothing of ADR-0010 §8 changes, that a new password or passkey always asks for
-    a factor from before or the e-mail link (§2), and for those 7 days that a factor is enough for
-    every change (§3)
+    with two-factor only (§1); §5, that only heads invite (§4) and that an invited person takes over
+    the burdens (§3); §8, that someone with only a recovery code has lost everything (§1), and that a
+    new invitation closes the old account (§3)
+  - in [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md): §2, that nobody can invite
+    someone again to a household they head (§4); §3, that "nothing of §8 changes" (§1)
+  - in [ADR-0018](0018-household-safety.md) §8, clarification of 2026-12-22: that an account is closed
+    when the person is invited again (§3), and that a paused household isn't closed (§4)
+  - for the 7 days of §2: in ADR-0010 §3 and §4, ADR-0028 §3, ADR-0018 §2 and
+    [ADR-0012](0012-privacy-and-data-protection.md) §6, that what waits can be done at once
 
 ## Context
 
-Someone who has lost their devices, passkeys and password gets back in through the e-mail link of
-ADR-0010 §8. Someone who can't read that mailbox any more has no way back. Recovery codes exist only
-with two-factor on. What is left is a head's new invitation, which by ADR-0010 §8 closes the old
-account. But that account can be in other households, be the only head of one, or guard children.
-
-A household is **paused** while its only adults with an account are suspended (ADR-0018 §8,
-clarifications). If its only head can't get their account back, nobody can invite them again, and the
-pause has no end. An only head who lost every way in while nobody else took the account can't come back
-either.
+Someone who has lost their devices, passkeys and password, and can't read their mailbox any more, has
+no way back into their account. A head can invite them again, but that closes the old account
+(ADR-0010 §8), which may be in other households or guard children. An only head can't be invited by
+anyone, so a household that is paused because of it (ADR-0018 §8) stays so for good.
 
 Jens decided on 2026-12-23: "We should provide the user with 10 recovery codes upon account creation.
-If a user doesn't have these codes to get back into their account, we end that link only." One code is
-enough to get back in, risky actions then wait 7 days, and the operator helps an only head who has
-lost everything. This ADR works out what that means, and with it what ADR-0018 §8 still left to
-decide.
+If a user doesn't have these codes to get back into their account, we end that link only."
 
 ## Decision
 
-### 1. Every account has ten recovery codes
+### 1. Ten recovery codes for every account
 
-- An account gets **ten single-use codes** when it is created, whether it starts a household or
-  accepts an invitation. There is **one set**, with two-factor on or off.
-- The security page says how many are left, as does the page after using one, and suggests a new set
-  when three or fewer are. Making one ends the old set, asks for a factor (ADR-0028 §3) and e-mails the
-  holder. Using the **last** code shows ten new ones at once.
-- **Managed accounts** have none: their guardians are the way back (ADR-0010 §7). A child gets them
-  with an account of their own.
+- Every account gets **ten single-use codes** when it is created, with or without two-factor. They are
+  shown once, on the page after sign-up, to copy, download or print. The page says to keep them where
+  only you can reach them, and can be passed. Managed accounts have none: their guardians are the way
+  back (ADR-0010 §7).
+- **The account's e-mail address and one code always get someone back in**, also with two-factor on.
+  They set a new password or passkey, as with the e-mail link (ADR-0010 §8). All sessions end, and the
+  account's address is e-mailed.
+- With two-factor on, a code also still stands in for the app's code.
+- The security page says how many are left and makes a new set, which asks for a factor (ADR-0028 §3).
+  Using the last code shows ten new ones, so nobody runs out.
+- Only hashes are stored. Wrong codes count as failed sign-ins (ADR-0010 §2).
 
-### 2. One code gets someone back in
+### 2. Risky actions wait 7 days
 
-- The account's **current e-mail address and one code** are enough, with two-factor on or off. The
-  person sets a **new password or passkey**, as with the e-mail link (ADR-0010 §8), and signs in with
-  it. It ends **all sessions** and e-mails the account's address.
-- Otherwise a code does what it did: with two-factor on, it stands in for the app's code.
-- The e-mail link stays as it is, and doesn't start asking for a code where two-factor is off.
-- A **suspended** account can't use a code (ADR-0018 §8).
+- For 7 days after getting in with a code, the account can't change its e-mail address or two-factor,
+  make new codes, remove a passkey, approve a device, delete itself or download its data, nor do what
+  only heads and guardians can. This is **one state of the account**, checked in one place. Each
+  refusal says from when it works.
+- Plans keep running, as with a head without two factors (ADR-0010 §3). Leaving a household stays
+  possible at once, unless that would close it.
+- They sign in as usual meanwhile, with a code in place of the app if they lost it, and can add a
+  passkey.
+- **The e-mail link undoes the recovery:** in those days it also removes every password and passkey set
+  since the first code, ends the codes and shows ten new ones. That ends the wait. The e-mail about the
+  recovery says so.
 
-### 3. The seven days after getting back in with a code
+### 3. A new invitation ends one link
 
-- **What waits**, for everyone who got in with a code: changing the e-mail address or two-factor,
-  making new codes, removing a passkey from before, approving a new device (ADR-0010 §4), deleting
-  the account, downloading its data, and everything only heads and guardians can do. What waits is
-  refused with the date from when it works. Plans keep running, as with a head who has no two factors
-  yet (ADR-0010 §3). Leaving a household stays possible at once, unless it would close the household.
-- **Signing in meanwhile:** with the passkey they set, or with the password. Two-factor stays on, so
-  the password still asks for the app's code or another recovery code. Who lost the app uses their
-  codes, and never runs out, as the last one shows ten new ones (§1). They can also **add a passkey**
-  at once, which undoing removes again. After the 7 days they can set up two-factor again.
-- **If it wasn't them**, the holder uses the e-mail link, or signs in with a passkey from before and
-  chooses to undo the recovery. Within the 7 days that also removes every password and passkey set
-  since the recovery, ends all codes, sessions and device approvals not collected yet, and shows ten
-  new codes. Where the link asks for a code (ADR-0010 §8), any code from before the recovery counts,
-  also one used since. The e-mail about the recovery says so.
-- Getting in with another code during the 7 days starts them anew, and undoing then goes back to
-  before the first.
-- Undoing, or using the link, ends the wait at once. At other times the e-mail link does what it did,
-  and nothing waits after it.
+- When a head invites someone again and another account accepts, **only the old account's link to that
+  profile ends**, as with unlinking (ADR-0010 §5). The old account keeps its other households and its
+  guardianships.
+- The new account takes over the profile with its history and balance, and otherwise **starts fresh**:
+  the comparison answers, the burdens learned from them, the notifications and the exact completion
+  times from before don't go along.
 
-### 4. Showing, storing and limiting them
+### 4. When nobody in the household can help
 
-- **At sign-up**, the codes are on the page right after the account is created, shown **once**. It
-  says what they are for, and to keep them where only you can reach them. One button goes on, without
-  a tick box or a test: new ones can be made on the security page.
-- They are plain text in a list, in groups of four characters, for selecting and for screen readers.
-  **Copy**, **download** and **print** are offered with JavaScript, and copying is announced. Without
-  it, the page itself can be saved or printed.
-- A code has **16 characters** out of lower-case letters and digits, without ones that look alike.
-  Spaces, dashes and capitals make no difference when typing it.
-- Only a **hash** of each code is stored, with when the set was made. With this length a fast hash
-  without a key is enough, so the codes don't depend on the keys of two-factor (ADR-0017 §7).
-- A wrong code counts as a failed sign-in, with its waits (ADR-0010 §2, clarification). The answer is
-  the same whether the address has no account or the code is wrong.
-- The hashes and the date are account data on the basis of the contract (ADR-0012 §2), kept until used
-  or replaced, those of §3 until the 7 days end, or until the account is deleted. *Download my data*
-  has only the date and how many are left.
-
-### 5. A new invitation ends one link
-
-- When someone can't get back in, a head can invite them again to their profile (ADR-0010 §8). The
-  account's holder is e-mailed **when the invitation is made**. **When another account accepts it, only
-  the old account's link to that profile ends**, as unlinking does (ADR-0010 §5). If the old account
-  accepts it, nothing changes.
-- The **old account stays**, with its other households, its settings and its **guardianships**. It sees
-  nothing more of this household. It ends as any inactive account does (ADR-0012 §5).
-- The **new account** takes over the profile with its history and balance. The comparison answers and
-  notifications from before are deleted with the link, so its burdens, which come from those
-  answers, start again from the household's baseline, and exact completion times from before stay hidden. A child with an account of their own
-  is invited in the same way, and the new account gets the birth date the old one had.
-- Guardianships don't move by themselves. Another guardian can invite the new account (ADR-0010 §9).
-  Otherwise the operator changes them on documented evidence (ADR-0018 §6), also where a guardian's
-  account that nobody can use holds something up.
-- A head can't be invited again by another head (ADR-0018 §4): see §6.
-
-### 6. A head who has lost every way in
-
-- They ask the operator, who **suspends** the account at their request once it is certain, on
-  documented evidence, that it is theirs, also when nobody else took it. ADR-0018 §8 then applies: with
-  another adult to take over, the role passes on, and a head can invite them again (§5).
-- As the **only head of a paused household**, they are invited again **by the operator**, with an
-  ordinary invitation (ADR-0010 §5). Accepting it ends the old account's link (§5), without an e-mail
-  to the suspended account. The new account takes over the **head role** too, and the household resumes
-  once it has two factors (ADR-0010 §3). The activity log names the operator, without a reason.
-- After a suspension for **misuse** the operator invites nobody. Only lifting the suspension opens the
-  household again.
-
-### 7. When a pause ends without anyone
-
-- At the first monthly review after a household has been paused for **6 months**, the operator
-  **closes** it if nobody has come forward. If someone has, but it isn't certain who they are, or they
-  object to the suspension, that is **3 months more** at most. The same goes after misuse. Lifting a
-  suspension only for a recovery that doesn't succeed (ADR-0018 §8) doesn't start the time anew.
-- It is a command that first shows in ids and counts what will be deleted, not a timer.
-- The household is **deleted 14 days later** (ADR-0012 §6); those days don't stand still. Only the
-  **operator** can restore it meanwhile, when a head can come back after all. It is then paused again.
-- A deletion that had started before the pause stands still no longer than this: at that review its
-  days run on.
-- The page of every paused household says, in the same one sentence and without a reason, how long it
-  is kept. No other warning is given.
-- The old account loses only this household. Children's accounts and their guardianships stay
-  (ADR-0018 §2).
+- An **only head who has lost everything** asks the operator, who suspends the account once it is
+  certain whose it is, on documented evidence. The household then goes on under another adult, or
+  pauses (ADR-0018 §8).
+- **The operator invites the only head of a paused household again**, once certain who they are. The
+  new account takes over the head role too, and the household resumes once it has two factors. This
+  isn't for someone suspended for misuse.
+- **The operator closes a paused household** at a monthly review: after **6 months** if nobody has come
+  forward, or **3 months more** if someone has but it stays unclear who they are. It is then deleted
+  after 14 days, as any closed household (ADR-0012 §6).
+- The page of every paused household says in one fixed sentence how long it is kept, without a reason.
 
 ## Alternatives considered
 
-- **Codes only with two-factor on**, as now. Whoever loses the mailbox and the device then loses the
-  account.
-- **Also asking for the app's code** where two-factor is on. Whoever loses the phone loses the app with
-  it, so the codes would fail those who need them. The 7 days of §3 protect the holder instead.
-- **A code only together with the e-mail link.** It doesn't help who lost the mailbox.
-- **A waiting time before a code works.** Someone locked out would wait for days, and §3 protects the
-  holder without it.
-- **The password alone signing in during the 7 days**, for who lost the app. It would switch
-  two-factor off in all but name.
-- **A tick box "I saved them".** It slows everyone's sign-up and proves nothing.
-- **The old account is closed**, as ADR-0010 §8 had it. It could close another household, or end a
+- **Also ask for the app's code** where two-factor is on. Whoever loses the phone loses the app with
+  it. The 7 days protect the holder instead.
+- **Let a code work only after a few days.** Someone locked out would wait, and §2 protects as well.
+- **Close the old account at a new invitation**, as before. It could close another household, or end a
   guardianship, that has nothing to do with this one.
-- **Keeping a paused household for good, or closing it by a timer.** The first keeps personal data
-  without an end; with the second, nobody looks at whether someone is trying to come back.
+- **Keep a paused household for good.** Personal data would be kept without an end.
 
 ## Consequences
 
-- Sign-up gets one page more. The first plan in under five minutes (ADR-0007 §2) stays the target.
-- Someone who gets back in with a code can't act as head for a week, unless they use the e-mail link.
-- Recovery codes get a table of their own, outside the authentication library's two-factor record.
-  Nobody can sign up yet, so none have to be moved.
-- The operator gets commands to invite, close and restore, which follow the app's own rules. The log
-  (ADR-0012 §2) keeps when each was used, with the household's id until it is deleted.
-- Once accepted, the status lines name what is superseded. ADR-0012 §2, ADR-0014 §2 (the e-mails) and
-  ADR-0018 §8 (making new codes, among its advice) get their additions.
+- Sign-up gets one page more.
+- Someone who gets in with a code can't act as head for a week, unless they use the e-mail link.
+- Guardianships don't move to a new account by themselves. Another guardian can invite it (ADR-0010
+  §9), or the operator changes them (ADR-0018 §6).
+- Rare cases, such as restoring a household within its 14 days, are the operator's to do by hand.
+- Suspension can be built once this is accepted.
