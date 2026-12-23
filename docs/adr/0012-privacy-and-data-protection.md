@@ -232,6 +232,13 @@ touches it, and how people exercise their rights.
 > and whether the head steps down, until it is answered, withdrawn or lapsed
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3, clarification).
 
+> **Clarification (2026-12-23):** a **member's** record also keeps when an account was last unlinked from
+> it, to hide the exact completion times and the points of each task from before
+> ([ADR-0030](0030-recovery-codes-for-every-account.md) §3), and an **invitation** which head invited
+> someone again. The first is kept with the membership, the second until the invitation is accepted,
+> replaced or revoked. As an exception to §6, neither is in *Download my data*: they are about how the
+> profile is linked, not about the person.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -398,6 +405,10 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
   > depend on. The household sees a former member without a name, so the page doesn't give one
   > either. The profile of a former member who had an account is never a head's to delete: how the
   > history shows them stays that person's choice ([ADR-0018](0018-household-safety.md) §2).
+
+  > **Clarification (2026-12-23):** the same goes for a **current member**: a head deletes only a
+  > profile that **never had an account** (§2, clarification), a child's included. One that ever had
+  > an account can be removed from the household, not deleted, also once it has none any more.
 
   > **Clarification (2026-12-23):** a head turns a child's profile without an account into an
   > adult's only once the **birth date kept** for the child says they are 18 or older. Until then it

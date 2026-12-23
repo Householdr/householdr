@@ -9,7 +9,7 @@ import {
 } from '@householdr/application';
 import { keptConsents } from '@householdr/application/testing';
 import { createAuth } from '@householdr/auth';
-import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
@@ -19,11 +19,16 @@ import { actions, load } from './+page.server';
 // real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
 beforeAll(async () => {
   test = await testSignInContext();
+  queue = await startTestQueue(test.context.db);
 });
-afterAll(() => test.close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await test.close();
+});
 
 /** A household and its founding head, as the guard leaves them in the request (ADR-0017 §2). */
 const founded = async () => {
@@ -143,6 +148,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
           correctable: true,
           proposable: false,
           headProposal: null,
+          unlinkable: false,
         },
       ],
       mayAddMembers: false,
@@ -157,6 +163,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       twoFactorOffered: false,
       started: null,
       removed: false,
+      unlinked: false,
       proposed: false,
       steppedDown: false,
       you: membership.member.id,
@@ -366,7 +373,7 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
       email: `alex-${crypto.randomUUID()}@example.org`,
       password: 'correct horse battery staple',
     });
-    await acceptInvitation(test.context, alex, link.token);
+    await acceptInvitation({ ...test.context, queue }, alex, link.token);
     await leaveHousehold(context, { shownAs: 'name', successor: profile.memberId });
     const member = await membership(test.context, alex, head.householdId);
     if (!member) throw new Error('Not a member');

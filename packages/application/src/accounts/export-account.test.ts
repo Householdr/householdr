@@ -140,8 +140,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.members': {
     in: 'name role birth_date share_percent joined_at left_at shows_name named_head corrected_before_start',
-    out: 'id household_id account_id former_account_id had_account reminders_email_after version',
-    why: 'ids, that they had this account, what the worker has still to do, and how updates are made',
+    out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after version',
+    why: 'ids, that they had this account, when an earlier one was unlinked, what the worker has still to do, and how updates are made',
   },
   'public.profile_guardians': {
     in: 'member_id',
@@ -150,8 +150,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.parental_consents': {
     in: 'member_id given_at text language',
-    out: 'id household_id given_by child_name child_birth_date profile_deleted_at',
-    why: 'ids, and what is kept of a deleted profile, only as proof and shown to nobody',
+    out: 'id household_id given_by child_name child_birth_date profile_deleted_at giver_name giver_email',
+    why: 'ids, and what is kept of a deleted profile or account, only as proof and shown to nobody',
   },
   'public.temporary_shares': {
     in: 'first_day last_day percent',
@@ -235,8 +235,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'the household’s: who did it is in the completions; and what the worker has still to do',
   },
   'public.invitations': {
-    out: 'member_id household_id token_hash expires_at',
-    why: 'for a profile without an account, and gone once one accepts it',
+    out: 'member_id household_id token_hash expires_at invited_again_by',
+    why: 'what a head made to invite someone, seen by heads only, and gone once it is accepted',
   },
   'public.schedules': {
     out: 'id household_id rules extra_dates exception_dates version',
@@ -1182,6 +1182,35 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     ]);
     // What the record keeps is shown to nobody, guardians included.
     expect(JSON.stringify(file)).not.toMatch(/Kim|2016-03-01/);
+  });
+
+  it('leave out a consent whose giver’s account is deleted, also for who has their address since (ADR-0012 §2, clarification)', async () => {
+    const h = await plannedHousehold(db);
+    const { householdId } = h;
+    const robin = await accountOf(h, h.robin);
+    const [account] = await db.select().from(accounts).where(eq(accounts.id, robin));
+    if (!account) throw new Error('No account');
+    await h.inIt(async (tx) => {
+      const [kim] = await tx
+        .insert(members)
+        .values({ householdId, name: 'Kim', role: 'child', birthDate: '2016-03-01' })
+        .returning({ id: members.id });
+      if (!kim) throw new Error('No child');
+      // Robin guards Kim, and someone whose account is gone gave the consent.
+      await tx.insert(profileGuardians).values({ householdId, memberId: kim.id, accountId: robin });
+      await tx.insert(parentalConsents).values({
+        householdId,
+        memberId: kim.id,
+        giverName: 'Giver of old',
+        giverEmail: account.email,
+        givenAt: new Date('2026-10-08T08:00:00Z'),
+        text: 'I agree.',
+        language: 'en',
+      });
+    });
+    const file = await exported(h, robin);
+    expect(file.households).toMatchObject([{ guardianOf: [{ name: 'Kim' }], consentsGiven: [] }]);
+    expect(JSON.stringify(file)).not.toContain('Giver of old');
   });
 
   it('leave the consents it gave once their household is deleted, without its name (ADR-0012 §5, §6, clarifications)', async () => {

@@ -15,11 +15,12 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     swaps: false,
     'profile-corrections': false,
     'profile-deletion': false,
+    'account-unlinking': false,
     'head-proposals': false,
     'account-suspension': false,
     'email-change': false,
     'former-households': false,
-    'device-sign-in': false,
+    'account-deletion': false,
   };
 
   it('turns the flags a test names on or off, and leaves the rest', () => {

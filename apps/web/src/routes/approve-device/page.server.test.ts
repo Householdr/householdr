@@ -40,7 +40,7 @@ beforeEach(async () => {
 const site = 'https://householdr.example.org';
 const password = 'correct horse battery staple';
 const userAgent = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
-const on = { 'sign-in': true, 'device-sign-in': true };
+const on = { 'sign-in': true };
 let next = 0;
 
 /** A browser: its cookies, and who is signed in on it. */
@@ -238,12 +238,9 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     expect(await outcome(() => poll(elsewhere))).toBe(403);
   });
 
-  it.each([
-    { 'sign-in': true, 'device-sign-in': false },
-    { 'sign-in': false, 'device-sign-in': true },
-  ])('isn’t there with the flags %o (CODE-20)', async (flags) => {
+  it('isn’t there while signing in is off (CODE-20)', async () => {
     const { device: signedIn } = await phone();
-    const device = new Device('192.0.2.1', signedIn.session, flags);
+    const device = new Device('192.0.2.1', signedIn.session, { 'sign-in': false });
     for (const answer of [
       () => waiting(device.event('/sign-in/device')),
       () => ask.ask(device.event('/sign-in/device', {})),
