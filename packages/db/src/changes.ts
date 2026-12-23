@@ -77,6 +77,8 @@ export function listenForChanges(
       connectionString: url,
       connectionTimeoutMillis: 10_000,
       keepAlive: true,
+      // So a connection that is silently gone is found out within minutes, not hours.
+      keepAliveInitialDelayMillis: 10_000,
     });
     client = opened;
     let lost = false;
