@@ -145,7 +145,7 @@ without a passkey adds one first, because they can't turn two-factor off without
 This counts the accounts that still need each version:
 
 ```sh
-docker compose exec postgres psql --username postgres --command "
+docker compose exec postgres psql --username postgres --dbname householdr --command "
   select version, count(distinct user_id) as accounts
   from auth.two_factors,
     unnest(array[split_part(secret, '\$', 3), split_part(backup_codes, '\$', 3)]) as version

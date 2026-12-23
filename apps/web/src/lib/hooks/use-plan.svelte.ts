@@ -15,9 +15,9 @@ import { m } from '#lib/paraglide/messages.js';
 import type { PastDayWords } from '#lib/past-day.js';
 import type { PastDay, Reason, RuleAgainst, UnassignedCause } from '@householdr/application';
 
-/** A member a completion names: no name for a former member (ADR-0012 §6). */
+/** A member a completion names: no id or name for one shown as a former member (ADR-0012 §6). */
 interface Named {
-  id: string;
+  id: string | null;
   name: string | null;
 }
 
@@ -41,7 +41,7 @@ interface ItemData {
     /** Epoch milliseconds, for those it credits, and for everyone at set times (ADR-0018 §3). */
     at: number | null;
     doers: Named[];
-    loggedBy: Named;
+    loggedBy: Named | null;
     mayUndo: boolean;
   } | null;
   /** What moving it sends, for a head who may (ADR-0006 §2–§3). */
@@ -53,8 +53,8 @@ interface ItemData {
 /** A swap waiting for an answer, as page data (ADR-0002 §5). */
 export interface SwapData {
   id: string;
-  from: Named;
-  to: Named;
+  from: Named & { id: string };
+  to: Named & { id: string };
   /** The assignments it moves, by id. */
   give: string;
   take: string | null;
@@ -280,7 +280,6 @@ export function usePlan(
   const doneOf = (done: NonNullable<ItemData['completion']>, task: string, day: string) => {
     const { timeZone, locale } = data();
     const doers = names(done.doers);
-    const alone = done.doers.length === 1 && done.doers[0]?.id === done.loggedBy.id;
     // Today, yesterday, or which day of this plan week (ADR-0008 §6, clarification).
     const when =
       done.when === 'today'
@@ -302,7 +301,7 @@ export function usePlan(
         day: { said: when, exact: fullDay(done.day, locale), datetime: done.day },
         after,
       },
-      loggedBy: alone ? null : m['plan.logged-by']({ name: nameOf(done.loggedBy) }),
+      loggedBy: done.loggedBy && m['plan.logged-by']({ name: nameOf(done.loggedBy) }),
       undo: done.mayUndo
         ? { completion: done.id, label: m['plan.undo-label']({ task, day }) }
         : null,

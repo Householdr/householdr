@@ -5,13 +5,13 @@ import type { RebalancePreset } from '@householdr/application';
 
 /**
  * A member's balance and its history, as page data: weeks as `YYYY-MM-DD`, whole points as numbers. A
- * former member who didn't choose their name has none (ADR-0018 §2, clarification).
+ * former member who didn't choose their name has neither id nor name (ADR-0018 §2, clarification).
  */
 export interface BalanceData {
-  id: string;
+  id: string | null;
   name: string | null;
-  /** Whether the reader may delete a former member's profile (ADR-0012 §6, clarification). */
-  deletable?: boolean;
+  /** The former member's profile the reader may delete, if they may (ADR-0012 §6, clarification). */
+  deletes?: string | null;
   balance: number;
   /** Newest first: each week's first and last day, and what it changed the balance by. */
   history: { start: string; last: string; change: number }[];
@@ -19,10 +19,12 @@ export interface BalanceData {
 
 /** A member's balance as the page shows it, all in words. */
 export interface ShownBalance {
+  /** Tells it apart on the page: the member's, or its place in its list. */
   id: string;
   /** Their name, which says "you" for the reader, or "Former member". */
   heading: string;
-  deletable: boolean;
+  /** The id of the profile the page links to for deleting it, or none. */
+  deletes: string | null;
   balance: string;
   /** Newest first. */
   history: { start: string; week: string; change: string }[];
@@ -53,9 +55,9 @@ export function useBalances(
 ) {
   const shown = (list: BalanceData[]): ShownBalance[] => {
     const { you, locale } = data();
-    return list.map(({ id, name, deletable = false, balance, history }) => ({
-      id,
-      deletable,
+    return list.map(({ id, name, deletes = null, balance, history }, place) => ({
+      id: id ?? `former-${String(place)}`,
+      deletes,
       heading:
         name === null
           ? m['balances.former-member']()

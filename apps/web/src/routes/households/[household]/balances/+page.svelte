@@ -37,11 +37,11 @@
       {#each balances.former as member (member.id)}
         <MemberBalance balance={member} heading="h3">
           <!-- Without a name, also here: the household doesn't see it (ADR-0012 §6, clarification). -->
-          {#if data.flags['profile-deletion'] && member.deletable}
+          {#if member.deletes !== null}
             <a
               href={resolve('/households/[household]/members/[member]/delete', {
                 household: params.household,
-                member: member.id,
+                member: member.deletes,
               })}
               class="flex min-h-11 items-center self-start underline underline-offset-4"
             >

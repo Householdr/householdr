@@ -2,7 +2,13 @@ import { inHousehold, ledgerEntries, members, plans, type Transaction } from '@h
 import { can, wholePoints, type RebalancePreset, type Role } from '@householdr/domain';
 import { asc, desc, eq, isNotNull, lt, sql } from 'drizzle-orm';
 import type { HouseholdContext } from '../households/context';
-import { isCurrentMember, isDeletableFormer, shownName } from '../households/former-members';
+import {
+  isCurrentMember,
+  isDeletableFormer,
+  named,
+  shownName,
+  type Named,
+} from '../households/former-members';
 import { planningOf } from '../plans/planning';
 
 /**
@@ -49,11 +55,14 @@ export interface MemberBalance {
  * A former member's frozen balance and its history (ADR-0005 §4, clarification): by name if they
  * chose it, or none, for "Former member" (ADR-0018 §2, clarification).
  */
-interface FormerMemberBalance extends Omit<MemberBalance, 'name'> {
-  name: string | null;
-  /** Whether the viewer may delete their profile: a head, if they never had an account (ADR-0012 §6). */
-  deletable: boolean;
-}
+type FormerMemberBalance = Named &
+  Omit<MemberBalance, 'id' | 'name'> & {
+    /**
+     * The profile the viewer may delete: for a head, that of someone who never had an account; null
+     * for everyone else, as a member without a name has no id here (ADR-0012 §6, clarification).
+     */
+    deletes: string | null;
+  };
 
 type HouseholdBalancesResult =
   | {
@@ -129,10 +138,14 @@ export async function householdBalances(
       rebalance,
       members: people.map(({ id, name }) => ({ id, name, ...balanceOf(id) })),
       // After the current members, frozen, each theirs alone (ADR-0005 §4, clarifications).
-      former: former.map(({ id, name, role, neverHadAccount }) => {
-        const profile = { id, role, hasAccount: false, twoFactor: false };
+      former: former.map(({ neverHadAccount, role, ...member }) => {
+        const profile = { id: member.id, role, hasAccount: false, twoFactor: false };
         const mayDelete = can(context.member, { action: 'profile.delete', member: profile });
-        return { id, name, deletable: neverHadAccount && mayDelete, ...balanceOf(id) };
+        return {
+          ...named(member),
+          deletes: neverHadAccount && mayDelete ? member.id : null,
+          ...balanceOf(member.id),
+        };
       }),
     };
   });

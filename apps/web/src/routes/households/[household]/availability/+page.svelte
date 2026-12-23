@@ -1,6 +1,7 @@
 <script lang="ts">
   import CantToday from '#lib/components/CantToday.svelte';
   import DaysAway from '#lib/components/DaysAway.svelte';
+  import { listOf } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
@@ -19,7 +20,11 @@
     if (form.done === 'removed') return m['availability.removed']();
     if (form.done === 'already-removed') return m['availability.already-removed']();
     if (form.done === 'unavailable') return m['availability.unavailable']();
-    if (form.done === 'available') return m['availability.available']();
+    if (form.done === 'available') {
+      return form.today.length > 0
+        ? m['availability.available-today']({ tasks: listOf(form.today, data.locale) })
+        : m['availability.available']();
+    }
     if (form.done === 'already-available') return m['availability.already-available']();
     return '';
   };

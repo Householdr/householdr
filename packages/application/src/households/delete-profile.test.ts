@@ -355,7 +355,7 @@ describe('deleteProfile (ADR-0012 §6)', () => {
     await removeMember(recently(h.head), { member: h.kim });
     const offered = async (context: HouseholdContext) => {
       const result = await householdBalances(context);
-      return result.ok && result.former.filter((f) => f.deletable).map(({ id }) => id);
+      return result.ok && result.former.flatMap(({ deletes }) => deletes ?? []);
     };
     expect(await offered(h.head)).toEqual([h.kim]);
     expect(await offered(h.adult)).toEqual([]);

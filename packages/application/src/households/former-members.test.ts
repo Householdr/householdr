@@ -1,6 +1,7 @@
 import {
   activityLog,
   assignments,
+  completionCredits,
   ledgerEntries,
   members,
   plans,
@@ -137,8 +138,19 @@ describe('former members', () => {
     expect(robin?.name).toBe('Robin');
     expect(others).toEqual([]);
     const done = robin?.assignments.find((a) => a.occurrence === today?.occurrence);
-    expect(done?.completion?.doers).toEqual([{ id: h.alex, name: null }]);
-    expect(done?.completion?.loggedBy).toEqual({ id: h.alex, name: null });
+    expect(done?.completion?.doers).toEqual([{ id: null, name: null }]);
+    // Who did it logged it, so nobody is named for that.
+    expect(done?.completion?.loggedBy).toBeNull();
+    // Logged for Robin, it names a former member for that.
+    await h.inIt((tx) => tx.update(completionCredits).set({ memberId: h.robin }));
+    const logged = await viewPlan(h.head);
+    const forRobin = logged.ok
+      ? logged.thisWeek?.members[0]?.assignments.find((a) => a.occurrence === today?.occurrence)
+      : undefined;
+    expect(forRobin?.completion).toMatchObject({
+      doers: [{ id: h.robin, name: 'Robin' }],
+      loggedBy: { id: null, name: null },
+    });
     // Nobody can credit them any more.
     expect(
       await completeOccurrence(h.head, { occurrence: tomorrow?.occurrence, doers: [h.alex] }),
@@ -201,11 +213,11 @@ describe('former members', () => {
     expect(balances.ok && balances.members.map((m) => m.name)).toEqual(['Robin', 'Alex']);
     expect(balances.ok && balances.former).toEqual([
       // Under their name, as Kim chose; Sam as a former member.
-      { id: kim.id, name: 'Kim', deletable: false, balance: 0, history: [] },
+      { id: kim.id, name: 'Kim', deletes: null, balance: 0, history: [] },
       {
-        id: h.sam,
+        id: null,
         name: null,
-        deletable: false,
+        deletes: null,
         balance: -12,
         history: [
           {

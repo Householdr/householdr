@@ -478,7 +478,8 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
         day: '2026-10-08',
         at: Date.parse('2026-10-08T08:00:00Z'),
         doers: [{ id: head.member.id, name: 'Robin' }],
-        loggedBy: { id: head.member.id, name: 'Robin' },
+        // Who did it logged it.
+        loggedBy: null,
         mayUndo: true,
       },
     });

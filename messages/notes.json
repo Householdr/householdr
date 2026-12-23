@@ -1794,6 +1794,10 @@
     "note": "Status message once someone said they can after all.",
     "needsReview": ["nl"]
   },
+  "availability.available-today": {
+    "note": "Status message once someone said they can after all, while they can still do something that day. {tasks} is a list of task names, such as “Cook and Dishes”.",
+    "needsReview": ["nl"]
+  },
   "availability.already-available": {
     "note": "Status message when the “can't” had ended by itself, or someone else ended it a moment earlier.",
     "needsReview": ["nl"]
