@@ -82,7 +82,9 @@ describe('a managed account (ADR-0010 §7)', () => {
     const found = await findAskingDevice(context, session, shown?.code);
     if (!found.ok) throw new Error('Not found');
     const { id } = found.device;
-    expect(await approveDevice(context, session, { device: id }, client)).toEqual(notAllowed);
+    expect(await approveDevice(context, session, { device: id, account: 'own' }, client)).toEqual(
+      notAllowed,
+    );
     const [request] = await context.db
       .select({ account: deviceRequests.accountId })
       .from(deviceRequests)

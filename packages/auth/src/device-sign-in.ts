@@ -1,8 +1,11 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import {
+  canForGuarded,
   canForOwnAccount,
   recoveryWait,
+  setUpManagedAccount,
   type Clock,
+  type ManagedAccountContext,
   type RecoveryWaits,
 } from '@householdr/application';
 import {
@@ -11,8 +14,9 @@ import {
   sessions,
   type Database,
   type JobQueue,
+  type Transaction,
 } from '@householdr/db';
-import { and, desc, eq, exists, gt, isNull, lte, or } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lte, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import { librarySettings, queueAccountEmail } from './account-emails';
 import { createAuth } from './auth';
@@ -225,16 +229,53 @@ export async function findAskingDevice(
   };
 }
 
-/** What the approver's form sends: which request (CODE-12). */
-const approval = v.object({ device: v.pipe(v.string(), v.uuid()) });
+const uuid = v.pipe(v.string(), v.uuid());
+
+/** Which request the approver's form is about (CODE-12). */
+const approval = v.object({ device: uuid });
+
+/**
+ * Whose account the approver chose, which is never assumed: `own`, `child:` with a managed account's
+ * id, or `profile:` with a household's id and a member's, a child who gets a managed account with it
+ * (ADR-0010 §4, §7).
+ */
+const chosen = v.pipe(
+  v.string(),
+  v.transform((choice) => choice.split(':')),
+  v.union([
+    v.strictTuple([v.literal('own')]),
+    v.strictTuple([v.literal('child'), uuid]),
+    v.strictTuple([v.literal('profile'), uuid, uuid]),
+  ]),
+);
+type Chosen = v.InferOutput<typeof chosen>;
+
+/** What an approver sends, unchecked. */
+export interface Approval {
+  device: unknown;
+  /** Whose account it signs in to. */
+  account: unknown;
+  /**
+   * The consent that a child's new account needs, if the guardian ticked it: the sentence as the page
+   * showed it, never words the browser sends (ADR-0010 §9).
+   */
+  consent?: ManagedAccountContext['consentText'] | undefined;
+}
 
 export type ApproveDeviceResult =
   | { ok: true }
-  /** A managed account, whose guardians approve its devices (ADR-0010 §7). */
+  /**
+   * A managed account, whose guardians approve its devices, or a child whose guardian they aren't
+   * (ADR-0010 §7).
+   */
   | { ok: false; error: 'not-allowed' }
   /** The sign-in isn't recent: the person confirms it's them first (ADR-0010 §6). */
   | { ok: false; error: 'confirm' }
   | RecoveryWaits
+  /** Nobody was chosen to sign it in for. */
+  | { ok: false; error: 'account' }
+  /** The child gets an account with it, which needs the guardian's consent (ADR-0010 §9). */
+  | { ok: false; error: 'consent' }
   /** It expired, was replaced, or was approved already. */
   | { ok: false; error: 'not-found' };
 
@@ -247,11 +288,16 @@ export const mayApproveDevices = (
   { accountId }: Session,
 ): Promise<boolean> => canForOwnAccount(db, accountId, 'device.approve');
 
-/** The request can't be approved any more, thrown so that the transaction keeps nothing. */
-class NotWaiting extends Error {}
+/** Why nothing is approved after all, thrown so that the transaction keeps nothing. */
+class NotApproved extends Error {
+  constructor(readonly reason: 'not-found' | 'not-allowed') {
+    super(reason);
+  }
+}
 
 /**
- * Approves signing the device that asks in to the session's own account (ADR-0010 §4). It needs a
+ * Approves signing the device that asks in to the session's own account, or to that of a child it
+ * guards, made in the same change for one who has only a profile (ADR-0010 §4, §7). It needs a
  * recent sign-in (§6), is recorded as from `client` (ADR-0012 §2), and e-mails the holder. It goes
  * with the session that gave it: if that ends before the new device has collected its own, as every
  * recovery makes it (§8), nobody is signed in. It waits after a recovery with a code (ADR-0030 §2).
@@ -259,18 +305,24 @@ class NotWaiting extends Error {}
 export async function approveDevice(
   context: DeviceSignInContext & { queue: JobQueue },
   session: Session,
-  input: unknown,
+  input: Approval,
   client: Pick<Client, 'address'>,
 ): Promise<ApproveDeviceResult> {
   if (!(await mayApproveDevices(context, session))) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(approval, input);
   if (!parsed.success) return { ok: false, error: 'not-found' };
-  const { accountId } = session;
-  if (await recoveryWait(context, accountId)) return { ok: false, error: 'recovery-wait' };
+  const choice = v.safeParse(chosen, input.account);
+  if (!choice.success) return { ok: false, error: 'account' };
+  const { consent } = input;
+  if (choice.output[0] === 'profile' && !consent) return { ok: false, error: 'consent' };
+  if (await recoveryWait(context, session.accountId)) return { ok: false, error: 'recovery-wait' };
   if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
   try {
     const result = await whileSignedIn(context, session, async (tx, hold) => {
-      await queueAccountEmail(tx, context.queue, accountId, 'device-approved');
+      const accountId = await accountChosen(tx, context, session, choice.output, consent);
+      const own = accountId === session.accountId;
+      // A managed account has no mailbox (§7, clarification).
+      if (own) await queueAccountEmail(tx, context.queue, accountId, 'device-approved');
       await hold();
       const [device] = await tx
         .update(deviceRequests)
@@ -283,16 +335,40 @@ export async function approveDevice(
           ),
         )
         .returning({ browser: deviceRequests.browser, system: deviceRequests.system });
-      if (!device) throw new NotWaiting();
-      await recordDeviceApproval({ ...context, db: tx }, accountId, client.address, device);
+      if (!device) throw new NotApproved('not-found');
+      const guardian = own ? null : session.accountId;
+      const recording = { ...context, db: tx };
+      await recordDeviceApproval(recording, accountId, client.address, device, guardian);
       return { ok: true } as const;
     });
     // The session ended meanwhile, so there is nobody who confirmed it.
     return result.ok ? result : { ok: false, error: 'confirm' };
   } catch (error) {
-    if (error instanceof NotWaiting) return { ok: false, error: 'not-found' };
+    if (error instanceof NotApproved) return { ok: false, error: error.reason };
     throw error;
   }
+}
+
+/** The account the approver chose, made now for a child who has only a profile (ADR-0010 §7). */
+async function accountChosen(
+  tx: Transaction,
+  { clock }: Pick<DeviceSignInContext, 'clock'>,
+  { accountId, culture }: Session,
+  choice: Chosen,
+  consentText: Approval['consent'],
+): Promise<string> {
+  if (choice[0] === 'own') return accountId;
+  if (choice[0] === 'child') {
+    const child = choice[1];
+    if (await canForGuarded({ db: tx, clock }, accountId, 'device.approve', child)) return child;
+    throw new NotApproved('not-allowed');
+  }
+  if (!consentText) throw new NotApproved('not-allowed');
+  const [, household, member] = choice;
+  const making = { clock, consentText, guardian: { account: accountId, culture } };
+  const made = await setUpManagedAccount(tx, making, { household, member });
+  if (!made.ok) throw new NotApproved(made.error);
+  return made.accountId;
 }
 
 export type CollectResult =
@@ -307,7 +383,8 @@ export type CollectResult =
  * Signs in the browser with `secret`, once, if its request was approved (ADR-0010 §4). The session
  * doesn't count as a recent sign-in (§4, clarification), and is recorded as from `client`
  * (ADR-0012 §2). The account is held first, so a recovery that ends every session either comes
- * before it, and the approval is gone, or after it, and ends this session too (§8).
+ * before it, and the approval is gone, or after it, and ends this session too (§8). Whoever approved
+ * a child's device must still be their guardian (§9).
  */
 export async function collectSession(
   context: DeviceSignInContext,
@@ -323,10 +400,19 @@ export async function collectSession(
     return await context.db.transaction(async (tx): Promise<CollectResult> => {
       await holdAccount(tx, accountId);
       const now = asDate(context.clock.now());
-      const approver = tx
-        .select({ id: sessions.id })
-        .from(sessions)
-        .where(and(eq(sessions.id, deviceRequests.approvedBySession), gt(sessions.expiresAt, now)));
+      const [approver] = await tx
+        .select({ account: sessions.userId })
+        .from(deviceRequests)
+        .innerJoin(sessions, eq(sessions.id, deviceRequests.approvedBySession))
+        .where(and(eq(deviceRequests.id, id), gt(sessions.expiresAt, now)));
+      if (!approver) return { ok: false, error: 'expired' };
+      if (approver.account !== accountId) {
+        const { clock } = context;
+        const guards = { db: tx, clock };
+        if (!(await canForGuarded(guards, approver.account, 'device.approve', accountId))) {
+          return { ok: false, error: 'expired' };
+        }
+      }
       const used = await tx
         .update(deviceRequests)
         .set({ usedAt: now })
@@ -335,7 +421,6 @@ export async function collectSession(
             eq(deviceRequests.id, id),
             isNull(deviceRequests.usedAt),
             gt(deviceRequests.expiresAt, now),
-            exists(approver),
           ),
         )
         .returning({ id: deviceRequests.id });

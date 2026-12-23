@@ -1,8 +1,8 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { mayRemoveAccountPasskey } from '@householdr/application';
-import { passkeys, sessions, verifications } from '@householdr/db';
+import { accounts, passkeys, sessions, verifications } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
-import { and, eq, like } from 'drizzle-orm';
+import { and, eq, gt, like } from 'drizzle-orm';
 import * as v from 'valibot';
 import { accountLabel } from './account';
 import { librarySettings, queueAccountEmail } from './account-emails';
@@ -100,6 +100,30 @@ export async function confirmWithPassword(
   return { ok: true, cookies: signedIn.cookies };
 }
 
+/**
+ * Whether a guardian approved this device for a managed account in the last 10 minutes: enough to add
+ * a passkey on it, as the child has no other factor to give there (ADR-0010 §7, clarification).
+ */
+async function approvedByGuardian(
+  { db, clock }: Pick<PasskeysContext, 'db' | 'clock'>,
+  session: Session,
+): Promise<boolean> {
+  const since = clock.now().subtract(recentSignIn);
+  const [found] = await db
+    .select({ id: sessions.id })
+    .from(sessions)
+    .innerJoin(accounts, eq(accounts.id, sessions.userId))
+    .where(
+      and(
+        eq(sessions.id, session.id),
+        eq(sessions.approved, true),
+        gt(sessions.createdAt, new Date(since.epochMilliseconds)),
+        accounts.managed,
+      ),
+    );
+  return found !== undefined;
+}
+
 /** How long after confirming it's you the browser can start making the passkey (ADR-0028 §3). */
 const startingLifetime = Temporal.Duration.from({ minutes: 5 });
 
@@ -130,15 +154,18 @@ function confirmedWith(value: string, session: Session, token: string | undefine
  * new passkey's challenge share the library's cookie. So the factor gives a confirmation instead,
  * which only this session can use, in the browser that gave the factor, only to add one passkey,
  * started within five minutes; a newer one replaces it. The browser keeps its `token` in a cookie of
- * its own, and sends it with both steps.
+ * its own, and sends it with both steps. On a child's device a guardian approved just now, that
+ * approval is the factor (ADR-0010 §7, clarification).
  */
 export async function confirmAddingPasskey(
   context: PasskeysContext,
   session: Session,
   factor: Factor,
 ): Promise<{ ok: true; token: string } | FactorFailure> {
-  const checked = await checkFactor(context, session, 'add-passkey', factor);
-  if (!checked.ok) return checked;
+  if (!(await approvedByGuardian(context, session))) {
+    const checked = await checkFactor(context, session, 'add-passkey', factor);
+    if (!checked.ok) return checked;
+  }
   const internal = await context.auth.$context;
   await internal.internalAdapter.deleteVerificationByIdentifier(addingId(session));
   // By the system's clock, which the library's clean-up and its use of the row go by.

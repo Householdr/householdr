@@ -1,6 +1,8 @@
 import { accountGuardians, accounts, type Database, type Transaction } from '@householdr/db';
 import { canForAccount, type Account, type AccountAction } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
+import { hasHeadPowers } from '../households/sign-in-methods';
+import type { Clock } from '../ports';
 
 /**
  * Account `id` as account-level permissions see it (ADR-0010 §7, §9): whether it is a child's
@@ -31,4 +33,19 @@ export async function canForOwnAccount(
   action: Exclude<AccountAction, 'household.create'>,
 ): Promise<boolean> {
   return canForAccount({ account: id, twoFactor: false }, action, await accountOf(db, id));
+}
+
+/**
+ * Whether account `who`, signed in, may do `action` to `id`, a managed account it guards, for which
+ * it needs two factors (ADR-0010 §3, §9).
+ */
+export async function canForGuarded(
+  { db, clock }: { db: Database | Transaction; clock: Clock },
+  who: string,
+  action: AccountAction,
+  id: string,
+): Promise<boolean> {
+  if (who === id) return false;
+  const twoFactor = await hasHeadPowers({ db, clock }, who);
+  return canForAccount({ account: who, twoFactor }, action, await accountOf(db, id));
 }

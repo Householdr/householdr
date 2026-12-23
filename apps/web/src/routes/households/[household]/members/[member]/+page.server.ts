@@ -1,4 +1,4 @@
-import { correctProfile, profileToCorrect } from '@householdr/application';
+import { childrenToSignIn, correctProfile, profileToCorrect } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
@@ -17,10 +17,17 @@ async function correctingContext(locals: App.Locals) {
 
 /** The profile as it stands, with what whoever opens it may correct (ADR-0012 §6). */
 export const load = (async ({ locals, params }) => {
-  const result = await profileToCorrect(await correctingContext(locals), { member: params.member });
+  const context = await correctingContext(locals);
+  const result = await profileToCorrect(context, { member: params.member });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
   const { household, profile, details, own, deletable } = result;
-  return { household, profile, details, own, deletable };
+  // Whether a guardian can set up the child's own device from here (ADR-0010 §7).
+  const { profiles } =
+    locals.flags['children-accounts'] && locals.session
+      ? await childrenToSignIn(context, locals.session.accountId)
+      : { profiles: [] };
+  const deviceToSetUp = profiles.some(({ member }) => member === params.member);
+  return { household, profile, details, own, deletable, deviceToSetUp };
 }) satisfies PageServerLoad;
 
 const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : '');

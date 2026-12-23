@@ -101,6 +101,11 @@
   </form>
 
   <p><a href={resolve('/sign-in/device')} class="underline">{m['sign-in.device']()}</a></p>
+  {#if data.flags['children-accounts']}
+    <p>
+      <a href={resolve('/sign-in/device?child')} class="underline">{m['sign-in.child-device']()}</a>
+    </p>
+  {/if}
   {#if data.flags['password-reset']}
     <p>
       <a href={resolve('/forgot-password')} class="underline">{m['sign-in.forgot-password']()}</a>

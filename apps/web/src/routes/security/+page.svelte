@@ -598,16 +598,21 @@
                 {/if}
               {/key}
             {/key}
-            <FactorFields
-              id="add-factor"
-              password={data.factor.password}
-              code={data.factor.code}
-              passkey={withPasskey}
-              submit={m['security.add-passkey-continue']()}
-              onpasskey={confirmWith('add-passkey')}
-              problem={addFactor?.message}
-              field={addFactor?.field}
-            />
+            {#if !data.mayApprove && !data.factor.passkey}
+              <!-- A child's account has nothing to confirm with but a new approval (ADR-0010 §7). -->
+              <p>{m['security.add-passkey-ask']()}</p>
+            {:else}
+              <FactorFields
+                id="add-factor"
+                password={data.factor.password}
+                code={data.factor.code}
+                passkey={withPasskey}
+                submit={m['security.add-passkey-continue']()}
+                onpasskey={confirmWith('add-passkey')}
+                problem={addFactor?.message}
+                field={addFactor?.field}
+              />
+            {/if}
           </form>
         {:else}
           <!-- Asks for a factor first, here (ADR-0028 §3). -->

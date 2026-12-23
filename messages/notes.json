@@ -166,6 +166,10 @@
     "note": "Button that sends the factor confirming that the person adds a passkey, before the browser makes it (ADR-0028 §3).",
     "needsReview": ["nl"]
   },
+  "security.add-passkey-ask": {
+    "note": "On a child's device, when adding a passkey there needs a parent's or guardian's new approval. A child reads it: short, simple words.",
+    "needsReview": ["nl"]
+  },
   "security.add-passkey-now": {
     "note": "Heading and button of the second step of adding a passkey, once a factor confirmed it: the browser makes the passkey on this click, as some browsers make one only right after a click (ADR-0028 §3).",
     "needsReview": ["nl"]
@@ -4082,6 +4086,10 @@
     "note": "Link, for heads, on the page that corrects {name}'s profile, to the page that deletes it. {name} is a member without an account.",
     "needsReview": ["nl"]
   },
+  "profile.set-up-device": {
+    "note": "Link on a child's profile, for a guardian who can sign in the child's own phone or tablet. {name} is the child's name.",
+    "needsReview": ["nl"]
+  },
   "delete-profile.page-title": {
     "note": "Browser tab title of the page where a head deletes the profile of {name}, a member of the household {household} without an account (ADR-0012 §6).",
     "needsReview": ["nl"]
@@ -4850,6 +4858,10 @@
     "note": "Link on the sign-in page: another device that is signed in already approves this one (ADR-0010 §4).",
     "needsReview": ["nl"]
   },
+  "sign-in.child-device": {
+    "note": "Link on the sign-in page, on a child's own phone or tablet, to the page with a code a parent or guardian approves.",
+    "needsReview": ["nl"]
+  },
   "device.page-title": {
     "note": "Page title on the device that wants to sign in.",
     "needsReview": ["nl"]
@@ -4918,6 +4930,22 @@
     "note": "When the code is older than 10 minutes, was used, or its approval ended.",
     "needsReview": ["nl"]
   },
+  "device.child-page-title": {
+    "note": "Title in the browser's tab, of the page on a child's device before it shows a code.",
+    "needsReview": ["nl"]
+  },
+  "device.child-title": {
+    "note": "Heading of the page on a child's device that asks a parent or guardian to sign it in. A child may read it: short, simple words.",
+    "needsReview": ["nl"]
+  },
+  "device.child-intro": {
+    "note": "Above the button that shows the code, on a child's device. A child may read it: short, simple words.",
+    "needsReview": ["nl"]
+  },
+  "device.child-step-scan": {
+    "note": "First step on a child's device while it shows its code. The quoted words are those of security.approve-device.",
+    "needsReview": ["nl"]
+  },
   "approve-device.page-title": {
     "note": "Page title on the signed-in device, while it asks for the code.",
     "needsReview": ["nl"]
@@ -4928,6 +4956,10 @@
   },
   "approve-device.intro": {
     "note": "Above the field for the code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.child-hint": {
+    "note": "On the page that asks for the code, for whoever has a child to set up a device for. The quoted words are those of sign-in.child-device.",
     "needsReview": ["nl"]
   },
   "approve-device.code": {
@@ -4986,6 +5018,34 @@
     "note": "Right above the button that approves.",
     "needsReview": ["nl"]
   },
+  "approve-device.warning-chosen": {
+    "note": "Above the choice of whose account the device signs in to, for someone with children.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.who": {
+    "note": "Question above the choice between oneself and one's children, each with a radio button.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.me": {
+    "note": "Choice: the device is the approver's own. Their e-mail address is below it.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.no-one": {
+    "note": "When a device was approved without choosing whose it is.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.not-approved": {
+    "note": "Heading of the summary when something is still missing to approve the device.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.first": {
+    "note": "Shown while a child without an account is chosen, above the consent.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.consent": {
+    "note": "DRAFT, awaiting approval. Checkbox a guardian ticks to make a child's account: they confirm they hold parental responsibility and consent (ADR-0010 §9). The exact sentence is stored as the proof of their consent, so it must read as a plain statement in the first person, and changing it changes what later records keep.",
+    "needsReview": ["nl"]
+  },
   "approve-device.approve": {
     "note": "Button that signs the new device in.",
     "needsReview": ["nl"]
@@ -5000,6 +5060,10 @@
   },
   "approve-device.approved": {
     "note": "After approving.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.child-approved": {
+    "note": "After a guardian approved a child's device. To check that it is signed in as the right child.",
     "needsReview": ["nl"]
   },
   "approve-device.devices": {
