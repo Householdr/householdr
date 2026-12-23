@@ -145,6 +145,9 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > including the notice that an account was unlinked from a profile
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §5).
 
+> **Clarification (2026-12-23):** *asked to become head* doesn't say who asks: the household's page
+> does. What is still waiting to be sent is dropped once the proposal is no longer open.
+
 > **Clarification (2026-12-23):** when a child's profile without an account becomes an adult's, its
 > other guardians in the household are told **in the app only**, without a choice
 > ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)).

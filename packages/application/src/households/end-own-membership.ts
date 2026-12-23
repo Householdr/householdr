@@ -1,10 +1,11 @@
 import { assignments, households, members, occurrences, type Transaction } from '@householdr/db';
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
-import { notifyMembershipEnded, notifyNamedHead } from '../notifications/notify';
+import { and, eq, isNotNull } from 'drizzle-orm';
+import { notifyHeadRole, notifyMembershipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import { endMembership } from './end-membership';
 import { isCurrentMember } from './former-members';
+import { becomeHead } from './head-proposals';
 import { isLastHead, successors } from './succession';
 
 /** How a member's own ending of their membership goes. */
@@ -91,15 +92,12 @@ export async function endOwnMembership(
     await tx.update(assignments).set({ unlistedOn: null }).where(isNotNull(assignments.unlistedOn));
     return { ok: true, closed: true };
   }
-  if (next) {
-    await tx
-      .update(members)
-      .set({ role: 'head', namedHead: next.named, version: sql`${members.version} + 1` })
-      .where(eq(members.id, next.id));
-  }
+  if (next) await becomeHead(tx, next.id, { named: next.named });
   // To the heads it has now, the one who just took the role included.
   await notifyMembershipEnded(tx, { householdId, at: now }, self.id);
   // Only one they named is asked, so told (ADR-0014 §2, clarification).
-  if (next?.named) await notifyNamedHead(tx, { householdId, at: now }, next.id);
+  if (next?.named) {
+    await notifyHeadRole(tx, { householdId, at: now }, { kind: 'head.named', member: next.id });
+  }
   return { ok: true };
 }

@@ -206,6 +206,10 @@ touches it, and how people exercise their rights.
 > ([ADR-0030](0030-recovery-codes-for-every-account.md) §1, §2). They are for signing in and protecting
 > the account, on the basis of the contract (b), kept while the account exists.
 
+> **Clarification (2026-12-23):** a head's **proposal** that a member becomes head keeps who asked whom
+> and whether the head steps down, until it is answered, withdrawn or lapsed
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3, clarification).
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
