@@ -1,5 +1,5 @@
 import type { BrowserContext } from '@playwright/test';
-import { testWhatsNewCookie, type TestWhatsNewEntry } from '../src/lib/server/test-whats-new';
+import { testWhatsNewCookie, type TestWhatsNewEntry } from '../src/lib/server/forced-whats-new';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // What's new in the app, for adults, with a marker until they open it (ADR-0032), with entries of

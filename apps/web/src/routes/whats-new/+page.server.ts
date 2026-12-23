@@ -16,8 +16,10 @@ export const load = (async ({ locals, cookies }) => {
   if (!result.ok) error(404);
   return {
     entries: entries.map(({ number, date, title, text }) => ({
-      ...{ number, date },
-      ...{ title: title(), text: text() },
+      number,
+      date,
+      title: title(),
+      text: text(),
     })),
   };
 }) satisfies PageServerLoad;

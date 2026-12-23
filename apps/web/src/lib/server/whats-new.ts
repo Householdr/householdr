@@ -1,5 +1,5 @@
 import type { Cookies } from '@sveltejs/kit';
-import { testWhatsNew, testWhatsNewCookie } from './test-whats-new';
+import { testWhatsNew, testWhatsNewCookie } from './forced-whats-new';
 
 /** An entry of What's new: plain text, without links (ADR-0032). */
 export interface WhatsNewEntry {
