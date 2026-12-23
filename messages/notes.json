@@ -4686,7 +4686,10 @@
     "note": "Heading of the page where a head proposes a member as head.",
     "needsReview": ["nl"]
   },
-  "propose-head.intro": { "note": "What proposing does (ADR-0010 §3).", "needsReview": ["nl"] },
+  "propose-head.intro": {
+    "note": "What proposing does (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
   "propose-head.means": {
     "note": "What making someone head means, before proposing it (ADR-0018 §4).",
     "needsReview": ["nl"]
@@ -4765,6 +4768,54 @@
   },
   "activity.member-promoted": {
     "note": "Activity log entry: {subject} became head, as proposed by {actor} (ADR-0018 §5). {who} picks the wording: 'you' when the reader proposed them, 'to-you' when the reader became head, '*' otherwise.",
+    "needsReview": ["nl"]
+  },
+  "email.recovered-with-code.subject": {
+    "note": "Subject of the e-mail sent when someone used the account’s e-mail address and a recovery code to set a new password or passkey (ADR-0030 §1). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "email.recovered-with-code.done": {
+    "note": "First line of the e-mail about getting back in with a recovery code.",
+    "needsReview": ["nl"]
+  },
+  "email.recovered-with-code.not-you": {
+    "note": "For someone who didn't use a recovery code. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "needsReview": ["nl"]
+  },
+  "forgot.use-code": {
+    "note": "Link on the page that sends a reset link, to getting back in with a recovery code.",
+    "needsReview": ["nl"]
+  },
+  "recovery.title": {
+    "note": "Heading of the page for getting back into an account with its e-mail address and a recovery code (ADR-0030 §1).",
+    "needsReview": ["nl"]
+  },
+  "recovery.page-title": {
+    "note": "Browser title of that page.",
+    "needsReview": ["nl"]
+  },
+  "recovery.intro": {
+    "note": "What the page asks for and what comes next.",
+    "needsReview": ["nl"]
+  },
+  "recovery.email": {
+    "note": "Label of the e-mail field.",
+    "needsReview": ["nl"]
+  },
+  "recovery.code": {
+    "note": "Label of the field for a recovery code.",
+    "needsReview": ["nl"]
+  },
+  "recovery.submit": {
+    "note": "Button that checks the address and the code, and goes on to choosing a new password or passkey.",
+    "needsReview": ["nl"]
+  },
+  "recovery.failed": {
+    "note": "Heading of the error summary.",
+    "needsReview": ["nl"]
+  },
+  "recovery.incorrect": {
+    "note": "Never says which, so nobody learns whether an address has an account.",
     "needsReview": ["nl"]
   },
   "setup.title": {

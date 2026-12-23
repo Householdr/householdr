@@ -53,6 +53,15 @@ export interface AccountInTheMaking {
  */
 export const accountInTheMaking = new AsyncLocalStorage<AccountInTheMaking>();
 
+/**
+ * How the library's table knows, by its token hashed, that an e-mail address came with a recovery
+ * code of its account (ADR-0030 §1).
+ */
+export const codeLinkId = (token: string) => `recovery-code:${token}`;
+
+/** What it holds: the account, and the hash of the code, which it uses up in the end. */
+export const codeLinkValue = (accountId: string, hash: string) => `${accountId} ${hash}`;
+
 /** How the library's table knows a reset link by its token, hashed. */
 export const resetLinkId = (token: string) => `reset-password:${token}`;
 

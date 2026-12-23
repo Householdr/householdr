@@ -251,6 +251,7 @@ describe('the guard (ADR-0017 §2)', () => {
       '/sign-in/passkey',
       '/sign-in/two-factor',
       '/forgot-password',
+      '/recovery-code',
       '/reset-password',
       '/reset-password/passkey/options',
       '/reset-password/passkey',

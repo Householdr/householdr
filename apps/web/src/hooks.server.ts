@@ -99,6 +99,7 @@ const open = new Set([
   '/sign-in/passkey',
   '/sign-in/two-factor',
   '/forgot-password',
+  '/recovery-code',
   '/reset-password',
   '/reset-password/passkey/options',
   '/reset-password/passkey',

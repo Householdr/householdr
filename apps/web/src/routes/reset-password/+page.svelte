@@ -12,10 +12,17 @@
   import type { PageProps } from './$types';
 
   let { data, form: sent }: PageProps = $props();
-  /** Ten new recovery codes, after the last one was used (ADR-0030 §1). */
-  const made = $derived(sent?.recoveryCodes && { codes: sent.recoveryCodes, saved: sent.saved });
   const form = $derived(sent && 'error' in sent ? sent : undefined);
   const passkey = usePasskeyRecovery();
+  /** Ten new recovery codes, after the last one was used (ADR-0030 §1), and where they lead. */
+  const made = $derived.by(() => {
+    if (passkey.added && passkey.recoveryCodes) {
+      return { codes: passkey.recoveryCodes, href: resolve('/sign-in?passkey=added') };
+    }
+    if (!sent?.recoveryCodes) return undefined;
+    const href = resolve(sent.saved ? '/sign-in?password=changed' : '/forgot-password');
+    return { codes: sent.recoveryCodes, href };
+  });
 
   /** Saving a password replaces what the passkey's failure said. */
   const savePassword: SubmitFunction = () => {
@@ -74,10 +81,7 @@
     <RecoveryCodes
       codes={made.codes}
       level={1}
-      next={{
-        href: resolve(made.saved ? '/sign-in?password=changed' : '/forgot-password'),
-        text: m['recovery-codes.continue'](),
-      }}
+      next={{ href: made.href, text: m['recovery-codes.continue']() }}
     />
   {:else}
     <h1 class="text-2xl font-semibold">{m['reset.title']()}</h1>

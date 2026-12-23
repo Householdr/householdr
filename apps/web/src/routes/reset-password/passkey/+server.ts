@@ -27,5 +27,6 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies }) =>
     cookies.delete(resetCookie.name, resetCookie.options);
   }
   if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-  return new Response(null, { status: 204 });
+  // With ten new recovery codes, if the last one came in the link's place (ADR-0030 §1).
+  return Response.json({ recoveryCodes: result.recoveryCodes });
 };

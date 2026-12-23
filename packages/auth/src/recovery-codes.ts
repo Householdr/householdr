@@ -57,6 +57,38 @@ type UsedRecoveryCode =
   | { ok: false; error: 'last-code' };
 
 /**
+ * The hash of `code` if it is one of the account's own, unused (ADR-0030 §1), which leaves it so:
+ * `useRecoveryCodeOf` uses it up.
+ */
+export async function unusedRecoveryCode(
+  { db }: { db: Database },
+  accountId: string,
+  code: string,
+): Promise<string | null> {
+  const hash = hashOf(code);
+  return (await db.$count(recoveryCodes, itself(accountId, hash))) === 1 ? hash : null;
+}
+
+const itself = (accountId: string, hash: string) =>
+  and(eq(recoveryCodes.accountId, accountId), eq(recoveryCodes.hash, hash));
+
+/** Uses up the code of `hash` inside `tx`, which holds the account; as `useRecoveryCode`. */
+export async function useRecoveryCodeOf(
+  tx: Transaction,
+  accountId: string,
+  hash: string,
+  { keepLast = false } = {},
+): Promise<UsedRecoveryCode> {
+  const code = itself(accountId, hash);
+  if ((await tx.$count(recoveryCodes, code)) === 0) return { ok: false, error: 'incorrect' };
+  const last = (await tx.$count(recoveryCodes, eq(recoveryCodes.accountId, accountId))) === 1;
+  if (last && keepLast) return { ok: false, error: 'last-code' };
+  if (last) return { ok: true, recoveryCodes: await giveRecoveryCodes(tx, accountId) };
+  await tx.delete(recoveryCodes).where(code);
+  return { ok: true };
+}
+
+/**
  * Uses up one of the account's recovery codes: each works once. The last one makes ten new ones, so
  * nobody runs out (ADR-0030 §1); where those can't be shown, `keepLast` refuses it instead.
  */
@@ -64,22 +96,14 @@ export async function useRecoveryCode(
   { db }: { db: Database | Transaction },
   accountId: string,
   code: string,
-  { keepLast = false } = {},
+  options?: { keepLast?: boolean },
 ): Promise<UsedRecoveryCode> {
-  const its = eq(recoveryCodes.accountId, accountId);
-  const itself = and(its, eq(recoveryCodes.hash, hashOf(code)));
+  const hash = hashOf(code);
   try {
     return await db.transaction(async (tx) => {
       // Two uses at once wait for each other, so only one of them is the last.
       await holdAccount(tx, accountId);
-      if ((await tx.$count(recoveryCodes, itself)) === 0) {
-        return { ok: false, error: 'incorrect' } as const;
-      }
-      const last = (await tx.$count(recoveryCodes, its)) === 1;
-      if (last && keepLast) return { ok: false, error: 'last-code' } as const;
-      if (last) return { ok: true, recoveryCodes: await giveRecoveryCodes(tx, accountId) } as const;
-      await tx.delete(recoveryCodes).where(itself);
-      return { ok: true } as const;
+      return useRecoveryCodeOf(tx, accountId, hash, options);
     });
   } catch (error) {
     if (error instanceof AccountGone) return { ok: false, error: 'incorrect' };

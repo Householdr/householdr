@@ -47,6 +47,7 @@ export {
   type NewPasswordResult,
   type PasswordResetContext,
 } from './password-reset';
+export { recoverWithCode } from './code-recovery';
 export { recoverWithPasskey, recoversPasskey, recoveryPasskeyOptions } from './passkey-recovery';
 export {
   passwordSignIn,

@@ -49,6 +49,25 @@ export interface Client {
 }
 
 /**
+ * Counts an attempt to get in with `email` from `client` as a failure, under both, until it turns
+ * out not to be one (ADR-0010 §2, clarification).
+ */
+export async function countSignIn(context: SignInContext, email: string, client: Client) {
+  const emailKey = context.counterKey('sign-in:email', email);
+  const addressKey = context.counterKey('sign-in:address', addressPrefix(client.address));
+  const attempt = await countAttempt(
+    context.db,
+    [
+      { key: emailKey, waitAfter: (failures) => waitAfter(signInWaits.email, failures) },
+      { key: addressKey, waitAfter: (failures) => waitAfter(signInWaits.address, failures) },
+    ],
+    context.clock.now(),
+    forgetFailuresAfter,
+  );
+  return { attempt, emailKey, addressKey };
+}
+
+/**
  * Signs in with an e-mail address and a password, from `client` (ADR-0010 §2). Every attempt
  * counts as a failure, under the e-mail address typed and under the client's IP address, until it
  * turns out not to be one; after repeated failures the next attempt waits, and one made during the
@@ -81,17 +100,7 @@ export async function passwordSession(
   // Nothing was checked, so there is nothing to count.
   if (!parsed.success) return { ok: false, error: 'incorrect' };
   const { email, password } = parsed.output;
-  const emailKey = context.counterKey('sign-in:email', email);
-  const addressKey = context.counterKey('sign-in:address', addressPrefix(client.address));
-  const attempt = await countAttempt(
-    context.db,
-    [
-      { key: emailKey, waitAfter: (failures) => waitAfter(signInWaits.email, failures) },
-      { key: addressKey, waitAfter: (failures) => waitAfter(signInWaits.address, failures) },
-    ],
-    context.clock.now(),
-    forgetFailuresAfter,
-  );
+  const { attempt, emailKey, addressKey } = await countSignIn(context, email, client);
   if ('waitUntil' in attempt) return { ok: false, error: 'wait', until: attempt.waitUntil };
   const before = await passwordHashAt(context, email);
   try {

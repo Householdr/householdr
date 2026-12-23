@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
@@ -45,4 +46,8 @@
     </div>
     <Button type="submit" class="mt-2 w-full">{m['forgot.submit']()}</Button>
   </form>
+
+  <a href={resolve('/recovery-code')} class="flex min-h-11 items-center underline">
+    {m['forgot.use-code']()}
+  </a>
 </main>
