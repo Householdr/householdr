@@ -1,4 +1,10 @@
-import { addChild, addTask, createHousehold, membership } from '@householdr/application';
+import {
+  addChild,
+  addTask,
+  createHousehold,
+  membership,
+  removeTask,
+} from '@householdr/application';
 import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -221,13 +227,27 @@ describe('the first round of a child without an account (ADR-0007 §4, ADR-0010 
     const { locals, tasks, mia } = await withMia();
     expect(await shown(locals, mia)).toEqual({ child: mia, done: false });
     expect(await handedOver(locals, mia)).toEqual({ household: 'Ash Lane', player: 'Mia' });
-    expect(await played(locals, mia)).toMatchObject({ player: 'Mia', next: { question: 1 } });
-    expect(await played(locals, mia, '?stopped=')).toMatchObject({ next: null });
+    expect(await played(locals, mia)).toMatchObject({
+      round: { player: 'Mia', next: { question: 1 } },
+    });
+    expect(await played(locals, mia, '?stopped=')).toEqual({ round: null });
     expect(await shown(locals, mia)).toEqual({ child: mia, done: false });
     expect(await answered(locals, mia, tasks)).toEqual({ answered: true });
     // Nothing of the household or of the answer reaches the child's page.
-    expect(await played(locals, mia)).toEqual({ player: 'Mia', skipped: 0, next: null });
+    expect(await played(locals, mia)).toEqual({ round: null });
     expect(await shown(locals, mia)).toEqual({ child: mia, done: true });
+    expect(await handedOver(locals, mia)).toBe('/households/x');
+  });
+
+  it('asks for the device back when nothing is left to ask while the child has it', async () => {
+    const { locals, tasks, mia } = await withMia();
+    expect(await played(locals, mia)).toMatchObject({ round: { next: { question: 1 } } });
+    const removed = await removeTask(
+      { ...test.context, ...locals.membership },
+      { taskId: tasks[0], version: 1 },
+    );
+    expect(removed).toMatchObject({ ok: true });
+    expect(await played(locals, mia)).toEqual({ round: null });
     expect(await handedOver(locals, mia)).toBe('/households/x');
   });
 

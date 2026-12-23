@@ -18,9 +18,10 @@
 <!-- What the child sees, so nothing of the head's. Going on replaces this page in the browser's
      history, so going back leads past it. -->
 <main data-sveltekit-replacestate class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
-  {#if data.next}
+  {#if data.round}
+    {@const { player, skipped, next } = data.round}
     <h1 class="text-2xl font-semibold wrap-break-word">
-      {m['first-round.child-title']({ name: data.player })}
+      {m['first-round.child-title']({ name: player })}
     </h1>
 
     <!-- A new summary for every refused answer, so it takes the focus again. -->
@@ -32,15 +33,15 @@
 
     <p>{m['first-round.intro']()}</p>
     <ComparisonPair
-      pair={data.next.pair}
-      skipped={data.skipped}
+      pair={next.pair}
+      {skipped}
       keepsSkips
       answer={game.answer}
       question={game.question}
-      autofocus={Boolean(form?.answered) || data.skipped > 0}
+      autofocus={Boolean(form?.answered) || skipped > 0}
       progress={m['first-round.progress']({
-        question: data.next.question,
-        questions: data.next.questions,
+        question: next.question,
+        questions: next.questions,
       })}
     />
     <form method="GET" class="flex justify-center">

@@ -1,5 +1,5 @@
 import { answerFirstRound, viewFirstRound } from '@householdr/application';
-import { error, fail, redirect } from '@sveltejs/kit';
+import { error, fail } from '@sveltejs/kit';
 import { nameOf } from '#lib/template-names.js';
 import { authContext } from './auth.js';
 
@@ -27,16 +27,16 @@ function refuse(problem: 'not-allowed' | 'not-found' | 'invalid'): never {
 }
 
 /**
- * What the round asks next, after the pairs skipped, or that it is over. With nothing to ask, the
- * household's page is where to go on.
+ * What the round asks next, after the pairs skipped, or that it is over. Null with nothing to ask
+ * while it isn't, as when a task was removed meanwhile.
  */
-export async function firstRoundPage(locals: App.Locals, { household, member }: Params, url: URL) {
+export async function firstRoundPage(locals: App.Locals, { member }: Params, url: URL) {
   const result = await viewFirstRound(await firstRoundContext(locals), {
     member,
     skipped: Number(url.searchParams.get('skipped') ?? 0),
   });
   if (!result.ok) {
-    if (result.error === 'nothing-to-ask') redirect(303, `/households/${household}`);
+    if (result.error === 'nothing-to-ask') return null;
     refuse(result.error);
   }
   const { next } = result;
