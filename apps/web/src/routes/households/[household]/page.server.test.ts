@@ -8,6 +8,7 @@ import {
   startHousehold,
 } from '@householdr/application';
 import { keptConsents } from '@householdr/application/testing';
+import { createAuth } from '@householdr/auth';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -61,6 +62,14 @@ const opened = async (locals: object, address = 'https://householdr.example.org/
     throw thrown;
   }
 };
+
+/** The library of an instance whose operator set no TOTP keys (ADR-0017 §7). */
+const keylessAuth = () =>
+  createAuth({
+    db: test.context.db,
+    baseUrl: 'https://householdr.example.org',
+    secret: test.secret,
+  });
 
 /** A head signed in with two factors, as the guard finds them once their account has a passkey. */
 const withTwoFactor = ({ householdId, member }: Awaited<ReturnType<typeof founded>>) => ({
@@ -140,6 +149,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       namedHead: null,
       // Robin signs in with a password alone in this test (ADR-0010 §3).
       needsTwoFactors: true,
+      twoFactorOffered: true,
       started: null,
       removed: false,
       you: membership.member.id,
@@ -363,6 +373,16 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
       namedHead: { mayDecline: false },
       needsTwoFactors: true,
     });
+  });
+
+  it('says so where two-factor isn’t offered, for want of keys (ADR-0010 §3)', async () => {
+    const membership = await named();
+    const { auth } = test.context;
+    test.context.auth = keylessAuth();
+    const keyless = await opened({ flags, membership }).finally(() => {
+      test.context.auth = auth;
+    });
+    expect(keyless).toMatchObject({ needsTwoFactors: true, twoFactorOffered: false });
   });
 
   it('takes it on, and says so', async () => {

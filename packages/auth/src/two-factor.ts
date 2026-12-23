@@ -111,10 +111,26 @@ export async function accountTwoFactor(
   return account.password ? { on: account.on } : null;
 }
 
+/**
+ * Whether the instance can offer two-factor: its operator set the TOTP keys that encrypt its secrets
+ * (ADR-0017 §7). Without them nobody can turn it on; whoever has it on is still asked for a code.
+ */
+export async function offersTwoFactor({ auth }: Pick<TwoFactorContext, 'auth'>): Promise<boolean> {
+  const { secretConfig } = await auth.$context;
+  return typeof secretConfig !== 'string' && secretConfig.keys.has(secretConfig.currentVersion);
+}
+
+/** The instance has no TOTP keys, so it doesn't offer two-factor. */
+interface NotOffered {
+  ok: false;
+  error: 'not-offered';
+}
+
 type StartResult =
   | { ok: true; setup: TwoFactorSetup }
   /** Only an account with a password, and two-factor off, can turn it on. */
-  | { ok: false; error: 'unavailable' };
+  | { ok: false; error: 'unavailable' }
+  | NotOffered;
 
 /**
  * Starts turning two-factor on: a new secret for an authenticator app, kept encrypted and unused
@@ -128,6 +144,7 @@ export async function startTwoFactor(
   context: TwoFactorContext,
   session: Session,
 ): Promise<StartResult> {
+  if (!(await offersTwoFactor(context))) return { ok: false, error: 'not-offered' };
   const account = await accountOf(context, session);
   if (!account.password) return { ok: false, error: 'unavailable' };
   // As long and as random as the library's own.
@@ -198,7 +215,8 @@ type FinishResult =
    * since. The same whether or not another waits, so a session without its key learns nothing of it,
    * and for a session that ended in the meantime.
    */
-  | { ok: false; error: 'setup-gone' };
+  | { ok: false; error: 'setup-gone' }
+  | NotOffered;
 
 /**
  * Finishes turning two-factor on, with one of the account's factors (ADR-0028 §3), the key of the
@@ -215,6 +233,7 @@ export async function finishTwoFactor(
   input: { key?: unknown; code?: unknown },
   factor: Factor,
 ): Promise<FinishResult> {
+  if (!(await offersTwoFactor(context))) return { ok: false, error: 'not-offered' };
   const setup = await unfinishedSetup(context, session);
   if (!setup || !shows(setup, input.key)) return { ok: false, error: 'setup-gone' };
   // Before the code: the library turns two-factor on as soon as it takes one.
@@ -313,7 +332,8 @@ type RecoveryCodesResult =
   | { ok: true; recoveryCodes: string[] }
   | FactorFailure
   /** Two-factor is off, so there are no recovery codes to replace. */
-  | { ok: false; error: 'off' };
+  | { ok: false; error: 'off' }
+  | NotOffered;
 
 /**
  * Replaces the recovery codes with ten new ones, with one of the account's factors (ADR-0028 §3),
@@ -325,6 +345,7 @@ export async function replaceRecoveryCodes(
   session: Session,
   factor: Factor,
 ): Promise<RecoveryCodesResult> {
+  if (!(await offersTwoFactor(context))) return { ok: false, error: 'not-offered' };
   const checked = await checkFactor(context, session, 'recovery-codes', factor);
   if (!checked.ok) return checked;
   const recoveryCodes = newRecoveryCodes();

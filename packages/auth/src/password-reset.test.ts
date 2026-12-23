@@ -10,6 +10,7 @@ import {
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prepareAccountEmail, startEmailChange } from './account-emails';
+import { createAuth } from './auth';
 import type { Cookie } from './cookies';
 import {
   requestPasswordReset,
@@ -553,6 +554,29 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
     expect(
       await setNewPassword(context, { token, password: newPassword, code: codeNow(account.key) }),
     ).toEqual({ ok: true });
+  });
+
+  it('changes nothing with a code nobody can check, for want of keys (ADR-0017 §7)', async () => {
+    const account = await withTwoFactor();
+    const token = await linkFor(account.id, account.email);
+    const auth = createAuth({
+      db: test.context.db,
+      baseUrl: 'https://householdr.example.org',
+      secret: test.secret,
+    });
+    const keyless = { ...context, auth };
+    expect(await setNewPassword(keyless, { token, password: newPassword })).toEqual({
+      ok: false,
+      error: 'needs-code',
+    });
+    for (const code of [codeNow(account.key), account.recoveryCodes[0]]) {
+      await expect(
+        setNewPassword(keyless, { token, password: newPassword, code }),
+      ).rejects.toThrow();
+    }
+    expect(await resetLink(context, token)).toEqual({ code: true });
+    expect(await passwordIs(account.email, password)).toBe(true);
+    expect(await waiting(account.id)).toEqual([]);
   });
 
   it('refuses what isn’t a code without counting it', async () => {

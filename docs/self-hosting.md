@@ -65,7 +65,9 @@ Every setting is explained in the file itself. With Compose, set at least:
   `web` and `worker` don't start.
 - **`TOTP_ENCRYPTION_KEYS`** and **`TOTP_ENCRYPTION_KEY_CURRENT`**, for two-factor authentication:
   `1:` followed by a key from `openssl rand -base64 32`, and `1`. Leave both empty for an instance
-  without two-factor.
+  without two-factor: it isn't offered then, and heads secure their account with a passkey. Don't
+  remove the keys once someone has two-factor on: their codes can't be checked then, so their
+  password signs them in no more until the keys are back.
 - **`SMTP_HOST`**, **`SMTP_PORT`**, **`SMTP_USER`**, **`SMTP_PASSWORD`** and **`MAIL_FROM`**.
 - **`VAPID_PUBLIC_KEY`**, **`VAPID_PRIVATE_KEY`** and **`VAPID_SUBJECT`**, for push notifications: see
   below, or leave all three empty for an instance without push.

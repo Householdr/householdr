@@ -711,51 +711,53 @@
           </li>
         </ol>
       {:else if data.twoFactor.on}
-        {#if asking('recovery-codes')}
-          <!-- Making new codes asks for a factor first (ADR-0028 §3). -->
-          <form
-            method="POST"
-            action="?/newRecoveryCodes"
-            use:enhance={afterChange(() => codesHeading)}
-            aria-labelledby="new-codes"
-            class="flex flex-col gap-4"
-          >
-            <h3 id="new-codes" tabindex="-1" bind:this={newCodesHeading} class="font-semibold">
-              {m['security.new-recovery-codes']()}
-            </h3>
-            {#key form}
-              {#key passkeys.attempts}
-                {#if newCodesFactor}
-                  <ErrorSummary
-                    heading={m['security.two-factor-failed']()}
-                    message={newCodesFactor.message}
-                    fields={factorField('new-codes-factor', newCodesFactor)}
-                  />
-                {/if}
+        {#if data.recoveryCodes}
+          {#if asking('recovery-codes')}
+            <!-- Making new codes asks for a factor first (ADR-0028 §3). -->
+            <form
+              method="POST"
+              action="?/newRecoveryCodes"
+              use:enhance={afterChange(() => codesHeading)}
+              aria-labelledby="new-codes"
+              class="flex flex-col gap-4"
+            >
+              <h3 id="new-codes" tabindex="-1" bind:this={newCodesHeading} class="font-semibold">
+                {m['security.new-recovery-codes']()}
+              </h3>
+              {#key form}
+                {#key passkeys.attempts}
+                  {#if newCodesFactor}
+                    <ErrorSummary
+                      heading={m['security.two-factor-failed']()}
+                      message={newCodesFactor.message}
+                      fields={factorField('new-codes-factor', newCodesFactor)}
+                    />
+                  {/if}
+                {/key}
               {/key}
-            {/key}
-            <FactorFields
-              id="new-codes-factor"
-              password={data.factor.password}
-              code={data.factor.code}
-              passkey={withPasskey}
-              submit={m['security.new-recovery-codes']()}
-              onpasskey={confirmWith('recovery-codes')}
-              problem={newCodesFactor?.message}
-              field={newCodesFactor?.field}
-            />
-          </form>
-        {:else}
-          <form
-            method="POST"
-            action="?/newRecoveryCodes"
-            use:enhance={afterChange(
-              () => codesHeading,
-              () => newCodesHeading,
-            )}
-          >
-            <Button type="submit" variant="outline">{m['security.new-recovery-codes']()}</Button>
-          </form>
+              <FactorFields
+                id="new-codes-factor"
+                password={data.factor.password}
+                code={data.factor.code}
+                passkey={withPasskey}
+                submit={m['security.new-recovery-codes']()}
+                onpasskey={confirmWith('recovery-codes')}
+                problem={newCodesFactor?.message}
+                field={newCodesFactor?.field}
+              />
+            </form>
+          {:else}
+            <form
+              method="POST"
+              action="?/newRecoveryCodes"
+              use:enhance={afterChange(
+                () => codesHeading,
+                () => newCodesHeading,
+              )}
+            >
+              <Button type="submit" variant="outline">{m['security.new-recovery-codes']()}</Button>
+            </form>
+          {/if}
         {/if}
         {#if asking('two-factor-off')}
           <!-- Turning it off asks for a factor first (ADR-0028 §3). -->
