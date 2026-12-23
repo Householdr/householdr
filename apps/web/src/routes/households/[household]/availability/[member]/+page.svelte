@@ -97,13 +97,18 @@
     {#key data.current?.id}
       <PatternFields {values} {problems} starts={data.starts} locale={data.locale} />
     {/key}
-    <!-- Sends the form without setting anything; leads to what it means. -->
-    <Button type="submit" formaction="?/preview#preview" variant="outline">
+    <!-- Sends the form without setting anything. -->
+    <Button type="submit" formaction="?/preview" variant="outline">
       {m['pattern.preview']()}
     </Button>
-    <div id="preview" role="status" class="flex flex-col gap-2 empty:hidden">
+    <div id="preview" role="status" class="empty:hidden">
       {#if form?.preview && editor.current}
-        <TimesHere pattern={form.preview.pattern} next={form.preview.next} locale={data.locale} />
+        <!-- Without JavaScript the page loads again, and starts here (UI-7). An address with
+             #preview would keep the focus from the summary when the preview is refused. -->
+        <!-- svelte-ignore a11y_autofocus -->
+        <div tabindex="-1" autofocus class="flex flex-col gap-2">
+          <TimesHere pattern={form.preview.pattern} next={form.preview.next} locale={data.locale} />
+        </div>
       {/if}
     </div>
     <Button type="submit" class="w-full">{m['pattern.set']()}</Button>
