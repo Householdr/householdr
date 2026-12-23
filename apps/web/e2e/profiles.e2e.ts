@@ -2,13 +2,11 @@ import type { Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // A member corrects their own name in a household, and a head the profile of a member without an
-// account (ADR-0012 §6), saved from the version the form was loaded with (ADR-0019 §5). Behind its
-// release flag (CODE-20).
+// account (ADR-0012 §6), saved from the version the form was loaded with (ADR-0019 §5).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  'profile-corrections': true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -247,17 +245,4 @@ test('a member who isn’t a head corrects only their own name', async ({
   await accounts.addMember(alex.email, id, 'Alex');
   await signIn(page, alex, `/households/${id}`);
   await expect(page.getByRole('link', { name: /^Correct / })).toHaveText(['Correct your name']);
-});
-
-test('is not there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, 'profile-corrections': false });
-  const id = await household(accounts, account.email);
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: /^Correct / })).toHaveCount(0);
 });

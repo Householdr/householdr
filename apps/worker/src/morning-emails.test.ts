@@ -240,7 +240,7 @@ describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
 
   it('list the day’s reminders, and give them back when the e-mail fails', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-    const flags = settableFlags({ reminders: true });
+    const flags = settableFlags();
     const times = { when: 'set', fromDay: 0, fromTime: '17:00', toDay: 0, toTime: '19:00' };
     const { email } = await household(test.context.db, clock, { ...times, start: week });
     let isDown = true;

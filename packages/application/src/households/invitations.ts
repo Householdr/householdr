@@ -1,12 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
   accounts,
+  householdPaused,
   households,
   inHousehold,
   invitationHousehold,
   invitations,
   members,
   type Database,
+  type JobQueue,
   type Transaction,
 } from '@householdr/db';
 import { can } from '@householdr/domain';
@@ -14,7 +16,9 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
+import { endAccountLink } from './account-link';
 import { isCurrentMember } from './former-members';
+import { isHeadNow } from './head-proposals';
 import type { HouseholdContext } from './membership';
 
 /** How long an invitation link works (ADR-0010 §5). */
@@ -29,6 +33,11 @@ export interface InvitationContext {
   clock: Clock;
 }
 
+/** What accepting one needs besides: the queue, for the e-mail to an account it replaces. */
+interface AcceptingContext extends InvitationContext {
+  queue: JobQueue;
+}
+
 /** The hash of a link's token, which is all the database keeps of it (SEC-7). */
 const hashOf = (token: string) => createHash('sha256').update(token).digest('base64url');
 
@@ -36,7 +45,7 @@ const hashOf = (token: string) => createHash('sha256').update(token).digest('bas
 const linkToken = v.pipe(v.string(), v.regex(/^[\w-]{43}$/));
 
 /** Which profile a head invites, or whose link they revoke (CODE-12). */
-const profile = v.object({ member: v.pipe(v.string(), v.uuid()) });
+const whom = v.object({ member: v.pipe(v.string(), v.uuid()) });
 
 type InviteResult =
   /** The link's token, shown to the head once: only its hash is kept. */
@@ -55,33 +64,45 @@ export async function invite(context: HouseholdContext, input: unknown): Promise
   if (!can(context.member, { action: 'household.invite' })) {
     return { ok: false, error: 'not-allowed' };
   }
-  const parsed = v.safeParse(profile, input);
+  const parsed = v.safeParse(whom, input);
   if (!parsed.success) return { ok: false, error: 'not-found' };
   const memberId = parsed.output.member;
-  const token = randomBytes(32).toString('base64url');
-  const expiresAt = context.clock.now().add(linkLifetime);
-  const invited = await inHousehold(context.db, context.householdId, async (tx) => {
+  return inHousehold(context.db, context.householdId, async (tx) => {
     const [invitable] = await tx
       .select({ accountId: members.accountId, role: members.role })
       .from(members)
       .where(and(eq(members.id, memberId), isCurrentMember))
       .for('update');
-    if (invitable?.role !== 'adult' || invitable.accountId !== null) return false;
-    await tx
-      .insert(invitations)
-      .values({
-        memberId,
-        householdId: context.householdId,
-        tokenHash: hashOf(token),
-        expiresAt: new Date(expiresAt.epochMilliseconds),
-      })
-      .onConflictDoUpdate({
-        target: invitations.memberId,
-        set: { tokenHash: hashOf(token), expiresAt: new Date(expiresAt.epochMilliseconds) },
-      });
-    return true;
+    if (invitable?.role !== 'adult' || invitable.accountId !== null) {
+      return { ok: false, error: 'not-found' };
+    }
+    return { ok: true, ...(await makeInvitation(tx, context, memberId)) };
   });
-  return invited ? { ok: true, token, expiresAt } : { ok: false, error: 'not-found' };
+}
+
+/**
+ * Makes the link of member `memberId`, whose row the caller holds, replacing any it had. With
+ * `invitedAgainBy`, the head who invites the person again, accepting it ends the link of the account
+ * the profile has (ADR-0030 §3).
+ */
+export async function makeInvitation(
+  tx: Transaction,
+  { householdId, clock }: Pick<HouseholdContext, 'householdId' | 'clock'>,
+  memberId: string,
+  invitedAgainBy: string | null = null,
+) {
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = clock.now().add(linkLifetime);
+  const link = {
+    tokenHash: hashOf(token),
+    expiresAt: new Date(expiresAt.epochMilliseconds),
+    invitedAgainBy,
+  };
+  await tx
+    .insert(invitations)
+    .values({ memberId, householdId, ...link })
+    .onConflictDoUpdate({ target: invitations.memberId, set: link });
+  return { token, expiresAt };
 }
 
 type RevokeInvitationResult = { ok: true } | { ok: false; error: 'not-allowed' };
@@ -94,7 +115,7 @@ export async function revokeInvitation(
   if (!can(context.member, { action: 'household.invite' })) {
     return { ok: false, error: 'not-allowed' };
   }
-  const parsed = v.safeParse(profile, input);
+  const parsed = v.safeParse(whom, input);
   if (parsed.success) {
     await inHousehold(context.db, context.householdId, (tx) =>
       tx.delete(invitations).where(eq(invitations.memberId, parsed.output.member)),
@@ -164,11 +185,12 @@ type AcceptInvitationResult =
 
 /**
  * Accepts the invitation of a link's `token` for the signed-in account `accountId`: links it to the
- * profile, which keeps its history, and uses up the link (ADR-0010 §5). Whoever holds the link can
+ * profile, which keeps its history, and uses up the link (ADR-0010 §5). If the person was invited
+ * again, the link of the account the profile had ends (ADR-0030 §3). Whoever holds the link can
  * accept it; heads see who did.
  */
 export async function acceptInvitation(
-  context: InvitationContext,
+  context: AcceptingContext,
   accountId: string,
   token: unknown,
 ): Promise<AcceptInvitationResult> {
@@ -187,7 +209,10 @@ export async function acceptInvitation(
       .select({ id: households.id })
       .from(households)
       .where(isNull(households.closedAt));
-    if (!open) return { ok: false, error: 'expired' } as const;
+    // Nor does a paused one's work (ADR-0018 §8, clarifications).
+    if (!open || (await householdPaused(tx, found.householdId))) {
+      return { ok: false, error: 'expired' } as const;
+    }
     const now = new Date(context.clock.now().epochMilliseconds);
     // Then the profile, before its invitation, as inviting it again does: the two would otherwise
     // wait for each other in a circle.
@@ -196,15 +221,15 @@ export async function acceptInvitation(
       .from(invitations)
       .where(eq(invitations.tokenHash, found.tokenHash));
     if (!invited) return { ok: false, error: 'expired' } as const;
-    await tx
-      .select({ id: members.id })
+    const [profile] = await tx
+      .select({ id: members.id, role: members.role, accountId: members.accountId })
       .from(members)
-      .where(eq(members.id, invited.memberId))
+      .where(and(eq(members.id, invited.memberId), isCurrentMember))
       .for('update');
     // Read again once it is held, and locked, so that of two people accepting the same link at once
     // only one gets it.
     const [invitation] = await tx
-      .select({ memberId: invitations.memberId, expiresAt: invitations.expiresAt })
+      .select({ expiresAt: invitations.expiresAt, invitedAgainBy: invitations.invitedAgainBy })
       .from(invitations)
       .where(eq(invitations.tokenHash, found.tokenHash))
       .for('update');
@@ -214,20 +239,24 @@ export async function acceptInvitation(
       .from(members)
       .where(eq(members.accountId, accountId));
     if (already) return { ok: false, error: 'member' } as const;
-    const [linked] = await tx
+    // A head's account is never replaced (ADR-0018 §4), nor one nobody was invited again for.
+    if (profile?.role !== 'adult') return { ok: false, error: 'expired' } as const;
+    if (profile.accountId !== null) {
+      const by = invitation.invitedAgainBy;
+      // Only a head ends a link, so whoever invited them again still is one.
+      if (by === null || !(await isHeadNow(tx, by))) {
+        return { ok: false, error: 'expired' } as const;
+      }
+      const { householdId } = found;
+      const { clock, queue } = context;
+      const link = { memberId: profile.id, accountId: profile.accountId, by };
+      await endAccountLink(tx, { householdId, clock, queue }, link);
+    }
+    await tx
       .update(members)
       .set({ accountId, hadAccount: true, version: sql`${members.version} + 1` })
-      .where(
-        and(
-          eq(members.id, invitation.memberId),
-          eq(members.role, 'adult'),
-          isNull(members.accountId),
-          isCurrentMember,
-        ),
-      )
-      .returning({ id: members.id });
-    if (!linked) return { ok: false, error: 'expired' } as const;
-    await tx.delete(invitations).where(eq(invitations.memberId, invitation.memberId));
+      .where(eq(members.id, profile.id));
+    await tx.delete(invitations).where(eq(invitations.memberId, profile.id));
     return { ok: true, householdId: found.householdId } as const;
   });
 }

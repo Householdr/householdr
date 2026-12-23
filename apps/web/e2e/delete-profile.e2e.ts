@@ -1,13 +1,11 @@
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // A head deletes the profile of a member without an account, after a recent sign-in (ADR-0012 §6,
-// ADR-0010 §6). Behind its release flag (CODE-20).
+// ADR-0010 §6).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  'profile-corrections': true,
-  'profile-deletion': true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -147,19 +145,4 @@ test('a head neither corrects nor deletes a child’s profile while another guar
   await expect(page.getByText(say)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Delete Kim’s profile' })).toHaveCount(0);
   await expectAccessible(page, 'a refused deletion');
-});
-
-test('is not offered while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, 'profile-deletion': false });
-  const id = await household(accounts, account.email);
-  await signIn(page, account, `/households/${id}`);
-  await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Delete Sam’s profile' })).toHaveCount(0);
 });

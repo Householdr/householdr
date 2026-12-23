@@ -1,6 +1,7 @@
 import { codeAwaited, currentSession, signInWithCode } from '@householdr/auth';
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { clientOf, keepBrowser } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -34,14 +35,16 @@ async function signInWith(
   needsFlag(locals);
   const form = await request.formData();
   const context = await authContext();
+  const client = clientOf({ request, cookies, getClientAddress });
   const result = await signInWithCode(
     context,
     request.headers,
     { [field]: form.get(field) },
-    { address: getClientAddress(), userAgent: request.headers.get('user-agent') },
+    client,
   );
   if (result.ok) {
     for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
+    keepBrowser(cookies, client);
     if (result.recoveryCodes) {
       // The last one was used, so ten new ones come first (ADR-0030 §1), on a page of this session.
       const cookie = result.cookies
@@ -53,6 +56,7 @@ async function signInWith(
     // The account's household, or the list of them (ADR-0005 §1).
     redirect(303, '/');
   }
+  if (result.error === 'suspended') redirect(303, '/suspended');
   if (result.error === 'wait') {
     const seconds = result.until.since(context.clock.now()).total('seconds');
     return fail(429, { field, error: result.error, seconds: Math.ceil(seconds) });

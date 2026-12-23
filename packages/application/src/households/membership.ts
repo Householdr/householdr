@@ -2,6 +2,7 @@ import {
   accountHouseholds,
   accounts,
   headProposals,
+  householdPaused,
   households,
   inHousehold,
   invitations,
@@ -54,6 +55,13 @@ export async function membership(
   const twoFactor = hasTwoFactors(await signInMethods(context.db, accountId));
   return { ...member, hasAccount: true, twoFactor };
 }
+
+/**
+ * Whether household `id` is paused (ADR-0018 §8, clarifications), so that its page only says so.
+ * Only a child can still open it: every adult with an account in it is suspended.
+ */
+export const isPaused = (context: HouseholdsContext, id: string): Promise<boolean> =>
+  inHousehold(context.db, id, (tx) => householdPaused(tx, id));
 
 /** A household of the signed-in account, as the list of them shows it. */
 export interface AccountHousehold {
@@ -150,6 +158,8 @@ export interface HouseholdMember {
   invitationExpiresAt: Temporal.Instant | null;
   /** Whether the viewer may remove them: a head, for anyone but a head (ADR-0018 §4). */
   removable: boolean;
+  /** Whether the viewer may unlink their account, or invite them again (ADR-0010 §5, §8). */
+  unlinkable: boolean;
   /** Whether the viewer may correct anything of their profile (ADR-0012 §6). */
   correctable: boolean;
   /** Whether the viewer may propose them as head: a head, for an adult not yet asked (§3). */
@@ -268,6 +278,7 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
         headProposal:
           mayPropose && proposal ? { id: proposal.id, stepsDown: proposal.stepsDown } : null,
         removable: can(context.member, { action: 'member.remove', member: seen }),
+        unlinkable: can(context.member, { action: 'account.unlink', member: seen }),
         // Whoever may correct anything may correct the name.
         correctable: can(context.member, { action: 'profile.name', member: seen }),
       };
@@ -281,7 +292,11 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
       .from(members)
       .where(eq(members.id, context.member.id));
     const namedHead = own?.namedHead
-      ? { mayDecline: !(await isLastHead(tx, own)) || (await successors(tx)).length > 0 }
+      ? {
+          mayDecline:
+            !(await isLastHead(tx, own)) ||
+            (await successors(tx, { suspended: 'left out' })).length > 0,
+        }
       : null;
     const asked = proposals.find(({ memberId }) => memberId === context.member.id);
     return {

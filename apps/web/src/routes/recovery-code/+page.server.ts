@@ -30,6 +30,8 @@ export const actions = {
       cookies.set(resetCookie.name, result.token, resetCookie.options);
       redirect(303, '/reset-password');
     }
+    // Only after a right code (ADR-0018 §8, clarifications).
+    if (result.error === 'suspended') redirect(303, '/suspended');
     // The code never comes back into the page (ADR-0011 §6, clarification).
     const typed = { email: typeof email === 'string' ? email : '' };
     if (result.error === 'wait') {

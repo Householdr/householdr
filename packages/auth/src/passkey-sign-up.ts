@@ -6,6 +6,7 @@ import { createAuth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
 import { accountInTheMaking, signUpLinkId, type AccountInTheMaking } from './links';
+import { rememberBrowser } from './known-browsers';
 import { giveRecoveryCodes } from './recovery-codes';
 import { recordSignIn } from './security-records';
 import type { Client, SignInContext } from './sign-in';
@@ -17,7 +18,7 @@ export interface Terms {
 }
 
 /** What signing up with a passkey needs from the app. */
-export interface PasskeySignUpContext extends Pick<SignInContext, 'auth' | 'db' | 'clock'> {
+export interface PasskeySignUpContext extends SignInContext {
   /**
    * Null on an instance without terms, which asks nothing about them, neither of a founding head nor
    * of someone accepting an invitation (ADR-0007 §2; ADR-0010 §1; clarifications).
@@ -166,6 +167,8 @@ export async function createAccountWithPasskey(
       await tx.update(passkeys).set(deviceOf(client.userAgent)).where(eq(passkeys.id, response.id));
       await joined(tx, response.userId);
       await recordSignIn({ db: tx, clock: context.clock }, response.userId, client);
+      // This first sign-in is part of creating the account, so no e-mail says there was one.
+      await rememberBrowser({ ...context, db: tx }, response.userId, client);
       const recoveryCodes = await giveRecoveryCodes(tx, response.userId);
       return { ok: true, cookies: cookiesFrom(set), recoveryCodes } as const;
     });

@@ -19,6 +19,7 @@ import {
 } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { browserCookie } from '#lib/server/client.js';
 import { POST as finish } from './+server';
 import { POST as start } from './options/+server';
 
@@ -62,6 +63,7 @@ const call = async (
     cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
   });
   const event = {
+    getClientAddress: () => '192.0.2.1',
     locals: { flags, session: null },
     request: new Request(url, { method: 'POST', headers, body: JSON.stringify(body) }),
     url,
@@ -146,7 +148,12 @@ describe('a new passkey through a reset link’s endpoints (ADR-0010 §8)', () =
     const { response, set, deleted } = await call(finish, sent);
     expect(response?.status).toBe(200);
     expect(await response?.json()).toEqual({});
-    expect(set).not.toHaveBeenCalled();
+    // No session: only its browser is recognised from now on (ADR-0010 §2, clarification).
+    expect(set).toHaveBeenCalledExactlyOnceWith(
+      browserCookie.name,
+      expect.any(String),
+      browserCookie.options,
+    );
     expect(deleted).toHaveBeenCalledExactlyOnceWith(
       resetCookie,
       expect.objectContaining({ path: '/' }),

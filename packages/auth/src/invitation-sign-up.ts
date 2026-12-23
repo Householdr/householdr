@@ -4,6 +4,7 @@ import {
   offeredLanguages,
   openInvitation,
 } from '@householdr/application';
+import type { JobQueue } from '@householdr/db';
 import * as v from 'valibot';
 import type { Cookie } from './cookies';
 import {
@@ -17,7 +18,7 @@ import type { Client } from './sign-in';
 import { signUpLinkAddress } from './sign-up';
 
 /** What joining a household with a new account needs from the app. */
-export type InvitationSignUpContext = PasskeySignUpContext;
+export type InvitationSignUpContext = PasskeySignUpContext & { queue: JobQueue };
 
 /** A field of the new account of someone accepting an invitation. */
 export type InvitationSignUpField = 'name' | 'language' | 'terms';
@@ -116,7 +117,7 @@ export async function joinWithPasskey(
     client,
     async (tx, accountId) => {
       const accepted = await acceptInvitation(
-        { db: tx, clock: context.clock },
+        { db: tx, clock: context.clock, queue: context.queue },
         accountId,
         invitationToken,
       );

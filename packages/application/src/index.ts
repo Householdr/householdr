@@ -45,6 +45,11 @@ export {
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
 export { deleteProfile, profileToDelete } from './households/delete-profile';
+export {
+  resumeInHouseholds,
+  suspendInHouseholds,
+  type SuspensionEffect,
+} from './households/suspension';
 export { deleteClosedHouseholds } from './households/closed-households';
 export { deleteExpiredConsents } from './households/expired-consents';
 export type { ProfileProblem } from './households/profile-fields';
@@ -65,6 +70,7 @@ export {
 } from './households/create-household';
 export { finishSetupStep, setupProgress } from './households/setup-steps';
 export { startHousehold, startOptions } from './households/start-household';
+export { accountToUnlink, inviteAgain, unlinkAccount } from './households/unlink-account';
 export {
   acceptInvitation,
   invite,
@@ -77,6 +83,7 @@ export {
   accountHouseholdList,
   mayRemoveAccountPasskey,
   mayTurnOffTwoFactor,
+  isPaused,
   membership,
   viewHousehold,
   type AccountHousehold,
@@ -105,6 +112,7 @@ export {
   type SavedPreferences,
 } from './notifications/preferences';
 export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
+export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {
   askDataExport,
   buildDataExport,

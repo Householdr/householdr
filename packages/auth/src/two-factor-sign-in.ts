@@ -16,9 +16,10 @@ import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { authWithin, type Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
+import { finishSignIn } from './known-browsers';
 import { recoveryCode, useRecoveryCode, type NewCodes, type UseOptions } from './recovery-codes';
-import { recordSignIn } from './security-records';
 import type { Client, SignInContext, StartedSession } from './sign-in';
+import { isSuspended } from './suspension';
 import { stepCookie, stepIn, stepOf } from './two-factor-step';
 import { forgetFailuresAfter, signInWaits, waitAfter } from './waits';
 
@@ -68,6 +69,8 @@ export type CodeResult =
    * was started with has changed.
    */
   | { ok: false; error: 'expired' }
+  /** The code was right, but the account is suspended (ADR-0018 §8). */
+  | { ok: false; error: 'suspended' }
   /** Turned away unchecked, after repeated wrong codes (ADR-0010 §2, clarification). */
   | { ok: false; error: 'wait'; until: Temporal.Instant };
 
@@ -164,7 +167,8 @@ export async function signInWithCode(
   const result = await codeSession(context, headers, input, { queue: context.queue });
   if (!result.ok) return result;
   const { accountId, ...signedIn } = result;
-  await recordSignIn(context, accountId, client);
+  const finished = await finishSignIn(context, accountId, client);
+  if (!finished) return { ok: false, error: 'suspended' };
   return signedIn;
 }
 
@@ -219,7 +223,7 @@ export async function codeSession(
         : await withRecoveryCode(context, accountId, parsed.output.recoveryCode, finish, options);
     if (!finished.ok) {
       // Right, so no failure.
-      if (finished.error === 'last-code') {
+      if (finished.error !== 'incorrect') {
         await withdrawAttempt(context.db, attempt.counted, accountKey);
       }
       return finished;
@@ -281,11 +285,14 @@ class PasswordChanged extends Error {
   }
 }
 
+/** The account is suspended, thrown so that the transaction keeps nothing. */
+class Suspended extends Error {}
+
 /**
  * Finishes signing in with a recovery code in the place of the app's code (ADR-0030 §1): the
  * library, which knows only that one, gets the one the app shows now. The code is used up in the
  * same transaction, so it stays unless the sign-in is finished, and the ten new ones after the last
- * are always shown.
+ * are always shown. So a suspended account keeps its codes (ADR-0018 §8, clarifications).
  */
 async function withRecoveryCode(
   context: SignInContext,
@@ -293,7 +300,7 @@ async function withRecoveryCode(
   code: string,
   finish: (auth: Auth, tx: Transaction, code: string) => Promise<Finished>,
   options?: UseOptions,
-): Promise<(Finished & NewCodes) | { ok: false; error: 'incorrect' | 'last-code' }> {
+): Promise<(Finished & NewCodes) | { ok: false; error: 'incorrect' | 'last-code' | 'suspended' }> {
   try {
     return await context.db.transaction(async (tx) => {
       const spent = await useRecoveryCode({ db: tx }, accountId, code, options);
@@ -303,10 +310,12 @@ async function withRecoveryCode(
       const shown = secret === null ? '' : await createOTP(secret).totp();
       const finished = await finish(auth, tx, shown);
       if (!finished.kept) throw new PasswordChanged(finished);
+      if (await isSuspended(tx, accountId)) throw new Suspended('The account is suspended.');
       return { ...finished, ...spent };
     });
   } catch (error) {
     if (error instanceof PasswordChanged) return error.finished;
+    if (error instanceof Suspended) return { ok: false, error: 'suspended' };
     throw error;
   }
 }

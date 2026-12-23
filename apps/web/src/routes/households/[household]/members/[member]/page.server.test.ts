@@ -46,7 +46,6 @@ const founded = async () => {
   const sam = await addAdult({ db, clock, householdId, member: head }, { name: 'Sam' });
   if (!sam.ok) throw new Error('No Sam');
   const locals = {
-    flags: { 'profile-corrections': true },
     membership: { householdId, member: head },
   };
   return { locals, householdId, robin: head.id, sam: sam.memberId };
@@ -145,7 +144,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
     });
   });
 
-  it('is refused to whoever may correct nothing of it, and not found while its flag is off', async () => {
+  it('is refused to whoever may correct nothing of it, and not found outside a household', async () => {
     const { locals, householdId, robin, sam } = await founded();
     const fields = { name: 'X', role: 'adult', version: '1' };
     const adult = {
@@ -156,9 +155,9 @@ describe('correcting a profile (ADR-0012 §6)', () => {
     expect(await sent(adult, sam, fields)).toBe(403);
     expect(await opened(locals, crypto.randomUUID())).toBe(404);
     expect(await sent(locals, 'Sam', fields)).toBe(404);
-    const off = { ...locals, flags: { 'profile-corrections': false } };
-    expect(await opened(off, robin)).toBe(404);
-    expect(await sent(off, robin, fields)).toBe(404);
+    const outside = { membership: null };
+    expect(await opened(outside, robin)).toBe(404);
+    expect(await sent(outside, robin, fields)).toBe(404);
   });
 
   it('says that another guardian has a say, and keeps what was entered (ADR-0029)', async () => {

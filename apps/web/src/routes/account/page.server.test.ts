@@ -245,7 +245,6 @@ describe('Download my data on the account page (ADR-0012 §6, clarification)', (
 });
 
 describe('the households the account has left (ADR-0018 §2, clarifications)', () => {
-  const withFormer = { ...on, 'former-households': true };
   const chosen = (locals: object, fields: Record<string, string>) => {
     const body = new FormData();
     for (const [key, value] of Object.entries(fields)) body.set(key, value);
@@ -291,7 +290,7 @@ describe('the households the account has left (ADR-0018 §2, clarifications)', (
 
   it('are listed, and show the person as they choose', async () => {
     const { session, sent } = await withLeft();
-    const locals = { flags: withFormer, session };
+    const locals = { flags: on, session };
     expect(await opened(locals)).toMatchObject({
       formerHouseholds: [{ household: 'Ash Lane', name: 'Robin', shownAs: 'former member' }],
     });
@@ -303,7 +302,7 @@ describe('the households the account has left (ADR-0018 §2, clarifications)', (
 
   it('keep the choice sent when it is refused, with why', async () => {
     const { session, sent } = await withLeft();
-    const locals = { flags: withFormer, session };
+    const locals = { flags: on, session };
     const refused = (status: number, problem: string, shownAs = 'name', now?: string) => ({
       status,
       data: { shown: { member: sent.member, shownAs, problem, now: now ?? null } },
@@ -313,15 +312,13 @@ describe('the households the account has left (ADR-0018 §2, clarifications)', (
       refused(409, 'conflict', 'name', 'former member'),
     );
     const other = await signedIn();
-    expect(await chosen({ flags: withFormer, session: other.session }, sent)).toEqual(
+    expect(await chosen({ flags: on, session: other.session }, sent)).toEqual(
       refused(404, 'not-found'),
     );
   });
 
-  it('don’t show, nor change, without their flag, nor for whoever isn’t signed in (CODE-20)', async () => {
-    const { session, sent } = await withLeft();
-    expect(await opened({ flags: on, session })).toMatchObject({ formerHouseholds: [] });
-    expect(await chosen({ flags: on, session }, sent)).toBe(404);
-    expect(await chosen({ flags: withFormer, session: null }, sent)).toBe('/sign-in');
+  it('can’t be changed by whoever isn’t signed in', async () => {
+    const { sent } = await withLeft();
+    expect(await chosen({ flags: on, session: null }, sent)).toBe('/sign-in');
   });
 });

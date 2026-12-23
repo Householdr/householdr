@@ -52,6 +52,7 @@ import { hashOf } from './links';
 import { giveRecoveryCodes } from './recovery-codes';
 import { sessionCookie, type Session } from './sessions';
 import type { Client, SignInContext } from './sign-in';
+import { suspendAccount } from './suspension';
 import type { TotpKeys } from './totp-keys';
 import { finishTwoFactor, startTwoFactor, type TwoFactorContext } from './two-factor';
 import { usedCodeKey } from './two-factor-sign-in';
@@ -106,6 +107,23 @@ export async function setTestTimeZone(db: Database, householdId: string, timeZon
   await inHousehold(db, householdId, (tx) => tx.update(households).set({ timeZone }));
 }
 
+/**
+ * Adds a child with an account to household `householdId`, as managed accounts will (ADR-0010 §7), and
+ * returns the account's ID.
+ */
+export async function addTestChild(auth: Auth, db: Database, householdId: string) {
+  const accountId = await createTestAccount(auth, {
+    email: `child-${householdId}@example.org`,
+    password: randomBytes(16).toString('base64'),
+  });
+  await inHousehold(db, householdId, (tx) =>
+    tx
+      .insert(members)
+      .values({ householdId, name: 'Mia', role: 'child', birthDate: '2014-03-02', accountId }),
+  );
+  return accountId;
+}
+
 export { breakConnections, startTestQueue } from '@householdr/db/testing';
 
 /**
@@ -129,6 +147,16 @@ export async function testAccounts(url: string) {
   const auth = createAuth({ db, baseUrl: 'http://localhost', secret });
   return {
     add: (account: TestAccount) => createTestAccount(auth, account),
+    /** Suspends the account at `email`, as the operator's command does (ADR-0018 §8). */
+    suspend: async (email: string) => {
+      const clock = { now: () => Temporal.Now.instant() };
+      const result = await suspendAccount(
+        { db, clock },
+        { email, reason: 'taken-over', caseNumber: '1' },
+        { preview: false },
+      );
+      if (!result.ok) throw new Error(`Not suspended: ${result.error}`);
+    },
     /**
      * Gives the account at `email` a second factor, as heads need (ADR-0010 §3): a passkey that no
      * device holds, so it can't sign in.
@@ -411,7 +439,7 @@ export async function testAccounts(url: string) {
         await queueDueReminders({
           db,
           clock: { now: () => Temporal.Now.instant() },
-          flags: settableFlags({ reminders: true }),
+          flags: settableFlags(),
           pushOffered: false,
           queue,
           logger: recordingLogger(),
@@ -505,6 +533,9 @@ export const testTotpKeys = (): TotpKeys => ({
   keys: new Map([[1, randomBytes(32).toString('base64')]]),
 });
 
+/** Takes jobs and does none; tests of what is sent start a real queue (`startTestQueue`). */
+export const idleQueue = { send: () => Promise.resolve(null) } as unknown as JobQueue;
+
 /** What signing in needs, over a fresh database and with a clock the test sets (TEST-11). */
 export async function testSignInContext() {
   const { db, close } = await testDatabase();
@@ -515,7 +546,8 @@ export async function testSignInContext() {
     db,
     clock: settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z')),
     counterKey: counterKeys(secret),
-  } satisfies SignInContext;
+    queue: idleQueue,
+  } satisfies SignInContext & { queue: JobQueue };
   return { context, close, secret, totpKeys };
 }
 

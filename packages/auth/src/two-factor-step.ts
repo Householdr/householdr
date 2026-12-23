@@ -1,5 +1,6 @@
-import type { Database, Transaction } from '@householdr/db';
+import { verifications, type Database, type Transaction } from '@householdr/db';
 import { parseCookies } from 'better-auth/cookies';
+import { eq } from 'drizzle-orm';
 import type { Auth } from './auth';
 import type { Cookie } from './cookies';
 import { hashOf } from './links';
@@ -40,6 +41,10 @@ export async function bindStep(context: { auth: Auth }, cookies: Cookie[], passw
     expiresAt: new Date(expiresAt.epochMilliseconds),
   });
 }
+
+/** The condition that finds what binds a step to the password stored as `passwordHash`. */
+export const stepBindingsOf = (passwordHash: string) =>
+  eq(verifications.value, hashOf(passwordHash));
 
 /**
  * The step the request's cookie carries, if any: its account, and whether that still has the

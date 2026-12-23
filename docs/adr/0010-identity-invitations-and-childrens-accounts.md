@@ -132,6 +132,14 @@ set no lower age. Below that age, a person with parental responsibility has to c
 - The member is e-mailed when a new device signs in, and when their password, e-mail address,
   passkeys or two-factor settings change.
 
+  > **Clarification (2026-12-23):** a **new device**, for signing in with a password or a passkey, is
+  > a browser that hasn't signed in to that account before. It is recognised by a cookie of its own
+  > ([ADR-0012](0012-privacy-and-data-protection.md) §1 and §2, clarifications), used for nothing
+  > else, so clearing cookies or a private window makes it new again. Recovering the account (§8)
+  > makes every browser new again but the one that did it. Creating the account sends no
+  > such e-mail, nor does a sign-in another security e-mail already told about: an approved device
+  > (§4), or the browser that just recovered the account (§8). The e-mail names no location.
+
 ### 3. Heads and guardians must use two factors
 
 Heads manage children's data and remove members, and guardians approve children's devices (§7, §9),
@@ -212,6 +220,11 @@ Rules:
 > - An approval the new device hasn't collected **lapses** when the session that gave it ends, and at a
 >   password reset or a recovery (§8).
 
+> **Clarification (2026-12-23):** the approver isn't told whether both devices are on the same
+> network. Comparing the code does the work. This replaces that part of the clarification above, and
+> what [ADR-0017](0017-security-baseline.md) §5 says of it. An approval the new device hasn't collected
+> also lapses when the approver signs out all other devices (§6).
+
 ### 5. Invitations
 
 An invitation links a **member profile** to an account:
@@ -239,6 +252,15 @@ Rules:
 - A profile with history keeps it when linked: the person takes over their own balance and burdens.
 - Invitations are for adults and for children taking over their own account (§7). A child below the
   consent age gets a managed account instead (§7).
+
+> **Clarification (2026-12-23):** **unlinking** and **inviting again** (§8) are on one page, for heads.
+> Unlinking works at once. After inviting again, the old account stays linked until another account
+> accepts, and the activity log then names the head who made the invitation. Either way the new account
+> starts fresh ([ADR-0030](0030-recovery-codes-for-every-account.md) §3), and the old one no longer sees
+> the household, nor has it in *Download my data*, as it may be the wrong person's. Someone whose own
+> profile it was can get their data ([ADR-0018](0018-household-safety.md) §2) from whoever runs the
+> instance: the e-mail says so, with the contact for reports where there is one. Like removing a member,
+> it is in the activity log once the household has started.
 
 ### 6. Sessions
 

@@ -1,0 +1,92 @@
+import { createHousehold, type Flags } from '@householdr/application';
+import { settableFlags } from '@householdr/application/testing';
+import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { operate } from './operator';
+
+// The operator's commands as they are typed, and what they print (ADR-0018 §8, clarifications), on a
+// real database (TEST-11).
+
+let test: Awaited<ReturnType<typeof testSignInContext>>;
+beforeAll(async () => {
+  test = await testSignInContext();
+});
+afterAll(() => test.close());
+
+const released = settableFlags({ 'account-suspension': true });
+const run = (line: string, flags: Flags = released) =>
+  operate({ db: test.context.db, clock: test.context.clock, flags }, line.split(' '));
+
+let next = 0;
+/** Robin, whose account heads Ash Lane alone. */
+const head = async () => {
+  const email = `robin-${String(++next)}@example.org`;
+  const id = await createTestAccount(test.context.auth, { email, password: 'correct horse' });
+  const made = await createHousehold(
+    {
+      db: test.context.db,
+      actor: { account: id, twoFactor: true },
+      account: { id, managed: false, guardians: [] },
+    },
+    {
+      name: 'Ash Lane',
+      headName: 'Robin',
+      country: 'BE',
+      timeZone: 'Europe/Brussels',
+      language: 'en',
+      weekStartDay: 1,
+      adult: true,
+    },
+  );
+  if (!made.ok) throw new Error(`No household: ${made.error}`);
+  return { email, id, household: made.householdId };
+};
+
+describe('the operator’s commands', () => {
+  it('show first what suspending does, in ids and counts, and do it once confirmed', async () => {
+    const { email, id, household } = await head();
+    const suspend = `suspend --email ${email} --reason taken-over --case 2026-1`;
+    const effects = ['Households: 1, paused: 1', `- ${household}: paused`];
+    expect(await run(suspend)).toEqual({
+      ok: true,
+      lines: [
+        `Would suspend: account ${id}`,
+        ...effects,
+        'Nothing has changed. Add --confirm to do it.',
+      ],
+    });
+    expect(await run(`lift --email ${email}`)).toEqual({
+      ok: false,
+      lines: ['Refused: not-suspended'],
+    });
+    expect(await run(`${suspend} --confirm`)).toEqual({
+      ok: true,
+      lines: [`Suspended: account ${id}`, ...effects],
+    });
+    expect(await run(suspend)).toMatchObject({ ok: false });
+    expect(await run(`lift --email ${email}`)).toEqual({
+      ok: true,
+      lines: [`Lifted: account ${id}`],
+    });
+  });
+
+  it('suspend nobody while the flag is off, but still lift (CODE-20)', async () => {
+    const { email } = await head();
+    const suspend = `suspend --email ${email} --reason misuse --case 7 --confirm`;
+    expect(await run(suspend, settableFlags())).toEqual({
+      ok: false,
+      lines: ['Refused: not released'],
+    });
+    await run(suspend);
+    expect(await run(`lift --email ${email}`, settableFlags())).toMatchObject({ ok: true });
+  });
+
+  it('say how they are typed when they can’t be read', async () => {
+    for (const line of ['', 'delete', 'suspend now', 'lift --everyone']) {
+      expect(await run(line)).toMatchObject({
+        ok: false,
+        lines: [expect.stringMatching(/^Usage:/) as string],
+      });
+    }
+  });
+});

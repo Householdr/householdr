@@ -11,6 +11,7 @@ import {
   type NewCodes,
 } from './recovery-codes';
 import { countSignIn, passwordSignIn, type Client, type SignInContext } from './sign-in';
+import { isSuspended } from './suspension';
 
 /** What the form for getting back in sends (CODE-12). */
 const codeEntry = v.object({ email: passwordSignIn.entries.email, code: recoveryCode });
@@ -23,6 +24,8 @@ export type CodeRecoveryResult =
   | { ok: true; token: string }
   /** Whichever it was: it never shows whether an address has an account (ADR-0010 §2). */
   | { ok: false; error: 'incorrect' }
+  /** The code was right, but the account is suspended (ADR-0018 §8, clarifications). */
+  | { ok: false; error: 'suspended' }
   /** Turned away unchecked, after repeated failures (ADR-0010 §2, clarification). */
   | { ok: false; error: 'wait'; until: Temporal.Instant };
 
@@ -52,6 +55,7 @@ export async function recoverWithCode(
   if (!account || !hash) return { ok: false, error: 'incorrect' };
   await withdrawAttempt(context.db, attempt.counted, emailKey);
   await withdrawAttempt(context.db, attempt.counted, addressKey);
+  if (await isSuspended(context.db, account.id)) return { ok: false, error: 'suspended' };
   const token = randomBytes(32).toString('base64url');
   const internal = await context.auth.$context;
   // By the system's clock, which the library's clean-up goes by.
@@ -64,7 +68,7 @@ export async function recoverWithCode(
   return { ok: true, token };
 }
 
-/** The code was used, or replaced, since its token was given. */
+/** The code was used or replaced, or the account suspended, since its token was given. */
 export class CodeUsed extends Error {}
 
 /**
@@ -83,7 +87,9 @@ export async function redeemCode(
   const link = await internalAdapter.consumeVerificationValue(codeLinkId(token));
   const [, hash = ''] = link?.value.split(' ') ?? [];
   const { ok, ...rest } = await useRecoveryCodeOf(tx, accountId, hash, { queue });
-  if (!link || !ok) throw new CodeUsed('The recovery code was used already.');
+  // One suspended meanwhile keeps its code, as nothing of this is kept.
+  if (!link || !ok || (await isSuspended(tx, accountId)))
+    throw new CodeUsed('The recovery code can’t be used any more.');
   await internalAdapter.createVerificationValue({
     identifier: resetLinkId(token),
     value: accountId,

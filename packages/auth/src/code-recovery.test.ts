@@ -2,6 +2,7 @@ import { recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   accounts,
+  knownBrowsers,
   passkeys,
   rateLimits,
   recoveryCodes,
@@ -13,11 +14,13 @@ import { eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { recoverWithCode } from './code-recovery';
 import type { Cookie } from './cookies';
+import { rememberBrowser } from './known-browsers';
 import { recoverWithPasskey, recoversPasskey, recoveryPasskeyOptions } from './passkey-recovery';
 import type { PasskeysContext } from './passkeys';
 import { resetLink, setNewPassword } from './password-reset';
 import { currentSession } from './sessions';
-import { signInWithPassword } from './sign-in';
+import { signInWithPassword, type Client } from './sign-in';
+import { suspendAccount } from './suspension';
 import {
   addTestPasskey,
   createTestAccount,
@@ -51,7 +54,7 @@ beforeEach(() => test.context.db.delete(rateLimits));
 const site = 'https://householdr.example.org';
 const password = 'correct horse battery staple';
 const newPassword = 'a whole new password';
-const client = { address: '192.0.2.1', userAgent: null };
+const client: Client = { address: '192.0.2.1', userAgent: null };
 let next = 0;
 
 const headersWith = (...cookies: Cookie[]) =>
@@ -101,7 +104,18 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     expect(await resetLink(context, token)).toEqual({ email, code: false });
     // Nothing changed yet, so who stops here loses nothing.
     expect(await standing(id)).toEqual({ sessions: 1, passkeys: 0, codes: 10, emails: [] });
-    expect(await setNewPassword(context, { token, password: newPassword })).toEqual({ ok: true });
+    const known = () =>
+      context.db.select().from(knownBrowsers).where(eq(knownBrowsers.accountId, id));
+    await rememberBrowser(context, id, { browser: 'before' });
+    const [before] = await known();
+    const here = { ...client, browser: 'here' };
+    expect(await setNewPassword(context, { token, password: newPassword }, here)).toEqual({
+      ok: true,
+    });
+    // Only the browser it was set in is known from here on (ADR-0010 §2, clarification).
+    const after = await known();
+    expect(after).toHaveLength(1);
+    expect(after[0]?.browserHash).not.toBe(before?.browserHash);
     expect(await standing(id)).toEqual({
       sessions: 0,
       passkeys: 0,
@@ -112,7 +126,7 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     expect(signedIn.ok).toBe(true);
     // Each works once, and so does what it gave.
     expect(await recoverWithCode(context, { email, code: codes[0] }, client)).toEqual(incorrect);
-    expect(await setNewPassword(context, { token, password })).toEqual(expired);
+    expect(await setNewPassword(context, { token, password }, client)).toEqual(expired);
   });
 
   it('is enough with two-factor on, which stays on', async () => {
@@ -120,7 +134,9 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     await context.db.update(accounts).set({ twoFactorEnabled: true }).where(eq(accounts.id, id));
     const token = await tokenFor(email, codes[0]);
     expect(await resetLink(context, token)).toEqual({ email, code: false });
-    expect(await setNewPassword(context, { token, password: newPassword })).toEqual({ ok: true });
+    expect(await setNewPassword(context, { token, password: newPassword }, client)).toEqual({
+      ok: true,
+    });
     const [account] = await context.db.select().from(accounts).where(eq(accounts.id, id));
     expect(account?.twoFactorEnabled).toBe(true);
   });
@@ -154,7 +170,7 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
   it('gives ten new codes with a new password after the last one', async () => {
     const { id, email, codes } = await person();
     const token = await tokenFor(email, await lastTestRecoveryCode(context, id, codes));
-    const saved = await setNewPassword(context, { token, password: newPassword });
+    const saved = await setNewPassword(context, { token, password: newPassword }, client);
     if (!saved.ok) throw new Error(saved.error);
     expect(saved.recoveryCodes).toHaveLength(10);
     expect(await standing(id)).toMatchObject({
@@ -166,7 +182,9 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     const { id, email, codes } = await person();
     const [one, other] = [await tokenFor(email, codes[0]), await tokenFor(email, codes[0])];
     const results = await Promise.all(
-      [one, other].map((token) => setNewPassword(context, { token, password: newPassword })),
+      [one, other].map((token) =>
+        setNewPassword(context, { token, password: newPassword }, client),
+      ),
     );
     expect(results).toContainEqual({ ok: true });
     expect(results).toContainEqual(expired);
@@ -177,8 +195,30 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     const { id, email, codes } = await person();
     const token = await tokenFor(email, codes[0]);
     await giveTestRecoveryCodes(context, id);
-    expect(await setNewPassword(context, { token, password: newPassword })).toEqual(expired);
+    expect(await setNewPassword(context, { token, password: newPassword }, client)).toEqual(
+      expired,
+    );
     expect(await standing(id)).toMatchObject({ sessions: 1, codes: 10, emails: [] });
+  });
+
+  it('gets nobody into a suspended account, whose codes stay (ADR-0018 §8)', async () => {
+    const { id, email, codes } = await person();
+    const token = await tokenFor(email, codes[0]);
+    const input = { email, reason: 'taken-over', caseNumber: '1' };
+    const suspended = await suspendAccount(context, input, { preview: false });
+    expect(suspended).toMatchObject({ ok: true });
+    // Only a right code says so.
+    expect(await recoverWithCode(context, { email, code: codes[1] }, client)).toEqual({
+      ok: false,
+      error: 'suspended',
+    });
+    const wrong = { email, code: 'AAAA-AAAA-AAAA-AAAA' };
+    expect(await recoverWithCode(context, wrong, client)).toEqual(incorrect);
+    // Nor does one that got in just before.
+    expect(await setNewPassword(context, { token, password: newPassword }, client)).toEqual(
+      expired,
+    );
+    expect(await standing(id)).toMatchObject({ codes: 10 });
   });
 
   it('works for 30 minutes', async () => {
@@ -195,7 +235,9 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     context.clock = { now: () => Temporal.Instant.fromEpochMilliseconds(row.expiresAt.getTime()) };
     try {
       expect(await resetLink(context, token)).toBeNull();
-      expect(await setNewPassword(context, { token, password: newPassword })).toEqual(expired);
+      expect(await setNewPassword(context, { token, password: newPassword }, client)).toEqual(
+        expired,
+      );
     } finally {
       context.clock = clock;
     }

@@ -76,11 +76,11 @@ const settled = async ({ sam = false } = {}) => {
   return { ...head, sam: added?.ok ? added.memberId : null };
 };
 
-const opened = async (locals: object, { search = '', deletion = false } = {}) => {
+const opened = async (locals: object, { search = '' } = {}) => {
   const url = new URL(`https://householdr.example.org/${search}`);
   try {
     return await load({
-      locals: { flags: { 'profile-deletion': deletion }, ...locals },
+      locals,
       url,
     } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
@@ -132,11 +132,9 @@ describe('the balances page (ADR-0002 §6)', () => {
     const { sam, ...head } = await settled({ sam: true });
     const former = (deletes: string | null) => ({ former: [{ id: null, name: null, deletes }] });
     expect(sam).not.toBeNull();
-    expect(await opened({ membership: head }, { deletion: true })).toMatchObject(former(sam));
+    expect(await opened({ membership: head })).toMatchObject(former(sam));
     const adult = { ...head, member: { ...head.member, role: 'adult' as const } };
-    expect(await opened({ membership: adult }, { deletion: true })).toMatchObject(former(null));
-    // Nor while deleting profiles isn't released (CODE-20).
-    expect(await opened({ membership: head })).toMatchObject(former(null));
+    expect(await opened({ membership: adult })).toMatchObject(former(null));
     // Right after deleting it, the page says so.
     expect(await opened({ membership: head }, { search: '?deleted' })).toMatchObject({
       deleted: true,

@@ -122,6 +122,14 @@ will then be closed.
 > rules. This gives nobody the account, which
 > [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) turned down.
 
+> **Clarification (2026-12-23):** **deleting the account**
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10, clarification) does what its
+> page said in the same way: when that no longer holds in one of the households, nothing happens yet
+> in any of them and the page is shown again as it is now. That happens **at most twice**, so that
+> nobody who keeps changing a household can keep someone from deleting their account. The second
+> time the page says that deleting then goes through, even if something changes once more, and it
+> does.
+
 ### 3. Whereabouts: no more than the plan needs
 
 | Information | What others in the household see |
@@ -379,6 +387,22 @@ These are excluded on purpose, however often they are requested:
   > **Leaving and deleting.** A suspended adult can't be named as successor, and the pages leave them
   > out of the names. Where only suspended adults with an account would remain, the pages say that the
   > household will be paused, without saying why.
+
+  > **Clarification (2026-12-23):** suspension is built with as little as possible. This replaces what
+  > the clarifications above say on five points.
+  >
+  > - **A pause isn't stored.** A household is paused while it has no adult with an account that isn't
+  >   suspended. Lifting a suspension resumes it by itself.
+  > - **The head role** isn't given back when a suspension is lifted. A head can propose the member
+  >   again ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3). In a household that
+  >   was paused, the account is still head, and acts as one at once.
+  > - **Tasks whose time passed during a pause** aren't closed as "away". They become unassigned as the
+  >   household resumes, so nobody owes them, and then follow their on-miss policy like any other.
+  > - **Invitations** don't record who made them. All open ones of a household are revoked when a
+  >   suspension pauses it, and when the account was one of its heads. None works while it is paused.
+  > - **The pages for leaving and deleting** say nothing special when the role would go to a suspended
+  >   adult. That happens only when the last head leaves and no other adult can take over. The role
+  >   can't be declined, or stepped down from, in favour of someone suspended.
 
 ## Alternatives considered
 
