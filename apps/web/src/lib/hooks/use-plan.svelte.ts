@@ -1,5 +1,6 @@
 import type { SubmitFunction } from '$app/forms';
 import { tick } from 'svelte';
+import { balancePoints } from '#lib/balance-points.js';
 import {
   calendarDays,
   dayAndTime,
@@ -466,7 +467,6 @@ export function usePlan(
     const nameOf = ({ name }: Named) => name ?? m['plan.a-former-member']();
     const named = (person: Named) =>
       person.id === you ? m['household.you']({ name: nameOf(person) }) : nameOf(person);
-    const points = (count: number) => m['plan.points']({ count });
     return data().swaps.map((swap) => ({
       id: swap.id,
       said:
@@ -485,8 +485,8 @@ export function usePlan(
       balance:
         swap.balance &&
         m['plan.swap-balance']({
-          now: points(swap.balance.now),
-          after: points(swap.balance.after),
+          now: balancePoints(swap.balance.now, data().locale),
+          after: balancePoints(swap.balance.after, data().locale),
         }),
       mayAnswer: swap.mayAnswer,
       waiting: swap.mayAnswer ? null : m['plan.swap-waiting']({ name: nameOf(swap.to) }),

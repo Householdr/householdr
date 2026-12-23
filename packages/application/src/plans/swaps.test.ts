@@ -8,6 +8,7 @@ import {
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
+import { wholePoints } from '@householdr/domain';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdBurdens } from '../burdens/household-burdens';
@@ -153,7 +154,7 @@ describe('swaps (ADR-0002 §5)', () => {
         to: { id: h.robin, name: 'Robin' },
         give: give.id,
         take: take.id,
-        balance: { now: 0, after: Math.round(cost(given) - cost(taken)) },
+        balance: { now: 0, after: wholePoints(cost(given) - cost(taken)) },
         mayAnswer: true,
       },
     ]);

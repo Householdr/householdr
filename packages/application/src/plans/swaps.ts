@@ -10,7 +10,7 @@ import {
   tasks,
   type Transaction,
 } from '@householdr/db';
-import { can, householdDate, swapEffect, type Member } from '@householdr/domain';
+import { can, householdDate, swapEffect, wholePoints, type Member } from '@householdr/domain';
 import { and, eq, inArray, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import { isCurrentMember } from '../households/former-members';
@@ -385,7 +385,7 @@ export async function pendingSwaps(
     const [given, taken] =
       viewer.id === row.fromMember ? [row.give, row.take] : [row.take, row.give];
     const after = now + swapEffect({ gives: costOf(given), gets: costOf(taken) });
-    return { now: Math.round(now), after: Math.round(after) };
+    return { now: wholePoints(now), after: wholePoints(after) };
   };
   return rows.flatMap((row) => {
     const from = asMember(row.fromMember);

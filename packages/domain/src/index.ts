@@ -54,6 +54,7 @@ export {
   type WeekSettlement,
 } from './ledger/settlement';
 export { swapEffect } from './ledger/swap';
+export { wholePoints } from './ledger/whole-points';
 export {
   countries,
   countryOfTimeZone,
