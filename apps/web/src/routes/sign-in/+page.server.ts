@@ -12,9 +12,13 @@ function needsFlag(locals: App.Locals) {
 export const load: PageServerLoad = ({ locals, url }) => {
   needsFlag(locals);
   // After a new password was saved through a reset link (ADR-0010 §8).
-  const passwordChanged = url.searchParams.get('password') === 'changed';
-  // After someone deleted their account (ADR-0010 §10).
-  return { passwordChanged, accountDeleted: url.searchParams.get('account') === 'deleted' };
+  return {
+    passwordChanged: url.searchParams.get('password') === 'changed',
+    // Or after a new passkey was registered through one.
+    passkeyAdded: url.searchParams.get('passkey') === 'added',
+    // Or after someone deleted their account (ADR-0010 §10).
+    accountDeleted: url.searchParams.get('account') === 'deleted',
+  };
 };
 
 export const actions = {

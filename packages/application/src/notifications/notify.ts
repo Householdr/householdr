@@ -1,4 +1,11 @@
-import { assignments, members, notifications, plans, type Transaction } from '@householdr/db';
+import {
+  assignments,
+  members,
+  notifications,
+  plans,
+  profileGuardians,
+  type Transaction,
+} from '@householdr/db';
 import {
   gatheredAt,
   joinsChanges,
@@ -12,8 +19,8 @@ import { and, desc, eq, inArray, min } from 'drizzle-orm';
 
 /** A notification about a plan: what happened, to the plan of which week, and in which swap. */
 interface PlanNotification {
-  /** Never one about the membership, which has no plan (`notifyMembershipEnded`). */
-  event: Exclude<NotificationEvent, { kind: 'membership.ended' }>;
+  /** Never one about the membership or a guardianship, which have no plan. */
+  event: Exclude<NotificationEvent, { kind: 'membership.ended' | 'guardianship.ended' }>;
   /** The first day of the plan's week. */
   week: Temporal.PlainDate;
   /** For a swap's notification, the swap. */
@@ -111,24 +118,58 @@ export async function notifyMembershipEnded(
 }
 
 /**
- * Writes inside `tx` that the household's last head named adult `member` head as they left at
- * `at` (ADR-0014 §2, ADR-0018 §2, ADR-0010 §3, clarifications): they took the role at that moment
- * and are asked on the household's page whether they take it on. Its push is due at once, with the
- * e-mail fallback, as the member chose. Whoever becomes head by the rule isn't asked, so isn't
- * told.
+ * Writes inside `tx` that child profile `member` became an adult's at `at`, which ends its
+ * guardianship (ADR-0029): to its guardians in the household, never `actor`, the head who made the
+ * change, and in their lists only (ADR-0014 §2, clarification). Its caller ends the guardianship
+ * after.
  */
-export async function notifyNamedHead(
+export async function notifyGuardianshipEnded(
   tx: Transaction,
-  { householdId, at }: { householdId: string; at: Temporal.Instant },
+  { householdId, at, actor }: { householdId: string; at: Temporal.Instant; actor: string },
   member: string,
 ) {
-  const told = recipients({ kind: 'head.named', member }, await notifiable(tx), undefined);
+  const guardians = await tx
+    .select({ id: members.id })
+    .from(profileGuardians)
+    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
+    .where(eq(profileGuardians.memberId, member));
+  const told = recipients(
+    { kind: 'guardianship.ended', guardians: new Set(guardians.map(({ id }) => id)) },
+    await notifiable(tx),
+    actor,
+  );
   if (told.length === 0) return;
   await tx.insert(notifications).values(
     told.map((memberId) => ({
       householdId,
       memberId,
-      kind: 'head.named' as const,
+      kind: 'guardianship.ended' as const,
+      at: new Date(at.epochMilliseconds),
+      subjectId: member,
+      pushAfter: null,
+      emailAfter: null,
+    })),
+  );
+}
+
+/**
+ * Writes inside `tx` that adult `member` was named head by the household's last head as they left at
+ * `at`, or that a head proposed them (ADR-0014 §2, ADR-0018 §2, ADR-0010 §3, clarifications). The
+ * household's page asks for their answer. Its push is due at once, with the e-mail fallback, as the
+ * member chose. Whoever becomes head by the rule isn't asked, so isn't told.
+ */
+export async function notifyHeadRole(
+  tx: Transaction,
+  { householdId, at }: { householdId: string; at: Temporal.Instant },
+  event: { kind: 'head.named' | 'head.proposed'; member: string },
+) {
+  const told = recipients(event, await notifiable(tx), undefined);
+  if (told.length === 0) return;
+  await tx.insert(notifications).values(
+    told.map((memberId) => ({
+      householdId,
+      memberId,
+      kind: event.kind,
       at: new Date(at.epochMilliseconds),
       pushAfter: new Date(at.epochMilliseconds),
       emailAfter: new Date(at.epochMilliseconds),

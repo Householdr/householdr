@@ -4,6 +4,7 @@ import {
   comparisons,
   members,
   occurrences,
+  taskConstraints,
   tasks,
   type Database,
 } from '@householdr/db';
@@ -66,6 +67,39 @@ const waitsFor = async (pid: number) => {
   );
   return rows[0]?.waiting === true;
 };
+
+/** The task that `assignment` is of. */
+const taskOf = async (h: PlannedHousehold, assignment: string) => {
+  const [row] = await h.inIt((tx) =>
+    tx
+      .select({ id: occurrences.taskId })
+      .from(assignments)
+      .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+      .where(eq(assignments.id, assignment)),
+  );
+  if (!row) throw new Error('No task');
+  return row.id;
+};
+
+/** Excludes `memberId` from the task that `assignment` is of. */
+const exclude = async (h: PlannedHousehold, assignment: string, memberId: string) => {
+  const taskId = await taskOf(h, assignment);
+  await h.inIt((tx) =>
+    tx
+      .insert(taskConstraints)
+      .values({ householdId: h.householdId, taskId, memberId, constraint: 'excluded' }),
+  );
+};
+
+/** Everything a swap could change, or tell someone of, as stored. */
+const everything = (h: PlannedHousehold) =>
+  h.inIt(async (tx) => ({
+    swaps: await tx.query.swaps.findMany(),
+    assignments: await tx.query.assignments.findMany(),
+    plans: await tx.query.plans.findMany(),
+    notifications: await tx.query.notifications.findMany(),
+    activity: await tx.query.activityLog.findMany(),
+  }));
 
 describe('swaps (ADR-0002 §5)', () => {
   it('hands an occurrence off once the other accepts, showing each their own balance first', async () => {
@@ -327,5 +361,87 @@ describe('swaps (ADR-0002 §5)', () => {
       expect(proposal.settled).toBe(false);
     });
     expect(await proposing).toEqual({ ok: false, error: 'not-found' });
+  });
+});
+
+describe('swaps of a task that isn’t for someone (ADR-0001 §3, ADR-0002 §5, clarification)', () => {
+  /** A published plan, with a task of Alex's and one of Robin's to swap. */
+  const swappable = async () => {
+    const h = await published();
+    const { robin, alex } = await assigned(h);
+    const [give] = alex;
+    const [take] = robin;
+    if (!give || !take) throw new Error('Not both have one');
+    const trade = { from: h.alex, give: give.id, to: h.robin, take: take.id };
+    return { h, give: give.id, take: take.id, trade };
+  };
+
+  it('refuses the proposer one they are excluded from', async () => {
+    const { h, take, trade } = await swappable();
+    await exclude(h, take, h.alex);
+    const before = await everything(h);
+    expect(await proposeSwap(h.adult, trade)).toEqual({ ok: false, error: 'not-for-them' });
+    expect(await everything(h)).toEqual(before);
+  });
+
+  it('refuses a child under the minimum age, unless a head allows it', async () => {
+    const { h, take, trade } = await swappable();
+    const taskId = await taskOf(h, take);
+    // Alex is 11 on the week's first day, and 12 a day later.
+    await h.inIt(async (tx) => {
+      await tx
+        .update(members)
+        .set({ role: 'child', birthDate: '2014-10-13' })
+        .where(eq(members.id, h.alex));
+      await tx.update(tasks).set({ minimumAge: 12 }).where(eq(tasks.id, taskId));
+    });
+    expect(await proposeSwap(h.adult, trade)).toEqual({ ok: false, error: 'not-for-them' });
+    await h.inIt((tx) =>
+      tx.insert(taskConstraints).values({
+        householdId: h.householdId,
+        taskId,
+        memberId: h.alex,
+        constraint: 'allowed',
+      }),
+    );
+    expect(await proposeSwap(h.adult, trade)).toMatchObject({ ok: true });
+  });
+
+  it('refuses whoever accepts one they are excluded from, and shows the proposer nothing of it', async () => {
+    const { h, give } = await swappable();
+    await exclude(h, give, h.robin);
+    // Offering it says nothing: only heads see constraints, and Alex isn't one.
+    const proposed = await proposeSwap(h.adult, { from: h.alex, give, to: h.robin });
+    if (!proposed.ok) throw new Error(proposed.error);
+    const before = await everything(h);
+    const seen = await viewPlan(h.adult);
+    expect(await answerSwap(h.head, { swap: proposed.swapId, accept: true })).toEqual({
+      ok: false,
+      error: 'not-for-them',
+    });
+    // As if nobody had answered: no state, date, version, notification or entry differs.
+    expect(await everything(h)).toEqual(before);
+    expect(await viewPlan(h.adult)).toEqual(seen);
+    expect(await answerSwap(h.head, { swap: proposed.swapId, accept: false })).toEqual({
+      ok: true,
+    });
+  });
+
+  it('closes one whose proposer was excluded since, as for any other reason', async () => {
+    const { h, take, trade } = await swappable();
+    const proposed = await proposeSwap(h.adult, trade);
+    if (!proposed.ok) throw new Error(proposed.error);
+    await exclude(h, take, h.alex);
+    const before = await assigned(h);
+    expect(await answerSwap(h.head, { swap: proposed.swapId, accept: true })).toEqual({
+      ok: false,
+      error: 'gone',
+    });
+    expect(await assigned(h)).toEqual(before);
+    const after = await everything(h);
+    expect(after.swaps).toMatchObject([{ status: 'void' }]);
+    expect(after.notifications).toContainEqual(
+      expect.objectContaining({ memberId: h.alex, kind: 'swap.closed' }),
+    );
   });
 });

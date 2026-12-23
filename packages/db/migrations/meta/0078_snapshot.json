@@ -1,5 +1,5 @@
 {
-  "id": "62804e10-1cf4-4cd0-92aa-b1eadb4d6525",
+  "id": "42197d13-8c72-4def-b008-5e6e918d5054",
   "prevId": "5cdc9f2c-2734-49f6-8c01-9571f995bb88",
   "version": "7",
   "dialect": "postgresql",
@@ -2447,19 +2447,7 @@
           "name": "given_by",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
-        },
-        "giver_name": {
-          "name": "giver_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "giver_email": {
-          "name": "giver_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "given_at": {
           "name": "given_at",
@@ -2552,10 +2540,6 @@
         "parental_consents_child": {
           "name": "parental_consents_child",
           "value": "(\"parental_consents\".\"member_id\" is not null and \"parental_consents\".\"child_name\" is null and \"parental_consents\".\"child_birth_date\" is null\n          and \"parental_consents\".\"profile_deleted_at\" is null)\n        or (\"parental_consents\".\"member_id\" is null and \"parental_consents\".\"child_name\" is not null and \"parental_consents\".\"child_name\" <> ''\n          and \"parental_consents\".\"profile_deleted_at\" is not null)"
-        },
-        "parental_consents_giver": {
-          "name": "parental_consents_giver",
-          "value": "(\"parental_consents\".\"given_by\" is not null and \"parental_consents\".\"giver_name\" is null and \"parental_consents\".\"giver_email\" is null)\n        or (\"parental_consents\".\"given_by\" is null and \"parental_consents\".\"giver_name\" is not null\n          and \"parental_consents\".\"giver_email\" is not null and \"parental_consents\".\"giver_email\" <> '')"
         },
         "parental_consents_text": {
           "name": "parental_consents_text",
@@ -3971,7 +3955,7 @@
       "checkConstraints": {
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",

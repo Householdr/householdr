@@ -1,4 +1,4 @@
-import type { HouseholdCalendar, RebalancePreset } from '@householdr/domain';
+import type { HouseholdCalendar, RebalancePreset, SetupStep } from '@householdr/domain';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inHousehold, type Database, type Transaction } from './connection';
@@ -82,6 +82,7 @@ describe('households', () => {
       // ADR-0002 §3).
       firstPlanWeek: null,
       startedNow: false,
+      setupStep: 2,
       closedAt: null,
       draftHours: 48,
       publishHours: 12,
@@ -105,6 +106,13 @@ describe('households', () => {
     expect(
       await refusal(addHousehold({ startedNow: true, firstPlanWeek: '2026-10-05' })),
     ).toBeUndefined();
+  });
+
+  it('resumes setting up at one of the steps after the first (ADR-0007 §2)', async () => {
+    expect(await refusal(addHousehold({ setupStep: 7 }))).toBeUndefined();
+    for (const setupStep of [1, 8] as unknown as SetupStep[]) {
+      expect(await refusal(addHousehold({ setupStep }))).toBe('households_setup_step');
+    }
   });
 
   it('catches up at one of the rebalance rates (ADR-0002 §3)', async () => {
@@ -1273,6 +1281,12 @@ describe('notifications (ADR-0014 §7)', () => {
     expect(await refusal(add(n, { ...ended, subjectId: null }))).toBeUndefined();
     expect(await refusal(add(n, { subjectId: n.member.id }))).toBe('notifications_subject_id');
     expect(await refusal(add(n, { ...ended, week: '2026-10-12' }))).toBe('notifications_week');
+    // So does the end of a guardianship, named and kept in the app alike (ADR-0029).
+    const guarded = { ...ended, kind: 'guardianship.ended' as const };
+    expect(await refusal(add(n, guarded))).toBeUndefined();
+    expect(await refusal(add(n, { ...guarded, pushAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
     // Being named head is about no plan either, and its push and e-mail may go.
     const named = { kind: 'head.named' as const, week: null, pushAfter: new Date() };
     expect(await refusal(add(n, { ...named, emailAfter: new Date() }))).toBeUndefined();

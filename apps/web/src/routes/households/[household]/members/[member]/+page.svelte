@@ -20,6 +20,14 @@
     { value: 'child', id: 'role-child', label: m['household.child'] },
   ] as const;
 
+  /**
+   * Why a child can't be made an adult yet, with the birth date kept, as its field is hidden then.
+   * Without one, they were changed on another device since.
+   */
+  const underAge = () =>
+    data.profile.birthDate
+      ? m['profile.under-age']({ date: dayText(data.profile.birthDate, data.locale) })
+      : m['profile.invalid-role']();
   /** Why the server refused a correction, in words, next to the field it is about (CODE-13). */
   const problems: Record<ProfileProblem, { id: string; problem: () => string }> = $derived({
     name: {
@@ -27,6 +35,7 @@
       problem: data.own ? m['account.name-invalid'] : m['household.invalid-name'],
     },
     role: { id: 'role-adult', problem: m['profile.invalid-role'] },
+    underAge: { id: 'role-adult', problem: underAge },
     birthDate: { id: 'birth-date', problem: m['household.invalid-birth-date'] },
     adult: { id: 'birth-date', problem: m['profile.is-adult'] },
     consent: { id: 'consent', problem: m['profile.invalid-consent'] },
@@ -47,6 +56,15 @@
   const nameDescribedBy = $derived(
     [data.own && 'name-hint', problemOf('name') && 'name-problem'].filter(Boolean).join(' ') ||
       undefined,
+  );
+  /** The birth date's hint, which a child's has, and its problem, if it has one. */
+  const birthDateDescribedBy = $derived(
+    [
+      data.profile.role === 'child' && 'birth-date-hint',
+      problemOf('birth-date') && 'birth-date-problem',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined,
   );
 </script>
 
@@ -91,6 +109,11 @@
           {/if}
         </dl>
       </section>
+    {:else if form?.guarded}
+      <ErrorSummary
+        heading={m['settings.failed']()}
+        message={m['profile.guarded']({ name: data.profile.name })}
+      />
     {:else if form?.problems}
       <ErrorSummary
         heading={m['settings.failed']()}
@@ -136,22 +159,28 @@
     {#if data.details}
       <fieldset class="flex min-w-0 flex-col gap-2">
         <legend class="mb-2 font-semibold">{m['profile.role']()}</legend>
-        {#each roles as role (role.value)}
-          <!-- The label around the radio makes the whole line its target (UI-8). -->
-          <label class="flex min-h-11 items-center gap-3">
-            <input
-              id={role.id}
-              type="radio"
-              name="role"
-              value={role.value}
-              required
-              checked={values.role === role.value}
-              class="size-5 shrink-0 accent-primary"
-              {...problemAttributes(role.id)}
-            />
-            <span>{role.label()}</span>
-          </label>
-        {/each}
+        <!--
+          Drawn again once saved: a birth date of 18 or older makes Adult of the Child chosen here,
+          which an unchanged value wouldn't show (ADR-0029).
+        -->
+        {#key data.profile.version}
+          {#each roles as role (role.value)}
+            <!-- The label around the radio makes the whole line its target (UI-8). -->
+            <label class="flex min-h-11 items-center gap-3">
+              <input
+                id={role.id}
+                type="radio"
+                name="role"
+                value={role.value}
+                required
+                checked={values.role === role.value}
+                class="size-5 shrink-0 accent-primary"
+                {...problemAttributes(role.id)}
+              />
+              <span>{role.label()}</span>
+            </label>
+          {/each}
+        {/key}
         <FieldProblem id="role-adult-problem" problem={problemOf('role-adult')} />
       </fieldset>
     {/if}
@@ -165,7 +194,13 @@
           type="date"
           value={values.birthDate ?? ''}
           {...problemAttributes('birth-date')}
+          aria-describedby={birthDateDescribedBy}
         />
+        {#if data.profile.role === 'child'}
+          <p id="birth-date-hint" class="text-sm text-muted-foreground">
+            {m['profile.adult-hint']()}
+          </p>
+        {/if}
         <FieldProblem id="birth-date-problem" problem={problemOf('birth-date')} />
       </div>
     {/if}

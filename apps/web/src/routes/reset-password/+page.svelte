@@ -1,15 +1,22 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { enhance, type SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { usePasskeyRecovery } from '#lib/hooks/use-passkey-recovery.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
+  const passkey = usePasskeyRecovery();
+
+  /** Saving a password replaces what the passkey's failure said. */
+  const savePassword: SubmitFunction = () => {
+    passkey.clear();
+  };
 
   /** The error code of a refused password, in words (CODE-13). */
   const problem = $derived.by(() => {
@@ -25,16 +32,33 @@
     return undefined;
   });
   /** After repeated wrong codes, how long until the next try (ADR-0010 §2, clarification). */
-  const wait = $derived.by(() => {
-    if (form?.error !== 'wait') return undefined;
-    const { seconds } = form;
-    return seconds < 60
+  const waitFor = (seconds: number) =>
+    seconds < 60
       ? m['reset.wait-seconds']({ count: seconds })
       : m['reset.wait-minutes']({ count: Math.ceil(seconds / 60) });
-  });
-  const expired = $derived(!data.link || form?.error === 'expired');
+  const wait = $derived(form?.error === 'wait' ? waitFor(form.seconds) : undefined);
+  const expired = $derived(
+    data.account === null || form?.error === 'expired' || passkey.problem?.error === 'expired',
+  );
   // Also when two-factor was turned on after the page was opened.
   const asksCode = $derived(data.code || codeProblem !== undefined || wait !== undefined);
+
+  /** Why the code for the passkey wasn't taken, in words. */
+  const passkeyCodeProblem = $derived.by(() => {
+    if (passkey.problem?.error === 'needs-code') return m['reset.needs-code']();
+    if (passkey.problem?.error === 'incorrect-code') return m['reset.incorrect-code']();
+    return undefined;
+  });
+  /** Why no passkey was added, in words (CODE-13). */
+  const passkeyProblem = $derived.by(() => {
+    if (!passkey.problem) return undefined;
+    if (passkey.problem.error === 'wait') return waitFor(passkey.problem.seconds);
+    if (passkey.problem.error === 'exists') return m['reset.passkey-exists']();
+    if (passkey.problem.error === 'unsure') return m['reset.passkey-unsure']();
+    return passkeyCodeProblem ?? m['reset.passkey-not-added']();
+  });
+  // Not again once the server took one, while only the passkey is left to make.
+  const passkeyAsksCode = $derived(!passkey.started && (asksCode || passkey.codeAsked));
 </script>
 
 <svelte:head>
@@ -48,6 +72,7 @@
     <p>{m['reset.expired']()}</p>
     <p><a href={resolve('/forgot-password')} class="underline">{m['reset.ask-again']()}</a></p>
   {:else}
+    <p class="wrap-break-word">{m['reset.account']({ email: data.account ?? '' })}</p>
     {#key form}
       {#if problem}
         <ErrorSummary heading={m['reset.failed']()} message={problem} />
@@ -62,7 +87,7 @@
       {/if}
     {/key}
 
-    <form method="POST" use:enhance class="flex flex-col gap-4">
+    <form method="POST" use:enhance={savePassword} class="flex flex-col gap-4">
       <div class="flex flex-col gap-2">
         <Label for="password">{m['reset.password']()}</Label>
         <Input
@@ -104,5 +129,61 @@
       {/if}
       <Button type="submit" class="mt-2 w-full">{m['reset.submit']()}</Button>
     </form>
+
+    <!-- The same link registers a new passkey, where the browser can (ADR-0010 §8). -->
+    {#if data.passkey && passkey.supported}
+      <form
+        aria-labelledby="new-passkey"
+        class="flex flex-col gap-4 border-t pt-6"
+        onsubmit={(event) => {
+          event.preventDefault();
+          void passkey.recover();
+        }}
+      >
+        <h2 id="new-passkey" class="text-lg font-semibold">{m['reset.passkey']()}</h2>
+        <p>{m['reset.passkey-intro']()}</p>
+        {#key passkey.attempts}
+          {#if passkeyProblem}
+            <ErrorSummary
+              heading={m['reset.passkey-failed']()}
+              message={passkeyProblem}
+              fields={passkeyCodeProblem
+                ? [{ id: 'passkey-code', problem: passkeyCodeProblem }]
+                : []}
+            />
+          {/if}
+        {/key}
+        {#if passkeyAsksCode}
+          <div class="flex flex-col gap-2">
+            <Label for="passkey-code">{m['reset.code']()}</Label>
+            <Input
+              id="passkey-code"
+              bind:value={passkey.code}
+              autocomplete="one-time-code"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+              aria-invalid={passkeyCodeProblem ? true : undefined}
+              aria-describedby={passkeyCodeProblem
+                ? 'passkey-code-hint passkey-code-problem'
+                : 'passkey-code-hint'}
+            />
+            <p id="passkey-code-hint" class="text-sm text-muted-foreground">
+              {m['sign-in-code.intro']()}
+              {m['reset.recovery-code-hint']()}
+            </p>
+            <FieldProblem id="passkey-code-problem" problem={passkeyCodeProblem} />
+          </div>
+        {/if}
+        <Button type="submit" variant="outline" class="w-full">
+          {m['reset.passkey-submit']()}
+        </Button>
+      </form>
+    {:else if data.passkey}
+      {#if passkey.supported === false}
+        <p class="border-t pt-6">{m['reset.passkey-unsupported']()}</p>
+      {/if}
+      <noscript><p class="border-t pt-6">{m['reset.passkey-unsupported']()}</p></noscript>
+    {/if}
   {/if}
 </main>

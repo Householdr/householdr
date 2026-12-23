@@ -7,6 +7,7 @@ import {
   signInWithPassword,
 } from '@householdr/auth';
 import {
+  addTestPasskey,
   createTestAccount,
   testPasswordFactor,
   testSignInContext,
@@ -54,10 +55,11 @@ let next = 0;
  * An account and the token of a reset link for it, as the worker would send it, with two-factor on
  * if `twoFactor`: then also the app's key and the recovery codes.
  */
-const linked = async (twoFactor = false) => {
+const linked = async (twoFactor = false, passkey = false) => {
   const email = `person-${String(++next)}@example.org`;
   const id = await createTestAccount(test.context.auth, { email, password });
   const { key, recoveryCodes } = twoFactor ? await turnOn(email) : { key: '', recoveryCodes: [] };
+  if (passkey) await addPasskeyTo(email);
   await requestPasswordReset(context(), { email });
   const { rows } = await test.context.db.$client.query<{ id: string }>(
     "select id from auth.account_emails where account_id = $1 and kind = 'password-reset'",
@@ -68,8 +70,8 @@ const linked = async (twoFactor = false) => {
   return { email, token: prepared.link.split('/').at(-1) ?? '', key, recoveryCodes };
 };
 
-/** Turns two-factor on for the account at `email`, as its security page does. */
-async function turnOn(email: string) {
+/** A session of the account at `email`, and the cookie that carries it. */
+async function signIn(email: string) {
   const signedIn = await signInWithPassword(test.context, { email, password }, client);
   const sessionCookie = signedIn.ok ? signedIn.cookies[0] : undefined;
   if (!sessionCookie) throw new Error('Not signed in');
@@ -77,7 +79,21 @@ async function turnOn(email: string) {
   const headers = new Headers({ cookie: `${name}=${encodeURIComponent(value)}` });
   const { session } = await currentSession(test.context.auth, headers);
   if (!session) throw new Error('No session');
+  return { session, sessionCookie };
+}
+
+/** Turns two-factor on for the account at `email`, as its security page does. */
+async function turnOn(email: string) {
+  const { session, sessionCookie } = await signIn(email);
   return turnOnTestTwoFactor(context(), session, sessionCookie, testPasswordFactor(password));
+}
+
+/** Adds a passkey to the account at `email`, as its security page does. */
+async function addPasskeyTo(email: string) {
+  const { session, sessionCookie } = await signIn(email);
+  const factor = testPasswordFactor(password);
+  const added = await addTestPasskey(context(), session, sessionCookie, client, factor);
+  if (!added.ok) throw new Error(`No passkey: ${added.error}`);
 }
 
 /**
@@ -109,7 +125,10 @@ const submit = async (
   }
 };
 
-const opened = (token: string | undefined, flags = { 'password-reset': true }) =>
+const opened = (
+  token: string | undefined,
+  flags: Record<string, boolean> = { 'password-reset': true, 'sign-in': true, passkeys: true },
+) =>
   load({
     locals: { flags },
     cookies: { get: (name: string) => (name === cookie ? token : undefined) },
@@ -126,13 +145,22 @@ describe('the new-password page (ADR-0010 §8)', () => {
     expect(isHttpError(thrown, 404)).toBe(true);
   });
 
-  it('says beforehand whether the link still works', async () => {
-    const { token } = await linked();
-    expect(await opened(token)).toEqual({ link: true, code: false });
-    expect(await opened('not-a-token')).toEqual({ link: false, code: false });
-    expect(await opened(undefined)).toEqual({ link: false, code: false });
+  it('says beforehand whether the link still works, and whose account it is for', async () => {
+    const { email, token } = await linked();
+    expect(await opened(token)).toEqual({ account: email, code: false, passkey: false });
+    expect(await opened('not-a-token')).toEqual({ account: null, code: false, passkey: false });
+    expect(await opened(undefined)).toEqual({ account: null, code: false, passkey: false });
     await submit(token, newPassword);
-    expect(await opened(token)).toEqual({ link: false, code: false });
+    expect(await opened(token)).toEqual({ account: null, code: false, passkey: false });
+  });
+
+  it('also takes a new passkey for an account that has one, while both flags are on (CODE-20)', async () => {
+    const { email, token } = await linked(false, true);
+    expect(await opened(token)).toEqual({ account: email, code: false, passkey: true });
+    for (const off of ['sign-in', 'passkeys']) {
+      const flags = { 'password-reset': true, 'sign-in': true, passkeys: true, [off]: false };
+      expect(await opened(token, flags)).toMatchObject({ account: email, passkey: false });
+    }
   });
 
   it('saves the new password, forgets the link and goes to the sign-in page', async () => {
@@ -185,9 +213,9 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
     String((Number(totpCode(key, test.context.clock.now())) + 1) % 1_000_000).padStart(6, '0');
 
   it('asks for a code, once the link is known to work', async () => {
-    const { token } = await linked(true);
-    expect(await opened(token)).toEqual({ link: true, code: true });
-    expect(await opened('not-a-token')).toEqual({ link: false, code: false });
+    const { email, token } = await linked(true);
+    expect(await opened(token)).toEqual({ account: email, code: true, passkey: false });
+    expect(await opened('not-a-token')).toEqual({ account: null, code: false, passkey: false });
   });
 
   it('keeps the link without a code, or with a wrong one, and never sends it back', async () => {
@@ -206,7 +234,7 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
     expect(JSON.stringify(refused.returned)).not.toContain(wrong);
     expect(JSON.stringify(refused.returned)).not.toContain(newPassword);
     for (const { remove } of [missing, refused]) expect(remove).not.toHaveBeenCalled();
-    expect(await opened(token)).toEqual({ link: true, code: true });
+    expect(await opened(token)).toEqual({ account: email, code: true, passkey: false });
     // The old password is still the one: it gets as far as the code.
     expect(await signInWithPassword(test.context, { email, password }, client)).toMatchObject({
       error: 'needs-code',

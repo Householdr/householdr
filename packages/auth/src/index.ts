@@ -48,6 +48,7 @@ export {
   type NewPasswordResult,
   type PasswordResetContext,
 } from './password-reset';
+export { recoverWithPasskey, recoversPasskey, recoveryPasskeyOptions } from './passkey-recovery';
 export {
   passwordSignIn,
   signInWithPassword,
@@ -72,6 +73,7 @@ export {
   type TwoFactorContext,
   type TwoFactorSetup,
 } from './two-factor';
+export { deleteExpiredSecurityRecords } from './security-records';
 export { codeAwaited, signInWithCode, type CodeResult } from './two-factor-sign-in';
 export {
   currentSession,

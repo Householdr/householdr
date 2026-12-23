@@ -5,8 +5,8 @@ import { accountAddress } from './account';
 import type { Cookie } from './cookies';
 import { passkeyChallenge, passkeyVerified, signedChallenge } from './passkey-sign-in';
 import { currentSession, type Session } from './sessions';
-import { signInWithPassword, type Client, type SignInContext } from './sign-in';
-import { eitherCode, signInWithCode, twoFactorOn } from './two-factor-sign-in';
+import { passwordSession, type Client, type SignInContext } from './sign-in';
+import { codeSession, eitherCode, twoFactorOn } from './two-factor-sign-in';
 
 /**
  * The changes to how an account signs in that ask for one of its factors, however recent the sign-in
@@ -145,7 +145,7 @@ function answerOf(passkey: unknown): unknown {
 }
 
 /** The challenge an answer says it signed, from its client data; the library checks it's so. */
-function challengeOf(clientDataJSON: string) {
+export function challengeOf(clientDataJSON: string) {
   try {
     const data: unknown = JSON.parse(Buffer.from(clientDataJSON, 'base64url').toString());
     return v.is(v.object({ challenge: v.string() }), data) ? data.challenge : null;
@@ -213,7 +213,7 @@ export async function signInAgain(
     return { ok: false, error: 'incorrect-code' };
   }
   const email = await accountAddress(context, session);
-  const result = await signInWithPassword(context, { email, password }, client);
+  const result = await passwordSession(context, { email, password }, client);
   if (result.ok) return { ok: true, cookies: result.cookies };
   if (result.error === 'wait') return { ok: false, error: 'wait', until: result.until };
   if (result.error !== 'needs-code') return { ok: false, error: 'incorrect' };
@@ -224,7 +224,7 @@ export async function signInAgain(
     cookie: cookieHeader(result.cookies),
     ...(client.userAgent ? { 'user-agent': client.userAgent } : {}),
   });
-  const coded = await signInWithCode(context, step, code);
+  const coded = await codeSession(context, step, code);
   if (coded.ok) return { ok: true, cookies: coded.cookies };
   if (coded.error === 'wait') return { ok: false, error: 'wait', until: coded.until };
   return { ok: false, error: 'incorrect-code' };

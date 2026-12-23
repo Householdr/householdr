@@ -37,17 +37,17 @@ type LeaveHouseholdResult =
 
 /**
  * The member acting leaves the household, at once and without anyone's permission (ADR-0005 §4,
- * ADR-0018 §2, with their clarifications): they become a former member, shown as they chose, and
- * leave every plan of a week not yet over. The last head's role passes at that moment, to whoever
- * they named, who is asked later whether they take it on, or else to the adult with an account
- * longest in the household. With no other adult with an account to become head, leaving closes
- * the household at that moment: nobody can open it any more, and nothing is planned or sent for it
- * (ADR-0018 §2, clarification). Leaving does what the page said, or changes nothing, so the page
- * can say how it is now: that the household closes or stays, and who becomes head by the rule.
- * The household sees only that they are no longer in it, and who its heads are: nothing is logged,
- * and only its heads are told, in the app, that the membership ended; not even whoever gets a task
- * of theirs is (ADR-0018 §7–§8; ADR-0014 §2, clarification). An adult
- * they named head is told so, as the membership change a head needs.
+ * ADR-0018 §2, with their clarifications): they become a former member, shown as they chose unless
+ * it closes the household, and leave every plan of a week not yet over. The last head's role passes
+ * at that moment, to whoever they named, who is asked later whether they take it on, or else to the
+ * adult with an account longest in the household. With no other adult with an account to become
+ * head, leaving closes the household at that moment: nobody can open it any more, and nothing is
+ * planned or sent for it (ADR-0018 §2, clarification). Leaving does what the page said, or changes
+ * nothing, so the page can say how it is now: that the household closes or stays, and who becomes
+ * head by the rule. The household sees only that they are no longer in it, and who its heads are:
+ * nothing is logged, and only its heads are told, in the app, that the membership ended; not even
+ * whoever gets a task of theirs is (ADR-0018 §7–§8; ADR-0014 §2, clarification). An adult they
+ * named head is told so, as the membership change a head needs.
  */
 export async function leaveHousehold(
   context: HouseholdContext,

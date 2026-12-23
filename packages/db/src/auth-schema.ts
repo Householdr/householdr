@@ -132,6 +132,30 @@ export const sessions = auth.table(
 );
 
 /**
+ * A sign-in to an account (ADR-0012 §2), to protect it: kept 90 days, also after the session ended
+ * (§5). Only the account itself sees it (§3).
+ */
+export const securityRecords = auth.table(
+  'security_records',
+  {
+    id: key(),
+    accountId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    occurredAt: timestamp({ withTimezone: true }).notNull(),
+    /** Kept here only: a session has none (ADR-0012 §2, clarification). */
+    ipAddress: text().notNull(),
+    /** The browser and operating system, by name, as a session has them. */
+    browser: text(),
+    system: text(),
+  },
+  (t) => [
+    index('security_records_account').on(t.accountId, t.occurredAt),
+    index('security_records_occurred_at').on(t.occurredAt),
+  ],
+);
+
+/**
  * A passkey of an account (ADR-0010 §2): the library's `passkey`. It holds the credential's public
  * key, never anything secret (ADR-0012 §2).
  */
@@ -231,6 +255,7 @@ export type AccountEmailKind =
   | 'email-change'
   | 'email-changed'
   | 'passkey-added'
+  | 'passkey-recovered'
   | 'passkey-removed'
   | 'two-factor-on'
   | 'two-factor-off'
@@ -257,7 +282,7 @@ export const accountEmails = auth.table(
   (t) => [
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to

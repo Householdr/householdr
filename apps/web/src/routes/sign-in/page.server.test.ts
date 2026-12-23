@@ -79,12 +79,23 @@ describe('the sign-in page (ADR-0010 §2)', () => {
       } as unknown as Parameters<typeof load>[0]);
     expect(opened('https://householdr.example.org/sign-in?password=changed')).toEqual({
       passwordChanged: true,
+      passkeyAdded: false,
       accountDeleted: false,
     });
     expect(opened('https://householdr.example.org/sign-in')).toEqual({
       passwordChanged: false,
+      passkeyAdded: false,
       accountDeleted: false,
     });
+  });
+
+  it('says the passkey is added when a reset link’s sent it here (ADR-0010 §8)', () => {
+    expect(
+      load({
+        locals: { flags: { 'sign-in': true } },
+        url: new URL('https://householdr.example.org/sign-in?passkey=added'),
+      } as unknown as Parameters<typeof load>[0]),
+    ).toEqual({ passwordChanged: false, passkeyAdded: true, accountDeleted: false });
   });
 
   it('says the account is deleted when deleting it led here (ADR-0010 §10)', () => {
@@ -92,6 +103,7 @@ describe('the sign-in page (ADR-0010 §2)', () => {
     const event = { locals: { flags: { 'sign-in': true } }, url };
     expect(load(event as unknown as Parameters<typeof load>[0])).toEqual({
       passwordChanged: false,
+      passkeyAdded: false,
       accountDeleted: true,
     });
   });

@@ -4,22 +4,25 @@ import {
   accountEmails,
   accounts,
   credentials,
+  securityRecords,
   verifications,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { holdForDeletion } from './account-deletion';
-import { queueAccountEmail, startEmailChange } from './account-emails';
+import { prepareAccountEmail, queueAccountEmail, startEmailChange } from './account-emails';
 import type { Cookie } from './cookies';
 import { requestEmailChange } from './email-change';
 import { factorChallenge } from './factor';
+import { recoveryPasskeyOptions } from './passkey-recovery';
 import type { PasswordResetContext } from './password-reset';
 import { requestPasswordReset } from './password-reset';
 import { currentSession, signOut, type Session } from './sessions';
 import { signInWithPassword } from './sign-in';
 import {
+  addTestPasskey,
   createTestAccount,
   startTestQueue,
   testPasswordFactor,
@@ -129,6 +132,35 @@ describe('holdForDeletion', () => {
     const left = await context.db.select().from(verifications);
     // The count goes by itself within 10 minutes, and says nothing of whose it was.
     expect(left.filter(({ id }) => !before.includes(id)).map(({ value }) => value)).toEqual(['0']);
+  });
+
+  it('drops the challenge a reset link gave for a new passkey', async () => {
+    const { email, account, session, cookie } = await person('mika@example.org');
+    await addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
+    const before = await shortLived();
+    await requestPasswordReset(context, { email });
+    const reset = and(
+      eq(accountEmails.accountId, account),
+      eq(accountEmails.kind, 'password-reset'),
+    );
+    const [waiting] = await context.db.select().from(accountEmails).where(reset);
+    const sent = await prepareAccountEmail(context, waiting?.id ?? '');
+    if (sent?.kind !== 'password-reset') throw new Error('No link');
+    const token = sent.link.split('/').at(-1);
+    expect(await recoveryPasskeyOptions(context, token, {})).toMatchObject({ ok: true });
+    // The link, the library's challenge, and what binds that to the link.
+    expect((await shortLived()).length).toBe(before.length + 3);
+    expect(await erase(session)).toEqual({ ok: true });
+    expect((await shortLived()).filter((id) => !before.includes(id))).toEqual([]);
+  });
+
+  it('takes the records of its sign-ins along', async () => {
+    const { account, session } = await person('charlie@example.org');
+    const records = () =>
+      context.db.$count(securityRecords, eq(securityRecords.accountId, account));
+    expect(await records()).toBe(1);
+    expect(await erase(session)).toEqual({ ok: true });
+    expect(await records()).toBe(0);
   });
 
   it('drops a link asked for while it waited for the account too', async () => {

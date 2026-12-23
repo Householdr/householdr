@@ -71,17 +71,17 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'head-proposals': {
+    kind: 'release',
+    description:
+      'Heads proposing another adult with an account as head, who accepts or declines on the household’s page, and a head stepping down (ADR-0010 §3, ADR-0018 §4, clarifications), with the notification that asks the adult.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'email-change': {
     kind: 'release',
     description:
       'Changing the account’s e-mail address on the security page, with one of its factors, confirmed by a link to the new one; the change is one-way (ADR-0010 §1, §2, ADR-0028 §1, §3). Held back until the operator can suspend an account (ADR-0018 §8, clarification): the notice to the previous address tells a head that their way back is a suspension (ADR-0028 §2).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'data-export': {
-    kind: 'release',
-    description:
-      'Download my data, on the account’s own page: asking for a JSON file with everything about the account, which the worker builds and which is kept 24 hours (ADR-0012 §5–§6, clarification). Turn it on only once it is settled which names the file shows of a household the account has left.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

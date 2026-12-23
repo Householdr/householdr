@@ -1,4 +1,4 @@
-import { activityLog, members, type Database } from '@householdr/db';
+import { activityLog, members, taskConstraints, tasks, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -105,6 +105,52 @@ describe('moveAssignment (ADR-0006 §2–§3)', () => {
       await moveAssignment(h.head, { assignment: before.id, version: before.version, member: to }),
     ).toEqual({ ok: true });
     expect(await vacuuming(h)).toEqual(before);
+  });
+
+  it('warns a head that a rule of the task is against it, and lets them go ahead (ADR-0001 §7)', async () => {
+    const h = await drafted();
+    // Robin has it, so the head stays one as Alex becomes a child below.
+    const first = await vacuuming(h);
+    await moveAssignment(h.head, { assignment: first.id, version: first.version, member: h.robin });
+    const before = await vacuuming(h);
+    const to = h.alex;
+    const [task] = await h.inIt((tx) => tx.select({ id: tasks.id }).from(tasks));
+    if (!task) throw new Error('No task');
+    await h.inIt((tx) =>
+      tx.insert(taskConstraints).values({
+        householdId: h.householdId,
+        taskId: task.id,
+        memberId: to,
+        constraint: 'excluded',
+      }),
+    );
+    const input = { assignment: before.id, version: before.version, member: to };
+    expect(await moveAssignment(h.head, input)).toEqual({
+      ok: false,
+      error: 'against-rule',
+      rule: 'excluded',
+    });
+    expect(await vacuuming(h)).toEqual(before);
+    // Someone who can't move it learns nothing of the rule.
+    expect(await moveAssignment(h.adult, input)).toEqual({ ok: false, error: 'not-allowed' });
+    // Below the minimum age instead, also after publishing.
+    await h.inIt(async (tx) => {
+      await tx.delete(taskConstraints);
+      await tx.update(tasks).set({ minimumAge: 12 });
+      await tx
+        .update(members)
+        .set({ role: 'child', birthDate: '2016-01-01' })
+        .where(eq(members.id, to));
+    });
+    await publishPlan(h.scheduler, { week });
+    const published = { ...input, version: (await vacuuming(h)).version };
+    expect(await moveAssignment(h.head, published)).toEqual({
+      ok: false,
+      error: 'against-rule',
+      rule: 'too-young',
+    });
+    expect(await moveAssignment(h.head, { ...published, despiteRule: true })).toEqual({ ok: true });
+    expect(await vacuuming(h)).toMatchObject({ reason: 'assigned by head' });
   });
 
   it('refuses a version moved on since (ADR-0019 §5)', async () => {

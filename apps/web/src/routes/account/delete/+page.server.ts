@@ -37,7 +37,7 @@ export const load = (async ({ locals }) => {
   const { households, children, agreed, confirm, expected } = result;
   // The choice made for each household left before is changed on the account page (ADR-0018 §2).
   const former = locals.flags['former-households'] ? await formerHouseholdsOf(context) : null;
-  const dataExport = locals.flags['data-export'] ? await dataExportOf(context) : null;
+  const dataExport = await dataExportOf(context);
   return {
     households,
     children,
@@ -47,7 +47,7 @@ export const load = (async ({ locals }) => {
     leftBefore: former?.ok === true && former.households.length > 0,
     // One being made, or not downloaded yet, which goes with the account.
     exportWaits:
-      dataExport?.ok === true && (dataExport.state === 'preparing' || dataExport.state === 'ready'),
+      dataExport.ok && (dataExport.state === 'preparing' || dataExport.state === 'ready'),
   };
 }) satisfies PageServerLoad;
 

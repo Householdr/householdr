@@ -2,7 +2,14 @@
 
 - **Status:** Accepted; in §6, that a sign-in in the last 10 minutes is enough to change the e-mail
   address, password, passkeys or two-factor settings is superseded by
-  [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3
+  [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3; in §9, for a child's profile
+  without an account, that leaving a household changes nothing for a guardian is superseded by
+  [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md); in §2, that recovery codes come
+  with two-factor only, in §5, that only heads invite and that a person invited again takes over the
+  burdens, in §8, that a recovery code works only after the e-mail link, that a new invitation closes
+  the old account and, where the link undoes a recovery, that the other passkeys and the password
+  stay, and in §3 and §4, for 7 days after a recovery with a code, what can be done at once, are
+  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (roles, children),
@@ -151,6 +158,10 @@ so a head's or a guardian's account must never depend on a password alone:
 > the moment that head leaves, since leaving waits for no one, and declines it afterwards if they
 > don't want it ([ADR-0018](0018-household-safety.md) §2, clarification). Every other promotion
 > waits for the adult to accept, as above.
+
+> **Clarification (2026-12-23):** proposing, accepting and declining happen on the household's page,
+> and only the heads and the adult who is asked see a proposal. Any head can withdraw one, it lapses
+> when either of the two leaves or changes role, and declining it tells nobody.
 
 ### 4. Device sign-in
 
@@ -321,6 +332,13 @@ A child can take part in three ways, in increasing independence:
   as in §5, with the same fresh sign-in, log entry and e-mail.
 - Every recovery ends all other sessions and e-mails the member.
 
+> **Clarification (2026-12-23):** the e-mail link registers a new passkey for an account that **has a
+> passkey**, since it is for someone who lost theirs. It signs nobody in: every session ends, and the
+> member then signs in with the new passkey. The account's **other passkeys and its password stay**,
+> since the app can't tell which passkey was on the lost device. The e-mail about the recovery says
+> that they still work. The e-mail and the sign-in page both say how to remove a lost device's
+> passkey on the security page.
+
 ### 9. Guardians and parental consent
 
 - A **guardian** is an adult account with parental responsibility for a child. Guardianship belongs
@@ -353,6 +371,9 @@ A child can take part in three ways, in increasing independence:
   > account to that household's profile. The profile's own guardianship ends there: whoever held it
   > and doesn't guard the account can be invited as a co-guardian. The profile's consent record
   > stays with it.
+
+  > **Clarification (2026-12-23):** the guardianship of a profile without an account **ends when the
+  > profile becomes an adult's** ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)).
 
 - The **consent age** is that of the household's **country** (13 in Belgium, 15 in France, 16 in the
   Netherlands, 16 where no lower age applies). This adds a **country** to the household, set in

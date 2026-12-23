@@ -1,4 +1,15 @@
-import { expect, expectAccessible, forceFlags, signInWithForm, test } from './fixtures';
+import type { Page } from '@playwright/test';
+import { totpCode } from '@householdr/auth/testing';
+import {
+  addPasskeyOnPage,
+  deviceOf,
+  expect,
+  expectAccessible,
+  forceFlags,
+  signInWithForm,
+  test,
+  withAuthenticator,
+} from './fixtures';
 import { forgetMail, mailTo, resetLink } from './mail';
 
 // Choosing a new password through an e-mailed link (ADR-0010 §8), while its release flag is off by
@@ -42,6 +53,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/reset-password');
       expect(response?.headers()['referrer-policy']).toBe('same-origin');
       await expect(page).toHaveTitle('Choose a new password · Householdr');
+      await expect(page.getByText(`For the Householdr account of ${account.email}.`)).toBeVisible();
       const field = page.getByLabel('New password');
       // What password managers fill in (UI-14).
       await expect(field).toHaveAttribute('autocomplete', 'new-password');
@@ -112,3 +124,133 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
+
+test.describe('a new passkey with the link (ADR-0010 §8)', () => {
+  const flags = { 'sign-in': true, 'password-reset': true, passkeys: true };
+
+  /** Asks for a link on `page` for `email`, and opens it there. */
+  const openLink = async (page: Page, email: string) => {
+    await page.goto('/forgot-password');
+    await expect(page.getByText('Lost your passkey?')).toBeVisible();
+    await page.getByLabel('E-mail address').fill(email);
+    await page.getByRole('button', { name: 'Send the link' }).click();
+    await expect(page.getByRole('status')).toContainText(email);
+    await page.goto(await resetLink(email));
+    await expect(page).toHaveURL('/reset-password');
+  };
+
+  test('registers it, signs every device out, and signs in with it', async ({
+    page,
+    browser,
+    account,
+  }) => {
+    // The device whose passkey is lost, still signed in.
+    const old = await deviceOf(browser, 'old', flags);
+    const there = await old.newPage();
+    await withAuthenticator(there);
+    await signInWithForm(there, account);
+    await addPasskeyOnPage(there, account.password);
+
+    await forceFlags(page.context(), test.info().project.use.baseURL, flags);
+    await withAuthenticator(page);
+    await forgetMail(account.email);
+    await openLink(page, account.email);
+    const section = page.getByRole('form', { name: 'Or add a new passkey' });
+    await expect(section.getByLabel(/code/i)).toHaveCount(0);
+    // Without JavaScript no passkey can be made, and the page says so. Playwright's text locators
+    // skip what is inside <noscript> (TEST-3 exception).
+    const plain = await deviceOf(browser, 'plain', flags, { javaScriptEnabled: false });
+    const plainPage = await plain.newPage();
+    await plainPage.goto(await resetLink(account.email));
+    await expect(plainPage.locator('noscript p')).toBeVisible();
+    await expect(plainPage.locator('noscript p')).toContainText(
+      'This browser can’t make a new one.',
+    );
+    await expect(plainPage.getByLabel('New password')).toBeVisible();
+    await plain.close();
+    await expectAccessible(page, 'a password or a passkey');
+    await section.getByRole('button', { name: 'Add a new passkey' }).click();
+    await expect(page).toHaveURL('/sign-in?passkey=added');
+    await expect(page.getByRole('status')).toHaveText(
+      'Your new passkey is added. Sign in with it. If you lost a device, remove its passkey on the security page: until then it still works.',
+    );
+    await expectAccessible(page, 'passkey added');
+    await mailTo(account.email, 'A new passkey was added to your Householdr account');
+
+    await there.goto('/security');
+    await expect(there).toHaveURL('/sign-in');
+    await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+    await expect(page).toHaveURL('/security');
+    await expect(page.getByRole('list', { name: 'Passkeys' }).getByRole('listitem')).toHaveCount(2);
+    await old.close();
+  });
+
+  test('asks for a code while two-factor is on, and not again if no passkey was made', async ({
+    page,
+    browser,
+    account,
+  }) => {
+    const both = { ...flags, 'two-factor': true };
+    const old = await deviceOf(browser, 'old', both);
+    const there = await old.newPage();
+    await withAuthenticator(there);
+    await signInWithForm(there, account);
+    await addPasskeyOnPage(there, account.password);
+    const twoFactor = there.getByRole('region', { name: 'Two-factor authentication' });
+    await twoFactor.getByRole('button', { name: 'Turn on two-factor authentication' }).click();
+    const key = ((await twoFactor.getByRole('code').textContent()) ?? '').replaceAll(' ', '');
+    await twoFactor.getByLabel('Code from the app').fill(totpCode(key));
+    await twoFactor.getByLabel('Your current password').fill(account.password);
+    await twoFactor.getByRole('button', { name: 'Turn on', exact: true }).click();
+    const codes = twoFactor
+      .getByRole('list', { name: 'Your recovery codes' })
+      .getByRole('listitem');
+    const recoveryCode = (await codes.first().textContent()) ?? '';
+    await old.close();
+
+    await forceFlags(page.context(), test.info().project.use.baseURL, both);
+    await withAuthenticator(page);
+    await forgetMail(account.email);
+    await openLink(page, account.email);
+    const section = page.getByRole('form', { name: 'Or add a new passkey' });
+    const code = section.getByLabel('Code from your authenticator app, or a recovery code');
+    const add = section.getByRole('button', { name: 'Add a new passkey' });
+    await code.fill('aaaaa-aaaaa');
+    await add.click();
+    const summary = page.getByRole('region', { name: 'Adding a passkey didn’t work' });
+    await expect(summary).toContainText('The code is incorrect');
+    await expect(summary).toBeFocused();
+    await expect(code).toHaveAttribute('aria-invalid', 'true');
+    await expectAccessible(page, 'wrong code for a passkey');
+
+    // The browser makes none the first time, as when the person cancels.
+    await page.evaluate(() => {
+      const { credentials } = navigator;
+      const create = credentials.create.bind(credentials);
+      credentials.create = () => {
+        credentials.create = create;
+        return Promise.reject(new DOMException('Cancelled', 'NotAllowedError'));
+      };
+    });
+    await code.fill(recoveryCode);
+    await add.click();
+    await expect(summary).toContainText('No passkey was added. Try again.');
+    await expect(code).toHaveCount(0);
+
+    // The passkey is registered, but the browser gets no clear answer: none at all on a phone, a
+    // server error on a desktop. The link is used up by then.
+    const lost = test.info().project.name === 'phone';
+    await page.route('**/reset-password/passkey', async (route) => {
+      await route.fetch();
+      if (lost) await route.abort();
+      else await route.fulfill({ status: 500, json: { message: 'Internal Error' } });
+    });
+    await add.click();
+    await expect(summary).toContainText('We can’t tell whether the passkey was added.');
+    await expect(code).toHaveValue('');
+    await expectAccessible(page, 'a passkey that may have been added');
+    await page.goto('/sign-in');
+    await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+    await expect(page).toHaveURL('/security');
+  });
+});

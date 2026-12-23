@@ -79,7 +79,13 @@ const listed = (passkeys: Awaited<ReturnType<typeof accountPasskeys>>, now: Temp
 const shown = ({ uri, key }: TwoFactorSetup) => ({ qr: qrCode(uri), key });
 
 /** The pages that send someone here to confirm it's them, and come back after (ADR-0010 §6). */
-const confirmingFor = ['remove-member', 'delete-profile', 'data-export', 'delete-account'] as const;
+const confirmingFor = [
+  'remove-member',
+  'delete-profile',
+  'data-export',
+  'head-role',
+  'delete-account',
+] as const;
 
 export const load = (async ({ locals, url }) => {
   const session = signedIn(locals);

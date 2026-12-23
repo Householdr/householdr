@@ -225,8 +225,8 @@ describe('accountHouseholdList (ADR-0008 §9, clarification)', () => {
     await addMembers(ash, { name: 'Robin', role: 'adult', accountId: robin });
     await household(sam, 'Cedar Row');
     expect(await accountHouseholdList({ db }, robin)).toEqual([
-      { id: ash, name: 'Ash Lane', role: 'adult' },
-      { id: birch, name: 'Birch Court', role: 'head' },
+      { id: ash, name: 'Ash Lane', role: 'adult', settingUp: false },
+      { id: birch, name: 'Birch Court', role: 'head', settingUp: true },
     ]);
     expect(await accountHouseholdList({ db }, await newAccount())).toEqual([]);
   });

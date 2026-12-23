@@ -49,6 +49,7 @@ export const actions = {
     if (result.error === 'not-allowed') error(403);
     // What was entered stays in the form (UI-10).
     if (result.error === 'invalid') return fail(400, { values, problems: result.problems });
+    if (result.error === 'guarded') return fail(403, { values, guarded: true });
     // Their input stays, at the current version, so saving again keeps it (ADR-0019 §5).
     return fail(409, {
       values: { ...values, version: result.current.version },

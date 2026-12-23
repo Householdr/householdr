@@ -252,9 +252,10 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
     expect(await h.inIt((tx) => tx.select().from(invitations))).toEqual([]);
   });
 
-  it('makes a child an adult without a birth date, and never changes its guardians (ADR-0018 §6)', async () => {
+  it('makes a child an adult without a birth date or guardians, and the head who makes them a child again their guardian (ADR-0029)', async () => {
     const h = await plannedHousehold(db);
-    const kim = await profile(h, 'Kim', { birthDate: '2016-03-01' });
+    // 18 today.
+    const kim = await profile(h, 'Kim', { birthDate: '2008-10-08' });
     // Alex is Kim's guardian, not Robin, the head.
     const alex = await accountOf(h, h.alex);
     await h.inIt((tx) =>
@@ -264,9 +265,34 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
     );
     expect(await correct(h.head, kim, { name: 'Kim', role: 'adult' })).toEqual({ ok: true });
     expect(await stored(h, kim)).toMatchObject({ role: 'adult', birthDate: null });
+    expect(await guardiansOf(h, kim)).toEqual([]);
     const back = { name: 'Kim', role: 'child', birthDate: '2016-03-01', consent: true, version: 2 };
     expect(await correct(h.head, kim, back)).toEqual({ ok: true });
-    expect(await guardiansOf(h, kim)).toEqual([{ accountId: alex }]);
+    expect(await guardiansOf(h, kim)).toEqual([{ accountId: await accountOf(h, h.robin) }]);
+  });
+
+  it('never makes a child an adult while the birth date kept, and any sent, says under 18 (§6, clarification)', async () => {
+    const h = await plannedHousehold(db);
+    // 18 tomorrow.
+    const kim = await profile(h, 'Kim', { birthDate: '2008-10-09' });
+    const adult = { name: 'Kimi', role: 'adult' };
+    for (const sent of [adult, { ...adult, birthDate: '2010-03-01' }]) {
+      expect(await correct(h.head, kim, sent)).toEqual({
+        ok: false,
+        error: 'invalid',
+        problems: ['underAge'],
+      });
+    }
+    expect(await stored(h, kim)).toEqual({
+      name: 'Kim',
+      role: 'child',
+      birthDate: '2008-10-09',
+      version: 1,
+    });
+    expect(await h.inIt((tx) => tx.select().from(activityLog))).toEqual([]);
+    h.clock.advance({ hours: 24 });
+    expect(await correct(h.head, kim, adult)).toEqual({ ok: true });
+    expect(await stored(h, kim)).toMatchObject({ role: 'adult', birthDate: null });
   });
 
   it('refuses a role that isn’t adult or child, and a birth date that isn’t a child’s', async () => {
@@ -281,9 +307,11 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
     expect(await refused({ birthDate: '' })).toEqual(['birthDate']);
     expect(await refused({ birthDate: '2016-02-30' })).toEqual(['birthDate']);
     expect(await refused({ birthDate: '2026-10-09' })).toEqual(['birthDate']);
-    // 18 today.
-    expect(await refused({ birthDate: '2008-10-08' })).toEqual(['adult']);
     expect(await refused({ birthDate: '2008-10-09' })).toEqual({ ok: true });
+    // 18 today: an adult already isn't made a child with it.
+    const sam = await profile(h, 'Sam');
+    const sent = { name: 'Sam', role: 'child', birthDate: '2008-10-08', consent: true };
+    expect(await correct(h.head, sam, sent)).toMatchObject({ problems: ['adult'] });
   });
 
   it('changes nothing of a child with an account, until managed accounts are built', async () => {
@@ -367,7 +395,8 @@ it('never overwrites a change made since the form was loaded (ADR-0019 §5)', as
 
 it('reports the conflict before anything the form couldn’t know (ADR-0019 §5)', async () => {
   const h = await plannedHousehold(db);
-  const kim = await profile(h, 'Kim', { birthDate: '2016-03-01' });
+  // 18 today.
+  const kim = await profile(h, 'Kim', { birthDate: '2008-10-08' });
   // Made an adult's on another device; this form still has a child, who needed no consent.
   expect(await correct(h.head, kim, { name: 'Kim', role: 'adult' })).toEqual({ ok: true });
   const sent = { name: 'Kimi', role: 'child', birthDate: '2016-03-01' };
@@ -473,29 +502,34 @@ describe('the share a corrected role and age give (ADR-0001 §4, ADR-0002 §1)',
     expect(await percentNow(h, h.sam)).toBe(50);
     expect((await settled(h)).Sam).toBeCloseTo(-700 / 3);
   });
-  it('keeps a child’s share when they are made an adult, also that of one under 4, which is none', async () => {
+  it('keeps a child’s share when they are made an adult', async () => {
+    // 18 this Wednesday, after the week began.
+    const h = await published({ birthDate: '2008-10-07' });
+    expect(await correct(h.head, h.sam, { name: 'Sam', role: 'adult' })).toEqual({ ok: true });
+    expect(await percentNow(h, h.sam)).toBe(100);
+    expect(await sharesKept(h)).toEqual([
+      { fromWeek: thisWeek, percent: 94 },
+      { fromWeek: nextWeek, percent: null },
+    ]);
+    expect((await settled(h)).Sam).toBeCloseTo((-700 * 94) / 294);
+  });
+
+  it('keeps the share of the age before when only the birth date is corrected, also none under 4', async () => {
     for (const [birthDate, percent] of [
       ['2016-03-01', 49],
       ['2024-03-01', 0],
     ] as const) {
       const h = await published({ birthDate });
-      expect(await correct(h.head, h.sam, { name: 'Sam', role: 'adult' })).toEqual({ ok: true });
-      expect(await percentNow(h, h.sam)).toBe(100);
+      const older = { name: 'Sam', role: 'child', birthDate: '2012-03-01' };
+      expect(await correct(h.head, h.sam, older)).toEqual({ ok: true });
+      // 14 years old: 0.1 + 10 × 0.9 / 14.
+      expect(await percentNow(h, h.sam)).toBe(74);
       expect(await sharesKept(h)).toEqual([
         { fromWeek: thisWeek, percent },
         { fromWeek: nextWeek, percent: null },
       ]);
       expect((await settled(h)).Sam).toBeCloseTo((-700 * percent) / (200 + percent));
     }
-  });
-
-  it('keeps the share of the age before when only the birth date is corrected', async () => {
-    const h = await published({ birthDate: '2016-03-01' });
-    const older = { name: 'Sam', role: 'child', birthDate: '2012-03-01' };
-    expect(await correct(h.head, h.sam, older)).toEqual({ ok: true });
-    // 14 years old: 0.1 + 10 × 0.9 / 14.
-    expect(await percentNow(h, h.sam)).toBe(74);
-    expect((await settled(h)).Sam).toBeCloseTo((-700 * 49) / 249);
   });
 
   it('keeps it in both weeks when two published ones are still to be settled', async () => {

@@ -7,6 +7,7 @@ import {
   completionCredits,
   completions,
   credentials,
+  headProposals,
   households,
   inHousehold,
   ledgerEntries,
@@ -15,6 +16,7 @@ import {
   passkeys,
   profileGuardians,
   pushSubscriptions,
+  securityRecords,
   sentPushes,
   sessions,
   shareChanges,
@@ -87,6 +89,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'account_id version',
     why: 'an id, and how updates are made',
   },
+  'auth.security_records': {
+    in: 'occurred_at ip_address browser system',
+    out: 'id account_id',
+    why: 'ids',
+  },
   'auth.sent_pushes': { in: 'sent_at', out: 'id account_id', why: 'ids' },
   'auth.unsubscribe_tokens': {
     in: 'expires_at',
@@ -116,7 +123,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.households': {
     in: 'name',
-    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now closed_at draft_hours publish_hours rebalance version',
+    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at draft_hours publish_hours rebalance version',
     why: 'the household’s settings, not the person’s',
   },
   'public.members': {
@@ -172,6 +179,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.swaps': {
     in: 'from_member to_member give take status proposed_at answered_at',
+    out: 'id household_id',
+    why: 'ids',
+  },
+  'public.head_proposals': {
+    in: 'member_id proposed_by steps_down',
     out: 'id household_id',
     why: 'ids',
   },
@@ -345,6 +357,13 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       auth: 'secret-auth',
       createdAt: at,
     });
+    await db.insert(securityRecords).values({
+      accountId: id,
+      occurredAt: at,
+      ipAddress: '192.0.2.1',
+      browser: 'Firefox',
+      system: 'Android',
+    });
     await db.insert(sentPushes).values({ accountId: id, sentAt: at });
     await db
       .insert(unsubscribeTokens)
@@ -377,6 +396,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       newEmailToConfirm: 'new@example.org',
       signIn: { password: true, twoFactor: false, passkeys: [{ ...device, addedAt: then }] },
       sessions: [{ ...device, startedAt: then, lastUsedAt: then, until: until.toISOString() }],
+      signIns: [{ at: then, ipAddress: '192.0.2.1', ...device }],
       notificationPreferences: {
         channels: expect.any(Object) as object,
         quietHours: { start: expect.any(String) as string, end: expect.any(String) as string },
@@ -421,6 +441,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         endsAt: new Date('2026-10-08T22:00:00Z'),
       });
       await tx.insert(taskConstraints).values({ ...own, taskId: windows, constraint: 'excluded' });
+      await tx.insert(headProposals).values({ ...own, proposedBy: h.robin, stepsDown: true });
       await tx
         .insert(comparisons)
         .values({ ...own, harderTaskId: windows, easierTaskId: h.dishes, answeredAt: at });
@@ -462,6 +483,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
       },
       absences: [{ firstDay: '2026-12-24', lastDay: '2026-12-26' }],
       unavailable: [{ firstDay: '2026-10-08', lastDay: '2026-10-08' }],
+      headProposals: [{ from: { name: 'Robin' }, to: { me: true }, stepsDown: true }],
       constraints: [{ task: 'Windows', constraint: 'excluded' }],
       oneOffTasksAdded: [{ task: 'Fix the shelf', date: '2026-10-20', deadline: '2026-10-22' }],
       completions: [

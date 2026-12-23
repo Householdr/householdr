@@ -109,7 +109,7 @@ describe('the page to delete the account (ADR-0010 §10, clarification)', () => 
     expect((await currentSession(test.context.auth, headers)).session).toBeNull();
   });
 
-  it('says that a copy of the data which waits goes too, while copies are released', async () => {
+  it('says that a copy of the data which waits goes too', async () => {
     const { session } = await signedIn();
     const asked = await askDataExport({
       ...test.context,
@@ -120,10 +120,7 @@ describe('the page to delete the account (ADR-0010 §10, clarification)', () => 
       counterKey: (kind, id) => `${kind}:${id}`,
     });
     expect(asked).toMatchObject({ ok: true });
-    expect(await opened({ flags: { ...on, 'data-export': true }, session })).toMatchObject({
-      exportWaits: true,
-    });
-    expect(await opened({ flags: on, session })).toMatchObject({ exportWaits: false });
+    expect(await opened({ flags: on, session })).toMatchObject({ exportWaits: true });
   });
 
   it('keeps the choice when what it does has changed, or when none was sent', async () => {
