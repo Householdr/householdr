@@ -31,13 +31,15 @@ import { testDatabase } from '@householdr/db/testing';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
+import { deleteClosedHouseholds } from '../households/closed-households';
 import { deleteProfile } from '../households/delete-profile';
+import { deleteExpiredConsents } from '../households/expired-consents';
 import { leaveHousehold } from '../households/leave';
 import { removeMember } from '../households/remove-member';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { followTemplate } from '../testing';
+import { followTemplate, recordingLogger } from '../testing';
 import { accountExport } from './export-account';
 
 // What Download my data holds (ADR-0012 §6, clarification), on a real database (TEST-11) with a
@@ -276,7 +278,7 @@ const exported = async (h: Pick<PlannedHousehold, 'clock'>, account: string) => 
   return JSON.parse(JSON.stringify(made)) as {
     [key: string]: unknown;
     households: {
-      name: string;
+      name: string | null;
       memberships: Membership[];
       guardianOf: unknown[];
       consentsGiven: unknown[];
@@ -941,10 +943,82 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
     expect(JSON.stringify(file)).not.toContain('Robin');
   });
 
-  it('holds both memberships of someone who came back', async () => {
+  it('names nobody else in it, in any part, once the account has left (ADR-0012 §6, clarification)', async () => {
     const h = await published();
     const alex = await accountOf(h, h.alex);
-    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.alex] });
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.alex, h.robin] });
+    const at = new Date(h.clock.now().epochMilliseconds);
+    await h.inIt(async (tx) => {
+      const { rows } = await tx.execute<{ id: string }>(sql`
+        select a.id from assignments a join occurrences o on o.id = a.occurrence_id
+        order by o.date limit 1`);
+      const [give] = rows;
+      if (!give) throw new Error('No assignment');
+      await tx.insert(swaps).values({
+        householdId: h.householdId,
+        fromMember: h.alex,
+        toMember: h.robin,
+        give: give.id,
+        status: 'declined',
+        proposedAt: at,
+        answeredAt: at,
+      });
+      await tx.insert(activityLog).values([
+        {
+          householdId: h.householdId,
+          at,
+          actorId: h.robin,
+          action: 'share.changed',
+          subjectId: h.alex,
+        },
+        // Whose profile is gone: they show no differently either.
+        { householdId: h.householdId, at, actorId: h.alex, action: 'profile.corrected' },
+      ]);
+    });
+    const shared = await exported(h, alex);
+    expect(shared.households[0]?.memberships).toMatchObject([
+      {
+        completions: [
+          { doneBy: expect.arrayContaining([{ me: true }, { name: 'Robin' }]) as unknown },
+        ],
+        swaps: [{ from: { me: true }, to: { name: 'Robin' } }],
+      },
+    ]);
+    expect(JSON.stringify(shared.households)).toContain('formerMember');
+
+    await leaveHousehold(h.adult, { shownAs: 'name' });
+    const left = await exported(h, alex);
+    expect(left.households).toMatchObject([
+      {
+        name: 'Ash Lane',
+        memberships: [
+          {
+            name: 'Alex',
+            completions: [
+              {
+                loggedBy: { me: true },
+                doneBy: expect.arrayContaining([{ me: true }, { member: true }]) as unknown,
+              },
+            ],
+            swaps: [{ from: { me: true }, to: { member: true } }],
+            activity: expect.arrayContaining([
+              expect.objectContaining({ by: { member: true }, member: { me: true } }),
+              expect.objectContaining({ by: { me: true }, member: { member: true } }),
+            ]) as unknown,
+          },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(left)).not.toMatch(/Robin|formerMember/);
+    // Robin, who is still in it, sees Alex by the name they chose to keep.
+    const robins = await exported(h, await accountOf(h, h.robin));
+    expect(JSON.stringify(robins.households)).toContain('{"name":"Alex"}');
+  });
+
+  it('holds both memberships of someone who came back, who shares it again', async () => {
+    const h = await published();
+    const alex = await accountOf(h, h.alex);
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.alex, h.robin] });
     await leaveHousehold(h.adult, { shownAs: 'name' });
     await inHousehold(db, h.householdId, (tx) =>
       tx.insert(members).values({
@@ -958,7 +1032,12 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
     expect((await exported(h, alex)).households).toMatchObject([
       {
         memberships: [
-          { name: 'Alex', leftOn: '2026-10-08', shownAs: 'name' },
+          {
+            name: 'Alex',
+            leftOn: '2026-10-08',
+            shownAs: 'name',
+            completions: [{ doneBy: expect.arrayContaining([{ name: 'Robin' }]) as unknown }],
+          },
           { name: 'Lex', leftOn: null, joinedOn: '2026-10-20' },
         ],
       },
@@ -967,7 +1046,7 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
 });
 
 describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarification)', () => {
-  it('are in the export by name, with the consents it gave, also once it is in no plan there', async () => {
+  it('are in the export with the consents it gave, by name while it is in the household', async () => {
     const h = await plannedHousehold(db);
     const { householdId } = h;
     const robin = await accountOf(h, h.robin);
@@ -993,26 +1072,21 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
         lastDay: '2026-11-02',
       });
     });
-    const answersFor = {
-      guardianOf: [{ name: 'Kim' }],
+    const answersFor = (child: object) => ({
+      guardianOf: [child],
       consentsGiven: [
-        {
-          child: { name: 'Kim' },
-          givenAt: '2026-10-08T08:00:00.000Z',
-          text: 'I agree.',
-          language: 'en',
-        },
+        { child, givenAt: '2026-10-08T08:00:00.000Z', text: 'I agree.', language: 'en' },
       ],
-    };
+    });
     const file = await exported(h, robin);
-    expect(file.households).toMatchObject([answersFor]);
+    expect(file.households).toMatchObject([answersFor({ name: 'Kim' })]);
     // Nothing else of the child's: neither a birth date nor days away.
     expect(JSON.stringify(file)).not.toMatch(/2016-03-01|2026-11-0/);
 
     // Leaving before there was any history deletes their profile, yet they still answer for Kim.
     await leaveHousehold(h.head, { shownAs: 'former member' });
     expect((await exported(h, robin)).households).toEqual([
-      { name: 'Ash Lane', memberships: [], ...answersFor },
+      { name: 'Ash Lane', memberships: [], ...answersFor({ member: true }) },
     ]);
   });
 
@@ -1057,5 +1131,59 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     ]);
     // What the record keeps is shown to nobody, guardians included.
     expect(JSON.stringify(file)).not.toMatch(/Kim|2016-03-01/);
+  });
+
+  it('leave the consents it gave once their household is deleted, without its name (ADR-0012 §5, §6, clarifications)', async () => {
+    const h = await plannedHousehold(db);
+    const { householdId } = h;
+    const robin = await accountOf(h, h.robin);
+    const alex = await accountOf(h, h.alex);
+    await h.inIt(async (tx) => {
+      const [kim] = await tx
+        .insert(members)
+        .values({ householdId, name: 'Kim', role: 'child', birthDate: '2016-03-01' })
+        .returning({ id: members.id });
+      if (!kim) throw new Error('No child');
+      const child = { householdId, memberId: kim.id };
+      await tx.insert(profileGuardians).values({ ...child, accountId: robin });
+      await tx.insert(parentalConsents).values({
+        ...child,
+        givenBy: robin,
+        givenAt: new Date('2026-10-08T08:00:00Z'),
+        text: 'I agree.',
+        language: 'en',
+      });
+      const closedAt = new Date(h.clock.now().epochMilliseconds);
+      await tx.update(households).set({ closedAt });
+    });
+    h.clock.advance({ hours: 14 * 24 + 1 });
+    const worker = { db, clock: h.clock, logger: recordingLogger() };
+    await deleteClosedHouseholds(worker);
+    // One it is in comes first, by its name.
+    const birch = await plannedHousehold(db);
+    await birch.inIt((tx) =>
+      tx.update(members).set({ accountId: robin }).where(eq(members.id, birch.robin)),
+    );
+    const file = await exported(h, robin);
+    expect(file.households).toMatchObject([{ name: 'Ash Lane' }, { name: null }]);
+    expect(file.households[1]).toEqual({
+      name: null,
+      memberships: [],
+      guardianOf: [],
+      consentsGiven: [
+        {
+          child: { member: true },
+          givenAt: '2026-10-08T08:00:00.000Z',
+          text: 'I agree.',
+          language: 'en',
+        },
+      ],
+    });
+    expect(JSON.stringify(file)).not.toMatch(/Kim|2016-03-01/);
+    // Nothing of it for who gave none, nor for anyone once the records' year is over.
+    expect((await exported(h, alex)).households).toEqual([]);
+    h.clock.advance({ hours: 366 * 24 });
+    await deleteExpiredConsents(worker);
+    expect((await exported(h, robin)).households).toMatchObject([{ name: 'Ash Lane' }]);
   });
 });

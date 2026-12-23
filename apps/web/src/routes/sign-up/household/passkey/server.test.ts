@@ -31,9 +31,6 @@ const on = {
   onboarding: true,
   passkeys: true,
   'two-factor': false,
-  availability: false,
-  plans: false,
-  completions: false,
 };
 const signUpCookie = '__Host-householdr.sign-up';
 let next = 0;

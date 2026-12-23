@@ -5,11 +5,10 @@ import type { PageServerLoad } from './$types';
 
 /**
  * Every member's balance and its history, for every member (ADR-0002 §6); the guard has checked
- * that the person is one (ADR-0017 §2). The page exists only while its release flag is on
- * (CODE-20).
+ * that the person is one (ADR-0017 §2).
  */
 export const load = (async ({ locals }) => {
-  if (!locals.flags.balances || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   const context = { db, clock, ...locals.membership };
   const result = await householdBalances(context);

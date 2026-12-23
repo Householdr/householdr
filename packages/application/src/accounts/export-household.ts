@@ -29,12 +29,16 @@ import { burdenTasks, memberBurdens } from '../burdens/household-burdens';
 import { shownName } from '../households/former-members';
 import { taskNameLogged, taskNameOf, type TaskName } from '../tasks/task-name';
 
-// What a household holds of one account, for its export (ADR-0012 §6, clarification). Everyone else
-// appears by the name the household shows, and by nothing else of theirs (ADR-0018 §1): neither a
-// value of theirs, nor the exact time of something they did, which only its day tells (§3).
+// What a household holds of one account, for its export (ADR-0012 §6, clarifications). Everyone else
+// appears by the name the household shows while the account is in it, and as a member once it isn't,
+// and by nothing else of theirs (ADR-0018 §1): neither a value of theirs, nor the exact time of
+// something they did, which only its day tells (§3).
 
-/** Someone in the file: its owner, another member by name, or one who shows as a former member. */
-type Person = { me: true } | { name: string } | { formerMember: true };
+/**
+ * Someone in the file: its owner, another member by name, or one who shows as a former member. In a
+ * household the account isn't in, anyone else is only a member.
+ */
+type Person = { me: true } | { name: string } | { formerMember: true } | { member: true };
 
 type MemberRow = typeof members.$inferSelect;
 
@@ -85,6 +89,21 @@ interface Household {
   today: Temporal.PlainDate;
 }
 
+/** The consents `account` gave in the household of `tx`, for children `person` says. */
+async function consentsOf(tx: Transaction, account: string, person: Household['person']) {
+  const consents = await tx
+    .select({
+      child: parentalConsents.memberId,
+      givenAt: parentalConsents.givenAt,
+      text: parentalConsents.text,
+      language: parentalConsents.language,
+    })
+    .from(parentalConsents)
+    .where(eq(parentalConsents.givenBy, account))
+    .orderBy(asc(parentalConsents.givenAt));
+  return consents.map(({ child, ...consent }) => ({ child: person(child), ...consent }));
+}
+
 /**
  * A list's entries by the household's day (ADR-0018 §3): of a day first those that show only it, by
  * what they show, then the account's own by time. Each is made with its moment and whether it is the
@@ -104,8 +123,10 @@ function byDay<Entry>(
 }
 
 /**
- * What the household of `tx` holds of account `account`, or null if the household is gone. It is
- * read in one household's own transaction, like everything else in a household (ADR-0008 §9).
+ * What the household of `tx` holds of account `account`. Of a deleted household that is the consents
+ * the account gave, while their records are kept, without its name (ADR-0012 §5, §6, clarifications),
+ * or null if there are none. It is read in one household's own transaction, like everything else in
+ * a household (ADR-0008 §9).
  */
 export async function householdExport(
   tx: Transaction,
@@ -119,7 +140,11 @@ export async function householdExport(
   const [household] = await tx
     .select({ name: households.name, timeZone: households.timeZone })
     .from(households);
-  if (!household) return null;
+  if (!household) {
+    const consentsGiven = await consentsOf(tx, account, () => ({ member: true }));
+    if (consentsGiven.length === 0) return null;
+    return { name: null, memberships: [], guardianOf: [], consentsGiven };
+  }
   const memberships = await tx
     .select()
     .from(members)
@@ -133,6 +158,7 @@ export async function householdExport(
   );
   // More than one if it left and came back.
   const own = new Set(memberships.map(({ id }) => id));
+  const inIt = memberships.some(({ leftAt }) => leftAt === null);
   const day = (at: Date) =>
     householdDate(
       Temporal.Instant.fromEpochMilliseconds(at.getTime()),
@@ -142,6 +168,8 @@ export async function householdExport(
     twoFactor,
     person: (id) => {
       if (id !== null && own.has(id)) return { me: true };
+      // The others by name only while the account shares the household (ADR-0012 §6, clarification).
+      if (!inIt) return { member: true };
       const name = id === null ? null : names.get(id);
       return name ? { name } : { formerMember: true };
     },
@@ -154,26 +182,13 @@ export async function householdExport(
     .select({ child: profileGuardians.memberId })
     .from(profileGuardians)
     .where(eq(profileGuardians.accountId, account));
-  const consents = await tx
-    .select({
-      child: parentalConsents.memberId,
-      givenAt: parentalConsents.givenAt,
-      text: parentalConsents.text,
-      language: parentalConsents.language,
-    })
-    .from(parentalConsents)
-    .where(eq(parentalConsents.givenBy, account))
-    .orderBy(asc(parentalConsents.givenAt));
   const parts = [];
   for (const member of memberships) parts.push(await membershipExport(tx, context, member));
   return {
     name: household.name,
     memberships: parts,
     guardianOf: guarded.map(({ child }) => context.person(child)),
-    consentsGiven: consents.map(({ child, ...consent }) => ({
-      child: context.person(child),
-      ...consent,
-    })),
+    consentsGiven: await consentsOf(tx, account, context.person),
   };
 }
 

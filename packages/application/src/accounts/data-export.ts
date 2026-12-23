@@ -32,8 +32,14 @@ interface OwnExportContext extends AccountContext {
   clock: Clock;
 }
 
+/** What asking for one or downloading it needs besides (ADR-0010 §6, clarification). */
+interface RecentContext extends OwnExportContext {
+  /** Whether the account signed in, or confirmed it is them, in the last 10 minutes. */
+  recentSignIn: boolean;
+}
+
 /** What asking for one needs besides: the queue, and the keys the counts are kept under. */
-interface AskingContext extends OwnExportContext {
+interface AskingContext extends RecentContext {
   queue: JobQueue;
   counterKey: (kind: 'data-exports:hour' | 'data-exports:day', account: string) => string;
 }
@@ -76,17 +82,21 @@ async function stateOf(context: OwnExportContext): Promise<DataExportState> {
   return row.downloaded ? 'downloaded' : 'ready';
 }
 
-type DataExportResult = { ok: true; state: DataExportState } | { ok: false; error: 'not-allowed' };
+type DataExportResult =
+  /** With whether to confirm it is them before asking for one or downloading it (ADR-0010 §6). */
+  { ok: true; state: DataExportState; confirm: boolean } | { ok: false; error: 'not-allowed' };
 
 /** Where the account's own export stands, for its page (ADR-0012 §6). */
-export async function dataExportOf(context: OwnExportContext): Promise<DataExportResult> {
+export async function dataExportOf(context: RecentContext): Promise<DataExportResult> {
   if (!mayExport(context)) return { ok: false, error: 'not-allowed' };
-  return { ok: true, state: await stateOf(context) };
+  return { ok: true, state: await stateOf(context), confirm: !context.recentSignIn };
 }
 
 type AskDataExportResult =
   | { ok: true }
   | { ok: false; error: 'not-allowed' }
+  /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6, clarification). */
+  | { ok: false; error: 'not-recent' }
   /** There is one already, being built or not downloaded yet. */
   | { ok: false; error: 'waiting' }
   /** The account asked too often: try again later (ADR-0017 §5). */
@@ -96,10 +106,12 @@ type AskDataExportResult =
  * Asks for the account's export, which the worker builds (ADR-0012 §6, clarification). There is one
  * at a time: a new one replaces the last once that was downloaded or has expired, and of two asked
  * for at once only one goes through. Each sends an e-mail, so an account asks at most 3 times an
- * hour and 12 a day, apart from the e-mails anyone can send to its address (SEC-9, ADR-0017 §5).
+ * hour and 12 a day, apart from the e-mails anyone can send to its address (SEC-9, ADR-0017 §5). It
+ * needs a recent sign-in (ADR-0010 §6, clarification).
  */
 export async function askDataExport(context: AskingContext): Promise<AskDataExportResult> {
   if (!mayExport(context)) return { ok: false, error: 'not-allowed' };
+  if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
   const { db, account, queue, counterKey } = context;
   const state = await stateOf(context);
   // Before counting, so asking for one that is there already uses nothing up.
@@ -141,14 +153,20 @@ export async function askDataExport(context: AskingContext): Promise<AskDataExpo
 type DownloadDataExportResult =
   | { ok: true; file: string }
   | { ok: false; error: 'not-allowed' }
+  /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6, clarification). */
+  | { ok: false; error: 'not-recent' }
   /** None that is built and hasn't expired. */
   | { ok: false; error: 'not-found' };
 
-/** The account's own export, which counts as downloaded from now on (ADR-0012 §6, clarification). */
+/**
+ * The account's own export, which counts as downloaded from now on (ADR-0012 §6, clarification). It
+ * needs a recent sign-in (ADR-0010 §6, clarification).
+ */
 export async function downloadDataExport(
-  context: OwnExportContext,
+  context: RecentContext,
 ): Promise<DownloadDataExportResult> {
   if (!mayExport(context)) return { ok: false, error: 'not-allowed' };
+  if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
   const [row] = await context.db
     .update(dataExports)
     .set({ downloaded: true })

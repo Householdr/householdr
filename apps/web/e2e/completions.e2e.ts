@@ -4,14 +4,12 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // Marking the tasks of this week's published plan done, and undoing it (ADR-0006 §4): one tap for
 // one's own, a choice of who did it for anything else, the day for others and the time for those
 // it credits only (ADR-0018 §3), and the activity log's "to whom" (ADR-0018 §5). Two members at
-// once (TEST-10). Behind its release flag (CODE-20). The test helpers publish this week's plan as
-// starting now and publishing it do (`start.e2e.ts`).
+// once (TEST-10). The test helpers publish this week's plan as starting now and publishing it do
+// (`start.e2e.ts`).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  plans: true,
-  completions: true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -301,21 +299,4 @@ test('what next week’s draft takes over is still this week’s to do, and done
     'Points',
   );
   await expectAccessible(page, 'carried over and done');
-});
-
-test('nothing can be marked done while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}, testInfo) => {
-  await forceFlags(context, baseURL, { ...flags, completions: false });
-  const { id } = await household(accounts, account.email, testInfo, account.password);
-  await signIn(page, account, `/households/${id}`);
-  const week = await thisWeek(page, id);
-  await expect(week.getByRole('listitem').first()).toBeVisible();
-  await expect(week.getByRole('button')).toHaveCount(0);
-  await expect(week.getByRole('checkbox')).toHaveCount(0);
-  await expect(week.getByText('Someone did it?')).toHaveCount(0);
 });
