@@ -50,7 +50,6 @@ const on = {
   'morning-email': true,
   'plan-change-notifications': false,
   reminders: false,
-  'security-txt': false,
   swaps: false,
   'profile-corrections': false,
   'profile-deletion': false,
