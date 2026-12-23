@@ -1,5 +1,5 @@
 import { assignments, households, members, occurrences, type Transaction } from '@householdr/db';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { notifyHeadRole, notifyMembershipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
@@ -101,9 +101,15 @@ export async function endOwnMembership(
   return { ok: true };
 }
 
-/** Closes the household: nobody opens it any more, and it is deleted 14 days later (ADR-0018 §2). */
+/**
+ * Closes the household: nobody opens it any more, and it is deleted 14 days later (ADR-0018 §2). One
+ * closed already keeps the moment it was.
+ */
 export async function closeHousehold(tx: Transaction, now: Temporal.Instant) {
-  await tx.update(households).set({ closedAt: new Date(now.epochMilliseconds) });
+  await tx
+    .update(households)
+    .set({ closedAt: new Date(now.epochMilliseconds) })
+    .where(isNull(households.closedAt));
   // The clean-up of what the morning e-mails' lists keep visits it no more (ADR-0012 §1).
   await tx.update(occurrences).set({ listedFor: null }).where(isNotNull(occurrences.listedFor));
   await tx.update(assignments).set({ unlistedOn: null }).where(isNotNull(assignments.unlistedOn));

@@ -106,8 +106,24 @@ export async function suspendAccount(
   }
 }
 
+/**
+ * Whether the account is suspended, and stays so until `tx` ends: lifting it waits for that. Its
+ * caller holds the account.
+ */
+export async function holdSuspension(tx: Transaction, accountId: string) {
+  const open = await tx
+    .select({ id: suspensions.id })
+    .from(suspensions)
+    .where(and(eq(suspensions.accountId, accountId), isNull(suspensions.endedAt)))
+    .for('update');
+  return open.length > 0;
+}
+
 /** The account the operator named, and whether it is suspended. */
-async function theAccount(tx: Transaction, named: Parameters<typeof isAccountNamed>[0]) {
+export async function theAccount(
+  tx: Database | Transaction,
+  named: Parameters<typeof isAccountNamed>[0],
+) {
   const [account] = await tx
     .select({ id: accounts.id, suspended: accountSuspended(accounts.id) })
     .from(accounts)
