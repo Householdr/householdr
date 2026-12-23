@@ -1,5 +1,5 @@
 {
-  "id": "30f23bff-cbdf-4a3e-9bec-0880d9a909f4",
+  "id": "edd963c4-1323-4ea7-b9aa-cec890f669d7",
   "prevId": "4db69058-a560-4520-9bb1-e24e350f62ec",
   "version": "7",
   "dialect": "postgresql",
@@ -1476,6 +1476,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "by_operator": {
+          "name": "by_operator",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -4129,7 +4136,7 @@
       "checkConstraints": {
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",

@@ -15,7 +15,15 @@ afterAll(() => test.close());
 
 const released = settableFlags({ 'account-suspension': true });
 const run = (line: string, flags: Flags = released) =>
-  operate({ db: test.context.db, clock: test.context.clock, flags }, line.split(' '));
+  operate(
+    {
+      db: test.context.db,
+      clock: test.context.clock,
+      flags,
+      origin: 'https://householdr.example.org',
+    },
+    line.split(' '),
+  );
 
 let next = 0;
 /** Robin, whose account heads Ash Lane alone. */
@@ -79,6 +87,35 @@ describe('the operator’s commands', () => {
     });
     await run(suspend);
     expect(await run(`lift --email ${email}`, settableFlags())).toMatchObject({ ok: true });
+  });
+
+  it('invite the head of a paused household again, and close one once confirmed (ADR-0030 §4)', async () => {
+    const { email, household } = await head();
+    const inviting = `invite-head --household ${household} --email ${email}`;
+    expect(await run(inviting)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
+    await run(`suspend --email ${email} --reason lost-access --case 8 --confirm`);
+    expect(await run(inviting)).toEqual({
+      ok: true,
+      lines: [
+        expect.stringMatching(/^Link, once, until 2/) as string,
+        expect.stringMatching(
+          /^https:\/\/householdr\.example\.org\/invitations\/[\w-]{43}$/,
+        ) as string,
+      ],
+    });
+    const closing = `close --household ${household}`;
+    const since = expect.stringMatching(/^Paused since 2/) as string;
+    for (let i = 0; i < 2; i++) {
+      expect(await run(closing)).toEqual({
+        ok: true,
+        lines: [since, expect.stringMatching(/^Nothing has changed/) as string],
+      });
+    }
+    expect(await run(`${closing} --confirm`)).toEqual({
+      ok: true,
+      lines: [since, 'Closed. It is deleted in 14 days.'],
+    });
+    expect(await run(closing)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
   });
 
   it('say how they are typed when they can’t be read', async () => {

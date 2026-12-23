@@ -1,0 +1,1 @@
+ALTER TABLE "invitations" ADD COLUMN "by_operator" boolean DEFAULT false NOT NULL;

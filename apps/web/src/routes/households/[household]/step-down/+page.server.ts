@@ -5,7 +5,7 @@ import type { Actions, PageServerLoad } from './$types';
 
 /** What stepping down does, and for the last head, who can become head (ADR-0018 §4). */
 export const load = (async ({ locals }) => {
-  const result = await stepDownOptions(await signInContext(locals, 'head-proposals'));
+  const result = await stepDownOptions(await signInContext(locals));
   if (!result.ok) error(403);
   const { household, expected, successors, needsTwoFactors, confirm } = result;
   return {
@@ -23,7 +23,7 @@ const sent = (value: FormDataEntryValue | null) => (typeof value === 'string' ? 
 export const actions = {
   // Steps down, at once or once the successor they ask accepts (ADR-0018 §4, clarification).
   default: async ({ locals, params, request }) => {
-    const context = await signInContext(locals, 'head-proposals');
+    const context = await signInContext(locals);
     const form = await request.formData();
     // What the page they sent said, not what holds now, as for leaving (ADR-0018 §2).
     const [expected, successor] = [sent(form.get('expected')), sent(form.get('successor'))];
