@@ -142,7 +142,11 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
 
   it('run only for who was granted them, and find their tables in our schema alone', async () => {
     // Every one in the database that runs with its owner's rights, so a new one is covered by itself.
-    const { rows } = await db.execute<{ name: string; anyone: boolean; settings: string[] }>(sql`
+    const { rows } = await db.execute<{
+      name: string;
+      anyone: boolean;
+      settings: string[] | null;
+    }>(sql`
       select p.oid::regprocedure::text as name,
         has_function_privilege('public', p.oid, 'execute') as anyone,
         p.proconfig as settings
