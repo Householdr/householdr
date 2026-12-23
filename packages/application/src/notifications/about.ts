@@ -38,9 +38,9 @@ export type TaskWindow = TaskName & { start: Temporal.Instant; end: Temporal.Ins
  * (ADR-0018 §8). That a member is no longer in the household names them as the household's history
  * does, none for a former member who didn't choose their name (ADR-0014 §2, clarification), and so
  * does the end of a guardianship the member whose profile became an adult's (ADR-0029), and turning
- * 18 who did (ADR-0010 §7). Being
- * named or proposed as head needs nothing more: the reader is who was. A reminder names the
- * reader's tasks to do, soonest due first, and by when: none if they were removed since.
+ * 18 who did (ADR-0010 §7). Being named or proposed as head needs nothing more: the reader is who
+ * was. A reminder names the reader's tasks to do, soonest due first, and by when: none if they were
+ * removed since.
  */
 export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDateTime> =
   | { kind: 'plan.drafted' | 'plan.published'; week: PlanDays<Day> }
