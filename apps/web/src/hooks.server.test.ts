@@ -121,6 +121,8 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/invitation/passkey',
       '/change-email/[token]',
       '/change-email',
+      '/approve-device/[code]',
+      '/approve-device',
     ]) {
       const headers = (await respond(harden, {}, {}, {}, route)).headers;
       expect(headers.get('referrer-policy')).toBe('same-origin');
@@ -252,6 +254,9 @@ describe('the guard (ADR-0017 §2)', () => {
       '/sign-in/passkey/options',
       '/sign-in/passkey',
       '/sign-in/two-factor',
+      '/sign-in/device',
+      '/sign-in/device/session',
+      '/approve-device/[code]',
       '/forgot-password',
       '/reset-password',
       '/reset-password/passkey/options',
