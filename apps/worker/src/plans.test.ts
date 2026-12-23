@@ -372,3 +372,47 @@ describe('deleting expired consent records (ADR-0012 §5, clarifications)', () =
     }
   });
 });
+
+describe('deleting closed households (ADR-0012 §6, ADR-0018 §2, clarifications)', () => {
+  it('is what the worker does with the scheduled job, whatever the flags', async () => {
+    const clock = settableClock(Temporal.Instant.from(draftTime));
+    const { db } = test.context;
+    const { householdId } = await started(db, clock);
+    /** How many rows one statement touches under the household's row-level security. */
+    const inIt = async (statement: string, values: unknown[] = []) => {
+      const client = await db.$client.connect();
+      try {
+        await client.query('begin');
+        await client.query("select set_config('householdr.household_id', $1, true)", [householdId]);
+        const { rowCount } = await client.query(statement, values);
+        await client.query('commit');
+        return rowCount;
+      } finally {
+        client.release();
+      }
+    };
+    expect(await inIt('update households set closed_at = $1', [draftTime])).toBe(1);
+    const queue = await workQueues({
+      ...test.context,
+      clock,
+      flags: settableFlags(),
+      mailer: recordingMailer(),
+      push: null,
+      origin: 'https://householdr.example.org',
+    });
+    const run = async () => {
+      await queue.send('closed-households', {});
+      expect(await queue.drain('closed-households')).toMatchObject({ failed: 0 });
+    };
+    try {
+      clock.advance({ hours: 14 * 24 });
+      await run();
+      expect(await inIt('select 1 from households')).toBe(1);
+      clock.advance({ seconds: 1 });
+      await run();
+      expect(await inIt('select 1 from households')).toBe(0);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+});
