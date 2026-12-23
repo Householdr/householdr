@@ -210,6 +210,20 @@ const alexsQuietHours = async (h: PlannedHousehold, quietStart: string, quietEnd
 
 const whom = async (h: PlannedHousehold) => (await remindersIn(h)).map(({ member }) => member);
 
+/** On Sunday 18 October from 20:00 until `toTime` on Monday, in both weeks' plans. */
+const overnight = async (toTime: string) => {
+  const task = {
+    ...daily('Watch the oven', '20:00', toTime),
+    frequency: 'weekly',
+    start: '2026-10-18',
+    toDay: 1,
+  };
+  const { h, account, context } = await household([task], [week, '2026-10-19']);
+  const carry = (first: string, second: string) =>
+    carriedOver(h, { task: task.name, day: task.start, first, second });
+  return { h, account, context, carry };
+};
+
 const giveAlex = async (h: PlannedHousehold, task: string, day: string) => {
   const { id, version } = await assignmentOf(h, task, day);
   expect(await moveAssignment(h.head, { assignment: id, version, member: h.alex })).toEqual({
@@ -235,7 +249,7 @@ const cannot = (h: PlannedHousehold, until: Temporal.Instant) =>
 const whileWaiting = async <T>(
   first: (db: Database) => Promise<unknown>,
   second: () => Promise<T>,
-  meanwhile?: () => void,
+  meanwhile?: (db: Database) => unknown,
 ) => {
   const { waiting } = await db.transaction(async (tx) => {
     await first(tx as unknown as Database);
@@ -249,7 +263,7 @@ const whileWaiting = async <T>(
       return rows[0]?.count ?? 0;
     };
     while ((await blocked()) < 1) await new Promise((resolve) => setTimeout(resolve, 5));
-    meanwhile?.();
+    await meanwhile?.(tx as unknown as Database);
     return { waiting };
   });
   return waiting;
@@ -403,19 +417,6 @@ describe('queueDueReminders (ADR-0014 §4, §7)', () => {
   });
 
   describe('for a task carried over into the next week’s plan (ADR-0002 §2, ADR-0006 §4)', () => {
-    /** On Sunday 18 October from 20:00 until `toTime` on Monday, in both weeks' plans. */
-    const overnight = async (toTime: string) => {
-      const task = {
-        ...daily('Watch the oven', '20:00', toTime),
-        frequency: 'weekly',
-        start: '2026-10-18',
-        toDay: 1,
-      };
-      const { h, context } = await household([task], [week, '2026-10-19']);
-      const carry = (first: string, second: string) =>
-        carriedOver(h, { task: task.name, day: task.start, first, second });
-      return { h, context, carry };
-    };
     /** Sunday 20:00, and Monday 11:00, an hour before it closes at 12:00. */
     const sunday = at('2026-10-18T18:00:00Z');
     const mondayAfter = at('2026-10-19T09:00:00Z');
@@ -712,24 +713,27 @@ describe('the daily ceiling’s room for reminders (ADR-0014 §4, clarification)
     await sent(account, h, 3);
     const job = await published(h);
     // The push has read nothing of the plans yet, and goes on once the tick has committed.
-    const push = await db.transaction(async (tx) => {
-      await tx.execute(sql`lock table ${plans} in access exclusive mode`);
-      const deciding = preparePush(context, job);
-      const waiting = async () => {
-        const { rows } = await db.execute<{ count: number }>(
-          sql`select count(distinct pid)::int as count
-            from pg_locks join pg_stat_activity using (pid)
-            where not granted and datname = current_database()`,
-        );
-        return rows[0]?.count ?? 0;
-      };
-      while ((await waiting()) < 1) await new Promise((resolve) => setTimeout(resolve, 5));
-      await queueDueReminders({ ...context, db: tx as unknown as Database });
-      return { deciding };
-    });
+    const push = await whileWaiting(
+      (tx) => tx.execute(sql`lock table ${plans} in access exclusive mode`),
+      () => preparePush(context, job),
+      (tx) => queueDueReminders({ ...context, db: tx }),
+    );
     // 3 went, the first reminder is to go now and the second at 18:00.
-    expect(await push.deciding).toBeNull();
+    expect(push).toBeNull();
     expect(await remindersIn(h)).toHaveLength(1);
+  });
+
+  it('counts one carried over for whoever has it this week (ADR-0002 §2)', async () => {
+    // Monday 10:00, with its reminder of 11:00 to come and 4 pushes gone.
+    const beforeIt = at('2026-10-19T08:00:00Z');
+    for (const isRobins of [true, false]) {
+      const { h, account, context, carry } = await overnight('12:00');
+      await carry(isRobins ? h.alex : h.robin, isRobins ? h.robin : h.alex);
+      goTo(h, beforeIt);
+      await sent(account, h, 4);
+      const push = await preparePush(context, await published(h));
+      expect(push === null).toBe(isRobins);
+    }
   });
 
   it('counts those from the account’s other households', async () => {
