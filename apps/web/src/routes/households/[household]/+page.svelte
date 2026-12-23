@@ -159,6 +159,25 @@
     </section>
   {/if}
 
+  <!-- A head started deleting the household: the others confirm it, or any of them cancels it
+       (ADR-0012 §6, clarification). -->
+  {#if data.deletion}
+    <section aria-labelledby="deletion" class="flex flex-col gap-2 rounded-lg border p-4">
+      <h2 id="deletion" class="text-lg font-semibold">{m['household.deletion-title']()}</h2>
+      <p>
+        {data.deletion.agreed ? m['household.deletion-agreed']() : m['household.deletion-asked']()}
+      </p>
+      {#if data.deletion.mayAct}
+        <a
+          href={resolve('/households/[household]/delete', params)}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['household.deletion-link']()}
+        </a>
+      {/if}
+    </section>
+  {/if}
+
   <!-- Head powers wait for two factors (ADR-0010 §3, ADR-0018 §2), and for 7 days after a recovery
        with a code (ADR-0030 §2). -->
   {#if data.needsTwoFactors && data.waitDays}

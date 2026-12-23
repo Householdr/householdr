@@ -1,7 +1,7 @@
 import {
   categoryOf,
+  isChosen,
   type ChannelChoice,
-  type ChosenKind,
   type NotificationCategory,
   type QuietHours,
 } from './preferences';
@@ -214,7 +214,7 @@ export function netChanges(gathered: Iterable<string>, changed: Iterable<string>
 
 /** What decides how a member gets a notification. */
 export interface Reach {
-  /** What the member chose for its category (ADR-0014 §3), `categoryOf` its kind. */
+  /** How the member gets its kind, as `choiceFor` says (ADR-0014 §3). */
   choice: ChannelChoice;
   /** Children get no chore e-mail (ADR-0014 §3, ADR-0012 §7). */
   child: boolean;
@@ -230,10 +230,17 @@ export interface Reach {
  * it; e-mailed if they chose e-mail, or chose push without having it, for a row that falls back,
  * with the fallback on. Never e-mailed to a child.
  */
-export function channelsFor(kind: ChosenKind, reach: Reach): { push: boolean; email: boolean } {
+export function channelsFor(
+  kind: NotificationKind,
+  reach: Reach,
+): { push: boolean; email: boolean } {
   const wantsPush = reach.choice === 'push' || reach.choice === 'push-and-email';
   const wantsEmail = reach.choice === 'email' || reach.choice === 'push-and-email';
   const fallback =
-    wantsPush && !reach.hasPush && reach.emailFallback && fallsBack[categoryOf(kind)];
+    wantsPush &&
+    !reach.hasPush &&
+    reach.emailFallback &&
+    isChosen(kind) &&
+    fallsBack[categoryOf(kind)];
   return { push: wantsPush && reach.hasPush, email: !reach.child && (wantsEmail || fallback) };
 }

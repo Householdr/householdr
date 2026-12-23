@@ -328,6 +328,8 @@ describe('channelsFor (ADR-0014 §3, §5)', () => {
     // Being named head falls back, as the catalogue says.
     expect(channelsFor('head.named', without)).toEqual({ push: false, email: true });
     expect(channelsFor('reminder.due', without)).toEqual({ push: false, email: true });
+    // A kind the member doesn't choose has the catalogue's channels, so nothing to fall back to.
+    expect(channelsFor('membership.ended', without)).toEqual({ push: false, email: false });
     expect(channelsFor('plan.published', { ...without, emailFallback: false })).toEqual({
       push: false,
       email: false,

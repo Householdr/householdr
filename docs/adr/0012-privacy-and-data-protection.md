@@ -236,6 +236,9 @@ touches it, and how people exercise their rights.
 > and whether the head steps down, until it is answered, withdrawn or lapsed
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3, clarification).
 
+> **Clarification (2026-12-23):** a **head's** record also keeps whether they agreed to delete the
+> household (§6), until that is cancelled or lapses, the household is restored, or it is deleted.
+
 > **Clarification (2026-12-23):** a **member's** record also keeps when an account was last unlinked from
 > it, to hide the exact completion times and the points of each task from before
 > ([ADR-0030](0030-recovery-codes-for-every-account.md) §3), and an **invitation** which head invited
@@ -501,6 +504,21 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > **Clarification (2026-12-23):** when a suspension pauses a household whose deletion had already
 > started ([ADR-0018](0018-household-safety.md) §8, clarification), its 14 days stand still until one
 > of its heads can act as head again, not only until it resumes. Its heads can restore it then.
+
+> **Clarification (2026-12-23):** what follows when the heads change while a household is being deleted:
+>
+> - When the last head who hadn't agreed yet **leaves**, **deletes their account** or **steps down**,
+>   the household closes, as every head left agreed. The page says so beforehand, and they still
+>   choose how the history shows them. During the 7 days after a recovery with a code, it waits as
+>   other risky actions do ([ADR-0030](0030-recovery-codes-for-every-account.md) §2).
+> - When the only head who agreed does so, the deletion **lapses**.
+> - When a head is **suspended** ([ADR-0018](0018-household-safety.md) §8), or declines being head
+>   after being named ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3), the
+>   deletion is **cancelled**, and the other heads can start again.
+> - In a household that has **closed**, a membership that ends changes nothing else: nobody becomes
+>   head, nothing is planned again, and the 14 days run on.
+> - Heads always get the notice that it started, by push and in the morning e-mail, whatever they
+>   chose for other notifications.
 
 ### 7. Children
 

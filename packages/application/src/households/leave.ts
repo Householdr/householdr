@@ -3,9 +3,8 @@ import { can, supportServiceIn, type SupportService } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { memberWaits, type MayWait, type RecoveryWaits } from '../accounts/recovery-wait';
-import { endOwnMembership, outcomeOf } from './end-own-membership';
+import { endOwnMembership, leavingOutcome } from './end-own-membership';
 import { isCurrentMember } from './former-members';
-import { isLastHead, successors } from './succession';
 import type { HouseholdContext } from './membership';
 
 /**
@@ -18,11 +17,17 @@ import type { HouseholdContext } from './membership';
 const leaving = v.object({
   shownAs: v.picklist(['former member', 'name']),
   successor: v.optional(v.union([v.literal(''), v.pipe(v.string(), v.uuid())]), ''),
-  expected: v.optional(v.union([v.picklist(['', 'closes']), v.pipe(v.string(), v.uuid())]), ''),
+  expected: v.optional(
+    v.union([v.picklist(['', 'closes', 'agreed']), v.pipe(v.string(), v.uuid())]),
+    '',
+  ),
 });
 
 type LeaveHouseholdResult =
-  /** `closed` when leaving closed the household, as nobody with an account was left to head it. */
+  /**
+   * `closed` when leaving closed the household, as nobody with an account was left to head it, or
+   * every other head had agreed to delete it.
+   */
   | { ok: true; closed?: true }
   /**
    * Not a member who can leave on their own: a child can't (ADR-0010 §10), or they left a moment
@@ -45,7 +50,8 @@ type LeaveHouseholdResult =
  * at that moment, to whoever they named, who is asked later whether they take it on, or else to the
  * adult with an account longest in the household. With no other adult with an account to become
  * head, leaving closes the household at that moment: nobody can open it any more, and nothing is
- * planned or sent for it (ADR-0018 §2, clarification). Leaving does what the page said, or changes
+ * planned or sent for it (ADR-0018 §2, clarification). So it does when every other head agreed to
+ * delete it, who can restore it (ADR-0012 §6, clarification). Leaving does what the page said, or changes
  * nothing, so the page can say how it is now: that the household closes or stays, and who becomes
  * head by the rule. The household sees only that they are no longer in it, and who its heads are:
  * nothing is logged, and only its heads are told, in the app, that the membership ended; not even
@@ -66,7 +72,7 @@ export async function leaveHousehold(
   const { shownAs, successor, expected } = parsed.output;
   return inHousehold(context.db, householdId, async (tx) => {
     // Only what the page said is done, so this is asked for whatever closes the household.
-    const mayWait = expected === 'closes' && !context.byOperator;
+    const mayWait = (expected === 'closes' || expected === 'agreed') && !context.byOperator;
     if (mayWait && (await memberWaits(tx, context.clock, self.id))) {
       return { ok: false, error: 'recovery-wait' } as const;
     }
@@ -91,7 +97,7 @@ type LeaveOptionsResult =
        * warns of (ADR-0018 §2, clarification).
        */
       successors: { id: string; name: string }[] | null;
-      /** What the page says leaving does to the household, which it sends back (`outcomeOf`). */
+      /** What the page says leaving does to the household, which it sends back (`leavingOutcome`). */
       expected: string;
       /** The support service of the household's country, if there is one (ADR-0018 §8). */
       support: SupportService | null;
@@ -121,15 +127,13 @@ export async function leaveOptions(context: HouseholdContext): Promise<LeaveOpti
       .from(members)
       .where(and(eq(members.id, self.id), isCurrentMember));
     if (!own) return { ok: false, error: 'not-allowed' };
-    const candidates = (await isLastHead(tx, own))
-      ? await successors(tx, { suspended: 'if nobody else' })
-      : null;
+    const { outcome, candidates } = await leavingOutcome(tx, own);
     return {
       ok: true,
       household: household.name,
       name: own.name,
       successors: candidates,
-      expected: outcomeOf(candidates),
+      expected: outcome,
       support: supportServiceIn(household.country) ?? null,
     };
   });

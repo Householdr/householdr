@@ -18,6 +18,7 @@ import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
+import { agreeToDeletion, cancelHouseholdDeletion } from '../households/delete-household';
 import { leaveHousehold } from '../households/leave';
 import { answerHeadRole } from '../households/succession';
 import { draftPlan } from '../plans/draft-plan';
@@ -326,6 +327,35 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     night.h.clock.advance(night.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
     expect(await preparePush(night.context, held)).toBeNull();
     expect(await dueAt(night.h, held.notification)).toBeNull();
+  });
+
+  it('pushes that a head started deleting the household whatever they chose, until it is cancelled', async () => {
+    const starting = async () => {
+      const made = await household();
+      const { h, account } = made;
+      await choose(account, { channels: { head: 'app' } });
+      h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+      await h.inIt((tx) => tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex)));
+      const member = { ...h.adult.member, role: 'head' as const, twoFactor: true };
+      const alex = { ...h.adult, member, recentSignIn: true };
+      expect((await agreeToDeletion(alex, { step: 'start' })).ok).toBe(true);
+      const [told] = await h.inIt((tx) =>
+        tx
+          .select({ id: notifications.id })
+          .from(notifications)
+          .where(eq(notifications.kind, 'deletion.started')),
+      );
+      if (!told) throw new Error('Robin isn’t told');
+      const context = { ...made.context, flags: settableFlags({ 'household-deletion': true }) };
+      return { ...made, context, alex, job: { household: h.householdId, notification: told.id } };
+    };
+    const started = await starting();
+    expect(await preparePush(started.context, started.job)).toMatchObject({
+      about: { kind: 'deletion.started' },
+    });
+    const cancelled = await starting();
+    expect(await cancelHouseholdDeletion(cancelled.alex)).toEqual({ ok: true });
+    expect(await preparePush(cancelled.context, cancelled.job)).toBeNull();
   });
 
   it('pushes a changed plan once its 5 minutes are over, saying how many tasks (clarification)', async () => {
