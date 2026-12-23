@@ -18,7 +18,7 @@
 | [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted |
 | [0015](0015-feature-flags-and-experiments.md) | Feature flags, segments and experiments (public copy; how our Flipt runs is private) | Accepted |
 | [0016](0016-localisation.md) | Localisation | Accepted |
-| [0017](0017-security-baseline.md) | Security baseline | Accepted |
+| [0017](0017-security-baseline.md) | Security baseline | Accepted, superseded in part by 0031 |
 | [0018](0018-household-safety.md) | Safety inside the household | Accepted, superseded in part by 0029 and 0030 |
 | [0019](0019-live-updates-and-concurrent-edits.md) | Live updates and concurrent edits | Accepted |
 | 0020 | Hosting and operations | Private |
@@ -32,6 +32,7 @@
 | [0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) | E-mail address changes are one-way, and sign-in changes ask for a factor | Accepted, superseded in part by 0030 |
 | [0029](0029-guardians-approve-changes-to-a-childs-profile.md) | Every guardian approves a change to a child's profile | Accepted |
 | [0030](0030-recovery-codes-for-every-account.md) | Recovery codes for every account, and the way back without them | Accepted |
+| [0031](0031-the-proxy-limits-requests-in-general.md) | The proxy limits requests in general | Accepted |
 
 ## Planned
 
