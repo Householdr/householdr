@@ -174,9 +174,11 @@ test('someone new creates an account with a passkey from the link, and joins', a
   browser,
   accounts,
   account,
+  baseURL,
 }, testInfo) => {
   const { id, link } = await inviteKim(page, accounts, account);
   const invitee = await someoneElse(browser);
+  await forceFlags(invitee.context(), baseURL, { ...flags, walkthrough: true });
   await withAuthenticator(invitee);
   const email = `${testInfo.testId}-sam@example.org`;
   await confirmNewAddress(invitee, link, email);
@@ -204,6 +206,9 @@ test('someone new creates an account with a passkey from the link, and joins', a
   await expect(invitee.getByRole('list', { name: 'Your recovery codes' })).toBeVisible();
   await expectAccessible(invitee, 'recovery codes');
   await passRecoveryCodes(invitee);
+  // How the app works comes first (ADR-0007 §5).
+  await expect(invitee).toHaveURL('/how-it-works');
+  await invitee.getByRole('link', { name: 'To your household' }).first().click();
   await expect(invitee).toHaveURL(`/households/${id}`);
   await expect(membersOf(invitee)).toHaveText([/Robin\s*Head/, /Kim \(you\)\s*Adult/]);
   await expectAccessible(invitee, 'joined');

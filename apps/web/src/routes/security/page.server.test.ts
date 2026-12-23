@@ -77,6 +77,7 @@ const on = {
   onboarding: false,
   passkeys: false,
   'two-factor': false,
+  walkthrough: false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,

@@ -30,7 +30,10 @@
     <RecoveryCodes
       codes={setup.recoveryCodes}
       level={1}
-      next={{ href: resolve('/'), text: m['recovery-codes.continue']() }}
+      next={{
+        href: resolve(data.flags.walkthrough ? '/how-it-works' : '/'),
+        text: m['recovery-codes.continue'](),
+      }}
     />
   {:else}
     <h1 class="text-2xl font-semibold">{m['household-setup.title']()}</h1>

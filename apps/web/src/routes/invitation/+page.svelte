@@ -34,7 +34,9 @@
       codes={joined.recoveryCodes}
       level={1}
       next={{
-        href: resolve('/households/[household]', { household: joined.household }),
+        href: data.flags.walkthrough
+          ? resolve('/how-it-works')
+          : resolve('/households/[household]', { household: joined.household }),
         text: m['recovery-codes.continue'](),
       }}
     />

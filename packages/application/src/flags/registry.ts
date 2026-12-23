@@ -39,6 +39,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  walkthrough: {
+    kind: 'release',
+    description:
+      'The page on how the app works, right after someone creates their account and from their household’s page (ADR-0007 §5).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'push-notifications': {
     kind: 'kill-switch',
     description:

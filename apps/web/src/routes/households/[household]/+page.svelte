@@ -514,6 +514,11 @@
     <a href={resolve('/notification-settings')} class="underline underline-offset-4">
       {m['household.notification-settings']()}
     </a>
+    {#if data.flags.walkthrough}
+      <a href={resolve('/how-it-works')} class="underline underline-offset-4">
+        {m['how-it-works.link']()}
+      </a>
+    {/if}
     {#if data.mayStepDown}
       <a
         href={resolve('/households/[household]/step-down', params)}
