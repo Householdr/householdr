@@ -32,6 +32,8 @@ type ProfileToDeleteResult =
       name: string;
       /** Whether a parental consent record is kept for a year after (ADR-0012 §5). */
       consent: boolean;
+      /** Whether that record keeps a birth date too: an adult's profile has none any more. */
+      birthDate: boolean;
       /** Whether the head has to confirm it is them first (ADR-0010 §6). */
       confirm: boolean;
       /** Whether the activity log shows it: once the household has started (ADR-0018 §5). */
@@ -69,6 +71,7 @@ export async function profileToDelete(
         household: household.name,
         name: row.name,
         consent: consents.length > 0,
+        birthDate: row.birthDate !== null,
         confirm: !context.recentSignIn,
         logged: household.firstPlanWeek !== null,
       };

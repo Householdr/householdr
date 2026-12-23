@@ -21,7 +21,11 @@
   <p>{m['delete-profile.history']({ name: data.name })}</p>
   {#if data.consent}
     <!-- The consent record outlives the profile for a year (ADR-0012 §2, §5). -->
-    <p>{m['delete-profile.consent']({ name: data.name })}</p>
+    <p>
+      {data.birthDate
+        ? m['delete-profile.consent']({ name: data.name })
+        : m['delete-profile.consent-name']({ name: data.name })}
+    </p>
   {/if}
   {#if data.logged}
     <p>{m['remove.logged']()}</p>

@@ -3669,5 +3669,9 @@
   "delete-profile.consent": {
     "note": "Shown if the profile has a parental consent record, which is kept for a year after the profile is deleted (ADR-0012 §2, §5, clarifications).",
     "needsReview": ["nl"]
+  },
+  "delete-profile.consent-name": {
+    "note": "The same, for someone corrected to an adult since: the profile has no birth date any more, so only the name is kept.",
+    "needsReview": ["nl"]
   }
 }

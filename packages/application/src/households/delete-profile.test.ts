@@ -1,5 +1,6 @@
 import {
   absences,
+  accountDataHouseholds,
   accounts,
   activityLog,
   inHousehold,
@@ -205,6 +206,37 @@ describe('deleteProfile (ADR-0012 §6)', () => {
     ]);
   });
 
+  it('links no account to the household through the profile any more (ADR-0018 §2, clarification)', async () => {
+    const h = await started();
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'Pat', email: 'pat@example.org', culture: 'en-BE' })
+      .returning({ id: accounts.id });
+    if (!account) throw new Error('No account');
+    // A guardian who isn't a member, so the profile alone ties them to the household.
+    await h.inIt((tx) =>
+      tx
+        .insert(profileGuardians)
+        .values({ householdId: h.householdId, memberId: h.kim, accountId: account.id }),
+    );
+    expect(await accountDataHouseholds(db, account.id)).toEqual([h.householdId]);
+    expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+    expect(await accountDataHouseholds(db, account.id)).toEqual([]);
+    expect(await row(h, h.kim)).toMatchObject({ accountId: null, formerAccountId: null });
+  });
+
+  it('is not for someone who left, whose record stays their account’s (ADR-0018 §2)', async () => {
+    const h = await started();
+    const alex = (await row(h, h.alex))?.accountId ?? '';
+    expect(await removeMember(recently(h.head), { member: h.alex })).toEqual({ ok: true });
+    expect(await deleteProfile(recently(h.head), { member: h.alex })).toEqual({
+      ok: false,
+      error: 'not-found',
+    });
+    expect(await row(h, h.alex)).toMatchObject({ name: 'Alex', formerAccountId: alex });
+    expect(await accountDataHouseholds(db, alex)).toEqual([h.householdId]);
+  });
+
   it('settles the week with the share they had, one set before the start too (ADR-0002 §1)', async () => {
     // A child of ten has 49% by default, kept in whole percent.
     for (const [share, percent] of [
@@ -240,9 +272,15 @@ describe('deleteProfile (ADR-0012 §6)', () => {
     const settled = await started();
     settled.clock.advance({ hours: 5 * 24 });
     await settlePlanWeek(settled.scheduler, { week: thisWeek });
+    const ledger = () =>
+      settled.inIt((tx) => tx.select().from(ledgerEntries).orderBy(ledgerEntries.id));
+    const before = await ledger();
+    expect(before.map((e) => e.memberId)).toContain(settled.kim);
     expect(await deleteProfile(recently(settled.head), { member: settled.kim })).toEqual({
       ok: true,
     });
+    // The entries, theirs too, stay as they are (ADR-0002 §7).
+    expect(await ledger()).toEqual(before);
     expect(await row(settled, settled.kim)).toMatchObject({ name: '' });
     expect(await settled.inIt((tx) => tx.select().from(shareChanges))).toEqual([]);
   });
@@ -470,8 +508,17 @@ describe('profileToDelete (ADR-0012 §6)', () => {
       household: 'Ash Lane',
       name: 'Kim',
       consent: true,
+      birthDate: true,
       confirm: false,
       logged: true,
+    });
+    // Corrected to an adult, who has no birth date to keep (ADR-0012 §2, clarification).
+    await h.inIt((tx) =>
+      tx.update(members).set({ role: 'adult', birthDate: null }).where(eq(members.id, h.kim)),
+    );
+    expect(await profileToDelete(recently(h.head), { member: h.kim })).toMatchObject({
+      consent: true,
+      birthDate: false,
     });
     expect(await profileToDelete(recently(h.head, false), { member: h.kim })).toMatchObject({
       confirm: true,

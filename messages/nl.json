@@ -1319,5 +1319,6 @@
   "delete-profile.title": "Het profiel van {name} verwijderen",
   "delete-profile.intro": "{name} verlaat {household} meteen, en de naam en al het andere op het profiel worden gewist. Dat kun je niet ongedaan maken.",
   "delete-profile.history": "Als {name} in een planning stond, blijft wat er gedaan is zonder naam in de geschiedenis van het huishouden, als ‘Voormalig lid’, omdat het saldo van de anderen ervan afhangt. Wat er nog te doen was, gaat naar de anderen.",
-  "delete-profile.consent": "Het akkoord dat iemand met ouderlijk gezag voor {name} gaf, bewaren we een jaar als bewijs, met de naam en geboortedatum van {name}. Niemand in het huishouden ziet het."
+  "delete-profile.consent": "Het akkoord dat iemand met ouderlijk gezag voor {name} gaf, bewaren we een jaar als bewijs, met de naam en geboortedatum van {name}. Niemand in het huishouden ziet het.",
+  "delete-profile.consent-name": "Het akkoord dat iemand met ouderlijk gezag voor {name} gaf, bewaren we een jaar als bewijs, met de naam van {name}. Niemand in het huishouden ziet het."
 }

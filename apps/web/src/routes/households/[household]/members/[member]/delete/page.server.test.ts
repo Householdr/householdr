@@ -103,6 +103,7 @@ describe('deleting a profile (ADR-0012 §6)', () => {
       household: 'Ash Lane',
       name: 'Sam',
       consent: false,
+      birthDate: false,
       confirm: false,
       logged: false,
     });

@@ -20,8 +20,8 @@ async function deletingContext(locals: App.Locals) {
 export const load = (async ({ locals, params }) => {
   const result = await profileToDelete(await deletingContext(locals), { member: params.member });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
-  const { household, name, consent, confirm, logged } = result;
-  return { household, name, consent, confirm, logged };
+  const { household, name, consent, birthDate, confirm, logged } = result;
+  return { household, name, consent, birthDate, confirm, logged };
 }) satisfies PageServerLoad;
 
 export const actions = {
