@@ -27,24 +27,26 @@ function keys(catalogue: Catalogue) {
 const jsonToken = /"(?:[^"\\]|\\.)*"|[{}:]/g;
 
 /**
- * The keys an object in the JSON `text` has more than once. `JSON.parse` keeps the last of them, so
- * a message would silently take the place of another (ADR-0016 §4).
+ * Each key the JSON `text` repeats in the same object, with its line. `JSON.parse` keeps the last of
+ * them, so a message would silently take the place of another (ADR-0016 §4).
  */
-export function repeatedKeys(text: string): string[] {
-  const repeated = new Set<string>();
+export function repeatedKeys(text: string): { key: string; line: number }[] {
+  const repeated: { key: string; line: number }[] = [];
   const open: Set<string>[] = [];
-  let last = '';
-  for (const [token] of text.matchAll(jsonToken)) {
+  let last = { token: '', index: 0 };
+  for (const { 0: token, index } of text.matchAll(jsonToken)) {
     if (token === '{') open.push(new Set());
     else if (token === '}') open.pop();
     else if (token === ':') {
-      const key = JSON.parse(last) as string;
+      const key = JSON.parse(last.token) as string;
       const seen = open.at(-1);
-      if (seen?.has(key)) repeated.add(key);
+      if (seen?.has(key)) {
+        repeated.push({ key, line: text.slice(0, last.index).split('\n').length });
+      }
       seen?.add(key);
-    } else last = token;
+    } else last = { token, index };
   }
-  return [...repeated];
+  return repeated;
 }
 
 /**

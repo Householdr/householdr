@@ -32,8 +32,8 @@ if (summary) appendFileSync(summary, `${report}\n`);
 
 for (const name of [...settings.locales, 'notes']) {
   const path = `messages/${name}.json`;
-  for (const key of repeatedKeys(readFileSync(path, 'utf8'))) {
-    problems.push(`${path} has "${key}" more than once.`);
+  for (const { key, line } of repeatedKeys(readFileSync(path, 'utf8'))) {
+    problems.push(`${path}:${String(line)} has "${key}" again in the same object.`);
   }
 }
 

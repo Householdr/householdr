@@ -63,9 +63,12 @@ describe('checkMessages (ADR-0016 §4)', () => {
 });
 
 describe('repeatedKeys (ADR-0016 §4)', () => {
-  it('finds a key an object has twice, which JSON.parse would drop, once', () => {
+  it('finds each repeat of a key in an object, which JSON.parse would drop', () => {
     const text = '{ "home.title": "a", "app": "b", "home.title": "c", "home\\u002etitle": "d" }';
-    expect(repeatedKeys(text)).toEqual(['home.title']);
+    expect(repeatedKeys(text)).toEqual([
+      { key: 'home.title', line: 1 },
+      { key: 'home.title', line: 1 },
+    ]);
   });
 
   it('leaves alone a key of several objects, and a text that looks like one', () => {
@@ -74,7 +77,9 @@ describe('repeatedKeys (ADR-0016 §4)', () => {
     expect(repeatedKeys('{ "a": "b", "b": "say \\"a\\": {", "c": "a" }')).toEqual([]);
   });
 
-  it('finds one inside a note', () => {
-    expect(repeatedKeys('{ "a": { "note": "x", "note": "y" } }')).toEqual(['note']);
+  it('gives the line of one inside a note', () => {
+    const notes =
+      '{\n  "a": { "note": "x" },\n  "b": {\n    "note": "x",\n    "note": "y"\n  }\n}\n';
+    expect(repeatedKeys(notes)).toEqual([{ key: 'note', line: 5 }]);
   });
 });
