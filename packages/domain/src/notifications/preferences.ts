@@ -24,12 +24,14 @@ export type NotificationCategory = (typeof notificationCategories)[number];
 /**
  * A kind of notification whose channels the member chooses (ADR-0014 §2, §3). The others keep the
  * catalogue's: that a member is no longer in the household is in heads' lists only, never pushed
- * or e-mailed, so that leaving stays quiet (ADR-0018 §8).
+ * or e-mailed, so that leaving stays quiet (ADR-0018 §8), and so is the end of a guardianship in
+ * the guardians' (§2, clarification).
  */
-export type ChosenKind = Exclude<NotificationKind, 'membership.ended'>;
+export type ChosenKind = Exclude<NotificationKind, 'membership.ended' | 'guardianship.ended'>;
 
 /** Whether the member chooses how they get notifications of `kind`. */
-export const isChosen = (kind: NotificationKind): kind is ChosenKind => kind !== 'membership.ended';
+export const isChosen = (kind: NotificationKind): kind is ChosenKind =>
+  kind !== 'membership.ended' && kind !== 'guardianship.ended';
 
 /** The category of each kind of notification the member chooses for: its row of the catalogue. */
 const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {

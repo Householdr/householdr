@@ -138,6 +138,10 @@ account.
 > ([ADR-0002](0002-balance-ledger.md) §1), so leaving never turns an absence into a deficit. The
 > **balances** page lists former members in the order they left, the latest first.
 
+> **Clarification (2026-12-23):** once the household has started, the record of a child's guardian
+> whom a head removes is always kept, so that the activity log still shows that a head removed them
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)).
+
 ### 5. The household is away
 
 When everyone is away together (a family holiday), member absences alone aren't enough: schedules would
