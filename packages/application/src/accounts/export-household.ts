@@ -421,7 +421,9 @@ async function burdensOf(tx: Transaction, context: Household, member: MemberRow)
  * The activity log's entries by or about the member, up to when their membership ended (ADR-0012
  * §6, clarification). The one that they were removed says so without who did it: the log makes
  * power visible inside a household they are no longer in. What was set before the start is listed
- * whole for whoever started the household, and as far as it is about them for anyone else.
+ * whole for whoever started the household, and as far as it is about them for anyone else. They come
+ * by day: first those the file shows only the day of, by what it shows, then the account's own by
+ * time (ADR-0018 §3).
  */
 async function activityOf(tx: Transaction, context: Household, { id, leftAt }: MemberRow) {
   const rows = await tx
@@ -435,7 +437,7 @@ async function activityOf(tx: Transaction, context: Household, { id, leftAt }: M
       ),
     )
     .orderBy(asc(activityLog.at), asc(activityLog.id));
-  return rows.flatMap(({ at, actorId, subjectId, action, setBeforeStart, ...row }) => {
+  const entries = rows.flatMap(({ at, actorId, subjectId, action, setBeforeStart, ...row }) => {
     if (leftAt && at > leftAt) return [];
     const task = taskNameLogged(row);
     const byMe = actorId === id;
@@ -447,15 +449,19 @@ async function activityOf(tx: Transaction, context: Household, { id, leftAt }: M
       .filter((set) => set.for.length > 0);
     if (!byMe && subjectId !== id && before.length === 0) return [];
     const toSomeone = !toNobody.has(action);
-    return [
-      {
-        action,
-        at: context.when(at, byMe && (!toSomeone || subjectId === id)),
-        ...(action === 'member.removed' && subjectId === id ? {} : { by: context.person(actorId) }),
-        ...(toSomeone && { member: context.person(subjectId) }),
-        ...(task && { task: context.task(task) }),
-        ...(before.length > 0 && { setBeforeStart: before }),
-      },
-    ];
+    const own = byMe && (!toSomeone || subjectId === id);
+    const entry = {
+      action,
+      at: context.when(at, own),
+      ...(action === 'member.removed' && subjectId === id ? {} : { by: context.person(actorId) }),
+      ...(toSomeone && { member: context.person(subjectId) }),
+      ...(task && { task: context.task(task) }),
+      ...(before.length > 0 && { setBeforeStart: before }),
+    };
+    const within = own ? `own ${at.toISOString()}` : `day ${JSON.stringify(entry)}`;
+    return [{ entry, order: `${context.day(at)} ${within}` }];
   });
+  return entries
+    .sort((a, b) => (a.order < b.order ? -1 : Number(a.order > b.order)))
+    .map(({ entry }) => entry);
 }

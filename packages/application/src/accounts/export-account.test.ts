@@ -720,6 +720,42 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
   });
 
+  it('orders others’ entries by day, as it shows them, and then the account’s own by time (ADR-0018 §3)', async () => {
+    const h = await published();
+    const { householdId, robin, alex } = h;
+    const to = { householdId, subjectId: alex };
+    const own = { householdId, actorId: alex, action: 'away.added' as const };
+    await h.inIt((tx) =>
+      tx.insert(activityLog).values([
+        { ...own, at: new Date('2026-10-08T05:00:00Z') },
+        { ...to, actorId: robin, action: 'share.changed', at: new Date('2026-10-08T06:00:00Z') },
+        { ...own, at: new Date('2026-10-08T07:00:00Z') },
+        {
+          ...to,
+          actorId: robin,
+          action: 'completion.picked-up',
+          at: new Date('2026-10-08T08:00:00Z'),
+        },
+        // The next day in Brussels, though not yet in UTC.
+        { ...own, at: new Date('2026-10-08T22:30:00Z') },
+        { ...to, actorId: robin, action: 'share.changed', at: new Date('2026-10-09T06:00:00Z') },
+      ]),
+    );
+    const file = await exported(h, await accountOf(h, alex));
+    const activity = file.households[0]?.memberships[0]?.activity as {
+      action: string;
+      at: string;
+    }[];
+    expect(activity.map(({ action, at }) => [action, at])).toEqual([
+      ['completion.picked-up', '2026-10-08'],
+      ['share.changed', '2026-10-08'],
+      ['away.added', '2026-10-08T05:00:00.000Z'],
+      ['away.added', '2026-10-08T07:00:00.000Z'],
+      ['share.changed', '2026-10-09'],
+      ['away.added', '2026-10-08T22:30:00.000Z'],
+    ]);
+  });
+
   it('is only ever one the account has something in (ADR-0008 §9)', async () => {
     const ash = await published();
     const birch = await plannedHousehold(db);
