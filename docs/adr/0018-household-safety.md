@@ -89,6 +89,11 @@ will then be closed.
 > Children's accounts and guardianships stay as they are; the household no longer appears among
 > their households.
 
+> **Clarification (2026-12-23):** leaving **does what the leave page said**. When that no longer
+> holds as they leave, because the household would now close, or no longer would, or someone else
+> would become head by the rule, nothing happens yet and the page is shown again as it is now.
+> Naming a successor goes through as long as that member can still become head.
+
 > **Clarification (2026-12-22):** for the choice to stay theirs, a former member's record keeps
 > **which account it was**. That gives the account no access to the household and no membership of
 > it. It only lets the account's own pages list the households it has left, change how each one

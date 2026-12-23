@@ -1,5 +1,4 @@
 import type { SubmitFunction } from '$app/forms';
-import { refreshAll } from '$app/navigation';
 import { m } from '#lib/paraglide/messages.js';
 import type { SupportService } from '@householdr/domain';
 
@@ -108,14 +107,12 @@ export function useLeave(data: () => LeaveData) {
       return support;
     },
     /**
-     * Sends the form. After a refusal the page is loaded again, as it is without JavaScript: who
+     * Sends the form. A refusal shows with the page loaded again, as it does without JavaScript: who
      * can become head, and whether leaving closes the household, may have just changed.
      */
     send: (() =>
-      async ({ result, update }) => {
-        await update();
-        if (result.type === 'failure') await refreshAll();
-      }) satisfies SubmitFunction,
+      ({ update }) =>
+        update({ refreshAll: true })) satisfies SubmitFunction,
     /** A refusal in words. */
     problem: (code: LeaveProblem) => problems[code](),
   };
