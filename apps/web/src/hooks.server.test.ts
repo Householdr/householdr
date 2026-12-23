@@ -271,6 +271,7 @@ describe('the guard (ADR-0017 §2)', () => {
       '/suspended',
       '/approve-device/[code]',
       '/forgot-password',
+      '/recovery-code',
       '/reset-password',
       '/reset-password/passkey/options',
       '/reset-password/passkey',

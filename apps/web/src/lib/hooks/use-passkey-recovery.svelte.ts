@@ -34,6 +34,7 @@ export function usePasskeyRecovery() {
   /** The code typed, forgotten once the server took it: each works once. */
   let code = $state('');
   let recoveryCodes = $state.raw<string[] | null>(null);
+  let added = $state(false);
   /** Whether the server asked for a code, also when two-factor went on after the page opened. */
   let codeAsked = $state(false);
   /**
@@ -98,7 +99,15 @@ export function usePasskeyRecovery() {
       given = null;
       sent = true;
       const response = credential.toJSON() as unknown;
-      if (!(await post('/reset-password/passkey', { response }, 'unsure'))) return;
+      const finished = await post('/reset-password/passkey', { response }, 'unsure');
+      if (!finished) return;
+      const answer = (await finished.json()) as { recoveryCodes?: string[] };
+      // The last recovery code was used in the link's place: ten new ones are saved first.
+      if (answer.recoveryCodes) {
+        ({ recoveryCodes } = answer);
+        added = true;
+        return;
+      }
       // Every session ended, so the page's data loads anew.
       await goto(resolve('/sign-in?passkey=added'), { refreshAll: true });
     } catch (error) {
@@ -136,6 +145,10 @@ export function usePasskeyRecovery() {
     /** Ten new recovery codes, once the last one was used (ADR-0030 §1). */
     get recoveryCodes() {
       return recoveryCodes;
+    },
+    /** Whether the passkey is added, and only the new recovery codes are left to save. */
+    get added() {
+      return added;
     },
     /** Whether the server took what it needs, and only the passkey is left to make. */
     get started() {

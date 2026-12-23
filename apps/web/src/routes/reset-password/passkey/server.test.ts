@@ -146,7 +146,8 @@ describe('a new passkey through a reset link’s endpoints (ADR-0010 §8)', () =
     const { link } = await lost();
     const sent = await made(await call(start, { cookies: [link] }), link);
     const { response, set, deleted } = await call(finish, sent);
-    expect(response?.status).toBe(204);
+    expect(response?.status).toBe(200);
+    expect(await response?.json()).toEqual({});
     // No session: only its browser is recognised from now on (ADR-0010 §2, clarification).
     expect(set).toHaveBeenCalledExactlyOnceWith(
       browserCookie.name,
@@ -193,6 +194,6 @@ describe('a new passkey through a reset link’s endpoints (ADR-0010 §8)', () =
     const wait = await attempt(recoveryCodes[1]);
     expect(wait.response?.status).toBe(429);
     expect(await wait.response?.json()).toEqual({ error: 'wait', seconds: 1 });
-    expect((await call(finish, sent)).response?.status).toBe(204);
+    expect((await call(finish, sent)).response?.status).toBe(200);
   });
 });

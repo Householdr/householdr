@@ -77,7 +77,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // A link works once.
       await page.goto(link);
-      await expect(page.getByText('This link has expired or was used already.')).toBeVisible();
+      await expect(page.getByText('This page has expired or was used already.')).toBeVisible();
       await expect(page.getByLabel('New password')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'link used');
       await page.getByRole('link', { name: 'Ask for a new link' }).click();

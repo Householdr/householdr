@@ -14,7 +14,8 @@ export const flags = {
   },
   'password-reset': {
     kind: 'release',
-    description: 'Choosing a new password with a link by e-mail (ADR-0010 §8).',
+    description:
+      'Choosing a new password with a link by e-mail (ADR-0010 §8), and getting back in with a recovery code (ADR-0030 §1). Stays off until risky actions wait 7 days after a code (§2).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

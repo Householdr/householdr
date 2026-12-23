@@ -110,6 +110,7 @@ const open = new Set([
   // The link in a waiting device's QR code; the page it leads to needs a session (ADR-0010 §4).
   '/approve-device/[code]',
   '/forgot-password',
+  '/recovery-code',
   '/reset-password',
   '/reset-password/passkey/options',
   '/reset-password/passkey',

@@ -7,6 +7,7 @@ import { createAuth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
 import { challengeOf } from './factor';
+import { CodeUsed, redeemCode } from './code-recovery';
 import { AccountGone, holdAccount } from './holds';
 import { accountRecovering, hashOf, resetLinkId } from './links';
 import { challengeHeaders } from './passkey-sign-up';
@@ -24,8 +25,8 @@ export async function recoversPasskey(
   context: Pick<SignInContext, 'auth' | 'db' | 'clock'>,
   token: string | undefined,
 ): Promise<boolean> {
-  const accountId = await linkAccount(context, token);
-  return accountId !== null && (await hasPasskey(context, accountId));
+  const link = await linkAccount(context, token);
+  return link !== null && (await hasPasskey(context, link.accountId));
 }
 
 async function hasPasskey({ db }: Pick<SignInContext, 'db'>, accountId: string) {
@@ -65,11 +66,12 @@ export async function recoveryPasskeyOptions(
   token: string | undefined,
   input: { code?: unknown },
 ): Promise<RecoveryOptionsResult> {
-  const accountId = await linkAccount(context, token);
-  if (!token || !accountId || !(await hasPasskey(context, accountId))) {
+  const link = await linkAccount(context, token);
+  if (!token || !link || !(await hasPasskey(context, link.accountId))) {
     return { ok: false, error: 'expired' };
   }
-  const typed = await linkCode(context, accountId, input.code);
+  const { accountId } = link;
+  const typed = await linkCode(context, link, input.code);
   if (!typed.ok) return typed;
   let newCodes: NewCodes = {};
   if (typed.code) {
@@ -97,7 +99,7 @@ export async function recoveryPasskeyOptions(
   const expiresAt = Temporal.Now.instant().add(challengeLifetime);
   await internal.internalAdapter.createVerificationValue({
     identifier: recoveryChallengeId(response.challenge),
-    value: recoveryChallengeValue(accountId, token, typed.code !== undefined),
+    value: recoveryChallengeValue(accountId, token, link.byCode || typed.code !== undefined),
     expiresAt: new Date(expiresAt.epochMilliseconds),
   });
   return { ok: true, options: response, cookies: cookiesFrom(headers), ...newCodes };
@@ -109,7 +111,7 @@ const newPasskey = v.object({
 });
 
 type RecoverResult =
-  | { ok: true }
+  | ({ ok: true } & NewCodes)
   /** The link was used already, has expired, or never was one. */
   | { ok: false; error: 'expired' }
   /** Two-factor was turned on since the challenge was given, so a code is needed now. */
@@ -126,7 +128,7 @@ class NotRecovered extends Error {
 
 /**
  * Registers the passkey the browser made for a challenge of `recoveryPasskeyOptions`, with the same
- * reset link, which it uses up (ADR-0010 §8). It ends every session of the account and a change of
+ * reset link, or the recovery code in its place (ADR-0030 §1), which it uses up (ADR-0010 §8). It ends every session of the account and a change of
  * its address under way, and e-mails the member, as a new password does; nobody is signed in by it.
  * It is all one change: if it fails, the link and the sessions stay, and no passkey is kept.
  */
@@ -137,8 +139,9 @@ export async function recoverWithPasskey(
   input: unknown,
   client: Pick<Client, 'userAgent' | 'browser'>,
 ): Promise<RecoverResult> {
-  const accountId = await linkAccount(context, token);
-  if (!token || !accountId) return { ok: false, error: 'expired' };
+  const link = await linkAccount(context, token);
+  if (!token || !link) return { ok: false, error: 'expired' };
+  const { accountId, byCode } = link;
   const parsed = v.safeParse(newPasskey, input);
   const challenge = parsed.success && challengeOf(parsed.output.response.response.clientDataJSON);
   if (!challenge) return { ok: false, error: 'failed' };
@@ -151,6 +154,7 @@ export async function recoverWithPasskey(
   if (!withCode && bound?.value !== recoveryChallengeValue(accountId, token, false)) {
     return { ok: false, error: 'failed' };
   }
+  let newCodes: NewCodes = {};
   try {
     await context.db.transaction(async (tx) => {
       await forgetEmailChanges(tx, accountId);
@@ -159,9 +163,10 @@ export async function recoverWithPasskey(
       if (totp && !withCode) throw new NotRecovered('needs-code');
       // The library works through this transaction too.
       const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
+      if (byCode) newCodes = await redeemCode(tx, auth, token, accountId, context.queue);
       const { internalAdapter } = await auth.$context;
-      const link = await internalAdapter.consumeVerificationValue(resetLinkId(token));
-      if (link?.value !== accountId) throw new NotRecovered('expired');
+      const used = await internalAdapter.consumeVerificationValue(resetLinkId(token));
+      if (used?.value !== accountId) throw new NotRecovered('expired');
       await tx.delete(sessions).where(eq(sessions.userId, accountId));
       let added: { id: string };
       try {
@@ -176,14 +181,21 @@ export async function recoverWithPasskey(
         throw new NotRecovered('failed');
       }
       await tx.update(passkeys).set(deviceOf(client.userAgent)).where(eq(passkeys.id, added.id));
-      await queueAccountEmail(tx, context.queue, accountId, 'passkey-recovered');
+      await queueAccountEmail(
+        tx,
+        context.queue,
+        accountId,
+        byCode ? 'recovered-with-code' : 'passkey-recovered',
+      );
       // Signing in here next brings no second e-mail (ADR-0010 §2, clarification).
       await knowOnlyThisBrowser({ ...context, db: tx }, accountId, client);
     });
   } catch (error) {
     if (error instanceof NotRecovered) return { ok: false, error: error.reason };
-    if (error instanceof AccountGone) return { ok: false, error: 'expired' };
+    if (error instanceof AccountGone || error instanceof CodeUsed) {
+      return { ok: false, error: 'expired' };
+    }
     throw error;
   }
-  return { ok: true };
+  return { ok: true, ...newCodes };
 }

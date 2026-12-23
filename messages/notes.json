@@ -451,7 +451,7 @@
     "needsReview": ["nl"]
   },
   "email.password-changed.not-you": {
-    "note": "For someone who didn't change it: their mailbox is the way in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "note": "For someone who didn't change it: their mailbox is the way in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it. The last sentence is the one of email.recovered-with-code.not-you (ADR-0030).",
     "needsReview": ["nl"]
   },
   "email.passkey-added.subject": {
@@ -475,7 +475,7 @@
     "needsReview": ["nl"]
   },
   "email.passkey-recovered.not-you": {
-    "note": "For someone who didn't add it, in the passkey-recovered e-mail: the link came by e-mail, so someone else reads theirs, as in email.password-changed.not-you.",
+    "note": "For someone who didn't add it, in the passkey-recovered e-mail: the link came by e-mail, so someone else reads theirs, as in email.password-changed.not-you, which also asks for new recovery codes (ADR-0030).",
     "needsReview": ["nl"]
   },
   "email.passkey-removed.subject": {
@@ -667,11 +667,11 @@
     "needsReview": ["nl"]
   },
   "reset.passkey-unsupported": {
-    "note": "In place of the passkey form, in a browser that can’t make a passkey or without JavaScript. The link still works there for a password.",
+    "note": "In place of the passkey form, in a browser that can’t make a passkey or without JavaScript, also for someone who came with a recovery code instead of a link. A password can still be set there.",
     "needsReview": ["nl"]
   },
   "reset.expired": {
-    "note": "When the reset link was used already, is older than 30 minutes, or isn't one.",
+    "note": "When what let someone choose a new password, the reset link or a recovery code, was used already or is older than 30 minutes, or when a link isn't one.",
     "needsReview": ["nl"]
   },
   "reset.ask-again": {
@@ -5116,6 +5116,54 @@
   },
   "activity.member-promoted": {
     "note": "Activity log entry: {subject} became head, as proposed by {actor} (ADR-0018 §5). {who} picks the wording: 'you' when the reader proposed them, 'to-you' when the reader became head, '*' otherwise.",
+    "needsReview": ["nl"]
+  },
+  "email.recovered-with-code.subject": {
+    "note": "Subject of the e-mail sent when someone used the account’s e-mail address and a recovery code to set a new password or passkey (ADR-0030 §1). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "email.recovered-with-code.done": {
+    "note": "First line of the e-mail about getting back in with a recovery code: what happened, and that the older passkeys still work, as in email.passkey-recovered.done (ADR-0010 §8, clarification).",
+    "needsReview": ["nl"]
+  },
+  "email.recovered-with-code.not-you": {
+    "note": "For someone who didn't use a recovery code. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "needsReview": ["nl"]
+  },
+  "forgot.use-code": {
+    "note": "Link on the page that sends a reset link, to getting back in with a recovery code.",
+    "needsReview": ["nl"]
+  },
+  "recovery.title": {
+    "note": "Heading of the page for getting back into an account with its e-mail address and a recovery code (ADR-0030 §1).",
+    "needsReview": ["nl"]
+  },
+  "recovery.page-title": {
+    "note": "Browser title of that page.",
+    "needsReview": ["nl"]
+  },
+  "recovery.intro": {
+    "note": "What the page asks for and what comes next.",
+    "needsReview": ["nl"]
+  },
+  "recovery.email": {
+    "note": "Label of the e-mail field.",
+    "needsReview": ["nl"]
+  },
+  "recovery.code": {
+    "note": "Label of the field for a recovery code.",
+    "needsReview": ["nl"]
+  },
+  "recovery.submit": {
+    "note": "Button that checks the address and the code, and goes on to choosing a new password or passkey.",
+    "needsReview": ["nl"]
+  },
+  "recovery.failed": {
+    "note": "Heading of the error summary.",
+    "needsReview": ["nl"]
+  },
+  "recovery.incorrect": {
+    "note": "Never says which, so nobody learns whether an address has an account.",
     "needsReview": ["nl"]
   },
   "setup.title": {
