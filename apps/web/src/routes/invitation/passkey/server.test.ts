@@ -99,7 +99,6 @@ const links = async () => {
   if (!member) throw new Error('Not a member');
   const heads = {
     ...test.context,
-    householdId: created.householdId,
     member: { ...member, twoFactor: true },
   };
   const kim = await addAdult(heads, { name: 'Kim' });
@@ -108,7 +107,6 @@ const links = async () => {
   if (!link.ok) throw new Error('No link');
   const signUp = await signUpLinkTo(test.context, `sam-${String(++next)}@example.org`);
   return {
-    householdId: created.householdId,
     cookies: [
       { name: signUpCookie, value: signUp },
       { name: invitationCookie, value: link.token },
@@ -126,7 +124,7 @@ describe('joining with a new account through the endpoints', () => {
   });
 
   it('give the browser a challenge, then create the account, join and sign in', async () => {
-    const { cookies, householdId } = await links();
+    const { cookies } = await links();
     const started = await call(start, { cookies, body: fields });
     expect(started.response?.status).toBe(200);
     const options = (await started.response?.json()) as Parameters<
@@ -140,7 +138,6 @@ describe('joining with a new account through the endpoints', () => {
     });
     expect(joined.response?.status).toBe(200);
     expect(await joined.response?.json()).toEqual({
-      household: householdId,
       // The new account's, shown this once (ADR-0030 §1).
       recoveryCodes: expect.arrayContaining([
         expect.stringMatching(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/),

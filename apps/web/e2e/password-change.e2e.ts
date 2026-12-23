@@ -7,7 +7,7 @@ import {
   withAuthenticator,
 } from './fixtures';
 import { forgetMail, mailTo } from './mail';
-import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
+import { create, fillIn, goToNewHousehold, openSignUpLink } from './sign-up';
 
 // Setting a new password on the security page, with the current password or a passkey (ADR-0010
 // §2, ADR-0018 §2, ADR-0028 §3), and the e-mail that says so (ADR-0014 §2).
@@ -117,8 +117,7 @@ test.describe('an account with only a passkey', () => {
     const { email } = await openSignUpLink(page);
     await fillIn(page);
     await create(page).click();
-    await passRecoveryCodes(page);
-    await expect(page).toHaveURL(household);
+    await goToNewHousehold(page);
     const home = new URL(page.url()).pathname;
 
     await page.goto('/security');

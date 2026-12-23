@@ -185,6 +185,12 @@ Every member gets a short walkthrough on first login (skippable, and reachable l
 
 Children get a simpler version of the same story.
 
+> **Clarification (2026-12-23):** the walkthrough is one page. It comes **once**, right after a new
+> account's recovery codes ([ADR-0030](0030-recovery-codes-for-every-account.md) §1), whether the
+> account was made for a new household or through an invitation, and leads on to the household. After
+> that it stays reachable from the household's page. Nothing is stored about who has seen it. The
+> point on iPhones and iPads shows only where the instance offers push notifications.
+
 ### 6. The template catalogue
 
 - Global, curated, and localised. Each template carries its name and description in every maintained

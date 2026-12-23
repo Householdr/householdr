@@ -1,0 +1,68 @@
+import {
+  createOwnHousehold,
+  offeredLanguages,
+  ownHouseholdToCreate,
+  type OwnHouseholdField,
+} from '@householdr/application';
+import { offersTwoFactor } from '@householdr/auth';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { authContext } from '#lib/server/auth.js';
+import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
+import type { Actions, PageServerLoad } from './$types';
+
+/** The account signed in, which starts the household. */
+async function ownContext(locals: App.Locals) {
+  if (!locals.session) redirect(303, '/sign-in');
+  const { db, clock, terms } = await authContext();
+  return { db, clock, terms, account: locals.session.accountId };
+}
+
+/**
+ * Where someone with an account and no household starts one (ADR-0018 §4), or what it waits for:
+ * two factors (ADR-0010 §3), or the days after a recovery with a code (ADR-0030 §2).
+ */
+export const load = (async ({ locals }) => {
+  const context = await ownContext(locals);
+  const result = await ownHouseholdToCreate(context);
+  if (!result.ok && result.error === 'in-household') redirect(303, '/');
+  if (!result.ok && result.error === 'not-allowed') error(403);
+  return {
+    form: result.ok
+      ? { name: result.name, terms: result.asksTerms ? (context.terms?.url ?? null) : null }
+      : null,
+    // The languages a household can have (ADR-0016 §1, §2).
+    languages: offeredLanguages,
+    waitDays: await recoveryWaitDays(locals),
+    twoFactorOffered: await offersTwoFactor(await authContext()),
+  };
+}) satisfies PageServerLoad;
+
+const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : '');
+
+export const actions = {
+  // Creates the household, whose setup the start page then resumes (ADR-0007 §2, clarification).
+  default: async ({ locals, request }) => {
+    const context = await ownContext(locals);
+    const form = await request.formData();
+    const values = {
+      name: text(form.get('name')),
+      country: text(form.get('country')),
+      timeZone: text(form.get('timeZone')),
+      language: text(form.get('language')),
+      weekStartDay: text(form.get('weekStartDay')),
+      headName: text(form.get('headName')),
+      adult: form.has('adult'),
+      terms: form.has('terms'),
+    };
+    const input = { ...values, weekStartDay: Number(values.weekStartDay) };
+    const result = await createOwnHousehold(context, input);
+    if (result.ok) redirect(303, '/');
+    // What was entered stays in the form (UI-10).
+    if (result.error === 'invalid') {
+      const invalid: OwnHouseholdField[] = result.fields;
+      return fail(400, { values, invalid });
+    }
+    // It can't be started now any more: the page says why.
+    redirect(303, '/households/new');
+  },
+} satisfies Actions;

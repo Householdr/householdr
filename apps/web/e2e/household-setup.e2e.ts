@@ -2,7 +2,7 @@ import { text } from 'node:stream/consumers';
 import { expect, expectAccessible, test, withAuthenticator } from './fixtures';
 import { privacyUrl, termsUrl } from './global-setup';
 import { subjectsTo } from './mail';
-import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
+import { create, fillIn, goToNewHousehold, household, openSignUpLink } from './sign-up';
 
 // The first step of setting up a household: its settings, the head's name and language, and the
 // account secured with a passkey, all created at once (ADR-0007 §2; ADR-0010 §1, §3,
@@ -57,8 +57,7 @@ test.describe('with JavaScript and passkeys', () => {
     const file = await (await downloading).createReadStream();
     expect(await text(file)).toBe((await codes.allTextContents()).join('\n'));
     await expectAccessible(page, 'recovery codes');
-    await passRecoveryCodes(page);
-    await expect(page).toHaveURL(household);
+    await goToNewHousehold(page);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ash Lane');
     await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
       /Robin \(you\)\s*Head/,
@@ -134,8 +133,7 @@ test.describe('with JavaScript and passkeys', () => {
 
     await fillIn(page);
     await create(page).click();
-    await passRecoveryCodes(page);
-    await expect(page).toHaveURL(household);
+    await goToNewHousehold(page);
     expect(await authenticator.passkeys()).toHaveLength(1);
   });
 });

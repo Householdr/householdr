@@ -7,7 +7,7 @@ import {
   test,
   withAuthenticator,
 } from './fixtures';
-import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
+import { create, fillIn, goToNewHousehold, openSignUpLink } from './sign-up';
 
 // The security page's signed-in devices (ADR-0010 §6, ADR-0018 §2).
 
@@ -106,8 +106,7 @@ test.describe('an account with only a passkey', () => {
     await openSignUpLink(page);
     await fillIn(page);
     await create(page).click();
-    await passRecoveryCodes(page);
-    await expect(page).toHaveURL(household);
+    await goToNewHousehold(page);
     const why =
       'Confirming this needs one of your passkeys, which this browser can’t use. Try another browser or device, with JavaScript on.';
 

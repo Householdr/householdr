@@ -191,6 +191,9 @@ test('someone new creates an account with a passkey from the link, and joins', a
   await expect(invitee.getByRole('list', { name: 'Your recovery codes' })).toBeVisible();
   await expectAccessible(invitee, 'recovery codes');
   await passRecoveryCodes(invitee);
+  // How the app works comes first (ADR-0007 §5).
+  await expect(invitee).toHaveURL('/how-it-works');
+  await invitee.getByRole('link', { name: 'To your household' }).first().click();
   await expect(invitee).toHaveURL(`/households/${id}`);
   await expect(membersOf(invitee)).toHaveText([/Robin\s*Head/, /Kim \(you\)\s*Adult/]);
   await expectAccessible(invitee, 'joined');
