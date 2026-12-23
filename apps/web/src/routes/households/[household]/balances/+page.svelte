@@ -7,6 +7,10 @@
 
   let { data, params }: PageProps = $props();
   const balances = useBalances(() => data);
+  const status = $derived.by(() => {
+    if (data.deleted) return m['delete-former.deleted']();
+    return data.corrected ? m['correct-balance.done']() : '';
+  });
 </script>
 
 <svelte:head>
@@ -14,7 +18,7 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
-  <p role="status" class="empty:hidden">{data.deleted ? m['delete-former.deleted']() : ''}</p>
+  <p role="status" class="empty:hidden">{status}</p>
 
   <div class="flex flex-col gap-2">
     <h1 class="text-2xl font-semibold">{m['balances.title']()}</h1>
@@ -24,7 +28,19 @@
 
   <!-- Every member sees every balance and its history, never what anyone owed or did (ADR-0002 §6). -->
   {#each balances.members as member (member.id)}
-    <MemberBalance balance={member} heading="h2" />
+    <MemberBalance balance={member} heading="h2">
+      {#if data.mayCorrect}
+        <a
+          href={resolve('/households/[household]/balances/[member]', {
+            household: params.household,
+            member: member.id,
+          })}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['correct-balance.title']({ name: member.name })}
+        </a>
+      {/if}
+    </MemberBalance>
   {/each}
 
   <!-- Former members' balances, frozen, after the current members' (ADR-0005 §4, clarification). -->
