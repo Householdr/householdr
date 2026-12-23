@@ -1966,5 +1966,25 @@
     }
   ],
   "security.confirm-intro-household": "Een huishouden verwijderen kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug naar je huishouden.",
-  "security.confirmed-household": "Bevestigd. De komende 10 minuten kun je akkoord gaan met het verwijderen van een huishouden zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden."
+  "security.confirmed-household": "Bevestigd. De komende 10 minuten kun je akkoord gaan met het verwijderen van een huishouden zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden.",
+  "home.closed-title": "Gesloten huishoudens",
+  "home.deleted-on": "Wordt verwijderd op {day}",
+  "restore-household.page-title": "{household} is gesloten · Householdr",
+  "restore-household.title": "{household} is gesloten",
+  "restore-household.intro": "De hoofden gingen akkoord met het verwijderen. Het wordt met alles erin verwijderd op {day}. Tot dan kun je het herstellen.",
+  "restore-household.after": "Na het herstellen is het weer open voor de leden, zoals het was. De dagen dat het gesloten was, tellen als dagen waarop het huishouden weg was, dus niemand staat er iets voor in het krijt. De andere hoofden krijgen er een pushmelding en een e-mail over, en het activiteitenlogboek toont dat jij het herstelde.",
+  "restore-household.submit": "Het huishouden herstellen",
+  "restore-household.two-factors": "Een huishouden herstellen kan alleen met een account dat met twee factoren inlogt. Stel dat eerst in op de beveiligingspagina en kom dan hier terug.",
+  "household.restored": "Het huishouden is hersteld.",
+  "notifications.deletion-restored": "Het huishouden is hersteld. Het is weer open, zoals het was.",
+  "activity.deletion-restored": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt het huishouden hersteld nadat het gesloten was.",
+        "who=*": "{actor} heeft het huishouden hersteld nadat het gesloten was."
+      }
+    }
+  ]
 }

@@ -80,6 +80,8 @@ export const load = (async ({ locals, url }) => {
     // Right after a head asked a member to become head, or stepped down (ADR-0018 §4).
     proposed: url.searchParams.has('proposed'),
     steppedDown: url.searchParams.has('stepped-down'),
+    // Right after a head restored it (ADR-0012 §6).
+    restored: url.searchParams.has('restored'),
     you: context.member.id,
   };
 }) satisfies PageServerLoad;

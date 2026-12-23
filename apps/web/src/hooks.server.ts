@@ -1,7 +1,13 @@
 import { subscribe } from 'node:diagnostics_channel';
 import type { ServerResponse } from 'node:http';
 import { flagSource, stdoutLogger } from '@householdr/adapters';
-import { flagValues, isPaused, membership, type Flags } from '@householdr/application';
+import {
+  closedHouseholdOf,
+  flagValues,
+  isPaused,
+  membership,
+  type Flags,
+} from '@householdr/application';
 import { currentSession, isSuspended, sessionCookie } from '@householdr/auth';
 import { error, redirect } from '@sveltejs/kit';
 import {
@@ -159,7 +165,15 @@ export const guard: Handle = async ({ event, resolve }) => {
     const member = session
       ? await membership(await authContext(), session.accountId, householdId)
       : null;
-    if (!member) error(404);
+    if (!member) {
+      // Of a closed household, its heads see only the page that restores it (ADR-0012 §6).
+      if (session && event.locals.flags['household-deletion']) {
+        const context = { ...(await authContext()), account: session.accountId };
+        const closed = await closedHouseholdOf(context, householdId);
+        if (closed) redirect(303, `/closed-households/${closed.id}`);
+      }
+      error(404);
+    }
     // Its adults with an account are suspended, so only a child gets here (ADR-0018 §8).
     if (member.role === 'child' && (await isPaused(await authContext(), householdId))) {
       redirect(303, '/paused');

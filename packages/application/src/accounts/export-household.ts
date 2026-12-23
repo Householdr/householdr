@@ -78,6 +78,7 @@ const toNobody: ReadonlySet<ActivityAction> = new Set<ActivityAction>([
   'deletion.started',
   'deletion.confirmed',
   'deletion.cancelled',
+  'deletion.restored',
   'one-off.added',
   'one-off.removed',
 ]);

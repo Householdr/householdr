@@ -84,6 +84,8 @@ export function useNotifications(
         return m['notifications.head-named']();
       case 'head.proposed':
         return m['notifications.head-proposed']();
+      case 'deletion.restored':
+        return m['notifications.deletion-restored']();
       case 'deletion.started':
         return m['notifications.deletion-started']();
       case 'reminder.due': {

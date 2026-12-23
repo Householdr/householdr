@@ -17,7 +17,7 @@ import {
 } from '@householdr/db';
 import { householdDate, planWeek } from '@householdr/domain';
 import { and, eq, gt, isNull, lte, max, ne, sql } from 'drizzle-orm';
-import { planningOf } from '../plans/planning';
+import { planningOf, type Planning } from '../plans/planning';
 import type { Clock } from '../ports';
 import { cancelDeletion } from './closing';
 import { isCurrentMember } from './former-members';
@@ -142,15 +142,31 @@ export async function resumeInHouseholds(
 /**
  * Settles the time household `householdId` was paused, if it is, right before someone can run it
  * again: its days count as the household being away, so no balance changes for them (ADR-0018 §8,
- * clarifications; ADR-0005 §5). What was still open then and whose time passed is nobody's any more,
- * so nobody owes it, and follows its on-miss policy. A week without a published plan isn't planned
- * any more. It takes the planning lock, which its caller's change needs as well.
+ * clarifications; `countAsAway`). It takes the planning lock, which its caller's change needs as well.
  */
 export async function endPause(tx: Transaction, householdId: string, clock: Clock) {
-  const { calendar, firstWeek } = await planningOf(tx, { lock: true });
-  if (!firstWeek || !(await householdPaused(tx, householdId))) return;
-  const now = clock.now();
-  const since = await pausedSince(tx);
+  const planning = await planningOf(tx, { lock: true });
+  if (!planning.firstWeek || !(await householdPaused(tx, householdId))) return;
+  await countAsAway(tx, { householdId, planning, now: clock.now() }, await pausedSince(tx));
+}
+
+/**
+ * Settles the time from `since` to `now` in which nobody could open household `householdId`, as it
+ * was paused or closed: its days count as the household being away (ADR-0005 §5, ADR-0012 §6,
+ * clarification). What was still open then and whose time passed is nobody's any more, so nobody
+ * owes it, and it follows its on-miss policy. A week
+ * without a published plan isn't planned any more. Its caller holds the planning lock.
+ */
+export async function countAsAway(
+  tx: Transaction,
+  {
+    householdId,
+    planning,
+    now,
+  }: { householdId: string; planning: Planning; now: Temporal.Instant },
+  since: Temporal.Instant,
+) {
+  const { calendar } = planning;
   const from = householdDate(since, calendar.timeZone);
   const today = householdDate(now, calendar.timeZone);
   const week = planWeek(today, calendar);

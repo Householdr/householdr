@@ -35,6 +35,7 @@ const event: fc.Arbitrary<NotificationEvent> = fc.oneof(
     .map((ids) => ({ kind: 'guardianship.ended' as const, guardians: new Set(ids) })),
   id.map((member) => ({ kind: 'head.proposed' as const, member })),
   fc.constant({ kind: 'deletion.started' as const }),
+  fc.constant({ kind: 'deletion.restored' as const }),
 );
 const actor = fc.option(id, { nil: undefined });
 

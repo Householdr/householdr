@@ -47,6 +47,12 @@ export {
   cancelHouseholdDeletion,
   householdDeletionOf,
 } from './households/delete-household';
+export {
+  closedHouseholdOf,
+  closedHouseholdsOf,
+  restoreHousehold,
+  type ClosedHousehold,
+} from './households/restore-household';
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
 export { deleteProfile, profileToDelete } from './households/delete-profile';

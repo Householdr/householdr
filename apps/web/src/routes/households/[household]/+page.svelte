@@ -31,8 +31,9 @@
   /** The name of the member `id`, for the messages about their invitation. */
   const nameOf = (id: string) => data.members.find((member) => member.id === id)?.name ?? '';
 
-  /** What the last change to an invitation did, for the status message (UI-12). */
+  /** That it was just restored, or what the last change to an invitation did, for the status (UI-12). */
   const invitationStatus = $derived.by(() => {
+    if (data.restored && !form) return m['household.restored']();
     if (data.removed && !form) return m['household.removed']();
     if (data.unlinked && !form) return m['household.unlinked']();
     if (form?.revoked) return m['household.revoked']({ name: nameOf(form.revoked) });

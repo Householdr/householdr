@@ -22,7 +22,9 @@ interface PlanNotification {
   /** Never one about the membership, a guardianship or the household, which have no plan. */
   event: Exclude<
     NotificationEvent,
-    { kind: 'membership.ended' | 'guardianship.ended' | 'deletion.started' }
+    {
+      kind: 'membership.ended' | 'guardianship.ended' | 'deletion.started' | 'deletion.restored';
+    }
   >;
   /** The first day of the plan's week. */
   week: Temporal.PlainDate;
@@ -181,21 +183,22 @@ export async function notifyHeadRole(
 }
 
 /**
- * Writes inside `tx` that head `actor` started deleting the household at `at`, to its other heads
+ * Writes inside `tx` that head `actor` started deleting the household at `at`, or restored it, to its other heads
  * (ADR-0012 §6, ADR-0014 §2). Its push is due at once and it is in their next morning e-mail,
  * whatever they chose.
  */
 export async function notifyDeletion(
   tx: Transaction,
+  kind: 'deletion.started' | 'deletion.restored',
   { householdId, at, actor }: { householdId: string; at: Temporal.Instant; actor: string },
 ) {
-  const told = recipients({ kind: 'deletion.started' }, await notifiable(tx), actor);
+  const told = recipients({ kind }, await notifiable(tx), actor);
   if (told.length === 0) return;
   await tx.insert(notifications).values(
     told.map((memberId) => ({
       householdId,
       memberId,
-      kind: 'deletion.started' as const,
+      kind,
       at: new Date(at.epochMilliseconds),
       pushAfter: new Date(at.epochMilliseconds),
       emailAfter: new Date(at.epochMilliseconds),

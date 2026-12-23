@@ -517,6 +517,9 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   deletion is **cancelled**, and the other heads can start again.
 > - In a household that has **closed**, a membership that ends changes nothing else: nobody becomes
 >   head, nothing is planned again, and the 14 days run on.
+> - Once every head who can **restore** it is suspended, the 14 days stand still until one of them can
+>   act as head again, or the operator closes it for good, as a paused household (ADR-0030 §4): it is
+>   deleted 14 days later. Restoring needs two factors, and waits after a recovery with a code too.
 > - Heads always get the notice that it started, by push and in the morning e-mail, whatever they
 >   chose for other notifications.
 

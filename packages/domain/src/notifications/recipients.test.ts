@@ -62,8 +62,10 @@ describe('recipients (ADR-0014 §2)', () => {
     ]);
   });
 
-  it('tells the other heads that one started deleting the household (ADR-0012 §6)', () => {
-    expect(recipients({ kind: 'deletion.started' }, household, 'robin')).toEqual(['sam']);
+  it('tells the other heads that one started deleting the household or restored it (ADR-0012 §6)', () => {
+    for (const kind of ['deletion.started', 'deletion.restored'] as const) {
+      expect(recipients({ kind }, household, 'robin')).toEqual(['sam']);
+    }
   });
 
   it('tells only the adult a head asks to become head', () => {

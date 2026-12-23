@@ -12,7 +12,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import * as v from 'valibot';
 import { accountNamed, isAccountNamed } from '../accounts/named-account';
 import type { Clock } from '../ports';
-import { closeHousehold } from './closing';
+import { cancelDeletion, closeHousehold, closingOf, standsStillSince } from './closing';
 import { makeInvitation } from './invitations';
 import { pausedSince } from './suspension';
 
@@ -92,14 +92,34 @@ export async function inviteHeadAgain(
 /**
  * Closes a paused household (ADR-0030 §4), which is deleted 14 days later as any closed one
  * (ADR-0012 §6), and says since when it was paused. Whether that is long enough is the operator's to
- * see. It changes nothing with `preview`.
+ * see. One closed already whose 14 days stand still, as nobody can restore it, is deleted 14 days
+ * later too (ADR-0012 §6, clarifications). It changes nothing with `preview`.
  */
 export async function closePausedHousehold(
   context: OperatorContext,
   input: { household?: unknown },
   { preview }: { preview: boolean },
 ): Promise<{ ok: true; since: Temporal.Instant } | NotPaused> {
-  return whilePaused(context, input.household, async (tx) => {
+  const { household } = input;
+  if (!v.is(householdId, household)) return { ok: false, error: 'not-paused' };
+  const closed = await inHousehold(context.db, household, async (tx) => {
+    await tx.select({ id: households.id }).from(households).for('no key update');
+    const closing = await closingOf(tx);
+    const since = closing && (await standsStillSince(tx, context.clock, closing));
+    if (!since) return null;
+    if (!preview) {
+      // Nobody can restore it any more, so it is as if it closed now.
+      await cancelDeletion(tx);
+      await tx.update(households).set({
+        closedAt: new Date(context.clock.now().epochMilliseconds),
+        deletionStoppedAt: null,
+        deletionStoodStill: 0,
+      });
+    }
+    return { ok: true, since: Temporal.Instant.fromEpochMilliseconds(since.getTime()) } as const;
+  });
+  if (closed) return closed;
+  return whilePaused(context, household, async (tx) => {
     const since = await pausedSince(tx);
     if (!preview) await closeHousehold(tx, context.clock.now());
     return { ok: true, since } as const;

@@ -5709,5 +5709,49 @@
   "security.confirmed-household": {
     "note": "Status message after that.",
     "needsReview": ["nl"]
+  },
+  "home.closed-title": {
+    "note": "Heading on the start page above the closed households the reader can restore (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "home.deleted-on": {
+    "note": "Under a closed household’s name. {day} is a date with its weekday.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.page-title": {
+    "note": "Browser tab title of the page of a closed household. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.title": {
+    "note": "Heading of that page, for the heads who agreed to delete the household (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "restore-household.intro": {
+    "note": "{day} is a date with its weekday.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.after": {
+    "note": "What restoring does.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.submit": {
+    "note": "The button.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.two-factors": {
+    "note": "In place of the button, for a head without two factors (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
+  "household.restored": {
+    "note": "Status message on the household’s page right after a head restored it.",
+    "needsReview": ["nl"]
+  },
+  "notifications.deletion-restored": {
+    "note": "Notification to the other heads, in the list, as a push and in the morning e-mail (ADR-0012 §6, ADR-0014 §2).",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-restored": {
+    "note": "Activity log entry (ADR-0012 §6, ADR-0018 §5).",
+    "needsReview": ["nl"]
   }
 }

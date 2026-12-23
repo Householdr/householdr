@@ -17,6 +17,7 @@ const pages: Record<NotificationKind, NotificationPage> = {
   'guardianship.ended': 'household',
   'head.proposed': 'household',
   'deletion.started': 'household',
+  'deletion.restored': 'household',
   'reminder.due': 'plan',
 };
 

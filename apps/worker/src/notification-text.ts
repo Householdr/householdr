@@ -95,6 +95,8 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       return m['notifications.head-named']({}, say);
     case 'head.proposed':
       return m['notifications.head-proposed']({}, say);
+    case 'deletion.restored':
+      return m['notifications.deletion-restored']({}, say);
     case 'deletion.started':
       return m['notifications.deletion-started']({}, say);
     case 'reminder.due': {
@@ -144,6 +146,7 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
     case 'head.named':
     case 'head.proposed':
     case 'deletion.started':
+    case 'deletion.restored':
       return about;
     case 'swap.closed':
       return { ...about, give: cutTask(about.give) };

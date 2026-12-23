@@ -2,7 +2,7 @@ import type { TestInfo } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // The heads of a household delete it together: one starts it, any of them cancels it, and it closes
-// once all agreed (ADR-0012 §6, clarifications).
+// once all agreed, after which any of them can restore it (ADR-0012 §6, clarifications).
 
 const flags = { 'sign-in': true, onboarding: true, 'household-deletion': true };
 
@@ -73,8 +73,21 @@ for (const javaScriptEnabled of [true, false]) {
         'The household is closed. Its heads can restore it for 14 days.',
       );
       if (javaScriptEnabled) await expectAccessible(other, 'closed');
+
+      // The household's own address leads its heads to the page that restores it, for 14 days.
+      await page.goto(`/households/${id}`);
+      await expect(page).toHaveURL(`/closed-households/${id}`);
+      await expect(page).toHaveTitle('Ash Lane is closed · Householdr');
+      await expect(page.getByText('Until then, you can restore it.')).toBeVisible();
+      if (javaScriptEnabled) await expectAccessible(page, 'restoring');
+      await page.getByRole('button', { name: 'Restore the household' }).click();
+      await expect(page).toHaveURL(`/households/${id}?restored`);
+      await expect(page.getByText('The household is restored.')).toBeVisible();
+      await other.goto(`/households/${id}/notifications`);
+      await expect(other.getByText('The household was restored.')).toBeVisible();
+      await other.goto(`/households/${id}/activity`);
+      await expect(other.getByText('restored the household after it closed.')).toBeVisible();
       await device.close();
-      expect((await page.goto(`/households/${id}`))?.status()).toBe(404);
     });
 
     test('a head who hasn’t agreed is told that leaving or stepping down closes it', async ({
@@ -103,8 +116,14 @@ for (const javaScriptEnabled of [true, false]) {
       await other.getByLabel('As “Former member”').check();
       await other.getByRole('button', { name: 'Leave and close the household' }).click();
       await expect(other).toHaveURL('/?left');
+      // It isn't theirs to restore, and nothing says that it closed.
+      await expect(other.getByText('Ash Lane')).toHaveCount(0);
+      expect((await other.goto(`/closed-households/${id}`))?.status()).toBe(404);
       await device.close();
-      expect((await page.goto(`/households/${id}`))?.status()).toBe(404);
+      await page.goto('/');
+      const closed = page.getByRole('region', { name: 'Closed households' });
+      await closed.getByRole('link', { name: 'Ash Lane' }).click();
+      await expect(page).toHaveURL(`/closed-households/${id}`);
     });
   });
 }

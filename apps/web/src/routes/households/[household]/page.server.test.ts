@@ -168,6 +168,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       unlinked: false,
       proposed: false,
       steppedDown: false,
+      restored: false,
       you: membership.member.id,
     });
   });

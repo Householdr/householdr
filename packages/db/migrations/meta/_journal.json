@@ -659,6 +659,13 @@
       "when": 1798061588425,
       "tag": "0093_household-deletion",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798062919391,
+      "tag": "0094_household-restoring",
+      "breakpoints": true
     }
   ]
 }
