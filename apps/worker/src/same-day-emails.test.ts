@@ -8,7 +8,12 @@ import {
   type PreparedSameDayEmail,
 } from '@householdr/application';
 import { recordingMailer, settableClock, settableFlags } from '@householdr/application/testing';
-import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
+import {
+  createTestAccount,
+  setTestTimeZone,
+  startTestHousehold,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workQueues } from './index';
 import { deliverSameDayEmail, sameDayEmail } from './same-day-emails';
@@ -192,6 +197,33 @@ describe('the same-day e-mails’ jobs (ADR-0014 §5, §7)', () => {
       expect(toMember()).toHaveLength(1);
     } finally {
       await queue.stop({ graceful: false });
+    }
+  }, 30_000);
+
+  it('send one whatever comes of the morning e-mails, whose failure still fails the tick (CODE-3)', async () => {
+    const { email, context } = await household();
+    // Another household's morning e-mail can't be planned: its time zone doesn't exist.
+    const { householdId: broken } = await household();
+    await setTestTimeZone(context.db, broken, 'No/Such_Zone');
+    const mailer = recordingMailer();
+    const queue = await workQueues({ ...context, mailer });
+    try {
+      await queue.drain('email-tick');
+      await queue.send('email-tick', {});
+      await queue.drain('email-tick');
+      await queue.drain('same-day-email');
+      expect(mailer.sent.filter(({ to }) => to === email).map(({ subject }) => subject)).toEqual([
+        'Ash Lane: a task in your plan is coming up',
+      ]);
+      const failed = (await queue.findJobs('email-tick')).filter(({ state }) => state === 'failed');
+      expect(failed.map(({ output }) => output)).toContainEqual(
+        expect.objectContaining({
+          message: expect.stringMatching(/^morning-emails\.failed: 1 of /) as unknown,
+        }),
+      );
+    } finally {
+      await queue.stop({ graceful: false });
+      await setTestTimeZone(context.db, broken, 'Europe/Brussels');
     }
   }, 30_000);
 
