@@ -3211,7 +3211,7 @@
     "needsReview": ["nl"]
   },
   "unsubscribe.expired": {
-    "note": "When the link is used up or older than 30 days (ADR-0017 §4, clarification).",
+    "note": "When the link is used up, older than 30 days or was sent to an earlier address (ADR-0017 §4, clarification; ADR-0028 §1). Keep it general: it never says which.",
     "needsReview": ["nl"]
   },
   "unsubscribe.settings": {
