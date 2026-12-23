@@ -151,6 +151,11 @@ export async function inviteAgain(
     if (!found.ok) return found;
     if (found.member.role !== 'adult') return { ok: false, error: 'not-allowed' };
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
-    return { ok: true, ...(await makeInvitation(tx, context, found.member.id, context.member.id)) };
+    return {
+      ok: true,
+      ...(await makeInvitation(tx, context, found.member.id, {
+        invitedAgainBy: context.member.id,
+      })),
+    };
   });
 }

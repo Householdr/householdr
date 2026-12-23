@@ -20,6 +20,7 @@ import { endAccountLink } from './account-link';
 import { isCurrentMember } from './former-members';
 import { isHeadNow } from './head-proposals';
 import type { HouseholdContext } from './membership';
+import { endPause, passHeadRole } from './suspension';
 
 /** How long an invitation link works (ADR-0010 §5). */
 const linkLifetime = { hours: 7 * 24 } as const;
@@ -80,6 +81,12 @@ export async function invite(context: HouseholdContext, input: unknown): Promise
   });
 }
 
+/** Who invites a person again whose profile has an account: a head, or the operator (ADR-0030 §3, §4). */
+interface InvitedAgain {
+  invitedAgainBy?: string | null;
+  byOperator?: boolean;
+}
+
 /**
  * Makes the link of member `memberId`, whose row the caller holds, replacing any it had. With
  * `invitedAgainBy`, the head who invites the person again, accepting it ends the link of the account
@@ -89,7 +96,7 @@ export async function makeInvitation(
   tx: Transaction,
   { householdId, clock }: Pick<HouseholdContext, 'householdId' | 'clock'>,
   memberId: string,
-  invitedAgainBy: string | null = null,
+  { invitedAgainBy = null, byOperator = false }: InvitedAgain = {},
 ) {
   const token = randomBytes(32).toString('base64url');
   const expiresAt = clock.now().add(linkLifetime);
@@ -97,6 +104,7 @@ export async function makeInvitation(
     tokenHash: hashOf(token),
     expiresAt: new Date(expiresAt.epochMilliseconds),
     invitedAgainBy,
+    byOperator,
   };
   await tx
     .insert(invitations)
@@ -209,10 +217,7 @@ export async function acceptInvitation(
       .select({ id: households.id })
       .from(households)
       .where(isNull(households.closedAt));
-    // Nor does a paused one's work (ADR-0018 §8, clarifications).
-    if (!open || (await householdPaused(tx, found.householdId))) {
-      return { ok: false, error: 'expired' } as const;
-    }
+    if (!open) return { ok: false, error: 'expired' } as const;
     const now = new Date(context.clock.now().epochMilliseconds);
     // Then the profile, before its invitation, as inviting it again does: the two would otherwise
     // wait for each other in a circle.
@@ -229,7 +234,11 @@ export async function acceptInvitation(
     // Read again once it is held, and locked, so that of two people accepting the same link at once
     // only one gets it.
     const [invitation] = await tx
-      .select({ expiresAt: invitations.expiresAt, invitedAgainBy: invitations.invitedAgainBy })
+      .select({
+        expiresAt: invitations.expiresAt,
+        invitedAgainBy: invitations.invitedAgainBy,
+        byOperator: invitations.byOperator,
+      })
       .from(invitations)
       .where(eq(invitations.tokenHash, found.tokenHash))
       .for('update');
@@ -239,15 +248,23 @@ export async function acceptInvitation(
       .from(members)
       .where(eq(members.accountId, accountId));
     if (already) return { ok: false, error: 'member' } as const;
-    // A head's account is never replaced (ADR-0018 §4), nor one nobody was invited again for.
-    if (profile?.role !== 'adult') return { ok: false, error: 'expired' } as const;
+    const { householdId } = found;
+    const { byOperator } = invitation;
+    // The operator's works only while the household is paused, and no other does then (ADR-0030 §4).
+    if ((await householdPaused(tx, householdId)) !== byOperator) {
+      return { ok: false, error: 'expired' } as const;
+    }
+    // A head's account is never replaced by a head (ADR-0018 §4), nor one nobody was invited again for.
+    if (profile?.role !== (byOperator ? 'head' : 'adult')) {
+      return { ok: false, error: 'expired' } as const;
+    }
+    if (byOperator) await endPause(tx, householdId, context.clock);
     if (profile.accountId !== null) {
       const by = invitation.invitedAgainBy;
-      // Only a head ends a link, so whoever invited them again still is one.
-      if (by === null || !(await isHeadNow(tx, by))) {
+      // Only a head ends a link, so whoever invited them again still is one; or the operator does.
+      if (!byOperator && (by === null || !(await isHeadNow(tx, by)))) {
         return { ok: false, error: 'expired' } as const;
       }
-      const { householdId } = found;
       const { clock, queue } = context;
       const link = { memberId: profile.id, accountId: profile.accountId, by };
       await endAccountLink(tx, { householdId, clock, queue }, link);
@@ -257,6 +274,8 @@ export async function acceptInvitation(
       .set({ accountId, hadAccount: true, version: sql`${members.version} + 1` })
       .where(eq(members.id, profile.id));
     await tx.delete(invitations).where(eq(invitations.memberId, profile.id));
-    return { ok: true, householdId: found.householdId } as const;
+    // They are its head from now on; another suspended one no longer is (ADR-0018 §8).
+    if (byOperator) await passHeadRole(tx, householdId, context.clock);
+    return { ok: true, householdId } as const;
   });
 }

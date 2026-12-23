@@ -396,6 +396,12 @@ These are excluded on purpose, however often they are requested:
   >   adult. That happens only when the last head leaves and no other adult can take over. The role
   >   can't be declined, or stepped down from, in favour of someone suspended.
 
+  > **Clarification (2026-12-23):** the **operator's invitation** to the head of a paused household
+  > ([ADR-0030](0030-recovery-codes-for-every-account.md) §4) is a link like any other, which works
+  > while the household is paused. Accepting it ends the old account's link to the profile without an
+  > entry in the activity log (§5), as nobody in the household did it. While a household is paused, no
+  > other invitation to it works.
+
 ## Alternatives considered
 
 - **Heads as full administrators of other adults' accounts.** Simpler to explain, and it matches how

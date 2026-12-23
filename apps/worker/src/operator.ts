@@ -3,13 +3,22 @@
 import { setTimeout } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { flagSource, systemClock } from '@householdr/adapters';
-import { connect, type Clock, type Database, type Flags } from '@householdr/application';
+import {
+  closePausedHousehold,
+  connect,
+  inviteHeadAgain,
+  type Clock,
+  type Database,
+  type Flags,
+} from '@householdr/application';
 import { liftSuspension, suspendAccount } from '@householdr/auth';
 
 const usage = `Usage:
   suspend --email <address> --reason <taken-over|lost-access|misuse> --case <number> [--confirm]
   lift --email <address>
-Without --confirm, suspend only shows what it would do.`;
+  invite-head --household <id> --email <address of its suspended account>
+  close --household <id> [--confirm]
+Without --confirm, suspend and close only show what they would do.`;
 
 /** What a command prints, and whether it did what was asked. */
 interface Answer {
@@ -19,11 +28,16 @@ interface Answer {
 
 const refused = (...lines: string[]): Answer => ({ ok: false, lines });
 
+/** What the commands need: `origin` is the app's own address, for the links they make. */
+interface OperatorContext {
+  db: Database;
+  clock: Clock;
+  flags: Flags;
+  origin: string;
+}
+
 /** Runs the command in `args`, as typed after the program's name. */
-export async function operate(
-  context: { db: Database; clock: Clock; flags: Flags },
-  args: string[],
-): Promise<Answer> {
+export async function operate(context: OperatorContext, args: string[]): Promise<Answer> {
   let parsed;
   try {
     parsed = parseArgs({
@@ -33,6 +47,7 @@ export async function operate(
         email: { type: 'string' },
         reason: { type: 'string' },
         case: { type: 'string' },
+        household: { type: 'string' },
         confirm: { type: 'boolean', default: false },
       },
     });
@@ -49,11 +64,40 @@ export async function operate(
       ? { ok: true, lines: [`Lifted: account ${result.accountId}`] }
       : refused(`Refused: ${result.error}`);
   }
+  if (command === 'invite-head') {
+    const result = await inviteHeadAgain(context, values);
+    if (!result.ok) return refused(`Refused: ${result.error}`);
+    return {
+      ok: true,
+      lines: [
+        `Link, once, until ${result.expiresAt.toString({ smallestUnit: 'minute' })}:`,
+        `${context.origin}/invitations/${result.token}`,
+      ],
+    };
+  }
+  if (command === 'close') return close(context, values);
   return refused(usage);
 }
 
+async function close(
+  context: OperatorContext,
+  { household, confirm }: { household?: string; confirm: boolean },
+): Promise<Answer> {
+  const result = await closePausedHousehold(context, { household }, { preview: !confirm });
+  if (!result.ok) return refused(`Refused: ${result.error}`);
+  return {
+    ok: true,
+    lines: [
+      `Paused since ${result.since.toString({ smallestUnit: 'minute' })}`,
+      confirm
+        ? 'Closed. It is deleted in 14 days.'
+        : 'Nothing has changed. Add --confirm to close it: it is deleted 14 days later.',
+    ],
+  };
+}
+
 async function suspend(
-  context: Parameters<typeof operate>[0],
+  context: OperatorContext,
   values: { email?: string; reason?: string; case?: string; confirm: boolean },
 ): Promise<Answer> {
   // Lifting has no flag: what is suspended can always be undone (CODE-20).
@@ -90,7 +134,8 @@ async function suspend(
 /** The program: connects as the worker does, runs one command, prints its answer and says how it went. */
 async function main(args: string[], env: Record<string, string | undefined>) {
   const url = env.DATABASE_URL;
-  if (!url) throw new Error('Set DATABASE_URL (.env.example).');
+  const origin = env.ORIGIN;
+  if (!url || !origin) throw new Error('Set DATABASE_URL and ORIGIN (.env.example).');
   const flags = flagSource(env);
   // Flags from Flipt arrive a moment after it starts (ADR-0015 §4).
   for (let tries = 0; env.FLIPT_URL && tries < 50; tries++) {
@@ -99,7 +144,7 @@ async function main(args: string[], env: Record<string, string | undefined>) {
   }
   const { db, close } = await connect(url, () => undefined);
   try {
-    const answer = await operate({ db, clock: systemClock, flags }, args);
+    const answer = await operate({ db, clock: systemClock, flags, origin }, args);
     process.stdout.write(`${answer.lines.join('\n')}\n`);
     return answer.ok;
   } finally {

@@ -44,7 +44,7 @@ export interface SuspensionEffect {
  * suspended heads become adult members. In a paused household nothing changes. Its caller holds the
  * planning lock.
  */
-async function passHeadRole(tx: Transaction, householdId: string, clock: Clock) {
+export async function passHeadRole(tx: Transaction, householdId: string, clock: Clock) {
   if (await householdPaused(tx, householdId)) return null;
   const heads = await tx
     .select({ id: members.id, suspended: accountSuspended(members.accountId) })
@@ -142,7 +142,7 @@ export async function resumeInHouseholds(
  * so nobody owes it, and follows its on-miss policy. A week without a published plan isn't planned
  * any more. It takes the planning lock, which its caller's change needs as well.
  */
-async function endPause(tx: Transaction, householdId: string, clock: Clock) {
+export async function endPause(tx: Transaction, householdId: string, clock: Clock) {
   const { calendar, firstWeek } = await planningOf(tx, { lock: true });
   if (!firstWeek || !(await householdPaused(tx, householdId))) return;
   const now = clock.now();
@@ -186,7 +186,7 @@ const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds
  * Since when the household, which is paused, has nobody who can run it: when the last of its adults
  * was suspended, or the last one who wasn't left.
  */
-async function pausedSince(tx: Transaction): Promise<Temporal.Instant> {
+export async function pausedSince(tx: Transaction): Promise<Temporal.Instant> {
   const [suspended] = await tx
     .select({ at: max(suspensions.suspendedAt) })
     .from(members)

@@ -14,7 +14,7 @@ import {
   tasks,
   type Database,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { asc, eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
@@ -33,10 +33,15 @@ import { resumeInHouseholds, suspendInHouseholds } from './suspension';
 
 let db: Database;
 let close: () => Promise<void>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
+  queue = await startTestQueue(db);
 });
-afterAll(() => close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await close();
+});
 
 // The clock reads Thursday 8 October 2026, 10:00 in Brussels; weeks start on Mondays.
 const thisWeek = '2026-10-05';
@@ -250,7 +255,7 @@ describe('a household nobody can run (ADR-0018 §8, clarifications)', () => {
       .insert(accounts)
       .values({ name: 'Sam', email: 'sam@example.org', emailVerified: true, culture: 'en-BE' })
       .returning({ id: accounts.id });
-    const context = { db, clock: h.clock };
+    const context = { db, clock: h.clock, queue };
     expect(await acceptInvitation(context, sam?.id ?? '', invited.token)).toEqual({
       ok: false,
       error: 'expired',

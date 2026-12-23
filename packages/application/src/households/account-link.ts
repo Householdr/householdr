@@ -22,8 +22,8 @@ interface Unlinking {
 
 /**
  * Ends the link of `accountId` to member `memberId`, as head `by` decided (ADR-0010 §5, ADR-0030
- * §3). The profile keeps its role, history and balance, and the account its other households and
- * its guardianships. What was only the account holder's goes, so whoever is linked next starts
+ * §3), or the operator, which the activity log doesn't show (§4). The profile keeps its role,
+ * history and balance, and the account its other households and its guardianships. What was only the account holder's goes, so whoever is linked next starts
  * fresh: the comparison answers, and the burdens learned from them, the notifications, and the exact
  * completion times and the points of each task, which are hidden from then on. The activity log
  * shows it, once the household has started, and the account gets a security e-mail (ADR-0014 §2).
@@ -33,10 +33,12 @@ interface Unlinking {
 export async function endAccountLink(
   tx: Transaction,
   { householdId, clock, queue }: Unlinking,
-  { memberId, accountId, by }: { memberId: string; accountId: string; by: string },
+  { memberId, accountId, by }: { memberId: string; accountId: string; by: string | null },
 ) {
-  const log = await changeLog(tx, { householdId, clock, member: { id: by } });
-  await log('account.unlinked', memberId);
+  if (by) {
+    const log = await changeLog(tx, { householdId, clock, member: { id: by } });
+    await log('account.unlinked', memberId);
+  }
   await tx
     .update(members)
     .set({

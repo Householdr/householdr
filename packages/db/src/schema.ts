@@ -265,9 +265,15 @@ export const invitations = pgTable(
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     /**
      * The head who invited the person again while the profile has an account: accepting ends that
-     * account's link, as done by them (ADR-0030 §3). Null for a profile without an account.
+     * account's link, as done by them (ADR-0030 §3). Null for a profile without an account, and when
+     * the operator invited them.
      */
     invitedAgainBy: uuid(),
+    /**
+     * Whether the operator made it, for a suspended head of a paused household (ADR-0030 §4): it
+     * works while the household is paused, and whoever accepts it takes over the head role too.
+     */
+    byOperator: boolean().notNull().default(false),
   },
   (t) => [
     householdOnly(t.householdId),

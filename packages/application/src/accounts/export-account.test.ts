@@ -235,7 +235,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'the household’s: who did it is in the completions; and what the worker has still to do',
   },
   'public.invitations': {
-    out: 'member_id household_id token_hash expires_at invited_again_by',
+    out: 'member_id household_id token_hash expires_at invited_again_by by_operator',
     why: 'what a head made to invite someone, seen by heads only, and gone once it is accepted',
   },
   'public.schedules': {

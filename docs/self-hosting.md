@@ -208,6 +208,24 @@ docker compose exec worker /nodejs/bin/node build/operator.js lift --email perso
 The account signs in as before. If it was the head of a household that went on, it is an adult member
 there now, and a head can propose it as head again.
 
+**A paused household** can come back in another way when its head can't recover the account
+([ADR-0030](adr/0030-recovery-codes-for-every-account.md) §4). Once you are certain who they are, this
+makes a link to give them, which works once, for 7 days. They accept it with another account, which
+takes over their profile and the head role, and the household goes on. It isn't for someone you
+suspended for misuse.
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js invite-head --household <id> --email person@example.org
+```
+
+Close a household that was paused for 6 months, or for 9 if someone came forward and it stays unclear
+who they are. Without `--confirm`, this only shows since when it was paused. It is deleted 14 days after
+you close it.
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js close --household <id>
+```
+
 These list the suspensions there are, to review them every month:
 
 ```sh
