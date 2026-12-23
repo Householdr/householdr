@@ -1,6 +1,9 @@
 # ADR-0012: Privacy and data protection
 
-- **Status:** Accepted
+- **Status:** Accepted; in §6, for a child's profile without an account, that any head can correct or
+  delete it, and in the clarification of 2026-12-23 on making a child an adult, that this is refused
+  whatever date is sent with it, are superseded by
+  [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md) §1, §2
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §4 (no reasons for shares),
@@ -196,6 +199,10 @@ touches it, and how people exercise their rights.
 > sees it. As an exception to §6, it isn't in *Download my data*: the account's holder gets it on
 > request.
 
+> **Clarification (2026-12-23):** a **request to change a child's profile**
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md) §3) keeps who asked and when, the
+> new value and the guardians' answers, on the same basis as the profile.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -318,6 +325,10 @@ by the fewest people possible, and every such access is logged with its reason.
 > **Clarification (2026-12-23):** the **operator's log** of suspended accounts (§2, clarification) is
 > kept until **1 year after the suspension ended**: when it was lifted, or when the account was
 > deleted. The account's id leaves the log with the account; the case number stays.
+
+> **Clarification (2026-12-23):** a **request to change a child's profile** (§2, clarification) is
+> deleted when it ends. For 14 days after one that lapsed or was withdrawn, only the day it did is
+> kept. **Consent records** stay as they are when a child's profile becomes an adult's.
 
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 

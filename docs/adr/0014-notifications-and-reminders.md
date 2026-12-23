@@ -145,6 +145,12 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > including the notice that an account was unlinked from a profile
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §5).
 
+> **Clarification (2026-12-23):** for a child's profile without an account
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)), its guardians who are members
+> of the household are told **in the app only**, without a choice, when it becomes an adult's, and
+> asked there to approve a change. The head who asked reads there whether it was made. A child being
+> removed from a household keeps its row above.
+
 ### 3. Preferences
 
 - Each member chooses, for each category, **how they receive it**: by push, by e-mail, both, or only

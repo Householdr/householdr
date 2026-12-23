@@ -1,16 +1,19 @@
 # ADR-0029: Every guardian approves a change to a child's profile
 
-- **Status:** Draft
+- **Status:** Accepted (2026-12-23, Jens)
 - **Date:** 2026-12-23
 - **Deciders:** Jens
 - **Related:** [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3, §6, §7, §9, §10
   (two factors, a recent sign-in, turning 18, guardians, removing a child),
   [ADR-0014](0014-notifications-and-reminders.md) §2 (who is told what),
   [ADR-0018](0018-household-safety.md) §5, §6 (activity log, separated parents)
-- **Supersedes:** in [ADR-0012](0012-privacy-and-data-protection.md) §6, for a child's profile:
-  - that any head can correct or delete it;
-  - in the clarification of 2026-12-23 on making a child an adult, that this is refused whatever date
-    is sent with it (§1).
+- **Supersedes**, for a child's profile without an account:
+  - in [ADR-0012](0012-privacy-and-data-protection.md) §6, that any head can correct or delete it, and
+    in the clarification of 2026-12-23 on making a child an adult, that this is refused whatever date
+    is sent with it (§1);
+  - in [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9 and
+    [ADR-0018](0018-household-safety.md) §6, that a guardianship only ends when the guardian steps
+    down, and stays whole after they leave the household (§1, §2).
 
 ## Context
 
@@ -19,7 +22,9 @@ child can have guardians, and no guardian can remove another (ADR-0010 §9, ADR-
 on 2026-12-23:
 
 - guardianship ends when the profile becomes an adult's;
-- "Both guardians have to approve changes to a child's profile."
+- "Both guardians have to approve changes to a child's profile";
+- a guardian who left the household by themself has no say there any more, but one whom a head removed
+  still has.
 
 This ADR works out what that means for a child's profile **without an account**. What may be changed
 about a child with an account is decided with managed accounts. Correcting and deleting profiles are
@@ -49,24 +54,29 @@ both still behind their release flags.
 
 ### 2. The first step: refuse what needs someone else
 
-- A head makes the change **at once** when they are the profile's only guardian, or it has none.
-- Otherwise it is **refused**. The page says that the child has another guardian, and the way on: a
-  guardian who is a head here can do it themself. Otherwise the operator changes the guardianship on
-  documented evidence (ADR-0018 §6), after which a head can make the change.
-- A guardian who **isn't a member** of the household can't be asked. One whose account is
-  **suspended** (ADR-0018 §8) counts the same, and the page doesn't say which it is. Heads can then
-  still correct the name, and the birth date to a **later** one: neither can end a guardianship
-  sooner.
+| The profile's other guardian | What a head can do |
+|---|---|
+| None, or they **left** the household by themself | Every change, at once |
+| A **member** of the household | None of these changes: it is **refused** |
+| **Can't be asked**: a head removed them, their account is suspended (ADR-0018 §8), or they were never a member | Correct the name, and the birth date to a **later** one. The rest is refused |
+
+- The refusal says that the child has another guardian, or one who can't be asked here, and never more
+  than that. It also says the way on: a guardian who is a head here can make the change themself.
+  Otherwise the operator changes the guardianship on documented evidence (ADR-0018 §6), after which a
+  head can make it.
+- Someone **left by themself** when their membership ended without an entry in the activity log that a
+  head removed or unlinked them. The log is kept as long as the household (ADR-0018 §5), so nothing
+  more is stored. Once they are a member again, they have a say again.
 
 This is enough while a profile has at most one guardian, also with a second head. §3 must be built
 **before a co-guardian can be invited** (ADR-0010 §9).
 
 ### 3. With more guardians: asking for approval
 
-- **Who:** every guardian who can be asked (§2), except the head who asks. One who isn't a member isn't
-  told about it either, as they see nothing of the household (ADR-0018 §6). While the child has a
-  guardian who can't be asked, only the changes §2 still allows can be made, with the approval of
-  the guardians who can.
+- **Who:** every guardian who is a member of the household, except the head who asks. One who left by
+  themself isn't asked and doesn't count. While there is one who can't be asked (§2), only the
+  changes that §2 then allows can be made, with the approval of the others. Nobody outside the
+  household is told of a request (ADR-0018 §6).
 - **What the guardian sees**, in the app: who asks, what changes from what to what, and whether and
   **on which day** approving ends their guardianship. They say yes or no, once, and aren't asked why.
   It needs two factors and a recent sign-in (ADR-0010 §3, §6).
@@ -93,24 +103,19 @@ This is enough while a profile has at most one guardian, also with a second head
 - **Silence counts as approval.** Nothing would wait for long, but a guardian who was ill or away
   could lose their guardianship without knowing.
 - **Building §3 now.** Nobody can be asked yet, as no profile has two guardians.
+- **The same for a guardian whom a head removed.** They didn't choose to go, so they keep their say.
 
 ## Consequences
 
-- A profile whose guardian left the household, or is suspended, keeps its birth date, or gets a later
-  one, and can't be deleted, until they can be asked again or the operator changes the guardianship.
-  Heads can still set the share or allow a task below its minimum age
+- **Once a guardian has left by themself, the heads who stay can end that guardianship:** it ends when
+  they delete the profile or it becomes an adult's, and the guardian isn't told. Leaving alone still
+  ends nothing (ADR-0018 §6). The child's own **account**, once there is one, and other households
+  aren't touched.
+- While a guardian can't be asked, the profile can't be deleted or get an earlier birth date. Heads can
+  still set the share or allow a task below its minimum age
   ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §3, §4), so the plan stays fair.
 - Deleting a whole **household** (ADR-0012 §6) still ends the guardianship of its profiles without
   asking a guardian who isn't a head.
 - §2 comes before the flags of correcting and deleting profiles are turned on.
-- Once accepted, ADR-0012's status says what is superseded. ADR-0010 §6 and §9, ADR-0012 §2 and §5 and
-  ADR-0014 §2 get clarifications: the approval and its recent sign-in, the end of guardianship, the
-  stored request and how long it is kept, and the notices.
-
-## Open questions
-
-Both have the recommended answer in the decision above:
-
-1. While a guardian **isn't in the household**, can the profile not be deleted, nor get an earlier
-   birth date? (Yes, §2)
-2. Is **§2 enough to start with**, with §3 only before co-guardians? (Yes)
+- Clarifications of the same day in ADR-0010 §6 and §9, ADR-0012 §2 and §5 and ADR-0014 §2 point here:
+  the recent sign-in of an approval, the end of guardianship, the stored request and the notices.
