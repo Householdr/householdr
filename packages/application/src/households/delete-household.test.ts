@@ -1,4 +1,5 @@
 import {
+  accounts,
   activityLog,
   households,
   members,
@@ -268,6 +269,23 @@ describe('a head who goes while the household is being deleted (ADR-0012 §6, cl
     );
     // A member with nothing to keep is gone; Robin can restore it.
     expect(rows).toContainEqual({ name: 'Robin', showsName: false, agreed: true });
+  });
+
+  it('waits with closing it for 7 days after a recovery with a code (ADR-0030 §2)', async () => {
+    const { h, robin, alex } = await twoHeads();
+    await agree(robin);
+    const recoveredAt = new Date('2026-10-08T07:00:00Z');
+    const waitsUntil = new Date('2026-10-15T07:00:00Z');
+    const account = await accountOf(h, h.alex);
+    await db.update(accounts).set({ recoveredAt, waitsUntil }).where(eq(accounts.id, account));
+    const waits = { ok: false, error: 'recovery-wait' };
+    expect(await leaveHousehold(alex, { shownAs: 'name', expected: 'agreed' })).toEqual(waits);
+    expect(await stepDown(alex, { expected: 'closes' })).toEqual(waits);
+    expect(await isClosed(h)).toBe(false);
+    // Leaving as the only head who agreed closes nothing, so it can be done at once.
+    await cancelHouseholdDeletion(robin);
+    await agree(alex);
+    expect(await leaveHousehold(alex, { shownAs: 'name', expected: '' })).toEqual({ ok: true });
   });
 
   it('lets it lapse when the only one who agreed leaves', async () => {
