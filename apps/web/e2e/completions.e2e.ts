@@ -171,10 +171,14 @@ for (const javaScriptEnabled of [true, false]) {
 
 test('of two members marking a task done at once, the second is told who did it (TEST-10)', async ({
   page,
+  context,
+  baseURL,
   browser,
   accounts,
   account,
 }, testInfo) => {
+  // Live updates would show it done first (ADR-0019 §1): Robin's page hasn't heard yet.
+  await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
   const { id, alex } = await household(accounts, account.email, testInfo, account.password);
   await signIn(page, account, `/households/${id}`);
   const week = await thisWeek(page, id);
