@@ -100,6 +100,21 @@ current loads of the week as its starting point.
 > completion can also be undone by any member credited with it; undoing someone else's completion is
 > logged ([ADR-0018](0018-household-safety.md) §5).
 
+> **Clarification (2026-12-24):** **approval** of a child's completions:
+>
+> - What a head who can approve it logs for the child is approved at once. What anyone else logs, the
+>   child included, waits.
+> - A completion counts for the points it had when it was done, not when it is approved. What waits
+>   counts nowhere; approved after its week was settled, it counts in the next settlement
+>   ([ADR-0002](0002-balance-ledger.md) §1).
+> - There is no "no": a completion that isn't right is undone, within its week as any other. A head
+>   approves what was done this plan week or the one before. Older ones never count; a head can still
+>   correct the balance ([ADR-0002](0002-balance-ledger.md) §7).
+> - When approval ends, what can still be approved is approved: a head turns it off, or the child
+>   becomes an adult, leaves or is removed.
+> - Turning it on or off is in the activity log, as it affects another member
+>   ([ADR-0018](0018-household-safety.md) §5); approving isn't.
+
 > **Clarification (2026-10-09):** an occurrence is completed in the published plan of the week it is
 > done in: its own week's, or the week it was carried over into
 > ([ADR-0002](0002-balance-ledger.md) §2, clarification).

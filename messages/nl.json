@@ -1961,5 +1961,18 @@
   "whats-new.title": "Wat is er nieuw",
   "whats-new.page-title": "Wat is er nieuw · Householdr",
   "whats-new.marker": "Nieuw",
-  "whats-new.unread": "(nog niet gelezen)"
+  "whats-new.unread": "(nog niet gelezen)",
+  "activity.approval-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt gewijzigd of de afgevinkte taken van {subject} goedkeuring nodig hebben.",
+        "who=yourself": "Je hebt gewijzigd of je afgevinkte taken goedkeuring nodig hebben.",
+        "who=to-you": "{actor} heeft gewijzigd of je afgevinkte taken goedkeuring nodig hebben.",
+        "who=themselves": "{actor} heeft gewijzigd of de eigen afgevinkte taken goedkeuring nodig hebben.",
+        "who=*": "{actor} heeft gewijzigd of de afgevinkte taken van {subject} goedkeuring nodig hebben."
+      }
+    }
+  ]
 }

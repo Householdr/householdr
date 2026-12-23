@@ -98,6 +98,7 @@ export {
   type HouseholdMember,
   type HouseholdsContext,
 } from './households/membership';
+export { approveCompletion, setApproval } from './completions/approval';
 export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
 export { householdBalances, type BalanceChange, type MemberBalance } from './ledger/balances';

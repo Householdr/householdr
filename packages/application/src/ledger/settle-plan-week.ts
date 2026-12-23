@@ -18,7 +18,7 @@ import {
   weekHasBegun,
   type Points,
 } from '@householdr/domain';
-import { and, eq, inArray, lt, notExists } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, notExists, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import * as v from 'valibot';
 import { fairPortions } from '../plans/fair-portions';
@@ -47,9 +47,10 @@ type SettlePlanWeekResult =
  * the cost stored with it; an occurrence carried over into the week but done before it began, in an
  * earlier week's plan, is no work of this week (ADR-0002 §2, clarification). What a member did is
  * what the completions in this week's plan credit them, also for work picked up from someone else
- * or done together (§1, §4). Fair portions are as the week ended up: shares, temporary ones,
- * absences and the household's days away, over the days the plan was made for. Settling a week
- * twice changes nothing (CODE-19).
+ * or done together (§1, §4), but not what still waits for a head's approval; what was approved
+ * after its own week was settled counts in this one instead (§1). Fair portions are as the week
+ * ended up: shares, temporary ones, absences and the household's days away, over the days the plan
+ * was made for. Settling a week twice changes nothing (CODE-19).
  */
 export async function settlePlanWeek(
   context: PlanContext,
@@ -114,10 +115,19 @@ export async function settlePlanWeek(
       member === null || points === null ? [] : [{ member, points }],
     );
     const done = await tx
-      .select({ member: completionCredits.memberId, points: completionCredits.points })
+      .select({
+        member: completionCredits.memberId,
+        points: completionCredits.points,
+        approval: completionCredits.approval,
+      })
       .from(completionCredits)
       .innerJoin(completions, eq(completions.id, completionCredits.completionId))
-      .where(eq(completions.planId, plan.id));
+      .where(
+        or(
+          and(eq(completions.planId, plan.id), isNull(completionCredits.approval)),
+          eq(completionCredits.approval, 'late'),
+        ),
+      );
 
     // A plan drafted once its week had begun, as when a household starts now, is for the days
     // left: the days already gone count as days away, in its settlement as in its draft (ADR-0007
@@ -130,7 +140,13 @@ export async function settlePlanWeek(
     // Nothing is owed by a member who joined after the plan was drafted (ADR-0002 §1, clarification).
     const portions = await fairPortions(tx, calendar, week, away, { draftedAt: plan.draftedAt });
     const settlement = settleWeek(
-      new Map(portions.map(({ id, fairFraction }) => [id, fairFraction])),
+      new Map([
+        // Someone who left before this week owes nothing of it, whatever counts late for them.
+        ...done
+          .filter(({ approval }) => approval === 'late')
+          .map(({ member }) => [member, 0] as const),
+        ...portions.map(({ id, fairFraction }) => [id, fairFraction] as const),
+      ]),
       allocated,
       done,
     );
@@ -146,6 +162,10 @@ export async function settlePlanWeek(
         at,
       })),
     );
+    await tx
+      .update(completionCredits)
+      .set({ approval: null })
+      .where(eq(completionCredits.approval, 'late'));
     // A former member's absences, times they couldn't and temporary shares were kept for the
     // settlement of the week they left only: no later week counts them (ADR-0005 §4, clarification).
     const weekEnd = new Date(week.end.toZonedDateTime(calendar.timeZone).epochMilliseconds);

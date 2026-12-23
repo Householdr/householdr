@@ -253,6 +253,11 @@ touches it, and how people exercise their rights.
 > marker goes away on every device. It is account data on the basis of the contract (b), shown to
 > nobody else, and kept while the account exists.
 
+> **Clarification (2026-12-24):** a child's **member record** also keeps whether a head approves their
+> completions, and a **completion** whether it still waits for that
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4, clarification). They are membership data and
+> chore records, and in the child's export. Who approved one, and when, isn't kept.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't

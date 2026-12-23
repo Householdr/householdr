@@ -5749,5 +5749,9 @@
   "whats-new.unread": {
     "note": "For screen readers only, right after the link's text “What’s new” (whats-new.title), in place of the marker “New” (whats-new.marker).",
     "needsReview": ["nl"]
+  },
+  "activity.approval-changed": {
+    "note": "Activity log entry: a head turned approval of the completed tasks of {subject}, a child, on or off (ADR-0006 §4). While it is on, what they did counts in their balance only once a head approved it. {actor} and {subject} are names, or “a former member”. It doesn't say on or off. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' and 'themselves' when someone did it to themselves, which doesn't happen, '*' otherwise (ADR-0018 §5, clarification).",
+    "needsReview": ["nl"]
   }
 }

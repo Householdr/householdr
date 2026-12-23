@@ -1961,5 +1961,18 @@
   "whats-new.title": "What’s new",
   "whats-new.page-title": "What’s new · Householdr",
   "whats-new.marker": "New",
-  "whats-new.unread": "(not read yet)"
+  "whats-new.unread": "(not read yet)",
+  "activity.approval-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed whether {subject}’s completed tasks need approval.",
+        "who=yourself": "You changed whether your completed tasks need approval.",
+        "who=to-you": "{actor} changed whether your completed tasks need approval.",
+        "who=themselves": "{actor} changed whether their completed tasks need approval.",
+        "who=*": "{actor} changed whether {subject}’s completed tasks need approval."
+      }
+    }
+  ]
 }
