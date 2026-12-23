@@ -82,10 +82,12 @@ describe('the sign-in page (ADR-0010 §2)', () => {
     expect(opened('https://householdr.example.org/sign-in?password=changed')).toEqual({
       passwordChanged: true,
       passkeyAdded: false,
+      accountDeleted: false,
     });
     expect(opened('https://householdr.example.org/sign-in')).toEqual({
       passwordChanged: false,
       passkeyAdded: false,
+      accountDeleted: false,
     });
   });
 
@@ -95,7 +97,17 @@ describe('the sign-in page (ADR-0010 §2)', () => {
         locals: { flags: { 'sign-in': true } },
         url: new URL('https://householdr.example.org/sign-in?passkey=added'),
       } as unknown as Parameters<typeof load>[0]),
-    ).toEqual({ passwordChanged: false, passkeyAdded: true });
+    ).toEqual({ passwordChanged: false, passkeyAdded: true, accountDeleted: false });
+  });
+
+  it('says the account is deleted when deleting it led here (ADR-0010 §10)', () => {
+    const url = new URL('https://householdr.example.org/sign-in?account=deleted');
+    const event = { locals: { flags: { 'sign-in': true } }, url };
+    expect(load(event as unknown as Parameters<typeof load>[0])).toEqual({
+      passwordChanged: false,
+      passkeyAdded: false,
+      accountDeleted: true,
+    });
   });
 
   it('sets the session’s cookie and goes to the account’s households', async () => {

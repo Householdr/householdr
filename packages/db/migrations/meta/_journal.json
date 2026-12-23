@@ -610,6 +610,13 @@
       "when": 1798046970183,
       "tag": "0086_account-unlinking",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798047511430,
+      "tag": "0087_consent-giver",
+      "breakpoints": true
     }
   ]
 }

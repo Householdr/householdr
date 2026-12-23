@@ -6,6 +6,7 @@ export {
   type AccountEmail,
   type AccountEmailContext,
 } from './account-emails';
+export { holdForDeletion } from './account-deletion';
 export { createAuth, type Auth, type AuthSettings } from './auth';
 export { type Cookie } from './cookies';
 export { counterKeys, type CounterKey } from './counter-keys';

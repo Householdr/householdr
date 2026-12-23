@@ -55,8 +55,8 @@ function emailSession(locals: App.Locals): Session {
 
 /**
  * The session that sets a password (ADR-0010 §2), or confirms it's you, for what still asks for a
- * sign-in in the last 10 minutes (ADR-0010 §6): removing a member, deleting a profile, approving a
- * device, or a copy of the account's data.
+ * sign-in in the last 10 minutes (ADR-0010 §6): removing a member, deleting a profile or the account,
+ * approving a device, or a copy of the account's data.
  */
 function formSession(locals: App.Locals): Session {
   if (!locals.flags['sign-in']) error(404);
@@ -86,6 +86,7 @@ const confirmingFor = [
   'approve-device',
   'head-role',
   'unlink-account',
+  'delete-account',
 ] as const;
 
 export const load = (async ({ locals, url }) => {
@@ -160,8 +161,8 @@ export const actions = {
     return { done: 'signed-out-others' as const };
   },
   // Confirms it's you with your password, and a code while two-factor is on, for what still asks for
-  // a sign-in in the last 10 minutes: removing a member, deleting a profile, or a copy of the
-  // account's data (ADR-0010 §6). Neither ever comes back into the page (ADR-0011 §6, clarification).
+  // a sign-in in the last 10 minutes: removing a member, deleting a profile or the account, or a copy
+  // of its data (ADR-0010 §6). Neither ever comes back into the page (ADR-0011 §6, clarification).
   confirm: async ({ locals, request, cookies, getClientAddress, url }) => {
     const session = formSession(locals);
     const context = await authContext();

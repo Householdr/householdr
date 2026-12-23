@@ -87,6 +87,7 @@ const on = {
   'head-proposals': false,
   'email-change': false,
   'former-households': false,
+  'account-deletion': false,
 };
 type Locals = App.Locals;
 const loadFor = (locals: Partial<Locals>, address = 'https://householdr.example.org/security') =>
@@ -242,6 +243,22 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
     expect(isRedirect(thrown) && thrown).toMatchObject({
       status: 303,
       location: '/security?confirm=data-export&confirmed',
+    });
+  });
+
+  it('is there for deleting the account too, and says what it confirmed for', async () => {
+    const session = await signedIn();
+    await signedInLongAgo(session.id);
+    const forDeletion = 'https://householdr.example.org/security?confirm=delete-account';
+    expect(await loadFor({ session }, forDeletion)).toMatchObject({
+      confirming: true,
+      confirmFor: 'delete-account',
+    });
+    const address = `${forDeletion}&/confirm`;
+    const { thrown } = await submit('confirm', session, { password }, on, new Headers(), address);
+    expect(isRedirect(thrown) && thrown).toMatchObject({
+      status: 303,
+      location: '/security?confirm=delete-account&confirmed',
     });
   });
 
