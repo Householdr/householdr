@@ -115,6 +115,21 @@ export function emailTime(
 }
 
 /**
+ * The mornings around `now`, read in `timeZone`, the household's zone, for the day's reminders in
+ * the morning e-mail (ADR-0014 §5, clarification): when today's e-mail comes, when tomorrow begins,
+ * and when the next e-mail after today's comes.
+ */
+export function mornings(now: Temporal.Instant, quiet: QuietHours, timeZone: string) {
+  const midnight = now.toZonedDateTimeISO(timeZone).startOfDay();
+  const tomorrow = midnight.add({ days: 1 }).startOfDay().toInstant();
+  return {
+    today: emailTime(midnight.toInstant(), quiet, timeZone),
+    tomorrow,
+    next: emailTime(tomorrow, quiet, timeZone),
+  };
+}
+
+/**
  * Whether one more push, or same-day e-mail, may go to an account at `at`, given when those before
  * it were `sent`: fewer than 5 since the day began in `timeZone`, the zone of the household it
  * comes from, whatever household they came from (ADR-0014 §4–§5, clarifications). One that isn't a

@@ -171,6 +171,12 @@ export const members = pgTable(
      * §2, clarification).
      */
     namedHead: boolean().notNull().default(false),
+    /**
+     * From when their next morning e-mail may list the day's reminders (ADR-0014 §5,
+     * clarification): the start of the day after the last was decided, or a few minutes on if it
+     * failed; none until the first is planned. Never when one was sent (ADR-0012 §2).
+     */
+    remindersEmailAfter: timestamp({ withTimezone: true }),
     /** For versioned updates (CODE-14, ADR-0023 §1). */
     version: integer().notNull().default(1),
   },
@@ -973,6 +979,11 @@ export const occurrences = pgTable(
      * is decided twice (ADR-0014 §7). Never when, nor whom it went to.
      */
     settledReminders: text().array().$type<ReminderKind[]>().notNull().default([]),
+    /**
+     * For a fixed task's, the member whose morning e-mail listed it last, so that it lists each
+     * once (ADR-0014 §5, clarification).
+     */
+    listedFor: uuid().references(() => members.id, { onDelete: 'set null' }),
   },
   (t) => [
     householdOnly(t.householdId),

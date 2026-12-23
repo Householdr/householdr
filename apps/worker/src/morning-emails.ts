@@ -11,7 +11,7 @@ import {
 import { m } from './lib/paraglide/messages.js';
 import { baseLocale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
-import { cut, cutNames, localeOf, nameLength, sentence } from './notification-text';
+import { cut, cutNames, localeOf, nameLength, sentence, taskWindow } from './notification-text';
 import { delivery, type PushesContext } from './pushes';
 
 /**
@@ -29,11 +29,12 @@ export async function tickEmails(context: MorningEmailsContext & { queue: JobQue
 }
 
 /**
- * What a morning e-mail says (ADR-0014 §5–§6, clarifications): the household and the day, each
- * notification in the sentence of its list, in the order they came, and a link to that list; then
- * why it came, with a link to choose otherwise, and one to turn its e-mails off at once (§6,
- * clarification). The names of the household, its tasks and its members are plain, escaped text,
- * cut to a fixed length, never a link (ADR-0017 §5, clarification).
+ * What a morning e-mail says (ADR-0014 §5–§6, clarifications): the household and the day, the
+ * day's reminders, each task with its window, then each notification in the sentence of its list, in
+ * the order they came, and a link to that list; then why it came, with a link to choose otherwise,
+ * and one to turn its e-mails off at once (§6, clarification). The names of the household, its
+ * tasks and its members are plain, escaped text, cut to a fixed length, never a link (ADR-0017 §5,
+ * clarification).
  */
 export function morningEmail(email: PreparedEmail, householdId: string, origin: string): Mail {
   const unsubscribe = `${origin}/unsubscribe/${email.unsubscribe}`;
@@ -47,12 +48,22 @@ export function morningEmail(email: PreparedEmail, householdId: string, origin: 
     email.to,
     m['email.morning.subject']({ household, day }, say),
     [
-      m['email.morning.intro']({ household }, say),
-      {
-        list: email.notifications.map((notification) =>
-          sentence(cutNames(notification), email.culture),
-        ),
-      },
+      ...(email.reminders.length > 0
+        ? [
+            m['email.morning.reminders']({ household }, say),
+            { list: email.reminders.map((task) => taskWindow(task, email)) },
+          ]
+        : []),
+      ...(email.notifications.length > 0
+        ? [
+            m['email.morning.intro']({ household }, say),
+            {
+              list: email.notifications.map((notification) =>
+                sentence(cutNames(notification), email.culture),
+              ),
+            },
+          ]
+        : []),
       {
         text: m['email.morning.list']({}, say),
         link: `${origin}/households/${householdId}/notifications`,
@@ -69,7 +80,7 @@ export function morningEmail(email: PreparedEmail, householdId: string, origin: 
 
 /**
  * Sends a member's morning e-mail from a household, if one is due with something in it (ADR-0014
- * §5, clarification). One that fails gives its notifications back for a later try (§7), and fails
+ * §5, clarification). One that fails gives what it took back for a later try (§7), and fails
  * the job, which logs it.
  */
 export async function deliverMorningEmail(
@@ -81,7 +92,8 @@ export async function deliverMorningEmail(
   try {
     await context.mailer.send(morningEmail(prepared, job.household, context.origin));
   } catch (error) {
-    await morningEmailFailed(delivery(context), { ...job, taken: prepared.taken });
+    const { taken, listed } = prepared;
+    await morningEmailFailed(delivery(context), { ...job, taken, listed });
     throw error;
   }
 }

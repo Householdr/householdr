@@ -18,7 +18,6 @@ import {
 } from '@householdr/db';
 import {
   channelsFor,
-  defaultPreferences,
   dueReminders,
   earlyReminders,
   householdDate,
@@ -28,7 +27,7 @@ import {
 import { and, asc, desc, eq, gt, isNotNull, lte, sql } from 'drizzle-orm';
 import { planningOf } from '../plans/planning';
 import type { Logger } from '../ports';
-import { savedOf } from './preferences';
+import { quietHoursOf, savedOf } from './preferences';
 import type { PushDeliveryContext } from './push-context';
 import { isReleased } from './released';
 import { workingPush } from './working-push';
@@ -99,13 +98,9 @@ export async function remindersOf(
       asc(plans.weekStart),
     );
   const quietOf = new Map(
-    rows.flatMap(({ member, account, quietStart, quietEnd }) => {
-      if (!member || !account) return [];
-      // The defaults, for an account that never saved its own.
-      if (!quietStart || !quietEnd) return [[member, defaultPreferences.quietHours] as const];
-      const [start, end] = [Temporal.PlainTime.from(quietStart), Temporal.PlainTime.from(quietEnd)];
-      return [[member, { start, end }] as const];
-    }),
+    rows.flatMap(({ member, account, quietStart, quietEnd }) =>
+      member && account ? [[member, quietHoursOf({ quietStart, quietEnd })] as const] : [],
+    ),
   );
   if (rows.length === 0) {
     return { timeZone, awayPeriods: [], members: [], occurrences: [] };

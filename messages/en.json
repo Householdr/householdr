@@ -826,6 +826,7 @@
   "notifications.reminder-more": "{count} more",
   "notifications.reminder-gone": "A reminder of a task that’s been removed since.",
   "email.morning.subject": "{household}: your notifications for {day}",
+  "email.morning.reminders": "Your tasks at set times in {household}:",
   "email.morning.intro": "New for you in {household}:",
   "email.morning.list": "See all your notifications from this household",
   "email.morning.why": "You get this e-mail because you chose e-mail for these notifications, or because push notifications don’t reach you.",

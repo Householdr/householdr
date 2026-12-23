@@ -11,24 +11,13 @@ import { m } from './lib/paraglide/messages.js';
 import { baseLocale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
 import type { MorningEmailsContext } from './morning-emails';
-import { cut, cutNames, localeOf, nameLength, sentence } from './notification-text';
+import { cut, cutNames, nameLength, sentence, taskWindow } from './notification-text';
 import { delivery } from './pushes';
 
 /** Queues the same-day e-mails that may be due, every minute (ADR-0014 §5, clarification). */
 export async function tickSameDayEmails(context: MorningEmailsContext & { queue: JobQueue }) {
   await queueDueSameDayEmails({ ...delivery(context), queue: context.queue });
 }
-
-/** The day and time of `at` in `timeZone`, in `locale`, such as “Tuesday, 13 October at 18:00”. */
-const dayAndTime = (at: Temporal.Instant, timeZone: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone,
-  }).format(at.epochMilliseconds);
 
 /**
  * What a same-day e-mail says (ADR-0014 §5–§6, clarifications): the household, the notification in
@@ -42,7 +31,6 @@ export function sameDayEmail(
   origin: string,
 ): Mail {
   const unsubscribe = `${origin}/unsubscribe/${email.unsubscribe}`;
-  const locale = localeOf(email.culture);
   const say = { locale: baseLocale };
   const household = cut(email.household, nameLength);
   const written = mail(
@@ -55,16 +43,7 @@ export function sameDayEmail(
       {
         list: [
           sentence(cutNames(email.about), email.culture),
-          ...email.tasks.map(({ name, start, end }) =>
-            m['email.same-day.task'](
-              {
-                task: cut(name, nameLength),
-                from: dayAndTime(start, email.timeZone, locale),
-                to: dayAndTime(end, email.timeZone, locale),
-              },
-              say,
-            ),
-          ),
+          ...email.tasks.map((task) => taskWindow(task, email)),
         ],
       },
       {
