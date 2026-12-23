@@ -10,7 +10,16 @@ import { addTestChild, createTestAccount, testSignInContext } from '@householdr/
 import { isHttpError, isRedirect, type RequestEvent } from '@sveltejs/kit';
 import type { CaughtError, Handle, ResolveOptions } from '@sveltejs/kit/hooks';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authenticate, flag, guard, handleError, harden, init, localise } from './hooks.server';
+import {
+  authenticate,
+  flag,
+  guard,
+  handleError,
+  init,
+  keepReferrer,
+  localise,
+} from './hooks.server';
+import { securityHeaders } from './security';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 vi.mock('./lib/server/auth', async (original) => ({
@@ -98,17 +107,32 @@ describe('the language of a page (ADR-0016 §1)', () => {
 });
 
 describe('the security headers (ADR-0017 §4)', () => {
-  it('are on every response', async () => {
-    const headers = (await respond(harden)).headers;
-    expect(headers.get('cache-control')).toBe('private, no-store');
-    expect(headers.get('strict-transport-security')).toBe('max-age=63072000');
-    expect(headers.get('x-content-type-options')).toBe('nosniff');
-    expect(headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
-    expect(headers.get('cross-origin-opener-policy')).toBe('same-origin');
+  // That every response carries them is tested against the built server, end to end.
+  it('are the ones of the ADR', () => {
+    expect(securityHeaders).toMatchObject({
+      'cache-control': 'private, no-store',
+      'strict-transport-security': 'max-age=63072000',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'strict-origin-when-cross-origin',
+      'cross-origin-opener-policy': 'same-origin',
+    });
+    const policy = securityHeaders['content-security-policy']?.split('; ');
+    expect(policy).toEqual(
+      expect.arrayContaining([
+        "default-src 'self'",
+        "script-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+        "form-action 'self'",
+        "img-src 'self' data: blob:",
+        "connect-src 'self'",
+      ]),
+    );
   });
 
-  it('keep the camera, and leave passkeys and Web Share at their default', async () => {
-    const policy = (await respond(harden)).headers.get('permissions-policy') ?? '';
+  it('keep the camera, and leave passkeys and Web Share at their default', () => {
+    const policy = securityHeaders['permissions-policy'] ?? '';
     const features = Object.fromEntries(
       policy.split(', ').map((entry) => entry.split('=') as [string, string]),
     );
@@ -140,12 +164,12 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/approve-device/[code]',
       '/approve-device',
     ]) {
-      const headers = (await respond(harden, {}, {}, {}, route)).headers;
+      const headers = (await respond(keepReferrer, {}, {}, {}, route)).headers;
       expect(headers.get('referrer-policy')).toBe('same-origin');
     }
     for (const route of ['/forgot-password', '/sign-up']) {
-      const elsewhere = (await respond(harden, {}, {}, {}, route)).headers;
-      expect(elsewhere.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
+      const elsewhere = (await respond(keepReferrer, {}, {}, {}, route)).headers;
+      expect(elsewhere.get('referrer-policy')).toBeNull();
     }
   });
 });
