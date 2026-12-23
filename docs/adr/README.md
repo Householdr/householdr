@@ -11,15 +11,15 @@
 | [0007](0007-onboarding.md) | Onboarding a new household | Accepted |
 | [0008](0008-tech-stack.md) | Tech stack and engineering principles | Accepted |
 | [0009](0009-development-workflow-and-releases.md) | Development workflow, CI/CD and releases | Accepted, superseded in part by 0024 and 0027 |
-| [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028 |
+| [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028 and 0029 |
 | [0011](0011-accessibility-and-responsive-baseline.md) | Accessibility and responsive-first baseline | Accepted |
-| [0012](0012-privacy-and-data-protection.md) | Privacy and data protection | Accepted |
+| [0012](0012-privacy-and-data-protection.md) | Privacy and data protection | Accepted, superseded in part by 0029 |
 | [0013](0013-monetisation.md) | Monetisation (public copy; billing operations private) | Draft |
 | [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted |
 | [0015](0015-feature-flags-and-experiments.md) | Feature flags, segments and experiments (public copy; how our Flipt runs is private) | Accepted |
 | [0016](0016-localisation.md) | Localisation | Accepted |
 | [0017](0017-security-baseline.md) | Security baseline | Accepted |
-| [0018](0018-household-safety.md) | Safety inside the household | Accepted |
+| [0018](0018-household-safety.md) | Safety inside the household | Accepted, superseded in part by 0029 |
 | [0019](0019-live-updates-and-concurrent-edits.md) | Live updates and concurrent edits | Accepted |
 | 0020 | Hosting and operations | Private |
 | [0021](0021-self-hosted-edition.md) | A source-available, self-hostable core | Accepted, superseded in part by 0024 |
@@ -30,6 +30,7 @@
 | [0026](0026-mcp-server.md) | An MCP server for AI assistants | Draft |
 | [0027](0027-feature-branches.md) | Feature branches, with end-to-end tests only on the way into `main` | Accepted |
 | [0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) | E-mail address changes are one-way, and sign-in changes ask for a factor | Accepted |
+| [0029](0029-guardians-approve-changes-to-a-childs-profile.md) | Every guardian approves a change to a child's profile | Accepted |
 | [0030](0030-recovery-codes-for-every-account.md) | Recovery codes for every account, and the way back without them | Draft |
 
 ## Planned
