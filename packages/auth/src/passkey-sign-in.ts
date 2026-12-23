@@ -81,10 +81,11 @@ export async function signInWithPasskey(
   headers: Headers,
   input: unknown,
   client: Client,
-): Promise<PasskeySignInResult> {
+): Promise<PasskeySignInResult | { ok: false; error: 'suspended' }> {
   const result = await passkeyVerified(context, headers, input);
   if (!result) return { ok: false, error: 'failed' };
-  await finishSignIn(context, result.session.userId, client);
+  const finished = await finishSignIn(context, result.session.userId, client);
+  if (!finished) return { ok: false, error: 'suspended' };
   return { ok: true, cookies: result.cookies };
 }
 

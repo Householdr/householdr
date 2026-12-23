@@ -1811,5 +1811,17 @@
         "who=*": "{actor} heeft het account van {subject} losgekoppeld van het profiel."
       }
     }
-  ]
+  ],
+  "activity.member-succeeded": "{subject} is hoofd geworden, als de volwassene die het langst in het huishouden zit.",
+  "activity.member-succeeded-you": "Je bent hoofd geworden, als de volwassene die het langst in het huishouden zit.",
+  "contact.ask": "Hier een vraag over stellen",
+  "contact.whoever-runs-it": "Neem voor vragen contact op met wie deze Householdr beheert.",
+  "suspended.page-title": "Account opgeschort · Householdr",
+  "suspended.title": "Dit account is opgeschort",
+  "suspended.intro": "Je kunt het niet gebruiken tot de opschorting voorbij is. Je kunt wel vragen om een huishouden te verlaten, het account te verwijderen of een kopie van de gegevens te krijgen.",
+  "suspended.sign-in": "Terug naar inloggen",
+  "paused.page-title": "Huishouden gepauzeerd · Householdr",
+  "paused.title": "Dit huishouden is gepauzeerd",
+  "paused.intro": "Het blijft 6 maanden bewaard, of hoogstens 9 zolang nog niet duidelijk is wie het kan beheren, en wordt daarna verwijderd.",
+  "paused.account": "Je account"
 }

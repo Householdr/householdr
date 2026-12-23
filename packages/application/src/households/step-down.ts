@@ -48,7 +48,7 @@ export async function stepDownOptions(context: RemovingContext): Promise<StepDow
         ok: true,
         household: household.name,
         expected: last ? 'successor' : 'at once',
-        successors: last ? await successors(tx) : [],
+        successors: last ? await successors(tx, { suspended: 'left out' }) : [],
         needsTwoFactors: last && !self.twoFactor,
         confirm: !context.recentSignIn,
       };
@@ -105,7 +105,9 @@ export async function stepDown(context: RemovingContext, input: unknown): Promis
       return { ok: true, waits: false };
     }
     if (!self.twoFactor) return { ok: false, error: 'not-allowed' };
-    const next = (await successors(tx)).find(({ id }) => id === successor);
+    const next = (await successors(tx, { suspended: 'left out' })).find(
+      ({ id }) => id === successor,
+    );
     if (!next) return { ok: false, error: 'successor' };
     await tx.delete(headProposals).where(eq(headProposals.proposedBy, self.id));
     await tx

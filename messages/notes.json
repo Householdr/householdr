@@ -5305,5 +5305,53 @@
   "activity.account-unlinked": {
     "note": "Activity log entry: {actor} unlinked an account from {subject}'s profile, or invited them again and another account joined (ADR-0018 §5). {who} picks the wording: 'you' when the reader did it, 'to-you' when it is the reader's profile, who joined with another account since, '*' otherwise.",
     "needsReview": ["nl"]
+  },
+  "activity.member-succeeded": {
+    "note": "Activity log: someone became head by the rule of ADR-0018 §2, which nobody did. {subject}: their name.",
+    "needsReview": ["nl"]
+  },
+  "activity.member-succeeded-you": {
+    "note": "Activity log: the reader became head by the rule of ADR-0018 §2.",
+    "needsReview": ["nl"]
+  },
+  "contact.ask": {
+    "note": "Link to the instance's contact (an e-mail address or a page) on the pages of a suspended account and a paused household (ADR-0018 §8).",
+    "needsReview": ["nl"]
+  },
+  "contact.whoever-runs-it": {
+    "note": "In place of contact.ask, on an instance without a contact.",
+    "needsReview": ["nl"]
+  },
+  "suspended.page-title": {
+    "note": "Browser title of the page after a correct sign-in to a suspended account.",
+    "needsReview": ["nl"]
+  },
+  "suspended.title": {
+    "note": "Heading of that page (ADR-0018 §8).",
+    "needsReview": ["nl"]
+  },
+  "suspended.intro": {
+    "note": "Says no reason. The contact link comes right below (ADR-0018 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "suspended.sign-in": {
+    "note": "Link to the sign-in page.",
+    "needsReview": ["nl"]
+  },
+  "paused.page-title": {
+    "note": "Browser title of the page a child sees for a paused household.",
+    "needsReview": ["nl"]
+  },
+  "paused.title": {
+    "note": "Heading of that page: nobody can run the household now. Without a reason (ADR-0018 §8).",
+    "needsReview": ["nl"]
+  },
+  "paused.intro": {
+    "note": "The one fixed sentence of ADR-0030 §4: how long a paused household is kept, without a reason.",
+    "needsReview": ["nl"]
+  },
+  "paused.account": {
+    "note": "Link to the child's own account page.",
+    "needsReview": ["nl"]
   }
 }

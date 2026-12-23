@@ -22,6 +22,7 @@
   async function signInWithPasskey() {
     if (await passkeys.sign('/sign-in/passkey'))
       await goto(resolve(afterSignIn(page.url)), { refreshAll: true });
+    else if (passkeys.outcome === 'suspended') await goto(resolve('/suspended'));
   }
 
   /** A password sign-in replaces what a passkey's failure said. */

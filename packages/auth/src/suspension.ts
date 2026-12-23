@@ -1,0 +1,173 @@
+import {
+  resumeInHouseholds,
+  suspendInHouseholds,
+  type Clock,
+  type SuspensionEffect,
+} from '@householdr/application';
+import {
+  accountEmails,
+  accounts,
+  accountSuspended,
+  dataExports,
+  sessions,
+  suspensionReasons,
+  suspensions,
+  verifications,
+  type Database,
+  type Transaction,
+} from '@householdr/db';
+import { and, eq, isNull, lte } from 'drizzle-orm';
+import * as v from 'valibot';
+import { forgetEmailChanges } from './account-emails';
+import { holdAccount } from './holds';
+
+// Suspending an account, and lifting that, by the operator (ADR-0018 §8, clarifications; ADR-0030 §4).
+
+/** How long a suspension stays in the operator's log after it ended (ADR-0012 §5, clarification). */
+const kept = Temporal.Duration.from({ hours: 365 * 24 });
+
+const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
+
+const address = v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email());
+
+/** What the operator's command to suspend an account takes (CODE-12). */
+const suspending = v.object({
+  email: address,
+  reason: v.picklist(suspensionReasons),
+  caseNumber: v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{1,40}$/)),
+});
+
+interface SuspensionContext {
+  db: Database;
+  clock: Clock;
+}
+
+export type SuspendResult =
+  | { ok: true; accountId: string; effects: SuspensionEffect[] }
+  /** Not an address, a reason from the list and a case number. */
+  | { ok: false; error: 'invalid' }
+  /** No account has that address. */
+  | { ok: false; error: 'not-found' }
+  | { ok: false; error: 'suspended-already' };
+
+/** Undoes everything a preview did, and carries what it found. */
+class OnlyPreview extends Error {
+  constructor(readonly result: SuspendResult) {
+    super('A preview.');
+  }
+}
+
+/**
+ * Suspends the account at an address (ADR-0018 §8, clarifications): it can't sign in or be used, and
+ * nothing is sent to it, until that is lifted. Its sessions end, and with them what it approved; the
+ * links it asked for stop working; and its households go on without it. It changes nothing with
+ * `preview`, and says what it would do.
+ */
+export async function suspendAccount(
+  { db, clock }: SuspensionContext,
+  input: unknown,
+  { preview }: { preview: boolean },
+): Promise<SuspendResult> {
+  const parsed = v.safeParse(suspending, input);
+  if (!parsed.success) return { ok: false, error: 'invalid' };
+  const { email, reason, caseNumber } = parsed.output;
+  try {
+    return await db.transaction(async (tx): Promise<SuspendResult> => {
+      const found = await accountAt(tx, email);
+      if (!found) return { ok: false, error: 'not-found' };
+      if (found.suspended) return { ok: false, error: 'suspended-already' };
+      const accountId = found.id;
+      const [suspended] = await tx
+        .insert(suspensions)
+        .values({ accountId, reason, caseNumber, suspendedAt: asDate(clock.now()) })
+        // Another command suspended it just now.
+        .onConflictDoNothing()
+        .returning({ id: suspensions.id });
+      if (!suspended) return { ok: false, error: 'suspended-already' };
+      // The households before the account, as deleting an account takes them.
+      const effects = await suspendInHouseholds(tx, clock, accountId);
+      await forgetEmailChanges(tx, accountId);
+      await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
+      await holdAccount(tx, accountId);
+      await tx
+        .delete(verifications)
+        .where(
+          and(eq(verifications.purpose, 'password-reset'), eq(verifications.value, accountId)),
+        );
+      await tx.delete(sessions).where(eq(sessions.userId, accountId));
+      await tx.delete(dataExports).where(eq(dataExports.accountId, accountId));
+      const result = { ok: true, accountId, effects } as const;
+      if (preview) throw new OnlyPreview(result);
+      return result;
+    });
+  } catch (error) {
+    if (error instanceof OnlyPreview) return error.result;
+    throw error;
+  }
+}
+
+/** The account at address `email`, and whether it is suspended. */
+async function accountAt(tx: Transaction, email: string) {
+  const [account] = await tx
+    .select({ id: accounts.id, suspended: accountSuspended(accounts.id) })
+    .from(accounts)
+    .where(eq(accounts.email, email));
+  return account;
+}
+
+export type LiftResult =
+  | { ok: true; accountId: string }
+  | { ok: false; error: 'not-found' }
+  | { ok: false; error: 'not-suspended' };
+
+/**
+ * Lifts the suspension of the account at an address (ADR-0018 §8, clarifications). It signs in again as
+ * before, and a household that was paused because of it resumes. A head role that passed on stays
+ * where it is: the heads can propose the member again (ADR-0010 §3).
+ */
+export async function liftSuspension(
+  { db, clock }: SuspensionContext,
+  input: unknown,
+): Promise<LiftResult> {
+  const parsed = v.safeParse(v.object({ email: address }), input);
+  if (!parsed.success) return { ok: false, error: 'not-found' };
+  return db.transaction(async (tx): Promise<LiftResult> => {
+    const found = await accountAt(tx, parsed.output.email);
+    if (!found) return { ok: false, error: 'not-found' };
+    if (!found.suspended) return { ok: false, error: 'not-suspended' };
+    await resumeInHouseholds(tx, clock, found.id, async () => {
+      await tx
+        .update(suspensions)
+        .set({ endedAt: asDate(clock.now()) })
+        .where(and(eq(suspensions.accountId, found.id), isNull(suspensions.endedAt)));
+      // None is left but one that started just as it was suspended.
+      await tx.delete(sessions).where(eq(sessions.userId, found.id));
+    });
+    return { ok: true, accountId: found.id };
+  });
+}
+
+/**
+ * Whether the account is suspended (ADR-0018 §8, clarifications). Every request asks, so not even a
+ * session that started just as the account was suspended can be used.
+ */
+export async function isSuspended(db: Database | Transaction, accountId: string) {
+  const [account] = await db
+    .select({ suspended: accountSuspended(accounts.id) })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  return account?.suspended ?? false;
+}
+
+/**
+ * Deletes the suspensions that ended a year ago from the operator's log (ADR-0012 §5, clarification).
+ * One whose account was deleted ended with it. Runs twice harmlessly.
+ */
+export async function deleteOldSuspensions({ db, clock }: SuspensionContext) {
+  const now = clock.now();
+  await db
+    .update(suspensions)
+    .set({ endedAt: asDate(now) })
+    .where(and(isNull(suspensions.accountId), isNull(suspensions.endedAt)));
+  await db.delete(suspensions).where(lte(suspensions.endedAt, asDate(now.subtract(kept))));
+}

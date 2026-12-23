@@ -1,5 +1,6 @@
 import {
   accounts,
+  accountSuspended,
   assignments,
   households,
   inHousehold,
@@ -238,15 +239,22 @@ export async function prepareSameDayEmail(
     // link is always for the address the e-mail goes to (ADR-0028 §1). After the notification, the
     // order `takePlace` takes them in. A morning e-mail takes them the other way round, but holds
     // the account no more strongly than this, so neither this nor `takePlace` waits for it.
-    const [address] = await tx
-      .select({ to: accounts.email, culture: accounts.culture })
+    const [recipient] = await tx
+      .select({
+        to: accounts.email,
+        culture: accounts.culture,
+        suspended: accountSuspended(accounts.id),
+      })
       .from(accounts)
       .where(eq(accounts.id, account))
       .for('key share');
-    if (!address) return null;
+    if (!recipient) return null;
     await tx.update(notifications).set({ sameDayAfter: null }).where(eq(notifications.id, row.id));
     // Already e-mailed, or not to be.
     if (row.emailAfter === null) return null;
+    // Nothing is sent to a suspended account (§2, clarification).
+    const { suspended, ...address } = recipient;
+    if (suspended) return null;
     if (!areOn(context) || !isReleased(kind, context.flags) || !isChosen(kind)) return null;
     const preferences = await savedOf(tx, account);
     const hasPush =
