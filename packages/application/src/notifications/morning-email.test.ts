@@ -333,7 +333,9 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
       const flags = settableFlags({ 'household-deletion': true });
       return { ...made, context: { ...made.context, flags } };
     };
-    const nextMorning = ({ h }: { h: PlannedHousehold }) => { h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z'))); };
+    const nextMorning = ({ h }: { h: PlannedHousehold }) => {
+      h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    };
     const told = await starting();
     nextMorning(told);
     expect(await prepareMorningEmail(told.context, told.job)).toMatchObject({
