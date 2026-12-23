@@ -222,8 +222,8 @@ describe('the same-day e-mails’ jobs (ADR-0014 §5, §7)', () => {
         }),
       );
     } finally {
-      await setTestTimeZone(context.db, broken, 'Europe/Brussels');
       await queue.stop({ graceful: false });
+      await setTestTimeZone(context.db, broken, 'Europe/Brussels');
     }
   }, 30_000);
 
