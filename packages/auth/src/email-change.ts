@@ -134,9 +134,9 @@ type EmailChangeResult =
  * Makes the address the link with `token` was sent to the address of the session's account, once
  * (ADR-0010 §1, §2). A link of another account changes nothing and keeps working (ADR-0017 §2).
  * The previous address is told, in the same transaction, without the new one, and the change is
- * one-way (ADR-0028 §1, ADR-0014 §2). The reset and unsubscribe links sent
- * to it stop working (ADR-0010 §1, §8, ADR-0018 §2). A taken address keeps the link. Sessions stay
- * signed in, as after setting a password.
+ * one-way (ADR-0028 §1, ADR-0014 §2). The reset and unsubscribe links sent to it stop working
+ * (ADR-0010 §1, §8, ADR-0018 §2). A taken address keeps the link. Sessions stay signed in, as after
+ * setting a password.
  */
 export async function confirmEmailChange(
   context: Pick<PasswordResetContext, 'auth' | 'db' | 'clock' | 'queue'>,
