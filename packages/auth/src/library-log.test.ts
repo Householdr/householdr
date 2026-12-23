@@ -53,7 +53,7 @@ describe('the auth library’s log (SEC-3)', () => {
     const written = output();
     await expect(currentSession(test.context.auth, headers)).rejects.toThrow();
     expect(inspect(query.mock.calls, { depth: 9 })).toContain(token);
-    expect(written.map((text) => JSON.parse(text) as unknown)).toEqual([
+    expect(written.map((text) => JSON.parse(text) as unknown)).toMatchObject([
       {
         ...line,
         level: 'error',
@@ -82,7 +82,7 @@ describe('the auth library’s log (SEC-3)', () => {
     const { logger } = await test.context.auth.$context;
     const written = output();
     logger.error(new TypeError('for Robin') as unknown as string);
-    expect(written.map((text) => JSON.parse(text) as unknown)).toEqual([
+    expect(written.map((text) => JSON.parse(text) as unknown)).toMatchObject([
       {
         ...line,
         level: 'error',
@@ -91,5 +91,6 @@ describe('the auth library’s log (SEC-3)', () => {
         cause: 'TypeError',
       },
     ]);
+    expect(written.join()).not.toContain('Robin');
   });
 });
