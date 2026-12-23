@@ -582,18 +582,22 @@ describe('the daily ceiling (ADR-0014 §4–§5, clarifications)', () => {
     expect(await nextMorning(h, context, h.alex)).toEqual(['plan.changed']);
   });
 
-  it('leaves room for the reminders still to be pushed that day (§4, clarification)', async () => {
-    // Of the day's 5, 3 went and Alex's cooking has 2 reminders to come, once they are released.
-    const sends = async (reminders: boolean) => {
+  it('goes first, leaving no room for the reminders still to be pushed that day (§5, clarification)', async () => {
+    // Alex's cooking has 2 reminders to come, and of the day's 5, `sent` went.
+    const sends = async (sent: number) => {
       const { context, alex, job } = await given();
       await withPush(alex.id);
-      await choose(alex.id, { channels: { 'plan.changed': 'email' } });
-      await sendBefore(alex.id, 3);
-      const released = { ...context, flags: settableFlags({ ...flags, reminders }) };
-      return (await prepareSameDayEmail(released, job)) !== null;
+      await choose(alex.id, { channels: { 'plan.changed': 'push-and-email' } });
+      await sendBefore(alex.id, sent);
+      const released = { ...context, flags: settableFlags({ ...flags, reminders: true }) };
+      // Its push still leaves them room, so it is dropped; the e-mail then goes on its own.
+      const pushed = await preparePush(released, job);
+      return [pushed !== null, (await prepareSameDayEmail(released, job)) !== null];
     };
-    expect(await sends(false)).toBe(true);
-    expect(await sends(true)).toBe(false);
+    expect(await sends(2)).toEqual([true, true]);
+    expect(await sends(3)).toEqual([false, true]);
+    expect(await sends(4)).toEqual([false, true]);
+    expect(await sends(5)).toEqual([false, false]);
   });
 
   it('counts a notification once, pushed and e-mailed alike', async () => {

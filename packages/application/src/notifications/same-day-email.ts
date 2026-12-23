@@ -35,7 +35,6 @@ import { giveBackPlace, takePlace, type Place } from './daily-ceiling';
 import type { MorningEmailContext } from './morning-email';
 import { savedOf } from './preferences';
 import { isReleased } from './released';
-import { reminderRoom } from './reminders';
 import { newUnsubscribeToken } from './unsubscribe';
 import { workingPush } from './working-push';
 
@@ -173,17 +172,17 @@ async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subje
  * e-mail, which leaves out what the member doesn't get by e-mail. It needs it for a swap proposed
  * with a task that closes by then, or a plan change that gives a fixed task whose first reminder is
  * due before then, unless the household is away as that comes (ADR-0005 §5). None for a member who
- * doesn't get it by e-mail, for an offer that has closed since, over the daily ceiling, with room
- * left for the day's reminders, or while it isn't released (CODE-20). Quiet hours don't hold it:
- * e-mail wakes nobody (§4). It is decided once, and one to send is taken off the morning e-mail
- * first, so neither a job that runs again nor the morning e-mail sends it twice (§7).
+ * doesn't get it by e-mail, for an offer that has closed since, over the daily ceiling, or while it
+ * isn't released (CODE-20). It leaves no room for the day's reminders, as it can't wait (§5,
+ * clarification). Quiet hours don't hold it: e-mail wakes nobody (§4). It is decided once, and one
+ * to send is taken off the morning e-mail first, so neither a job that runs again nor the morning
+ * e-mail sends it twice (§7).
  */
 export async function prepareSameDayEmail(
   context: MorningEmailContext,
   job: SameDayEmailJob,
 ): Promise<PreparedSameDayEmail | null> {
   const now = context.clock.now();
-  const room = await reminderRoom(context, job, now);
   return inHousehold(context.db, job.household, async (tx) => {
     const [row] = await tx
       .select({
@@ -263,7 +262,7 @@ export async function prepareSameDayEmail(
       }),
     });
     if (urgent.length === 0) return null;
-    const place = await takePlace(tx, 'email', { ...row, account }, now, room);
+    const place = await takePlace(tx, 'email', { ...row, account }, now);
     if (!place) return null;
     await tx.update(notifications).set({ emailAfter: null }).where(eq(notifications.id, row.id));
     const [described] = await aboutEach(tx, [row]);

@@ -142,8 +142,8 @@ export function mornings(now: Temporal.Instant, quiet: QuietHours, timeZone: str
 /**
  * Whether one more push, or same-day e-mail, may go to an account at `at`, given when those before
  * it were `sent`: fewer than 5 since the day began in `timeZone`, the zone of the household it
- * comes from, whatever household they came from (ADR-0014 §4–§5, clarifications). One that isn't a
- * fixed-task reminder leaves room for the pushes of `reminders` still to go out that day, given
+ * comes from, whatever household they came from (ADR-0014 §4–§5, clarifications). A push that isn't
+ * a fixed-task reminder's leaves room for the pushes of `reminders` still to go out that day, given
  * when they do, as `reminderPushTimes` gives them for each of the account's households (§4,
  * clarification): only reminders that are pushed to it, not those it gets by e-mail or in the app.
  */

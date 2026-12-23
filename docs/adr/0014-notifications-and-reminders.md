@@ -292,6 +292,14 @@ home screen) at the moments it would have helped, at most once a week.
 > only to a member's own address, about their household. Beyond the 5, it waits for the morning
 > e-mail, as does every other notification.
 
+> **Clarification (2026-12-23):** a **same-day e-mail goes first**: it goes out as long as any of
+> the day's 5 is left, without leaving room for the fixed-task reminders still to be pushed that
+> day, since it comes only for what can't wait for the morning. This replaces the part of the
+> clarification of 2026-12-22 that has it leave them room "like a push". It still counts toward the
+> 5, so a reminder after it may find none left, and is then in the list only. Pushes keep their
+> priority (§4, clarification): one that isn't a fixed-task reminder still leaves the reminders
+> room.
+
 ### 6. Content
 
 - Written in the **recipient's culture** ([ADR-0008](0008-tech-stack.md) §6), with times in the
