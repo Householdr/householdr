@@ -68,7 +68,9 @@ export async function startWorker(env: Environment = process.env) {
     },
   };
   const vapid = vapidOf(env);
-  const { db, close } = await connect(settings.database);
+  const { db, close } = await connect(settings.database, (error) => {
+    stdoutLogger().error('database.connection-lost', {}, error);
+  });
   const queue = await workQueues({
     auth: createAuth({ db, baseUrl: settings.origin, secret: settings.secret }),
     db,
@@ -93,7 +95,11 @@ export async function startWorker(env: Environment = process.env) {
  * stopped.
  */
 export async function workQueues(context: WorkerContext) {
-  const queue = await jobQueue(context.db, { worker: true }).start();
+  const queue = await jobQueue(context.db, { worker: true })
+    .on('error', (error) => {
+      stdoutLogger().error('queue.failed', {}, error);
+    })
+    .start();
   await queue.work<Jobs['account-email']>('account-email', async (jobs) => {
     for (const job of jobs) await deliverAccountEmail(context, job.data.id);
   });

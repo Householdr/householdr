@@ -88,6 +88,23 @@ export async function testDatabase({ migrated = true } = {}) {
   };
 }
 
+/**
+ * Breaks the connections whose URL gives them the `application_name` `name`, as a restart of
+ * PostgreSQL does.
+ */
+export async function breakConnections(name: string) {
+  const admin = new pg.Client({ connectionString: testServerUrl() });
+  await admin.connect();
+  try {
+    await admin.query(
+      'select pg_terminate_backend(pid) from pg_stat_activity where application_name = $1',
+      [name],
+    );
+  } finally {
+    await admin.end();
+  }
+}
+
 /** PostgreSQL's code for a write that row-level security refuses. */
 export const refusedByRowSecurity = '42501';
 
