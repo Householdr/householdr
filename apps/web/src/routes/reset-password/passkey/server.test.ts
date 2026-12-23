@@ -50,7 +50,7 @@ type Sent = { name: string; value: string };
 /** Calls `endpoint` from `origin` with `cookies` and `body`, and returns what came of it. */
 const call = async (
   endpoint: typeof start | typeof finish,
-  { origin = site, cookies = [] as Sent[], body = {} as unknown, flags = on } = {},
+  { origin = site, cookies = [] as Sent[], body = {}, flags = on } = {},
 ) => {
   const set = vi.fn();
   const deleted = vi.fn();
