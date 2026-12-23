@@ -1,5 +1,4 @@
 import { assignments, households, members, occurrences, type Transaction } from '@householdr/db';
-import type { Member } from '@householdr/domain';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { notifyMembershipEnded, notifyNamedHead } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
@@ -25,7 +24,7 @@ type EndOwnMembershipResult =
   | { ok: false; error: 'successor' };
 
 /**
- * Ends the membership of `self` as leaving does (ADR-0005 §4, ADR-0018 §2, with their
+ * Ends the membership of member `memberId` as leaving does (ADR-0005 §4, ADR-0018 §2, with their
  * clarifications), in `tx`, the transaction of the use case that decided they may: they become a
  * former member and leave every plan of a week not yet over. The last head's role passes at that
  * moment, to whoever they named, who is asked later whether they take it on, or else to the adult
@@ -40,17 +39,18 @@ type EndOwnMembershipResult =
 export async function endOwnMembership(
   tx: Transaction,
   { householdId, clock }: { householdId: string; clock: Clock },
-  self: Pick<Member, 'id' | 'role'>,
+  memberId: string,
   { showsName, successor }: OwnEnding,
 ): Promise<EndOwnMembershipResult> {
   // Locked, as drafting locks it: leaving changes plans.
   const planning = await planningOf(tx, { lock: true });
-  const [current] = await tx
-    .select({ id: members.id })
+  // Their role as it is now: another head leaving a moment ago may have passed theirs to them.
+  const [self] = await tx
+    .select({ id: members.id, role: members.role })
     .from(members)
-    .where(and(eq(members.id, self.id), isCurrentMember))
+    .where(and(eq(members.id, memberId), isCurrentMember))
     .for('update');
-  if (!current) return { ok: false, error: 'not-allowed' };
+  if (!self) return { ok: false, error: 'not-allowed' };
   // The role passes as they leave (ADR-0018 §2, clarification).
   let next: { id: string; named: boolean } | null = null;
   let closes = false;

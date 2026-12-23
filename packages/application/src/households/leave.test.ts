@@ -525,7 +525,7 @@ describe('endOwnMembership, in another use case’s transaction', () => {
   it('ends the membership with that transaction, or not at all', async () => {
     const h = await published();
     const ending = (tx: Transaction) =>
-      endOwnMembership(tx, h.head, h.head.member, { showsName: true, successor: null });
+      endOwnMembership(tx, h.head, h.robin, { showsName: true, successor: null });
     await expect(
       h.inIt(async (tx) => {
         expect(await ending(tx)).toEqual({ ok: true });
@@ -544,7 +544,7 @@ describe('endOwnMembership, in another use case’s transaction', () => {
     const h = await published();
     await h.inIt(async (tx) => {
       const ending = (successor: string | null) =>
-        endOwnMembership(tx, h.head, h.head.member, { showsName: false, successor });
+        endOwnMembership(tx, h.head, h.robin, { showsName: false, successor });
       expect(await ending(crypto.randomUUID())).toEqual({ ok: false, error: 'successor' });
       expect(await ending(null)).toEqual({ ok: true });
     });
