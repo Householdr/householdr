@@ -498,7 +498,7 @@ describe('Download my data (ADR-0012 §6, clarification)', () => {
           'Wasn’t it you? Then someone else is signed in to your account. On the security page, sign out all other devices, change your password if you have one, remove any passkeys you don’t recognise, and turn two-factor off if you didn’t turn it on.',
         ].join('\n\n'),
       });
-      expect(await dataExportOf(asking)).toEqual({ ok: true, state: 'ready' });
+      expect(await dataExportOf(asking)).toEqual({ ok: true, state: 'ready', confirm: false });
     } finally {
       await queue.stop({ graceful: false });
     }

@@ -468,7 +468,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
           date: '2026-10-08',
           at: '2026-10-08T08:00:00.000Z',
           loggedBy: { me: true },
-          doneBy: expect.arrayContaining([{ me: true }, { name: 'Robin' }]) as unknown as unknown[],
+          doneBy: expect.arrayContaining([{ me: true }, { name: 'Robin' }]) as unknown[],
           points: 20,
         },
       ],
