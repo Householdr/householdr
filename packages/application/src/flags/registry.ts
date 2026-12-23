@@ -8,7 +8,7 @@ export const flags = {
   'sign-in': {
     kind: 'release',
     description:
-      'Signing in with a password, and the signed-in devices and the recovery codes on the security page (ADR-0010 §2, §6, ADR-0030 §1).',
+      'Signing in with a password, signing in a new device by approving it on another one, and the signed-in devices and the recovery codes on the security page (ADR-0010 §2, §4, §6, ADR-0030 §1).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
