@@ -153,6 +153,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'email-change': false,
       'former-households': false,
       'account-deletion': false,
+      'device-sign-in': false,
     });
   });
 
@@ -176,6 +177,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'email-change': false,
       'former-households': false,
       'account-deletion': false,
+      'device-sign-in': false,
     });
   });
 });

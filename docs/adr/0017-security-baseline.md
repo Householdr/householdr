@@ -182,6 +182,9 @@ A CSP violation during end-to-end tests fails the test (§10).
   > lasts an hour ([ADR-0012](0012-privacy-and-data-protection.md) §2, clarification). Two devices
   > are on the **same network** when their IPv4 addresses are equal, or their IPv6 addresses share a
   > /64. The approver never sees an address.
+
+  > **Clarification (2026-12-23):** the approver isn't told about the network any more
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4, clarification).
 - **No user-written text goes into e-mails** to other people: an invitation e-mail says who invited
   you to which household and nothing more. That keeps our sending domain from carrying someone else's
   phishing message.

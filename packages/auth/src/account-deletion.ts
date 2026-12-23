@@ -1,17 +1,11 @@
-import {
-  accountEmails,
-  accounts,
-  credentials,
-  sessions,
-  verifications,
-  type Transaction,
-} from '@householdr/db';
-import { and, eq, like, or } from 'drizzle-orm';
+import { accountEmails, accounts, sessions, verifications, type Transaction } from '@householdr/db';
+import { eq, like, or } from 'drizzle-orm';
 import { forgetEmailChanges } from './account-emails';
 import { factorChallengesOf } from './factor';
-import { hashOf } from './links';
 import { addingConfirmationsOf } from './passkeys';
 import type { Session } from './sessions';
+import { settledPasswordHash } from './stored-password';
+import { stepBindingsOf } from './two-factor-step';
 
 /** What came of holding an account to delete it. */
 export type HeldForDeletion =
@@ -54,15 +48,12 @@ export async function holdForDeletion(tx: Transaction, session: Session): Promis
   // A challenge or a sign-in's step still can, at that very moment: without the account it is good
   // for nothing, and it expires by itself within minutes.
   await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
-  const [password] = await tx
-    .select({ hash: credentials.password })
-    .from(credentials)
-    .where(and(eq(credentials.userId, accountId), eq(credentials.providerId, 'credential')));
+  const passwordHash = await settledPasswordHash({ db: tx }, accountId);
   await tx.delete(verifications).where(
     or(
       // They name the account, but for two that go by its password or its session.
       like(verifications.value, `%${accountId}%`),
-      password?.hash ? eq(verifications.value, hashOf(password.hash)) : undefined,
+      passwordHash ? stepBindingsOf(passwordHash) : undefined,
       ...open.map(({ id }) => factorChallengesOf(id)),
     ),
   );

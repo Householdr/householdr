@@ -3,6 +3,7 @@ import { lockWaits, recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   accounts,
+  deviceRequests,
   credentials,
   securityRecords,
   verifications,
@@ -154,13 +155,22 @@ describe('holdForDeletion', () => {
     expect((await shortLived()).filter((id) => !before.includes(id))).toEqual([]);
   });
 
-  it('takes the records of its sign-ins along', async () => {
+  it('takes the records of its sign-ins and a device it approved along', async () => {
     const { account, session } = await person('charlie@example.org');
-    const records = () =>
-      context.db.$count(securityRecords, eq(securityRecords.accountId, account));
-    expect(await records()).toBe(1);
+    await context.db.insert(deviceRequests).values({
+      deviceHash: 'a hash of the device',
+      codeHash: 'a hash of the code',
+      expiresAt: new Date(Date.now() + 600_000),
+      accountId: account,
+      approvedBySession: session.id,
+    });
+    const left = async () => [
+      await context.db.$count(securityRecords, eq(securityRecords.accountId, account)),
+      await context.db.$count(deviceRequests, eq(deviceRequests.accountId, account)),
+    ];
+    expect(await left()).toEqual([1, 1]);
     expect(await erase(session)).toEqual({ ok: true });
-    expect(await records()).toBe(0);
+    expect(await left()).toEqual([0, 0]);
   });
 
   it('drops a link asked for while it waited for the account too', async () => {

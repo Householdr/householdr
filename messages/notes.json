@@ -490,6 +490,18 @@
     "note": "For someone who didn't make new recovery codes. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
     "needsReview": ["nl"]
   },
+  "email.device-approved.subject": {
+    "note": "Subject of the e-mail sent when a signed-in device approved signing in a new one (ADR-0010 §4).",
+    "needsReview": ["nl"]
+  },
+  "email.device-approved.done": {
+    "note": "First line of the e-mail about an approved device: what happened, and where.",
+    "needsReview": ["nl"]
+  },
+  "email.device-approved.not-you": {
+    "note": "For someone who didn't approve a device. The quoted text is the security page's button, and must match it.",
+    "needsReview": ["nl"]
+  },
   "sign-in.forgot-password": {
     "note": "Link on the sign-in page to ask for a password reset. The password-changed e-mail quotes it, so keep both the same.",
     "needsReview": ["nl"]
