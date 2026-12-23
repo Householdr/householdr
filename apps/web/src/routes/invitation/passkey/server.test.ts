@@ -99,6 +99,7 @@ const links = async () => {
   if (!member) throw new Error('Not a member');
   const heads = {
     ...test.context,
+    householdId: created.householdId,
     member: { ...member, twoFactor: true },
   };
   const kim = await addAdult(heads, { name: 'Kim' });

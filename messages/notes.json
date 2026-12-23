@@ -2,6 +2,34 @@
   "app.name": {
     "note": "The product name, in the browser tab and in e-mails. Not translated."
   },
+  "error.not-found-page-title": {
+    "note": "Browser tab title of the error page for an address without a page, or with one this person can't open. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "error.not-found-title": {
+    "note": "Heading of that error page. It doesn't say which of the two it is, so it never shows whether someone else's household exists (ADR-0017 §2). Also written out in apps/web/src/error.html: change it there too.",
+    "needsReview": ["nl"]
+  },
+  "error.not-found": {
+    "note": "Under that heading. Also written out in apps/web/src/error.html: change it there too.",
+    "needsReview": ["nl"]
+  },
+  "error.failed-page-title": {
+    "note": "Browser tab title of the error page when the app fails. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "error.failed-title": {
+    "note": "Heading of the error page when the app fails. Calm, without blame. Also written out in apps/web/src/error.html: change it there too.",
+    "needsReview": ["nl"]
+  },
+  "error.failed": {
+    "note": "Under that heading. Also written out in apps/web/src/error.html: change it there too.",
+    "needsReview": ["nl"]
+  },
+  "error.start": {
+    "note": "Link on every error page, to where a signed-in account starts, or to the sign-in page. Also written out in apps/web/src/error.html: change it there too.",
+    "needsReview": ["nl"]
+  },
   "sign-in.title": {
     "note": "The sign-in page's heading and browser tab title. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
