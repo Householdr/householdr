@@ -15,9 +15,9 @@
 | [0011](0011-accessibility-and-responsive-baseline.md) | Accessibility and responsive-first baseline | Accepted |
 | [0012](0012-privacy-and-data-protection.md) | Privacy and data protection | Accepted, superseded in part by 0029 and 0030 |
 | [0013](0013-monetisation.md) | Monetisation (public copy; billing operations private) | Draft |
-| [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted |
-| [0015](0015-feature-flags-and-experiments.md) | Feature flags, segments and experiments (public copy; how our Flipt runs is private) | Accepted |
-| [0016](0016-localisation.md) | Localisation | Accepted |
+| [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032 |
+| [0015](0015-feature-flags-and-experiments.md) | Feature flags, segments and experiments (public copy; how our Flipt runs is private) | Accepted, superseded in part by 0032 |
+| [0016](0016-localisation.md) | Localisation | Accepted, superseded in part by 0032 |
 | [0017](0017-security-baseline.md) | Security baseline | Accepted, superseded in part by 0031 |
 | [0018](0018-household-safety.md) | Safety inside the household | Accepted, superseded in part by 0029 and 0030 |
 | [0019](0019-live-updates-and-concurrent-edits.md) | Live updates and concurrent edits | Accepted |
@@ -33,6 +33,7 @@
 | [0029](0029-guardians-approve-changes-to-a-childs-profile.md) | Every guardian approves a change to a child's profile | Accepted |
 | [0030](0030-recovery-codes-for-every-account.md) | Recovery codes for every account, and the way back without them | Accepted |
 | [0031](0031-the-proxy-limits-requests-in-general.md) | The proxy limits requests in general | Accepted |
+| [0032](0032-whats-new-ships-with-the-app.md) | What's new ships with the app | Accepted |
 
 ## Planned
 

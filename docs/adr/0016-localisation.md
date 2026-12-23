@@ -1,6 +1,7 @@
 # ADR-0016: Localisation
 
-- **Status:** Accepted
+- **Status:** Accepted; in §7, that the operator console checks *What's new* entries is superseded by
+  [ADR-0032](0032-whats-new-ships-with-the-app.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0007](0007-onboarding.md) §6 (template catalogue), [ADR-0008](0008-tech-stack.md) §6

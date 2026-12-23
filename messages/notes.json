@@ -2891,15 +2891,15 @@
     "needsReview": ["nl"]
   },
   "home.start": {
-    "note": "Follows home.invitation, above the link to the page where someone with an account and no household starts one.",
+    "note": "Follows home.invitation, above the link to the page where someone starts a household. Only for an account that belongs to none.",
     "needsReview": ["nl"]
   },
   "new-household.page-title": {
-    "note": "Browser tab title of the page where someone with an account and no household starts one. Householdr is the product name, not translated.",
+    "note": "Browser tab title of the page where someone with an account starts a household, their first or another. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
   "new-household.title": {
-    "note": "Heading of that page, and the link to it on the page listing the account's households.",
+    "note": "Heading of that page, and the link to it on the page listing the account's households and on the account's page.",
     "needsReview": ["nl"]
   },
   "new-household.create": {
