@@ -1,10 +1,12 @@
 import {
   addAdult,
   addChild,
+  answerHeadProposal,
   answerHeadRole,
   invite,
   revokeInvitation,
   viewHousehold,
+  withdrawHeadProposal,
 } from '@householdr/application';
 import { offersTwoFactor } from '@householdr/auth';
 import { error, fail } from '@sveltejs/kit';
@@ -22,6 +24,12 @@ async function householdContext(locals: App.Locals) {
   if (!locals.flags.onboarding || !locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
+}
+
+/** The household's context for proposals as head, which exist only behind their flag (CODE-20). */
+async function proposalContext(locals: App.Locals) {
+  if (!locals.flags['head-proposals']) error(404);
+  return householdContext(locals);
 }
 
 /** The profile a form is about, as sent. */
@@ -56,6 +64,8 @@ export const load = (async ({ locals, url }) => {
     mayChangeSettings: result.mayChangeSettings,
     mayStart: result.mayStart,
     namedHead: result.namedHead,
+    askedAsHead: locals.flags['head-proposals'] ? result.askedAsHead : null,
+    mayStepDown: locals.flags['head-proposals'] && result.mayStepDown,
     needsTwoFactors: result.needsTwoFactors,
     // Without two-factor, only a passkey gives them two factors (ADR-0010 §3, CODE-20).
     twoFactorOffered: locals.flags['two-factor'] && (await offersTwoFactor(await authContext())),
@@ -70,6 +80,9 @@ export const load = (async ({ locals, url }) => {
         : null,
     // Right after a head removed a member, who isn't named (ADR-0018 §2, clarification).
     removed: url.searchParams.has('removed'),
+    // Right after a head asked a member to become head, or stepped down (ADR-0018 §4).
+    proposed: url.searchParams.has('proposed'),
+    steppedDown: url.searchParams.has('stepped-down'),
     you: context.member.id,
   };
 }) satisfies PageServerLoad;
@@ -83,6 +96,24 @@ export const actions = {
     if (result.ok) return { answered: answer === 'decline' ? 'declined' : 'took on' };
     if (result.error === 'not-allowed') error(403);
     return fail(result.error === 'invalid' ? 400 : 409, { headProblem: result.error });
+  },
+  // An adult asked to become head accepts or declines (ADR-0010 §3, clarification).
+  answerHeadProposal: async ({ locals, request }) => {
+    const context = await proposalContext(locals);
+    const form = await request.formData();
+    const [proposal, answer] = [form.get('proposal'), form.get('answer')];
+    const result = await answerHeadProposal(context, { proposal, answer });
+    if (result.ok) return { proposal: answer === 'accept' ? 'accepted' : 'declined' } as const;
+    return fail(result.error === 'invalid' ? 400 : 409, { proposal: result.error });
+  },
+  // A head withdraws a proposal, whichever head made it (ADR-0010 §3, clarification).
+  withdrawHeadProposal: async ({ locals, request }) => {
+    const context = await proposalContext(locals);
+    const form = await request.formData();
+    const [proposal, member] = [form.get('proposal'), form.get('member')];
+    const result = await withdrawHeadProposal(context, { proposal });
+    if (!result.ok) error(403);
+    return { withdrawn: typeof member === 'string' ? member : '' };
   },
   // Adds an adult's profile (ADR-0007 §1, §2); the page then asks to let them know (ADR-0012 §9).
   addAdult: async ({ locals, request }) => {

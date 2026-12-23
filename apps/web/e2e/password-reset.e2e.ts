@@ -53,6 +53,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL('/reset-password');
       expect(response?.headers()['referrer-policy']).toBe('same-origin');
       await expect(page).toHaveTitle('Choose a new password · Householdr');
+      await expect(page.getByText(`For the Householdr account of ${account.email}.`)).toBeVisible();
       const field = page.getByLabel('New password');
       // What password managers fill in (UI-14).
       await expect(field).toHaveAttribute('autocomplete', 'new-password');

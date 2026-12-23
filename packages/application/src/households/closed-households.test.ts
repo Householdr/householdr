@@ -3,6 +3,7 @@ import {
   areas,
   assignments,
   comparisons,
+  headProposals,
   households,
   inHousehold,
   invitations,
@@ -175,6 +176,7 @@ const full = async () => {
       { ...own, kind: 'membership.ended', subjectId: h.alex, at: then },
     ]);
     await tx.update(occurrences).set({ listedFor: kim.id });
+    await tx.insert(headProposals).values({ ...own, proposedBy: h.robin, stepsDown: false });
     await tx.insert(activityLog).values({
       ...{ householdId, at: then, actorId: h.robin, subjectId: kim.id, action: 'share.changed' },
     });

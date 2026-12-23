@@ -14,6 +14,7 @@ import {
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { reportUnavailable } from '../availability/unavailability';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { leaveHousehold } from '../households/leave';
 import { changeHouseholdSettings } from '../households/settings';
@@ -299,6 +300,18 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     await toMonday(away.h, away.context);
     await away.h.away(week, week);
     expect(await emailTo(away.h, away.context)).toBeNull();
+  });
+
+  it('leaves out what is due while its member can’t, and lists it once they can again', async () => {
+    const { h, context } = await household([cook, paint]);
+    await toMonday(h, context);
+    // Nobody else can do Robin's tasks, so they stay Robin's.
+    expect(await reportUnavailable(h.head, { member: h.robin, lastDay: week })).toEqual({
+      ok: true,
+    });
+    expect(await emailTo(h, context)).toBeNull();
+    goTo(h, '2026-10-13T07:30');
+    expect((await emailTo(h, context))?.reminders).toEqual([painting, cookOn('2026-10-13')]);
   });
 
   it('is for a member who gets reminders by e-mail, or by the fallback, as it is made', async () => {

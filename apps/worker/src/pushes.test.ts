@@ -157,7 +157,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     );
     // Never why, nor who (ADR-0018 §8).
     expect(said({ kind: 'swap.closed', week, give: { name: 'Vacuum' } })).toBe(
-      'Your offer of Vacuum no longer applies: one of its tasks changed.',
+      'Your offer of Vacuum no longer applies.',
     );
   });
 
@@ -183,7 +183,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       'Alex accepted your offer of Vacuum the floors.',
     );
     expect(said({ kind: 'swap.closed', week, give })).toBe(
-      'Your offer of Vacuum the floors no longer applies: one of its tasks changed.',
+      'Your offer of Vacuum the floors no longer applies.',
     );
     const until = Temporal.PlainDateTime.from('2026-10-13T19:30');
     expect(said({ kind: 'reminder.due', tasks: [{ template: 'cook-dinner', until }] })).toBe(
@@ -216,6 +216,12 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     expect(pushContent({ ...push, about: { kind: 'head.named' } }, 'h-1')).toEqual({
       title: 'Ash Lane',
       body: 'You’re head now: the household’s last head named you when they left.',
+      path: '/households/h-1',
+    });
+    // Asked to become head, never by whom.
+    expect(pushContent({ ...push, about: { kind: 'head.proposed' } }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'You were asked to become head of the household.',
       path: '/households/h-1',
     });
   });

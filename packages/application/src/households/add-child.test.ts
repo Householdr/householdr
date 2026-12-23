@@ -159,6 +159,8 @@ describe('addChild (ADR-0007 §2, ADR-0010 §9)', () => {
           invitationExpiresAt: null,
           removable: false,
           correctable: true,
+          proposable: false,
+          headProposal: null,
         },
         {
           id: added.memberId,
@@ -169,6 +171,8 @@ describe('addChild (ADR-0007 §2, ADR-0010 §9)', () => {
           invitationExpiresAt: null,
           removable: true,
           correctable: true,
+          proposable: false,
+          headProposal: null,
         },
       ],
       mayAddMembers: true,
@@ -176,6 +180,8 @@ describe('addChild (ADR-0007 §2, ADR-0010 §9)', () => {
       mayChangeSettings: true,
       mayStart: true,
       namedHead: null,
+      askedAsHead: null,
+      mayStepDown: true,
       needsTwoFactors: false,
       firstPlan: null,
     });

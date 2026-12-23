@@ -205,6 +205,7 @@
     if (data.confirmFor === 'remove-member') return m['security.confirmed-member']();
     if (data.confirmFor === 'delete-profile') return m['security.confirmed-profile']();
     if (data.confirmFor === 'data-export') return m['security.confirmed-export']();
+    if (data.confirmFor === 'head-role') return m['security.confirmed-head']();
     return '';
   });
 
@@ -284,6 +285,8 @@
           {m['security.confirm-intro-profile']()}
         {:else if data.confirmFor === 'data-export'}
           {m['security.confirm-intro-export']()}
+        {:else if data.confirmFor === 'head-role'}
+          {m['security.confirm-intro-head']()}
         {:else}
           {m['security.confirm-intro-member']()}
         {/if}
