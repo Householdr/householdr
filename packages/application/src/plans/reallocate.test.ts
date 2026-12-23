@@ -440,6 +440,16 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
 
   describe('a link into next week, when a member leaves', () => {
     const nextWeek = '2026-10-12';
+    /** Publishes next week's plan too, everything in it Alex's. */
+    const publishNext = async (h: PlannedHousehold) => {
+      const drafted = await draftPlan(h.head, { week: nextWeek });
+      if (!drafted.ok || !drafted.planned) throw new Error('Not drafted');
+      await everything(h, h.alex);
+      const plan = await h.plan(nextWeek);
+      expect(await publishPlan(h.head, { week: nextWeek, version: plan?.version })).toEqual({
+        ok: true,
+      });
+    };
     /** Alex has the bins out this week and in the next, both published, and only Sam may put them out. */
     const bins = async (before: (h: PlannedHousehold, sam: string) => Promise<void>) => {
       const h = await published(async (h) => {
@@ -454,13 +464,7 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
         await h.share(sam, 1);
         await before(h, sam);
       });
-      const drafted = await draftPlan(h.head, { week: nextWeek });
-      if (!drafted.ok || !drafted.planned) throw new Error('Not drafted');
-      await everything(h, h.alex);
-      const plan = await h.plan(nextWeek);
-      expect(await publishPlan(h.head, { week: nextWeek, version: plan?.version })).toEqual({
-        ok: true,
-      });
+      await publishNext(h);
       return h;
     };
     const leaves = async (h: PlannedHousehold) => {
@@ -480,6 +484,30 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
         await h.absent(sam, '2026-10-12', '2026-10-18');
       });
       expect(await leaves(h)).toBe('- (linked member not eligible)');
+    });
+
+    it('isn’t made with a later occurrence when nobody can do the one it belongs with', async () => {
+      const h = await published(async (h, { dishes }) => {
+        const cook = await h.task('Cook', 30, 'daily', '2026-10-08');
+        await rules(h, cook, { constraints: [], linkedTo: dishes });
+        // Only Sam is there on Sunday, and only Robin next week.
+        await h.absent(h.robin, '2026-10-11', '2026-10-11');
+        await h.absent(await add(h, 'Sam'), '2026-10-12', '2026-10-18');
+      });
+      const sunday = '2026-10-11';
+      await window(h, 'Dishes', sunday, `${sunday}T06:00:00Z`, `${sunday}T08:00:00Z`);
+      await window(h, 'Cook', sunday, `${sunday}T14:00:00Z`, `${sunday}T20:00:00Z`);
+      await publishNext(h);
+      // Sunday 14:00: the morning for the dishes has gone by, and the cooking can still be done.
+      h.clock.advance({ hours: 75 });
+      expect(await leaveHousehold(h.adult, { shownAs: 'former member' })).toEqual({ ok: true });
+      const on = async (monday: string, date: string) =>
+        ((await h.plan(monday))?.rows ?? [])
+          .filter((row) => row.date === date)
+          .map((row) => `${row.task}: ${row.member ?? '-'}`)
+          .toSorted();
+      expect(await on(week, sunday)).toEqual(['Cook: Sam', 'Dishes: -']);
+      expect(await on(nextWeek, nextWeek)).toEqual(['Cook: Robin', 'Dishes: Robin']);
     });
 
     it('goes on its own when the member had done the first part', async () => {

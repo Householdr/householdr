@@ -1,6 +1,6 @@
 import { assignments, occurrences, plans, type Transaction } from '@householdr/db';
 import { linkedPairs, occurrenceId, type PlannedOccurrence } from '@householdr/domain';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { rulesByTask } from '../tasks/task-rules';
 
 /**
@@ -34,16 +34,17 @@ export async function carriedLinks(
     .from(assignments)
     .innerJoin(plans, eq(plans.id, assignments.planId))
     .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
-    .where(and(eq(plans.weekEnd, weekStart.toString()), isNotNull(assignments.memberId)));
+    .where(eq(plans.weekEnd, weekStart.toString()));
   const zoned = (at: Date) =>
     Temporal.Instant.fromEpochMilliseconds(at.getTime()).toZonedDateTimeISO(timeZone);
   const ours = new Set(thisWeek.map(({ id }) => id));
   const members = new Map<string, string>();
-  // An occurrence of last week still open is this week's too: it pairs as one of this week's.
+  // An occurrence of last week still open is this week's too: it pairs as one of this week's. One
+  // nobody has still pairs, so the one before it isn't joined to a later one; it carries nobody.
   const lastWeek = rows.flatMap((row): PlannedOccurrence[] => {
     const id = occurrenceId(row.taskId, Temporal.PlainDate.from(row.date));
-    if (ours.has(id) || row.memberId === null) return [];
-    members.set(id, row.memberId);
+    if (ours.has(id)) return [];
+    if (row.memberId !== null) members.set(id, row.memberId);
     return [
       {
         id,
