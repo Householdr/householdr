@@ -300,7 +300,8 @@ describe('accepting as the last adult with an account leaves (ADR-0018 §2, clar
     };
     const start = {
       accepting: () => (both.accepting = acceptInvitation({ db, clock }, sam.id, token)),
-      leaving: () => (both.leaving = leaveHousehold(head, { shownAs: 'name' })),
+      leaving: () =>
+        (both.leaving = leaveHousehold(head, { shownAs: 'name', warnedItCloses: true })),
     };
     let settled!: Promise<unknown>;
     await inHousehold(db, head.householdId, async (tx) => {

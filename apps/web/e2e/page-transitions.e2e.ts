@@ -1,13 +1,11 @@
 import type { Page } from '@playwright/test';
 import { expect, forceFlags, signIn, test } from './fixtures';
 
-// Pages slide by depth (ADR-0008 §7, clarification), never under reduced motion (UI-13). Behind
-// its flag (CODE-20).
+// Pages slide by depth (ADR-0008 §7, clarification), never under reduced motion (UI-13).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  'page-transitions': true,
 };
 
 /** Keeps every direction a page transition takes on this page, in order. */
@@ -57,21 +55,6 @@ test('nothing moves under reduced motion', async ({
 }) => {
   await forceFlags(context, baseURL, flags);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  const seen = await directions(page);
-  await inAndBack(page, id);
-  expect(await seen()).toEqual([]);
-});
-
-test('nothing moves while its flag is off', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, 'page-transitions': false });
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
   const seen = await directions(page);

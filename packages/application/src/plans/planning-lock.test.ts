@@ -229,14 +229,17 @@ describe('two changes to one member at the same moment never deadlock', () => {
 });
 
 describe('the last head and another adult leaving at the same moment (ADR-0018 ยง2, clarification)', () => {
-  /** What is left once Robin, the last head, and then Alex have left, Alex's page being open. */
-  const bothLeft = async (h: PlannedHousehold) => {
-    const both = await overlapping(
-      h,
-      holdHousehold,
-      () => leaveHousehold(h.head, { shownAs: 'name' }),
-      () => leaveHousehold(h.adult, { shownAs: 'name' }),
-    );
+  const robinLeaves = (h: PlannedHousehold, successor = '') =>
+    leaveHousehold(h.head, { shownAs: 'name', successor });
+  const alexLeaves = (h: PlannedHousehold, warnedItCloses = false) =>
+    leaveHousehold(h.adult, { shownAs: 'name', warnedItCloses });
+  /** What `first` and then `second` come to, their pages being open, and who and what is left. */
+  const bothLeaving = async (
+    h: PlannedHousehold,
+    first = () => robinLeaves(h),
+    second = () => alexLeaves(h),
+  ) => {
+    const both = await overlapping(h, holdHousehold, first, second);
     const left = await h.inIt((tx) =>
       tx
         .select({ name: members.name, role: members.role })
@@ -249,32 +252,84 @@ describe('the last head and another adult leaving at the same moment (ADR-0018 ย
     return { both, left, closed: household?.closedAt instanceof Date };
   };
 
-  it('passes the role on to the adult with an account who stays', async () => {
+  /** A household that Sam, an adult with an account, joined after Alex. */
+  const withSam = async () => {
     const h = await plannedHousehold(db);
     const [sam] = await db
       .insert(accounts)
-      .values({ name: 'Sam', email: 'sam-stays@example.org', culture: 'en-BE' })
+      .values({ name: 'Sam', email: `sam-${crypto.randomUUID()}@example.org`, culture: 'en-BE' })
       .returning({ id: accounts.id });
     if (!sam) throw new Error('No account');
     await h.inIt((tx) =>
-      tx
-        .insert(members)
-        .values({ householdId: h.householdId, name: 'Sam', role: 'adult', accountId: sam.id }),
+      tx.insert(members).values({
+        householdId: h.householdId,
+        name: 'Sam',
+        role: 'adult',
+        accountId: sam.id,
+        joinedAt: new Date('2026-10-02T00:00:00Z'),
+      }),
     );
-    expect(await bothLeft(h)).toMatchObject({
+    return h;
+  };
+
+  it('passes the role on to the adult with an account who stays', async () => {
+    expect(await bothLeaving(await withSam())).toMatchObject({
       both: [done, done],
       left: [{ name: 'Sam', role: 'head' }],
       closed: false,
     });
   });
 
+  it('passes it on from whom the last head named, who leaves right after them', async () => {
+    const h = await withSam();
+    expect(await bothLeaving(h, () => robinLeaves(h, h.alex))).toMatchObject({
+      both: [done, done],
+      left: [{ name: 'Sam', role: 'head' }],
+      closed: false,
+    });
+  });
+
+  it('keeps the last head, to choose again, when whom they name leaves right before them', async () => {
+    const h = await withSam();
+    const both = await bothLeaving(
+      h,
+      () => alexLeaves(h),
+      () => robinLeaves(h, h.alex),
+    );
+    expect(both).toMatchObject({
+      both: [done, { status: 'fulfilled', value: { ok: false, error: 'successor' } }],
+      closed: false,
+    });
+    expect(both.left).toHaveLength(2);
+    expect(both.left).toContainEqual({ name: 'Robin', role: 'head' });
+    expect(both.left).toContainEqual({ name: 'Sam', role: 'adult' });
+  });
+
   it('closes the household when no adult with an account stays', async () => {
     // Kim, who stays, has none.
-    expect(await bothLeft(await withKim())).toMatchObject({
+    const h = await withKim();
+    const leaving = bothLeaving(
+      h,
+      () => robinLeaves(h),
+      () => alexLeaves(h, true),
+    );
+    expect(await leaving).toMatchObject({
       both: [done, { status: 'fulfilled', value: { ok: true, closed: true } }],
       left: [{ name: 'Kim', role: 'adult' }],
       closed: true,
     });
+  });
+
+  it('closes nothing before whoever leaves last was warned of it', async () => {
+    const h = await withKim();
+    const both = await bothLeaving(h);
+    expect(both).toMatchObject({
+      both: [done, { status: 'fulfilled', value: { ok: false, error: 'closes' } }],
+      closed: false,
+    });
+    expect(both.left).toContainEqual({ name: 'Alex', role: 'head' });
+    // Once warned, it goes through.
+    expect(await alexLeaves(h, true)).toEqual({ ok: true, closed: true });
   });
 });
 

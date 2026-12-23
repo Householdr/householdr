@@ -873,7 +873,10 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
   it('tells nobody when leaving closes the household', async () => {
     const h = await household();
     await h.inIt((tx) => tx.update(members).set({ accountId: null }).where(eq(members.id, h.alex)));
-    expect(await leaveHousehold(h.head, { shownAs: 'name' })).toEqual({ ok: true, closed: true });
+    expect(await leaveHousehold(h.head, { shownAs: 'name', warnedItCloses: true })).toEqual({
+      ok: true,
+      closed: true,
+    });
     expect(await ended(h)).toEqual([]);
   });
 
