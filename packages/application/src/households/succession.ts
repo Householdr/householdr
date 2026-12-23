@@ -4,6 +4,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf } from '../plans/planning';
 import { isCurrentMember } from './former-members';
+import { dropHeadProposals } from './head-proposals';
 import type { HouseholdContext } from './context';
 
 // Who becomes head when the household's last head leaves (ADR-0018 §2, with its clarifications).
@@ -100,11 +101,13 @@ export async function answerHeadRole(
       .update(members)
       .set({ ...answered, role: 'adult' })
       .where(eq(members.id, self.id));
+    await dropHeadProposals(tx, self.id);
     if (next) {
       await tx
         .update(members)
         .set({ role: 'head', version: sql`${members.version} + 1` })
         .where(eq(members.id, next.id));
+      await dropHeadProposals(tx, next.id);
     }
     return { ok: true };
   });

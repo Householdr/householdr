@@ -1,13 +1,11 @@
 import {
   accountHouseholds,
   accounts,
-  credentials,
+  headProposals,
   households,
   inHousehold,
   invitations,
   members,
-  passkeys,
-  type Database,
   type Transaction,
 } from '@householdr/db';
 import {
@@ -20,47 +18,18 @@ import {
   planWeek,
   type Member,
   type Role,
-  type SignInMethods,
 } from '@householdr/domain';
-import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf, type Planning } from '../plans/planning';
 import type { HouseholdContext, HouseholdsContext } from './context';
 import { isCurrentMember } from './former-members';
+import { signInMethods } from './sign-in-methods';
 import { isLastHead, successors } from './succession';
 
 export type { HouseholdContext, HouseholdsContext } from './context';
 
 const householdId = v.pipe(v.string(), v.uuid());
-
-/**
- * How the account signs in: with a passkey, a password, and codes from an app (ADR-0010 §2). With
- * `withoutPasskey`, as it would once that passkey is gone.
- */
-async function signInMethods(
-  db: Database | Transaction,
-  accountId: string,
-  withoutPasskey?: string,
-): Promise<SignInMethods> {
-  const otherPasskeys = and(
-    eq(passkeys.userId, accountId),
-    withoutPasskey === undefined ? undefined : ne(passkeys.id, withoutPasskey),
-  );
-  const [[passkey], [password], [account]] = await Promise.all([
-    db.select({ id: passkeys.id }).from(passkeys).where(otherPasskeys).limit(1),
-    db
-      .select({ id: credentials.id })
-      .from(credentials)
-      .where(and(eq(credentials.userId, accountId), isNotNull(credentials.password)))
-      .limit(1),
-    db.select({ totp: accounts.twoFactorEnabled }).from(accounts).where(eq(accounts.id, accountId)),
-  ]);
-  return {
-    passkey: passkey !== undefined,
-    password: password !== undefined,
-    totp: account?.totp ?? false,
-  };
-}
 
 /**
  * The member the signed-in account is in household `id`, as permissions see them, or null if it is
@@ -178,6 +147,10 @@ export interface HouseholdMember {
   removable: boolean;
   /** Whether the viewer may correct anything of their profile (ADR-0012 §6). */
   correctable: boolean;
+  /** Whether the viewer may propose them as head: a head, for an adult not yet asked (§3). */
+  proposable: boolean;
+  /** The proposal that waits for their answer, which only heads see here (§3, clarification). */
+  headProposal: string | null;
 }
 
 type ViewHouseholdResult =
@@ -199,6 +172,19 @@ type ViewHouseholdResult =
        * can't (ADR-0018 §2, clarification). Null otherwise.
        */
       namedHead: { mayDecline: boolean } | null;
+      /**
+       * If a head asks the member viewing it to become head: which proposal, who asks, and whether
+       * that head steps down as they accept, which they can once they sign in with two factors
+       * (ADR-0010 §3, clarification). Null otherwise.
+       */
+      askedAsHead: {
+        proposal: string;
+        by: string;
+        stepsDown: boolean;
+        needsTwoFactors: boolean;
+      } | null;
+      /** Whether they may step down as head (ADR-0018 §4). */
+      mayStepDown: boolean;
       /**
        * Whether they are a head who acts as head only once their account signs in with two factors,
        * and is asked to set them up (ADR-0010 §3, ADR-0018 §2).
@@ -243,9 +229,12 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
       .where(isCurrentMember);
     const mayInvite = can(context.member, { action: 'household.invite' });
     const now = context.clock.now();
+    const proposals = await tx.select().from(headProposals);
     const list = rows.map((row): HouseholdMember => {
       const hasAccount = row.email !== null;
       const seen = { id: row.id, role: row.role, hasAccount, twoFactor: false };
+      const mayPropose = can(context.member, { action: 'member.promote', member: seen });
+      const proposal = proposals.find(({ memberId }) => memberId === row.id);
       const others = row.id !== context.member.id;
       const account =
         others && row.accountName !== null && row.email !== null
@@ -267,6 +256,8 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
         // A link that has expired is as good as none.
         invitationExpiresAt:
           expiresAt && Temporal.Instant.compare(expiresAt, now) > 0 ? expiresAt : null,
+        proposable: mayPropose && !proposal,
+        headProposal: mayPropose ? (proposal?.id ?? null) : null,
         removable: can(context.member, { action: 'member.remove', member: seen }),
         // Whoever may correct anything may correct the name.
         correctable: can(context.member, { action: 'profile.name', member: seen }),
@@ -283,6 +274,7 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
     const namedHead = own?.namedHead
       ? { mayDecline: !(await isLastHead(tx, own)) || (await successors(tx)).length > 0 }
       : null;
+    const asked = proposals.find(({ memberId }) => memberId === context.member.id);
     return {
       ok: true as const,
       name: household.name,
@@ -293,6 +285,15 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
       // Starting is a setting of the household's, which only heads change (ADR-0007 §2).
       mayStart: mayChangeSettings && !planning.firstWeek,
       namedHead,
+      askedAsHead: asked
+        ? {
+            proposal: asked.id,
+            by: rows.find(({ id }) => id === asked.proposedBy)?.name ?? '',
+            stepsDown: asked.stepsDown,
+            needsTwoFactors: !context.member.twoFactor,
+          }
+        : null,
+      mayStepDown: own?.role === 'head',
       needsTwoFactors: own?.role === 'head' && !context.member.twoFactor,
       firstPlan: firstPlanOf(planning, context.clock.now()),
     };

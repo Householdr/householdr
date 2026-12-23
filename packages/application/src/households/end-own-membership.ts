@@ -5,6 +5,7 @@ import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import { endMembership } from './end-membership';
 import { isCurrentMember } from './former-members';
+import { dropHeadProposals } from './head-proposals';
 import { isLastHead, successors } from './succession';
 
 /** How a member's own ending of their membership goes. */
@@ -91,6 +92,7 @@ export async function endOwnMembership(
       .update(members)
       .set({ role: 'head', namedHead: next.named, version: sql`${members.version} + 1` })
       .where(eq(members.id, next.id));
+    await dropHeadProposals(tx, next.id);
   }
   // To the heads it has now, the one who just took the role included.
   await notifyMembershipEnded(tx, { householdId, at: now }, self.id);

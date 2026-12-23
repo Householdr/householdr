@@ -88,6 +88,8 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
     }
     case 'head.named':
       return m['notifications.head-named']({}, say);
+    case 'head.proposed':
+      return m['notifications.head-proposed']({}, say);
     case 'reminder.due': {
       if (about.tasks.length === 0) return m['notifications.reminder-gone']({}, say);
       const locale = localeOf(culture);
@@ -133,6 +135,7 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
     case 'plan.published':
     case 'plan.changed':
     case 'head.named':
+    case 'head.proposed':
       return about;
     case 'swap.closed':
       return { ...about, give: cutTask(about.give) };

@@ -152,6 +152,15 @@ so a head's or a guardian's account must never depend on a password alone:
 > don't want it ([ADR-0018](0018-household-safety.md) §2, clarification). Every other promotion
 > waits for the adult to accept, as above.
 
+> **Clarification (2026-12-23):** a head **proposes** a member on the household's page, after a
+> recent sign-in, as it hands over the head role (§6). Only the heads and the adult who is asked see
+> it. The adult accepts or declines on the household's page: accepting is offered once their account
+> has two factors, and makes them head at that moment. Declining changes nothing and sends no
+> message. A member is asked once at a time, and a proposal has no end date. Any head can
+> **withdraw** it, and it **lapses** when the head who made it leaves or stops being head, and when
+> the adult who is asked leaves, is removed, loses the link to their account or becomes head in
+> another way. A head who can't use head powers yet, without two factors, can't propose anyone.
+
 ### 4. Device sign-in
 
 A new device gets signed in by approval from a device that already is, in the style of the OAuth

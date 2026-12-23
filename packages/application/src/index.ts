@@ -36,6 +36,13 @@ export { addAdult } from './households/add-adult';
 export { addChild, type NewChildProblem } from './households/add-child';
 export { leaveHousehold, leaveOptions } from './households/leave';
 export { answerHeadRole } from './households/succession';
+export {
+  answerHeadProposal,
+  memberToPropose,
+  proposeHead,
+  withdrawHeadProposal,
+} from './households/propose-head';
+export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
 export { deleteProfile, profileToDelete } from './households/delete-profile';
 export { deleteClosedHouseholds } from './households/closed-households';

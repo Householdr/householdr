@@ -5,7 +5,7 @@ import type { Role } from '../permissions/household';
  * §2): a week's draft is ready for the heads to review, a week's plan is published, a member's plan
  * changed, a swap is proposed, accepted, declined, or closed as it no longer applies, a member is
  * no longer in the household, as they left or were removed, or the household's last head named an
- * adult head as they left, or fixed tasks of a member's are due soon.
+ * adult head as they left, a head proposed an adult as head, or fixed tasks of a member's are due soon.
  */
 export type NotificationKind =
   | 'plan.drafted'
@@ -17,6 +17,7 @@ export type NotificationKind =
   | 'swap.closed'
   | 'membership.ended'
   | 'head.named'
+  | 'head.proposed'
   | 'reminder.due';
 
 /** A member of the household, as notifications see them. */
@@ -54,13 +55,18 @@ export type NotificationEvent =
       kind: 'head.named';
       /** The adult the household's last head named head as they left. */
       member: string;
+    }
+  | {
+      kind: 'head.proposed';
+      /** The adult a head asks to become head. */
+      member: string;
     };
 
 /**
  * The members told about `event` (ADR-0014 §2, ADR-0006 §5, clarifications): heads for a draft
  * ready for review, each member with an occurrence in a published plan, each member whose plan
  * changed, the member a swap is proposed to, the member who proposed it once it is answered or
- * closed, heads for a member no longer in the household, and the adult named head. Only members
+ * closed, heads for a member no longer in the household, and the adult named or proposed as head. Only members
  * with an account, who can read it, and never `actor`, whose own action it was: a head who removed
  * the member.
  */
@@ -85,6 +91,7 @@ export function recipients(
       case 'swap.closed':
         return member.id === event.from;
       case 'head.named':
+      case 'head.proposed':
         return member.id === event.member;
     }
   };

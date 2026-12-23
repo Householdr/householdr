@@ -122,13 +122,35 @@ export async function notifyNamedHead(
   { householdId, at }: { householdId: string; at: Temporal.Instant },
   member: string,
 ) {
-  const told = recipients({ kind: 'head.named', member }, await notifiable(tx), undefined);
+  await notifyHead(tx, { householdId, at }, { kind: 'head.named', member });
+}
+
+/**
+ * Writes inside `tx` that a head asks adult `member` to become head at `at` (ADR-0014 §2, ADR-0010
+ * §3, clarifications), pushed at once with the e-mail fallback, as the member chose. It never says
+ * who asks: the household's page does, while the question is open.
+ */
+export async function notifyProposedHead(
+  tx: Transaction,
+  { householdId, at }: { householdId: string; at: Temporal.Instant },
+  member: string,
+) {
+  await notifyHead(tx, { householdId, at }, { kind: 'head.proposed', member });
+}
+
+/** Writes a notification about becoming head, for the adult it is about. */
+async function notifyHead(
+  tx: Transaction,
+  { householdId, at }: { householdId: string; at: Temporal.Instant },
+  event: { kind: 'head.named' | 'head.proposed'; member: string },
+) {
+  const told = recipients(event, await notifiable(tx), undefined);
   if (told.length === 0) return;
   await tx.insert(notifications).values(
     told.map((memberId) => ({
       householdId,
       memberId,
-      kind: 'head.named' as const,
+      kind: event.kind,
       at: new Date(at.epochMilliseconds),
       pushAfter: new Date(at.epochMilliseconds),
       emailAfter: new Date(at.epochMilliseconds),

@@ -175,6 +175,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'id household_id',
     why: 'ids',
   },
+  'public.head_proposals': {
+    in: 'member_id proposed_by steps_down',
+    out: 'id household_id',
+    why: 'ids',
+  },
   'public.ledger_entries': {
     in: 'kind week change at',
     out: 'id household_id member_id',
