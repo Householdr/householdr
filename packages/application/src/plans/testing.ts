@@ -13,12 +13,15 @@ import {
   temporaryShares,
   type Database,
 } from '@householdr/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { createHousehold } from '../households/create-household';
 import { membership, type HouseholdContext } from '../households/membership';
 import { addTask } from '../tasks/add-task';
 import { settableClock } from '../testing';
 import type { PlanContext } from './planning';
+
+// A task's own name, or its template's slug for a copy that follows it (ADR-0016 §6).
+const taskNameColumn = sql<string>`coalesce(${tasks.name}, ${tasks.template})`;
 
 // A household to plan for, in the plans' tests (TEST-11): invented, as all test data (TEST-8).
 
@@ -193,7 +196,7 @@ export async function plannedHousehold(
         if (!plan) return undefined;
         const rows = await tx
           .select({
-            task: tasks.name,
+            task: taskNameColumn,
             date: occurrences.date,
             occurrence: occurrences.id,
             status: occurrences.status,
@@ -208,7 +211,7 @@ export async function plannedHousehold(
           .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
           .leftJoin(members, eq(members.id, assignments.memberId))
           .where(eq(assignments.planId, plan.id))
-          .orderBy(occurrences.date, tasks.name);
+          .orderBy(occurrences.date, taskNameColumn);
         return { ...plan, rows };
       }),
     /** Every occurrence of the household, as stored, by date and task. */
@@ -217,7 +220,7 @@ export async function plannedHousehold(
         tx
           .select({
             id: occurrences.id,
-            task: tasks.name,
+            task: taskNameColumn,
             date: occurrences.date,
             status: occurrences.status,
             closedByPlan: occurrences.closedByPlan,
@@ -225,7 +228,7 @@ export async function plannedHousehold(
           })
           .from(occurrences)
           .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
-          .orderBy(occurrences.date, tasks.name),
+          .orderBy(occurrences.date, taskNameColumn),
       ),
   };
 }

@@ -1,0 +1,306 @@
+import {
+  accounts,
+  assignments,
+  households,
+  inHousehold,
+  members,
+  notifications,
+  occurrences,
+  openHouseholds,
+  plans,
+  queueJob,
+  swaps,
+  tasks,
+  type JobQueue,
+  type Transaction,
+} from '@householdr/db';
+import {
+  categoryOf,
+  channelsFor,
+  emailTime,
+  householdDate,
+  isChosen,
+  isTooLate,
+  readyAt,
+  sameDayTasks,
+  type NotificationKind,
+} from '@householdr/domain';
+import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import { aboutEach, closedQuestions, type NotificationAbout, type TaskWindow } from './about';
+import { eachHousehold } from '../households/each-household';
+import { awayIn } from '../plans/planning';
+import type { Logger } from '../ports';
+import { taskNameOf } from '../tasks/task-name';
+import { giveBackPlace, takePlace, type Place } from './daily-ceiling';
+import type { MorningEmailContext } from './morning-email';
+import { savedOf } from './preferences';
+import { isReleased } from './released';
+import { newUnsubscribeToken } from './unsubscribe';
+import { workingPush } from './working-push';
+
+/** A notification's same-day e-mail, as its job names it. */
+interface SameDayEmailJob {
+  household: string;
+  notification: string;
+}
+
+/** How long a same-day e-mail that failed waits before it is tried again (ADR-0014 §7). */
+const retryAfter = Temporal.Duration.from({ minutes: 5 });
+
+const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
+const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
+
+/**
+ * Whether same-day e-mails go: once the plan changes they are for are released (CODE-20), a plan
+ * published included, and while the morning e-mail, whose switch is theirs too, is switched on
+ * (ADR-0015 §4).
+ */
+const areOn = ({ flags }: MorningEmailContext) =>
+  flags.isOn('morning-email') && flags.isOn('plan-change-notifications');
+
+/**
+ * Queues a job for each notification that may need the same day, household by household, once it is
+ * ready, while same-day e-mails go (`areOn`; ADR-0014 §5, clarification). Each is keyed by its
+ * notification, so a tick that runs twice queues it once (CODE-19). One household's error doesn't
+ * keep the others' e-mails from being queued (`eachHousehold`).
+ */
+export async function queueDueSameDayEmails(
+  context: MorningEmailContext & { queue: JobQueue; logger: Logger },
+) {
+  if (!areOn(context)) return;
+  const now = asDate(context.clock.now());
+  const failure = { logger: context.logger, event: 'same-day-emails.failed' };
+  await eachHousehold(await openHouseholds(context.db), failure, (household) =>
+    inHousehold(context.db, household, async (tx) => {
+      const due = await tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(and(isNotNull(notifications.sameDayAfter), lte(notifications.sameDayAfter, now)));
+      for (const { id } of due) {
+        await queueJob(context.queue, tx, 'same-day-email', { household, notification: id });
+      }
+    }),
+  );
+}
+
+/** A same-day e-mail to send now: to whom, and what it says, for the worker to write. */
+export interface PreparedSameDayEmail {
+  account: string;
+  /** Its place in the account's daily ceiling (ADR-0014 §5, clarification). */
+  place: Place;
+  /** The address the account signs in with (ADR-0014 §5, clarification). */
+  to: string;
+  /** The account's culture, such as `nl-BE`, to write it in (ADR-0014 §6). */
+  culture: string;
+  household: string;
+  /** The household's, which its times are read in (ADR-0014 §6). */
+  timeZone: string;
+  /** What the notification is about, for its sentence. */
+  about: NotificationAbout;
+  /** The fixed tasks it needs the same day for, each with its window, soonest first. */
+  tasks: TaskWindow[];
+  /** Its unsubscribe link's token, made for this e-mail (ADR-0014 §6, clarification). */
+  unsubscribe: string;
+}
+
+/** A notification, as far as it says which tasks it may need the same day for. */
+interface Subject {
+  kind: NotificationKind;
+  memberId: string;
+  swapId: string | null;
+  given: Record<string, number> | null;
+}
+
+/** The assignments of swap `id`: the one offered, and the one asked in return, if any. */
+async function inSwap(tx: Transaction, id: string | null): Promise<string[]> {
+  if (id === null) return [];
+  const [swap] = await tx
+    .select({ give: swaps.give, take: swaps.take })
+    .from(swaps)
+    .where(eq(swaps.id, id));
+  return swap ? [swap.give, ...(swap.take === null ? [] : [swap.take])] : [];
+}
+
+/**
+ * The open tasks a notification may need the same day for: those in a swap proposed; or, for a plan
+ * change, those that very change gave the member, as long as nothing moved them since and no
+ * morning e-mail listed them for the member already (§5, clarification). One that was
+ * taken off them and came back, as by a leave, isn't among them, however late this is decided
+ * (ADR-0014 §2, clarification, ADR-0018 §8).
+ */
+async function tasksOf(tx: Transaction, { kind, memberId, swapId, given }: Subject) {
+  const offered = kind === 'swap.proposed';
+  const gave = given ?? {};
+  const ids = offered ? await inSwap(tx, swapId) : Object.keys(gave);
+  if (ids.length === 0) return [];
+  const rows = await tx
+    .select({
+      id: assignments.id,
+      member: assignments.memberId,
+      version: assignments.version,
+      name: tasks.name,
+      template: tasks.template,
+      timing: tasks.timing,
+      closes: assignments.windowEnd,
+      start: occurrences.windowStart,
+      end: occurrences.windowEnd,
+      listedFor: occurrences.listedFor,
+    })
+    .from(assignments)
+    .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+    .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+    .where(and(inArray(assignments.id, ids), eq(occurrences.status, 'open')))
+    .orderBy(asc(occurrences.windowStart), asc(tasks.name), asc(tasks.template));
+  return rows
+    .filter(
+      ({ id, member, version, listedFor }) =>
+        offered || (member === memberId && version === gave[id] && listedFor !== memberId),
+    )
+    .map(({ name, template, timing, closes, start, end }) => ({
+      name: taskNameOf({ name, template }),
+      closes: asInstant(closes),
+      // One carried over closes with its new week, after its own window did (ADR-0002 §2).
+      setTimes:
+        timing === 'fixed' && closes <= end
+          ? { start: asInstant(start), end: asInstant(end) }
+          : null,
+    }));
+}
+
+/**
+ * Decides whether a notification needs the same day, now that it is ready (ADR-0014 §5,
+ * clarification), and returns its e-mail to send, or null: then it waits for the next morning
+ * e-mail, which leaves out what the member doesn't get by e-mail. It needs it for a swap proposed
+ * with a task that closes by then, or a plan change that gives a fixed task whose first reminder is
+ * due before then, unless the household is away as that comes (ADR-0005 §5). None for a member who
+ * doesn't get it by e-mail, for an offer that has closed since, over the daily ceiling, or while
+ * they don't go (`areOn`). It leaves no room for the day's reminders, as it can't wait (§5,
+ * clarification). Quiet hours don't hold it: e-mail wakes nobody (§4). It is decided once, and one
+ * to send is taken off the morning e-mail first, so neither a job that runs again nor the morning
+ * e-mail sends it twice (§7).
+ */
+export async function prepareSameDayEmail(
+  context: MorningEmailContext,
+  job: SameDayEmailJob,
+): Promise<PreparedSameDayEmail | null> {
+  const now = context.clock.now();
+  return inHousehold(context.db, job.household, async (tx) => {
+    const [row] = await tx
+      .select({
+        id: notifications.id,
+        at: notifications.at,
+        kind: notifications.kind,
+        role: members.role,
+        account: members.accountId,
+        household: households.name,
+        timeZone: households.timeZone,
+        weekStart: plans.weekStart,
+        weekEnd: plans.weekEnd,
+        swapId: notifications.swapId,
+        changed: notifications.changed,
+        reminded: notifications.reminded,
+        subjectId: notifications.subjectId,
+        memberId: notifications.memberId,
+        emailAfter: notifications.emailAfter,
+        given: notifications.given,
+        pushCounted: notifications.pushCounted,
+        emailCounted: notifications.emailCounted,
+      })
+      .from(notifications)
+      .innerJoin(members, eq(members.id, notifications.memberId))
+      .innerJoin(households, eq(households.id, notifications.householdId))
+      .leftJoin(
+        plans,
+        and(
+          eq(plans.householdId, notifications.householdId),
+          eq(plans.weekStart, notifications.week),
+        ),
+      )
+      .where(
+        and(eq(notifications.id, job.notification), lte(notifications.sameDayAfter, asDate(now))),
+      )
+      .for('update', { of: notifications });
+    if (!row?.account) return null;
+    const { account, kind, timeZone } = row;
+    // Held from before its address is read until the e-mail's unsubscribe link is made, so that the
+    // link is always for the address the e-mail goes to (ADR-0028 §1). After the notification, the
+    // order `takePlace` takes them in. A morning e-mail takes them the other way round, but holds
+    // the account no more strongly than this, so neither this nor `takePlace` waits for it.
+    const [address] = await tx
+      .select({ to: accounts.email, culture: accounts.culture })
+      .from(accounts)
+      .where(eq(accounts.id, account))
+      .for('key share');
+    if (!address) return null;
+    await tx.update(notifications).set({ sameDayAfter: null }).where(eq(notifications.id, row.id));
+    // Already e-mailed, or not to be.
+    if (row.emailAfter === null) return null;
+    if (!areOn(context) || !isReleased(kind, context.flags) || !isChosen(kind)) return null;
+    const preferences = await savedOf(tx, account);
+    const hasPush =
+      context.pushOffered &&
+      context.flags.isOn('push-notifications') &&
+      (await workingPush(tx, account, now)).length > 0;
+    const { email } = channelsFor(kind, {
+      choice: preferences.channels[categoryOf(kind)],
+      child: row.role === 'child',
+      hasPush,
+      emailFallback: preferences.emailFallback,
+    });
+    const ready = readyAt(kind, asInstant(row.at));
+    if (!email || isTooLate(ready, now) || (await closedQuestions(tx, [row])).size > 0) return null;
+    const morning = emailTime(ready, preferences.quietHours, timeZone);
+    // That e-mail is due by now, as after a worker outage: it takes the notification.
+    if (Temporal.Instant.compare(morning, now) <= 0) return null;
+    const urgent = sameDayTasks(kind, await tasksOf(tx, row), {
+      now,
+      morning,
+      quiet: preferences.quietHours,
+      timeZone,
+      away: await awayIn(tx, {
+        start: householdDate(now, timeZone),
+        end: householdDate(morning, timeZone).add({ days: 1 }),
+      }),
+    });
+    if (urgent.length === 0) return null;
+    const place = await takePlace(tx, 'email', { ...row, account }, now);
+    if (!place) return null;
+    await tx.update(notifications).set({ emailAfter: null }).where(eq(notifications.id, row.id));
+    const [described] = await aboutEach(tx, [row]);
+    if (!described) throw new Error('A notification without what it is about.');
+    return {
+      account,
+      place,
+      ...address,
+      household: row.household,
+      timeZone,
+      about: described.about,
+      tasks: urgent.flatMap(({ name, setTimes }) => (setTimes ? [{ ...name, ...setTimes }] : [])),
+      unsubscribe: await newUnsubscribeToken(tx, account, now),
+    };
+  });
+}
+
+/**
+ * Gives a same-day e-mail that couldn't be sent back to its notification (ADR-0014 §5, §7), and its
+ * place back to the daily ceiling: it is decided again in 5 minutes, or goes in the next morning
+ * e-mail if that comes first.
+ */
+export async function sameDayEmailFailed(
+  context: MorningEmailContext,
+  {
+    household,
+    notification: id,
+    account,
+    place,
+  }: SameDayEmailJob & { account: string; place: Place },
+) {
+  const now = context.clock.now();
+  await inHousehold(context.db, household, async (tx) => {
+    await giveBackPlace(tx, 'email', { id, account, place });
+    await tx
+      .update(notifications)
+      .set({ emailAfter: asDate(now), sameDayAfter: asDate(now.add(retryAfter)) })
+      .where(and(eq(notifications.id, id), isNull(notifications.emailAfter)));
+  });
+}

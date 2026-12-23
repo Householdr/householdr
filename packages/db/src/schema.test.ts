@@ -6,6 +6,7 @@ import {
   accountEmails,
   accounts,
   credentials,
+  dataExports,
   notificationPreferences,
   pushSubscriptions,
   sessions,
@@ -13,6 +14,7 @@ import {
 } from './auth-schema';
 import {
   absences,
+  areas,
   assignments,
   awayPeriods,
   comparisons,
@@ -192,6 +194,27 @@ describe('members', () => {
     );
   });
 
+  it('keeps which account a former member had, until the account goes (ADR-0018 §2, clarification)', async () => {
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'Sam', email: `sam-${String(++next)}@example.org`, culture: 'en-BE' })
+      .returning();
+    if (!account) throw new Error('No account');
+    const formerAccountId = account.id;
+    expect(await refusal(addMember({ name: 'Sam', role: 'adult', formerAccountId }))).toBe(
+      'members_former_account',
+    );
+    const leftAt = new Date('2026-10-08T08:00:00Z');
+    const former = { name: 'Sam', role: 'adult' as const, leftAt, showsName: true };
+    expect(await refusal(addMember({ ...former, formerAccountId }))).toBeUndefined();
+    const id = `00000000-0000-4000-8000-${String(next).padStart(12, '0')}`;
+    await db.delete(accounts).where(eq(accounts.id, formerAccountId));
+    // The name they chose to show stays as it was.
+    expect(await inHousehold(db, id, (tx) => tx.select().from(members))).toMatchObject([
+      { ...former, formerAccountId: null },
+    ]);
+  });
+
   it('names as head only a current head (ADR-0018 §2, clarification)', async () => {
     expect(
       await refusal(addMember({ name: 'Sam', role: 'head', namedHead: true })),
@@ -207,6 +230,11 @@ describe('members', () => {
 
   it('needs a name and a known role', async () => {
     expect(await refusal(addMember({ name: '', role: 'adult' }))).toBe('members_name');
+    // Only a deleted profile has no name: a former member who never shows under one (ADR-0012 §6).
+    const leftAt = new Date('2026-10-08T08:00:00Z');
+    const nameless = { name: '', role: 'adult', leftAt } as const;
+    expect(await refusal(addMember({ ...nameless, showsName: false }))).toBeUndefined();
+    expect(await refusal(addMember({ ...nameless, showsName: true }))).toBe('members_name');
     expect(await refusal(addMember({ name: 'Alex', role: 'owner' as 'adult' }))).toBe(
       'members_role',
     );
@@ -294,6 +322,27 @@ describe('guardians and consents of a child’s profile (ADR-0010 §9)', () => {
       tx.insert(profileGuardians).values({ householdId, memberId, accountId }),
     );
 
+  it('detach a consent from a deleted profile only with the child’s name (ADR-0012 §2)', async () => {
+    const child = await withChild();
+    const profileDeletedAt = new Date('2026-10-09T08:00:00Z');
+    const detached = { memberId: null, childName: 'Kim', profileDeletedAt };
+    expect(await refusal(consentOf(child, detached))).toBeUndefined();
+    expect(
+      await refusal(consentOf(child, { ...detached, childBirthDate: '2016-03-01' })),
+    ).toBeUndefined();
+    for (const fields of [
+      { memberId: null },
+      { memberId: null, childName: 'Kim' },
+      { memberId: null, profileDeletedAt },
+      { ...detached, childName: '' },
+      { childName: 'Kim' },
+      { childBirthDate: '2016-03-01' },
+      { profileDeletedAt },
+    ]) {
+      expect(await refusal(consentOf(child, fields))).toBe('parental_consents_child');
+    }
+  });
+
   it('keep the consent’s text, and its language as a language tag', async () => {
     const child = await withChild();
     for (const language of ['nl', 'en', 'nl-BE', 'fil', 'en-XA']) {
@@ -336,8 +385,8 @@ describe('guardians and consents of a child’s profile (ADR-0010 §9)', () => {
   });
 
   it('keep a consent: nothing deletes it along with what it is about (ADR-0012 §5)', async () => {
-    // The record outlives the profile by a year, which the code deleting profiles, households and
-    // accounts will see to; until then the database refuses to lose it on the way.
+    // The record outlives the profile by a year. The code deleting a profile or a household detaches
+    // it first (`detachConsents`); without that, the database refuses to lose it on the way.
     const child = await withChild();
     await consentOf(child);
     expect(
@@ -440,8 +489,20 @@ describe('schedules and tasks (ADR-0001 §1, ADR-0004)', () => {
     expect(row).toMatchObject({ ...vacuum, version: 1 });
   });
 
+  it('starts every task at a burden above nothing, 1.0 unless it is given one (ADR-0003 §2)', async () => {
+    const [row] = await addTask();
+    expect(row).toMatchObject({ prior: 1 });
+    expect(
+      await refusal(addTask({ name: null, template: 'clean-oven', prior: 1.5 })),
+    ).toBeUndefined();
+    for (const prior of [0, -1]) expect(await refusal(addTask({ prior }))).toBe('tasks_prior');
+  });
+
   it('needs a name, a duration from a minute to a day, a timing and an on-miss policy', async () => {
     expect(await refusal(addTask({ name: '' }))).toBe('tasks_name');
+    // Without a name of its own, a task follows its template's (ADR-0016 §6).
+    expect(await refusal(addTask({ name: null, template: 'clean-oven' }))).toBeUndefined();
+    expect(await refusal(addTask({ name: null }))).toBe('tasks_name');
     for (const duration of [1, 1440]) expect(await refusal(addTask({ duration }))).toBeUndefined();
     for (const duration of [0, -30, 1441]) {
       expect(await refusal(addTask({ duration }))).toBe('tasks_duration');
@@ -1029,6 +1090,25 @@ describe('accounts and sessions (ADR-0010)', () => {
   });
 });
 
+describe('data_exports (ADR-0012 §6, clarification)', () => {
+  it('holds one per account, downloaded only once it is built, and goes with the account', async () => {
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'Robin', email: 'export@example.org', culture: 'en-BE' })
+      .returning();
+    if (!account) throw new Error('No account');
+    const add = (fields: Partial<typeof dataExports.$inferInsert>) =>
+      db
+        .insert(dataExports)
+        .values({ accountId: account.id, expiresAt: new Date('2026-10-09T08:00:00Z'), ...fields });
+    expect(await refusal(add({ downloaded: true }))).toBe('data_exports_downloaded');
+    expect(await refusal(add({}))).toBeUndefined();
+    expect(await refusal(add({}))).toBe('data_exports_accountId_unique');
+    await db.delete(accounts).where(eq(accounts.id, account.id));
+    expect(await db.$count(dataExports, eq(dataExports.accountId, account.id))).toBe(0);
+  });
+});
+
 describe('temporary_shares', () => {
   const addTemporaryShare = (
     fields: Pick<typeof temporaryShares.$inferInsert, 'firstDay' | 'lastDay' | 'percent'>,
@@ -1114,6 +1194,62 @@ describe('notifications (ADR-0014 §7)', () => {
     );
   });
 
+  it('keeps what a change gave a member only for one that may give a task (ADR-0014 §5)', async () => {
+    const n = await notified();
+    const given = { [n.member.id]: 1 };
+    expect(await refusal(add(n, { kind: 'plan.published', given }))).toBeUndefined();
+    expect(await refusal(add(n, { kind: 'plan.drafted', given }))).toBe('notifications_given');
+  });
+
+  it('names the member of a notice that one is no longer in the household, kept in the app', async () => {
+    const n = await notified();
+    const ended = { kind: 'membership.ended' as const, week: null, subjectId: n.member.id };
+    expect(await refusal(add(n, ended))).toBeUndefined();
+    expect(await refusal(add(n, { ...ended, subjectId: null }))).toBeUndefined();
+    expect(await refusal(add(n, { subjectId: n.member.id }))).toBe('notifications_subject_id');
+    expect(await refusal(add(n, { ...ended, week: '2026-10-12' }))).toBe('notifications_week');
+    // Being named head is about no plan either, and its push and e-mail may go.
+    const named = { kind: 'head.named' as const, week: null, pushAfter: new Date() };
+    expect(await refusal(add(n, { ...named, emailAfter: new Date() }))).toBeUndefined();
+    expect(await refusal(add(n, { ...named, week: '2026-10-12' }))).toBe('notifications_week');
+    // Never pushed or e-mailed, so that leaving stays quiet (ADR-0018 §8).
+    expect(await refusal(add(n, { ...ended, pushAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
+    expect(await refusal(add(n, { ...ended, emailAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
+    expect(await refusal(add(n, { ...ended, sameDayAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
+  });
+
+  it('names the occurrences of a reminder, and of nothing else (ADR-0014 §4)', async () => {
+    const n = await notified();
+    const reminder = { kind: 'reminder.due' as const, week: null, pushAfter: new Date() };
+    const reminded = [crypto.randomUUID()];
+    expect(await refusal(add(n, { ...reminder, reminded }))).toBeUndefined();
+    expect(await refusal(add(n, reminder))).toBe('notifications_reminded');
+    expect(await refusal(add(n, { reminded }))).toBe('notifications_reminded');
+    expect(await refusal(add(n, { ...reminder, reminded, week: '2026-10-12' }))).toBe(
+      'notifications_week',
+    );
+  });
+
+  it('keeps a notice whose member’s profile goes, naming nobody then', async () => {
+    const n = await notified();
+    const [other] = await inHousehold(db, n.id, (tx) =>
+      tx.insert(members).values({ householdId: n.id, name: 'Alex', role: 'adult' }).returning(),
+    );
+    if (!other) throw new Error('No member');
+    await add(n, { kind: 'membership.ended', week: null, subjectId: other.id });
+    const left = await inHousehold(db, n.id, async (tx) => {
+      await tx.delete(members).where(eq(members.id, other.id));
+      return tx.select({ subjectId: notifications.subjectId }).from(notifications);
+    });
+    expect(left).toEqual([{ subjectId: null }]);
+  });
+
   it('go with their plan, their member’s profile and their household', async () => {
     for (const gone of [plans, members, households]) {
       const n = await notified();
@@ -1149,6 +1285,8 @@ describe('notification_preferences (ADR-0014 §3, clarifications)', () => {
   it('keeps a known choice for each category it names, and only those', async () => {
     expect(await refusal(save({}))).toBeUndefined();
     expect(await refusal(save({ channels: {} }))).toBeUndefined();
+    expect(await refusal(save({ channels: { head: 'email' } }))).toBeUndefined();
+    expect(await refusal(save({ channels: { reminders: 'app' } }))).toBeUndefined();
     const unknown = { 'plan.lost': 'push' } as Preferences['channels'];
     expect(await refusal(save({ channels: unknown }))).toBe('notification_preferences_channels');
     const wrong = { 'plan.published': 'sms' } as unknown as Preferences['channels'];
@@ -1226,5 +1364,33 @@ describe('push_subscriptions (ADR-0014 §7, clarification)', () => {
     const { account } = await subscribed();
     await db.delete(accounts).where(eq(accounts.id, account.id));
     expect(await left(account.id)).toEqual([]);
+  });
+});
+
+describe('areas (ADR-0001 §1, ADR-0007 §6)', () => {
+  type NewArea = Omit<typeof areas.$inferInsert, 'householdId'>;
+  /** Areas in a household of their own. */
+  const addAreas = (...list: NewArea[]) => {
+    const id = newId();
+    return inHousehold(db, id, async (tx) => {
+      await tx.insert(households).values(household(id));
+      for (const area of list) await tx.insert(areas).values({ householdId: id, ...area });
+    });
+  };
+
+  it('has a name of its own, or follows its catalogue area’s', async () => {
+    expect(await refusal(addAreas({ name: 'Zolder' }))).toBeUndefined();
+    expect(await refusal(addAreas({ name: null, template: 'kitchen' }))).toBeUndefined();
+    expect(await refusal(addAreas({ name: 'Kookhoek', template: 'kitchen' }))).toBeUndefined();
+    expect(await refusal(addAreas({ name: null }))).toBe('areas_name');
+    expect(await refusal(addAreas({ name: '' }))).toBe('areas_name');
+  });
+
+  it('has each catalogue area once', async () => {
+    expect(
+      await refusal(
+        addAreas({ name: null, template: 'kitchen' }, { name: null, template: 'kitchen' }),
+      ),
+    ).toBe('areas_household_template');
   });
 });

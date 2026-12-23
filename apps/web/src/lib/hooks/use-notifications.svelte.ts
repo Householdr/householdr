@@ -1,44 +1,95 @@
-import { calendarDays } from '#lib/intl.js';
+import { calendarDays, dayTime, listOf } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import { pastDayWords, type PastDayWords } from '#lib/past-day.js';
-import type { NotificationKind, PastDay } from '@householdr/application';
+import { nameOf } from '#lib/template-names.js';
+import type { NotificationAbout, PastDay } from '@householdr/application';
+import { leadsTo, type NotificationPage } from '@householdr/domain';
 
 /**
- * A notification as page data: the day it came and the first and last days of its plan's week,
- * as `YYYY-MM-DD`, and how long ago it came.
+ * A notification as page data: the day it came, how long ago that was, and what it is about, with
+ * days as `YYYY-MM-DD` and times of a day as `YYYY-MM-DDTHH:MM`, in the household's time zone.
  */
 export interface NotificationData {
   id: string;
-  kind: NotificationKind;
   day: string;
   when: PastDay;
-  first: string;
-  last: string;
+  about: NotificationAbout<string, string>;
 }
 
-/** A notification in words: what happened, and on which day. */
+/**
+ * A notification in words: what happened, on which day, and the page it leads to, where it can be
+ * acted on, as its push does (`leadsTo`).
+ */
 export interface ShownNotification {
   id: string;
   said: string;
   day: PastDayWords;
+  leadsTo: NotificationPage;
 }
 
 /**
  * What the notifications page needs besides its data (CODE-9): each notification written in the
  * reader's language when it is shown, never stored as text (ADR-0014 §6, §7, clarification), with
- * the plan's week as its days, and the day it came said vaguely, never its time (ADR-0008 §6,
- * clarification; ADR-0018 §3).
+ * the plan's week as its days, a former member who didn't choose their name as “A former member”
+ * (ADR-0012 §6), and the day it came said vaguely, never its time (ADR-0008 §6, clarification;
+ * ADR-0018 §3).
  */
 export function useNotifications(
   data: () => { locale: string; notifications: NotificationData[] },
 ) {
-  const said = (notification: NotificationData, locale: string) => {
-    const days = calendarDays(notification.first, notification.last, locale);
-    switch (notification.kind) {
+  const said = (about: NotificationAbout<string, string>, locale: string) => {
+    switch (about.kind) {
       case 'plan.drafted':
-        return m['notifications.plan-drafted']({ days });
+        return m['notifications.plan-drafted']({
+          days: calendarDays(about.week.first, about.week.last, locale),
+        });
       case 'plan.published':
-        return m['notifications.plan-published']({ days });
+        return m['notifications.plan-published']({
+          days: calendarDays(about.week.first, about.week.last, locale),
+        });
+      case 'plan.changed':
+        // It may count tasks of two weeks, so it names neither (ADR-0014 §4, clarification).
+        return m['notifications.plan-changed']({ count: about.count });
+      case 'swap.closed':
+        // Never why, nor who (ADR-0018 §8).
+        return m['notifications.swap-closed']({ give: nameOf(about.give) });
+      case 'swap.accepted':
+      case 'swap.declined': {
+        const member = about.member ?? m['activity.former-member']();
+        const give = nameOf(about.give);
+        return about.kind === 'swap.accepted'
+          ? m['notifications.swap-accepted']({ member, give })
+          : m['notifications.swap-declined']({ member, give });
+      }
+      case 'swap.proposed': {
+        const member = about.member ?? m['activity.former-member']();
+        const give = nameOf(about.give);
+        const take = about.take && nameOf(about.take);
+        // A closed one says so, never why (ADR-0019 §6).
+        if (!about.applies) return m['notifications.swap-proposed-void']({ member, give });
+        return take === null
+          ? m['notifications.swap-hand-off']({ member, give })
+          : m['notifications.swap-trade']({ member, give, take });
+      }
+      case 'membership.ended':
+        // Only that the membership ended, never how (ADR-0018 §2).
+        return m['notifications.membership-ended']({
+          member: about.member ?? m['activity.former-member'](),
+        });
+      case 'head.named':
+        return m['notifications.head-named']();
+      case 'reminder.due': {
+        // Their tasks were removed since.
+        if (about.tasks.length === 0) return m['notifications.reminder-gone']();
+        const tasks = about.tasks.map(({ until, ...task }) =>
+          m['notifications.reminder-task']({
+            task: nameOf(task),
+            // A time of the household's own already, so no zone shifts it.
+            until: dayTime(Date.parse(`${until}Z`), 'UTC', locale),
+          }),
+        );
+        return m['notifications.reminder']({ tasks: listOf(tasks, locale) });
+      }
     }
   };
 
@@ -46,8 +97,9 @@ export function useNotifications(
     const { locale, notifications: list } = data();
     return list.map((notification) => ({
       id: notification.id,
-      said: said(notification, locale),
+      said: said(notification.about, locale),
       day: pastDayWords(notification.when, notification.day, locale),
+      leadsTo: leadsTo(notification.about.kind),
     }));
   });
 

@@ -36,6 +36,11 @@ export { addAdult } from './households/add-adult';
 export { addChild, type NewChildProblem } from './households/add-child';
 export { leaveHousehold, leaveOptions } from './households/leave';
 export { answerHeadRole } from './households/succession';
+export { correctProfile, profileToCorrect } from './households/correct-profile';
+export { deleteProfile, profileToDelete } from './households/delete-profile';
+export { deleteClosedHouseholds } from './households/closed-households';
+export { deleteExpiredConsents } from './households/expired-consents';
+export type { ProfileProblem } from './households/profile-fields';
 export { memberToRemove, removeMember } from './households/remove-member';
 export { name as nameField } from './households/name';
 export {
@@ -75,18 +80,36 @@ export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
 export { householdBalances, type MemberBalance, type SettledWeek } from './ledger/balances';
 export { settlePlanWeek } from './ledger/settle-plan-week';
-export { deleteExpiredNotifications } from './notifications/expired';
+export { deleteExpiredNotifications, forgetListedReminders } from './notifications/expired';
 export { unsubscribe, unsubscribeLinkWorks } from './notifications/unsubscribe';
+export { type NotificationAbout, type PlanDays, type TaskWindow } from './notifications/about';
+// The page a notification leads to, which the worker's push and the web app's list both need.
+export { leadsTo } from '@householdr/domain';
 export {
   householdNotifications,
   type HouseholdNotification,
 } from './notifications/household-notifications';
+export { isCategoryReleased } from './notifications/released';
 export {
   changeNotificationPreferences,
   notificationPreferencesOf,
   type PreferencesField,
   type SavedPreferences,
 } from './notifications/preferences';
+export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
+export {
+  askDataExport,
+  buildDataExport,
+  dataExportOf,
+  deleteExpiredExports,
+  downloadDataExport,
+} from './accounts/data-export';
+export type { TemplateName } from './accounts/export-household';
+export {
+  changeShownAs,
+  formerHouseholdsOf,
+  type FormerHousehold,
+} from './accounts/former-households';
 export {
   morningEmailFailed,
   prepareMorningEmail,
@@ -95,13 +118,20 @@ export {
   type PreparedEmail,
 } from './notifications/morning-email';
 export {
+  prepareSameDayEmail,
+  queueDueSameDayEmails,
+  sameDayEmailFailed,
+  type PreparedSameDayEmail,
+} from './notifications/same-day-email';
+export {
   deleteExpiredPushes,
   preparePush,
   pushSent,
   queueDuePushes,
   type PreparedPush,
-  type PushDeliveryContext,
 } from './notifications/push-delivery';
+export type { PushDeliveryContext } from './notifications/push-context';
+export { queueDueReminders } from './notifications/reminders';
 export {
   devicePushEndpoints,
   removePushSubscription,
@@ -133,6 +163,9 @@ export {
 export { addArea, listAreas, removeArea, renameArea, type Area } from './tasks/areas';
 export { addOneOff } from './tasks/add-one-off';
 export { addTask } from './tasks/add-task';
+export { addTemplates } from './tasks/add-templates';
+export { templateCatalogue, type CatalogueGroup } from './tasks/template-catalogue';
+export { calendarTasks, setCalendarDays } from './tasks/calendar-tasks';
 export { editOneOff } from './tasks/edit-one-off';
 export { editTask } from './tasks/edit-task';
 export { listTasks, type OneOffSummary, type TaskSummary } from './tasks/list-tasks';
@@ -142,15 +175,17 @@ export { removeOneOff } from './tasks/remove-one-off';
 export { removeTask } from './tasks/remove-task';
 export { type EditableOneOff } from './tasks/stored-one-off';
 export { advanced, shared, sinceLastDone, type Repeat, type TaskField } from './tasks/task-fields';
+export type { AreaName, NamedTask, TaskName } from './tasks/task-name';
 export { taskToEdit, type EditableTask } from './tasks/task-to-edit';
 // The household member as permissions see them, which the web app's guard keeps per request; why an
 // occurrence went where it did, which the plan's page puts in words; and how fast balances even
 // out, which the balances page does; how long ago a day was, which pages say vaguely; and what a
 // notification says happened, which the notifications page puts in words, and the channels a
-// member chooses from, which their settings page does.
+// member chooses from for each category, which their settings page does.
 export type {
   ChannelChoice,
   Member,
+  NotificationCategory,
   NotificationKind,
   PastDay,
   Reason,
@@ -160,6 +195,7 @@ export type {
   UnassignedCause,
 } from '@householdr/domain';
 export { defaultFlags, flagValues } from './flags/values';
+export { logQueueErrors } from './queue-errors';
 // The apps open the database and the job queue here, to put them into their contexts (ADR-0023 §4);
 // only use cases and `auth` query the one and queue jobs on the other.
 export { connect, jobQueue, type Database, type JobQueue, type Jobs } from '@householdr/db';

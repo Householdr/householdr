@@ -27,23 +27,26 @@ import type { HouseholdContext } from '../households/membership';
 import { planningOf } from '../plans/planning';
 import { lastDoneOf } from './last-done';
 import { areasOf, type Area } from './areas';
-import { othersOn, tasksBySchedule, type TaskName } from './shared-schedules';
+import { othersOn, tasksBySchedule } from './shared-schedules';
+import { byName, justTheName, taskNameOf, type NamedTask, type TaskName } from './task-name';
 import { repeatColumns, repeatOf } from './stored-task';
 import type { Repeat } from './task-fields';
 
-/** A task of the household, as its list shows it (ADR-0001 §1). */
-export interface TaskSummary {
+/**
+ * A task of the household, as its list shows it (ADR-0001 §1), by its own name or its template's
+ * (ADR-0016 §6).
+ */
+export type TaskSummary = TaskName & {
   id: string;
-  name: string;
   /** In minutes. */
   duration: number;
   frequency: Repeat;
   /** For a task on an advanced schedule: its rules and dates, which the list says in words (ADR-0004 §3). */
   schedule?: AdvancedSchedule;
   /** The names of the other tasks on its schedule, if it shares one (ADR-0004 §1, clarification). */
-  sharedWith?: string[];
+  sharedWith?: TaskName[];
   /** The name of the task whose next occurrence goes to the same member (ADR-0001 §7). */
-  linkedTo?: string;
+  linkedTo?: TaskName;
   /** The area it is in, if any (ADR-0001 §1). */
   areaId?: string;
   /** For a "since last done" task: how long after it is due again, and how due it is now (ADR-0004 §8). */
@@ -53,7 +56,7 @@ export interface TaskSummary {
   onMiss: PlanTask['onMiss'];
   /** At set times: the window around each date (ADR-0004 §4, clarification). */
   window?: { from: WindowEdge; to: WindowEdge };
-}
+};
 
 /** A one-off task of the household, as its list shows it (ADR-0004 §4, ADR-0006 §3). */
 export interface OneOffSummary {
@@ -88,7 +91,7 @@ type ListTasksResult =
       /** The days a new task's extra and exception dates can be on (ADR-0004 §3, clarification). */
       dates: { earliest: Temporal.PlainDate; latest: Temporal.PlainDate };
       /** The tasks on a calendar schedule, by name, whose dates a new task can share (ADR-0004 §1). */
-      shareable: TaskName[];
+      shareable: NamedTask[];
       /** The household's areas, by name, which group the tasks (ADR-0001 §1, clarification). */
       areas: Area[];
     }
@@ -115,6 +118,7 @@ export async function listTasks(context: HouseholdContext): Promise<ListTasksRes
       .select({
         id: tasks.id,
         name: tasks.name,
+        template: tasks.template,
         duration: tasks.duration,
         scheduleId: tasks.scheduleId,
         linkedTo: tasks.linkedTo,
@@ -152,7 +156,7 @@ export async function listTasks(context: HouseholdContext): Promise<ListTasksRes
     const bySchedule = await tasksBySchedule(tx);
     // Its area, and its link to a task still in the list: one to a removed task no longer counts
     // (ADR-0001 §1, §7).
-    const names = new Map(rows.map(({ id, name }) => [id, name]));
+    const names = new Map(rows.map((row) => [row.id, taskNameOf(row)]));
     const detailsOf = (row: { linkedTo: string | null; areaId: string | null }) => {
       const name = row.linkedTo === null ? undefined : names.get(row.linkedTo);
       return {
@@ -161,13 +165,14 @@ export async function listTasks(context: HouseholdContext): Promise<ListTasksRes
       };
     };
     const list = repeats.map(({ row, repeat }): TaskSummary => {
-      const { id, name, duration } = row;
+      const { id, duration } = row;
+      const name = taskNameOf(row);
       const { frequency, every, schedule, start, onMiss, window } = repeat;
       if (!every) {
-        const sharedWith = othersOn(bySchedule, row.scheduleId, id).map((task) => task.name);
+        const sharedWith = othersOn(bySchedule, row.scheduleId, id).map(justTheName);
         return {
           id,
-          name,
+          ...name,
           duration,
           frequency,
           onMiss,
@@ -178,9 +183,9 @@ export async function listTasks(context: HouseholdContext): Promise<ListTasksRes
         };
       }
       const due = dueness({ every, start }, lastDone.get(id), away, today);
-      return { id, name, duration, frequency, every, dueness: due, onMiss, ...detailsOf(row) };
+      return { id, ...name, duration, frequency, every, dueness: due, onMiss, ...detailsOf(row) };
     });
-    list.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    list.sort(byName);
     return {
       ok: true as const,
       household: household.name,
@@ -191,9 +196,7 @@ export async function listTasks(context: HouseholdContext): Promise<ListTasksRes
       starts: startRange(today),
       dates: scheduleDateRange(today),
       areas: await areasOf(tx),
-      shareable: [...bySchedule.values()]
-        .flat()
-        .toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+      shareable: [...bySchedule.values()].flat().toSorted(byName),
     };
   });
 }
@@ -234,6 +237,8 @@ async function oneOffsOf(
   const list = [...byTask.values()].flatMap((occurrencesOf): OneOffSummary[] => {
     const [first] = occurrencesOf;
     if (!first || first.once === null || first.addedBy === null) return [];
+    // A one-off task is always the household's own, with its own name (ADR-0016 §6).
+    if (first.name === null) throw new Error(`One-off task ${first.id} has no name.`);
     const { id, name, duration, once, deadline, onMiss, addedBy } = first;
     const done = occurrencesOf.some(({ status }) => status === 'done');
     const doneThisWeek = occurrencesOf.some(

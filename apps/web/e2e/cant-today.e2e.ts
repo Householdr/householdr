@@ -3,9 +3,9 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 
 // "I can't today": a member says it with one tap, to the end of today or a later day of the
 // week, and "I can after all"; everyone else sees only until which day (ADR-0005 §3, ADR-0018 §3).
-// Behind its release flag (CODE-20), on the page of who is away.
+// On the page of who is away.
 
-const flags = { 'sign-in': true, onboarding: true, availability: true, unavailability: true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -64,6 +64,24 @@ for (const javaScriptEnabled of [true, false]) {
         days.length === 1 ? 'Can’t today.' : `Can’t until the end of ${weekDay(last, 'en-BE')}.`,
       );
     });
+
+    test('beside it, the last day of days away keeps its own field (UI-6)', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/availability`);
+      const you = page.getByRole('region', { name: 'Robin (you)' });
+      const [first, last] = [today().add({ days: 7 }), today().add({ days: 9 })].map(String);
+      await you.getByLabel('First day').fill(first ?? '');
+      await you.getByLabel('Last day').fill(last ?? '');
+      // The other last day is still today, as nobody changed it.
+      await expect(you.getByLabel('Until the end of')).toHaveValue(today().toString());
+      await you.getByRole('button', { name: 'Add' }).click();
+      await expect(you.getByRole('status')).toHaveText('The days away are added.');
+    });
   });
 }
 
@@ -108,12 +126,9 @@ test('another adult sees until which day, and can’t change it', async ({
 
 test('what the member can no longer do this week goes to someone else (ADR-0005 §3)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }, testInfo) => {
-  await forceFlags(context, baseURL, { ...flags, plans: true });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
@@ -145,19 +160,4 @@ test('what the member can no longer do this week goes to someone else (ADR-0005 
     theirs.filter({ hasText: 'It went to Alex when the person who had it couldn’t any more.' }),
   ).toHaveCount(await theirs.count());
   await expectAccessible(page, 're-allocated');
-});
-
-test('is not there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, unavailability: false });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/availability`);
-  await expect(page.getByRole('region', { name: 'Robin (you)' })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Can’t today?' })).toHaveCount(0);
 });

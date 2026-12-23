@@ -4,10 +4,10 @@ import { calendarDays } from '../src/lib/intl';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Every member's balance and what each settled week changed it by, which every member sees
-// (ADR-0002 §6), once a week is over and settled (§1, §7). Behind its release flag (CODE-20). The
-// test helper plans last week, has the members it names do their tasks, and settles it.
+// (ADR-0002 §6), once a week is over and settled (§1, §7). The test helper plans last week, has the
+// members it names do their tasks, and settles it.
 
-const flags = { 'sign-in': true, onboarding: true, balances: true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -106,12 +106,9 @@ for (const javaScriptEnabled of [true, false]) {
 
 test('a member who left keeps their frozen balance, after the members’, as they chose', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }, testInfo) => {
-  await forceFlags(context, baseURL, { ...flags, leaving: true });
   const { id, alex, week } = await household(accounts, account, testInfo);
   // Alex leaves, choosing to appear under their name (ADR-0018 §2, clarification).
   await signIn(page, alex, `/households/${id}`);
@@ -149,20 +146,6 @@ test('a household with no week settled yet shows 0 for everyone, and says why', 
   await expect(robin).toContainText('Nothing yet: a week counts once it’s over.');
   await expect(robin.getByRole('table')).toHaveCount(0);
   await expectAccessible(page, 'no week settled yet');
-});
-
-test('the balances aren’t there while their flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, balances: false });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Balances', exact: true })).toHaveCount(0);
-  expect((await page.goto(`/households/${id}/balances`))?.status()).toBe(404);
 });
 
 test('a household’s balances are not found for anyone outside it', async ({

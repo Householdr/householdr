@@ -4,10 +4,11 @@ import {
   systemClock,
   systemRandom,
 } from '@householdr/adapters';
-import { connect, jobQueue, type Random } from '@householdr/application';
+import { connect, jobQueue, logQueueErrors, type Random } from '@householdr/application';
 import {
   counterKeys,
   createAuth,
+  sessionSecret,
   totpKeys,
   type HouseholdSignUpContext,
   type PasswordResetContext,
@@ -37,6 +38,22 @@ export function authContext(env: Environment = process.env): Promise<AuthContext
     throw error;
   });
   return started;
+}
+
+/**
+ * Refuses a session secret that is too short as the server starts, not at the first request that
+ * needs it. One that isn't set yet is no reason not to start: see `authContext`.
+ */
+export function checkSessionSecret(env: Environment = process.env) {
+  if (env.SESSION_SECRET) sessionSecret(env.SESSION_SECRET);
+}
+
+/**
+ * Refuses a mistake in the settings of the TOTP keys as the server starts too, and never repeats a
+ * key. Neither set is no mistake: the instance then offers no two-factor (ADR-0017 §7).
+ */
+export function checkTotpKeys(env: Environment = process.env) {
+  totpKeysOf(env);
 }
 
 /**
@@ -74,10 +91,16 @@ async function start(env: Environment): Promise<AuthContext> {
     if (!value) throw new Error(`Set ${name} (.env.example).`);
     return value;
   }) as [string, string, string];
+  sessionSecret(secret);
   const terms = termsOf(env);
   const keys = totpKeysOf(env);
-  const { db, close } = await connect(url);
-  const queue = await jobQueue(db).start();
+  const logger = stdoutLogger();
+  const { db, close } = await connect(url, (error) => {
+    logger.error('database.connection-lost', {}, error);
+  });
+  const queue = await jobQueue(db, {
+    onError: logQueueErrors({ logger, clock: systemClock }),
+  }).start();
   // The queue's timers would keep a stopping server running; it stops with the server instead
   // (ADR-0008 §13).
   process.once('sveltekit:shutdown', () => {
@@ -90,7 +113,7 @@ async function start(env: Environment): Promise<AuthContext> {
     random: systemRandom,
     counterKey: counterKeys(secret),
     queue,
-    logger: stdoutLogger(),
+    logger,
     // On by default; off on an instance without outbound access (ADR-0010 §2, .env.example).
     checkBreach:
       env.BREACHED_PASSWORD_CHECK === 'false'

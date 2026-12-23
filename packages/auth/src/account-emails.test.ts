@@ -1,7 +1,8 @@
-import { accountEmails, verifications } from '@householdr/db';
+import { accountEmails, connect, verifications } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { accountEmailSent, prepareAccountEmail } from './account-emails';
+import { forgetAccountEmail, prepareAccountEmail } from './account-emails';
+import { createAuth } from './auth';
 import { createTestAccount, testSignInContext, waitingAccountEmail } from './testing';
 
 // Account e-mails as the worker prepares them (ADR-0014 §7, clarification), on a real database
@@ -65,6 +66,25 @@ describe('preparing a password reset e-mail (ADR-0010 §8)', () => {
     expect(await resets(token)).toBe(false);
   });
 
+  it('needs one connection at a time', async () => {
+    const account = await newAccount();
+    const id = await waiting(account.id);
+    const one = await connect(test.context.db.$client.options.connectionString ?? '', (error) => {
+      throw error;
+    });
+    try {
+      // A pool of one: a second connection would never come.
+      const { db } = one;
+      db.$client.options.max = 1;
+      const { baseURL, secret } = test.context.auth.options;
+      const auth = createAuth({ db, baseUrl: baseURL, secret });
+      const email = await prepareAccountEmail({ auth, db }, id);
+      expect(email).toMatchObject({ kind: 'password-reset', to: account.email });
+    } finally {
+      await one.close();
+    }
+  });
+
   it('replaces the account’s older link, and nobody else’s', async () => {
     const account = await newAccount();
     const someoneElse = await newAccount();
@@ -79,7 +99,7 @@ describe('preparing a password reset e-mail (ADR-0010 §8)', () => {
   it('has nothing to send once the row is gone, sent or with its account', async () => {
     const account = await newAccount();
     const id = await waiting(account.id);
-    await accountEmailSent(test.context, id);
+    await forgetAccountEmail(test.context, id);
     expect(await prepareAccountEmail(test.context, id)).toBeNull();
     expect(
       await test.context.db.select().from(accountEmails).where(eq(accountEmails.id, id)),

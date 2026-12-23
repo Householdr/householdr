@@ -2,13 +2,13 @@ import type { Page } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // A household's areas group its tasks (ADR-0001 §1 with its clarification): heads add, rename and
-// remove them, and give tasks one. Behind the tasks' flag (CODE-20).
+// remove them, and give tasks one.
 
 /** The form that adds a task, apart from the one for one-off tasks beside it (ADR-0006 §3). */
 const adding = (page: Page) => page.getByRole('region', { name: 'Add a task' });
 
 test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true, tasks: true });
+  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
 });
 
 for (const javaScriptEnabled of [true, false]) {
@@ -37,7 +37,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('status')).toHaveText('The area is now called Kitchen.');
       await add.getByLabel('Name').fill('kitchen');
       await add.getByRole('button', { name: 'Add an area' }).click();
-      await expect(add.getByText('Another area already has that name.')).toBeVisible();
+      await expect(add.getByText('That name is taken by Kitchen.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'areas');
 
       await page.getByRole('link', { name: 'Back to the tasks' }).click();

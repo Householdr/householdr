@@ -129,6 +129,57 @@ touches it, and how people exercise their rights.
 > counts, never the account's id or the code itself, with a count and when it changed, on the same
 > basis as the other counters, and forgotten when its window ends (§5).
 
+> **Clarification (2026-12-23):** what **reminders of fixed tasks** and the morning e-mail that lists
+> them ([ADR-0014](0014-notifications-and-reminders.md) §4, §5, clarifications) keep, so that none
+> comes twice, is on the same basis as other chore records:
+>
+> - with an **occurrence**, which of its reminders were decided, never when or for whom. It is kept
+>   with the occurrence;
+> - with an **occurrence**, the **member whose morning e-mail listed it last**. It is forgotten once
+>   the member no longer has it, as their next list is made; at once when their membership ends; and
+>   otherwise within a day of its window closing;
+> - with a **member**, the **day from which their next list may come**, never when one was sent. For
+>   their first list it can be the moment that list was planned, and after one failed it is 5 minutes
+>   on. It is forgotten when their membership ends, and within a day while reminders or morning
+>   e-mails are turned off;
+> - with an **assignment**, the **day it went to its member without notice**, whose morning e-mail
+>   leaves it out (ADR-0014 §2, clarification). It says nothing about who had it before, and is
+>   forgotten within a day of that day ending.
+>
+> The second and the last are also forgotten at once when the household closes. All of these are
+> shown to nobody.
+>
+> The worker's **finished job** for a push, a same-day e-mail or a morning e-mail holds only ids,
+> its own times and, if it failed, why: a code, or a message of the queue's own. It is deleted after
+> a day or two.
+>
+> An **in-app notification** also keeps what it is about (the swap, the tasks, or the member no longer
+> in the household), and what the worker needs to send it: when its push and its e-mail are due, which
+> tasks its change gave, when to decide whether it needs the same day, and whether it counts toward
+> the day's 5 (ADR-0014 §4, §5, clarifications).
+>
+> As an exception to §6 (clarification), none of this is in *Download my data*. What reminders keep
+> and what the worker needs only serve to decide what is still to be sent, and the file has the
+> member's assignments already. Of a notification, it has the kind, the day and the week.
+>
+> A **member's** record also keeps whether a head corrected their profile before the household
+> started, for the activity log's start entry ([ADR-0018](0018-household-safety.md) §5,
+> clarification). It is membership data, on the same basis as the rest of the membership, is
+> forgotten when the household starts, and is in *Download my data* until then.
+>
+> **Requests for a data export** are one more thing the rate-limit counters count per account
+> ([ADR-0017](0017-security-baseline.md) §5, clarification), kept and forgotten as the others are.
+
+> **Clarification (2026-12-23):** for the **path** in the server logs, the app's logs name a page by
+> its **route**, never by its address, and the page someone came from (the `Referer` header) isn't
+> logged: an address can hold answers the app doesn't keep, such as those about the home
+> ([ADR-0007](0007-onboarding.md) §2). A proxy in front of the app should keep neither the full
+> address nor the `Referer` in its log.
+
+> **Clarification (2026-12-23):** a **consent record** keeps the birth date the child's profile has
+> when it is deleted. A profile that was made an adult's before has none any more, as adults have no
+> birth date, so the record then keeps the name only.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -239,6 +290,15 @@ by the fewest people possible, and every such access is logged with its reason.
 > older than 3 days. Its retries wait at most about 34 hours in all, so only one whose job ended
 > without a last try, or never ran while the worker was down, is ever that old.
 
+> **Clarification (2026-12-23):** the token of an **unsubscribe link** expires at the end of a day:
+> it is kept for at least 30 days, until the end of that day in UTC, unless it is used or dropped
+> sooner. The stored expiry then doesn't show the moment its e-mail went.
+
+> **Clarification (2026-12-23):** a **new password**, set on the security page or through a reset
+> link, also ends a change of the account's e-mail address under way
+> ([ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3). The link to confirm the new
+> address, and its e-mail if that wasn't sent yet, are then deleted at once.
+
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
 ### 6. People's rights, built into the product
@@ -311,6 +371,21 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > downloaded or has expired, and replaces it. Its e-mail goes only to the account's own address, so
 > it doesn't count toward the e-mails anyone can make us send to an address
 > ([ADR-0017](0017-security-baseline.md) §5).
+
+> **Clarification (2026-12-23):** three more rules for *Download my data*. The second is an exception
+> to the list of 2026-12-22 above, in which guarded children the file names and how it names others:
+>
+> - Asking for it and downloading the file need a recent sign-in, as for other sensitive actions
+>   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6, clarification).
+> - The file has the **names of others only while the account shares the household**. In a household
+>   it isn't in when the file is made, everyone but the person themselves is "a member", also who
+>   shows there as a former member, and also a child whose profile the account still guards or gave
+>   consent for: a guardian sees nothing of a household they don't belong to
+>   ([ADR-0018](0018-household-safety.md) §6). This is about a child's profile in a household, not a
+>   child's own account: once those exist, the file still names it to its guardian. Someone who
+>   comes back shares the household again, so the names are there for their earlier membership too.
+> - The **consents the account gave** in a household that has been deleted stay in the file while
+>   their records are kept (§5), without the household's name or the child's (§2, clarification).
 
 > **Clarification (2026-12-22):** **deleting a household** goes in steps:
 >

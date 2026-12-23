@@ -3,17 +3,42 @@ import {
   households,
   inHousehold,
   members,
+  notificationPreferences,
   notifications,
+  occurrences,
+  openHouseholds,
   plans,
   queueJob,
-  startedHouseholds,
+  tasks,
   type JobQueue,
+  type Transaction,
 } from '@householdr/db';
-import { channelsFor, emailTime, isTooLate, type NotificationKind } from '@householdr/domain';
-import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
-import { savedOf, type SavedPreferences } from './preferences';
-import { workingPush, type PushDeliveryContext } from './push-delivery';
+import {
+  categoryOf,
+  channelsFor,
+  emailTime,
+  householdDate,
+  isChosen,
+  isTooLate,
+  listedInMorning,
+  mornings,
+  readyAt,
+  type HouseholdReminders,
+  type NotificationKind,
+  type QuietHours,
+} from '@householdr/domain';
+import { and, asc, eq, inArray, isNotNull, isNull, lte, notInArray, sql } from 'drizzle-orm';
+import { eachHousehold } from '../households/each-household';
+import { planningOf } from '../plans/planning';
+import type { Clock, Logger } from '../ports';
+import { taskNameOf } from '../tasks/task-name';
+import { aboutEach, closedQuestions, type NotificationAbout, type TaskWindow } from './about';
+import { quietHoursOf, savedOf, type SavedPreferences } from './preferences';
+import { remindersOf } from './reminders';
+import { isReleased } from './released';
+import type { PushDeliveryContext } from './push-context';
 import { newUnsubscribeToken } from './unsubscribe';
+import { workingPush } from './working-push';
 
 /**
  * What the morning e-mails need: what delivering pushes needs, since whether a member has working
@@ -33,17 +58,80 @@ const retryAfter = Temporal.Duration.from({ minutes: 5 });
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
+/** Whether morning e-mails list the day's reminders (CODE-20). */
+export const listsReminders = ({ flags }: Pick<MorningEmailContext, 'flags'>) =>
+  flags.isOn('morning-email') && flags.isOn('reminders');
+
+/** A member with an account, whose first list of the day's reminders isn't planned yet. */
+const isUnplanned = and(isNotNull(members.accountId), isNull(members.remindersEmailAfter));
+
 /**
- * Queues a job for each member whose morning e-mail from a household is due, while it is released
- * (ADR-0014 §5, clarification, CODE-20): the member has a notification it may still take, and their
- * quiet hours ended since it came, in the household's time zone. Each is keyed by its member, so a
- * tick that runs twice queues it once (CODE-19).
+ * Plans the household's first lists of the day's reminders (ADR-0014 §5, clarification): each with
+ * the member's next morning e-mail, never in the middle of a day. While lists are off, the nightly
+ * clean-up makes the next one a first again; turned off and on before it ran, they can come late
+ * that day, as after an outage.
  */
-export async function queueDueEmails(context: MorningEmailContext & { queue: JobQueue }) {
+async function planFirstLists(tx: Transaction, clock: Clock) {
+  const { calendar } = await planningOf(tx, { lock: true });
+  const now = clock.now();
+  const rows = await tx
+    .select({
+      member: members.id,
+      quietStart: notificationPreferences.quietStart,
+      quietEnd: notificationPreferences.quietEnd,
+    })
+    .from(members)
+    .leftJoin(notificationPreferences, eq(notificationPreferences.accountId, members.accountId))
+    .where(isUnplanned);
+  for (const { member, ...quiet } of rows) {
+    const { today, tomorrow } = mornings(now, quietHoursOf(quiet), calendar.timeZone);
+    // Exactly as today's comes, it is still the next one.
+    const isPast = Temporal.Instant.compare(today, now) < 0;
+    await tx
+      .update(members)
+      .set({ remindersEmailAfter: asDate(isPast ? tomorrow : now) })
+      .where(eq(members.id, member));
+  }
+}
+
+/**
+ * The household's members with an account for whom the day's reminders are due to be listed at
+ * `now` (ADR-0014 §5, clarification): once a day, from when today's morning e-mail comes, however
+ * late the worker is.
+ */
+async function membersToList(tx: Transaction, now: Temporal.Instant, timeZone: string) {
+  const rows = await tx
+    .select({
+      member: members.id,
+      quietStart: notificationPreferences.quietStart,
+      quietEnd: notificationPreferences.quietEnd,
+    })
+    .from(members)
+    .leftJoin(notificationPreferences, eq(notificationPreferences.accountId, members.accountId))
+    .where(and(isNotNull(members.accountId), lte(members.remindersEmailAfter, asDate(now))));
+  return rows.flatMap(({ member, ...quiet }) => {
+    const { today } = mornings(now, quietHoursOf(quiet), timeZone);
+    return Temporal.Instant.compare(today, now) <= 0 ? [member] : [];
+  });
+}
+
+/**
+ * Queues a job for each member whose morning e-mail from a household is due, while it is switched
+ * on (ADR-0014 §5, clarification, ADR-0015 §4): the member has a notification it may still take,
+ * and their quiet hours ended since it came, in the household's time zone; or, once reminders are
+ * released, the day's are due to be listed for them (`membersToList`). Each is keyed by its member,
+ * so a tick that runs twice queues it once (CODE-19). It visits every household not closed: one
+ * still in setup has no plans, but its last head may leave naming the next (ADR-0010 §3). One
+ * household's error doesn't keep the others' e-mails from being queued (`eachHousehold`).
+ */
+export async function queueDueEmails(
+  context: MorningEmailContext & { queue: JobQueue; logger: Logger },
+) {
   if (!context.flags.isOn('morning-email')) return;
   const now = context.clock.now();
-  for (const household of await startedHouseholds(context.db)) {
-    await inHousehold(context.db, household, async (tx) => {
+  const failure = { logger: context.logger, event: 'morning-emails.failed' };
+  await eachHousehold(await openHouseholds(context.db), failure, (household) =>
+    inHousehold(context.db, household, async (tx) => {
       const [zone] = await tx.select({ timeZone: households.timeZone }).from(households);
       if (!zone) return;
       const waiting = await tx
@@ -51,6 +139,7 @@ export async function queueDueEmails(context: MorningEmailContext & { queue: Job
           member: notifications.memberId,
           account: members.accountId,
           at: notifications.at,
+          kind: notifications.kind,
         })
         .from(notifications)
         .innerJoin(members, eq(members.id, notifications.memberId))
@@ -59,18 +148,27 @@ export async function queueDueEmails(context: MorningEmailContext & { queue: Job
         );
       const preferences = new Map<string, SavedPreferences>();
       const due = new Set<string>();
-      for (const { member, account, at } of waiting) {
+      for (const { member, account, at, kind } of waiting) {
         if (!account || due.has(member)) continue;
         const saved = preferences.get(account) ?? (await savedOf(tx, account));
         preferences.set(account, saved);
-        const comes = emailTime(asInstant(at), saved.quietHours, zone.timeZone);
+        const comes = emailTime(readyAt(kind, asInstant(at)), saved.quietHours, zone.timeZone);
         if (Temporal.Instant.compare(comes, now) <= 0) due.add(member);
+      }
+      if (listsReminders(context)) {
+        const [unplanned] = await tx
+          .select({ id: members.id })
+          .from(members)
+          .where(isUnplanned)
+          .limit(1);
+        if (unplanned) await planFirstLists(tx, context.clock);
+        for (const member of await membersToList(tx, now, zone.timeZone)) due.add(member);
       }
       for (const member of due) {
         await queueJob(context.queue, tx, 'morning-email', { household, member });
       }
-    });
-  }
+    }),
+  );
 }
 
 /** A morning e-mail to send now: to whom, and what it says, for the worker to write. */
@@ -80,47 +178,140 @@ export interface PreparedEmail {
   /** The account's culture, such as `nl-BE`, to write it in (ADR-0014 §6). */
   culture: string;
   household: string;
+  /** The household's, which its times are read in (ADR-0014 §6). */
+  timeZone: string;
   /** The day it comes, in the household's time zone. */
   day: Temporal.PlainDate;
+  /** The fixed tasks whose first reminder is due before the next one, soonest first. */
+  reminders: TaskWindow[];
   /** What each notification is about, in the order they came. */
-  notifications: {
-    kind: NotificationKind;
-    week: { first: Temporal.PlainDate; last: Temporal.PlainDate };
-  }[];
+  notifications: NotificationAbout[];
   /** The notifications it takes, to give back if sending it fails. */
   taken: string[];
+  /** The occurrences of `reminders`, to give back too. */
+  listed: string[];
   /** Its unsubscribe link's token, made for this e-mail (ADR-0014 §6, clarification). */
   unsubscribe: string;
 }
 
+/** A member's morning: when it is, and what its times are read in. */
+interface Morning {
+  now: Temporal.Instant;
+  quiet: QuietHours;
+  timeZone: string;
+}
+
+/**
+ * Whether the day's reminders are to be listed for member `memberId` now, once each morning: it is
+ * claimed for the day, whether they get any by e-mail or not, so a job that runs again finds none.
+ */
+async function claimList(tx: Transaction, memberId: string, { now, quiet, timeZone }: Morning) {
+  const { today, tomorrow } = mornings(now, quiet, timeZone);
+  if (Temporal.Instant.compare(today, now) > 0) return false;
+  const claimed = await tx
+    .update(members)
+    .set({ remindersEmailAfter: asDate(tomorrow) })
+    .where(and(eq(members.id, memberId), lte(members.remindersEmailAfter, asDate(now))))
+    .returning({ id: members.id });
+  return claimed.length > 0;
+}
+
+/**
+ * Forgets that a morning e-mail listed an occurrence for member `memberId` who no longer has it, as
+ * their list for the day is claimed: one that comes back to them wasn't in the last one (ADR-0014
+ * §5, clarification).
+ */
+async function forgetLost(tx: Transaction, memberId: string, planned: HouseholdReminders) {
+  const theirs = planned.occurrences.filter(({ member }) => member === memberId);
+  await tx
+    .update(occurrences)
+    .set({ listedFor: null })
+    .where(
+      and(
+        eq(occurrences.listedFor, memberId),
+        notInArray(
+          occurrences.id,
+          theirs.map(({ id }) => id),
+        ),
+      ),
+    );
+}
+
+/**
+ * Takes the occurrences of `planned` that the morning e-mail lists for member `memberId` and none
+ * listed for them before (ADR-0014 §5, clarification), as they are now, each with its window. Work
+ * that changed hands without notice isn't e-mailed that day (§2, clarification).
+ */
+async function takeReminders(
+  tx: Transaction,
+  memberId: string,
+  planned: Awaited<ReturnType<typeof remindersOf>>,
+  { now, quiet, timeZone }: Morning,
+) {
+  const { next } = mornings(now, quiet, timeZone);
+  const today = householdDate(now, timeZone).toString();
+  const mayList = planned.occurrences.filter(({ unlistedOn }) => unlistedOn !== today);
+  const due = listedInMorning({ ...planned, occurrences: mayList }, memberId, { now, next });
+  if (due.length === 0) return [];
+  const ids = due.map(({ id }) => id);
+  const taken = await tx
+    .update(occurrences)
+    .set({ listedFor: memberId })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.id, occurrences.taskId),
+        inArray(occurrences.id, ids),
+        sql`${occurrences.listedFor} is distinct from ${memberId}`,
+      ),
+    )
+    .returning({ id: occurrences.id, name: tasks.name, template: tasks.template });
+  const nameOf = new Map(taken.map(({ id, ...task }) => [id, taskNameOf(task)]));
+  return due.flatMap(({ id, start, end }) => {
+    const name = nameOf.get(id);
+    return name === undefined ? [] : [{ id, task: { ...name, start, end } }];
+  });
+}
+
 /**
  * Decides a member's morning e-mail from a household, now that it is due (ADR-0014 §3, §5,
- * clarifications), and returns it to send, or null. It takes each notification whose e-mail time has
- * come, in the order they came, and says those the member gets by e-mail, or by the fallback for push:
- * none for a child, and none a day after the notification. What it takes is taken off the
- * notifications first, so a job that runs again never sends it twice (ADR-0014 §7); there is none
- * while it isn't released.
+ * clarifications), and returns it to send, or null. It takes each notification whose e-mail time
+ * has come, in the order they came, and says those the member gets by e-mail, or by the fallback
+ * for push: none for a child, none a day after the notification, and none of a kind not yet
+ * released (CODE-20). One whose same-day e-mail went already isn't among them (§5, clarification).
+ * With them, it lists the day's reminders for a member who gets those by e-mail, once they are
+ * released: every fixed task of theirs whose first reminder is due before the next one, once each
+ * (§5, clarification). What it takes is taken off the notifications first, so a job that runs again
+ * never sends it twice (ADR-0014 §7); there is none while it is switched off (ADR-0015 §4).
  */
 export async function prepareMorningEmail(
   context: MorningEmailContext,
   job: MorningEmailJob,
 ): Promise<PreparedEmail | null> {
-  const now = context.clock.now();
   return inHousehold(context.db, job.household, async (tx) => {
+    // Held while the day's tasks are read, so that none changes hands meanwhile: whatever moves one
+    // in a published plan takes it too.
+    if (listsReminders(context)) await planningOf(tx, { lock: true });
+    const now = context.clock.now();
     const [member] = await tx
       .select({
         role: members.role,
         account: members.accountId,
-        to: accounts.email,
-        culture: accounts.culture,
         household: households.name,
         timeZone: households.timeZone,
       })
       .from(members)
-      .innerJoin(accounts, eq(accounts.id, members.accountId))
       .innerJoin(households, eq(households.id, members.householdId))
       .where(eq(members.id, job.member));
     if (!member?.account) return null;
+    // Held from before its address is read until the e-mail's unsubscribe link is made, so that the
+    // link is always for the address the e-mail goes to (ADR-0028 §1).
+    const [account] = await tx
+      .select({ to: accounts.email, culture: accounts.culture })
+      .from(accounts)
+      .where(eq(accounts.id, member.account))
+      .for('key share');
+    if (!account) return null;
     const rows = await tx
       .select({
         id: notifications.id,
@@ -128,10 +319,16 @@ export async function prepareMorningEmail(
         at: notifications.at,
         weekStart: plans.weekStart,
         weekEnd: plans.weekEnd,
+        swapId: notifications.swapId,
+        changed: notifications.changed,
+        reminded: notifications.reminded,
+        subjectId: notifications.subjectId,
+        memberId: notifications.memberId,
       })
       .from(notifications)
-      // Every notification so far is about a plan, which it goes with (`notifications_plan`).
-      .innerJoin(
+      // One about a plan goes with it (`notifications_plan`); one about being named head has none.
+      // One about the membership is never e-mailed: it is in the app alone (ADR-0018 §8).
+      .leftJoin(
         plans,
         and(
           eq(plans.householdId, notifications.householdId),
@@ -144,17 +341,19 @@ export async function prepareMorningEmail(
       .orderBy(asc(notifications.at), asc(notifications.id))
       .for('update', { of: notifications });
     const preferences = await savedOf(tx, member.account);
+    const morning = { now, quiet: preferences.quietHours, timeZone: member.timeZone };
+    const lists = listsReminders(context) && (await claimList(tx, job.member, morning));
     const due = rows.filter(
-      ({ at }) =>
+      ({ kind, at }) =>
         Temporal.Instant.compare(
-          emailTime(asInstant(at), preferences.quietHours, member.timeZone),
+          emailTime(readyAt(kind, asInstant(at)), preferences.quietHours, member.timeZone),
           now,
         ) <= 0,
     );
-    if (due.length === 0) return null;
+    if (due.length === 0 && !lists) return null;
     await tx
       .update(notifications)
-      .set({ emailAfter: null })
+      .set({ emailAfter: null, sameDayAfter: null })
       .where(
         inArray(
           notifications.id,
@@ -166,51 +365,74 @@ export async function prepareMorningEmail(
       context.pushOffered &&
       context.flags.isOn('push-notifications') &&
       (await workingPush(tx, member.account, now)).length > 0;
+    const isEmailed = (kind: NotificationKind) =>
+      // One the catalogue keeps in the app is never e-mailed (ADR-0018 §8).
+      isChosen(kind) &&
+      channelsFor(kind, {
+        choice: preferences.channels[categoryOf(kind)],
+        child: member.role === 'child',
+        hasPush,
+        emailFallback: preferences.emailFallback,
+      }).email;
+    // A question answered since is left out, as its push would be.
+    const closed = await closedQuestions(tx, due);
     const told = due.filter(
-      ({ kind, at }) =>
-        !isTooLate(asInstant(at), now) &&
-        channelsFor(kind, {
-          choice: preferences.channels[kind],
-          child: member.role === 'child',
-          hasPush,
-          emailFallback: preferences.emailFallback,
-        }).email,
+      ({ id, kind, at }) =>
+        !closed.has(id) &&
+        !isTooLate(readyAt(kind, asInstant(at)), now) &&
+        isReleased(kind, context.flags) &&
+        isEmailed(kind),
     );
-    if (told.length === 0) return null;
+    const planned = lists ? await remindersOf(tx, now) : null;
+    if (planned) await forgetLost(tx, job.member, planned);
+    const reminders =
+      planned && isEmailed('reminder.due')
+        ? await takeReminders(tx, job.member, planned, morning)
+        : [];
+    if (told.length === 0 && reminders.length === 0) return null;
     return {
-      to: member.to,
-      culture: member.culture,
+      to: account.to,
+      culture: account.culture,
       household: member.household,
+      timeZone: member.timeZone,
       day: now.toZonedDateTimeISO(member.timeZone).toPlainDate(),
-      notifications: told.map(({ kind, weekStart, weekEnd }) => ({
-        kind,
-        // A plan’s end is the first day of the next week.
-        week: {
-          first: Temporal.PlainDate.from(weekStart),
-          last: Temporal.PlainDate.from(weekEnd).subtract({ days: 1 }),
-        },
-      })),
+      reminders: reminders.map(({ task }) => task),
+      notifications: (await aboutEach(tx, told)).map(({ about }) => about),
       taken: told.map(({ id }) => id),
+      listed: reminders.map(({ id }) => id),
       unsubscribe: await newUnsubscribeToken(tx, member.account, now),
     };
   });
 }
 
 /**
- * Gives a morning e-mail that couldn't be sent back to the notifications it took, which a later
- * e-mail tries again in 5 minutes, while they still exist and are less than a day old (ADR-0014
- * §5, §7, clarifications).
+ * Gives a morning e-mail that couldn't be sent back to the notifications and the day's reminders it
+ * took, which a later e-mail tries again in 5 minutes: the notifications while they still exist and
+ * are less than a day old, the reminders as they are then (ADR-0014 §5, §7, clarifications).
  */
 export async function morningEmailFailed(
   context: MorningEmailContext,
-  job: MorningEmailJob & { taken: readonly string[] },
+  job: MorningEmailJob & { taken: readonly string[]; listed: readonly string[] },
 ) {
-  if (job.taken.length === 0) return;
-  const again = asDate(context.clock.now().add(retryAfter));
-  await inHousehold(context.db, job.household, (tx) =>
-    tx
+  await inHousehold(context.db, job.household, async (tx) => {
+    if (job.listed.length > 0) await planningOf(tx, { lock: true });
+    const again = asDate(context.clock.now().add(retryAfter));
+    if (job.listed.length > 0) {
+      await tx
+        .update(members)
+        .set({ remindersEmailAfter: again })
+        .where(eq(members.id, job.member));
+      await tx
+        .update(occurrences)
+        .set({ listedFor: null })
+        .where(
+          and(inArray(occurrences.id, [...job.listed]), eq(occurrences.listedFor, job.member)),
+        );
+    }
+    if (job.taken.length === 0) return;
+    await tx
       .update(notifications)
       .set({ emailAfter: again })
-      .where(and(inArray(notifications.id, [...job.taken]), isNull(notifications.emailAfter))),
-  );
+      .where(and(inArray(notifications.id, [...job.taken]), isNull(notifications.emailAfter)));
+  });
 }

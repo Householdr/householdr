@@ -134,6 +134,26 @@
     "note": "Button that starts adding a passkey; the browser then asks for the fingerprint, face or screen lock.",
     "needsReview": ["nl"]
   },
+  "security.add-passkey-continue": {
+    "note": "Button that sends the factor confirming that the person adds a passkey, before the browser makes it (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.add-passkey-now": {
+    "note": "Heading and button of the second step of adding a passkey, once a factor confirmed it: the browser makes the passkey on this click, as some browsers make one only right after a click (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.add-passkey-now-intro": {
+    "note": "What the second step of adding a passkey does: the confirmation lasts 5 minutes, in this session only, for one passkey (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.passkey-add-failed": {
+    "note": "Heading of the error summary when the factor confirming that the person adds a passkey wasn't taken (ADR-0028 §3, UI-10).",
+    "needsReview": ["nl"]
+  },
+  "security.passkey-add-expired": {
+    "note": "Status message when the confirmation for adding a passkey was over 5 minutes old, or used already: the page asks for a factor again (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
   "security.remove-passkey": {
     "note": "Button next to a passkey that removes it. Its device name is read with it.",
     "needsReview": ["nl"]
@@ -163,11 +183,7 @@
     "needsReview": ["nl"]
   },
   "security.confirm": {
-    "note": "Heading of the step that asks for the password again before passkeys can change (ADR-0010 §6).",
-    "needsReview": ["nl"]
-  },
-  "security.confirm-intro": {
-    "note": "Why it's asked again: the sign-in is over 10 minutes old. The person confirms with a passkey, or the password (and a code from their authenticator app when two-factor is on), before passkeys or two-factor change (ADR-0010 §6).",
+    "note": "Heading of the step that asks for the password or a passkey again, for what still asks for a sign-in in the last 10 minutes (ADR-0010 §6, ADR-0028 §3).",
     "needsReview": ["nl"]
   },
   "security.confirm-passkey": {
@@ -194,8 +210,16 @@
     "note": "When the password typed to confirm is wrong.",
     "needsReview": ["nl"]
   },
-  "security.confirmed": {
-    "note": "Status message after confirming: passkeys and two-factor can change for 10 minutes.",
+  "security.confirmed-member": {
+    "note": "Status message after confirming it's you for removing a member, when the page for removing them sent the person here: for the next 10 minutes, removing them doesn't ask again (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-profile": {
+    "note": "Status message after confirming it's you for deleting the profile of a member without an account, when the page for that sent the person here (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-export": {
+    "note": "Status message after confirming it's you for a copy of the account's data, when the account page sent the person here (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
   "security.confirm-code": {
@@ -204,6 +228,66 @@
   },
   "security.incorrect-code": {
     "note": "When confirming it's you: the password was right, the code wasn't.",
+    "needsReview": ["nl"]
+  },
+  "security.factor": {
+    "note": "Legend of the fields in each form that changes how the account signs in, for an account with a password and a passkey: the current password, with a code while two-factor is on, or a passkey (ADR-0028 §3). Not the confirm step's words, which is a step of its own.",
+    "needsReview": ["nl"]
+  },
+  "security.factor-legend-password": {
+    "note": "Legend of the fields in each form that changes how the account signs in, for an account with a password and no passkey usable here: the current password, with a code while two-factor is on (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.factor-legend-passkey": {
+    "note": "Legend of the fields in each form that changes how the account signs in, for an account without a password: one of its passkeys confirms the change (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.factor-password": {
+    "note": "Label of the field for the account's current password, in a form that changes how it signs in (ADR-0028 §3). Never the new password.",
+    "needsReview": ["nl"]
+  },
+  "security.factor-code": {
+    "note": "Label of the code field next to the current password, while two-factor is on: a code from the app or an unused recovery code works (ADR-0028 §3). Use the same terms for 'authenticator app' and 'recovery code' as elsewhere.",
+    "needsReview": ["nl"]
+  },
+  "security.factor-passkey": {
+    "note": "Button next to the current password: it confirms the change with one of the account's passkeys instead, and makes it (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.factor-passkey-hint": {
+    "note": "For an account without a password: the button that makes the change asks for one of its passkeys first (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.factor-passkey-unsupported": {
+    "note": "For an account without a password, in place of the fields and the button, in a browser without JavaScript or without passkeys (ADR-0028 §3). Another browser or device can still make the change.",
+    "needsReview": ["nl"]
+  },
+  "security.factor-needed": {
+    "note": "When a change came without the current password or a passkey (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.factor-incorrect-code": {
+    "note": "When the current password was right but the code next to it wasn't: a code from the app, or an unused recovery code, works (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.factor-passkey-failed": {
+    "note": "For an account without a password: its passkey was cancelled or refused, or not accepted for the change (ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.remove-passkey-heading": {
+    "note": "Heading of the form that asks for a factor before a passkey is removed (ADR-0028 §3). {device} is its browser and system, as the list names it.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-member": {
+    "note": "Why it's asked, when the page for removing a member sent the person here: that still asks for a sign-in in the last 10 minutes (ADR-0010 §6, ADR-0028 §3).",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-profile": {
+    "note": "Why it's asked, when the page for deleting a member's profile sent the person here (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-export": {
+    "note": "Why it's asked, when the account page sent the person here for a copy of their data (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
   "security.two-factor": {
@@ -262,8 +346,8 @@
     "note": "When the setup's first code is wrong. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
-  "security.setup-not-started": {
-    "note": "When a setup code arrives but no setup waits for one, for instance after it was finished in another tab.",
+  "security.setup-gone": {
+    "note": "When the setup of the authenticator app that this page shows no longer waits: it was finished, or started again in another tab or on another device. The same message whether or not another setup waits, so it can't say which. The new QR code and key show after starting again (ADR-0028 §3).",
     "needsReview": ["nl"]
   },
   "security.two-factor-unavailable": {
@@ -1107,7 +1191,7 @@
     "needsReview": ["nl"]
   },
   "activity.former-member": {
-    "note": "Stands for {actor} in the entries when the person is no longer a member. Starts with a capital, as it begins the sentence.",
+    "note": "Stands for {actor} in the entries when the person is no longer a member, and for {member} in the swap notifications, their pushes and their e-mails, and in the notice that a member is no longer in the household (notifications.membership-ended) (ADR-0012 §6). Starts with a capital, as it begins the sentence.",
     "needsReview": ["nl"]
   },
   "activity.household-name": {
@@ -1431,7 +1515,7 @@
     "needsReview": ["nl"]
   },
   "task.current": {
-    "note": "Heading above the task as it is saved now, shown when it changed since the form was opened, to compare with the form.",
+    "note": "Heading above the task as it is saved now, shown when it changed since the form was opened, to compare with the form, and always above the form of its collection days.",
     "needsReview": ["nl"]
   },
   "task.invalid-start": {
@@ -1850,6 +1934,10 @@
     "note": "As 'Set before the start: shares for …; days away for …', when only days away were planned. {daysAway} is a list of names, such as “Sam”.",
     "needsReview": ["nl"]
   },
+  "activity.corrected-before-start": {
+    "note": "Follows 'started the household', after 'Set before the start: …' if that is there: whose profile a head corrected before the start (ADR-0018 §5). Never what was corrected. {profiles} is a list of names, such as “Sam and Kim”, with 'you' for the reader.",
+    "needsReview": ["nl"]
+  },
   "activity.a-former-member": {
     "note": "Stands for a name in the lists of 'Set before the start' when the person is no longer a member. Lower case, as it sits in a sentence.",
     "needsReview": ["nl"]
@@ -2190,24 +2278,96 @@
     "note": "A notification for each member with tasks in a week's plan: it is published, so everyone sees it (ADR-0014 §2). {days} is the week's first and last day, such as “12–18 October 2026”. A link to the plan.",
     "needsReview": ["nl"]
   },
+  "notifications.plan-changed": {
+    "note": "A notification for a member whose published plan changed: a task was given to them when someone couldn't, a head removed a member, or a one-off task was added, or a head moved one of theirs to someone else or to them (ADR-0014 §2, §4, clarifications). Never says why. A member leaving sends nothing (ADR-0018 §8). Changes within 5 minutes make one notification, so {count} is how many of their tasks changed then, in this week's plan and the next one's together. So it names no week. A link to the plan of the first week with a change.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-hand-off": {
+    "note": "A notification for the member a swap is offered to, with nothing asked in return (ADR-0014 §2, clarification). {member} is the member who offers it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task's name, as the household wrote it. A link to the plan, where it is answered.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-trade": {
+    "note": "A notification for the member a swap is offered to, for one of their own tasks in return (ADR-0014 §2, clarification). {member} is the member who offers it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered, {take} theirs asked in return, as the household wrote them. A link to the plan, where it is answered.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-proposed-void": {
+    "note": "A notification for the member a swap was offered to, once it no longer applies because one of its tasks changed (ADR-0019 §6; ADR-0014 §2, clarification). {member} is the member who offered it, as the household sees them, or “A former member” (ADR-0012 §6). {give} is the task offered. It never says why. A link to the plan, where it no longer shows.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-accepted": {
+    "note": "A notification for the member who offered a swap: the other accepted it, so the tasks moved (ADR-0014 §2, clarification). {member} is the member who answered, as the household sees them, or “A former member”. {give} is the task offered. A link to the plan.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-declined": {
+    "note": "A notification for the member who offered a swap: the other declined it, so nothing moved (ADR-0014 §2, clarification). {member} is the member who answered, as the household sees them, or “A former member”. {give} is the task offered. A link to the plan.",
+    "needsReview": ["nl"]
+  },
+  "notifications.swap-closed": {
+    "note": "A notification for the member who offered a swap: it was closed as it no longer applies, because one of its tasks changed before it could go through, such as done or moved (ADR-0014 §2, ADR-0019 §6, clarifications). Neutral on purpose: it never says why, or who. {give} is the task offered, as the household wrote it. A link to the plan.",
+    "needsReview": ["nl"]
+  },
+  "notifications.head-named": {
+    "note": "A notification for the adult whom a household's last head named head as they left: they are head from that moment, and the household's page asks whether they take it on (ADR-0014 §2, ADR-0018 §2, ADR-0010 §3, clarifications). Worded as the household page's own question (household.named-head), but without asking, as the only adult with an account can't decline. Pushed, or e-mailed. A link to the household's page.",
+    "needsReview": ["nl"]
+  },
+  "notifications.reminder": {
+    "note": "A reminder of one or more fixed tasks of the reader's, as their window opens or an hour before it closes (ADR-0014 §4). {tasks} is a list of notifications.reminder-task, such as “Bin out (by Tuesday 07:00) and Bottles (by Tuesday 07:00)”. Also a push, read on a lock screen: short, what to do and by when, with no guilt or urgency. A link to the plan.",
+    "needsReview": ["nl"]
+  },
+  "notifications.reminder-task": {
+    "note": "One task in notifications.reminder: its name as the household wrote it, and the weekday and time until which it can be done, such as “Tuesday 07:00”.",
+    "needsReview": ["nl"]
+  },
+  "notifications.reminder-more": {
+    "note": "The last item of the list in notifications.reminder, in a push only, when there are more tasks than it names: “Bins (by Tuesday 07:00), … and 3 more”. {count} is how many more, 1 or higher.",
+    "needsReview": ["nl"]
+  },
+  "notifications.reminder-gone": {
+    "note": "In the list only, in place of notifications.reminder, when every task it named has been removed since.",
+    "needsReview": ["nl"]
+  },
+  "notifications.membership-ended": {
+    "note": "A notification for the household's heads, in the app only: a member left or was removed (ADR-0014 §2, ADR-0018 §2, §8, clarifications). Neutral on purpose: it says only that the membership ended, never whether they left or were removed, nor why. {member} is the member's name, or “A former member” (activity.former-member) when they didn't choose to be shown by name, so it starts the sentence. A link to the household's page, with its members.",
+    "needsReview": ["nl"]
+  },
   "email.morning.subject": {
-    "note": "Subject of the morning e-mail, once a day for each household, with the member's notifications from it that they get by e-mail (ADR-0014 §5). {household} is the household's name, as its members wrote it; {day} is the day, such as “Friday 9 October 2026”.",
+    "note": "Subject of the morning e-mail, once a day for each household, with the day's reminders of their tasks at set times, their notifications from it that they get by e-mail, or both (ADR-0014 §5): it has to fit each. {household} is the household's name, as its members wrote it; {day} is the day, such as “Friday 9 October 2026”.",
+    "needsReview": ["nl"]
+  },
+  "email.morning.reminders": {
+    "note": "In the morning e-mail, above the list of the member's own tasks at set times that they are reminded of before the next one, each with its window (ADR-0014 §5, clarification); any notifications follow. {household} is the household's name. Calm, and never says how a task came to be theirs.",
     "needsReview": ["nl"]
   },
   "email.morning.intro": {
-    "note": "First line of the morning e-mail, above the list of notifications, each in the same sentence as in the app. {household} is the household's name.",
+    "note": "First line of the morning e-mail, and of the one sent at once when a notification can't wait for it (ADR-0014 §5), above the list of notifications, each in the same sentence as in the app. {household} is the household's name.",
     "needsReview": ["nl"]
   },
   "email.morning.list": {
-    "note": "Link in the morning e-mail to the member's list of notifications from the household.",
+    "note": "Link in the morning e-mail to the member's list of notifications from the household. The day's reminders in the e-mail aren't in that list yet.",
     "needsReview": ["nl"]
   },
   "email.morning.why": {
-    "note": "Why the morning e-mail came: the member chose e-mail for these notifications, or gets them by e-mail because push doesn't reach any of their devices (ADR-0014 §5). Calm, no blame.",
+    "note": "Why the morning e-mail, or the one sent at once when a notification can't wait for it, came: the member chose e-mail for what it holds, which is the day's reminders, notifications or both, or gets it by e-mail because push doesn't reach any of their devices (ADR-0014 §5). Calm, no blame.",
     "needsReview": ["nl"]
   },
   "email.morning.settings": {
-    "note": "Link in the morning e-mail to the account's notification settings, where e-mail can be turned off.",
+    "note": "Link in the morning e-mail, and in the one sent at once, to the account's notification settings, where e-mail can be turned off.",
+    "needsReview": ["nl"]
+  },
+  "email.same-day.subject-swap": {
+    "note": "Subject of the e-mail sent at once when a swap is offered to a member with a task that closes before the next morning e-mail (ADR-0014 §5, clarification). {household} is the household's name, as its members wrote it. Calm: the member may decline, or not answer.",
+    "needsReview": ["nl"]
+  },
+  "email.same-day.subject-task": {
+    "note": "Subject of the e-mail sent at once when a plan published or changed, or an accepted swap, gives a member a task at set times before the next morning e-mail could tell them (ADR-0014 §5, clarification). {household} is the household's name. The same for all three; never says why the plan changed.",
+    "needsReview": ["nl"]
+  },
+  "email.same-day.task": {
+    "note": "A line of the e-mail sent at once, below the notification's sentence, and of the morning e-mail, below email.morning.reminders (ADR-0014 §5, clarification): a task at set times, and its window. {task} is the task's name, as the household wrote it; {from} and {to} are a day and a time, such as “Tuesday, 13 October at 18:00”.",
+    "needsReview": ["nl"]
+  },
+  "email.same-day.plan": {
+    "note": "Link in the e-mail sent at once to the household's plan, where a swap is answered too (ADR-0014 §5, clarification).",
     "needsReview": ["nl"]
   },
   "notification-settings.page-title": {
@@ -2234,12 +2394,44 @@
     "note": "Under “Your week’s plan is published”: who gets it (ADR-0014 §3, clarification).",
     "needsReview": ["nl"]
   },
+  "notification-settings.reminders": {
+    "note": "A category on the notification settings page: a reminder of a task with a fixed window, such as putting a bin out (ADR-0014 §2, §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.reminders-who": {
+    "note": "Under “Reminders of tasks at set times”: who gets them, and when.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.plan-changed": {
+    "note": "A category on the notification settings page: your published plan changed, because a task was given to you or a head moved one of yours (ADR-0014 §2, §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.plan-changed-who": {
+    "note": "Under “Your plan changes”: who gets it (ADR-0014 §3, clarification).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.swaps": {
+    "note": "A category on the notification settings page: a swap offered to you, or your own offer accepted or declined (ADR-0014 §2, §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.swaps-who": {
+    "note": "Under “Swaps offered to you, and answers to yours”: who gets it (ADR-0014 §3, clarification).",
+    "needsReview": ["nl"]
+  },
   "notification-settings.plan-drafted": {
     "note": "Label of the choice for the notification that a week's draft plan is ready for review (ADR-0014 §2).",
     "needsReview": ["nl"]
   },
   "notification-settings.plan-drafted-who": {
     "note": "Under “A draft plan is ready to check”: who gets it. Every account sees it, so the choice holds once they become a head (ADR-0014 §3, clarification).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.head": {
+    "note": "A category of notification the account chooses a channel for: being named head of a household by its last head as they leave (ADR-0014 §2, ADR-0018 §2, clarifications). Being asked to become head joins it once heads can propose another head; the label then widens.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.head-who": {
+    "note": "Under “You’re named head”: who gets it. Every account sees it, as anyone may be named.",
     "needsReview": ["nl"]
   },
   "notification-settings.push-and-email": {
@@ -2264,6 +2456,18 @@
   },
   "notification-settings.security-channel": {
     "note": "How security and account messages come, which can't be changed (ADR-0014 §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.membership-ended": {
+    "note": "A fixed row of the notification settings, shown as on and locked: heads see in the app that a member is no longer in the household (ADR-0014 §2, §3, ADR-0018 §8). Under it stands its channel, “Only in the app” (notification-settings.app).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.membership-ended-who": {
+    "note": "Under “A member left or was removed”: who gets it.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.membership-ended-why": {
+    "note": "Why “A member left or was removed” can't be pushed or e-mailed (ADR-0014 §2, ADR-0018 §8): leaving stays quiet.",
     "needsReview": ["nl"]
   },
   "notification-settings.security-why": {
@@ -2367,7 +2571,7 @@
     "needsReview": ["nl"]
   },
   "notification-settings.back": {
-    "note": "Link from the notification settings to the list of the account's households.",
+    "note": "Link from the notification settings and the account's own page to the list of the account's households.",
     "needsReview": ["nl"]
   },
   "leave.page-title": {
@@ -2387,7 +2591,7 @@
     "needsReview": ["nl"]
   },
   "leave.last-adult": {
-    "note": "Warning on the leave page for the last adult with an account: leaving closes the household at once, and it is deleted 14 days later (ADR-0018 §2, clarification).",
+    "note": "Warning on the leave page for the last adult with an account: leaving closes the household at once, nobody can restore it, and it is deleted 14 days later, which isn't time to change your mind (ADR-0018 §2, clarification).",
     "needsReview": ["nl"]
   },
   "leave.successor-gone": {
@@ -2399,11 +2603,19 @@
     "needsReview": ["nl"]
   },
   "leave.intro": {
-    "note": "What leaving does: it is immediate, no reason is asked, and nobody is notified (ADR-0018 §2, §8). Quiet and reassuring.",
+    "note": "What leaving does, for a member who leaves a head behind: it is immediate, no reason is asked, and nobody is pushed or e-mailed; heads only get a notice in their list in the app (ADR-0014 §2, ADR-0018 §2, §8). Quiet and reassuring, and exactly true: people who don't feel safe rely on it.",
+    "needsReview": ["nl"]
+  },
+  "leave.intro-last-head": {
+    "note": "The same for the household's last head, whose role passes as they leave: the new head gets the notice in the app, and one the leaving head chose also gets a push, or an e-mail instead (ADR-0014 §2, ADR-0018 §2, clarifications). Exactly true, as leave.intro.",
+    "needsReview": ["nl"]
+  },
+  "leave.intro-closes": {
+    "note": "The same for the last adult with an account, under the warning that leaving closes the household (leave.last-adult): nobody is sent or shown any message (ADR-0018 §2, clarification).",
     "needsReview": ["nl"]
   },
   "leave.history": {
-    "note": "What stays and what moves when a member leaves: their history and frozen balance stay, their open tasks go to the others (ADR-0005 §4).",
+    "note": "What stays and what moves when a member leaves: their history stays, their balance is settled for this week up to the moment they leave and then stays as it is, and their open tasks go to others who can do them; one nobody can do goes to nobody (ADR-0005 §4).",
     "needsReview": ["nl"]
   },
   "leave.rejoin": {
@@ -2419,7 +2631,11 @@
     "needsReview": ["nl"]
   },
   "leave.successor-decline": {
-    "note": "Under that choice: a member the leaving head names is asked later whether they take it on; if they decline, the role goes to the adult with an account longest in the household after them (ADR-0018 §2, clarification).",
+    "note": "Under that choice: a member the leaving head names is head at once, is told so by push, or an e-mail instead, as they chose in their settings and after their quiet hours, so it says no moment; they are asked whether they take it on, and if they decline, the role goes to the adult with an account longest in the household after them (ADR-0014 §2, ADR-0018 §2, clarifications).",
+    "needsReview": ["nl"]
+  },
+  "leave.successor-only": {
+    "note": "In place of leave.successor-decline when {name} is the only member who can become head, so both choices lead to them: named, they are told so by push or e-mail as they chose; by the first choice (leave.successor-rule), nothing is sent. They can't decline it (ADR-0018 §2, clarification).",
     "needsReview": ["nl"]
   },
   "leave.shown-as": {
@@ -2432,6 +2648,10 @@
   },
   "leave.as-name": {
     "note": "Second choice: shown under their own name, {name}.",
+    "needsReview": ["nl"]
+  },
+  "leave.shown-as-hint": {
+    "note": "Under the choice of how the household's history shows the member: what 'Former member' (leave.as-former, worded the same) does and doesn't do. One plain sentence, no warning.",
     "needsReview": ["nl"]
   },
   "leave.submit": {
@@ -2486,6 +2706,10 @@
     "note": "Head powers wait until the account signs in with two factors: a passkey, or a password with two-factor authentication (ADR-0010 §3, clarification). Use the security page's words for both.",
     "needsReview": ["nl"]
   },
+  "household.two-factors-passkey": {
+    "note": "Instead of household.two-factors where the operator of this instance set no keys for two-factor authentication, so only a passkey gives two factors (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
   "household.two-factors-link": {
     "note": "Link to the account's security page, where passkeys and two-factor authentication are set up.",
     "needsReview": ["nl"]
@@ -2503,7 +2727,7 @@
     "needsReview": ["nl"]
   },
   "remove.history": {
-    "note": "What stays and what moves: their history and frozen balance stay, shown as 'Former member' (as the history words it), their open tasks go to the others.",
+    "note": "What stays and what moves: their history stays, shown as 'Former member' (as the history words it), their balance is settled for this week up to the moment they are removed and then stays as it is, and their open tasks go to others who can do them; one nobody can do goes to nobody (ADR-0005 §4).",
     "needsReview": ["nl"]
   },
   "remove.child": {
@@ -2515,11 +2739,11 @@
     "needsReview": ["nl"]
   },
   "remove.confirm": {
-    "note": "Shown instead of the button when the head signed in more than 10 minutes ago: they confirm their identity on the security page first (ADR-0010 §6).",
+    "note": "Shown instead of the button when the person signed in more than 10 minutes ago, for removing a member, deleting a profile or a copy of the account's data: they confirm their identity on the security page first (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
   "remove.confirm-link": {
-    "note": "Link to the security page, where the head confirms it's them; the same words as that page's heading.",
+    "note": "Link to the security page, where the person confirms it's them; the same words as that page's heading.",
     "needsReview": ["nl"]
   },
   "remove.submit": {
@@ -2994,6 +3218,10 @@
     "note": "A household's areas, rooms or parts of the home that group its tasks (ADR-0001 §1). Why an area's name was refused: another area has it, whatever the case.",
     "needsReview": ["nl"]
   },
+  "areas.taken-by": {
+    "note": "Next to an area's name when another area has it, whatever the case. {area} is that other area's name as the reader reads it. A household's areas from the catalogue count by their names in the household's language, which may not be the reader's, so a Dutch reader of an English household who types “kitchen” is told “Keuken” has it (ADR-0007 §6, clarification).",
+    "needsReview": ["nl"]
+  },
   "areas.failed": {
     "note": "A household's areas (ADR-0001 §1). Heading of the summary when adding, renaming or removing an area didn't work.",
     "needsReview": ["nl"]
@@ -3127,7 +3355,7 @@
     "needsReview": ["nl"]
   },
   "unsubscribe.expired": {
-    "note": "When the link is used up or older than 30 days (ADR-0017 §4, clarification).",
+    "note": "When the link is used up, expired (after 30 to 31 days) or was sent to an earlier address (ADR-0017 §4, clarification; ADR-0028 §1). Keep it general: it never says which.",
     "needsReview": ["nl"]
   },
   "unsubscribe.settings": {
@@ -3284,6 +3512,942 @@
   },
   "plan.redraft-intro": {
     "note": "For heads, above the 'Draft it again' button of a draft: re-running the allocator keeps what heads moved (ADR-0006 §2).",
+    "needsReview": ["nl"]
+  },
+  "account.page-title": {
+    "note": "Browser tab title of the account's own page (ADR-0012 §6). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "account.title": {
+    "note": "Heading of the account's own page, and the link to it from the list of households and a household's page.",
+    "needsReview": ["nl"]
+  },
+  "account.name": {
+    "note": "Label of the field where the person corrects the name on their account (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "account.name-hint": {
+    "note": "Under the name field: the account's name is not the name a household shows (ADR-0010 §1, clarification), so changing it here doesn't rename them in their households.",
+    "needsReview": ["nl"]
+  },
+  "account.name-invalid": {
+    "note": "When the name was empty or longer than 100 characters, so it wasn't saved.",
+    "needsReview": ["nl"]
+  },
+  "account.save-name": {
+    "note": "Button that saves the corrected name.",
+    "needsReview": ["nl"]
+  },
+  "account.saved": {
+    "note": "Status message once the name is saved.",
+    "needsReview": ["nl"]
+  },
+  "account.failed": {
+    "note": "Heading of the box that says why the name wasn't saved.",
+    "needsReview": ["nl"]
+  },
+  "account.conflict": {
+    "note": "When the name was saved from another device since the page loaded (ADR-0019 §5). Only the person can change it, so it was them, elsewhere.",
+    "needsReview": ["nl"]
+  },
+  "account.name-now": {
+    "note": "After a conflict, the name as it is saved now. {name} is the name, as the person typed it.",
+    "needsReview": ["nl"]
+  },
+  "account.email": {
+    "note": "Label of the account's e-mail address on its page.",
+    "needsReview": ["nl"]
+  },
+  "email.password-set.subject": {
+    "note": "Subject of the security e-mail after the password was set or changed on the security page (ADR-0010 §2, ADR-0014 §2). Unlike after a reset, no device was signed out.",
+    "needsReview": ["nl"]
+  },
+  "email.password-set.done": {
+    "note": "What happened, in the password-set e-mail. Covers both changing a password and adding a first one to a passkey-only account.",
+    "needsReview": ["nl"]
+  },
+  "email.password-set.not-you": {
+    "note": "What to do if the person didn't set it, in the password-set e-mail, as in the passkey e-mails.",
+    "needsReview": ["nl"]
+  },
+  "security.password": {
+    "note": "Heading of the security page's password section (ADR-0010 §2).",
+    "needsReview": ["nl"]
+  },
+  "security.password-intro": {
+    "note": "Under the password heading, for an account that has a password.",
+    "needsReview": ["nl"]
+  },
+  "security.no-password": {
+    "note": "Under the password heading, for an account that signs in with passkeys only (ADR-0010 §2).",
+    "needsReview": ["nl"]
+  },
+  "security.new-password": {
+    "note": "Label of the field for the new password on the security page.",
+    "needsReview": ["nl"]
+  },
+  "security.change-password": {
+    "note": "Button that saves a new password in place of the one the account has.",
+    "needsReview": ["nl"]
+  },
+  "security.add-password": {
+    "note": "Button that adds a first password to an account that signs in with passkeys only.",
+    "needsReview": ["nl"]
+  },
+  "security.password-saved": {
+    "note": "Status message after setting a password on the security page. Says other devices stay signed in, since the person may expect otherwise; the devices list above can sign them out.",
+    "needsReview": ["nl"]
+  },
+  "security.password-failed": {
+    "note": "Heading of the box that says why the new password wasn't saved.",
+    "needsReview": ["nl"]
+  },
+  "email.email-change.subject": {
+    "note": "Subject of the e-mail with a link to the address someone typed as their account's new one (ADR-0010 §1, §2). It names no account or person (ADR-0017 §5).",
+    "needsReview": ["nl"]
+  },
+  "email.email-change.request": {
+    "note": "Why the e-mail came, in the e-mail with the link to confirm a new address.",
+    "needsReview": ["nl"]
+  },
+  "email.email-change.action": {
+    "note": "The link in the e-mail that confirms the new address.",
+    "needsReview": ["nl"]
+  },
+  "email.email-change.expiry": {
+    "note": "That the link to confirm a new address works only for the account, signed in (ADR-0017 §2), and how long it works, as for a password reset.",
+    "needsReview": ["nl"]
+  },
+  "email.email-change.not-you": {
+    "note": "What to do if the reader didn't ask, in the e-mail with the link to confirm a new address.",
+    "needsReview": ["nl"]
+  },
+  "email.email-changed.subject": {
+    "note": "Subject of the security e-mail to the previous address after the account's address changed (ADR-0014 §2). It never names the new address (ADR-0028 §1).",
+    "needsReview": ["nl"]
+  },
+  "email.email-changed.done": {
+    "note": "What happened, in the e-mail to the previous address. Deliberately doesn't say what the new address is.",
+    "needsReview": ["nl"]
+  },
+  "email.email-changed.not-you": {
+    "note": "What to do if the person didn't change it, in the e-mail to the previous address, in ADR-0028 §2's order: get in with a passkey or a device still signed in; sign out the other devices, change the password, remove passkeys and two-factor they don't recognise (ADR-0018 §8); last, change the address back. Without any way in, a head invites them to their profile again (ADR-0010 §8). The change is one-way, so there is no link to undo it (ADR-0028). A password alone no longer helps, since it signs in with the new address.",
+    "needsReview": ["nl"]
+  },
+  "email.email-changed.head": {
+    "note": "For a head who lost their account through the change, in the e-mail to the previous address: their way back is a report to whoever runs the instance, who suspends the account only on evidence, never on a report alone, so the copy promises no suspension; the role then passes to another adult, who can invite them again, or the household pauses while there is none (ADR-0028 §2, ADR-0018 §8, clarification). The instance's contact for reports is linked after it when it has one (ADR-0018 §8, clarification). Dutch says \"aanmelden\", as the rest of this e-mail does.",
+    "needsReview": ["nl"]
+  },
+  "email.email-changed.report": {
+    "note": "Text of the link to where the instance takes reports, after the paragraph for heads; only when the instance has a contact for them (ABUSE_CONTACT, else SECURITY_CONTACT; ADR-0018 §8, clarification).",
+    "needsReview": ["nl"]
+  },
+  "security.email": {
+    "note": "Heading of the security page's section for the account's e-mail address (ADR-0010 §1, §2).",
+    "needsReview": ["nl"]
+  },
+  "security.email-intro": {
+    "note": "Under the e-mail address heading. {email} is the account's current address.",
+    "needsReview": ["nl"]
+  },
+  "security.new-email": {
+    "note": "Label of the field for the account's new address.",
+    "needsReview": ["nl"]
+  },
+  "security.new-email-hint": {
+    "note": "Hint under the new address field: nothing changes before the new address is confirmed on the link's page.",
+    "needsReview": ["nl"]
+  },
+  "security.change-email": {
+    "note": "Button that sends the link to the new address.",
+    "needsReview": ["nl"]
+  },
+  "security.email-sent": {
+    "note": "Status after asking for a new address. The same words whether or not the address has an account, so it never shows that (ADR-0010 §2).",
+    "needsReview": ["nl"]
+  },
+  "security.email-failed": {
+    "note": "Heading of the box that says why no link was sent to a new address.",
+    "needsReview": ["nl"]
+  },
+  "security.email-same": {
+    "note": "The new address typed is the account's current one.",
+    "needsReview": ["nl"]
+  },
+  "security.email-later": {
+    "note": "Over the account's limit on asking for a new address (ADR-0017 §5, clarification): the same words whatever the address, so they never show whether it has an account.",
+    "needsReview": ["nl"]
+  },
+  "change-email.page-title": {
+    "note": "Browser tab title of the page the link in the e-mail opens (ADR-0010 §1, §2).",
+    "needsReview": ["nl"]
+  },
+  "change-email.title": {
+    "note": "Heading of the page the link in the e-mail opens (ADR-0010 §1, §2).",
+    "needsReview": ["nl"]
+  },
+  "change-email.intro": {
+    "note": "On the confirm page. {email} is the new address the link was sent to; only its reader holds the link.",
+    "needsReview": ["nl"]
+  },
+  "change-email.confirm": {
+    "note": "Button on the confirm page that makes the change. A button, so a mail scanner opening the link changes nothing.",
+    "needsReview": ["nl"]
+  },
+  "change-email.done": {
+    "note": "Status once the address changed.",
+    "needsReview": ["nl"]
+  },
+  "change-email.expired": {
+    "note": "The link was used already, expired, or never was one.",
+    "needsReview": ["nl"]
+  },
+  "change-email.taken": {
+    "note": "Only the account that asked, signed in with the link sent to the new address, sees this: they read that mailbox, so it shows nothing they don't know.",
+    "needsReview": ["nl"]
+  },
+  "change-email.other-account": {
+    "note": "The link was opened while signed in to an account other than the one that asked; only that one confirms it (ADR-0017 §2). Names neither account.",
+    "needsReview": ["nl"]
+  },
+  "change-email.continue": {
+    "note": "Link to the app, after the address changed, or when the link is another account's.",
+    "needsReview": ["nl"]
+  },
+  "change-email.settings": {
+    "note": "Link to the e-mail address section of the security page, when the link no longer works or the address got an account: where to ask for a new link. Like the unsubscribe page's link to its settings.",
+    "needsReview": ["nl"]
+  },
+  "account.change-email": {
+    "note": "Link on the account page, next to the address, to the security page's e-mail address section.",
+    "needsReview": ["nl"]
+  },
+  "profile.page-title": {
+    "note": "Browser tab title of the page where a head corrects the profile of {name}, a member of the household {household} (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "profile.own-page-title": {
+    "note": "Browser tab title of the page where a member corrects their own name in the household {household} (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "profile.title": {
+    "note": "Heading of the page where a head corrects the profile of {name}, a member without an account.",
+    "needsReview": ["nl"]
+  },
+  "profile.own-title": {
+    "note": "Heading of the page where a member corrects their own name in the household {household}.",
+    "needsReview": ["nl"]
+  },
+  "profile.own-hint": {
+    "note": "Hint under the member's own name: a household shows them by the name on their profile there, apart from their account's name (ADR-0010 §1, clarification).",
+    "needsReview": ["nl"]
+  },
+  "profile.role": {
+    "note": "Legend of the choice between Adult and Child, on a head's correction of a profile. The options are household.adult and household.child.",
+    "needsReview": ["nl"]
+  },
+  "profile.invalid-role": {
+    "note": "Problem next to the role when neither is chosen.",
+    "needsReview": ["nl"]
+  },
+  "profile.is-adult": {
+    "note": "Problem next to a child's birth date that makes them 18 or older. 'Adult' is household.adult.",
+    "needsReview": ["nl"]
+  },
+  "profile.invalid-consent": {
+    "note": "Problem next to the unticked consent when a head changes an adult's profile to a child's; the box is household.child-consent (ADR-0010 §9).",
+    "needsReview": ["nl"]
+  },
+  "profile.invitation-ends": {
+    "note": "Under the consent, while a head changes an adult's profile to a child's: a pending invitation link of that profile is deleted on saving, as only adults are invited (ADR-0010 §5).",
+    "needsReview": ["nl"]
+  },
+  "profile.conflict": {
+    "note": "Shown when the profile changed since the form was opened (ADR-0019 §5).",
+    "needsReview": ["nl"]
+  },
+  "profile.current": {
+    "note": "Heading of the profile as it stands, shown with profile.conflict.",
+    "needsReview": ["nl"]
+  },
+  "profile.logged": {
+    "note": "For heads, above the button: the correction is in the household's activity (ADR-0018 §5).",
+    "needsReview": ["nl"]
+  },
+  "profile.save": {
+    "note": "Button that saves the corrected profile or name.",
+    "needsReview": ["nl"]
+  },
+  "profile.saved": {
+    "note": "Status message after correcting a profile or name.",
+    "needsReview": ["nl"]
+  },
+  "household.correct": {
+    "note": "Link, for heads, next to a member on the household's page, to the page that corrects {name}'s profile.",
+    "needsReview": ["nl"]
+  },
+  "household.correct-own": {
+    "note": "Link next to the reader's own name on the household's page, to the page that corrects it.",
+    "needsReview": ["nl"]
+  },
+  "activity.profile-corrected": {
+    "note": "Activity log entry, after the household started: a head corrected the name, role or birth date on the profile of {subject}, a member without an account (ADR-0012 §6, ADR-0018 §5). Never which, or to what. {actor} and {subject} are names, or “a former member”. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, '*' otherwise (ADR-0018 §5, clarification).",
+    "needsReview": ["nl"]
+  },
+  "profile.delete": {
+    "note": "Link, for heads, on the page that corrects {name}'s profile, to the page that deletes it. {name} is a member without an account.",
+    "needsReview": ["nl"]
+  },
+  "delete-profile.page-title": {
+    "note": "Browser tab title of the page where a head deletes the profile of {name}, a member of the household {household} without an account (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "delete-profile.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "delete-profile.intro": {
+    "note": "What deleting a profile does: the membership ends as when a head removes the member, and unlike removing, their name goes too.",
+    "needsReview": ["nl"]
+  },
+  "delete-profile.history": {
+    "note": "What stays: the household's records of what they did, without their name (ADR-0012 §6). 'Former member' as the history words it. Their open tasks go to others who can do them; one nobody can do goes to nobody (ADR-0005 §4).",
+    "needsReview": ["nl"]
+  },
+  "delete-profile.consent": {
+    "note": "Shown if the profile has a parental consent record, which is kept for a year after the profile is deleted (ADR-0012 §2, §5, clarifications).",
+    "needsReview": ["nl"]
+  },
+  "delete-profile.consent-name": {
+    "note": "The same, for someone corrected to an adult since: the profile has no birth date any more, so only the name is kept.",
+    "needsReview": ["nl"]
+  },
+  "account.data-title": {
+    "note": "Heading of the account page's section where the person downloads everything kept about them (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "account.data-intro": {
+    "note": "What the copy holds, above the button that asks for it. JSON is the file format.",
+    "needsReview": ["nl"]
+  },
+  "account.data-ask": {
+    "note": "Button that asks for the copy, which is made in the background.",
+    "needsReview": ["nl"]
+  },
+  "account.data-preparing": {
+    "note": "Status message after asking, until the copy is ready.",
+    "needsReview": ["nl"]
+  },
+  "account.data-ready": {
+    "note": "Shown with the download button. The copy is deleted 24 hours after it was made (ADR-0012 §5).",
+    "needsReview": ["nl"]
+  },
+  "account.data-download": {
+    "note": "Button that downloads the copy.",
+    "needsReview": ["nl"]
+  },
+  "account.data-again": {
+    "note": "Button shown once the copy was downloaded; a new copy replaces it.",
+    "needsReview": ["nl"]
+  },
+  "account.data-failed": {
+    "note": "Heading of the box that says why asking for a copy didn't work.",
+    "needsReview": ["nl"]
+  },
+  "account.data-later": {
+    "note": "Shown when the account asked for more copies than the limit allows (ADR-0017 §5).",
+    "needsReview": ["nl"]
+  },
+  "account.former-title": {
+    "note": "Heading of the account page's section with the households the person left or was removed from; the words must fit both, and someone who has come back since (ADR-0018 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "account.former-intro": {
+    "note": "Under the heading. Changing the choice is quiet: nothing is logged and nobody in the household gets a message. That mustn't read as if nobody can notice.",
+    "needsReview": ["nl"]
+  },
+  "account.former-legend": {
+    "note": "Legend of the choice for one household, {household} being its name. The two choices are leave.as-former and leave.as-name.",
+    "needsReview": ["nl"]
+  },
+  "account.former-until": {
+    "note": "Under the legend: {day} is the day their membership ended, such as 8 October 2026. It tells two households with the same name, or two stays in one, apart.",
+    "needsReview": ["nl"]
+  },
+  "account.former-save": {
+    "note": "Button that saves the choice for one household, {household} being its name.",
+    "needsReview": ["nl"]
+  },
+  "account.former-shows-former": {
+    "note": "How the household shows them now, as a status once saved, and after a conflict to compare with the choice still in the form: as 'Former member', the same words the history uses.",
+    "needsReview": ["nl"]
+  },
+  "account.former-shows-name": {
+    "note": "As account.former-shows-former, but under the name they had there.",
+    "needsReview": ["nl"]
+  },
+  "account.former-failed": {
+    "note": "Heading of the summary of why the choice wasn't saved.",
+    "needsReview": ["nl"]
+  },
+  "account.former-conflict": {
+    "note": "The same person saved another choice from another device after this page loaded (ADR-0019 §5). The choice made here stays selected.",
+    "needsReview": ["nl"]
+  },
+  "account.former-gone": {
+    "note": "The household was deleted since the page loaded, so it left the list.",
+    "needsReview": ["nl"]
+  },
+  "email.data-export-ready.subject": {
+    "note": "Subject of the e-mail that the copy of the account's data is ready (ADR-0014 §2).",
+    "needsReview": ["nl"]
+  },
+  "email.data-export-ready.done": {
+    "note": "First sentence of the e-mail that the copy of the account's data is ready.",
+    "needsReview": ["nl"]
+  },
+  "email.data-export-ready.action": {
+    "note": "Link to the account page in the e-mail that the copy is ready. \"It\" is the copy of the data.",
+    "needsReview": ["nl"]
+  },
+  "email.data-export-ready.expiry": {
+    "note": "How to get the copy, and until when, in the e-mail that it is ready.",
+    "needsReview": ["nl"]
+  },
+  "email.data-export-ready.not-you": {
+    "note": "What to do if the person didn't ask for the copy, in the e-mail that it is ready.",
+    "needsReview": ["nl"]
+  },
+  "template.cook-dinner.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.cook-dinner.description": {
+    "note": "What the catalogue's chore \"Cook dinner\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.set-table.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.set-table.description": {
+    "note": "What the catalogue's chore \"Set and clear the table\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.load-dishwasher.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.load-dishwasher.description": {
+    "note": "What the catalogue's chore \"Load and start the dishwasher\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.empty-dishwasher.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.empty-dishwasher.description": {
+    "note": "What the catalogue's chore \"Empty the dishwasher\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.wash-up.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.wash-up.description": {
+    "note": "What the catalogue's chore \"Do the washing-up\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.wipe-kitchen.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.wipe-kitchen.description": {
+    "note": "What the catalogue's chore \"Wipe the worktops and hob\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-fridge.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-fridge.description": {
+    "note": "What the catalogue's chore \"Clean out the fridge\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-oven.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-oven.description": {
+    "note": "What the catalogue's chore \"Clean the oven\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-toilets.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-toilets.description": {
+    "note": "What the catalogue's chore \"Clean the toilets\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-bathroom.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-bathroom.description": {
+    "note": "What the catalogue's chore \"Clean the shower, bath and sink\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.change-towels.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.change-towels.description": {
+    "note": "What the catalogue's chore \"Change the towels\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.tidy-living-room.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.tidy-living-room.description": {
+    "note": "What the catalogue's chore \"Tidy the living room\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.vacuum.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.vacuum.description": {
+    "note": "What the catalogue's chore \"Vacuum the floors\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.mop.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.mop.description": {
+    "note": "What the catalogue's chore \"Mop the floors\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.dust.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.dust.description": {
+    "note": "What the catalogue's chore \"Dust\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.water-plants.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.water-plants.description": {
+    "note": "What the catalogue's chore \"Water the houseplants\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-windows.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-windows.description": {
+    "note": "What the catalogue's chore \"Clean the windows\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.change-bedding.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.change-bedding.description": {
+    "note": "What the catalogue's chore \"Change the bedding\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.tidy-toys.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.tidy-toys.description": {
+    "note": "What the catalogue's chore \"Put the toys away\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.wash-laundry.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.wash-laundry.description": {
+    "note": "What the catalogue's chore \"Wash and hang up a load of laundry\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.fold-laundry.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.fold-laundry.description": {
+    "note": "What the catalogue's chore \"Fold and put away the laundry\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.ironing.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.ironing.description": {
+    "note": "What the catalogue's chore \"Do the ironing\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.take-out-rubbish.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.take-out-rubbish.description": {
+    "note": "What the catalogue's chore \"Take out the rubbish\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-general.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-general.description": {
+    "note": "What the catalogue's chore \"Put out the general waste\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-recycling.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-recycling.description": {
+    "note": "What the catalogue's chore \"Put out the recycling\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-paper.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-paper.description": {
+    "note": "What the catalogue's chore \"Put out the paper and cardboard\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-organic.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.bin-organic.description": {
+    "note": "What the catalogue's chore \"Put out the food and garden waste\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.mow-lawn.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.mow-lawn.description": {
+    "note": "What the catalogue's chore \"Mow the lawn\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.weed-garden.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.weed-garden.description": {
+    "note": "What the catalogue's chore \"Weed the garden\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.trim-hedges.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.trim-hedges.description": {
+    "note": "What the catalogue's chore \"Trim the hedges\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.sweep-outside.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.sweep-outside.description": {
+    "note": "What the catalogue's chore \"Sweep the terrace and paths\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.wash-car.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.wash-car.description": {
+    "note": "What the catalogue's chore \"Wash the car\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.feed-pets.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.feed-pets.description": {
+    "note": "What the catalogue's chore \"Feed the pets\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.walk-dog.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.walk-dog.description": {
+    "note": "What the catalogue's chore \"Walk the dog\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-litter.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.clean-litter.description": {
+    "note": "What the catalogue's chore \"Clean the litter tray or cage\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.groceries.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.groceries.description": {
+    "note": "What the catalogue's chore \"Do the grocery shopping\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.plan-meals.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.plan-meals.description": {
+    "note": "What the catalogue's chore \"Plan the meals and the shopping list\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "template.bills-and-post.name": {
+    "note": "The name of a chore in the template catalogue (ADR-0007 §6), shown in the task list and the plan until a head renames the task (ADR-0016 §6). An instruction, like a to-do.",
+    "needsReview": ["nl"]
+  },
+  "template.bills-and-post.description": {
+    "note": "What the catalogue's chore \"Pay the bills and sort the post\" involves, shown when choosing tasks from the catalogue (ADR-0007 §2 step 4). One plain sentence.",
+    "needsReview": ["nl"]
+  },
+  "area.kitchen": {
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.bathroom": {
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.living-spaces": {
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.bedrooms": {
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.laundry": {
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.waste": {
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.outdoor": {
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.pets": {
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "area.admin": {
+    "note": "An area of the template catalogue: a part of the home, shown as a heading in the household’s task list (ADR-0001 §1), until a head renames it (ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "catalogue.page-title": {
+    "note": "Browser tab title of the page where a head chooses tasks from the template catalogue (setup step 4, ADR-0007 §2). {household} is the household's name; Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.title": {
+    "note": "Heading of the page where a head chooses common chores from the template catalogue to add to the household (setup step 4, ADR-0007 §2).",
+    "needsReview": ["nl"]
+  },
+  "catalogue.intro": {
+    "note": "Introduction on the catalogue page. The chores are added as the household's own tasks, which a head can then change one by one.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.left-out": {
+    "note": "On the catalogue page: a chore the household already has a copy of, even renamed, isn't offered again (ADR-0007 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "catalogue.none-left": {
+    "note": "Shown on the catalogue page instead of the list when the household has a copy of every chore in it.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.last-done": {
+    "note": "Label of a date field next to a chore that is due some time after it was last done, such as cleaning the oven (ADR-0004 §8). Its first due date is that day plus its interval.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.last-done-hint": {
+    "note": "Shown once above the catalogue's areas, and read out by screen readers with each field of when a task was last done. Left empty, the first due dates of such tasks are spread across their intervals so they don't all come in the first week (ADR-0004 §8, ADR-0007 §6).",
+    "needsReview": ["nl"]
+  },
+  "catalogue.add": {
+    "note": "Button that adds the chores ticked on the catalogue page to the household's tasks.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.failed": {
+    "note": "Heading of the error summary at the top of the catalogue page when nothing was added.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.none": {
+    "note": "Shown when the catalogue form was sent with no chore ticked.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.after-today": {
+    "note": "Next to the date a chore was last done, when it is after today in the household's time zone.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.after-today-of": {
+    "note": "In the error summary, a link to the date field of a chore whose last time is after today. {task} is the chore's name.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.added": {
+    "note": "When the household already has some of the ticked chores, for instance because the form was sent twice, nothing is added; a link “Back to the tasks” follows, where those chores are. {tasks} is the list of their names, such as “Clean the oven and Dust”; {count} is how many.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.added-rest": {
+    "note": "Follows catalogue.added when the head also ticked chores the household doesn’t have yet. Those are still ticked on the page, which no longer lists the ones already added, so sending the form again adds them. {count} is how many.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.invalid": {
+    "note": "When the catalogue form sent something no page sends, such as a chore that doesn't exist.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.back": {
+    "note": "Link from the catalogue page to the household's task list.",
+    "needsReview": ["nl"]
+  },
+  "tasks.from-catalogue": {
+    "note": "Link from the task list, for heads, to the page where they choose common chores from the template catalogue (ADR-0007 §2).",
+    "needsReview": ["nl"]
+  },
+  "tasks.added-from-catalogue": {
+    "note": "Status on the task list right after a head added chores from the catalogue. {count} is how many.",
+    "needsReview": ["nl"]
+  },
+  "household.tasks-title": {
+    "note": "Heading of the box on the household's page that leads a head to the template catalogue while the household is in setup (setup step 4, ADR-0007 §2).",
+    "needsReview": ["nl"]
+  },
+  "household.tasks-intro": {
+    "note": "Introduction in the box that leads a head to the template catalogue while setting up.",
+    "needsReview": ["nl"]
+  },
+  "household.tasks-link": {
+    "note": "Link in the setup box on the household's page to the template catalogue.",
+    "needsReview": ["nl"]
+  },
+  "home.questions-title": {
+    "note": "Heading of the questions about the home (setup step 3, ADR-0007 §2), above the catalogue of chores.",
+    "needsReview": ["nl"]
+  },
+  "home.intro-choosing": {
+    "note": "Under “About your home” while setting up the household. The answers only decide which chores start ticked and aren’t stored (ADR-0007 §2). “Showing them” is the button “Show the tasks”.",
+    "needsReview": ["nl"]
+  },
+  "home.intro": {
+    "note": "Under “About your home” when adding chores later. Until they are given, every chore is listed; they aren’t stored (ADR-0007 §2). “Showing them” is the button “Show the tasks”.",
+    "needsReview": ["nl"]
+  },
+  "home.question": {
+    "note": "Question above the checkboxes “A garden”, “Pets”, “A car”, “Children” and “A dishwasher”; one not ticked means no.",
+    "needsReview": ["nl"]
+  },
+  "home.garden": {
+    "note": "Checkbox under “What does your home have?”.",
+    "needsReview": ["nl"]
+  },
+  "home.pets": {
+    "note": "Checkbox under “What does your home have?”.",
+    "needsReview": ["nl"]
+  },
+  "home.car": {
+    "note": "Checkbox under “What does your home have?”.",
+    "needsReview": ["nl"]
+  },
+  "home.children": {
+    "note": "Checkbox under “What does your home have?”. Ticked to begin with when the household has a child.",
+    "needsReview": ["nl"]
+  },
+  "home.dishwasher": {
+    "note": "Checkbox under “What does your home have?”.",
+    "needsReview": ["nl"]
+  },
+  "home.show": {
+    "note": "Button under the questions about the home: shows the chores that suit the answers, further down the page.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.choices": {
+    "note": "Heading above the catalogue’s chores, after the questions about the home.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.intro-choosing": {
+    "note": "Introduction to the catalogue’s chores while setting up the household, when those that suit the answers about the home start ticked. Like catalogue.intro, which shows later, when none are.",
+    "needsReview": ["nl"]
+  },
+  "catalogue.none-fit": {
+    "note": "Shown instead of the list when the household can still add chores from the catalogue, but none that suit the answers about the home.",
+    "needsReview": ["nl"]
+  },
+  "calendar.page-title": {
+    "note": "Title of the page of setup step 5, in the browser’s tab.",
+    "needsReview": ["nl"]
+  },
+  "calendar.title": {
+    "note": "Heading of setup step 5: the household’s tasks that follow someone else’s calendar, such as putting the bins out (ADR-0007 §2).",
+    "needsReview": ["nl"]
+  },
+  "calendar.intro": {
+    "note": "Introduction above the tasks that follow an outside calendar, each with how often it is done now.",
+    "needsReview": ["nl"]
+  },
+  "calendar.none": {
+    "note": "Shown instead of the list when the household has no such task, such as after removing them.",
+    "needsReview": ["nl"]
+  },
+  "calendar.set": {
+    "note": "Link next to a task to the page where a head sets its collection days. Read out with the task’s name after it.",
+    "needsReview": ["nl"]
+  },
+  "calendar.saved": {
+    "note": "Status message after a head set a task’s collection days. {task} is the task’s name.",
+    "needsReview": ["nl"]
+  },
+  "calendar.continue": {
+    "note": "Link at the end of setup step 5, which can be skipped, to the household’s task list.",
+    "needsReview": ["nl"]
+  },
+  "calendar.task-page-title": {
+    "note": "Title of the page where a head sets one task’s collection days, in the browser’s tab.",
+    "needsReview": ["nl"]
+  },
+  "calendar.task-title": {
+    "note": "Heading of the page where a head sets one task’s collection days. {task} is the task’s name, such as “Put out the recycling”.",
+    "needsReview": ["nl"]
+  },
+  "calendar.task-intro": {
+    "note": "Introduction above the schedule editor for one task’s collection days. The first date is a field of each rule: for a collection every two weeks, it says which weeks. A rule, an extra date and a date to leave out are parts of that editor too.",
+    "needsReview": ["nl"]
+  },
+  "calendar.window": {
+    "note": "When the task is done around each collection day. {window} is such as “From the day before at 18:00 to the day itself at 07:00” (tasks.window-words).",
+    "needsReview": ["nl"]
+  },
+  "calendar.save": {
+    "note": "Button that saves a task’s collection days.",
+    "needsReview": ["nl"]
+  },
+  "calendar.failed": {
+    "note": "Heading of the summary of what is wrong with a task’s collection days.",
+    "needsReview": ["nl"]
+  },
+  "calendar.back": {
+    "note": "Link from one task’s collection days to the list of tasks that follow an outside calendar.",
     "needsReview": ["nl"]
   }
 }

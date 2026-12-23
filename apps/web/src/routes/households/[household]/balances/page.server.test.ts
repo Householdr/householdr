@@ -102,14 +102,14 @@ describe('the balances page (ADR-0002 §6)', () => {
       you: head.member.id,
     };
     const membership = { householdId: head.householdId, member: head.member };
-    expect(await opened({ flags: { balances: true }, membership })).toEqual(expected);
+    expect(await opened({ membership })).toEqual(expected);
     const adult = { ...membership, member: { ...head.member, role: 'adult' as const } };
-    expect(await opened({ flags: { balances: true }, membership: adult })).toEqual(expected);
+    expect(await opened({ membership: adult })).toEqual(expected);
   });
 
   it('shows a former member’s frozen balance after the members’ (ADR-0005 §4)', async () => {
     const { sam, ...head } = await settled({ sam: true });
-    expect(await opened({ flags: { balances: true }, membership: head })).toMatchObject({
+    expect(await opened({ membership: head })).toMatchObject({
       members: [{ name: 'Robin', balance: -15 }],
       former: [
         {
@@ -122,15 +122,13 @@ describe('the balances page (ADR-0002 §6)', () => {
     });
   });
 
-  it('is not found until its flag is on (CODE-20), or outside a household', async () => {
-    const head = await settled();
-    expect(await opened({ flags: { balances: false }, membership: head })).toBe(404);
-    expect(await opened({ flags: { balances: true }, membership: null })).toBe(404);
+  it('is not found outside a household', async () => {
+    expect(await opened({ membership: null })).toBe(404);
   });
 
   it('is forbidden to a profile without an account (ADR-0018 §4)', async () => {
     const head = await settled();
     const profile = { ...head, member: { ...head.member, hasAccount: false } };
-    expect(await opened({ flags: { balances: true }, membership: profile })).toBe(403);
+    expect(await opened({ membership: profile })).toBe(403);
   });
 });

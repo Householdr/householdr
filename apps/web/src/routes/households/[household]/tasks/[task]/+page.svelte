@@ -63,6 +63,10 @@
 
   <form method="POST" action="?/save" use:enhance={save} class="flex flex-col gap-4">
     <input type="hidden" name="version" value={values.version} />
+    {#if data.task.template}
+      <!-- The name as shown, so saving it unchanged keeps a template's copy following it. -->
+      <input type="hidden" name="shown-name" value={data.task.name} />
+    {/if}
     <TaskFields
       {values}
       {invalid}

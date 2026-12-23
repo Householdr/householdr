@@ -17,6 +17,19 @@ export async function accountHouseholds(
 }
 
 /**
+ * The ids of the households that hold something of `accountId`'s for its export: those it is a
+ * member of or has left, closed ones included until they are deleted, and those with a child's
+ * profile it guards or consented for (ADR-0012 §6, ADR-0008 §9, clarifications). Read each one with
+ * `inHousehold`, as usual.
+ */
+export async function accountDataHouseholds(db: Database, accountId: string): Promise<string[]> {
+  const { rows } = await db.execute<{ id: string }>(
+    sql`select account_data_households(${accountId}::uuid) as id`,
+  );
+  return rows.map((row) => row.id);
+}
+
+/**
  * The id of the household whose invitation's token hashes to `tokenHash`, if any, found before one
  * is set (ADR-0008 §9, clarifications; ADR-0010 §5). Read the invitation itself with `inHousehold`.
  */
@@ -31,10 +44,40 @@ export async function invitationHousehold(
 }
 
 /**
+ * The ids of the closed households, found before one is set, for the job that deletes them after 14
+ * days (ADR-0018 §2, ADR-0012 §6, ADR-0008 §9, clarifications). Read each one with `inHousehold`, as
+ * usual.
+ */
+export async function closedHouseholds(db: Database): Promise<string[]> {
+  const { rows } = await db.execute<{ id: string }>(sql`select closed_households() as id`);
+  return rows.map((row) => row.id);
+}
+
+/**
+ * The ids of the households with a consent record of a deleted profile, found before one is set, for
+ * the job that deletes those records after their year (ADR-0012 §5, ADR-0008 §9, clarifications).
+ * Read each one with `inHousehold`, as usual.
+ */
+export async function deletedProfileHouseholds(db: Database): Promise<string[]> {
+  const { rows } = await db.execute<{ id: string }>(sql`select deleted_profile_households() as id`);
+  return rows.map((row) => row.id);
+}
+
+/**
  * The ids of the households past setup, which have a first plan week (ADR-0007 §2), found before
  * one is set, for the scheduler (ADR-0008 §10). Read each one with `inHousehold`, as usual.
  */
 export async function startedHouseholds(db: Database | Transaction): Promise<string[]> {
   const { rows } = await db.execute<{ id: string }>(sql`select started_households() as id`);
+  return rows.map((row) => row.id);
+}
+
+/**
+ * The ids of the households not closed, in setup or past it, found before one is set, for the
+ * worker's jobs that serve households in setup too (ADR-0008 §9, §10, clarifications). Read each
+ * one with `inHousehold`, as usual.
+ */
+export async function openHouseholds(db: Database | Transaction): Promise<string[]> {
+  const { rows } = await db.execute<{ id: string }>(sql`select open_households() as id`);
   return rows.map((row) => row.id);
 }

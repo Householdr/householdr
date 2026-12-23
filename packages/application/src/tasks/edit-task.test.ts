@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
-import { settableClock } from '../testing';
+import { followTemplate, settableClock } from '../testing';
 import { addTask } from './add-task';
 import { editTask } from './edit-task';
 import { removeTask } from './remove-task';
@@ -331,7 +331,7 @@ describe('editTask (ADR-0001 §2, ADR-0019 §5)', () => {
   });
 
   it.each([
-    ['name', ['', '   ', 'x'.repeat(101), 42, undefined]],
+    ['name', ['', '   ', 'x'.repeat(101), 42, null, undefined]],
     ['duration', [0, -5, 1441, 2.5, Number.NaN, '30', undefined]],
     ['frequency', ['', 'hourly', 'FREQ=WEEKLY', undefined]],
     ['start', ['', '2026-02-30', '8 October', 20261012, undefined]],
@@ -513,5 +513,26 @@ describe('editTask to and from "since last done" (ADR-0004 §8)', () => {
     const now = await rows(head.householdId);
     expect(now.tasks).toMatchObject([{ everyCount: null, version: 2 }]);
     expect(now.schedules).toHaveLength(1);
+  });
+
+  it('keeps a template’s copy following its template when saved without a name, and renames it with one (ADR-0016 §6)', async () => {
+    const head = await founded();
+    const taskId = await added(head);
+    await followTemplate(head, taskId, 'vacuum');
+    const unnamed = { ...vacuum, name: undefined };
+    expect(await editTask(head, { ...unnamed, taskId, version: 1, duration: 40 })).toEqual({
+      ok: true,
+    });
+    expect(await stored(head.householdId)).toMatchObject([{ name: null, duration: 40 }]);
+    expect(
+      await editTask(head, { ...vacuum, taskId, version: 2, duration: 40, name: 'Stofzuigen' }),
+    ).toEqual({ ok: true });
+    expect(await stored(head.householdId)).toMatchObject([{ name: 'Stofzuigen', version: 3 }]);
+    // A form loaded while it followed its template is told of the new name (ADR-0019 §5).
+    expect(await editTask(head, { ...unnamed, taskId, version: 2, duration: 40 })).toMatchObject({
+      ok: false,
+      error: 'conflict',
+      current: { name: 'Stofzuigen', version: 3 },
+    });
   });
 });

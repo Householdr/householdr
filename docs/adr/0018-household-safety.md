@@ -100,6 +100,10 @@ will then be closed.
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10, clarification), and goes
 > with the household when it is deleted.
 
+> **Clarification (2026-12-23):** when leaving **closes the household**, the leave page doesn't ask
+> how its history should show the person: nobody can open it any more. They show as "Former member",
+> as anyone does until they pick their name.
+
 ### 3. Whereabouts: no more than the plan needs
 
 | Information | What others in the household see |

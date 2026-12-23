@@ -1,4 +1,4 @@
-import type { ChannelChoice, NotificationKind } from '@householdr/domain';
+import type { ChannelChoice, NotificationCategory } from '@householdr/domain';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -53,6 +53,11 @@ export const accounts = auth.table(
      * (ADR-0010 §2): the library's `twoFactorEnabled`, set once the first code was right.
      */
     twoFactorEnabled: boolean().notNull().default(false),
+    /**
+     * For versioned updates of what the person corrects themselves, such as their name (CODE-14,
+     * ADR-0019 §5). The library's own updates leave it as it is.
+     */
+    version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -210,7 +215,10 @@ export const verifications = auth.table(
   (t) => [
     index('verifications_identifier').on(t.identifier),
     index('verifications_purpose').on(t.purpose, t.value),
-    check('verifications_purpose', sql`${t.purpose} in ('password-reset', 'sign-up')`),
+    check(
+      'verifications_purpose',
+      sql`${t.purpose} in ('password-reset', 'sign-up', 'email-change')`,
+    ),
   ],
 );
 
@@ -219,14 +227,18 @@ export type AccountEmailKind =
   | 'sign-up'
   | 'password-reset'
   | 'password-changed'
+  | 'password-set'
+  | 'email-change'
+  | 'email-changed'
   | 'passkey-added'
   | 'passkey-removed'
   | 'two-factor-on'
   | 'two-factor-off'
-  | 'recovery-codes-changed';
+  | 'recovery-codes-changed'
+  | 'data-export-ready';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
-export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset'>;
+export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;
 
 /**
  * An account e-mail waiting to be sent: deleted once it is, and holding nothing the e-mail can't
@@ -245,14 +257,16 @@ export const accountEmails = auth.table(
   (t) => [
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')`,
     ),
-    // A sign-up's goes to an address, every other one to an account. Both sides are true or false,
-    // never null, which a check would let through.
+    // A sign-up's goes to an address, every other one to an account. A change of address is the
+    // account's and holds the address it goes to: the new one to confirm, or the previous one to
+    // tell. Both sides are true or false, never null, which a check would let through.
     check(
       'account_emails_recipient',
       sql`(${t.kind} = 'sign-up' and ${t.accountId} is null and ${t.email} is not null)
-        or (${t.kind} <> 'sign-up' and ${t.accountId} is not null and ${t.email} is null)`,
+        or (${t.kind} in ('email-change', 'email-changed') and ${t.accountId} is not null and ${t.email} is not null)
+        or (${t.kind} not in ('sign-up', 'email-change', 'email-changed') and ${t.accountId} is not null and ${t.email} is null)`,
     ),
   ],
 );
@@ -290,7 +304,7 @@ export const notificationPreferences = auth.table(
       .primaryKey()
       .references(() => accounts.id, { onDelete: 'cascade' }),
     /** The channel chosen for each category; a category added since takes its default. */
-    channels: jsonb().$type<Partial<Record<NotificationKind, ChannelChoice>>>().notNull(),
+    channels: jsonb().$type<Partial<Record<NotificationCategory, ChannelChoice>>>().notNull(),
     /** Quiet hours, from the start up to the end, as times of day (ADR-0014 §4). */
     quietStart: time().notNull(),
     quietEnd: time().notNull(),
@@ -303,7 +317,7 @@ export const notificationPreferences = auth.table(
     check(
       'notification_preferences_channels',
       sql`jsonb_typeof(${t.channels}) = 'object'
-        and ${t.channels} - array['plan.published', 'plan.drafted'] = '{}'::jsonb
+        and ${t.channels} - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head'] = '{}'::jsonb
         and not jsonb_path_exists(${t.channels}, '$.* ? (!(@ == "push-and-email" || @ == "push" || @ == "email" || @ == "app"))')`,
     ),
     // Equal times could mean none or all day (ADR-0014 §3, clarification).
@@ -343,9 +357,9 @@ export const pushSubscriptions = auth.table(
 );
 
 /**
- * When a push was sent to an account, which the daily ceiling counts across its households
- * (ADR-0014 §4, clarification): nothing about what was sent or from where, and forgotten after two
- * days (ADR-0012 §2, clarification).
+ * When a push or a same-day e-mail to an account took its place in the daily ceiling, just before
+ * it was sent, counted across its households (ADR-0014 §4–§5, clarifications): nothing about what
+ * was sent, how or from where, and forgotten after two days (ADR-0012 §2, clarifications).
  */
 export const sentPushes = auth.table(
   'sent_pushes',
@@ -361,9 +375,10 @@ export const sentPushes = auth.table(
 
 /**
  * The token of an e-mail's unsubscribe link (ADR-0014 §6, ADR-0017 §4, clarifications): random,
- * stored only as its hash, for 30 days from when the e-mail was sent, and used once. All it can do
- * is turn the account's e-mails off. One for each e-mail; expired ones are deleted as new ones are
- * made.
+ * stored only as its hash, and used once. It lasts at least 30 days from when the e-mail was sent,
+ * until the end of that day in UTC, so its expiry doesn't show when that was (ADR-0012 §5,
+ * clarification). All it can do is turn the account's e-mails off. One for each e-mail; expired
+ * ones are deleted as new ones are made.
  */
 export const unsubscribeTokens = auth.table(
   'unsubscribe_tokens',
@@ -375,4 +390,30 @@ export const unsubscribeTokens = auth.table(
     expiresAt: timestamp({ withTimezone: true }).notNull(),
   },
   (t) => [index('unsubscribe_tokens_expires').on(t.expiresAt)],
+);
+
+/**
+ * An account's export, *Download my data* (ADR-0012 §6, clarification): one at a time, kept 24 hours
+ * (§5). Only the account itself, signed in, can download it.
+ */
+export const dataExports = auth.table(
+  'data_exports',
+  {
+    /** New each time one is asked for, so a job still building an older one can't fill it. */
+    id: key(),
+    accountId: uuid()
+      .notNull()
+      .unique()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** The JSON file, once the worker has built it. */
+    file: text(),
+    /** Whether it has been downloaded, so a new one can be asked for. */
+    downloaded: boolean().notNull().default(false),
+    /** 24 hours after it was built; until then, when no try to build it can be left. */
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('data_exports_expires').on(t.expiresAt),
+    check('data_exports_downloaded', sql`not ${t.downloaded} or ${t.file} is not null`),
+  ],
 );

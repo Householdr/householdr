@@ -29,7 +29,11 @@ const time = (text: string) => Temporal.PlainTime.from(text);
 /** What the form sends: every category, the quiet hours, the fallback, and the version it saw. */
 const form = {
   'plan.published': 'push-and-email',
+  reminders: 'push',
+  'plan.changed': 'push',
+  swaps: 'email',
   'plan.drafted': 'app',
+  head: 'push',
   quietStart: '22:15',
   quietEnd: '06:45',
   emailFallback: false,
@@ -41,7 +45,14 @@ describe('notificationPreferencesOf (ADR-0014 §3)', () => {
     expect(await notificationPreferencesOf(await signedIn())).toEqual({
       ok: true,
       preferences: {
-        channels: { 'plan.published': 'push', 'plan.drafted': 'push' },
+        channels: {
+          'plan.published': 'push',
+          reminders: 'push',
+          'plan.changed': 'push',
+          swaps: 'push',
+          'plan.drafted': 'push',
+          head: 'push',
+        },
         quietHours: { start: time('21:30'), end: time('07:30') },
         emailFallback: true,
         version: 0,
@@ -57,7 +68,14 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
     expect(await notificationPreferencesOf(context)).toEqual({
       ok: true,
       preferences: {
-        channels: { 'plan.published': 'push-and-email', 'plan.drafted': 'app' },
+        channels: {
+          'plan.published': 'push-and-email',
+          reminders: 'push',
+          'plan.changed': 'push',
+          swaps: 'email',
+          'plan.drafted': 'app',
+          head: 'push',
+        },
         quietHours: { start: time('22:15'), end: time('06:45') },
         emailFallback: false,
         version: 1,
@@ -68,7 +86,13 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
     expect(await changeNotificationPreferences(context, again)).toEqual({ ok: true });
     expect(await notificationPreferencesOf(context)).toMatchObject({
       preferences: {
-        channels: { 'plan.published': 'email', 'plan.drafted': 'app' },
+        channels: {
+          'plan.published': 'email',
+          'plan.changed': 'push',
+          swaps: 'email',
+          'plan.drafted': 'app',
+          head: 'push',
+        },
         emailFallback: true,
         version: 2,
       },
@@ -125,7 +149,14 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
       ok: false,
       error: 'conflict',
       current: {
-        channels: { 'plan.published': 'push-and-email', 'plan.drafted': 'app' },
+        channels: {
+          'plan.published': 'push-and-email',
+          reminders: 'push',
+          'plan.changed': 'push',
+          swaps: 'email',
+          'plan.drafted': 'app',
+          head: 'push',
+        },
         quietHours: { start: time('22:15'), end: time('06:45') },
         emailFallback: false,
         version: 1,

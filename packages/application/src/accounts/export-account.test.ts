@@ -1,0 +1,1187 @@
+import {
+  absences,
+  accountEmails,
+  accounts,
+  activityLog,
+  comparisons,
+  completionCredits,
+  completions,
+  credentials,
+  households,
+  inHousehold,
+  ledgerEntries,
+  members,
+  parentalConsents,
+  passkeys,
+  profileGuardians,
+  pushSubscriptions,
+  sentPushes,
+  sessions,
+  shareChanges,
+  swaps,
+  taskConstraints,
+  tasks,
+  temporaryShares,
+  unavailabilities,
+  unsubscribeTokens,
+  verifications,
+  type Database,
+} from '@householdr/db';
+import { testDatabase } from '@householdr/db/testing';
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { completeOccurrence } from '../completions/complete-occurrence';
+import { deleteClosedHouseholds } from '../households/closed-households';
+import { deleteProfile } from '../households/delete-profile';
+import { deleteExpiredConsents } from '../households/expired-consents';
+import { leaveHousehold } from '../households/leave';
+import { removeMember } from '../households/remove-member';
+import { draftPlan } from '../plans/draft-plan';
+import { publishPlan } from '../plans/publish-plan';
+import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { followTemplate, recordingLogger } from '../testing';
+import { accountExport } from './export-account';
+
+// What Download my data holds (ADR-0012 §6, clarification), on a real database (TEST-11) with a
+// clock the tests set (TEST-2).
+
+let db: Database;
+let close: () => Promise<void>;
+beforeAll(async () => {
+  ({ db, close } = await testDatabase());
+});
+afterAll(() => close());
+
+/**
+ * Every table, and what the export does with each of its columns: `in` it, or `out` of it and
+ * `why`.
+ */
+const inventory: Record<string, { in?: string; out: string; why: string }> = {
+  'auth.accounts': {
+    in: 'name email email_verified culture terms_version terms_accepted_at two_factor_enabled created_at',
+    out: 'id image version updated_at',
+    why: 'an id, always empty, and how updates are made',
+  },
+  'auth.credentials': {
+    in: 'password',
+    out: 'id account_id provider_id user_id access_token refresh_token id_token access_token_expires_at refresh_token_expires_at scope created_at updated_at',
+    why: 'only whether there is a password, never its hash; the tokens are always empty',
+  },
+  'auth.sessions': {
+    in: 'browser system created_at updated_at expires_at',
+    out: 'id token user_id ip_address user_agent',
+    why: 'ids, a secret, and two that are always empty',
+  },
+  'auth.passkeys': {
+    in: 'browser system created_at',
+    out: 'id name public_key user_id credential_id counter device_type backed_up transports aaguid',
+    why: 'how the server checks its answers; the name is always empty',
+  },
+  'auth.push_subscriptions': {
+    in: 'endpoint session_id created_at',
+    out: 'id account_id p256dh auth',
+    why: 'ids and keys; of the endpoint, only the service',
+  },
+  'auth.notification_preferences': {
+    in: 'channels quiet_start quiet_end email_fallback',
+    out: 'account_id version',
+    why: 'an id, and how updates are made',
+  },
+  'auth.sent_pushes': { in: 'sent_at', out: 'id account_id', why: 'ids' },
+  'auth.unsubscribe_tokens': {
+    in: 'expires_at',
+    out: 'token_hash account_id',
+    why: 'a secret and an id',
+  },
+  'auth.verifications': {
+    in: 'value purpose',
+    out: 'id identifier expires_at created_at updated_at',
+    why: 'a new address to confirm, without its token; the rest are secrets that last minutes',
+  },
+  'auth.data_exports': {
+    out: 'id account_id file downloaded expires_at',
+    why: 'the export itself, deleted after 24 hours',
+  },
+  'auth.two_factors': {
+    out: 'id secret backup_codes user_id verified failed_verification_count locked_until created_at updated_at',
+    why: 'secrets; whether two factors are on is the account’s',
+  },
+  'auth.account_emails': {
+    out: 'id kind account_id email created_at',
+    why: 'e-mails on their way, deleted once they are sent',
+  },
+  'auth.rate_limits': {
+    out: 'key count changed_at expires_at',
+    why: 'counts under keyed hashes, which name nobody',
+  },
+  'public.households': {
+    in: 'name',
+    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now closed_at draft_hours publish_hours rebalance version',
+    why: 'the household’s settings, not the person’s',
+  },
+  'public.members': {
+    in: 'name role birth_date share_percent joined_at left_at shows_name named_head corrected_before_start',
+    out: 'id household_id account_id former_account_id reminders_email_after version',
+    why: 'ids, what the worker has still to do, and how updates are made',
+  },
+  'public.profile_guardians': {
+    in: 'member_id',
+    out: 'id household_id account_id',
+    why: 'ids',
+  },
+  'public.parental_consents': {
+    in: 'member_id given_at text language',
+    out: 'id household_id given_by child_name child_birth_date profile_deleted_at',
+    why: 'ids, and what is kept of a deleted profile, only as proof and shown to nobody',
+  },
+  'public.temporary_shares': {
+    in: 'first_day last_day percent',
+    out: 'id household_id member_id',
+    why: 'ids',
+  },
+  'public.share_changes': {
+    in: 'from_week percent',
+    out: 'id household_id member_id',
+    why: 'ids',
+  },
+  'public.absences': { in: 'first_day last_day', out: 'id household_id member_id', why: 'ids' },
+  'public.unavailabilities': {
+    in: 'starts_at ends_at',
+    out: 'id household_id member_id',
+    why: 'ids',
+  },
+  'public.task_constraints': {
+    in: 'task_id constraint',
+    out: 'household_id member_id',
+    why: 'ids',
+  },
+  'public.assignments': {
+    in: 'plan_id occurrence_id window_start window_end cost reason',
+    out: 'id household_id member_id unassigned_cause unlisted_on version',
+    why: 'ids, nobody’s work, what the worker has still to do, and how updates are made',
+  },
+  'public.completions': {
+    in: 'occurrence_id logged_by at',
+    out: 'id household_id plan_id',
+    why: 'ids',
+  },
+  'public.completion_credits': {
+    in: 'member_id points',
+    out: 'id household_id completion_id',
+    why: 'ids',
+  },
+  'public.swaps': {
+    in: 'from_member to_member give take status proposed_at answered_at',
+    out: 'id household_id',
+    why: 'ids',
+  },
+  'public.ledger_entries': {
+    in: 'kind week change at',
+    out: 'id household_id member_id',
+    why: 'ids',
+  },
+  'public.comparisons': {
+    in: 'harder_task_id easier_task_id answered_at',
+    out: 'id household_id member_id',
+    why: 'ids',
+  },
+  'public.notifications': {
+    in: 'kind at week',
+    out: 'id household_id member_id push_after email_after same_day_after given push_counted email_counted swap_id changed reminded subject_id',
+    why: 'ids, what the worker still has to send, and what each is about beyond its kind and week',
+  },
+  'public.activity_log': {
+    in: 'at actor_id action set_before_start subject_id task_name task_template',
+    out: 'id household_id',
+    why: 'ids',
+  },
+  'public.tasks': {
+    in: 'name template once deadline added_by',
+    out: 'id household_id prior duration schedule_id every_count every_unit start removed timing window_from_day window_from_time window_to_day window_to_time on_miss minimum_age linked_to area_id version',
+    why: 'the household’s task, not the person’s',
+  },
+  'public.plans': {
+    in: 'week_start status',
+    out: 'id household_id week_end drafted_at published_at version',
+    why: 'the household’s plan, not the person’s',
+  },
+  'public.occurrences': {
+    in: 'task_id date',
+    out: 'id household_id window_start window_end status closed_by_plan settled_reminders listed_for',
+    why: 'the household’s: who did it is in the completions; and what the worker has still to do',
+  },
+  'public.invitations': {
+    out: 'member_id household_id token_hash expires_at',
+    why: 'for a profile without an account, and gone once one accepts it',
+  },
+  'public.schedules': {
+    out: 'id household_id rules extra_dates exception_dates version',
+    why: 'the household’s, about no one',
+  },
+  'public.areas': {
+    out: 'id household_id name template',
+    why: 'the household’s, about no one',
+  },
+  'public.away_periods': {
+    out: 'id household_id first_day last_day',
+    why: 'the household’s days away, about no one in particular',
+  },
+};
+
+describe('the data inventory (SEC-12, ADR-0012 §2, §6)', () => {
+  it('says of every table and column whether it is in the export, or why not', async () => {
+    const { rows } = await db.execute<{ table: string; columns: string[] }>(sql`
+      select table_schema || '.' || table_name as table,
+        array_agg(column_name::text order by column_name) as columns
+      from information_schema.columns
+      where table_schema in ('public', 'auth')
+      group by 1`);
+    const words = (text: string) => text.split(' ').filter(Boolean);
+    const listed = Object.entries(inventory).map(([table, { in: kept = '', out }]) => [
+      table,
+      [...words(kept), ...words(out)].sort(),
+    ]);
+    const stored = rows.map(({ table, columns }) => [table, columns.toSorted()]);
+    expect(Object.fromEntries(listed)).toEqual(Object.fromEntries(stored));
+  });
+});
+
+// The household's clock reads Thursday 8 October 2026, 10:00 in Brussels; weeks start on Mondays,
+// and this one is the household's first.
+const thisWeek = '2026-10-05';
+
+/** The account of `context`'s member. */
+const accountOf = async (h: PlannedHousehold, member: string) => {
+  const [row] = await h.inIt((tx) =>
+    tx.select({ id: members.accountId }).from(members).where(eq(members.id, member)),
+  );
+  if (!row?.id) throw new Error('No account');
+  return row.id;
+};
+
+/** A membership in the file, whose parts the tests look into. */
+interface Membership {
+  assignments: unknown[];
+  completions: unknown[];
+  activity: unknown[];
+  swaps: unknown[];
+  burdens: { answers: unknown[]; estimates: { task: string; burden: number }[] };
+}
+
+/** A catalogue task's name in words, as the worker says it. */
+const templateName = (key: string) => `The ${key}`;
+
+/** The export as the file holds it, once written as JSON and read again. */
+const exported = async (h: Pick<PlannedHousehold, 'clock'>, account: string) => {
+  const made = await accountExport({ db, clock: h.clock, templateName }, account);
+  if (!made) throw new Error('No export');
+  return JSON.parse(JSON.stringify(made)) as {
+    [key: string]: unknown;
+    households: {
+      name: string | null;
+      memberships: Membership[];
+      guardianOf: unknown[];
+      consentsGiven: unknown[];
+    }[];
+  };
+};
+
+/** Robin and Alex, with this week's plan published: the dishes every day from today, Alex's. */
+async function published() {
+  const h = await plannedHousehold(db, { started: thisWeek, startedNow: true });
+  const dishes = await h.task('Dishes', 20, 'daily', '2026-10-08');
+  await h.share(h.robin, 0);
+  await draftPlan(h.head, { week: thisWeek });
+  const plan = await h.plan(thisWeek);
+  const shared = await publishPlan(h.head, { week: thisWeek, version: plan?.version });
+  if (!shared.ok) throw new Error('Not published');
+  const [first, second] = plan?.rows ?? [];
+  if (!first || !second) throw new Error('No dishes');
+  return { ...h, dishes, first: first.occurrence, second: second.occurrence };
+}
+
+describe('the account in its export (ADR-0012 §6, clarification)', () => {
+  it('holds its details, how it signs in and its devices, without anything secret', async () => {
+    const h = await plannedHousehold(db);
+    const id = await accountOf(h, h.alex);
+    const at = new Date('2026-10-01T10:00:00Z');
+    const until = new Date('2026-10-08T08:20:00Z');
+    await db
+      .update(accounts)
+      .set({ createdAt: at, termsVersion: '2026-10-01', termsAcceptedAt: at })
+      .where(eq(accounts.id, id));
+    await db
+      .insert(credentials)
+      .values({ userId: id, accountId: id, providerId: 'credential', password: 'secret-hash' });
+    await db.insert(passkeys).values({
+      userId: id,
+      browser: 'Firefox',
+      system: 'Android',
+      createdAt: at,
+      publicKey: 'secret-key',
+      credentialID: 'secret-credential',
+      counter: 0,
+      deviceType: 'singleDevice',
+      backedUp: false,
+    });
+    const [session] = await db
+      .insert(sessions)
+      .values({
+        userId: id,
+        token: 'secret-token',
+        browser: 'Firefox',
+        system: 'Android',
+        createdAt: at,
+        updatedAt: at,
+        expiresAt: until,
+      })
+      .returning();
+    if (!session) throw new Error('No session');
+    await db.insert(pushSubscriptions).values({
+      accountId: id,
+      sessionId: session.id,
+      endpoint: 'https://updates.push.services.mozilla.com/secret-endpoint',
+      p256dh: 'secret-p256dh',
+      auth: 'secret-auth',
+      createdAt: at,
+    });
+    await db.insert(sentPushes).values({ accountId: id, sentAt: at });
+    await db
+      .insert(unsubscribeTokens)
+      .values({ accountId: id, tokenHash: 'secret-unsubscribe', expiresAt: until });
+    await db.insert(verifications).values([
+      {
+        identifier: 'secret-link',
+        purpose: 'email-change',
+        value: `${id} new@example.org`,
+        expiresAt: until,
+      },
+      { identifier: 'secret-reset', purpose: 'password-reset', value: id, expiresAt: until },
+    ]);
+    await db.insert(accountEmails).values({ kind: 'password-reset', accountId: id });
+
+    const { households: inHouseholds, ...file } = await exported(h, id);
+    expect(inHouseholds).toHaveLength(1);
+    const then = '2026-10-01T10:00:00.000Z';
+    const device = { browser: 'Firefox', system: 'Android' };
+    expect(file).toEqual({
+      madeAt: '2026-10-08T08:00:00Z',
+      account: {
+        name: 'alex',
+        email: expect.stringMatching(/^alex-\d+@example\.org$/) as string,
+        emailConfirmed: false,
+        culture: 'en-BE',
+        terms: { version: '2026-10-01', acceptedAt: then },
+        createdAt: then,
+      },
+      newEmailToConfirm: 'new@example.org',
+      signIn: { password: true, twoFactor: false, passkeys: [{ ...device, addedAt: then }] },
+      sessions: [{ ...device, startedAt: then, lastUsedAt: then, until: until.toISOString() }],
+      notificationPreferences: {
+        channels: expect.any(Object) as object,
+        quietHours: { start: expect.any(String) as string, end: expect.any(String) as string },
+        emailFallback: true,
+      },
+      pushSubscriptions: [
+        { ...device, addedAt: then, service: 'updates.push.services.mozilla.com' },
+      ],
+      pushesSentAt: [then],
+      unsubscribeLinksUntil: [until.toISOString()],
+    });
+    expect(JSON.stringify(file)).not.toContain('secret');
+    // Once the link has expired, the address it would have confirmed is no longer in it.
+    h.clock.advance({ minutes: 20 });
+    expect((await exported(h, id)).newEmailToConfirm).toBeNull();
+  });
+
+  it('is nothing for an account that is gone', async () => {
+    const h = await plannedHousehold(db);
+    const context = { db, clock: h.clock, templateName };
+    expect(await accountExport(context, crypto.randomUUID())).toBeNull();
+  });
+});
+
+describe('a household in the export (ADR-0012 §6, clarification)', () => {
+  it('holds everything of the member’s own', async () => {
+    const h = await published();
+    const { householdId } = h;
+    const own = { householdId, memberId: h.alex };
+    const at = new Date('2026-10-08T07:00:00Z');
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.robin, h.alex] });
+    await h.share(h.alex, 60);
+    await h.temporaryShare(h.alex, '2026-11-02', '2026-11-08', 30);
+    await h.absent(h.alex, '2026-12-24', '2026-12-26');
+    const windows = await h.sinceLastDone('Windows', 45, { count: 3, unit: 'weeks' }, '2026-10-12');
+    await h.oneOff('Fix the shelf', 30, '2026-10-20', { deadline: '2026-10-22' });
+    await h.inIt(async (tx) => {
+      await tx.insert(shareChanges).values({ ...own, fromWeek: '2026-10-12', percent: 60 });
+      await tx.insert(unavailabilities).values({
+        ...own,
+        startsAt: at,
+        endsAt: new Date('2026-10-08T22:00:00Z'),
+      });
+      await tx.insert(taskConstraints).values({ ...own, taskId: windows, constraint: 'excluded' });
+      await tx
+        .insert(comparisons)
+        .values({ ...own, harderTaskId: windows, easierTaskId: h.dishes, answeredAt: at });
+      await tx
+        .insert(ledgerEntries)
+        .values({ ...own, kind: 'settlement', week: thisWeek, change: 12.5, at });
+      const { rows } = await tx.execute<{ id: string }>(
+        sql`select id from assignments where occurrence_id = ${h.second}`,
+      );
+      await tx.insert(swaps).values({
+        householdId,
+        fromMember: h.robin,
+        toMember: h.alex,
+        give: rows[0]?.id ?? '',
+        status: 'declined',
+        proposedAt: at,
+        answeredAt: at,
+      });
+    });
+
+    const file = await exported(h, await accountOf(h, h.alex));
+    expect(file.households).toHaveLength(1);
+    const [household] = file.households;
+    expect(household).toMatchObject({ name: 'Ash Lane', guardianOf: [], consentsGiven: [] });
+    expect(household?.memberships).toHaveLength(1);
+    const [membership] = household?.memberships ?? [];
+    const then = at.toISOString();
+    expect(membership).toMatchObject({
+      name: 'Alex',
+      role: 'adult',
+      birthDate: null,
+      joinedOn: '2026-10-01',
+      leftOn: null,
+      shownAs: 'name',
+      share: {
+        percent: 60,
+        changes: [{ fromWeek: '2026-10-12', percent: 60 }],
+        temporary: [{ firstDay: '2026-11-02', lastDay: '2026-11-08', percent: 30 }],
+      },
+      absences: [{ firstDay: '2026-12-24', lastDay: '2026-12-26' }],
+      unavailable: [{ firstDay: '2026-10-08', lastDay: '2026-10-08' }],
+      constraints: [{ task: 'Windows', constraint: 'excluded' }],
+      oneOffTasksAdded: [{ task: 'Fix the shelf', date: '2026-10-20', deadline: '2026-10-22' }],
+      completions: [
+        {
+          task: 'Dishes',
+          date: '2026-10-08',
+          at: '2026-10-08T08:00:00.000Z',
+          loggedBy: { me: true },
+          doneBy: [{ me: true }, { name: 'Robin' }],
+          points: 20,
+        },
+      ],
+      swaps: [
+        {
+          from: { name: 'Robin' },
+          to: { me: true },
+          give: { task: 'Dishes', date: '2026-10-09' },
+          take: null,
+          status: 'declined',
+          // Days only: a head may have acted for either of them (ADR-0018 §3).
+          proposedAt: '2026-10-08',
+          answeredAt: '2026-10-08',
+        },
+      ],
+      ledger: [{ kind: 'settlement', week: thisWeek, points: 12.5, postedAt: '2026-10-08' }],
+      burdens: { answers: [{ harder: 'Windows', easier: 'Dishes', answeredAt: then }] },
+      notifications: [{ kind: 'plan.published', week: thisWeek, at: '2026-10-08' }],
+    });
+    // The dishes from Thursday to Sunday, in this week's plan.
+    expect(membership?.assignments).toHaveLength(4);
+    expect(membership?.assignments[0]).toMatchObject({
+      week: thisWeek,
+      plan: 'published',
+      task: 'Dishes',
+      date: '2026-10-08',
+      points: 20,
+    });
+    const burden = (task: string) =>
+      membership?.burdens.estimates.find((estimate) => estimate.task === task)?.burden;
+    expect(burden('Windows')).toBeGreaterThan(burden('Dishes') ?? Infinity);
+  });
+
+  it('holds what a draft gives only for a current head, who sees it (ADR-0006 §2, clarification)', async () => {
+    const h = await published();
+    const week = '2026-10-12';
+    // Alex's share is all, then Robin's, so each has work in a draft in turn.
+    const drafts = async (member: string, name: string) => {
+      await draftPlan(h.head, { week });
+      const plan = await h.plan(week);
+      // The draft does give them something.
+      expect(plan?.rows.some((row) => row.member === name)).toBe(true);
+      const file = await exported(h, await accountOf(h, member));
+      return file.households[0]?.memberships[0]?.assignments.filter(
+        (assignment) => (assignment as { plan: string }).plan === 'draft',
+      );
+    };
+    expect(await drafts(h.alex, 'Alex')).toEqual([]);
+    await h.share(h.robin, 100);
+    await h.share(h.alex, 0);
+    expect(await drafts(h.robin, 'Robin')).not.toEqual([]);
+    // A head without two factors can't open the draft either (ADR-0010 §3).
+    await db.delete(passkeys).where(eq(passkeys.userId, await accountOf(h, h.robin)));
+    expect(await drafts(h.robin, 'Robin')).toEqual([]);
+  });
+
+  it('holds a trade, one proposed to someone else and one that went void, by their days', async () => {
+    const h = await published();
+    const at = new Date('2026-10-08T06:07:08Z');
+    const { rows } = await h.inIt((tx) =>
+      tx.execute<{ id: string }>(sql`
+        select a.id from assignments a join occurrences o on o.id = a.occurrence_id
+        order by o.date limit 3`),
+    );
+    const [first = '', second = '', third = ''] = rows.map(({ id }) => id);
+    const swap = { householdId: h.householdId, proposedAt: at, answeredAt: at };
+    const mine = { ...swap, fromMember: h.alex, toMember: h.robin };
+    await h.inIt((tx) =>
+      tx.insert(swaps).values([
+        { ...mine, give: first, take: second, status: 'accepted' },
+        { ...mine, give: third, status: 'void' },
+        { ...mine, give: second, status: 'pending', answeredAt: null },
+      ]),
+    );
+    const file = await exported(h, await accountOf(h, h.alex));
+    const sides = { from: { me: true }, to: { name: 'Robin' }, proposedAt: '2026-10-08' };
+    const dishes = (date: string) => ({ task: 'Dishes', date });
+    const [membership] = file.households[0]?.memberships ?? [];
+    expect(membership?.swaps).toHaveLength(3);
+    expect(membership?.swaps).toEqual(
+      expect.arrayContaining([
+        {
+          ...sides,
+          give: dishes('2026-10-08'),
+          take: dishes('2026-10-09'),
+          status: 'accepted',
+          answeredAt: '2026-10-08',
+        },
+        {
+          ...sides,
+          give: dishes('2026-10-10'),
+          take: null,
+          status: 'void',
+          answeredAt: '2026-10-08',
+        },
+        { ...sides, give: dishes('2026-10-09'), take: null, status: 'pending', answeredAt: null },
+      ]),
+    );
+  });
+
+  it('holds a catalogue task by the name its reader sees, until a head renames it (ADR-0016 §6)', async () => {
+    const h = await published();
+    const windows = await h.sinceLastDone('Windows', 45, { count: 3, unit: 'weeks' }, '2026-10-12');
+    await followTemplate({ db, householdId: h.householdId }, h.dishes, 'wash-up');
+    await followTemplate({ db, householdId: h.householdId }, windows, 'clean-windows');
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.alex] });
+    const own = { householdId: h.householdId, memberId: h.alex };
+    const at = new Date('2026-10-08T07:00:00Z');
+    await h.inIt(async (tx) => {
+      await tx.insert(taskConstraints).values({ ...own, taskId: windows, constraint: 'excluded' });
+      await tx
+        .insert(comparisons)
+        .values({ ...own, harderTaskId: windows, easierTaskId: h.dishes, answeredAt: at });
+      await tx.insert(activityLog).values({
+        householdId: h.householdId,
+        at,
+        actorId: h.robin,
+        action: 'assignment.given',
+        subjectId: h.alex,
+        taskTemplate: 'wash-up',
+      });
+      const { rows } = await tx.execute<{ id: string }>(sql`
+        select a.id from assignments a join occurrences o on o.id = a.occurrence_id
+        order by o.date limit 2`);
+      const [give = '', take = ''] = rows.map(({ id }) => id);
+      const swap = { householdId: h.householdId, fromMember: h.alex, toMember: h.robin };
+      await tx
+        .insert(swaps)
+        .values({ ...swap, give, take, status: 'accepted', proposedAt: at, answeredAt: at });
+    });
+    const account = await accountOf(h, h.alex);
+    const membership = async () => (await exported(h, account)).households[0]?.memberships[0];
+
+    const file = await membership();
+    expect(file).toMatchObject({
+      constraints: [{ task: 'The clean-windows' }],
+      completions: [{ task: 'The wash-up' }],
+      swaps: [{ give: { task: 'The wash-up' }, take: { task: 'The wash-up' } }],
+      burdens: { answers: [{ harder: 'The clean-windows', easier: 'The wash-up' }] },
+    });
+    expect(file?.assignments).toHaveLength(4);
+    for (const assignment of file?.assignments ?? []) {
+      expect(assignment).toMatchObject({ task: 'The wash-up' });
+    }
+    expect(file?.burdens.estimates.map(({ task }) => task).toSorted()).toEqual([
+      'The clean-windows',
+      'The wash-up',
+    ]);
+    expect(file?.activity).toContainEqual(
+      expect.objectContaining({ action: 'assignment.given', task: 'The wash-up' }),
+    );
+
+    // Renamed, it shows as typed; the log keeps the name it had then.
+    await h.inIt((tx) => tx.update(tasks).set({ name: 'Pans' }).where(eq(tasks.id, h.dishes)));
+    const renamed = await membership();
+    expect(renamed).toMatchObject({ completions: [{ task: 'Pans' }] });
+    expect(renamed?.activity).toContainEqual(
+      expect.objectContaining({ action: 'assignment.given', task: 'The wash-up' }),
+    );
+  });
+
+  it('holds nothing of anyone else’s but the name the household shows (ADR-0018 §1, §3)', async () => {
+    const h = await published();
+    const { householdId } = h;
+    // Robin's: an account, a share, days away, an answer, a completion and a log entry of their own.
+    const other = { householdId, memberId: h.robin };
+    await h.share(h.robin, 37);
+    await h.absent(h.robin, '2027-02-03', '2027-02-04');
+    const windows = await h.sinceLastDone('Windows', 45, { count: 3, unit: 'weeks' }, '2026-10-12');
+    await h.inIt(async (tx) => {
+      await tx.insert(shareChanges).values({ ...other, fromWeek: '2026-10-12', percent: 37 });
+      await tx.insert(temporaryShares).values({
+        ...other,
+        firstDay: '2027-02-05',
+        lastDay: '2027-02-06',
+        percent: 38,
+      });
+      await tx.insert(comparisons).values({
+        ...other,
+        harderTaskId: windows,
+        easierTaskId: h.dishes,
+        answeredAt: new Date('2026-10-08T06:07:08Z'),
+      });
+      await tx.insert(ledgerEntries).values({
+        ...other,
+        kind: 'settlement',
+        week: thisWeek,
+        change: 98.75,
+        at: new Date('2026-10-08T06:07:08Z'),
+      });
+      await tx.insert(activityLog).values([
+        {
+          householdId,
+          at: new Date('2026-10-08T06:07:08Z'),
+          actorId: h.robin,
+          action: 'share.changed',
+          subjectId: h.alex,
+        },
+        {
+          householdId,
+          at: new Date('2026-10-08T06:07:09Z'),
+          actorId: h.robin,
+          action: 'share.changed',
+          subjectId: h.robin,
+        },
+      ]);
+    });
+    // Alex only logs this one, for Robin.
+    h.clock.advance({ minutes: 11 });
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.robin] });
+
+    const file = await exported(h, await accountOf(h, h.alex));
+    const [membership] = file.households[0]?.memberships ?? [];
+    expect(membership?.activity).toHaveLength(3);
+    // The last two are of the same moment, in any order.
+    expect(membership?.activity).toEqual(
+      expect.arrayContaining([
+        // Not the change of Robin's own share, which Robin made and Alex has no part in.
+        { action: 'share.changed', at: '2026-10-08', by: { name: 'Robin' }, member: { me: true } },
+        {
+          action: 'completion.picked-up',
+          at: '2026-10-08',
+          by: { name: 'Robin' },
+          member: { me: true },
+        },
+        {
+          action: 'completion.logged',
+          at: '2026-10-08',
+          by: { me: true },
+          member: { name: 'Robin' },
+        },
+      ]),
+    );
+    // The day it was done only: the exact time is Robin's.
+    expect(membership?.completions).toEqual([
+      {
+        task: 'Dishes',
+        date: '2026-10-08',
+        at: '2026-10-08',
+        loggedBy: { me: true },
+        doneBy: [{ name: 'Robin' }],
+        points: null,
+      },
+    ]);
+    expect(membership?.burdens).toMatchObject({ answers: [] });
+    const text = JSON.stringify(file.households);
+    for (const theirs of ['robin-', '"percent":3', '2027-02', '98.75', '06:07', '08:11']) {
+      expect(text).not.toContain(theirs);
+    }
+    // No ids either.
+    expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+  });
+
+  it('orders activity entries that show only their day by day, and then the account’s own by time (ADR-0018 §3)', async () => {
+    const h = await published();
+    const { householdId, robin, alex } = h;
+    const to = { householdId, subjectId: alex };
+    const own = { householdId, actorId: alex, action: 'away.added' as const };
+    await h.inIt((tx) =>
+      tx.insert(activityLog).values([
+        { ...own, at: new Date('2026-10-08T05:00:00Z') },
+        { ...to, actorId: robin, action: 'share.changed', at: new Date('2026-10-08T06:00:00Z') },
+        // Alex's too, but about someone else, so it shows only its day.
+        {
+          ...own,
+          action: 'share.changed',
+          subjectId: robin,
+          at: new Date('2026-10-08T06:30:00Z'),
+        },
+        { ...own, at: new Date('2026-10-08T07:00:00Z') },
+        {
+          ...to,
+          actorId: robin,
+          action: 'completion.picked-up',
+          at: new Date('2026-10-08T08:00:00Z'),
+        },
+        // The next day in Brussels, though not yet in UTC.
+        { ...own, at: new Date('2026-10-08T22:30:00Z') },
+        { ...to, actorId: robin, action: 'share.changed', at: new Date('2026-10-09T06:00:00Z') },
+      ]),
+    );
+    const file = await exported(h, await accountOf(h, alex));
+    const activity = file.households[0]?.memberships[0]?.activity as {
+      action: string;
+      at: string;
+    }[];
+    expect(activity.map(({ action, at }) => [action, at])).toEqual([
+      ['completion.picked-up', '2026-10-08'],
+      ['share.changed', '2026-10-08'],
+      ['share.changed', '2026-10-08'],
+      ['away.added', '2026-10-08T05:00:00.000Z'],
+      ['away.added', '2026-10-08T07:00:00.000Z'],
+      ['share.changed', '2026-10-09'],
+      ['away.added', '2026-10-08T22:30:00.000Z'],
+    ]);
+  });
+
+  it('orders completions that show only their day by day, and then the account’s own by time (ADR-0018 §3)', async () => {
+    const h = await published();
+    const { householdId, robin, alex } = h;
+    await h.inIt(async (tx) => {
+      const { rows } = await tx.execute<{ id: string; plan: string }>(sql`
+        select o.id, a.plan_id as plan from assignments a join occurrences o on o.id = a.occurrence_id
+        order by o.date`);
+      const [first = '', second = '', third = '', fourth = ''] = rows.map(({ id }) => id);
+      const planId = rows[0]?.plan ?? '';
+      // Alex logs them all, the first and third for Robin.
+      for (const [occurrenceId, doer, at] of [
+        [second, alex, '2026-10-08T05:00:00Z'],
+        [third, robin, '2026-10-08T06:00:00Z'],
+        [fourth, alex, '2026-10-08T07:00:00Z'],
+        [first, robin, '2026-10-08T08:00:00Z'],
+      ] as const) {
+        const [completion] = await tx
+          .insert(completions)
+          .values({ householdId, occurrenceId, planId, loggedBy: alex, at: new Date(at) })
+          .returning({ id: completions.id });
+        if (!completion) throw new Error('No completion');
+        await tx
+          .insert(completionCredits)
+          .values({ householdId, completionId: completion.id, memberId: doer, points: 20 });
+      }
+    });
+    const file = await exported(h, await accountOf(h, alex));
+    const listed = file.households[0]?.memberships[0]?.completions as {
+      date: string;
+      at: string;
+    }[];
+    expect(listed.map(({ date, at }) => [date, at])).toEqual([
+      ['2026-10-08', '2026-10-08'],
+      ['2026-10-10', '2026-10-08'],
+      ['2026-10-09', '2026-10-08T05:00:00.000Z'],
+      ['2026-10-11', '2026-10-08T07:00:00.000Z'],
+    ]);
+  });
+
+  it('is only ever one the account has something in (ADR-0008 §9)', async () => {
+    const ash = await published();
+    const birch = await plannedHousehold(db);
+    await birch.inIt((tx) => tx.update(households).set({ name: 'Birch Row' }));
+    const names = async (h: PlannedHousehold, member: string) =>
+      (await exported(h, await accountOf(h, member))).households.map(({ name }) => name);
+    expect(await names(ash, ash.alex)).toEqual(['Ash Lane']);
+    expect(await names(birch, birch.alex)).toEqual(['Birch Row']);
+    // An account in no household has none.
+    const [stranger] = await db
+      .insert(accounts)
+      .values({ name: 'Sam', email: 'sam@example.org', culture: 'en-BE' })
+      .returning();
+    expect((await exported(ash, stranger?.id ?? '')).households).toEqual([]);
+  });
+
+  it('gives only the day of what was done to someone whose profile is gone (ADR-0012 §6)', async () => {
+    const h = await published();
+    const at = new Date('2026-10-08T06:07:08Z');
+    const entry = { householdId: h.householdId, at, actorId: h.robin };
+    await h.inIt((tx) =>
+      tx.insert(activityLog).values([
+        { ...entry, action: 'profile.corrected' },
+        { ...entry, action: 'away.added' },
+      ]),
+    );
+    const file = await exported(h, await accountOf(h, h.robin));
+    const [membership] = file.households[0]?.memberships ?? [];
+    expect(membership?.activity).toHaveLength(2);
+    expect(membership?.activity).toEqual(
+      expect.arrayContaining([
+        {
+          action: 'profile.corrected',
+          at: '2026-10-08',
+          by: { me: true },
+          member: { formerMember: true },
+        },
+        // Done to nobody, so the time is their own.
+        { action: 'away.added', at: at.toISOString(), by: { me: true } },
+      ]),
+    );
+  });
+
+  it('lists what was set before the start whole for who started it, and else only what is about them', async () => {
+    const h = await published();
+    await h.inIt((tx) =>
+      tx.insert(activityLog).values({
+        householdId: h.householdId,
+        at: new Date('2026-10-05T06:07:08Z'),
+        actorId: h.robin,
+        action: 'household.started',
+        setBeforeStart: { shares: [h.robin, h.alex], daysAway: [h.robin], profiles: [h.alex] },
+      }),
+    );
+    const activity = async (member: string) =>
+      (await exported(h, await accountOf(h, member))).households[0]?.memberships[0]?.activity;
+    expect(await activity(h.robin)).toEqual([
+      {
+        action: 'household.started',
+        at: '2026-10-05T06:07:08.000Z',
+        by: { me: true },
+        setBeforeStart: [
+          { what: 'shares', for: [{ me: true }, { name: 'Alex' }] },
+          { what: 'daysAway', for: [{ me: true }] },
+          { what: 'profiles', for: [{ name: 'Alex' }] },
+        ],
+      },
+    ]);
+    expect(await activity(h.alex)).toEqual([
+      {
+        action: 'household.started',
+        at: '2026-10-05',
+        by: { name: 'Robin' },
+        setBeforeStart: [
+          { what: 'shares', for: [{ me: true }] },
+          { what: 'profiles', for: [{ me: true }] },
+        ],
+      },
+    ]);
+  });
+});
+
+describe('a household the account has left (ADR-0018 §2, clarification)', () => {
+  it('stays in the export, up to when the membership ended, closed or not', async () => {
+    const h = await published();
+    const alex = await accountOf(h, h.alex);
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.alex] });
+    h.clock.advance({ hours: 1 });
+    expect(await leaveHousehold(h.adult, { shownAs: 'former member' })).toMatchObject({ ok: true });
+    h.clock.advance({ hours: 1 });
+    // Afterwards, a head undoes what they did, and the household closes.
+    await h.inIt(async (tx) => {
+      await tx.insert(activityLog).values({
+        householdId: h.householdId,
+        at: new Date(h.clock.now().epochMilliseconds),
+        actorId: h.robin,
+        action: 'completion.undone',
+        subjectId: h.alex,
+      });
+      await tx.update(households).set({ closedAt: new Date() });
+    });
+    const file = await exported(h, alex);
+    expect(file.households).toMatchObject([
+      {
+        name: 'Ash Lane',
+        memberships: [
+          {
+            name: 'Alex',
+            leftOn: '2026-10-08',
+            shownAs: 'former member',
+            completions: [{ task: 'Dishes', loggedBy: { me: true }, doneBy: [{ me: true }] }],
+            burdens: { answers: [], estimates: [] },
+            activity: [],
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('says that a head removed them and when, not which head (ADR-0018 §5)', async () => {
+    const h = await published();
+    const alex = await accountOf(h, h.alex);
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.alex] });
+    expect(await removeMember({ ...h.head, recentSignIn: true }, { member: h.alex })).toEqual({
+      ok: true,
+    });
+    const file = await exported(h, alex);
+    expect(file.households[0]?.memberships).toMatchObject([
+      {
+        leftOn: '2026-10-08',
+        activity: [{ action: 'member.removed', at: '2026-10-08', member: { me: true } }],
+      },
+    ]);
+    expect(JSON.stringify(file)).not.toContain('Robin');
+  });
+
+  it('names nobody else in it, in any part, once the account has left (ADR-0012 §6, clarification)', async () => {
+    const h = await published();
+    const alex = await accountOf(h, h.alex);
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.robin, h.alex] });
+    const at = new Date(h.clock.now().epochMilliseconds);
+    await h.inIt(async (tx) => {
+      const { rows } = await tx.execute<{ id: string }>(sql`
+        select a.id from assignments a join occurrences o on o.id = a.occurrence_id
+        order by o.date limit 1`);
+      const [give] = rows;
+      if (!give) throw new Error('No assignment');
+      await tx.insert(swaps).values({
+        householdId: h.householdId,
+        fromMember: h.alex,
+        toMember: h.robin,
+        give: give.id,
+        status: 'declined',
+        proposedAt: at,
+        answeredAt: at,
+      });
+      await tx.insert(activityLog).values([
+        {
+          householdId: h.householdId,
+          at,
+          actorId: h.robin,
+          action: 'share.changed',
+          subjectId: h.alex,
+        },
+        // Whose profile is gone: they show no differently either.
+        { householdId: h.householdId, at, actorId: h.alex, action: 'profile.corrected' },
+      ]);
+    });
+    const shared = await exported(h, alex);
+    expect(shared.households[0]?.memberships).toMatchObject([
+      {
+        completions: [{ doneBy: [{ me: true }, { name: 'Robin' }] }],
+        swaps: [{ from: { me: true }, to: { name: 'Robin' } }],
+      },
+    ]);
+    expect(JSON.stringify(shared.households)).toContain('formerMember');
+
+    await leaveHousehold(h.adult, { shownAs: 'name' });
+    const left = await exported(h, alex);
+    expect(left.households).toMatchObject([
+      {
+        name: 'Ash Lane',
+        memberships: [
+          {
+            name: 'Alex',
+            completions: [
+              {
+                loggedBy: { me: true },
+                doneBy: [{ me: true }, { member: true }],
+              },
+            ],
+            swaps: [{ from: { me: true }, to: { member: true } }],
+            activity: expect.arrayContaining([
+              expect.objectContaining({ by: { member: true }, member: { me: true } }),
+              expect.objectContaining({ by: { me: true }, member: { member: true } }),
+            ]) as unknown,
+          },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(left)).not.toMatch(/Robin|formerMember/);
+    // Robin, who is still in it, sees Alex by the name they chose to keep.
+    const robins = await exported(h, await accountOf(h, h.robin));
+    expect(JSON.stringify(robins.households)).toContain('{"name":"Alex"}');
+  });
+
+  it('holds both memberships of someone who came back, who shares it again', async () => {
+    const h = await published();
+    const alex = await accountOf(h, h.alex);
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.robin, h.alex] });
+    await leaveHousehold(h.adult, { shownAs: 'name' });
+    await inHousehold(db, h.householdId, (tx) =>
+      tx.insert(members).values({
+        householdId: h.householdId,
+        name: 'Lex',
+        role: 'adult',
+        accountId: alex,
+        joinedAt: new Date('2026-10-20T08:00:00Z'),
+      }),
+    );
+    expect((await exported(h, alex)).households).toMatchObject([
+      {
+        memberships: [
+          {
+            name: 'Alex',
+            leftOn: '2026-10-08',
+            shownAs: 'name',
+            completions: [{ doneBy: [{ me: true }, { name: 'Robin' }] }],
+          },
+          { name: 'Lex', leftOn: null, joinedOn: '2026-10-20' },
+        ],
+      },
+    ]);
+  });
+});
+
+describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarification)', () => {
+  it('are in the export with the consents it gave, by name while it is in the household', async () => {
+    const h = await plannedHousehold(db);
+    const { householdId } = h;
+    const robin = await accountOf(h, h.robin);
+    await h.inIt(async (tx) => {
+      const [kim] = await tx
+        .insert(members)
+        .values({ householdId, name: 'Kim', role: 'child', birthDate: '2016-03-01' })
+        .returning();
+      if (!kim) throw new Error('No child');
+      await tx.insert(profileGuardians).values({ householdId, memberId: kim.id, accountId: robin });
+      await tx.insert(parentalConsents).values({
+        householdId,
+        memberId: kim.id,
+        givenBy: robin,
+        givenAt: new Date('2026-10-08T08:00:00Z'),
+        text: 'I agree.',
+        language: 'en',
+      });
+      await tx.insert(absences).values({
+        householdId,
+        memberId: kim.id,
+        firstDay: '2026-11-01',
+        lastDay: '2026-11-02',
+      });
+    });
+    const answersFor = (child: object) => ({
+      guardianOf: [child],
+      consentsGiven: [
+        { child, givenAt: '2026-10-08T08:00:00.000Z', text: 'I agree.', language: 'en' },
+      ],
+    });
+    const file = await exported(h, robin);
+    expect(file.households).toMatchObject([answersFor({ name: 'Kim' })]);
+    // Nothing else of the child's: neither a birth date nor days away.
+    expect(JSON.stringify(file)).not.toMatch(/2016-03-01|2026-11-0/);
+
+    // Leaving before there was any history deletes their profile, yet they still answer for Kim.
+    await leaveHousehold(h.head, { shownAs: 'former member' });
+    expect((await exported(h, robin)).households).toEqual([
+      { name: 'Ash Lane', memberships: [], ...answersFor({ member: true }) },
+    ]);
+  });
+
+  it('are in it without their name once their profile is deleted, with the consents it gave (ADR-0012 §2, clarification)', async () => {
+    const h = await plannedHousehold(db);
+    const { householdId } = h;
+    const robin = await accountOf(h, h.robin);
+    const kim = await h.inIt(async (tx) => {
+      const [child] = await tx
+        .insert(members)
+        .values({ householdId, name: 'Kim', role: 'child', birthDate: '2016-03-01' })
+        .returning({ id: members.id });
+      if (!child) throw new Error('No child');
+      const memberId = child.id;
+      await tx.insert(profileGuardians).values({ householdId, memberId, accountId: robin });
+      await tx.insert(parentalConsents).values({
+        householdId,
+        memberId,
+        givenBy: robin,
+        givenAt: new Date('2026-10-08T08:00:00Z'),
+        text: 'I agree.',
+        language: 'en',
+      });
+      return memberId;
+    });
+    expect(await deleteProfile({ ...h.head, recentSignIn: true }, { member: kim })).toEqual({
+      ok: true,
+    });
+    const file = await exported(h, robin);
+    expect(file.households).toMatchObject([
+      {
+        guardianOf: [],
+        consentsGiven: [
+          {
+            child: { formerMember: true },
+            givenAt: '2026-10-08T08:00:00.000Z',
+            text: 'I agree.',
+            language: 'en',
+          },
+        ],
+      },
+    ]);
+    // What the record keeps is shown to nobody, guardians included.
+    expect(JSON.stringify(file)).not.toMatch(/Kim|2016-03-01/);
+  });
+
+  it('leave the consents it gave once their household is deleted, without its name (ADR-0012 §5, §6, clarifications)', async () => {
+    const h = await plannedHousehold(db);
+    const { householdId } = h;
+    const robin = await accountOf(h, h.robin);
+    const alex = await accountOf(h, h.alex);
+    await h.inIt(async (tx) => {
+      const [kim] = await tx
+        .insert(members)
+        .values({ householdId, name: 'Kim', role: 'child', birthDate: '2016-03-01' })
+        .returning({ id: members.id });
+      if (!kim) throw new Error('No child');
+      const child = { householdId, memberId: kim.id };
+      await tx.insert(profileGuardians).values({ ...child, accountId: robin });
+      await tx.insert(parentalConsents).values({
+        ...child,
+        givenBy: robin,
+        givenAt: new Date('2026-10-08T08:00:00Z'),
+        text: 'I agree.',
+        language: 'en',
+      });
+      const closedAt = new Date(h.clock.now().epochMilliseconds);
+      await tx.update(households).set({ closedAt });
+    });
+    h.clock.advance({ hours: 14 * 24 + 1 });
+    const worker = { db, clock: h.clock, logger: recordingLogger() };
+    await deleteClosedHouseholds(worker);
+    // One it is in comes first, by its name.
+    const birch = await plannedHousehold(db);
+    await birch.inIt((tx) =>
+      tx.update(members).set({ accountId: robin }).where(eq(members.id, birch.robin)),
+    );
+    const file = await exported(h, robin);
+    expect(file.households).toMatchObject([{ name: 'Ash Lane' }, { name: null }]);
+    expect(file.households[1]).toEqual({
+      name: null,
+      memberships: [],
+      guardianOf: [],
+      consentsGiven: [
+        {
+          child: { member: true },
+          givenAt: '2026-10-08T08:00:00.000Z',
+          text: 'I agree.',
+          language: 'en',
+        },
+      ],
+    });
+    expect(JSON.stringify(file)).not.toMatch(/Kim|2016-03-01/);
+    // Nothing of it for who gave none, nor for anyone once the records' year is over.
+    expect((await exported(h, alex)).households).toEqual([]);
+    h.clock.advance({ hours: 366 * 24 });
+    await deleteExpiredConsents(worker);
+    expect((await exported(h, robin)).households).toMatchObject([{ name: 'Ash Lane' }]);
+  });
+});

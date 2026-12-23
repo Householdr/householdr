@@ -51,8 +51,6 @@ const founded = async () => {
   return { context, membership: membershipOf, taskId: task.taskId };
 };
 
-const on = { flags: { tasks: true } };
-
 const opened = async (locals: object, task: string) => {
   try {
     return await load({ locals, params: { task } } as unknown as Parameters<typeof load>[0]);
@@ -93,7 +91,7 @@ describe('changing a one-off task (ADR-0006 §3, clarification)', () => {
   it('shows the member who added it the one-off as it is now, and the days it can move to', async () => {
     const { membership, taskId } = await founded();
     // The test clock reads 10:00 on 8 October 2026 in Brussels.
-    expect(await opened({ ...on, membership }, taskId)).toEqual({
+    expect(await opened({ membership }, taskId)).toEqual({
       household: 'Ash Lane',
       oneOff: { ...shelf, id: taskId, deadline: '', version: 1 },
       dates: { earliest: '2026-10-08', latest: '2027-10-08' },
@@ -103,16 +101,16 @@ describe('changing a one-off task (ADR-0006 §3, clarification)', () => {
   it('saves it, with a deadline or without', async () => {
     const { membership, taskId } = await founded();
     const changed = { ...form, name: 'Fix the shelves', deadline: '2026-10-30' };
-    expect(await saved({ ...on, membership }, taskId, changed)).toEqual({ saved: true });
-    expect(await opened({ ...on, membership }, taskId)).toMatchObject({
+    expect(await saved({ membership }, taskId, changed)).toEqual({ saved: true });
+    expect(await opened({ membership }, taskId)).toMatchObject({
       oneOff: { name: 'Fix the shelves', deadline: '2026-10-30', version: 2 },
     });
-    expect(
-      await saved({ ...on, membership }, taskId, { ...changed, version: '2', deadline: '' }),
-    ).toEqual({
-      saved: true,
-    });
-    expect(await opened({ ...on, membership }, taskId)).toMatchObject({
+    expect(await saved({ membership }, taskId, { ...changed, version: '2', deadline: '' })).toEqual(
+      {
+        saved: true,
+      },
+    );
+    expect(await opened({ membership }, taskId)).toMatchObject({
       oneOff: { deadline: '', version: 3 },
     });
   });
@@ -120,7 +118,7 @@ describe('changing a one-off task (ADR-0006 §3, clarification)', () => {
   it('keeps what was typed, and names the fields that won’t do (UI-10)', async () => {
     const { membership, taskId } = await founded();
     const typed = { ...form, duration: '0', deadline: '2026-10-13' };
-    const refused = await saved({ ...on, membership }, taskId, typed);
+    const refused = await saved({ membership }, taskId, typed);
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 400,
       data: { invalid: ['duration', 'deadline'], values: { ...typed, version: 1 } },
@@ -130,7 +128,7 @@ describe('changing a one-off task (ADR-0006 §3, clarification)', () => {
   it('saves nothing changed since, and gives the one-off now (ADR-0019 §5)', async () => {
     const { context, membership, taskId } = await founded();
     await editOneOff(context, { ...shelf, taskId, version: 1, name: 'Fix the shelves' });
-    const late = await saved({ ...on, membership }, taskId, { ...form, duration: '45' });
+    const late = await saved({ membership }, taskId, { ...form, duration: '45' });
     expect(isActionFailure(late) && late).toMatchObject({
       status: 409,
       data: {
@@ -142,20 +140,17 @@ describe('changing a one-off task (ADR-0006 §3, clarification)', () => {
 
   it('is forbidden to another adult, and not found for no one-off of the household (TEST-4)', async () => {
     const { membership, taskId } = await founded();
-    expect(await opened({ ...on, membership: someoneElse(membership) }, taskId)).toBe(403);
-    expect(await saved({ ...on, membership: someoneElse(membership) }, taskId, form)).toBe(403);
+    expect(await opened({ membership: someoneElse(membership) }, taskId)).toBe(403);
+    expect(await saved({ membership: someoneElse(membership) }, taskId, form)).toBe(403);
     const theirs = await founded();
     for (const task of [theirs.taskId, crypto.randomUUID(), 'shelf']) {
-      expect(await opened({ ...on, membership }, task)).toBe(404);
-      expect(await saved({ ...on, membership }, task, form)).toBe(404);
+      expect(await opened({ membership }, task)).toBe(404);
+      expect(await saved({ membership }, task, form)).toBe(404);
     }
   });
 
-  it('is not found until the tasks’ flag is on (CODE-20), or outside a household', async () => {
-    const { membership, taskId } = await founded();
-    const off = { flags: { tasks: false } };
-    expect(await opened({ ...off, membership }, taskId)).toBe(404);
-    expect(await saved({ ...off, membership }, taskId, form)).toBe(404);
-    expect(await opened({ ...on, membership: null }, taskId)).toBe(404);
+  it('is not found outside a household', async () => {
+    const { taskId } = await founded();
+    expect(await opened({ membership: null }, taskId)).toBe(404);
   });
 });

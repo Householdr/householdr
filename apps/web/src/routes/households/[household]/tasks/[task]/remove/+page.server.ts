@@ -3,15 +3,15 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { scheduleData } from '#lib/task-schedule.js';
 import { windowData } from '#lib/task-window.js';
+import { nameOf, namesOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * The household's context for the member removing one of its tasks; the guard has checked that
- * they are one of its members (ADR-0017 §2). The page exists only while the tasks' release flag is
- * on (CODE-20).
+ * The household's context for the member removing one of its tasks; the guard has checked that they
+ * are one of its members (ADR-0017 §2).
  */
 async function householdContext(locals: App.Locals) {
-  if (!locals.flags.tasks || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }
@@ -22,10 +22,11 @@ async function householdContext(locals: App.Locals) {
  */
 const shown = (task: EditableTask) => ({
   ...task,
+  name: nameOf(task),
   start: task.start.toString(),
   window: task.window && windowData(task.window),
   schedule: task.schedule && scheduleData(task.schedule),
-  sharedWith: task.sharedWith.map(({ name }) => name),
+  sharedWith: namesOf(task.sharedWith),
   // Its link is the form's to show, by the task's id.
   linkedTo: undefined,
 });

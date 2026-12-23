@@ -1,0 +1,209 @@
+<script lang="ts">
+  import { enhance, type SubmitFunction } from '$app/forms';
+  import { resolve } from '$app/paths';
+  import { tick } from 'svelte';
+  import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import { Button } from '#lib/components/ui/button/index.js';
+  import { Input } from '#lib/components/ui/input/index.js';
+  import { Label } from '#lib/components/ui/label/index.js';
+  import { useFormerHouseholds } from '#lib/hooks/use-former-households.svelte.js';
+  import { m } from '#lib/paraglide/messages.js';
+  import type { PageProps } from './$types';
+
+  let { data, form }: PageProps = $props();
+  /** What the form shows: what was typed when saving didn't work, the saved name otherwise. */
+  const values = $derived(form?.values ?? data.details);
+  /** Why the name wasn't accepted, next to its field (UI-10). */
+  const problem = $derived(form?.invalid ? m['account.name-invalid']() : undefined);
+
+  const former = useFormerHouseholds(
+    () => data,
+    () => form?.shown,
+  );
+
+  let dataHeading: HTMLHeadingElement | undefined = $state();
+  // Once a copy is asked for, its button leaves, so the focus goes to the section's heading, above
+  // what happens now (UI-7), also when it's to confirm it's them first. When it is refused, the
+  // error summary takes it.
+  const askExport: SubmitFunction =
+    () =>
+    async ({ result, update }) => {
+      await update();
+      await tick();
+      if (result.type === 'success' || result.type === 'redirect') dataHeading?.focus();
+    };
+</script>
+
+<svelte:head>
+  <title>{m['account.page-title']()}</title>
+</svelte:head>
+
+<main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
+  <h1 class="text-2xl font-semibold">{m['account.title']()}</h1>
+
+  <!-- A new summary for every attempt, so it takes the focus again. -->
+  {#key form}
+    {#if form?.conflict}
+      <ErrorSummary heading={m['account.failed']()} message={m['account.conflict']()} />
+      <!-- The name as saved now, to compare with what is still in the form (ADR-0019 §5). -->
+      <p class="rounded-lg border p-4 wrap-break-word">
+        {m['account.name-now']({ name: form.conflict })}
+      </p>
+    {:else if problem}
+      <ErrorSummary
+        heading={m['account.failed']()}
+        message={m['household-setup.check']()}
+        fields={[{ id: 'name', problem }]}
+      />
+    {/if}
+  {/key}
+
+  <p role="status" class="empty:hidden">{form?.saved ? m['account.saved']() : ''}</p>
+
+  <form method="POST" action="?/name" use:enhance class="flex flex-col gap-4">
+    <input type="hidden" name="version" value={values.version} />
+    <div class="flex flex-col gap-2">
+      <Label for="name">{m['account.name']()}</Label>
+      <Input
+        id="name"
+        name="name"
+        autocomplete="name"
+        required
+        maxlength={100}
+        value={values.name}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? 'name-hint name-problem' : 'name-hint'}
+      />
+      <p id="name-hint" class="text-sm text-muted-foreground">{m['account.name-hint']()}</p>
+      <FieldProblem id="name-problem" {problem} />
+    </div>
+    <Button type="submit">{m['account.save-name']()}</Button>
+  </form>
+
+  <dl class="flex flex-col gap-1">
+    <dt class="text-sm font-medium">{m['account.email']()}</dt>
+    <dd class="wrap-break-word">{data.details.email}</dd>
+  </dl>
+  {#if data.flags['email-change']}
+    <a
+      href={resolve('/security#email')}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['account.change-email']()}
+    </a>
+  {/if}
+
+  {#if former.households.length > 0 || former.problem}
+    <section aria-labelledby="former-title" class="flex flex-col gap-4">
+      <h2 id="former-title" class="text-lg font-semibold">{m['account.former-title']()}</h2>
+      {#key form}
+        {#if former.problem}
+          <ErrorSummary heading={m['account.former-failed']()} message={former.problem} />
+          <!-- The choice as saved now, to compare with the one still in the form (ADR-0019 §5). -->
+          {#if former.now}
+            <p class="rounded-lg border p-4 wrap-break-word">{former.now}</p>
+          {/if}
+        {/if}
+      {/key}
+      <p role="status" class="wrap-break-word empty:hidden">{former.saved}</p>
+      {#if former.households.length > 0}
+        <p>{m['account.former-intro']()}</p>
+      {/if}
+      {#each former.households as household (household.member)}
+        <form
+          method="POST"
+          action="?/shown"
+          use:enhance={former.save}
+          class="flex flex-col gap-4 rounded-lg border p-4"
+        >
+          <input type="hidden" name="household" value={household.householdId} />
+          <input type="hidden" name="member" value={household.member} />
+          <input type="hidden" name="version" value={household.version} />
+          <fieldset
+            aria-describedby="until-{household.member}"
+            class="flex min-w-0 flex-col gap-2 wrap-break-word"
+          >
+            <legend class="mb-2 font-semibold wrap-anywhere">{household.legend}</legend>
+            <p id="until-{household.member}" class="text-sm text-muted-foreground">
+              {household.until}
+            </p>
+            {#each household.options as option (option.value)}
+              <!-- The label around the radio makes the whole line its target (UI-8). -->
+              <label class="flex min-h-11 items-center gap-3">
+                <input
+                  type="radio"
+                  name="shownAs"
+                  value={option.value}
+                  required
+                  checked={option.checked}
+                  class="size-5 shrink-0 accent-primary"
+                />
+                <span class="min-w-0 wrap-break-word">{option.label}</span>
+              </label>
+            {/each}
+          </fieldset>
+          <!-- Described by the day too, which tells two stays in one household apart. -->
+          <Button
+            type="submit"
+            variant="outline"
+            aria-describedby="until-{household.member}"
+            class="h-auto min-h-11 whitespace-normal"
+          >
+            <span class="min-w-0 wrap-break-word">{household.save}</span>
+          </Button>
+        </form>
+      {/each}
+    </section>
+  {/if}
+
+  {#if data.dataExport}
+    <section aria-labelledby="data-title" class="flex flex-col gap-4">
+      <h2 id="data-title" tabindex="-1" bind:this={dataHeading} class="text-lg font-semibold">
+        {m['account.data-title']()}
+      </h2>
+      {#key form}
+        {#if form?.exportLater}
+          <ErrorSummary heading={m['account.data-failed']()} message={m['account.data-later']()} />
+        {/if}
+      {/key}
+      <p>{m['account.data-intro']()}</p>
+      <p role="status" class="empty:hidden">
+        {data.dataExport.state === 'preparing' ? m['account.data-preparing']() : ''}
+      </p>
+      {#if data.dataExport.state === 'ready' || data.dataExport.state === 'downloaded'}
+        <p>{m['account.data-ready']()}</p>
+      {/if}
+      {#if data.dataExport.state !== 'preparing' && data.dataExport.confirm}
+        <!-- Asking for a copy and downloading it need a recent sign-in (ADR-0010 §6,
+             clarification); the security page says so. -->
+        <p>{m['remove.confirm']()}</p>
+        <a
+          href={resolve('/security?confirm=data-export')}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['remove.confirm-link']()}
+        </a>
+      {:else}
+        {#if data.dataExport.state === 'ready' || data.dataExport.state === 'downloaded'}
+          <Button href={resolve('/account/export')} data-sveltekit-reload>
+            {m['account.data-download']()}
+          </Button>
+        {/if}
+        {#if data.dataExport.state === 'none' || data.dataExport.state === 'downloaded'}
+          <form method="POST" action="?/export" use:enhance={askExport} class="flex flex-col">
+            <Button type="submit" variant="outline">
+              {data.dataExport.state === 'none'
+                ? m['account.data-ask']()
+                : m['account.data-again']()}
+            </Button>
+          </form>
+        {/if}
+      {/if}
+    </section>
+  {/if}
+
+  <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
+    {m['notification-settings.back']()}
+  </a>
+</main>

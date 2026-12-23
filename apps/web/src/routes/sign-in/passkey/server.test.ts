@@ -1,4 +1,4 @@
-import { jobQueue, type JobQueue } from '@householdr/application';
+import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import {
   currentSession,
@@ -10,8 +10,10 @@ import {
   addTestPasskey,
   createTestAccount,
   testAuthenticator,
-  testSignInContext,
   type TestAuthenticator,
+  testPasswordFactor,
+  testSignInContext,
+  startTestQueue,
 } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -27,7 +29,7 @@ let context: PasskeysContext;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(context) }));
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = { ...test.context, queue, logger: recordingLogger() };
 });
 afterAll(async () => {
@@ -44,15 +46,7 @@ const on = {
   'password-reset': false,
   onboarding: false,
   passkeys: true,
-  'household-settings': false,
-  'activity-log': false,
-  shares: false,
   'two-factor': false,
-  tasks: false,
-  comparisons: false,
-  availability: false,
-  plans: false,
-  completions: false,
 };
 let next = 0;
 
@@ -71,7 +65,14 @@ const withPasskey = async () => {
   const { session } = await currentSession(test.context.auth, header);
   if (!session) throw new Error('No session');
   const authenticator = testAuthenticator();
-  await addTestPasskey(context, session, cookie, client, authenticator);
+  await addTestPasskey(
+    context,
+    session,
+    cookie,
+    client,
+    testPasswordFactor(password),
+    authenticator,
+  );
   return { session, authenticator };
 };
 

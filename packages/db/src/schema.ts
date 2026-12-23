@@ -1,5 +1,6 @@
 import {
   defaultPlanTimings,
+  type CatalogueArea,
   type Constraint,
   defaultRebalance,
   type HouseholdCalendar,
@@ -9,7 +10,9 @@ import {
   type PlanTask,
   type Reason,
   type RebalancePreset,
+  type ReminderKind,
   type Role,
+  type TemplateKey,
   type Timing,
   type UnassignedCause,
 } from '@householdr/domain';
@@ -134,6 +137,10 @@ export const members = pgTable(
     householdId: uuid()
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
+    /**
+     * As the household knows them; empty once a head deleted the profile, whose record then stays
+     * for the household's history alone (ADR-0012 §6).
+     */
     name: text().notNull(),
     role: text().$type<Role>().notNull(),
     birthDate: date(),
@@ -165,11 +172,29 @@ export const members = pgTable(
      */
     showsName: boolean().notNull().default(false),
     /**
+     * The account a former member had, for that account's own pages and export only: it gives it no
+     * access and no membership, and the household sees nothing of it (ADR-0018 §2, clarification).
+     * It goes with the account.
+     */
+    formerAccountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
+    /**
      * Whether the household's last head named them head as they left, and they haven't yet said
      * whether they take it on: they hold the role meanwhile, and declining passes it on (ADR-0018
      * §2, clarification).
      */
     namedHead: boolean().notNull().default(false),
+    /**
+     * From when their next morning e-mail may list the day's reminders (ADR-0014 §5,
+     * clarification): the start of the day after the last was decided, or a few minutes on if it
+     * failed; none until the first is planned, nor while reminders aren't released. Never when one
+     * was sent (ADR-0012 §2).
+     */
+    remindersEmailAfter: timestamp({ withTimezone: true }),
+    /**
+     * Whether a head corrected someone else's profile, this one, before the household started: the
+     * start entry lists it, and starting clears this (ADR-0018 §5, clarification).
+     */
+    correctedBeforeStart: boolean().notNull().default(false),
     /** For versioned updates (CODE-14, ADR-0023 §1). */
     version: integer().notNull().default(1),
   },
@@ -178,9 +203,11 @@ export const members = pgTable(
     index('members_household').on(t.householdId),
     // One profile per household for an account (ADR-0010 §5).
     uniqueIndex('members_account').on(t.householdId, t.accountId),
+    index('members_former_account').on(t.formerAccountId),
     // What a row about a member refers to, so that it can only be about one of its own household.
     unique('members_household_member').on(t.householdId, t.id),
-    check('members_name', sql`${t.name} <> ''`),
+    // Only a deleted profile has none: a former member who can never show under a name.
+    check('members_name', sql`${t.name} <> '' or (${t.leftAt} is not null and not ${t.showsName})`),
     check('members_role', sql`${t.role} in ('head', 'adult', 'child')`),
     check('members_birth_date', sql`(${t.role} = 'child') = (${t.birthDate} is not null)`),
     check('members_share_percent', sql`${t.sharePercent} between 0 and 100`),
@@ -189,6 +216,8 @@ export const members = pgTable(
       'members_former',
       sql`${t.leftAt} is null or (${t.accountId} is null and ${t.sharePercent} is null)`,
     ),
+    // Only a former member has an account they had: a current one's is `account_id`.
+    check('members_former_account', sql`${t.formerAccountId} is null or ${t.leftAt} is not null`),
     // Only a current head can be one the last head named and who hasn't answered yet.
     check(
       'members_named_head',
@@ -253,16 +282,25 @@ export const profileGuardians = pgTable(
  * profile: who gave it, when, and the text they were shown, in its language (ADR-0010 §9, ADR-0012
  * §2). It is proof that is kept as long as the profile exists, plus one year (ADR-0012 §5,
  * clarification), so it is never deleted along with the profile, its household or the account
- * that gave it: deleting any of them is refused while the record is there, until the code that
- * deletes them keeps the record for its year.
+ * that gave it: the database refuses that while the record is of a profile. Deleting the profile
+ * detaches the record first, with the child's name and birth date in it (§2, clarification).
  */
 export const parentalConsents = pgTable(
   'parental_consents',
   {
     id: uuid().primaryKey().defaultRandom(),
     householdId: uuid().notNull(),
-    /** The child's profile. */
-    memberId: uuid().notNull(),
+    /** The child's profile; none once it is deleted. */
+    memberId: uuid(),
+    /**
+     * The child's name and birth date once their profile is deleted, so the record still proves who
+     * consented for which child (ADR-0012 §2, clarification). Shown to nobody. No birth date if
+     * they had none any more, as an adult.
+     */
+    childName: text(),
+    childBirthDate: date(),
+    /** When the profile was deleted, which starts the record's year (ADR-0012 §5, clarification). */
+    profileDeletedAt: timestamp({ withTimezone: true }),
     /** Who gave it: the account of an adult with parental responsibility for the child. */
     givenBy: uuid()
       .notNull()
@@ -282,6 +320,15 @@ export const parentalConsents = pgTable(
       foreignColumns: [members.householdId, members.id],
     }).onDelete('restrict'),
     index('parental_consents_household_member').on(t.householdId, t.memberId),
+    // Of a profile, or of a deleted one, by the child's name. Each side is true or false, never
+    // null, which a check would let through.
+    check(
+      'parental_consents_child',
+      sql`(${t.memberId} is not null and ${t.childName} is null and ${t.childBirthDate} is null
+          and ${t.profileDeletedAt} is null)
+        or (${t.memberId} is null and ${t.childName} is not null and ${t.childName} <> ''
+          and ${t.profileDeletedAt} is not null)`,
+    ),
     check('parental_consents_text', sql`${t.text} <> ''`),
     check('parental_consents_language', sql`${t.language} ~ '^[a-z]{2,3}(-[A-Z]{2})?$'`),
   ],
@@ -406,6 +453,11 @@ export type ActivityAction =
    */
   | 'member.removed'
   /**
+   * Once it has started, a head corrected the profile of its subject: a name, role or birth date,
+   * never which or to what (ADR-0012 §6, ADR-0018 §5).
+   */
+  | 'profile.corrected'
+  /**
    * A member added a one-off task, named by its name, which every member sees in the task list
    * anyway (ADR-0006 §3, ADR-0018 §5, clarifications).
    */
@@ -435,22 +487,24 @@ const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given
 const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.picked-up',
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
-  'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered'`);
+  'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected'`);
 
 /**
  * What was set before the household started, which its start entry lists
  * (ADR-0007 §2, ADR-0018 §5, clarifications): whose share a head set, as a share of their own or a
- * temporary one, and for which profiles without an account days away were planned, by a head
- * acting for them. Member ids only, never a value: no share, no day. After the start, each such
- * change is an entry of its own, naming its subject.
+ * temporary one, for which profiles without an account days away were planned, by a head acting for
+ * them, and whose profile a head corrected. Member ids only, never a value: no share, no day, not
+ * what was corrected. After the start, each such change is an entry of its own, naming its subject.
  */
 export interface SetBeforeStart {
   shares: string[];
   daysAway: string[];
+  /** Missing in the entries made before corrections were kept. */
+  profiles?: string[];
 }
 
-// An entry of the start entry's object that isn't one of its two lists of member ids (UUIDs).
-const notMemberIds = `$.keyvalue() ? ((@.key != "shares" && @.key != "daysAway")
+// An entry of the start entry's object that isn't one of its lists of member ids (UUIDs).
+const notMemberIds = `$.keyvalue() ? ((@.key != "shares" && @.key != "daysAway" && @.key != "profiles")
   || @.value.type() != "array"
   || exists(@.value[*] ? (@.type() != "string"
     || !(@ like_regex "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))))`;
@@ -484,9 +538,14 @@ export const activityLog = pgTable(
     subjectId: uuid().references(() => members.id, { onDelete: 'set null' }),
     /**
      * For the actions about a task, the task's name as it was then, kept when the task changes or
-     * goes; none for any other.
+     * goes; none for any other, and none for a task that followed its template then.
      */
     taskName: text(),
+    /**
+     * For the actions about a task that followed its template's name then, that template, whose
+     * name the entry shows in the reader's language (ADR-0016 §6).
+     */
+    taskTemplate: text().$type<TemplateKey>(),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -499,12 +558,13 @@ export const activityLog = pgTable(
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
-        'swap.answered')`,
+        'swap.answered', 'profile.corrected')`,
     ),
     // The actions about a task name it, and only they.
     check(
       'activity_log_task_name',
-      sql`(${t.action} in (${aboutTask})) = (${t.taskName} is not null)`,
+      sql`(${t.action} in (${aboutTask})) = (${t.taskName} is not null or ${t.taskTemplate} is not null)
+        and (${t.taskName} is null or ${t.taskTemplate} is null)`,
     ),
     // Only the actions done to someone name them. One way only: a subject whose profile goes
     // leaves the entry without them.
@@ -586,8 +646,9 @@ export const schedules = pgTable(
 
 /**
  * A room or part of the home that groups the household's tasks (ADR-0001 §1, clarification): a
- * name heads give it, unlike the household's other areas whatever the case. It has no effect on
- * allocation; removing it leaves its tasks without one.
+ * name heads give it, unlike the household's other areas whatever the case, or a catalogue area
+ * that adding a template brought, whose name follows the reader until a head renames it (ADR-0007
+ * §6). It has no effect on allocation; removing it leaves its tasks without one.
  */
 export const areas = pgTable(
   'areas',
@@ -596,15 +657,25 @@ export const areas = pgTable(
     householdId: uuid()
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
-    /** As typed: household content is never translated (ADR-0016 §6). */
-    name: text().notNull(),
+    /**
+     * As typed: household content is never translated (ADR-0016 §6). None while a catalogue area
+     * follows the reader's language.
+     */
+    name: text(),
+    /** The catalogue area it came from, if any: once in each household (ADR-0007 §6). */
+    template: text().$type<CatalogueArea>(),
   },
   (t) => [
     householdOnly(t.householdId),
     // What a task refers to, so that it can only be in an area of its own household.
     unique('areas_household_area').on(t.householdId, t.id),
     uniqueIndex('areas_household_name').on(t.householdId, sql`lower(${t.name})`),
-    check('areas_name', sql`${t.name} <> '' and char_length(${t.name}) <= 50`),
+    uniqueIndex('areas_household_template').on(t.householdId, t.template),
+    check(
+      'areas_name',
+      sql`(${t.name} is not null and ${t.name} <> '' and char_length(${t.name}) <= 50)
+        or (${t.name} is null and ${t.template} is not null)`,
+    ),
   ],
 );
 
@@ -624,8 +695,13 @@ export const tasks = pgTable(
     householdId: uuid()
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
-    /** As typed: household content is never translated (ADR-0016 §6). */
-    name: text().notNull(),
+    /**
+     * As typed: household content is never translated (ADR-0016 §6). None while a template's copy
+     * follows its template's name in the reader's language, until a head renames it.
+     */
+    name: text(),
+    /** The template it is a copy of, if any (ADR-0007 §6, ADR-0016 §6). */
+    template: text().$type<TemplateKey>(),
     /** Whole minutes for one occurrence, within the domain's `taskDuration` (ADR-0001 §5). */
     duration: integer().notNull(),
     /** None for a "since last done" task. */
@@ -663,6 +739,12 @@ export const tasks = pgTable(
     /** In whole years, if it has one (ADR-0001 §3, clarification). */
     minimumAge: smallint(),
     /**
+     * The burden every member's estimate of it starts from (ADR-0003 §2): a template's copy its
+     * seed burden as it was when the copy was added, which later catalogue changes leave alone
+     * (ADR-0007 §4, §6); any other task the neutral 1.0.
+     */
+    prior: doublePrecision().notNull().default(1),
+    /**
      * The task whose next occurrence goes to whoever does this one, if any (ADR-0001 §7,
      * clarification). Removing that task clears it.
      */
@@ -683,7 +765,10 @@ export const tasks = pgTable(
     index('tasks_household_schedule').on(t.householdId, t.scheduleId),
     // What a row about a task refers to, so that it can only be about one of its own household.
     unique('tasks_household_task').on(t.householdId, t.id),
-    check('tasks_name', sql`${t.name} <> ''`),
+    check(
+      'tasks_name',
+      sql`(${t.name} is not null and ${t.name} <> '') or (${t.name} is null and ${t.template} is not null)`,
+    ),
     check('tasks_duration', sql`${t.duration} between 1 and 1440`),
     check('tasks_timing', sql`${t.timing} in ('flexible', 'floating', 'fixed')`),
     // A fixed task has a window within 3 days of its date, and only a fixed task has one (ADR-0004
@@ -697,6 +782,7 @@ export const tasks = pgTable(
     ),
     check('tasks_on_miss', sql`${t.onMiss} in ('roll over', 'lapse')`),
     check('tasks_minimum_age', sql`${t.minimumAge} is null or ${t.minimumAge} between 1 and 17`),
+    check('tasks_prior', sql`${t.prior} > 0`),
     // Another task of its own household, never itself.
     foreignKey({
       name: 'tasks_linked_to',
@@ -968,6 +1054,17 @@ export const occurrences = pgTable(
      * own week's work, until that plan's week begins, when it closes if nobody did it.
      */
     closedByPlan: uuid(),
+    /**
+     * For a fixed task's, which of its reminders were decided, whether one came or not, so none
+     * is decided twice (ADR-0014 §7). Never when, nor whom it went to.
+     */
+    settledReminders: text().array().$type<ReminderKind[]>().notNull().default([]),
+    /**
+     * For a fixed task's, the member whose morning e-mail listed it last, so that it lists each
+     * once (ADR-0014 §5, clarification): until they no longer have it, their membership ends or its
+     * window has closed.
+     */
+    listedFor: uuid().references(() => members.id, { onDelete: 'set null' }),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -986,7 +1083,14 @@ export const occurrences = pgTable(
     }),
     // The open ones, which every draft reads as the pool from earlier weeks.
     index('occurrences_household_status').on(t.householdId, t.status),
+    // Those whose window is still open, which the reminders' tick reads every minute.
+    index('occurrences_window_end').on(t.householdId, t.windowEnd),
+    // The few that a morning e-mail listed, also for a member who is deleted.
+    index('occurrences_listed_for')
+      .on(t.listedFor)
+      .where(sql`${t.listedFor} is not null`),
     check('occurrences_window', sql`${t.windowStart} < ${t.windowEnd}`),
+    check('occurrences_settled_reminders', sql`${t.settledReminders} <@ array['start', 'nudge']`),
     check('occurrences_status', sql`${t.status} in ('open', 'done', 'missed', 'away')`),
     // A closed one names the plan that closed it; an open or done one may name the plan that will.
     check(
@@ -1018,6 +1122,11 @@ export const assignments = pgTable(
     cost: doublePrecision(),
     reason: text().$type<Reason>(),
     unassignedCause: text().$type<UnassignedCause>(),
+    /**
+     * The day it went to its member without notice, in the household's time zone, whose morning
+     * e-mail leaves it out (ADR-0014 §2, clarification); forgotten once that day is over.
+     */
+    unlistedOn: date(),
     /** For versioned updates (CODE-14, ADR-0019 §5). */
     version: integer().notNull().default(1),
   },
@@ -1029,6 +1138,10 @@ export const assignments = pgTable(
     unique('assignments_household_id').on(t.householdId, t.id),
     // The plans an occurrence is in, which tell whether it was planned before.
     index('assignments_occurrence_plans').on(t.occurrenceId),
+    // The few that a day's morning e-mails leave out.
+    index('assignments_unlisted')
+      .on(t.householdId)
+      .where(sql`${t.unlistedOn} is not null`),
     // A plan of the household's own, whose assignments go with it.
     foreignKey({
       name: 'assignments_plan',
@@ -1124,6 +1237,8 @@ export const swaps = pgTable(
       .on(t.householdId, t.give)
       .where(sql`${t.status} = 'pending'`),
     index('swaps_to_member').on(t.householdId, t.toMember, t.status),
+    // For the notifications about it to name its household too (CODE-17).
+    unique('swaps_household_id').on(t.householdId, t.id),
     check('swaps_status', sql`${t.status} in ('pending', 'accepted', 'declined', 'void')`),
     check('swaps_members', sql`${t.fromMember} <> ${t.toMember}`),
     check('swaps_answered', sql`(${t.status} = 'pending') = (${t.answeredAt} is null)`),
@@ -1285,8 +1400,29 @@ export const notifications = pgTable(
     kind: text().$type<NotificationKind>().notNull(),
     /** When it was created, with the change that caused it. */
     at: timestamp({ withTimezone: true }).notNull(),
-    /** For a plan's notification, the first day of its week: it goes with the plan. */
+    /**
+     * For a notification about a plan, a swap's included, the first day of its week: it goes with
+     * the plan.
+     */
     week: date(),
+    /** For a swap's notification, the swap: it goes with the swap. */
+    swapId: uuid(),
+    /**
+     * For a notification that a member's plan changed, the assignments that changed for them while
+     * it gathered changes, each once (ADR-0014 §4, clarification). Only how many is ever shown.
+     */
+    changed: uuid().array(),
+    /**
+     * For a reminder, the occurrences of fixed tasks it names, each once (ADR-0014 §4,
+     * clarification). One that is gone since, as its task was removed, isn't named any more.
+     */
+    reminded: uuid().array(),
+    /**
+     * For a notice that a member is no longer in the household, that member, whom it names as the
+     * household's history does when it is read; none once their profile is deleted, when it says
+     * "a former member" (ADR-0014 §2, ADR-0012 §6, clarifications).
+     */
+    subjectId: uuid().references(() => members.id, { onDelete: 'set null' }),
     /**
      * When its push is due, while one may still go out: from when it is made, or until quiet
      * hours end; empty once it went out or won't (ADR-0014 §4, §7, clarifications).
@@ -1297,6 +1433,26 @@ export const notifications = pgTable(
      * failed send is tried again; empty once it went or won't (ADR-0014 §5, clarification).
      */
     emailAfter: timestamp({ withTimezone: true }),
+    /**
+     * When to decide whether it needs the same day, so an e-mail of its own instead of its place
+     * in the morning's: from when it is ready, or until a failed send is tried again; empty once
+     * decided, and for a kind that never does (ADR-0014 §5, clarification).
+     */
+    sameDayAfter: timestamp({ withTimezone: true }),
+    /**
+     * For a plan published or changed, or a swap accepted, the assignments that change gave its
+     * member, each with the version it had then: only those still at it may need the same day, so
+     * never one that moved since, whatever moved it (ADR-0014 §2, §5, ADR-0018 §8). Written with
+     * the notification's own changes alone; nothing here tells of any other. Never shown.
+     */
+    given: jsonb().$type<Record<string, number>>(),
+    /**
+     * Whether it has a place in its account's daily ceiling, to be pushed and to be e-mailed the
+     * same day: one, if both (ADR-0014 §5, clarification). Never when, which is kept apart from
+     * what was sent, for two days (ADR-0012 §2, clarifications).
+     */
+    pushCounted: boolean().notNull().default(false),
+    emailCounted: boolean().notNull().default(false),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -1312,6 +1468,11 @@ export const notifications = pgTable(
       columns: [t.householdId, t.week],
       foreignColumns: [plans.householdId, plans.weekStart],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'notifications_swap',
+      columns: [t.householdId, t.swapId],
+      foreignColumns: [swaps.householdId, swaps.id],
+    }).onDelete('cascade'),
     // A member's list, newest first.
     index('notifications_member_at').on(t.householdId, t.memberId, t.at),
     // The pushes due, which the worker looks for every minute.
@@ -1322,12 +1483,44 @@ export const notifications = pgTable(
     index('notifications_email_after')
       .on(t.householdId, t.emailAfter)
       .where(sql`${t.emailAfter} is not null`),
-    check('notifications_kind', sql`${t.kind} in ('plan.drafted', 'plan.published')`),
-    // A plan's notifications, and only they, name its week. Both sides are true or false, never
-    // null, which a check would let through.
+    // The notifications that may need the same day, which the worker looks for every minute.
+    index('notifications_same_day_after')
+      .on(t.householdId, t.sameDayAfter)
+      .where(sql`${t.sameDayAfter} is not null`),
+    check(
+      'notifications_kind',
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'reminder.due')`,
+    ),
+    // The notifications about a plan, and only they, name its week; a swap's, and only they, name
+    // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,
+    // never null, which a check would let through.
     check(
       'notifications_week',
-      sql`(${t.kind} in ('plan.drafted', 'plan.published')) = (${t.week} is not null)`,
+      sql`(${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (${t.week} is not null)`,
+    ),
+    check(
+      'notifications_swap_id',
+      sql`(${t.kind} in ('swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (${t.swapId} is not null)`,
+    ),
+    check('notifications_changed', sql`(${t.kind} = 'plan.changed') = (${t.changed} is not null)`),
+    check(
+      'notifications_reminded',
+      sql`(${t.kind} = 'reminder.due') = (${t.reminded} is not null)`,
+    ),
+    // Only a notification of a change that may give a task names what it gave.
+    check(
+      'notifications_given',
+      sql`${t.given} is null or (jsonb_typeof(${t.given}) = 'object' and ${t.kind} in ('plan.published', 'plan.changed', 'swap.accepted'))`,
+    ),
+    // Only a notice that a member is no longer in the household names one, and it is in the list
+    // alone: never pushed or e-mailed, so that leaving stays quiet (ADR-0018 §8).
+    check(
+      'notifications_subject_id',
+      sql`${t.kind} = 'membership.ended' or ${t.subjectId} is null`,
+    ),
+    check(
+      'notifications_in_app_only',
+      sql`${t.kind} <> 'membership.ended' or (${t.pushAfter} is null and ${t.emailAfter} is null and ${t.sameDayAfter} is null)`,
     ),
   ],
 );

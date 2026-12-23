@@ -1,0 +1,112 @@
+import {
+  accountDetailsOf,
+  askDataExport,
+  changeAccountName,
+  changeShownAs,
+  dataExportOf,
+  formerHouseholdsOf,
+} from '@householdr/application';
+import { signedInRecently } from '@householdr/auth';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { authContext } from '#lib/server/auth.js';
+import type { Actions, PageServerLoad } from './$types';
+
+/** The account's own page (ADR-0012 §6), for whoever is signed in. */
+async function accountContext(locals: App.Locals) {
+  if (!locals.flags['sign-in']) error(404);
+  if (!locals.session) redirect(303, '/sign-in');
+  const { db, clock, queue, counterKey } = await authContext();
+  return { db, clock, queue, counterKey, account: locals.session.accountId };
+}
+
+/**
+ * The same, with whether the sign-in is recent, which asking for a copy of the account's data and
+ * downloading it need (ADR-0010 §6, clarification).
+ */
+async function exportContext(locals: App.Locals) {
+  const context = await accountContext(locals);
+  if (!locals.session) redirect(303, '/sign-in');
+  return { ...context, recentSignIn: await signedInRecently(context, locals.session) };
+}
+
+/** Where the copy of the account's data stands, while its release flag is on (CODE-20). */
+async function dataExport(locals: App.Locals) {
+  if (!locals.flags['data-export']) return null;
+  const found = await dataExportOf(await exportContext(locals));
+  if (!found.ok) error(403);
+  return { state: found.state, confirm: found.confirm };
+}
+
+/** The households the account has left, none while their release flag is off (CODE-20). */
+async function formerHouseholds(locals: App.Locals) {
+  if (!locals.flags['former-households']) return [];
+  const found = await formerHouseholdsOf(await accountContext(locals));
+  if (!found.ok) error(403);
+  return found.households;
+}
+
+export const load = (async ({ locals }) => {
+  const result = await accountDetailsOf(await accountContext(locals));
+  if (!result.ok) error(403);
+  return {
+    details: result.details,
+    dataExport: await dataExport(locals),
+    formerHouseholds: await formerHouseholds(locals),
+  };
+}) satisfies PageServerLoad;
+
+/** A field as sent, if it was. */
+const sent = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : undefined);
+
+export const actions = {
+  // Corrects the name from the version the form was loaded with (ADR-0019 §5).
+  name: async ({ locals, request }) => {
+    const context = await accountContext(locals);
+    const form = await request.formData();
+    const name = form.get('name');
+    const values = {
+      name: typeof name === 'string' ? name : '',
+      version: Number(form.get('version')),
+    };
+    const result = await changeAccountName(context, values);
+    if (result.ok) return { saved: true };
+    if (result.error === 'not-allowed') error(403);
+    // What was typed stays in the form (UI-10).
+    if (result.error === 'invalid') return fail(400, { values, invalid: true });
+    // The name typed stays, at the current version, so saving again keeps it (ADR-0019 §5).
+    return fail(409, {
+      values: { ...values, version: result.current.version },
+      conflict: result.current.name,
+    });
+  },
+  // Asks for a copy of the account's data (ADR-0012 §6), which the page then shows is being made.
+  export: async ({ locals }) => {
+    const context = await exportContext(locals);
+    if (!locals.flags['data-export']) error(404);
+    const result = await askDataExport(context);
+    if (!result.ok && result.error === 'not-allowed') error(403);
+    // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6, clarification).
+    if (!result.ok && result.error === 'not-recent') redirect(303, '/account');
+    if (!result.ok && result.error === 'later') return fail(429, { exportLater: true });
+    // Asked for, now or on another device a moment ago: the page shows that one.
+    return { exportLater: false };
+  },
+  // Changes how a household the account has left shows the person (ADR-0018 §2, clarifications).
+  shown: async ({ locals, request }) => {
+    const context = await accountContext(locals);
+    if (!locals.flags['former-households']) error(404);
+    const form = await request.formData();
+    const member = sent(form.get('member')) ?? null;
+    const shownAs = sent(form.get('shownAs')) ?? null;
+    const result = await changeShownAs(context, {
+      ...{ household: sent(form.get('household')), member, shownAs },
+      version: Number(form.get('version')),
+    });
+    if (result.ok) return { shown: { member, shownAs, problem: null, now: null } };
+    if (result.error === 'not-allowed') error(403);
+    // The choice stays chosen, at the version the page loads now (UI-10, ADR-0019 §5).
+    const status = { invalid: 400, 'not-found': 404, conflict: 409 }[result.error];
+    const now = result.error === 'conflict' ? result.current.shownAs : null;
+    return fail(status, { shown: { member, shownAs, problem: result.error, now } });
+  },
+} satisfies Actions;

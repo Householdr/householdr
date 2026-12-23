@@ -1,16 +1,19 @@
 import {
   deleteExpiredPushes,
+  leadsTo,
   preparePush,
   pushSent,
   queueDuePushes,
+  queueDueReminders,
   type JobQueue,
   type Jobs,
+  type Logger,
   type PreparedPush,
   type Push,
   type PushContent,
   type PushDeliveryContext,
 } from '@householdr/application';
-import { sentence } from './notification-text';
+import { cutNames, sentence } from './notification-text';
 
 /** What the pushes' jobs need: delivering them, and the push port, without which none is offered. */
 export interface PushesContext extends Omit<PushDeliveryContext, 'pushOffered'> {
@@ -24,8 +27,18 @@ export const delivery = (context: PushesContext): PushDeliveryContext => ({
 });
 
 /** Queues the pushes that are due, every minute (ADR-0014 §7). */
-export async function tickPushes(context: PushesContext & { queue: JobQueue }) {
-  await queueDuePushes({ ...delivery(context), queue: context.queue });
+export async function tickPushes(context: PushesContext & { queue: JobQueue; logger: Logger }) {
+  const { queue, logger } = context;
+  await queueDuePushes({ ...delivery(context), queue, logger });
+}
+
+/**
+ * Writes the reminders that are due, with their pushes, every minute, with the plans' tick
+ * (ADR-0014 §7).
+ */
+export async function tickReminders(context: PushesContext & { queue: JobQueue; logger: Logger }) {
+  const { queue, logger } = context;
+  await queueDueReminders({ ...delivery(context), queue, logger });
 }
 
 /** Forgets when pushes were sent, two days on (ADR-0012 §2, clarification). */
@@ -33,15 +46,24 @@ export async function forgetSentPushes(context: PushesContext) {
   await deleteExpiredPushes(context);
 }
 
+/** How many tasks a reminder's push names, so that it stays small enough for a push service. */
+const namedTasks = 5;
+
 /**
  * What a push says (ADR-0014 §6, clarification): the household it comes from, the notification's
- * sentence as its list says it, and the plan's page.
+ * sentence as its list says it, and the page it leads to, as its list's link does (`leadsTo`). A
+ * reminder may be about any number of tasks, so its push cuts their names and names only some.
  */
 export function pushContent(push: PreparedPush, householdId: string): PushContent {
+  const { about, culture } = push;
+  const page = leadsTo(about.kind);
   return {
     title: push.household,
-    body: sentence(push, push.culture),
-    path: `/households/${householdId}/plan`,
+    body:
+      about.kind === 'reminder.due'
+        ? sentence(cutNames(about), culture, namedTasks)
+        : sentence(about, culture),
+    path: page === 'household' ? `/households/${householdId}` : `/households/${householdId}/plan`,
   };
 }
 
@@ -60,5 +82,10 @@ export async function deliverPush(context: PushesContext, job: Jobs['notificatio
       outcome: await push.send(target, content),
     })),
   );
-  await pushSent(delivery(context), { ...job, account: prepared.account, outcomes });
+  await pushSent(delivery(context), {
+    ...job,
+    account: prepared.account,
+    place: prepared.place,
+    outcomes,
+  });
 }

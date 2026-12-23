@@ -31,9 +31,13 @@ const friday = Temporal.Instant.from('2026-10-09T05:30:00Z');
 /**
  * Ash Lane, started from the week of 12 October 2026, whose head Robin has no push. On Thursday 8
  * October at 10:00 in Brussels, the scheduler drafts and publishes that week, with the dishes for
- * Robin to do.
+ * Robin to do, at set `times` if given.
  */
-const household = async (db: Database, clock: ReturnType<typeof settableClock>) => {
+const household = async (
+  db: Database,
+  clock: ReturnType<typeof settableClock>,
+  times: Record<string, unknown> = {},
+) => {
   const email = `robin-${crypto.randomUUID()}@example.org`;
   const account = await createTestAccount(test.context.auth, {
     email,
@@ -61,10 +65,9 @@ const household = async (db: Database, clock: ReturnType<typeof settableClock>) 
   const member = await membership({ db }, account, householdId);
   if (!member) throw new Error('Not a member');
   // Robin signs in with two factors, as a head must to add a task (ADR-0010 §3).
-  const added = await addTask(
-    { db, clock, householdId, member: { ...member, twoFactor: true } },
-    { name: 'Dishes', duration: 20, frequency: 'daily', start: '2026-10-08', onMiss: 'roll over' },
-  );
+  const head = { db, clock, householdId, member: { ...member, twoFactor: true } };
+  const dishes = { name: 'Dishes', duration: 20, frequency: 'daily', start: '2026-10-08' };
+  const added = await addTask(head, { ...dishes, onMiss: 'roll over', ...times });
   const scheduler = { db, clock, householdId, member: 'scheduler' as const };
   if (!added.ok) throw new Error('No task');
   await draftPlan(scheduler, { week });
@@ -77,12 +80,15 @@ const prepared: PreparedEmail = {
   to: 'robin@example.org',
   culture: 'en-BE',
   household: 'Ash Lane',
+  timeZone: 'Europe/Brussels',
   day: Temporal.PlainDate.from('2026-10-09'),
+  reminders: [],
   notifications: [
     { kind: 'plan.drafted', week: days },
     { kind: 'plan.published', week: days },
   ],
   taken: ['n-1', 'n-2'],
+  listed: [],
   unsubscribe: 'a-token',
 };
 
@@ -90,7 +96,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
   it('names the household and the day, says each notification as its list does, and links to it', () => {
     const { to, subject, text, unsubscribe } = morningEmail(prepared, 'h-1', origin);
     expect(to).toBe('robin@example.org');
-    expect(subject).toBe('Ash Lane: your notifications for Friday, 9 October 2026');
+    expect(subject).toBe('Ash Lane: your morning e-mail for Friday, 9 October 2026');
     expect(text).toBe(
       [
         'New for you in Ash Lane:',
@@ -98,8 +104,8 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
           '- The draft plan for 12–18 October 2026 is ready for you to check.',
           '- Your plan for 12–18 October 2026 is published.',
         ].join('\n'),
-        `See all your notifications from this household:\n${origin}/households/h-1/notifications`,
-        'You get this e-mail because you chose e-mail for these notifications, or because push notifications don’t reach you.',
+        `See your notifications from this household:\n${origin}/households/h-1/notifications`,
+        'You get this e-mail because you chose e-mail for what it tells you, or because push notifications don’t reach you.',
         `Choose how you get notifications:\n${origin}/notification-settings`,
         `Stop these e-mails:\n${origin}/unsubscribe/a-token`,
       ].join('\n\n'),
@@ -115,7 +121,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
       '<ul><li>The draft plan for 12–18 October 2026 is ready for you to check.</li><li>Your plan for 12–18 October 2026 is published.</li></ul>',
     );
     expect(html).toContain(
-      `<a href="${origin}/households/h-1/notifications">See all your notifications from this household</a>`,
+      `<a href="${origin}/households/h-1/notifications">See your notifications from this household</a>`,
     );
     expect(html).not.toMatch(/<img|<script|style=/);
   });
@@ -129,9 +135,65 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(html).not.toContain('<b>');
   });
 
+  it('writes the names of tasks and members as plain text, cut to 50 characters', () => {
+    const long = (name: string) => `${name} ${'x'.repeat(60)}`;
+    const shown = (name: string) => `${long(name).slice(0, 49)}…`;
+    // Each of these is one character on screen, of several code points.
+    const chef = '👩🏽‍🍳';
+    const zoe = 'Zoe\u0301';
+    const swap = {
+      kind: 'swap.proposed' as const,
+      week: days,
+      member: `${zoe} ${chef.repeat(60)}`,
+      give: { name: long('<i>Dishes</i> & pans') },
+      take: { name: long('Bins') },
+      applies: true,
+    };
+    const { text, html } = morningEmail({ ...prepared, notifications: [swap] }, 'h-1', origin);
+    expect(text).toContain(
+      `- ${zoe} ${chef.repeat(45)}… offers you ${shown('<i>Dishes</i> & pans')}, for your ${shown('Bins')}.`,
+    );
+    expect(html).toContain('&lt;i&gt;Dishes&lt;/i&gt; &amp; pans');
+    expect(html).not.toContain('<i>');
+  });
+
+  it('says a changed plan and a swap that no longer applies, cutting the task’s name', () => {
+    const give = `Dishes ${'x'.repeat(60)}`;
+    const notifications: PreparedEmail['notifications'] = [
+      { kind: 'plan.changed', week: days, count: 2 },
+      { kind: 'swap.closed', week: days, give: { name: give } },
+    ];
+    const { text } = morningEmail({ ...prepared, notifications }, 'h-1', origin);
+    expect(text).toContain(
+      [
+        '- 2 tasks in your plan changed.',
+        `- Your offer of ${give.slice(0, 49)}… no longer applies: one of its tasks changed.`,
+      ].join('\n'),
+    );
+  });
+
+  it('lists the day’s reminders first, each task with its window, its name cut and escaped', () => {
+    const name = `<i>Cook</i> ${'x'.repeat(60)}`;
+    const cook = {
+      name,
+      start: Temporal.Instant.from('2026-10-12T15:00:00Z'),
+      end: Temporal.Instant.from('2026-10-12T17:00:00Z'),
+    };
+    const { text, html } = morningEmail({ ...prepared, reminders: [cook] }, 'h-1', origin);
+    const line = `${name.slice(0, 49)}…: from Monday, 12 October at 17:00 until Monday, 12 October at 19:00.`;
+    expect(
+      text.startsWith(`Your tasks at set times in Ash Lane:\n\n- ${line}\n\nNew for you`),
+    ).toBe(true);
+    expect(html).toContain('<li>&lt;i&gt;Cook&lt;/i&gt;');
+    expect(html).not.toContain('<i>');
+    // With nothing else new, it says nothing of it.
+    const alone = { ...prepared, reminders: [cook], notifications: [] };
+    expect(morningEmail(alone, 'h-1', origin).text).not.toContain('New for you');
+  });
+
   it('writes the day with the conventions of the account’s country', () => {
     const { subject } = morningEmail({ ...prepared, culture: 'en-US' }, 'h-1', origin);
-    expect(subject).toBe('Ash Lane: your notifications for Friday, October 9, 2026');
+    expect(subject).toBe('Ash Lane: your morning e-mail for Friday, October 9, 2026');
   });
 });
 
@@ -145,7 +207,7 @@ describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
       mailer,
       push: null,
       origin,
-      flags: settableFlags({ 'morning-email': true }),
+      flags: settableFlags(),
     };
     const { householdId, email } = await household(context.db, clock);
     clock.advance(clock.now().until(friday));
@@ -176,9 +238,49 @@ describe('the morning e-mails’ jobs (ADR-0014 §5, §7)', () => {
     }
   }, 30_000);
 
+  it('list the day’s reminders, and give them back when the e-mail fails', async () => {
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const flags = settableFlags({ reminders: true });
+    const times = { when: 'set', fromDay: 0, fromTime: '17:00', toDay: 0, toTime: '19:00' };
+    const { email } = await household(test.context.db, clock, { ...times, start: week });
+    let isDown = true;
+    const { sent, send } = recordingMailer();
+    const mailer = {
+      send: (mail: Parameters<typeof send>[0]) =>
+        isDown ? Promise.reject(new Error('The SMTP server is down.')) : send(mail),
+    };
+    const base = { ...test.context, clock, flags, push: null, origin };
+    const queue = await workQueues({ ...base, mailer });
+    const tick = async () => {
+      await queue.drain('email-tick');
+      await queue.send('email-tick', {});
+      await queue.drain('email-tick');
+      await queue.drain('morning-email');
+    };
+    const texts = () => sent.filter(({ to }) => to === email).map(({ text }) => text);
+    try {
+      await tick();
+      // Monday 12 October 2026, 07:30 in Brussels.
+      clock.advance(clock.now().until(Temporal.Instant.from('2026-10-12T05:30:00Z')));
+      await tick();
+      isDown = false;
+      await tick();
+      expect(texts()).toEqual([]);
+      clock.advance({ minutes: 5 });
+      await tick();
+      await tick();
+      expect(texts()).toHaveLength(1);
+      expect(texts()[0]).toContain(
+        '- Dishes: from Monday, 12 October at 17:00 until Monday, 12 October at 19:00.',
+      );
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  }, 30_000);
+
   it('give a failed e-mail’s notifications back, for a later one', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-    const flags = settableFlags({ 'morning-email': true });
+    const flags = settableFlags();
     const { householdId, member } = await household(test.context.db, clock);
     clock.advance(clock.now().until(friday));
     const job = { household: householdId, member };

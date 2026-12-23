@@ -1,10 +1,12 @@
-import { occurrences, schedules, tasks, type Database } from '@householdr/db';
+import { occurrences, schedules, tasks, type Database, type Transaction } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { areaNamesByLanguage as areaNames, lockWaits } from '../testing';
 import { addTask } from './add-task';
+import { addArea, listAreas, removeArea } from './areas';
 import { editTask } from './edit-task';
 import { listTasks } from './list-tasks';
 import { removeTask } from './remove-task';
@@ -93,8 +95,16 @@ describe('tasks that share a schedule (ADR-0004 §1, clarification)', () => {
     expect(await schedulesOf(h)).toBe(1);
     expect(await listTasks(h.adult)).toMatchObject({
       tasks: [
-        { name: 'Bring the bins in', frequency: 'weekly', sharedWith: ['Put the bins out'] },
-        { name: 'Put the bins out', frequency: 'weekly', sharedWith: ['Bring the bins in'] },
+        {
+          name: 'Bring the bins in',
+          frequency: 'weekly',
+          sharedWith: [{ name: 'Put the bins out' }],
+        },
+        {
+          name: 'Put the bins out',
+          frequency: 'weekly',
+          sharedWith: [{ name: 'Bring the bins in' }],
+        },
       ],
       shareable: [
         { id: backId, name: 'Bring the bins in' },
@@ -185,6 +195,71 @@ describe('tasks that share a schedule (ADR-0004 §1, clarification)', () => {
     expect(await schedulesOf(h)).toBe(2);
   });
 
+  it('refuse a form of one loaded before their dates changed through the other (ADR-0019 §5)', async () => {
+    const h = await plannedHousehold(db);
+    const outId = await added(h, out);
+    const backId = await added(h, back(outId));
+    const loaded = await versionOf(h, backId);
+    const thursdays = { ...out, start: '2026-10-15', taskId: outId };
+    expect(await editTask(h.head, { ...thursdays, version: await versionOf(h, outId) })).toEqual({
+      ok: true,
+    });
+    // It showed Wednesdays, and sends them back with another name.
+    const renamed = {
+      ...{ ...back(outId), frequency: 'weekly', start: '2026-10-14' },
+      ...{ name: 'Fetch the bins', taskId: backId },
+    };
+    const late = await editTask(h.head, { ...renamed, version: loaded });
+    expect(late).toMatchObject({
+      ok: false,
+      error: 'conflict',
+      current: { name: 'Bring the bins in', start: Temporal.PlainDate.from('2026-10-15') },
+    });
+    expect(await storedOf(h, outId)).toMatchObject({ rules: [{ start: '2026-10-15' }] });
+    // From the version they have now, the head has seen the change, and may undo it.
+    const version = late.ok || late.error !== 'conflict' ? 0 : late.current.version;
+    expect(await editTask(h.head, { ...renamed, version })).toEqual({ ok: true });
+    expect(await storedOf(h, outId)).toMatchObject({ rules: [{ start: '2026-10-14' }] });
+  });
+
+  it('don’t get in each other’s way while the dates they share stay (ADR-0019 §5)', async () => {
+    const h = await plannedHousehold(db);
+    const outId = await added(h, out);
+    const backId = await added(h, back(outId));
+    const third = await added(h, { ...back(outId), name: 'Wash the bins' });
+    const loaded = await versionOf(h, backId);
+    // Another name for one, and dates of its own for another.
+    const version = await versionOf(h, outId);
+    const renamed = { ...out, name: 'Take the bins out', taskId: outId, version };
+    expect(await editTask(h.head, renamed)).toEqual({ ok: true });
+    const apart = {
+      ...{ ...back(outId), name: 'Wash the bins', frequency: 'weekly', start: '2026-10-16' },
+      ...{ ownDates: true, taskId: third, version: await versionOf(h, third) },
+    };
+    expect(await editTask(h.head, apart)).toEqual({ ok: true });
+    const longer = { ...back(outId), frequency: 'weekly', start: '2026-10-14', duration: 10 };
+    expect(await editTask(h.head, { ...longer, taskId: backId, version: loaded })).toEqual({
+      ok: true,
+    });
+  });
+
+  it('ask again before one is removed, once their dates changed through the other (ADR-0019 §5)', async () => {
+    const h = await plannedHousehold(db);
+    const outId = await added(h, out);
+    const backId = await added(h, back(outId));
+    const confirmed = await versionOf(h, backId);
+    const thursdays = { ...out, start: '2026-10-15', taskId: outId };
+    await editTask(h.head, { ...thursdays, version: await versionOf(h, outId) });
+    const refused = await removeTask(h.head, { taskId: backId, version: confirmed });
+    expect(refused).toMatchObject({
+      ok: false,
+      error: 'conflict',
+      current: { start: Temporal.PlainDate.from('2026-10-15') },
+    });
+    const version = await versionOf(h, backId);
+    expect(await removeTask(h.head, { taskId: backId, version })).toEqual({ ok: true });
+  });
+
   it('join another task’s schedule, leaving their own to go', async () => {
     const h = await plannedHousehold(db);
     const outId = await added(h, out);
@@ -223,5 +298,133 @@ describe('tasks that share a schedule (ADR-0004 §1, clarification)', () => {
       await removeTask(h.head, { taskId: outId, version: await versionOf(h, outId) }),
     ).toMatchObject({ ok: true });
     expect(await schedulesOf(h)).toBe(0);
+  });
+});
+
+/** Waits until `count` connections to this database wait for another one's lock. */
+const blocked = (count: number) => expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(count);
+
+describe('new dates for tasks that share them, at the same moment as another change (TEST-10)', () => {
+  /**
+   * Sends `first`, then `second`, while another transaction holds what `hold` locks, and lets go
+   * once both wait, so the two overlap every time.
+   */
+  const overlapping = async <A, B>(
+    h: PlannedHousehold,
+    hold: (tx: Transaction) => Promise<unknown>,
+    first: () => Promise<A>,
+    second: () => Promise<B>,
+  ) => {
+    let both!: Promise<[PromiseSettledResult<A>, PromiseSettledResult<B>]>;
+    await h.inIt(async (tx) => {
+      await hold(tx);
+      const one = first();
+      one.catch(() => undefined);
+      await blocked(1);
+      both = Promise.allSettled([one, second()]);
+      await blocked(2);
+    });
+    return both;
+  };
+
+  /** Holds the household's schedules, or task `taskId`. */
+  const theSchedules = (tx: Transaction) => tx.select().from(schedules).for('update');
+  const theTask = (taskId: string) => (tx: Transaction) =>
+    tx.select().from(tasks).where(eq(tasks.id, taskId)).for('update');
+
+  const saved = { status: 'fulfilled', value: { ok: true } };
+  const told = { status: 'fulfilled', value: { ok: false, error: 'conflict' } };
+
+  /** The bins' two tasks, and what puts them out, and so both, on Thursdays. */
+  const bins = async (h: PlannedHousehold, fields: object = {}) => {
+    const outId = await added(h, { ...out, ...fields });
+    const backId = await added(h, { ...back(outId), ...fields });
+    const version = await versionOf(h, outId);
+    const thursdays = { ...out, ...fields, start: '2026-10-15', taskId: outId, version };
+    return { outId, backId, toThursdays: () => editTask(h.head, thursdays) };
+  };
+
+  it('are saved, and other new dates through the other task are told', async () => {
+    const h = await plannedHousehold(db);
+    const { outId, backId, toThursdays } = await bins(h);
+    const fridays = {
+      ...{ ...back(outId), frequency: 'weekly', start: '2026-10-16' },
+      ...{ taskId: backId, version: await versionOf(h, backId) },
+    };
+    const results = await overlapping(h, theSchedules, toThursdays, () =>
+      editTask(h.head, fridays),
+    );
+    expect(results).toMatchObject([saved, told]);
+  });
+
+  it('are saved, and another name for the other task is told', async () => {
+    const h = await plannedHousehold(db);
+    const { outId, backId, toThursdays } = await bins(h);
+    const renamed = {
+      ...{ ...back(outId), name: 'Fetch the bins', taskId: backId },
+      version: await versionOf(h, backId),
+    };
+    const results = await overlapping(h, theSchedules, toThursdays, () =>
+      editTask(h.head, renamed),
+    );
+    expect(results).toMatchObject([saved, told]);
+  });
+
+  it('are saved, and removing the same task asks again', async () => {
+    const h = await plannedHousehold(db);
+    const taskId = await added(h, out);
+    const seen = { taskId, version: await versionOf(h, taskId) };
+    const results = await overlapping(
+      h,
+      theSchedules,
+      () => editTask(h.head, { ...out, ...seen, start: '2026-10-15' }),
+      () => removeTask(h.head, seen),
+    );
+    expect(results).toMatchObject([saved, told]);
+  });
+
+  it('are saved, and removing the task it links to, on the same schedule, asks again', async () => {
+    const h = await plannedHousehold(db);
+    const { outId, backId } = await bins(h);
+    const linked = { ...out, taskId: outId, linkedTo: backId };
+    const version = await versionOf(h, outId);
+    expect(await editTask(h.head, { ...linked, version })).toEqual({ ok: true });
+    const seen = { taskId: backId, version: await versionOf(h, backId) };
+    const now = await versionOf(h, outId);
+    const results = await overlapping(
+      h,
+      theTask(outId),
+      () => editTask(h.head, { ...linked, version: now, start: '2026-10-15' }),
+      () => removeTask(h.head, seen),
+    );
+    expect(results).toMatchObject([saved, told]);
+  });
+
+  it('are saved, and so is removing the area both tasks are in', async () => {
+    const h = await plannedHousehold(db);
+    await addArea(h.head, { name: 'Outdoor', areaNames });
+    const listed = await listAreas(h.head);
+    const [area] = listed.ok ? listed.areas : [];
+    if (!area) throw new Error('No area');
+    await bins(h, { areaId: area.id });
+    const inArea = await h.inIt((tx) =>
+      tx.select({ id: tasks.id, name: tasks.name }).from(tasks).where(eq(tasks.areaId, area.id)),
+    );
+    // Through the one read last, so that removing the area holds the other by then.
+    const last = inArea.at(-1);
+    if (!last) throw new Error('No tasks');
+    const thursdays = {
+      ...{ ...out, name: last.name, start: '2026-10-15', areaId: area.id },
+      ...{ taskId: last.id, version: await versionOf(h, last.id) },
+    };
+    const results = await overlapping(
+      h,
+      theTask(last.id),
+      () => editTask(h.head, thursdays),
+      () => removeArea(h.head, { areaId: area.id }),
+    );
+    expect(results).toMatchObject([saved, saved]);
+    const left = await h.inIt((tx) => tx.select({ areaId: tasks.areaId }).from(tasks));
+    expect(left).toEqual([{ areaId: null }, { areaId: null }]);
   });
 });

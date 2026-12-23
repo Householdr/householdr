@@ -30,15 +30,7 @@ const on = {
   'password-reset': false,
   onboarding: true,
   passkeys: true,
-  'household-settings': false,
-  'activity-log': false,
-  shares: false,
   'two-factor': false,
-  tasks: false,
-  comparisons: false,
-  availability: false,
-  plans: false,
-  completions: false,
 };
 const signUpCookie = '__Host-householdr.sign-up';
 let next = 0;

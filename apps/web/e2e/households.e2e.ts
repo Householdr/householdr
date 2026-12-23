@@ -34,7 +34,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('heading', { name: 'Add an adult' })).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'Add a child' })).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page);
-      await page.getByRole('link', { name: 'Security' }).click();
+      await page.getByRole('link', { name: 'Security', exact: true }).click();
       await expect(page).toHaveURL('/security');
     });
 
@@ -160,6 +160,7 @@ test('lists the households of an account in several', async ({ page, accounts, a
   await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, '/');
   await expect(page).toHaveTitle('Your households · Householdr');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your households');
   await expect(page.getByRole('listitem')).toHaveText([/Ash Lane\s*Head/, /Birch Court\s*Head/]);
   await expectAccessible(page);
   await page.getByRole('link', { name: 'Birch Court' }).click();

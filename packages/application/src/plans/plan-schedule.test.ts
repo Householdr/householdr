@@ -1,8 +1,8 @@
-import { jobQueue, type Database, type JobQueue, type Jobs } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { households, type Database, type JobQueue, type Jobs } from '@householdr/db';
+import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
-import { settableClock, settableFlags } from '../testing';
+import { recordingLogger, settableClock } from '../testing';
 import { closeDueOccurrences } from './closing';
 import { draftPlan } from './draft-plan';
 import { queueDuePlanSteps } from './plan-schedule';
@@ -15,22 +15,20 @@ import { plannedHousehold, type PlannedHousehold } from './testing';
 let db: Database;
 let close: () => Promise<void>;
 let queue: JobQueue;
+const logger = recordingLogger();
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
-  queue = await jobQueue(db).start();
+  queue = await startTestQueue(db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
   await close();
 });
 
-/**
- * Ticks at `at`, with the flags at their defaults (TEST-9), and returns the steps waiting for
- * `households`, by household and week.
- */
+/** Ticks at `at`, and returns the steps waiting for `households`, by household and week. */
 const tick = async (at: string, ...households: PlannedHousehold[]) => {
   const clock = settableClock(Temporal.Instant.from(at));
-  await queueDuePlanSteps({ db, clock, queue, flags: settableFlags() });
+  await queueDuePlanSteps({ db, clock, queue, logger });
   const ids = new Set(households.map((h) => h.householdId));
   const waiting = async (name: 'plan-draft' | 'plan-publish' | 'plan-close') =>
     (await queue.fetch<Jobs[typeof name]>(name, { batchSize: 100 }))
@@ -59,11 +57,40 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
   it('queues a step once, however often it ticks while the step waits (CODE-19)', async () => {
     const h = await plannedHousehold(db);
     const clock = settableClock(Temporal.Instant.from(draftTime));
-    const flags = settableFlags();
-    expect(await queueDuePlanSteps({ db, clock, queue, flags })).toBeGreaterThanOrEqual(1);
+    expect(await queueDuePlanSteps({ db, clock, queue, logger })).toBeGreaterThanOrEqual(1);
     clock.advance({ minutes: 1 });
-    await queueDuePlanSteps({ db, clock, queue, flags });
+    await queueDuePlanSteps({ db, clock, queue, logger });
     expect(await tick(draftTime, h)).toEqual([['plan-draft', h.householdId, '2026-10-12']]);
+  });
+
+  it('goes on to the others after an error in one household, logs it, and fails at the end (CODE-3)', async () => {
+    const [one, two, three] = [
+      await plannedHousehold(db),
+      await plannedHousehold(db),
+      await plannedHousehold(db),
+    ];
+    // Whichever comes first, one that fails comes before another.
+    const zone = (h: PlannedHousehold, timeZone: string) =>
+      h.inIt((tx) => tx.update(households).set({ timeZone }));
+    for (const h of [one, two]) await zone(h, 'No/Such_Zone');
+    const own = recordingLogger();
+    const clock = settableClock(Temporal.Instant.from(draftTime));
+    await expect(queueDuePlanSteps({ db, clock, queue, logger: own })).rejects.toThrow(
+      /^plan-steps\.failed: 2 of \d+ households$/,
+    );
+    for (const h of [one, two]) await zone(h, 'Europe/Brussels');
+    const waiting = await queue.fetch<Jobs['plan-draft']>('plan-draft', { batchSize: 100 });
+    expect(waiting.map((job) => job.data)).toContainEqual({
+      household: three.householdId,
+      week: '2026-10-12',
+    });
+    expect(own.lines.map(({ level, event }) => [level, event])).toEqual([
+      ['error', 'plan-steps.failed'],
+      ['error', 'plan-steps.failed'],
+    ]);
+    expect(new Set(own.lines.map(({ fields }) => fields.household))).toEqual(
+      new Set([one.householdId, two.householdId]),
+    );
   });
 
   it('queues the draft’s publishing once its publish time has come, then nothing', async () => {
@@ -163,10 +190,15 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
   });
 
   describe('settling a week once it is over (ADR-0002 §1, §7)', () => {
-    /** Ticks at `at` with the balances' flag on, and returns the settling waiting for `households`. */
+    /** Ticks at `at` and returns the settling waiting for `households`. */
     const settling = async (at: string, ...households: PlannedHousehold[]) => {
       const clock = settableClock(Temporal.Instant.from(at));
-      await queueDuePlanSteps({ db, clock, queue, flags: settableFlags({ balances: true }) });
+      await queueDuePlanSteps({
+        db,
+        clock,
+        queue,
+        logger,
+      });
       const ids = new Set(households.map((h) => h.householdId));
       return (await queue.fetch<Jobs['plan-settle']>('plan-settle', { batchSize: 100 }))
         .filter((job) => ids.has(job.data.household))
@@ -224,16 +256,6 @@ describe('queueDuePlanSteps (ADR-0006 §2, ADR-0008 §10)', () => {
         settled: true,
       });
       expect(await settling('2026-10-19T08:00:00Z', settled, draft)).toEqual([]);
-    });
-
-    it('queues nothing while the balances’ release flag is off (CODE-20)', async () => {
-      const h = await withWeek1();
-      // Week 2 is caught up on, as when the scheduler was down, but week 1 isn't settled.
-      expect(await tick('2026-10-19T08:00:00Z', h)).toEqual([
-        ['plan-draft', h.householdId, '2026-10-19'],
-      ]);
-      const waiting = await queue.fetch<Jobs['plan-settle']>('plan-settle', { batchSize: 100 });
-      expect(waiting.filter((job) => job.data.household === h.householdId)).toEqual([]);
     });
   });
 });

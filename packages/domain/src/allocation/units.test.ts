@@ -104,4 +104,36 @@ describe('allocationUnits (ADR-0001 §7)', () => {
     ]);
     expect(ids(allocationUnits(week, chain))).toEqual([['a', 'b', 'c']]);
   });
+
+  it('pairs some of a plan’s occurrences as the whole plan does', () => {
+    const plan = [
+      occurrence('cook-thu', 'cook', '2026-10-15T18:00'),
+      occurrence('dishes-thu', 'dishes', '2026-10-15T19:00'),
+      occurrence('cook-fri', 'cook', '2026-10-16T18:00'),
+      occurrence('dishes-fri', 'dishes', '2026-10-16T19:00'),
+    ];
+    const some = plan.filter((o) => o.id !== 'dishes-thu');
+    expect(ids(allocationUnits(some, new Map([['cook', 'dishes']]), plan))).toEqual([
+      ['cook-thu'],
+      ['cook-fri', 'dishes-fri'],
+    ]);
+  });
+
+  it('keeps one that rolled over with its own partner in an earlier week', () => {
+    const sunday = occurrence('dishes-sun', 'dishes', '2026-10-11T19:00');
+    const thisWeek = [
+      occurrence('fridge-sun', 'fridge', '2026-10-11T10:00'),
+      occurrence('dishes-mon', 'dishes', '2026-10-12T19:00'),
+    ];
+    const links = new Map([['fridge', 'dishes']]);
+    expect(ids(allocationUnits(thisWeek, links, [sunday, ...thisWeek]))).toEqual([
+      ['fridge-sun'],
+      ['dishes-mon'],
+    ]);
+    // With both parts rolled over, they stay together.
+    expect(ids(allocationUnits([sunday, ...thisWeek], links))).toEqual([
+      ['fridge-sun', 'dishes-sun'],
+      ['dishes-mon'],
+    ]);
+  });
 });

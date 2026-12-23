@@ -2,14 +2,12 @@ import type { Page } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // The account's own notification settings (ADR-0014 §3, clarifications): a channel for each
-// category, the locked security row, quiet hours and the e-mail fallback, saved from the version
-// the form was loaded with (ADR-0019 §5). Behind its release flag (CODE-20).
+// category, the locked rows, quiet hours and the e-mail fallback, saved from the version
+// the form was loaded with (ADR-0019 §5).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  notifications: true,
-  'notification-preferences': true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -127,20 +125,48 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
-test('the settings aren’t there while their flag is off (CODE-20)', async ({
+test('a member chooses how reminders reach them, once they are released (ADR-0014 §3)', async ({
   page,
   context,
   baseURL,
   accounts,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'notification-preferences': false });
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Notification settings' })).toHaveCount(0);
-  await page.goto(`/households/${id}/notifications`);
-  await expect(page.getByRole('link', { name: 'Choose how you get notifications' })).toHaveCount(0);
-  expect((await page.goto('/notification-settings'))?.status()).toBe(404);
+  await page.goto('/notification-settings');
+  const reminders = page.getByLabel('Reminders of tasks at set times');
+  await expect(reminders).toHaveCount(0);
+
+  await forceFlags(context, baseURL, { ...flags, reminders: true });
+  await page.reload();
+  await expect(reminders).toHaveValue('push');
+  await expectAccessible(page, 'reminders to choose');
+  await reminders.selectOption({ label: 'Only in the app' });
+  await page.getByRole('button', { name: 'Save the settings' }).click();
+  await expect(page.getByRole('status').first()).toHaveText('The settings are saved.');
+  await page.reload();
+  await expect(reminders).toHaveValue('app');
+});
+
+test('that a member left shows as a locked row (ADR-0014 §3)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto('/notification-settings');
+  const row = page.getByText('A member left or was removed');
+  await expect(row).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(main).toContainText('For heads.');
+  await expect(main).toContainText(
+    'So that leaving a household stays quiet: it’s never pushed or e-mailed.',
+  );
+  // On and locked: nothing to choose for it.
+  await expect(page.getByLabel('A member left or was removed')).toHaveCount(0);
+  await expectAccessible(page, 'the locked membership row');
 });
 
 test('the list of notifications leads to the settings', async ({ page, accounts, account }) => {

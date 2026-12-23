@@ -1,9 +1,8 @@
 import { households, inHousehold, members } from '@householdr/db';
 import { can, supportServiceIn, type SupportService } from '@householdr/domain';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { planningOf } from '../plans/planning';
-import { endMembership } from './end-membership';
+import { endOwnMembership } from './end-own-membership';
 import { isCurrentMember } from './former-members';
 import { isLastHead, successors } from './succession';
 import type { HouseholdContext } from './membership';
@@ -40,7 +39,9 @@ type LeaveHouseholdResult =
  * longest in the household. With no other adult with an account to become head, leaving closes
  * the household at that moment: nobody can open it any more, and nothing is planned or sent for it
  * (ADR-0018 §2, clarification). The household sees only that they are no longer in it, and who its
- * heads are: nothing is logged and nobody is told (ADR-0018 §7–§8).
+ * heads are: nothing is logged, and only its heads are told, in the app, that the membership ended;
+ * not even whoever gets a task of theirs is (ADR-0018 §7–§8; ADR-0014 §2, clarification). An adult
+ * they named head is told so, as the membership change a head needs.
  */
 export async function leaveHousehold(
   context: HouseholdContext,
@@ -53,44 +54,13 @@ export async function leaveHousehold(
   const parsed = v.safeParse(leaving, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { householdId } = context;
-  return inHousehold(context.db, householdId, async (tx): Promise<LeaveHouseholdResult> => {
-    // Locked, as drafting locks it: leaving changes plans.
-    const planning = await planningOf(tx, { lock: true });
-    const [current] = await tx
-      .select({ id: members.id })
-      .from(members)
-      .where(and(eq(members.id, self.id), isCurrentMember))
-      .for('update');
-    if (!current) return { ok: false, error: 'not-allowed' };
-    const { shownAs, successor } = parsed.output;
-    // The role passes as they leave (ADR-0018 §2, clarification).
-    let next: { id: string; named: boolean } | null = null;
-    let closes = false;
-    if (await isLastHead(tx, self)) {
-      const candidates = await successors(tx);
-      const [longest] = candidates;
-      const named = successor === '' ? null : candidates.find(({ id }) => id === successor);
-      if (named === undefined) return { ok: false, error: 'successor' };
-      if (named) next = { id: named.id, named: true };
-      else if (longest) next = { id: longest.id, named: false };
-      else closes = true;
-    }
-    const now = context.clock.now();
-    await endMembership(tx, { householdId, planning, now }, self.id, {
+  const { shownAs, successor } = parsed.output;
+  return inHousehold(context.db, householdId, (tx) =>
+    endOwnMembership(tx, { householdId, clock: context.clock }, self.id, {
       showsName: shownAs === 'name',
-    });
-    if (closes) {
-      await tx.update(households).set({ closedAt: new Date(now.epochMilliseconds) });
-      return { ok: true, closed: true };
-    }
-    if (next) {
-      await tx
-        .update(members)
-        .set({ role: 'head', namedHead: next.named, version: sql`${members.version} + 1` })
-        .where(eq(members.id, next.id));
-    }
-    return { ok: true };
-  });
+      successor: successor === '' ? null : successor,
+    }),
+  );
 }
 
 type LeaveOptionsResult =

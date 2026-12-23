@@ -1,24 +1,29 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
   accounts,
+  assignments,
   households,
-  jobQueue,
   members,
   notificationPreferences,
   notifications,
   pushSubscriptions,
   sessions,
+  unsubscribeTokens,
   type Database,
   type JobQueue,
   type Jobs,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
+import { leaveHousehold } from '../households/leave';
+import { answerHeadRole } from '../households/succession';
+import { moveAssignment } from '../plans/move-assignment';
 import { publishPlan } from '../plans/publish-plan';
+import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { settableFlags } from '../testing';
+import { lockWaits, recordingLogger, settableFlags } from '../testing';
 import {
   morningEmailFailed,
   prepareMorningEmail,
@@ -34,9 +39,10 @@ import { unsubscribe, unsubscribeLinkWorks } from './unsubscribe';
 let db: Database;
 let close: () => Promise<void>;
 let queue: JobQueue;
+const logger = recordingLogger();
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
-  queue = await jobQueue(db).start();
+  queue = await startTestQueue(db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
@@ -71,7 +77,7 @@ const household = async () => {
   const context: MorningEmailContext = {
     db,
     clock: h.clock,
-    flags: settableFlags({ 'morning-email': true, 'push-notifications': true }),
+    flags: settableFlags(),
     pushOffered: true,
   };
   const job = { household: h.householdId, member: h.robin };
@@ -106,33 +112,110 @@ const waitingFor = async (household: string) => {
   return jobs.filter((j) => j.data.household === household).map((j) => j.data);
 };
 
+/** Alex's occurrences in the plan, soonest first, to offer Robin. */
+const alexs = (h: PlannedHousehold) =>
+  h.inIt((tx) =>
+    tx
+      .select({ id: assignments.id })
+      .from(assignments)
+      .where(eq(assignments.memberId, h.alex))
+      .orderBy(assignments.windowStart),
+  );
+
+/** Alex, made the last head, leaves naming Robin head. */
+const namesRobin = async (h: PlannedHousehold) => {
+  await h.inIt(async (tx) => {
+    await tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex));
+    await tx.update(members).set({ role: 'adult' }).where(eq(members.id, h.robin));
+  });
+  const alex = { ...h.adult, member: { ...h.adult.member, role: 'head' as const } };
+  expect(await leaveHousehold(alex, { shownAs: 'name', successor: h.robin })).toEqual({ ok: true });
+};
+
 describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
   it('queues each member’s e-mail once their quiet hours end, once, by its key', async () => {
     const { h, context } = await household();
-    await queueDueEmails({ ...context, queue });
+    await queueDueEmails({ ...context, queue, logger });
     expect(await waitingFor(h.householdId)).toEqual([]);
     h.clock.advance(h.clock.now().until(friday));
-    await queueDueEmails({ ...context, queue });
-    await queueDueEmails({ ...context, queue });
+    await queueDueEmails({ ...context, queue, logger });
+    await queueDueEmails({ ...context, queue, logger });
     const waiting = await waitingFor(h.householdId);
     expect(waiting).toContainEqual({ household: h.householdId, member: h.robin });
     expect(waiting.filter((j) => j.member === h.robin)).toHaveLength(1);
+  });
+
+  it('queues one for a naming as head in a household still in setup, which has no plans (ADR-0010 §3)', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const context = { db, clock: h.clock, flags: settableFlags() };
+    await namesRobin(h);
+    // Robin has no device with push, so it waits for the end of their quiet hours on Friday.
+    h.clock.advance(h.clock.now().until(friday));
+    await queueDueEmails({ ...context, pushOffered: true, queue, logger });
+    expect(await waitingFor(h.householdId)).toEqual([
+      { household: h.householdId, member: h.robin },
+    ]);
+  });
+
+  it('puts a plan changed just before quiet hours end in the next morning’s e-mail, once', async () => {
+    const { h, context } = await household();
+    const alex = { household: h.householdId, member: h.alex };
+    // Tuesday 13 October, 07:27 in Brussels: Robin gives Alex one of theirs. Its 5 minutes end
+    // after the quiet hours do, at 07:30, when Alex's e-mail of the day goes.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:27:00Z')));
+    const [robins] = await h.inIt((tx) =>
+      tx
+        .select({ id: assignments.id, version: assignments.version })
+        .from(assignments)
+        .where(eq(assignments.memberId, h.robin)),
+    );
+    if (!robins) throw new Error('Robin has nothing');
+    const moved = await moveAssignment(h.head, {
+      ...robins,
+      assignment: robins.id,
+      member: h.alex,
+    });
+    expect(moved).toEqual({ ok: true });
+    h.clock.advance({ minutes: 3 });
+    const released = {
+      ...context,
+      flags: settableFlags({
+        'plan-change-notifications': true,
+      }),
+    };
+    // The e-mail of the day leaves it out; the plan published days ago is too old to send.
+    expect(await prepareMorningEmail(released, alex)).toBeNull();
+    // Once its 5 minutes are over, it makes no second e-mail that morning.
+    h.clock.advance({ minutes: 3 });
+    await queueDueEmails({ ...released, queue, logger });
+    expect((await waitingFor(h.householdId)).filter((j) => j.member === h.alex)).toEqual([]);
+    // It comes the next morning, less than a day after its 5 minutes ended.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-14T05:30:00Z')));
+    await queueDueEmails({ ...released, queue, logger });
+    expect(await waitingFor(h.householdId)).toContainEqual(alex);
+    const next = await prepareMorningEmail(released, alex);
+    expect(next?.notifications.map(({ kind }) => kind)).toEqual(['plan.changed']);
   });
 
   it('waits for the quiet hours each member chose', async () => {
     const { h, account, context } = await household();
     await choose(account, { quietStart: '22:00', quietEnd: '06:45' });
     h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-09T04:45:00Z')));
-    await queueDueEmails({ ...context, queue });
+    await queueDueEmails({ ...context, queue, logger });
     expect(await waitingFor(h.householdId)).toEqual([
       { household: h.householdId, member: h.robin },
     ]);
   });
 
-  it('queues none while the morning e-mail isn’t released (CODE-20)', async () => {
+  it('queues none while the morning e-mail is switched off (ADR-0015 §4)', async () => {
     const { h, context } = await household();
     h.clock.advance(h.clock.now().until(friday));
-    await queueDueEmails({ ...context, flags: settableFlags(), queue });
+    await queueDueEmails({
+      ...context,
+      flags: settableFlags({ 'morning-email': false }),
+      queue,
+      logger,
+    });
     expect(await waitingFor(h.householdId)).toEqual([]);
   });
 
@@ -140,12 +223,110 @@ describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
     const { h, context } = await household();
     await h.inIt((tx) => tx.update(households).set({ closedAt: new Date() }));
     h.clock.advance(h.clock.now().until(friday));
-    await queueDueEmails({ ...context, queue });
+    await queueDueEmails({ ...context, queue, logger });
     expect(await waitingFor(h.householdId)).toEqual([]);
   });
 });
 
+describe('queueDueEmails after an error in one household (CODE-3)', () => {
+  it('goes on to the others, logs it by the household’s ID, and fails at the end', async () => {
+    const [one, two, three] = [await household(), await household(), await household()];
+    // Whichever comes first, one that fails comes before another.
+    const zone = (h: PlannedHousehold, timeZone: string) =>
+      h.inIt((tx) => tx.update(households).set({ timeZone }));
+    for (const { h } of [one, two]) await zone(h, 'No/Such_Zone');
+    three.h.clock.advance(three.h.clock.now().until(friday));
+    const own = recordingLogger();
+    await expect(queueDueEmails({ ...three.context, queue, logger: own })).rejects.toThrow(
+      /^morning-emails\.failed: 2 of \d+ households$/,
+    );
+    for (const { h } of [one, two]) await zone(h, 'Europe/Brussels');
+    expect(await waitingFor(three.h.householdId)).toContainEqual(three.job);
+    expect(own.lines.map(({ level, event }) => [level, event])).toEqual([
+      ['error', 'morning-emails.failed'],
+      ['error', 'morning-emails.failed'],
+    ]);
+    expect(new Set(own.lines.map(({ fields }) => fields.household))).toEqual(
+      new Set([one.h.householdId, two.h.householdId]),
+    );
+  });
+});
+
 describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
+  it('leaves out a kind not yet released, and says who offers what once it is (CODE-20)', async () => {
+    const { h, context, job } = await household();
+    // Monday 12 October, 10:00 in Brussels: Alex offers Robin one of their dishes, and another on
+    // Tuesday. Robin has no push, so it falls back to e-mail (ADR-0014 §2, §5).
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+    const [first, second] = await alexs(h);
+    if (!first || !second) throw new Error('Alex has too little');
+    await proposeSwap(h.adult, { from: h.alex, give: first.id, to: h.robin });
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    expect(await prepareMorningEmail(context, job)).toBeNull();
+    h.clock.advance({ hours: 1 });
+    await proposeSwap(h.adult, { from: h.alex, give: second.id, to: h.robin });
+    h.clock.advance({ hours: 23 });
+    const released = {
+      ...context,
+      flags: settableFlags({
+        'plan-change-notifications': true,
+      }),
+    };
+    expect((await prepareMorningEmail(released, job))?.notifications).toEqual([
+      {
+        kind: 'swap.proposed',
+        week: days,
+        member: 'Alex',
+        give: { name: 'Dishes' },
+        take: null,
+        applies: true,
+      },
+    ]);
+  });
+
+  it('leaves out an offer that has closed since, as its push would be (clarification)', async () => {
+    const { h, context, job } = await household();
+    // Monday 12 October, 10:00 in Brussels: Alex offers Robin a dish, then leaves that night.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+    const [first] = await alexs(h);
+    if (!first) throw new Error('Alex has nothing');
+    await proposeSwap(h.adult, { from: h.alex, give: first.id, to: h.robin });
+    h.clock.advance({ hours: 12 });
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    const released = {
+      ...context,
+      flags: settableFlags({
+        'plan-change-notifications': true,
+      }),
+    };
+    expect(await prepareMorningEmail(released, job)).toBeNull();
+  });
+
+  it('e-mails a naming as head to a member without push, unless they answered it since', async () => {
+    /** Monday 12 October, 10:00 in Brussels: Alex, the last head, leaves naming Robin head. */
+    const named = async () => {
+      const made = await household();
+      const { h } = made;
+      h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+      await namesRobin(h);
+      return made;
+    };
+    // Robin has no device with push, so it falls back to the next morning's e-mail (§5).
+    const told = await named();
+    told.h.clock.advance(told.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    expect(await prepareMorningEmail(told.context, told.job)).toMatchObject({
+      notifications: [{ kind: 'head.named' }],
+    });
+    // Taken on the same day, it asks nothing any more, so it isn't e-mailed.
+    const answered = await named();
+    expect(await answerHeadRole(answered.h.head, { answer: 'take on' })).toEqual({ ok: true });
+    answered.h.clock.advance(
+      answered.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')),
+    );
+    expect(await prepareMorningEmail(answered.context, answered.job)).toBeNull();
+  });
+
   it('says what the member gets by e-mail, in the order it came, to the address they sign in with, once', async () => {
     const { h, account, email, context, job } = await household();
     await choose(account, { channels: { 'plan.drafted': 'email' } });
@@ -155,12 +336,15 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
       to: email,
       culture: 'en-BE',
       household: 'Ash Lane',
+      timeZone: 'Europe/Brussels',
       day: Temporal.PlainDate.from('2026-10-09'),
+      reminders: [],
       notifications: [
         { kind: 'plan.drafted', week: days },
         { kind: 'plan.published', week: days },
       ],
       taken: expect.any(Array) as unknown,
+      listed: [],
       unsubscribe: expect.any(String) as unknown,
     });
     expect(prepared?.taken).toHaveLength(2);
@@ -246,10 +430,15 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
     expect(await emailAfter(h, h.robin)).toEqual([null, null]);
   });
 
-  it('gives none while it isn’t released, and none comes once it is (CODE-20)', async () => {
+  it('gives none while it is switched off, and none comes once it is on again (ADR-0015 §4)', async () => {
     const { h, context, job } = await household();
     h.clock.advance(h.clock.now().until(friday));
-    expect(await prepareMorningEmail({ ...context, flags: settableFlags() }, job)).toBeNull();
+    expect(
+      await prepareMorningEmail(
+        { ...context, flags: settableFlags({ 'morning-email': false }) },
+        job,
+      ),
+    ).toBeNull();
     expect(await prepareMorningEmail(context, job)).toBeNull();
   });
 
@@ -267,15 +456,15 @@ describe('morningEmailFailed (ADR-0014 §7)', () => {
     h.clock.advance(h.clock.now().until(friday));
     const prepared = await prepareMorningEmail(context, job);
     if (!prepared) throw new Error('No e-mail');
-    await morningEmailFailed(context, { ...job, taken: prepared.taken });
+    await morningEmailFailed(context, { ...job, taken: prepared.taken, listed: [] });
     expect(await emailAfter(h, h.robin)).toEqual([null, '2026-10-09T05:35:00.000Z']);
     const robins = async () =>
       (await waitingFor(h.householdId)).filter((j) => j.member === h.robin);
     h.clock.advance({ minutes: 4 });
-    await queueDueEmails({ ...context, queue });
+    await queueDueEmails({ ...context, queue, logger });
     expect(await robins()).toEqual([]);
     h.clock.advance({ minutes: 1 });
-    await queueDueEmails({ ...context, queue });
+    await queueDueEmails({ ...context, queue, logger });
     expect(await robins()).toEqual([job]);
     expect(await prepareMorningEmail(context, job)).toMatchObject({
       notifications: [{ kind: 'plan.published', week: days }],
@@ -284,6 +473,62 @@ describe('morningEmailFailed (ADR-0014 §7)', () => {
 });
 
 describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)', () => {
+  it('waits for a change of the account that drops its links, before touching any', async () => {
+    const { h, account, context, job } = await household();
+    h.clock.advance(h.clock.now().until(friday));
+    const address = `new-${account}@example.org`;
+    // An expired link of the account, which goes as the new one is made.
+    await db
+      .insert(unsubscribeTokens)
+      .values({ tokenHash: 'expired', accountId: account, expiresAt: new Date(0) });
+    const changing = await db.$client.connect();
+    let preparing;
+    try {
+      // As confirming a new address does: the account, and then its links.
+      await changing.query('begin');
+      await changing.query('select from auth.accounts where id = $1 for update', [account]);
+      preparing = prepareMorningEmail(context, job);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+      await changing.query('update auth.accounts set email = $2 where id = $1', [account, address]);
+      await changing.query('delete from auth.unsubscribe_tokens where account_id = $1', [account]);
+      await changing.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      changing.release(true);
+    }
+    const prepared = await preparing;
+    // The e-mail and its link are both for the address as it is now.
+    expect(prepared?.to).toBe(address);
+    expect(await unsubscribeLinkWorks({ db, clock: h.clock }, prepared?.unsubscribe)).toBe(true);
+  });
+
+  it('leaves expired links that another change holds for the next time', async () => {
+    const { h, account, context, job } = await household();
+    h.clock.advance(h.clock.now().until(friday));
+    const hashes = ['expired-held', 'expired-free'];
+    await db
+      .insert(unsubscribeTokens)
+      .values(
+        hashes.map((tokenHash) => ({ tokenHash, accountId: account, expiresAt: new Date(0) })),
+      );
+    const left = async () =>
+      (await db.select({ hash: unsubscribeTokens.tokenHash }).from(unsubscribeTokens))
+        .map(({ hash }) => hash)
+        .filter((hash) => hashes.includes(hash));
+    const holding = await db.$client.connect();
+    try {
+      await holding.query('begin');
+      await holding.query('select from auth.unsubscribe_tokens where token_hash = $1 for update', [
+        'expired-held',
+      ]);
+      expect((await prepareMorningEmail(context, job))?.unsubscribe).toBeDefined();
+      expect(await left()).toEqual(['expired-held']);
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      holding.release(true);
+    }
+  });
+
   it('turns every e-mail choice off, once, with the token its e-mail came with', async () => {
     const { h, account, context, job } = await household();
     await choose(account, { channels: { 'plan.drafted': 'email' } });
@@ -296,20 +541,87 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
     expect((await savedOf(db, account)).channels['plan.drafted']).toBe('email');
     expect(await unsubscribe(links, token)).toEqual({ ok: true });
     const saved = await savedOf(db, account);
-    expect(saved.channels).toEqual({ 'plan.drafted': 'app', 'plan.published': 'push' });
+    expect(saved.channels).toEqual({
+      'plan.drafted': 'app',
+      head: 'push',
+      'plan.published': 'push',
+      reminders: 'push',
+      'plan.changed': 'push',
+      swaps: 'push',
+    });
     expect(saved.emailFallback).toBe(false);
     // It works once.
     expect(await unsubscribeLinkWorks(links, token)).toBe(false);
     expect(await unsubscribe(links, token)).toEqual({ ok: false, error: 'expired' });
   });
 
-  it('works for 30 days from its e-mail, and never with a made-up token', async () => {
+  it('stops working with the address it was sent to, also while it is being used', async () => {
+    // Without choices of its own yet, the account's first ones are written here.
+    for (const saved of [false, true]) {
+      const { h, account, context, job } = await household();
+      if (saved) await choose(account, { channels: { 'plan.drafted': 'email' } });
+      h.clock.advance(h.clock.now().until(friday));
+      const token = (await prepareMorningEmail(context, job))?.unsubscribe;
+      const before = await savedOf(db, account);
+      const drop = 'delete from auth.unsubscribe_tokens where account_id = $1';
+      const changing = await db.$client.connect();
+      let using;
+      try {
+        // As confirming a new address does: the account, and then its links.
+        await changing.query('begin');
+        await changing.query('select from auth.accounts where id = $1 for update', [account]);
+        if (saved) await changing.query(drop, [account]);
+        using = unsubscribe({ db, clock: h.clock }, token);
+        await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+        if (!saved) await changing.query(drop, [account]);
+        await changing.query('commit');
+      } finally {
+        // Never back into the pool, in case its transaction is still open.
+        changing.release(true);
+      }
+      expect(await using).toEqual({ ok: false, error: 'expired' });
+      expect(await savedOf(db, account)).toEqual(before);
+    }
+  });
+
+  it('works for one of two presses at once', async () => {
+    const { h, account, context, job } = await household();
+    h.clock.advance(h.clock.now().until(friday));
+    const token = (await prepareMorningEmail(context, job))?.unsubscribe;
+    const holding = await db.$client.connect();
+    let both;
+    try {
+      await holding.query('begin');
+      await holding.query('select from auth.accounts where id = $1 for update', [account]);
+      both = Promise.all([1, 2].map(() => unsubscribe({ db, clock: h.clock }, token)));
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(2);
+      await holding.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      holding.release(true);
+    }
+    const results = await both;
+    expect(results).toContainEqual({ ok: true });
+    expect(results).toContainEqual({ ok: false, error: 'expired' });
+    expect((await savedOf(db, account)).emailFallback).toBe(false);
+  });
+
+  it('works for at least 30 days from its e-mail, until that day ends in UTC, and never made up', async () => {
     const { h, account, context, job } = await household();
     await choose(account, { channels: { 'plan.drafted': 'email' } });
     h.clock.advance(h.clock.now().until(friday));
     const token = (await prepareMorningEmail(context, job))?.unsubscribe;
     const links = { db, clock: h.clock };
+    const [stored] = await db
+      .select({ expiresAt: unsubscribeTokens.expiresAt })
+      .from(unsubscribeTokens)
+      .where(eq(unsubscribeTokens.accountId, account));
+    expect(stored?.expiresAt.toISOString()).toBe('2026-11-09T00:00:00.000Z');
     h.clock.advance({ hours: 30 * 24 });
+    expect(await unsubscribeLinkWorks(links, token)).toBe(true);
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-11-08T23:59:59.999Z')));
+    expect(await unsubscribeLinkWorks(links, token)).toBe(true);
+    h.clock.advance({ milliseconds: 1 });
     expect(await unsubscribe(links, token)).toEqual({ ok: false, error: 'expired' });
     expect(await unsubscribe(links, 'made-up')).toEqual({ ok: false, error: 'expired' });
     expect(await unsubscribe(links, undefined)).toEqual({ ok: false, error: 'expired' });

@@ -96,6 +96,12 @@ set no lower age. Below that age, a person with parental responsibility has to c
 > length rule is accepted, and the missed check is logged without the account or anything about the
 > password. An outage never blocks signing up or a reset.
 
+> **Clarification (2026-12-23):** a passkey is two factors because the device also checks who holds
+> it, with a fingerprint, a face, a PIN or its screen lock. So a passkey always verifies the person:
+> when it is added, at sign-up, at sign-in and as a factor
+> ([ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3). An authenticator that can't,
+> such as a security key without a PIN, isn't accepted.
+
 - Error messages never reveal whether an e-mail address has an account ("e-mail or password is
   incorrect"; "if an account exists, we've sent a link").
 - Repeated failures slow down sign-in for that account and that address, with growing delays rather
@@ -212,6 +218,13 @@ Rules:
   if the last sign-in is more than 10 minutes old: changing e-mail, password, passkeys or two-factor
   settings, deleting the account, approving a device (§4), and, for heads, removing a member or
   handing over the head role.
+
+  > **Clarification (2026-12-23):** asking for *Download my data*
+  > ([ADR-0012](0012-privacy-and-data-protection.md) §6) and downloading the file need a recent
+  > sign-in too, as other sensitive actions do. When the last one is more than 10 minutes old, the
+  > account's page asks to confirm identity first, in the same way.
+  > [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3 leaves this as it is: neither
+  > changes how the account signs in.
 
 ### 7. Children
 

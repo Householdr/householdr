@@ -14,8 +14,6 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const on = { availability: true };
-
 /**
  * A household and its founding head, as the guard leaves them in the request (ADR-0017 §2), with
  * Sam, an adult's profile without an account, whose availability heads manage (ADR-0018 §4).
@@ -83,7 +81,7 @@ const send = async (name: keyof typeof actions, locals: object, fields: Record<s
 describe('the page of who is away (ADR-0005 §2, ADR-0018 §3)', () => {
   it('lists every member with their days away, and whose the member opening it manages', async () => {
     const { head, sam } = await founded();
-    const locals = { flags: on, membership: head };
+    const locals = { membership: head };
     const days = { member: sam, firstDay: '2026-10-12', lastDay: '2026-10-16' };
     expect(await send('add', locals, days)).toEqual({ done: 'added', member: sam });
     const page = await opened(locals);
@@ -113,20 +111,19 @@ describe('the page of who is away (ADR-0005 §2, ADR-0018 §3)', () => {
     });
   });
 
-  it('is not found until its flag is on (CODE-20), or outside a household', async () => {
-    const { head, sam } = await founded();
-    const off = { flags: { availability: false }, membership: head };
-    expect(await opened(off)).toBe(404);
-    expect(await opened({ flags: on, membership: null })).toBe(404);
+  it('is not found outside a household', async () => {
+    const { sam } = await founded();
+    const outside = { membership: null };
+    expect(await opened(outside)).toBe(404);
     const days = { member: sam, firstDay: '2026-10-12', lastDay: '2026-10-16' };
-    expect(await send('add', off, days)).toBe(404);
-    expect(await send('remove', off, { absence: crypto.randomUUID(), member: sam })).toBe(404);
+    expect(await send('add', outside, days)).toBe(404);
+    expect(await send('remove', outside, { absence: crypto.randomUUID(), member: sam })).toBe(404);
   });
 
   it('is forbidden to a member who can’t view it', async () => {
     const { head } = await founded();
     const profile = { ...head, member: { ...head.member, hasAccount: false } };
-    expect(await opened({ flags: on, membership: profile })).toBe(403);
+    expect(await opened({ membership: profile })).toBe(403);
   });
 });
 
@@ -134,13 +131,13 @@ describe('adding days away', () => {
   it('keeps days that won’t do in the form, and names the fields (UI-10)', async () => {
     const { head, sam } = await founded();
     const days = { member: sam, firstDay: '2026-10-16', lastDay: '2026-10-12' };
-    const refused = await send('add', { flags: on, membership: head }, days);
+    const refused = await send('add', { membership: head }, days);
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 400,
       data: { ...days, invalid: ['lastDay'] },
     });
     const past = { member: sam, firstDay: '2026-10-07', lastDay: '' };
-    const again = await send('add', { flags: on, membership: head }, past);
+    const again = await send('add', { membership: head }, past);
     expect(isActionFailure(again) && again.data).toEqual({
       ...past,
       invalid: ['firstDay', 'lastDay'],
@@ -151,10 +148,10 @@ describe('adding days away', () => {
     const { head, sam } = await founded();
     const withoutTwoFactor = { ...head, member: { ...head.member, twoFactor: false } };
     const days = { member: sam, firstDay: '2026-10-12', lastDay: '2026-10-16' };
-    expect(await send('add', { flags: on, membership: withoutTwoFactor }, days)).toBe(403);
+    expect(await send('add', { membership: withoutTwoFactor }, days)).toBe(403);
     const other = await founded();
     const elsewhere = { ...days, member: other.sam };
-    expect(await send('add', { flags: on, membership: head }, elsewhere)).toBe(404);
+    expect(await send('add', { membership: head }, elsewhere)).toBe(404);
   });
 });
 
@@ -162,8 +159,8 @@ describe('removing days away', () => {
   /** Sam's days away, added by the head; returns their id. */
   const planned = async ({ head, sam }: Awaited<ReturnType<typeof founded>>) => {
     const days = { member: sam, firstDay: '2026-10-12', lastDay: '2026-10-16' };
-    await send('add', { flags: on, membership: head }, days);
-    const page = await opened({ flags: on, membership: head });
+    await send('add', { membership: head }, days);
+    const page = await opened({ membership: head });
     if (typeof page === 'number') throw new Error('Not opened');
     const id = page.members.find((m) => m.id === sam)?.absences[0]?.id;
     if (!id) throw new Error('Not planned');
@@ -173,7 +170,7 @@ describe('removing days away', () => {
   it('removes them, and says so; again, says they were already removed', async () => {
     const household = await founded();
     const absence = await planned(household);
-    const locals = { flags: on, membership: household.head };
+    const locals = { membership: household.head };
     const fields = { absence, member: household.sam };
     expect(await send('remove', locals, fields)).toEqual({
       done: 'removed',
@@ -194,8 +191,8 @@ describe('removing days away', () => {
       member: { ...household.head.member, twoFactor: false },
     };
     const fields = { absence, member: household.sam };
-    expect(await send('remove', { flags: on, membership: withoutTwoFactor }, fields)).toBe(403);
-    expect(await opened({ flags: on, membership: household.head })).toMatchObject({
+    expect(await send('remove', { membership: withoutTwoFactor }, fields)).toBe(403);
+    expect(await opened({ membership: household.head })).toMatchObject({
       members: [{}, { absences: [{ id: absence }] }],
     });
   });
@@ -204,7 +201,7 @@ describe('removing days away', () => {
 describe('the household away together (ADR-0005 §5)', () => {
   it('adds and removes a period for a head, and says so', async () => {
     const { head } = await founded();
-    const locals = { flags: on, membership: head };
+    const locals = { membership: head };
     const days = { member: 'household', firstDay: '2026-12-24', lastDay: '2027-01-02' };
     expect(await send('addAway', locals, days)).toEqual({ done: 'added', member: 'household' });
     const page = await opened(locals);
@@ -226,7 +223,7 @@ describe('the household away together (ADR-0005 §5)', () => {
   it('keeps days that won’t do in the form, and names the fields (UI-10)', async () => {
     const { head } = await founded();
     const days = { member: 'household', firstDay: '2026-10-01', lastDay: '2026-09-30' };
-    const refused = await send('addAway', { flags: on, membership: head }, days);
+    const refused = await send('addAway', { membership: head }, days);
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 400,
       data: {
@@ -241,7 +238,7 @@ describe('the household away together (ADR-0005 §5)', () => {
   it('is forbidden to anyone but a head (ADR-0005 §5)', async () => {
     const { head } = await founded();
     const adult = { ...head, member: { ...head.member, role: 'adult' } };
-    const locals = { flags: on, membership: adult };
+    const locals = { membership: adult };
     const days = { member: 'household', firstDay: '2026-12-24', lastDay: '2027-01-02' };
     expect(await send('addAway', locals, days)).toBe(403);
     expect(await opened(locals)).toMatchObject({ household: { mayManage: false } });
@@ -252,11 +249,9 @@ describe('the household away together (ADR-0005 §5)', () => {
 });
 
 describe('"I can\'t today" (ADR-0005 §3)', () => {
-  const both = { ...on, unavailability: true };
-
   it('says until which day a member can’t, then that they can after all', async () => {
     const { head, sam } = await founded();
-    const locals = { flags: both, membership: head };
+    const locals = { membership: head };
     expect(await send('unavailable', locals, { member: sam, lastDay: '2026-10-09' })).toEqual({
       done: 'unavailable',
       member: sam,
@@ -281,7 +276,7 @@ describe('"I can\'t today" (ADR-0005 §3)', () => {
     const { head, sam } = await founded();
     const refused = await send(
       'unavailable',
-      { flags: both, membership: head },
+      { membership: head },
       { member: sam, lastDay: '2026-10-12' },
     );
     expect(isActionFailure(refused) && refused).toMatchObject({
@@ -293,20 +288,13 @@ describe('"I can\'t today" (ADR-0005 §3)', () => {
   it('is forbidden for a member the member acting doesn’t manage, and missing for another', async () => {
     const { head } = await founded();
     const other = await founded();
-    const locals = { flags: both, membership: other.head };
+    const locals = { membership: other.head };
     expect(
       await send('unavailable', locals, { member: head.member.id, lastDay: '2026-10-08' }),
     ).toBe(404);
     const profile = { ...other.head, member: { ...other.head.member, hasAccount: false } };
     const day = { member: other.sam, lastDay: '2026-10-08' };
-    expect(await send('unavailable', { flags: both, membership: profile }, day)).toBe(403);
-    expect(await send('available', { flags: both, membership: profile }, day)).toBe(403);
-  });
-
-  it('is not found until its own flag is on (CODE-20)', async () => {
-    const { head, sam } = await founded();
-    const locals = { flags: on, membership: head };
-    expect(await send('unavailable', locals, { member: sam, lastDay: '2026-10-08' })).toBe(404);
-    expect(await send('available', locals, { member: sam })).toBe(404);
+    expect(await send('unavailable', { membership: profile }, day)).toBe(403);
+    expect(await send('available', { membership: profile }, day)).toBe(403);
   });
 });

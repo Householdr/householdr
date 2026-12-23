@@ -1,9 +1,12 @@
 import {
   changeNotificationPreferences,
   devicePushEndpoints,
+  isCategoryReleased,
   notificationPreferencesOf,
+  type FlagKey,
   type SavedPreferences,
 } from '@householdr/application';
+import { notificationCategories } from '@householdr/domain';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { pushPublicKey } from '#lib/server/push.js';
@@ -11,10 +14,9 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * The account's own notification settings (ADR-0014 §3, clarification), for whoever is signed in.
- * The page exists only while its release flag is on (CODE-20).
  */
 async function accountContext(locals: App.Locals) {
-  if (!locals.flags['sign-in'] || !locals.flags['notification-preferences']) error(404);
+  if (!locals.flags['sign-in']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   const { db } = await authContext();
   return { db, account: locals.session.accountId, session: locals.session.id };
@@ -23,7 +25,11 @@ async function accountContext(locals: App.Locals) {
 /** Preferences as the form shows them: quiet hours as `HH:MM`, as a time field takes them. */
 const formValues = ({ channels, quietHours, emailFallback, version }: SavedPreferences) => ({
   'plan.published': channels['plan.published'],
+  reminders: channels.reminders,
+  'plan.changed': channels['plan.changed'],
+  swaps: channels.swaps,
   'plan.drafted': channels['plan.drafted'],
+  head: channels.head,
   quietStart: quietHours.start.toString({ smallestUnit: 'minute' }),
   quietEnd: quietHours.end.toString({ smallestUnit: 'minute' }),
   emailFallback,
@@ -38,8 +44,12 @@ export const load = (async ({ locals }) => {
   // (ADR-0014 §7, clarification). An instance without a key offers none.
   const publicKey = pushPublicKey();
   const device = publicKey ? await devicePushEndpoints(context) : null;
+  // A category is offered once its notifications are released; until then the form keeps its
+  // choice as it is (CODE-20).
+  const flags = { isOn: (flag: FlagKey) => locals.flags[flag] };
   return {
     preferences: formValues(result.preferences),
+    offered: notificationCategories.filter((category) => isCategoryReleased(category, flags)),
     push: publicKey && device?.ok ? { publicKey, endpoints: device.endpoints } : null,
   };
 }) satisfies PageServerLoad;
@@ -53,7 +63,11 @@ export const actions = {
     const form = await request.formData();
     const values = {
       'plan.published': text(form.get('plan.published')),
+      reminders: text(form.get('reminders')),
+      'plan.changed': text(form.get('plan.changed')),
+      swaps: text(form.get('swaps')),
       'plan.drafted': text(form.get('plan.drafted')),
+      head: text(form.get('head')),
       quietStart: text(form.get('quietStart')),
       quietEnd: text(form.get('quietEnd')),
       // A ticked checkbox sends `on`; one left empty sends nothing.

@@ -24,6 +24,37 @@ describe('recipients (ADR-0014 §2)', () => {
     ]);
   });
 
+  it('tells each member whose plan changed', () => {
+    const changed = new Set(['alex', 'kim', 'jo']);
+    expect(recipients({ kind: 'plan.changed', changed }, household, 'robin')).toEqual([
+      'alex',
+      'kim',
+    ]);
+    // A head who moves a task of theirs to someone else isn't told of their own move.
+    expect(
+      recipients({ kind: 'plan.changed', changed: new Set(['robin', 'alex']) }, household, 'robin'),
+    ).toEqual(['alex']);
+  });
+
+  it('tells the member a swap is proposed to, and its proposer once it is answered', () => {
+    expect(recipients({ kind: 'swap.proposed', to: 'alex' }, household, 'robin')).toEqual(['alex']);
+    for (const kind of ['swap.accepted', 'swap.declined', 'swap.closed'] as const) {
+      expect(recipients({ kind, from: 'robin' }, household, 'alex')).toEqual(['robin']);
+    }
+  });
+
+  it('tells every head that a member is no longer in the household, but the one who removed them', () => {
+    const ended = { kind: 'membership.ended' } as const;
+    expect(recipients(ended, household, undefined)).toEqual(['robin', 'sam']);
+    expect(recipients(ended, household, 'robin')).toEqual(['sam']);
+  });
+
+  it('tells only the adult the last head named head as they left', () => {
+    expect(recipients({ kind: 'head.named', member: 'alex' }, household, 'robin')).toEqual([
+      'alex',
+    ]);
+  });
+
   it('never tells the member whose own action it was', () => {
     expect(recipients({ kind: 'plan.drafted' }, household, 'robin')).toEqual(['sam']);
     const assigned = new Set(['robin', 'alex']);
@@ -35,5 +66,8 @@ describe('recipients (ADR-0014 §2)', () => {
     expect(recipients({ kind: 'plan.drafted' }, [head], undefined)).toEqual([]);
     const assigned = new Set(['jo']);
     expect(recipients({ kind: 'plan.published', assigned }, household, undefined)).toEqual([]);
+    // A head proposing for a profile without an account to themselves tells nobody.
+    expect(recipients({ kind: 'swap.proposed', to: 'jo' }, household, 'robin')).toEqual([]);
+    expect(recipients({ kind: 'swap.accepted', from: 'robin' }, household, 'robin')).toEqual([]);
   });
 });

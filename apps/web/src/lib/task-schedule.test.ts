@@ -1,5 +1,6 @@
+import type { Repeat } from '@householdr/application';
 import { describe, expect, it } from 'vitest';
-import { newRule, scheduleSoFar, scheduleValues } from './task-schedule';
+import { calendarValues, newRule, scheduleSoFar, scheduleValues } from './task-schedule';
 
 // The advanced editor's fields, from and to the schedule they show (ADR-0004 §3).
 
@@ -36,6 +37,20 @@ describe('the advanced editor’s fields (ADR-0004 §3)', () => {
       extraDates: ['2026-12-24'],
       exceptionDates: [],
     });
+  });
+
+  it('show a simple frequency as a rule for a task on an outside calendar (ADR-0007 §2)', () => {
+    const rules = (frequency: Repeat) => calendarValues({ frequency }).rules;
+    // Its weekdays and its first date are the calendar's to say, a weekly one's too: made rarer,
+    // the date picks the weeks.
+    expect(rules('weekly')).toEqual([newRule('')]);
+    expect(rules('biweekly')).toEqual([{ ...newRule(''), every: '2' }]);
+    expect(rules('monthly')).toEqual([{ ...newRule(''), kind: 'months' }]);
+    expect(rules('tri-monthly')).toEqual([{ ...newRule(''), kind: 'months', every: '3' }]);
+    expect(rules('yearly')).toEqual([{ ...newRule(''), kind: 'year' }]);
+    // Once its days are set, those.
+    const schedule = { rules: [], extraDates: ['2026-12-24'], exceptionDates: [] };
+    expect(calendarValues({ frequency: 'advanced', schedule })).toEqual(schedule);
   });
 
   it('give the complete rules and filled-in dates so far, for the words', () => {

@@ -1,13 +1,19 @@
-import { expect, expectAccessible, forceFlags, signIn, test, withAuthenticator } from './fixtures';
+import {
+  addPasskeyOnPage,
+  expect,
+  expectAccessible,
+  forceFlags,
+  signIn,
+  test,
+  withAuthenticator,
+} from './fixtures';
 
 // A head changes the household's settings (ADR-0007 §2) from what they saw (ADR-0019 §5), and the
-// activity log shows every member that they did (ADR-0018 §5). Behind their flags (CODE-20).
+// activity log shows every member that they did (ADR-0018 §5).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  'household-settings': true,
-  'activity-log': true,
 };
 
 /**
@@ -32,7 +38,7 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
-      await page.getByRole('link', { name: 'Settings' }).click();
+      await page.getByRole('link', { name: 'Settings', exact: true }).click();
       await expect(page).toHaveURL(`/households/${id}/settings`);
       await expect(page).toHaveTitle('Household settings · Householdr');
       await expect(page.getByLabel('Household name')).toHaveValue('Ash Lane');
@@ -123,7 +129,7 @@ for (const javaScriptEnabled of [true, false]) {
 test('the settings are only for heads with two factors', async ({ page, accounts, account }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Settings' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
   expect((await page.goto(`/households/${id}/settings`))?.status()).toBe(403);
 });
 
@@ -140,8 +146,7 @@ test('signed in with a passkey, the activity log writes the exact day the accoun
   await signIn(page, account, `/households/${id}`);
   // A passkey, which also makes the head's second factor, and a change for the log.
   await page.goto('/security');
-  await page.getByRole('button', { name: 'Add a passkey' }).click();
-  await expect(page.getByText('The passkey is added.')).toBeVisible();
+  await addPasskeyOnPage(page, account.password);
   await page.goto(`/households/${id}/settings`);
   await page.getByLabel('Household name').fill('Birch Court');
   await page.getByRole('button', { name: 'Save the settings' }).click();

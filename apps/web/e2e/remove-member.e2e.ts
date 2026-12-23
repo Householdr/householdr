@@ -2,13 +2,11 @@ import type { TestInfo } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // A head removes a member who isn't a head, after a recent sign-in, and everyone sees it in the
-// activity log (ADR-0005 §4, ADR-0018 §4–§5, ADR-0010 §6). Behind its release flag (CODE-20).
+// activity log (ADR-0005 §4, ADR-0018 §4–§5, ADR-0010 §6).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  'activity-log': true,
-  'removing-members': true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -77,11 +75,29 @@ test('after an old sign-in, the head confirms it’s them first', async ({
     page.getByText('You signed in more than 10 minutes ago. Confirm it’s you'),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove Alex' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Confirm it’s you' })).toHaveAttribute(
-    'href',
-    '/security',
-  );
+  const confirmLink = page.getByRole('link', { name: 'Confirm it’s you' });
+  await expect(confirmLink).toHaveAttribute('href', '/security?confirm=remove-member');
   await expectAccessible(page, 'to confirm');
+  const removing = page.url();
+
+  // The security page says what it is for, whichever ways of signing in it offers (ADR-0028 §3).
+  await confirmLink.click();
+  const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
+  await expect(confirm).toContainText(
+    'Removing a member from a household asks for a sign-in in the last 10 minutes.',
+  );
+  await expectAccessible(page, 'confirming to remove a member');
+  await confirm.getByLabel('Password').fill(account.password);
+  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  // It says what the confirmation is good for: removing the member, not adding a way of signing in.
+  await expect(page).toHaveURL('/security?confirm=remove-member&confirmed');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Confirmed. For the next 10 minutes' }),
+  ).toHaveText(
+    'Confirmed. For the next 10 minutes, you can remove the member without confirming again. Go back to remove them.',
+  );
+  await page.goto(removing);
+  await expect(page.getByRole('button', { name: 'Remove Alex' })).toBeVisible();
 });
 
 test('a member who isn’t a head can’t remove anyone', async ({
@@ -92,17 +108,4 @@ test('a member who isn’t a head can’t remove anyone', async ({
   const { id, alex } = await household(accounts, account, testInfo);
   await signIn(page, alex, `/households/${id}`);
   await expect(page.getByRole('link', { name: /^Remove / })).toHaveCount(0);
-});
-
-test('is not there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}, testInfo) => {
-  await forceFlags(context, baseURL, { ...flags, 'removing-members': false });
-  const { id } = await household(accounts, account, testInfo);
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Remove Alex' })).toHaveCount(0);
 });

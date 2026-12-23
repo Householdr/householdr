@@ -43,7 +43,6 @@ const headOf = async () => {
   const { db, clock } = test.context;
   await addAdult({ db, clock, householdId: created.householdId, member: head }, { name: 'Sam' });
   return {
-    flags: { shares: true },
     membership: { householdId: created.householdId, member: head },
   };
 };
@@ -102,9 +101,8 @@ describe('the shares page (ADR-0001 §4, ADR-0018 §4)', () => {
     });
   });
 
-  it('isn’t there while its flag is off (CODE-20), and shows anyone else their own share', async () => {
+  it('shows anyone else their own share', async () => {
     const head = await headOf();
-    expect(await opened({ ...head, flags: { shares: false } })).toBe(404);
     const adult = {
       ...head,
       membership: { ...head.membership, member: { ...head.membership.member, role: 'adult' } },
@@ -160,6 +158,13 @@ describe('the shares page (ADR-0001 §4, ADR-0018 §4)', () => {
       status: 409,
       data: { member: sam, entered: '70', conflict: { id: sam, percent: 50, set: 50, version: 2 } },
     });
+  });
+
+  it('is not found outside a household', async () => {
+    expect(await opened({ membership: null })).toBe(404);
+    expect(await changed({ membership: null }, {})).toBe(404);
+    expect(await added({ membership: null }, {})).toBe(404);
+    expect(await removed({ membership: null }, {})).toBe(404);
   });
 });
 

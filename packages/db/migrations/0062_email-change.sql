@@ -1,0 +1,8 @@
+ALTER TABLE "auth"."account_emails" DROP CONSTRAINT "account_emails_kind";--> statement-breakpoint
+ALTER TABLE "auth"."account_emails" DROP CONSTRAINT "account_emails_recipient";--> statement-breakpoint
+ALTER TABLE "auth"."verifications" DROP CONSTRAINT "verifications_purpose";--> statement-breakpoint
+ALTER TABLE "auth"."account_emails" ADD CONSTRAINT "account_emails_kind" CHECK ("auth"."account_emails"."kind" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed'));--> statement-breakpoint
+ALTER TABLE "auth"."account_emails" ADD CONSTRAINT "account_emails_recipient" CHECK (("auth"."account_emails"."kind" = 'sign-up' and "auth"."account_emails"."account_id" is null and "auth"."account_emails"."email" is not null)
+        or ("auth"."account_emails"."kind" in ('email-change', 'email-changed') and "auth"."account_emails"."account_id" is not null and "auth"."account_emails"."email" is not null)
+        or ("auth"."account_emails"."kind" not in ('sign-up', 'email-change', 'email-changed') and "auth"."account_emails"."account_id" is not null and "auth"."account_emails"."email" is null));--> statement-breakpoint
+ALTER TABLE "auth"."verifications" ADD CONSTRAINT "verifications_purpose" CHECK ("auth"."verifications"."purpose" in ('password-reset', 'sign-up', 'email-change'));

@@ -15,7 +15,12 @@ export {
   type Constraint,
   type TaskRules,
 } from './allocation/eligibility';
-export { allocationUnits, linkedPairs, type PlannedOccurrence } from './allocation/units';
+export {
+  allocationUnits,
+  linkedPairs,
+  type PairedOccurrence,
+  type PlannedOccurrence,
+} from './allocation/units';
 export {
   availabilityInWeek,
   availableWindows,
@@ -62,10 +67,15 @@ export { isAdultOn } from './members/age';
 export { headCandidates, type HeadCandidate } from './members/succession';
 export {
   areQuietHours,
+  categoryOf,
   channelChoices,
   channelsWith,
   defaultPreferences,
+  isChosen,
+  notificationCategories,
   type ChannelChoice,
+  type ChosenKind,
+  type NotificationCategory,
   type NotificationPreferences,
   type QuietHours,
   withoutEmail,
@@ -74,11 +84,31 @@ export { isKnownPushService } from './notifications/push-services';
 export {
   channelsFor,
   emailTime,
+  gatheredAt,
+  netChanges,
   isTooLate,
+  joinsChanges,
+  mornings,
   pushTime,
+  readyAt,
+  reminderTime,
   underCeiling,
   type Reach,
 } from './notifications/timing';
+export {
+  dueReminders,
+  earlyReminders,
+  listedInMorning,
+  reminderPush,
+  reminderPushTimes,
+  type HouseholdReminders,
+  type RemindedMember,
+  type RemindedOccurrence,
+  type ReminderKind,
+  type ReminderPush,
+} from './notifications/reminders';
+export { mayNeedSameDay, sameDayTasks } from './notifications/same-day';
+export { leadsTo, type NotificationPage } from './notifications/leads-to';
 export {
   recipients,
   type Notifiable,
@@ -166,6 +196,7 @@ export type { Rule, Schedule, Season } from './schedules/schedule';
 export {
   dueDate,
   dueness,
+  firstDueDate,
   sinceLastDoneOccurrence,
   spreadFirstDueDates,
   type AwayPeriod,
@@ -199,3 +230,16 @@ export {
   taskDuration,
   taskInterval,
 } from './tasks/task';
+export {
+  appliesToHome,
+  catalogueAreas,
+  homeFeatures,
+  isTemplateKey,
+  templateKeys,
+  templates,
+  type CatalogueArea,
+  type HomeFeature,
+  type TaskTemplate,
+  type TemplateKey,
+  type TemplateSchedule,
+} from './templates/catalogue';

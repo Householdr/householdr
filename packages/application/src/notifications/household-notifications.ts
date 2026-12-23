@@ -1,8 +1,11 @@
 import { households, inHousehold, notifications, plans } from '@householdr/db';
-import { can, pastDay, type NotificationKind, type PastDay } from '@householdr/domain';
+import { can, pastDay, type PastDay } from '@householdr/domain';
 import { and, desc, eq } from 'drizzle-orm';
 import type { HouseholdContext } from '../households/context';
+import type { Flags } from '../ports';
 import { thisWeek } from '../shares/member-share';
+import { aboutEach, type NotificationAbout } from './about';
+import { isReleased } from './released';
 
 /**
  * A notification in the member's list (ADR-0014 §7, clarification): what happened and what it is
@@ -10,13 +13,11 @@ import { thisWeek } from '../shares/member-share';
  */
 export interface HouseholdNotification {
   id: string;
-  kind: NotificationKind;
+  about: NotificationAbout;
   /** The day it came, in the household's time zone. */
   day: Temporal.PlainDate;
   /** How long ago that day was, never finer than the day (ADR-0008 §6, ADR-0018 §3). */
   when: PastDay;
-  /** The first and the last day of the week of the plan it is about. */
-  week: { first: Temporal.PlainDate; last: Temporal.PlainDate };
 }
 
 type HouseholdNotificationsResult =
@@ -26,10 +27,10 @@ type HouseholdNotificationsResult =
 /**
  * The member's own notifications from the household, newest first, which nobody else sees
  * (ADR-0014 §7, clarification), with the household's name, since each names where it comes from
- * (§3). What is older than 90 days is gone already (§7).
+ * (§3): those of kinds released so far (CODE-20). What is older than 90 days is gone already (§7).
  */
 export async function householdNotifications(
-  context: HouseholdContext,
+  context: HouseholdContext & { flags: Flags },
 ): Promise<HouseholdNotificationsResult> {
   if (!can(context.member, { action: 'household.view' })) {
     return { ok: false, error: 'not-allowed' };
@@ -45,10 +46,14 @@ export async function householdNotifications(
         at: notifications.at,
         weekStart: plans.weekStart,
         weekEnd: plans.weekEnd,
+        swapId: notifications.swapId,
+        changed: notifications.changed,
+        reminded: notifications.reminded,
+        subjectId: notifications.subjectId,
       })
       .from(notifications)
-      // Every notification so far is about a plan, which it goes with (`notifications_plan`).
-      .innerJoin(
+      // One about a plan goes with it (`notifications_plan`); one about the membership has none.
+      .leftJoin(
         plans,
         and(
           eq(plans.householdId, notifications.householdId),
@@ -57,16 +62,12 @@ export async function householdNotifications(
       )
       .where(eq(notifications.memberId, context.member.id))
       .orderBy(desc(notifications.at), desc(notifications.id));
-    const list = rows.map(({ id, kind, at, weekStart, weekEnd }) => {
+    const released = rows.filter(({ kind }) => isReleased(kind, context.flags));
+    const list = (await aboutEach(tx, released)).map(({ id, at, about }) => {
       const day = Temporal.Instant.fromEpochMilliseconds(at.getTime())
         .toZonedDateTimeISO(calendar.timeZone)
         .toPlainDate();
-      // A plan’s end is the first day of the next week.
-      const week = {
-        first: Temporal.PlainDate.from(weekStart),
-        last: Temporal.PlainDate.from(weekEnd).subtract({ days: 1 }),
-      };
-      return { id, kind, day, when: pastDay(day, today, calendar), week };
+      return { id, about, day, when: pastDay(day, today, calendar) };
     });
     return { ok: true as const, household: household.name, notifications: list };
   });

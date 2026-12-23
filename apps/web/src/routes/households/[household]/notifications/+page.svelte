@@ -16,20 +16,19 @@
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
   <h1 id="notifications" class="text-2xl font-semibold">{m['notifications.title']()}</h1>
   <p class="wrap-break-word">{m['notifications.intro']({ household: data.household })}</p>
-  {#if data.flags['notification-preferences']}
-    <a href={resolve('/notification-settings')} class="self-start underline underline-offset-4">
-      {m['notifications.settings']()}
-    </a>
-  {/if}
+  <a href={resolve('/notification-settings')} class="self-start underline underline-offset-4">
+    {m['notifications.settings']()}
+  </a>
 
   {#if list.notifications.length > 0}
     <ul aria-labelledby="notifications" class="flex flex-col divide-y rounded-lg border">
       {#each list.notifications as notification (notification.id)}
         <li class="flex flex-col gap-1 p-4">
-          <!-- Each leads to where it can be acted on: every one so far is about a plan (ADR-0014
-               §7, clarification). -->
+          <!-- Each leads to where it can be acted on (ADR-0014 §7, clarification). -->
           <a
-            href={resolve('/households/[household]/plan', params)}
+            href={notification.leadsTo === 'household'
+              ? resolve('/households/[household]', params)
+              : resolve('/households/[household]/plan', params)}
             class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
           >
             {notification.said}

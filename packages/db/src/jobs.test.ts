@@ -1,10 +1,11 @@
+import { inspect } from 'node:util';
 import { sql } from 'drizzle-orm';
 import type { PgBoss } from 'pg-boss';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Database } from './connection';
 import { jobQueue, queueJob, type Jobs } from './jobs';
 import { migrate } from './migrate';
-import { refusal, testDatabase } from './testing';
+import { refusal, testDatabase, startTestQueue } from './testing';
 
 // The job queue (ADR-0008 §10, clarification), on a real database (TEST-11).
 
@@ -15,7 +16,7 @@ let queue: PgBoss;
 
 beforeAll(async () => {
   ({ db, owner, close } = await testDatabase());
-  queue = await jobQueue(db).start();
+  queue = await startTestQueue(db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
@@ -67,6 +68,35 @@ describe('the job queue', () => {
     });
   });
 
+  it.each(['notification-push', 'morning-email', 'same-day-email'] as const)(
+    'keeps a finished job of %s for a day, on a queue that exists too (ADR-0012 §2, SEC-10)',
+    async (name) => {
+      const day = 24 * 60 * 60;
+      expect(await queue.getQueue(name)).toMatchObject({ deleteAfterSeconds: day });
+      // An instance that has the queue from before, with pg-boss's default of 7 days.
+      await owner.execute(
+        sql`update pgboss.queue set deletion_seconds = ${7 * day} where name = ${name}`,
+      );
+      await migrate(owner, 'householdr_test_app');
+      expect(await queue.getQueue(name)).toMatchObject({ deleteAfterSeconds: day });
+      // Each job carries it, from when it is queued.
+      const id = crypto.randomUUID();
+      await db.transaction((tx) =>
+        queueJob(queue, tx, name, {
+          household: crypto.randomUUID(),
+          notification: id,
+          member: id,
+        }),
+      );
+      const jobs = await db.execute<{ kept: number }>(
+        sql`select deletion_seconds as kept from pgboss.job
+          where name = ${name} and singleton_key = ${id}`,
+      );
+      expect(jobs.rows).toEqual([{ kept: day }]);
+      await queue.deleteQueuedJobs(name);
+    },
+  );
+
   it('stops migrating at a queue whose policy changed, which pg-boss can’t change', async () => {
     await owner.execute(sql`update pgboss.queue set policy = 'standard' where name = 'plan-tick'`);
     try {
@@ -95,10 +125,14 @@ describe('the job queue', () => {
     await expect(migrate(owner, 'householdr_test_app')).resolves.toBeUndefined();
   });
 
-  it('sends a job to delete expired notifications every night (ADR-0014 §7), expired sign-up links (ADR-0012 §5) and push times (ADR-0014 §4) every hour, and the plans’, pushes’ and morning e-mails’ ticks every minute (ADR-0008 §10, ADR-0014 §5, §7)', async () => {
+  it('sends a job to delete expired notifications (ADR-0014 §7), consent records (ADR-0012 §5) and closed households (ADR-0012 §6) every night, expired sign-up links and old account e-mails (ADR-0012 §5) and push times (ADR-0014 §4) every hour, expired data exports (ADR-0012 §5) every 5 minutes, and the plans’, pushes’ and morning e-mails’ ticks every minute (ADR-0008 §10, ADR-0014 §5, §7)', async () => {
     const schedules = await queue.getSchedules();
     expect(schedules.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+      expect.objectContaining({ name: 'closed-households', cron: '29 4 * * *' }),
       expect.objectContaining({ name: 'email-tick', cron: '* * * * *' }),
+      expect.objectContaining({ name: 'expired-account-emails', cron: '37 * * * *' }),
+      expect.objectContaining({ name: 'expired-consents', cron: '11 4 * * *' }),
+      expect.objectContaining({ name: 'expired-data-exports', cron: '*/5 * * * *' }),
       expect.objectContaining({ name: 'expired-notifications', cron: '41 3 * * *' }),
       expect.objectContaining({ name: 'expired-pushes', cron: '53 * * * *' }),
       expect.objectContaining({ name: 'expired-sign-up-links', cron: '23 * * * *' }),
@@ -127,6 +161,17 @@ describe('the job queue', () => {
     await send();
     const waitingEmails = await queue.fetch('morning-email', { batchSize: 10 });
     expect(waitingEmails.map((job) => job.data)).toEqual([{ household, member }]);
+  });
+
+  it('queues a notification’s same-day e-mail once while it waits, by its key (ADR-0014 §5)', async () => {
+    const household = crypto.randomUUID();
+    const notification = crypto.randomUUID();
+    const send = () =>
+      db.transaction((tx) => queueJob(queue, tx, 'same-day-email', { household, notification }));
+    await send();
+    await send();
+    const waitingEmails = await queue.fetch('same-day-email', { batchSize: 10 });
+    expect(waitingEmails.map((job) => job.data)).toEqual([{ household, notification }]);
   });
 
   it('queues a household’s step for a week once while it waits, by its key (ADR-0008 §10)', async () => {
@@ -236,11 +281,35 @@ describe('the app’s role in pg-boss’s tables (ADR-0008 §9, clarification)',
       { state: 'completed' },
     ]);
 
-    const worker = jobQueue(db, { worker: true });
     const errors: unknown[] = [];
-    worker.on('error', (error) => errors.push(error));
+    const worker = jobQueue(db, { worker: true, onError: (error) => errors.push(error) });
     await worker.start();
     await worker.stop({ graceful: false });
     expect(errors).toEqual([]);
+  });
+
+  it('reports a worker’s failed query as an error, with its queue and code only', async () => {
+    let report: (error: Error) => void = () => {};
+    const reported = new Promise<Error>((resolve) => (report = resolve));
+    const worker = await jobQueue(db, {
+      onError: (error) => {
+        report(error);
+      },
+    }).start();
+    const failure = { code: '57P01', detail: 'Key (name)=(Robin)' };
+    const query = vi
+      .spyOn(db.$client, 'query')
+      .mockRejectedValue(Object.assign(new Error('terminating connection'), failure));
+    try {
+      await worker.work('push-tick', () => Promise.resolve());
+      const error = await reported;
+      expect(error).toBeInstanceOf(Error);
+      expect(error.message).toMatch(/^terminating connection \(Queue: push-tick, /);
+      expect(error).toMatchObject({ code: '57P01' });
+      expect(inspect(error, { showHidden: true })).not.toContain('Robin');
+    } finally {
+      query.mockRestore();
+      await worker.stop({ graceful: false });
+    }
   });
 });

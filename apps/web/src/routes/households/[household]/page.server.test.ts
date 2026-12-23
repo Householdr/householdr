@@ -8,6 +8,7 @@ import {
   startHousehold,
 } from '@householdr/application';
 import { keptConsents } from '@householdr/application/testing';
+import { createAuth } from '@householdr/auth';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -61,6 +62,14 @@ const opened = async (locals: object, address = 'https://householdr.example.org/
     throw thrown;
   }
 };
+
+/** The library of an instance whose operator set no TOTP keys (ADR-0017 §7). */
+const keylessAuth = () =>
+  createAuth({
+    db: test.context.db,
+    baseUrl: 'https://householdr.example.org',
+    secret: test.secret,
+  });
 
 /** A head signed in with two factors, as the guard finds them once their account has a passkey. */
 const withTwoFactor = ({ householdId, member }: Awaited<ReturnType<typeof founded>>) => ({
@@ -119,7 +128,8 @@ const kim = { name: 'Kim', birthDate: '2016-03-01', consent: 'on' };
 describe('a household’s page (ADR-0007 §1)', () => {
   it('shows the household’s name and members, and which one is you', async () => {
     const membership = await founded();
-    expect(await opened({ flags: { onboarding: true }, membership })).toEqual({
+    const flags = { onboarding: true, 'two-factor': false };
+    expect(await opened({ flags, membership })).toEqual({
       name: 'Ash Lane',
       members: [
         {
@@ -130,6 +140,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
           invitable: false,
           invitationDaysLeft: null,
           removable: false,
+          correctable: true,
         },
       ],
       mayAddMembers: false,
@@ -139,6 +150,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       namedHead: null,
       // Robin signs in with a password alone in this test (ADR-0010 §3).
       needsTwoFactors: true,
+      twoFactorOffered: false,
       started: null,
       removed: false,
       you: membership.member.id,
@@ -354,7 +366,7 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
     if (!member) throw new Error('Not a member');
     return { householdId: head.householdId, member };
   };
-  const flags = { onboarding: true, leaving: true };
+  const flags = { onboarding: true, 'two-factor': false };
 
   it('asks them whether they take it on, and to set up two factors', async () => {
     const membership = await named();
@@ -362,6 +374,20 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
       namedHead: { mayDecline: false },
       needsTwoFactors: true,
     });
+  });
+
+  it('says so where two-factor isn’t offered, for want of keys (ADR-0010 §3)', async () => {
+    const membership = await named();
+    const { auth } = test.context;
+    test.context.auth = keylessAuth();
+    const on = { ...flags, 'two-factor': true };
+    const keyless = await opened({ flags: on, membership }).finally(() => {
+      test.context.auth = auth;
+    });
+    expect(await opened({ flags: on, membership })).toMatchObject({ twoFactorOffered: true });
+    // Nor while its flag is off (CODE-20).
+    expect(await opened({ flags, membership })).toMatchObject({ twoFactorOffered: false });
+    expect(keyless).toMatchObject({ needsTwoFactors: true, twoFactorOffered: false });
   });
 
   it('takes it on, and says so', async () => {
@@ -380,14 +406,12 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
     expect(await answerHeadRole({ flags, membership }, 'take on')).toBe(403);
   });
 
-  it('refuses what isn’t an answer, and isn’t there while leaving’s flag is off (CODE-20)', async () => {
+  it('refuses what isn’t an answer', async () => {
     const membership = await named();
     const refused = await answerHeadRole({ flags, membership }, 'maybe');
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 400,
       data: { headProblem: 'invalid' },
     });
-    const off = { ...flags, leaving: false };
-    expect(await answerHeadRole({ flags: off, membership }, 'take on')).toBe(404);
   });
 });

@@ -1,7 +1,7 @@
 import { completionCredits, members, type Transaction } from '@householdr/db';
 import { householdDate, planWeek } from '@householdr/domain';
-import { asc, eq } from 'drizzle-orm';
-import { shownName } from '../households/former-members';
+import { eq } from 'drizzle-orm';
+import { byShownName, shownName } from '../households/former-members';
 import { planningOf } from '../plans/planning';
 
 // What completing and undoing both read.
@@ -30,12 +30,12 @@ export function inPlanWeek(
   );
 }
 
-/** The members completion `completionId` credits, by name: none for a former member. */
+/** The members completion `completionId` credits, in the order of the names they show: none for a former member. */
 export function creditedMembers(tx: Transaction, completionId: string) {
   return tx
     .select({ id: members.id, name: shownName() })
     .from(completionCredits)
     .innerJoin(members, eq(members.id, completionCredits.memberId))
     .where(eq(completionCredits.completionId, completionId))
-    .orderBy(asc(members.name), asc(members.id));
+    .orderBy(...byShownName());
 }

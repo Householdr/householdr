@@ -16,7 +16,9 @@ import * as v from 'valibot';
 import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { householdBurdens } from '../burdens/household-burdens';
+import { notifyPlanChanged } from '../notifications/notify';
 import { planningOf } from './planning';
+import { loggedTaskName, taskNameOf, type TaskName } from '../tasks/task-name';
 
 /** What moving sends (CODE-12): the assignment, the version of it the head saw, and to whom. */
 const moveInput = v.object({
@@ -43,8 +45,9 @@ type MoveAssignmentResult =
  * pre-assignment that drafting it again keeps (ADR-0001 §7); in a published plan whose week isn't
  * over, as a reassignment, the explicit event that changes a frozen plan. Either way its reason is
  * "assigned by head", and it costs the member its minutes times their own burden (ADR-0003 §1). A reassignment after publishing is
- * logged, naming whom it was taken from and given to (ADR-0018 §5); one in a draft isn't, as only
- * heads see a draft (ADR-0006 §2, clarification).
+ * logged, naming whom it was taken from and given to (ADR-0018 §5), and both are told their plan
+ * changed (ADR-0014 §2, clarification); one in a draft isn't either, as only heads see a draft
+ * (ADR-0006 §2, clarification).
  */
 export async function moveAssignment(
   context: HouseholdContext,
@@ -57,15 +60,19 @@ export async function moveAssignment(
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { assignment, version, member } = parsed.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<MoveAssignmentResult> => {
+    // Before the assignment and its members, as leaving locks them, so the two never deadlock.
+    const { calendar } = await planningOf(tx, { lock: true });
     const [row] = await tx
       .select({
         planId: plans.id,
         planStatus: plans.status,
+        weekStart: plans.weekStart,
         weekEnd: plans.weekEnd,
         memberId: assignments.memberId,
         version: assignments.version,
         status: occurrences.status,
-        task: tasks.name,
+        name: tasks.name,
+        template: tasks.template,
         taskId: tasks.id,
         duration: tasks.duration,
       })
@@ -82,7 +89,6 @@ export async function moveAssignment(
     if (!row || !target) return { ok: false, error: 'not-found' };
     const published = row.planStatus === 'published';
     if (!(published ? mayReassign : mayDraft)) return { ok: false, error: 'not-allowed' };
-    const { calendar } = await planningOf(tx);
     const today = householdDate(context.clock.now(), calendar.timeZone);
     const over = Temporal.PlainDate.compare(today, Temporal.PlainDate.from(row.weekEnd)) >= 0;
     if (row.status !== 'open' || over) return { ok: false, error: 'not-movable' };
@@ -97,13 +103,21 @@ export async function moveAssignment(
         cost: row.duration * burdenOf(row.taskId, member),
         reason: 'assigned by head',
         unassignedCause: null,
+        unlistedOn: null,
         version: nextVersion(assignments),
       })
       .where(atVersion(assignments, assignment, version))
       .returning({ id: assignments.id });
     if (moved.length === 0) return { ok: false, error: 'conflict' };
     if (published) {
-      await logMove(tx, context, { from: row.memberId, to: member, task: row.task });
+      await logMove(tx, context, { from: row.memberId, to: member, task: taskNameOf(row) });
+      const changes = [row.memberId, member].flatMap((changed) =>
+        changed === null ? [] : [{ member: changed, assignment }],
+      );
+      await notifyPlanChanged(tx, context.householdId, context.clock.now(), context.member.id, {
+        week: Temporal.PlainDate.from(row.weekStart),
+        changes,
+      });
     } else {
       // A head publishes the draft as it is now (ADR-0019 §5).
       await tx
@@ -123,7 +137,7 @@ export async function moveAssignment(
 async function logMove(
   tx: Transaction,
   context: HouseholdContext,
-  { from, to, task }: { from: string | null; to: string; task: string },
+  { from, to, task }: { from: string | null; to: string; task: TaskName },
 ) {
   const actorId = context.member.id;
   const at = new Date(context.clock.now().epochMilliseconds);
@@ -133,7 +147,7 @@ async function logMove(
     actorId,
     action,
     subjectId,
-    taskName: task,
+    ...loggedTaskName(task),
   });
   const entries = [
     ...(from !== null && from !== actorId ? [entry('assignment.taken', from)] : []),

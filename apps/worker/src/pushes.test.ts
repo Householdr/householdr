@@ -1,8 +1,10 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
+  addTask,
   createHousehold,
   draftPlan,
   householdNotifications,
+  publishPlan,
   savePushSubscription,
   type Database,
 } from '@householdr/application';
@@ -13,10 +15,16 @@ import {
   settableFlags,
 } from '@householdr/application/testing';
 import { currentSession, signInWithPassword } from '@householdr/auth';
-import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
+import {
+  createTestAccount,
+  setTestTimeZone,
+  startTestHousehold,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workQueues } from './index';
 import { deliverPush, pushContent } from './pushes';
+import type { PreparedPush } from '@householdr/application';
 
 // A notification's push, from the tick to the push port (ADR-0014 §6, §7), on a real database and
 // queue (TEST-11), behind its flag (CODE-20). Invented households and endpoints (TEST-8).
@@ -36,9 +44,13 @@ const keys = {
 
 /**
  * Ash Lane, started from the week of 12 October 2026, whose head Robin has push on for a phone;
- * the scheduler then drafts that week, which Robin hears of.
+ * the scheduler then drafts that week, which Robin hears of, once `setUp` added any tasks.
  */
-const household = async (db: Database, clock: ReturnType<typeof settableClock>) => {
+const household = async (
+  db: Database,
+  clock: ReturnType<typeof settableClock>,
+  setUp: (head: Parameters<typeof addTask>[0]) => Promise<void> = () => Promise.resolve(),
+) => {
   const email = `robin-${crypto.randomUUID()}@example.org`;
   const account = await createTestAccount(test.context.auth, { email, password });
   const created = await createHousehold(
@@ -74,9 +86,16 @@ const household = async (db: Database, clock: ReturnType<typeof settableClock>) 
   const endpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`;
   await savePushSubscription({ db, account, session: session.id }, { endpoint, keys });
   const householdId = created.householdId;
-  await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
   const head = { id: created.memberId, role: 'head' as const, hasAccount: true, twoFactor: true };
-  const [notification] = await notificationsOf({ db, clock, householdId, member: head });
+  await setUp({ db, clock, householdId, member: head });
+  await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
+  const [notification] = await notificationsOf({
+    db,
+    clock,
+    householdId,
+    member: head,
+    flags: settableFlags(),
+  });
   if (!notification) throw new Error('No notification');
   return { householdId, endpoint, notification };
 };
@@ -92,21 +111,167 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       account: 'a',
       culture: 'nl-BE',
       targets: [],
+      place: { id: null },
       household: 'Ash Lane',
-      week: {
-        first: Temporal.PlainDate.from('2026-10-12'),
-        last: Temporal.PlainDate.from('2026-10-18'),
-      },
     };
-    expect(pushContent({ ...push, kind: 'plan.published' }, 'h-1')).toEqual({
+    const week = {
+      first: Temporal.PlainDate.from('2026-10-12'),
+      last: Temporal.PlainDate.from('2026-10-18'),
+    };
+    expect(pushContent({ ...push, about: { kind: 'plan.published', week } }, 'h-1')).toEqual({
       title: 'Ash Lane',
       body: 'Your plan for 12–18 October 2026 is published.',
       path: '/households/h-1/plan',
     });
     // With the conventions of the account's country (ADR-0008 §6, clarification).
-    expect(pushContent({ ...push, kind: 'plan.drafted', culture: 'en-US' }, 'h-1').body).toMatch(
-      /^The draft plan for October 12\s–\s18, 2026 is ready for you to check\.$/,
+    expect(
+      pushContent({ ...push, about: { kind: 'plan.drafted', week }, culture: 'en-US' }, 'h-1').body,
+    ).toMatch(/^The draft plan for October 12\s–\s18, 2026 is ready for you to check\.$/);
+  });
+
+  it('says who offers which task, or answered, naming a former member as the household does', () => {
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
+    const week = {
+      first: Temporal.PlainDate.from('2026-10-12'),
+      last: Temporal.PlainDate.from('2026-10-18'),
+    };
+    const swap = { week, member: 'Alex', give: { name: 'Vacuum' }, take: null };
+    const said = (about: PreparedPush['about']) => pushContent({ ...push, about }, 'h-1').body;
+    const proposed = { kind: 'swap.proposed' as const, ...swap, applies: true };
+    expect(said(proposed)).toBe('Alex offers you Vacuum, for nothing in return.');
+    expect(said({ ...proposed, take: { name: 'Laundry' } })).toBe(
+      'Alex offers you Vacuum, for your Laundry.',
     );
+    expect(said({ ...proposed, take: { name: 'Laundry' }, applies: false })).toBe(
+      'Alex offered you Vacuum, but the offer no longer applies.',
+    );
+    expect(said({ kind: 'swap.accepted', ...swap })).toBe('Alex accepted your offer of Vacuum.');
+    expect(said({ kind: 'swap.declined', ...swap, member: null })).toBe(
+      'A former member declined your offer of Vacuum.',
+    );
+    // Never why, nor who (ADR-0018 §8).
+    expect(said({ kind: 'swap.closed', week, give: { name: 'Vacuum' } })).toBe(
+      'Your offer of Vacuum no longer applies: one of its tasks changed.',
+    );
+  });
+
+  it('names a task that follows its template by it, until a head renames it (ADR-0016 §6)', () => {
+    const week = {
+      first: Temporal.PlainDate.from('2026-10-12'),
+      last: Temporal.PlainDate.from('2026-10-18'),
+    };
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
+    const said = (about: PreparedPush['about']) => pushContent({ ...push, about }, 'h-1').body;
+    const give = { template: 'vacuum' as const };
+    const swap = { week, member: 'Alex', give, take: { template: 'cook-dinner' as const } };
+    expect(said({ kind: 'swap.proposed', ...swap, applies: true })).toBe(
+      'Alex offers you Vacuum the floors, for your Cook dinner.',
+    );
+    expect(said({ kind: 'swap.accepted', ...swap })).toBe(
+      'Alex accepted your offer of Vacuum the floors.',
+    );
+    expect(said({ kind: 'swap.closed', week, give })).toBe(
+      'Your offer of Vacuum the floors no longer applies: one of its tasks changed.',
+    );
+    const until = Temporal.PlainDateTime.from('2026-10-13T19:30');
+    expect(said({ kind: 'reminder.due', tasks: [{ template: 'cook-dinner', until }] })).toBe(
+      'Time to do: Cook dinner (by Tuesday 19:30).',
+    );
+  });
+
+  it('says a member is no longer in the household as the list does, though it is never pushed', () => {
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
+    const said = (member: string | null) =>
+      pushContent({ ...push, about: { kind: 'membership.ended', member } }, 'h-1').body;
+    expect(said('Alex')).toBe('Alex is no longer in the household.');
+    expect(said(null)).toBe('A former member is no longer in the household.');
+  });
+
+  it('tells an adult named head so, leading to the household’s page, where they are asked', () => {
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
+    expect(pushContent({ ...push, about: { kind: 'head.named' } }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'You’re head now: the household’s last head named you when they left.',
+      path: '/households/h-1',
+    });
+  });
+
+  it('says how many of the member’s tasks changed, never why', () => {
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
+    const week = {
+      first: Temporal.PlainDate.from('2026-10-12'),
+      last: Temporal.PlainDate.from('2026-10-18'),
+    };
+    const said = (count: number) =>
+      pushContent({ ...push, about: { kind: 'plan.changed', week, count } }, 'h-1');
+    expect(said(1)).toEqual({
+      title: 'Ash Lane',
+      body: '1 task in your plan changed.',
+      path: '/households/h-1/plan',
+    });
+    expect(said(3).body).toBe('3 tasks in your plan changed.');
+  });
+});
+
+describe('pushContent for a reminder (ADR-0014 §4, §6)', () => {
+  it('names each task and by when, on the household’s clock, as its member’s account writes them', () => {
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
+    const task = (name: string, until: string) => ({
+      name,
+      until: Temporal.PlainDateTime.from(until),
+    });
+    const tasks = [task('Bins', '2026-10-13T07:00'), task('Cook', '2026-10-13T19:30')];
+    const about = { kind: 'reminder.due' as const, tasks };
+    expect(pushContent({ ...push, about }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'Time to do: Bins (by Tuesday 07:00) and Cook (by Tuesday 19:30).',
+      path: '/households/h-1/plan',
+    });
+    expect(pushContent({ ...push, about, culture: 'en-US' }, 'h-1').body).toMatch(
+      /^Time to do: Bins \(by Tuesday 07:00\sAM\) and Cook \(by Tuesday 07:30\sPM\)\.$/,
+    );
+    // Small enough for any push service (RFC 8030 §7.2), however many and however long.
+    const long = Array.from({ length: 7 }, () => task('🧹'.repeat(200), '2026-10-13T07:00'));
+    const { body } = pushContent({ ...push, about: { ...about, tasks: long } }, 'h-1');
+    expect(body.match(/🧹/gu)).toHaveLength(5 * 49);
+    expect(body).toMatch(/… \(by Tuesday 07:00\) and 2 more\.$/);
+    expect(Buffer.byteLength(body)).toBeLessThan(3000);
   });
 });
 
@@ -121,7 +286,7 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
       mailer: recordingMailer(),
       push,
       origin: 'https://householdr.example.org',
-      flags: settableFlags({ 'push-notifications': true }),
+      flags: settableFlags(),
     };
     const { householdId, endpoint } = await household(context.db, clock);
     const queue = await workQueues(context);
@@ -157,9 +322,68 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
     }
   }, 30_000);
 
+  it('send a reminder of a fixed task as its window opens, from the plans’ tick, once, whatever comes of the plans', async () => {
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const push = recordingPush();
+    const context = {
+      ...test.context,
+      clock,
+      mailer: recordingMailer(),
+      push,
+      origin: 'https://householdr.example.org',
+      flags: settableFlags({ reminders: true }),
+    };
+    const { householdId, endpoint } = await household(context.db, clock, async (head) => {
+      const cook = await addTask(head, {
+        name: 'Cook',
+        duration: 30,
+        frequency: 'daily',
+        start: '2026-10-12',
+        onMiss: 'lapse',
+        when: 'set',
+        fromDay: 0,
+        fromTime: '17:00',
+        toDay: 0,
+        toTime: '19:00',
+      });
+      expect(cook).toMatchObject({ ok: true });
+    });
+    const scheduler = { db: context.db, clock, householdId, member: 'scheduler' as const };
+    await publishPlan(scheduler, { week: '2026-10-12' });
+    // The plans' part of the tick fails, on another household.
+    const failing = await household(context.db, clock);
+    const zone = (timeZone: string) => setTestTimeZone(context.db, failing.householdId, timeZone);
+    await zone('No/Such_Zone');
+    // Monday 12 October 2026, 17:00 in Brussels.
+    clock.advance(clock.now().until(Temporal.Instant.from('2026-10-12T15:00:00Z')));
+    const queue = await workQueues(context);
+    const tick = async () => {
+      await queue.drain('plan-tick');
+      await queue.send('plan-tick', {});
+      await queue.drain('plan-tick');
+      await queue.drain('notification-push');
+    };
+    const reminders = () =>
+      push.sent.filter(
+        ({ to, content }) =>
+          to.endpoint === endpoint && content.body === 'Time to do: Cook (by Monday 19:00).',
+      );
+    try {
+      await tick();
+      expect(reminders()).toHaveLength(1);
+      await tick();
+      expect(reminders()).toHaveLength(1);
+      const failed = (await queue.findJobs('plan-tick')).filter(({ state }) => state === 'failed');
+      expect(failed.map(({ output }) => output)).toContainEqual({ name: 'JobFailed' });
+    } finally {
+      await zone('Europe/Brussels');
+      await queue.stop({ graceful: false });
+    }
+  }, 30_000);
+
   it('send nothing on an instance without push, and nothing is left to send', async () => {
     const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-    const flags = settableFlags({ 'push-notifications': true });
+    const flags = settableFlags();
     const { householdId, notification } = await household(test.context.db, clock);
     const job = { household: householdId, notification: notification.id };
     await deliverPush({ db: test.context.db, clock, flags, push: null }, job);

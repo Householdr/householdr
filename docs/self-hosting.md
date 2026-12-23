@@ -3,12 +3,12 @@
 You can run your own Householdr for your household, family or friends
 ([ADR-0021](adr/0021-self-hosted-edition.md) §5).
 
-> **No features are released yet.** Every feature sits behind a release flag that is still off, and a
-> self-hosted instance runs on the flags' defaults
-> ([ADR-0015](adr/0015-feature-flags-and-experiments.md) §4). So an instance installs and runs, but
-> nobody can sign up to it yet. A feature reaches a release once its flag is removed or defaults to
-> on, and the release notes say so. Until the first release is published, there are no images to
-> pull either.
+> **Nobody can sign up yet.** A feature sits behind a release flag until it is released, and some flags
+> are still off, those of signing up and signing in among them. A self-hosted instance runs on the
+> flags' defaults ([ADR-0015](adr/0015-feature-flags-and-experiments.md) §4), so it installs and runs,
+> but nobody can use it yet. A feature reaches a release once its flag is removed or defaults to on,
+> and the release notes say so. Until the first release is published, there are no images to pull
+> either.
 
 An instance is four containers, started with Docker Compose from [`compose.yaml`](../compose.yaml):
 
@@ -61,10 +61,12 @@ Every setting is explained in the file itself. With Compose, set at least:
   and `MIGRATION_DATABASE_URL` from them, so leave those two lines as they are.
 - **`ORIGIN`**: the address people use, such as `https://householdr.example.org`. Passkeys belong to
   its host name, so choose it once.
-- **`SESSION_SECRET`**: generate it with `openssl rand -base64 32`.
+- **`SESSION_SECRET`**: generate it with `openssl rand -base64 32`. With fewer than 32 characters,
+  `web` and `worker` don't start.
 - **`TOTP_ENCRYPTION_KEYS`** and **`TOTP_ENCRYPTION_KEY_CURRENT`**, for two-factor authentication:
   `1:` followed by a key from `openssl rand -base64 32`, and `1`. Leave both empty for an instance
-  without two-factor.
+  without two-factor: it isn't offered then, and heads secure their account with a passkey. Once
+  someone has two-factor on, keep the keys, and a copy of them: see [Backups](#backups).
 - **`SMTP_HOST`**, **`SMTP_PORT`**, **`SMTP_USER`**, **`SMTP_PASSWORD`** and **`MAIL_FROM`**.
 - **`VAPID_PUBLIC_KEY`**, **`VAPID_PRIVATE_KEY`** and **`VAPID_SUBJECT`**, for push notifications: see
   below, or leave all three empty for an instance without push.
@@ -133,6 +135,11 @@ Caddy passes on the visitor's address in `X-Forwarded-For`, which the app uses t
 sign-ins per address; `ADDRESS_HEADER` and `XFF_DEPTH` in `.env` are already set for one proxy in
 front. Another proxy works the same way, as long as it sets that header and terminates TLS.
 
+The app's logs name a page by its route, never by its address, and leave out the page someone came
+from. If your proxy keeps an access log, keep neither the full address nor the `Referer` header in
+it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §2). Some pages take a head's answers in
+their address, such as whether the home has children, and tell them that the answers aren't kept.
+
 ## Upgrading
 
 There are no update checks, so watch the repository's releases and security advisories on GitHub
@@ -166,6 +173,12 @@ docker compose exec -T postgres pg_dump --username postgres --format custom hous
 
 Keep dumps somewhere other than the server, and as private as the instance: they contain every
 household's data.
+
+A dump doesn't hold the settings in `.env`. Keep a copy of `TOTP_ENCRYPTION_KEYS` and
+`TOTP_ENCRYPTION_KEY_CURRENT` somewhere safe, apart from the dumps: together they give away the
+two-factor secrets. Without those keys, nobody's authenticator app or recovery codes can be checked.
+Accounts with two-factor on then can't sign in with their password, or choose a new one with a reset
+link, until the keys are back. A passkey still signs them in, and can turn two-factor off.
 
 Restoring replaces the whole database with the one in the dump, tables a newer release added
 included. These commands stop the app and the worker first, so nothing is connected to it, and

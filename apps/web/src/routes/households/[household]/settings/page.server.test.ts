@@ -40,7 +40,6 @@ const headOf = async () => {
   const member = await membership(test.context, accountId, created.householdId);
   if (!member) throw new Error('Not a member');
   return {
-    flags: { 'household-settings': true },
     membership: { householdId: created.householdId, member: { ...member, twoFactor: true } },
   };
 };
@@ -76,9 +75,8 @@ describe('the household settings page (ADR-0007 §2)', () => {
     });
   });
 
-  it('isn’t there while its flag is off (CODE-20), and is forbidden to anyone but a head', async () => {
+  it('is forbidden to anyone but a head', async () => {
     const head = await headOf();
-    expect(await opened({ ...head, flags: { 'household-settings': false } })).toBe(404);
     const adult = {
       ...head,
       membership: { ...head.membership, member: { ...head.membership.member, role: 'adult' } },
@@ -116,5 +114,10 @@ describe('the household settings page (ADR-0007 §2)', () => {
         conflict: { current: { ...settings, name: 'Birch Court', version: 2 }, changedBy: 'Robin' },
       },
     });
+  });
+
+  it('is not found outside a household', async () => {
+    expect(await opened({ membership: null })).toBe(404);
+    expect(await saved({ membership: null }, { ...settings, version: '1' })).toBe(404);
   });
 });

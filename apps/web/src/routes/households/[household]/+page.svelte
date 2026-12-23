@@ -84,17 +84,13 @@
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold wrap-break-word">{data.name}</h1>
 
-  {#if data.flags.plans}
-    <p role="status" class="wrap-break-word empty:hidden">{started}</p>
-  {/if}
+  <p role="status" class="wrap-break-word empty:hidden">{started}</p>
 
-  {#if data.flags.leaving}
-    <p role="status" class="wrap-break-word empty:hidden">{headStatus}</p>
-  {/if}
+  <p role="status" class="wrap-break-word empty:hidden">{headStatus}</p>
 
   <!-- The last head named them head as they left: they take it on or decline it (ADR-0018 §2,
        clarification). -->
-  {#if data.flags.leaving && data.namedHead}
+  {#if data.namedHead}
     <section aria-labelledby="named-head" class="flex flex-col gap-4 rounded-lg border p-4">
       <h2 id="named-head" class="text-lg font-semibold">{m['household.named-head-title']()}</h2>
       <p>
@@ -114,10 +110,14 @@
   {/if}
 
   <!-- Head powers wait for two factors (ADR-0010 §3, ADR-0018 §2). -->
-  {#if data.flags.leaving && data.needsTwoFactors}
+  {#if data.needsTwoFactors}
     <section aria-labelledby="two-factors" class="flex flex-col gap-2 rounded-lg border p-4">
       <h2 id="two-factors" class="text-lg font-semibold">{m['household.two-factors-title']()}</h2>
-      <p>{m['household.two-factors']()}</p>
+      <p>
+        {data.twoFactorOffered
+          ? m['household.two-factors']()
+          : m['household.two-factors-passkey']()}
+      </p>
       <a
         href={resolve('/security')}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
@@ -127,8 +127,23 @@
     </section>
   {/if}
 
+  <!-- Step 4 of setting up, for heads, until the household has started (ADR-0007 §2). -->
+  {#if data.mayStart}
+    <section aria-labelledby="choose-tasks" class="flex flex-col gap-4 rounded-lg border p-4">
+      <h2 id="choose-tasks" class="text-lg font-semibold">{m['household.tasks-title']()}</h2>
+      <p>{m['household.tasks-intro']()}</p>
+      <Button
+        href={resolve('/households/[household]/tasks/catalogue', params)}
+        variant="outline"
+        class="w-full"
+      >
+        {m['household.tasks-link']()}
+      </Button>
+    </section>
+  {/if}
+
   <!-- The last step of setting up, for heads, until the household has started (ADR-0007 §2). -->
-  {#if data.flags.plans && data.mayStart}
+  {#if data.mayStart}
     <section aria-labelledby="start" class="flex flex-col gap-4 rounded-lg border p-4">
       <h2 id="start" class="text-lg font-semibold">{m['household.start-title']()}</h2>
       <p>{m['household.start-intro']()}</p>
@@ -160,7 +175,21 @@
             {/if}
           </div>
 
-          {#if data.flags['removing-members'] && member.removable}
+          {#if data.flags['profile-corrections'] && member.correctable}
+            <a
+              href={resolve('/households/[household]/members/[member]', {
+                household: params.household,
+                member: member.id,
+              })}
+              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+            >
+              {member.id === data.you
+                ? m['household.correct-own']()
+                : m['household.correct']({ name: member.name })}
+            </a>
+          {/if}
+
+          {#if member.removable}
             <a
               href={resolve('/households/[household]/members/[member]/remove', {
                 household: params.household,
@@ -349,23 +378,19 @@
   {/if}
 
   <nav aria-label={m['household.more']()} class="flex flex-wrap gap-x-6 gap-y-2">
-    {#if data.flags.plans}
-      <a
-        href={resolve('/households/[household]/plan', params)}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['plan.title']()}
-      </a>
-    {/if}
-    {#if data.flags.notifications}
-      <a
-        href={resolve('/households/[household]/notifications', params)}
-        class="underline underline-offset-4"
-      >
-        {m['household.notifications']()}
-      </a>
-    {/if}
-    {#if data.flags['household-settings'] && data.mayChangeSettings}
+    <a
+      href={resolve('/households/[household]/plan', params)}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['plan.title']()}
+    </a>
+    <a
+      href={resolve('/households/[household]/notifications', params)}
+      class="underline underline-offset-4"
+    >
+      {m['household.notifications']()}
+    </a>
+    {#if data.mayChangeSettings}
       <a
         href={resolve('/households/[household]/settings', params)}
         class="underline underline-offset-4"
@@ -373,61 +398,45 @@
         {m['household.settings']()}
       </a>
     {/if}
-    {#if data.flags['activity-log']}
-      <a
-        href={resolve('/households/[household]/activity', params)}
-        class="underline underline-offset-4"
-      >
-        {m['household.activity']()}
-      </a>
-    {/if}
-    {#if data.flags.balances}
-      <a
-        href={resolve('/households/[household]/balances', params)}
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['household.balances']()}
-      </a>
-    {/if}
-    {#if data.flags.shares}
-      <a
-        href={resolve('/households/[household]/shares', params)}
-        class="underline underline-offset-4"
-      >
-        {m['household.shares']()}
-      </a>
-    {/if}
-    {#if data.flags.tasks}
-      <a
-        href={resolve('/households/[household]/tasks', params)}
-        class="underline underline-offset-4"
-      >
-        {m['tasks.title']()}
-      </a>
-    {/if}
-    {#if data.flags.comparisons}
-      <a
-        href={resolve('/households/[household]/comparisons', params)}
-        class="underline underline-offset-4"
-      >
-        {m['comparisons.title']()}
-      </a>
-    {/if}
-    {#if data.flags.availability}
-      <a
-        href={resolve('/households/[household]/availability', params)}
-        class="underline underline-offset-4"
-      >
-        {m['availability.title']()}
-      </a>
-    {/if}
+    <a
+      href={resolve('/households/[household]/activity', params)}
+      class="underline underline-offset-4"
+    >
+      {m['household.activity']()}
+    </a>
+    <a
+      href={resolve('/households/[household]/balances', params)}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['household.balances']()}
+    </a>
+    <a
+      href={resolve('/households/[household]/shares', params)}
+      class="underline underline-offset-4"
+    >
+      {m['household.shares']()}
+    </a>
+    <a href={resolve('/households/[household]/tasks', params)} class="underline underline-offset-4">
+      {m['tasks.title']()}
+    </a>
+    <a
+      href={resolve('/households/[household]/comparisons', params)}
+      class="underline underline-offset-4"
+    >
+      {m['comparisons.title']()}
+    </a>
+    <a
+      href={resolve('/households/[household]/availability', params)}
+      class="underline underline-offset-4"
+    >
+      {m['availability.title']()}
+    </a>
+    <a href={resolve('/account')} class="underline underline-offset-4">{m['account.title']()}</a>
     <a href={resolve('/security')} class="underline underline-offset-4">{m['security.title']()}</a>
-    {#if data.flags['notification-preferences']}
-      <a href={resolve('/notification-settings')} class="underline underline-offset-4">
-        {m['household.notification-settings']()}
-      </a>
-    {/if}
-    {#if data.flags.leaving && data.mayLeave}
+    <a href={resolve('/notification-settings')} class="underline underline-offset-4">
+      {m['household.notification-settings']()}
+    </a>
+    {#if data.mayLeave}
       <a
         href={resolve('/households/[household]/leave', params)}
         class="underline underline-offset-4"

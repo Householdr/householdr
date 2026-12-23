@@ -1,22 +1,20 @@
-import {
-  activityLog,
-  households,
-  jobQueue,
-  members,
-  type Database,
-  type JobQueue,
-} from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
-import { eq } from 'drizzle-orm';
+import { activityLog, households, members, type Database, type JobQueue } from '@householdr/db';
+import { testDatabase, startTestQueue } from '@householdr/db/testing';
+import { catalogueAreas } from '@householdr/domain';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { queueDuePlanSteps } from '../plans/plan-schedule';
+import { planningOf } from '../plans/planning';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
-import { settableClock, settableFlags } from '../testing';
+import { addTemplates } from '../tasks/add-templates';
+import { recordingLogger, settableClock } from '../testing';
 import { householdActivity } from './activity';
+import { correctProfile } from './correct-profile';
 import { viewHousehold } from './membership';
+import { removeMember } from './remove-member';
 import { startHousehold, startOptions } from './start-household';
 
 // Starting a household, the last step of setting it up (ADR-0007 §2 step 7, §3): now, with this
@@ -30,7 +28,7 @@ let close: () => Promise<void>;
 let queue: JobQueue;
 beforeAll(async () => {
   ({ db, owner, close } = await testDatabase());
-  queue = await jobQueue(db).start();
+  queue = await startTestQueue(db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
@@ -136,6 +134,21 @@ describe('startHousehold now (ADR-0007 §3)', () => {
     );
   });
 
+  it('plans a template’s copy last done long ago, overdue, in the days left (ADR-0004 §8, clarification)', async () => {
+    const h = await inSetup();
+    const areaNames = { en: Object.fromEntries(catalogueAreas.map((area) => [area, area])) };
+    const result = await addTemplates(h.head, {
+      templates: [{ template: 'clean-fridge', lastDone: '2025-10-08' }],
+      areaNames,
+    });
+    if (!result.ok) throw new Error(`Not added: ${result.error}`);
+    await started(h, 'now');
+    // Monthly, due since 8 November 2025: the days before today don't pause it, and a chore that
+    // is due stays due, so someone gets it in the days left.
+    const copy = (await h.plan(thisWeek))?.rows.find((row) => row.task === 'clean-fridge');
+    expect(copy).toMatchObject({ date: '2025-11-08', member: expect.any(String) as string });
+  });
+
   it('places a floating task only while the days left are below the scaled average', async () => {
     // Forty minutes of windows on Saturday make 165, over about 269 × 4 / 7 ≈ 154: the fridge
     // waits for a quieter week of its month. A full week's target would have let it in.
@@ -198,7 +211,12 @@ describe('startHousehold on the week start day (ADR-0007 §3)', () => {
     // whole week (ADR-0006 §2).
     const tick = async (at: string) => {
       const clock = settableClock(Temporal.Instant.from(at));
-      await queueDuePlanSteps({ db, clock, queue, flags: settableFlags() });
+      await queueDuePlanSteps({
+        db,
+        clock,
+        queue,
+        logger: recordingLogger(),
+      });
       const jobs = await queue.fetch<{ household: string; week: string }>('plan-draft', {
         batchSize: 100,
       });
@@ -300,6 +318,7 @@ describe('the start entry of the activity log (ADR-0007 §2, ADR-0018 §5, clari
         setBeforeStart: {
           shares: [h.robin, h.alex, sam].sort(),
           daysAway: [kim, sam].sort(),
+          profiles: [],
         },
       },
     ]);
@@ -325,7 +344,8 @@ describe('the start entry of the activity log (ADR-0007 §2, ADR-0018 §5, clari
         setBeforeStart: {
           shares: ['Robin', 'Sam'],
           daysAway: ['Kim', 'Sam'],
-          reader: { shares: true, daysAway: false },
+          profiles: [],
+          reader: { shares: true, daysAway: false, profiles: false },
         },
         byReader: false,
         toReader: false,
@@ -342,7 +362,7 @@ describe('the start entry of the activity log (ADR-0007 §2, ADR-0018 §5, clari
       {
         actorId: h.robin,
         action: 'household.started',
-        setBeforeStart: { shares: [h.robin], daysAway: [] },
+        setBeforeStart: { shares: [h.robin], daysAway: [], profiles: [] },
       },
     ]);
     expect(await householdActivity(h.head)).toMatchObject({
@@ -364,6 +384,98 @@ describe('the start entry of the activity log (ADR-0007 §2, ADR-0018 §5, clari
         },
       ],
     });
+  });
+
+  it('lists whose profile a head corrected, never their own name or a profile only added', async () => {
+    const h = await inSetup();
+    const correct = (member: string, name: string) =>
+      correctProfile(
+        { ...h.head, consentText: { text: 'I agree.', language: 'en' } },
+        { member, name, role: 'adult', birthDate: '', consent: false, version: 1 },
+      );
+    const sam = await profile(h, 'Sma');
+    const kim = await profile(h, 'Kmi');
+    const lee = await profile(h, 'Leee');
+    await profile(h, 'Jo');
+    for (const [id, name] of [
+      [sam, 'Sam'],
+      [kim, 'Kim'],
+      [lee, 'Lee'],
+      [h.robin, 'Rob'],
+    ] as const) {
+      expect(await correct(id, name)).toEqual({ ok: true });
+    }
+    // Lee goes again before the start, and leaves nothing behind.
+    expect(await removeMember({ ...h.head, recentSignIn: true }, { member: lee })).toEqual({
+      ok: true,
+    });
+    await started(h, 'week start');
+    expect(await entries(h)).toMatchObject([
+      { setBeforeStart: { shares: [], daysAway: [], profiles: [kim, sam].sort() } },
+    ]);
+    // The marks are gone with it.
+    const marks = await h.inIt((tx) =>
+      tx.select({ on: members.correctedBeforeStart }).from(members),
+    );
+    expect(marks.filter(({ on }) => on)).toEqual([]);
+    expect(await householdActivity(h.adult)).toMatchObject({
+      entries: [{ setBeforeStart: { profiles: ['Kim', 'Sam'], reader: { profiles: false } } }],
+    });
+    // Sam, who has joined since, reads that it was them.
+    const asSam = { ...h.adult, member: { ...h.adult.member, id: sam } };
+    expect(await householdActivity(asSam)).toMatchObject({
+      entries: [{ setBeforeStart: { profiles: ['Kim'], reader: { profiles: true } } }],
+    });
+  });
+
+  it('lists a correction made at the same moment, or logs it on its own, never neither', async () => {
+    /** Waits until `count` connections to this database wait for another one's lock. */
+    const blocked = (count: number) =>
+      expect
+        .poll(
+          async () => {
+            const { rows } = await db.execute(
+              sql`select pid from pg_stat_activity
+              where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
+            );
+            return rows.length;
+          },
+          { timeout: 4_000 },
+        )
+        .toBe(count);
+    for (const correctedFirst of [true, false]) {
+      const h = await inSetup();
+      const sam = await profile(h, 'Sma');
+      const steps = [
+        () =>
+          correctProfile(
+            { ...h.head, consentText: { text: 'I agree.', language: 'en' } },
+            { member: sam, name: 'Sam', role: 'adult', birthDate: '', consent: false, version: 1 },
+          ),
+        () => startHousehold(h.head, { when: 'week start' }),
+      ];
+      if (!correctedFirst) steps.reverse();
+      const [first, second] = steps;
+      if (!first || !second) throw new Error('No steps');
+      let both!: Promise<PromiseSettledResult<unknown>[]>;
+      await h.inIt(async (tx) => {
+        // Holds the household, so that both wait for it, in this order.
+        await planningOf(tx, { lock: true });
+        const one = first();
+        both = Promise.allSettled([one]);
+        await blocked(1);
+        both = Promise.allSettled([one, second()]);
+        await blocked(2);
+      });
+      const done = { status: 'fulfilled', value: { ok: true } };
+      expect(await both).toMatchObject([done, done]);
+      const logged = await entries(h);
+      const start = logged.find(({ action }) => action === 'household.started');
+      expect(start?.setBeforeStart?.profiles).toEqual(correctedFirst ? [sam] : []);
+      expect(logged.filter(({ action }) => action === 'profile.corrected')).toHaveLength(
+        correctedFirst ? 0 : 1,
+      );
+    }
   });
 
   it('shows a member whose profile went as a former member (ADR-0012 §6)', async () => {

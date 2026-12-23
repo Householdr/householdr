@@ -4,11 +4,10 @@
   import { useHydrationMark } from '#lib/hooks/use-hydration-mark.svelte.js';
   import { usePageTransitions } from '#lib/hooks/use-page-transitions.svelte.js';
   import { m } from '../lib/paraglide/messages.js';
-  import type { LayoutData } from './$types';
 
-  let { data, children }: { data: LayoutData; children: Snippet } = $props();
+  let { children }: { children: Snippet } = $props();
 
-  usePageTransitions(() => data.flags['page-transitions']);
+  usePageTransitions();
   useHydrationMark();
 </script>
 

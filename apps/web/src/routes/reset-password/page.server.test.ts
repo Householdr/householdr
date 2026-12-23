@@ -1,4 +1,4 @@
-import { jobQueue, type JobQueue } from '@householdr/application';
+import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import {
   currentSession,
@@ -8,9 +8,11 @@ import {
 } from '@householdr/auth';
 import {
   createTestAccount,
+  testPasswordFactor,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
+  startTestQueue,
 } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,7 +34,7 @@ vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(conte
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
@@ -75,7 +77,7 @@ async function turnOn(email: string) {
   const headers = new Headers({ cookie: `${name}=${encodeURIComponent(value)}` });
   const { session } = await currentSession(test.context.auth, headers);
   if (!session) throw new Error('No session');
-  return turnOnTestTwoFactor(context(), session, sessionCookie);
+  return turnOnTestTwoFactor(context(), session, sessionCookie, testPasswordFactor(password));
 }
 
 /**

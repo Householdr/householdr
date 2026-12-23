@@ -8,12 +8,55 @@ export const channelChoices = ['push-and-email', 'push', 'email', 'app'] as cons
 export type ChannelChoice = (typeof channelChoices)[number];
 
 /**
- * The categories a member chooses for, with the catalogue's channels as their defaults (ADR-0014
- * §2, §3): one for each kind of notification the app sends so far, both pushed by default.
+ * The categories a member chooses a channel for, one for each row of the catalogue the app sends so
+ * far, in its order (ADR-0014 §2, §3, clarifications).
  */
-const defaultChannels: Readonly<Record<NotificationKind, ChannelChoice>> = {
+export const notificationCategories = [
+  'plan.published',
+  'reminders',
+  'plan.changed',
+  'swaps',
+  'plan.drafted',
+  'head',
+] as const;
+export type NotificationCategory = (typeof notificationCategories)[number];
+
+/**
+ * A kind of notification whose channels the member chooses (ADR-0014 §2, §3). The others keep the
+ * catalogue's: that a member is no longer in the household is in heads' lists only, never pushed
+ * or e-mailed, so that leaving stays quiet (ADR-0018 §8).
+ */
+export type ChosenKind = Exclude<NotificationKind, 'membership.ended'>;
+
+/** Whether the member chooses how they get notifications of `kind`. */
+export const isChosen = (kind: NotificationKind): kind is ChosenKind => kind !== 'membership.ended';
+
+/** The category of each kind of notification the member chooses for: its row of the catalogue. */
+const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {
+  'plan.published': 'plan.published',
+  'reminder.due': 'reminders',
+  'plan.drafted': 'plan.drafted',
+  'plan.changed': 'plan.changed',
+  // One row: a swap proposed to you, or your swap answered.
+  'swap.proposed': 'swaps',
+  'swap.accepted': 'swaps',
+  'swap.declined': 'swaps',
+  'swap.closed': 'swaps',
+  // The row of being asked to become head, or named head (ADR-0014 §2).
+  'head.named': 'head',
+};
+
+/** The category a notification of `kind` is chosen by. */
+export const categoryOf = (kind: ChosenKind): NotificationCategory => categories[kind];
+
+/** The catalogue's channels, the defaults until a member chooses (ADR-0014 §2, §3): all pushed. */
+const defaultChannels: Readonly<Record<NotificationCategory, ChannelChoice>> = {
   'plan.published': 'push',
+  reminders: 'push',
+  'plan.changed': 'push',
+  swaps: 'push',
   'plan.drafted': 'push',
+  head: 'push',
 };
 
 /**
@@ -27,7 +70,7 @@ export interface QuietHours {
 
 /** An account's notification preferences (ADR-0014 §3, ADR-0012 §2, clarifications). */
 export interface NotificationPreferences {
-  channels: Record<NotificationKind, ChannelChoice>;
+  channels: Record<NotificationCategory, ChannelChoice>;
   quietHours: QuietHours;
   /** Whether what would have been pushed is e-mailed when push doesn't reach the member (§5). */
   emailFallback: boolean;
@@ -48,8 +91,8 @@ export const defaultPreferences: Readonly<NotificationPreferences> = {
  * hasn't chosen for, such as one added since it last saved (ADR-0014 §3, clarification).
  */
 export function channelsWith(
-  chosen: Partial<Record<NotificationKind, ChannelChoice>>,
-): Record<NotificationKind, ChannelChoice> {
+  chosen: Partial<Record<NotificationCategory, ChannelChoice>>,
+): Record<NotificationCategory, ChannelChoice> {
   return { ...defaultChannels, ...chosen };
 }
 
@@ -82,7 +125,7 @@ export function withoutEmail(preferences: NotificationPreferences): Notification
         kind,
         withoutEmailChoice[choice],
       ]),
-    ) as Record<NotificationKind, ChannelChoice>,
+    ) as Record<NotificationCategory, ChannelChoice>,
     emailFallback: false,
   };
 }

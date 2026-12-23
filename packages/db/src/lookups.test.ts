@@ -1,9 +1,17 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { accounts } from './auth-schema';
 import { inHousehold, type Database } from './connection';
-import { accountHouseholds, invitationHousehold, startedHouseholds } from './lookups';
-import { households, invitations, members } from './schema';
+import {
+  accountDataHouseholds,
+  accountHouseholds,
+  closedHouseholds,
+  deletedProfileHouseholds,
+  invitationHousehold,
+  openHouseholds,
+  startedHouseholds,
+} from './lookups';
+import { households, invitations, members, parentalConsents, profileGuardians } from './schema';
 import { testDatabase } from './testing';
 
 // The lookups that find households before one is set (ADR-0008 §9, clarifications), as the app's
@@ -69,6 +77,52 @@ describe('accountHouseholds (ADR-0008 §9, clarification)', () => {
   });
 });
 
+describe('accountDataHouseholds (ADR-0012 §6, ADR-0008 §9, clarifications)', () => {
+  it('finds those it is in or left, closed ones too, and those of children it answers for', async () => {
+    const robin = await newAccount();
+    const member = await newHousehold(robin);
+    const closed = await newHousehold(robin);
+    await inHousehold(db, closed, (tx) => tx.update(households).set({ closedAt: new Date() }));
+    const left = await newHousehold(robin);
+    await inHousehold(db, left, (tx) =>
+      tx
+        .update(members)
+        .set({ accountId: null, formerAccountId: robin, leftAt: new Date() })
+        .where(eq(members.accountId, robin)),
+    );
+    const guards = await newHousehold();
+    const consented = await newHousehold();
+    const child = async (householdId: string) => {
+      const [kim] = await inHousehold(db, householdId, (tx) =>
+        tx.select({ id: members.id }).from(members),
+      );
+      if (!kim) throw new Error('No profile');
+      return { householdId, memberId: kim.id };
+    };
+    const guarded = await child(guards);
+    await inHousehold(db, guards, (tx) =>
+      tx.insert(profileGuardians).values({ ...guarded, accountId: robin }),
+    );
+    const agreed = await child(consented);
+    await inHousehold(db, consented, (tx) =>
+      tx.insert(parentalConsents).values({
+        ...agreed,
+        givenBy: robin,
+        givenAt: new Date(),
+        text: 'I agree.',
+        language: 'en',
+      }),
+    );
+    await newHousehold(await newAccount());
+    expect((await accountDataHouseholds(db, robin)).sort()).toEqual(
+      [member, closed, left, guards, consented].sort(),
+    );
+    // The link of a household it left makes it no member there (ADR-0018 §2, clarification).
+    expect((await accountHouseholds(db, robin)).sort()).toEqual([member]);
+    expect(await accountDataHouseholds(db, await newAccount())).toEqual([]);
+  });
+});
+
 describe('invitationHousehold (ADR-0010 §5)', () => {
   /** An invitation to the profile without an account of a new household, by `tokenHash`. */
   const invited = async (tokenHash: string) => {
@@ -114,6 +168,63 @@ describe('startedHouseholds (ADR-0007 §2, ADR-0008 §10)', () => {
   });
 });
 
+describe('closedHouseholds (ADR-0018 §2, ADR-0008 §9, clarifications)', () => {
+  it('finds the closed households, in setup or past it, and no open one', async () => {
+    const [inSetup, started] = [await newHousehold(), await newHousehold()];
+    await newHousehold();
+    const closedAt = new Date('2026-10-08T08:00:00Z');
+    await inHousehold(db, inSetup, (tx) => tx.update(households).set({ closedAt }));
+    await inHousehold(db, started, (tx) =>
+      tx.update(households).set({ closedAt, firstPlanWeek: '2026-10-05' }),
+    );
+    // Beside those another test closed.
+    const found = await closedHouseholds(db);
+    expect(found).toEqual(expect.arrayContaining([inSetup, started]));
+    const open = await inHousehold(db, inSetup, (tx) =>
+      tx.update(households).set({ closedAt: null }).returning({ id: households.id }),
+    );
+    expect(open).toHaveLength(1);
+    expect(await closedHouseholds(db)).toEqual(found.filter((id) => id !== inSetup));
+  });
+});
+
+describe('deletedProfileHouseholds (ADR-0012 §5, ADR-0008 §9, clarifications)', () => {
+  it('finds the households with a consent record of a deleted profile, once each, and no others', async () => {
+    const robin = await newAccount();
+    const agreed = { givenBy: robin, givenAt: new Date(), text: 'I agree.', language: 'en' };
+    const [deleted, kept] = [await newHousehold(), await newHousehold()];
+    await newHousehold();
+    const gone = { householdId: deleted, childName: 'Kim', profileDeletedAt: new Date() };
+    await inHousehold(db, deleted, (tx) =>
+      tx.insert(parentalConsents).values([
+        { ...agreed, ...gone },
+        { ...agreed, ...gone },
+      ]),
+    );
+    await inHousehold(db, kept, async (tx) => {
+      const [kim] = await tx.select({ id: members.id }).from(members);
+      if (!kim) throw new Error('No profile');
+      await tx.insert(parentalConsents).values({ ...agreed, householdId: kept, memberId: kim.id });
+    });
+    expect(await deletedProfileHouseholds(db)).toEqual([deleted]);
+  });
+});
+
+describe('openHouseholds (ADR-0008 §9, §10, ADR-0014 §7)', () => {
+  it('finds the households in setup and past it, and none closed', async () => {
+    const inSetup = await newHousehold();
+    const started = await newHousehold();
+    const closed = await newHousehold();
+    await inHousehold(db, started, (tx) =>
+      tx.update(households).set({ firstPlanWeek: '2026-10-12' }),
+    );
+    await inHousehold(db, closed, (tx) => tx.update(households).set({ closedAt: new Date() }));
+    const found = await db.transaction((tx) => openHouseholds(tx));
+    expect(found).toEqual(expect.arrayContaining([inSetup, started]));
+    expect(found).not.toContain(closed);
+  });
+});
+
 describe('the lookup functions (ADR-0008 §9, clarification)', () => {
   it('are these, and no others, so a new one is reviewed', async () => {
     const { rows } = await db.execute<{ name: string }>(sql`
@@ -122,8 +233,12 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
       where n.nspname in ('public', 'auth') and p.prosecdef
       order by name`);
     expect(rows.map((row) => row.name)).toEqual([
+      'account_data_households',
       'account_households',
+      'closed_households',
+      'deleted_profile_households',
       'invitation_household',
+      'open_households',
       'started_households',
     ]);
   });
@@ -134,9 +249,36 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.prosecdef`);
     expect(rows.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
+      { name: 'account_data_households', result: 'SETOF uuid' },
       { name: 'account_households', result: 'SETOF uuid' },
+      { name: 'closed_households', result: 'SETOF uuid' },
+      { name: 'deleted_profile_households', result: 'SETOF uuid' },
       { name: 'invitation_household', result: 'SETOF uuid' },
+      { name: 'open_households', result: 'SETOF uuid' },
       { name: 'started_households', result: 'SETOF uuid' },
     ]);
+  });
+
+  it('run only for who was granted them, and find their tables in our schema alone', async () => {
+    // Every one in the database that runs with its owner's rights, so a new one is covered by itself.
+    const { rows } = await db.execute<{
+      name: string;
+      anyone: boolean;
+      settings: string[] | null;
+    }>(sql`
+      select p.oid::regprocedure::text as name,
+        has_function_privilege('public', p.oid, 'execute') as anyone,
+        p.proconfig as settings
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where p.prosecdef and n.nspname not in ('pg_catalog', 'information_schema')`);
+    expect(rows).not.toEqual([]);
+    expect(rows).toEqual(
+      rows.map(({ name }) => ({
+        name,
+        anyone: false,
+        // Temporary tables last, or a caller's own would be read as ours.
+        settings: ['search_path=public, pg_temp'],
+      })),
+    );
   });
 });

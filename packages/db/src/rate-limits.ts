@@ -8,10 +8,17 @@ export interface Limit {
   waitAfter: (failures: number) => Temporal.Duration;
 }
 
+/** A count, and its times. */
+interface CountBefore {
+  count: number;
+  changedAt: Temporal.Instant;
+  expiresAt: Temporal.Instant;
+}
+
 /** An attempt `countAttempt` counted, with what its counts were before, to take it back. */
 export interface CountedAttempt {
   at: Temporal.Instant;
-  before: ReadonlyMap<string, { changedAt: Temporal.Instant; expiresAt: Temporal.Instant }>;
+  before: ReadonlyMap<string, CountBefore>;
 }
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
@@ -73,10 +80,10 @@ export async function countAttempt(
       if (isAfter(until, now) && (!waitUntil || isAfter(until, waitUntil))) waitUntil = until;
     }
     if (waitUntil) return { waitUntil };
-    const before = new Map<string, { changedAt: Temporal.Instant; expiresAt: Temporal.Instant }>();
+    const before = new Map<string, CountBefore>();
     for (const key of keys) {
       const counted = counts.get(key);
-      before.set(key, counted ?? { changedAt: now, expiresAt: now });
+      before.set(key, counted ?? { count: 0, changedAt: now, expiresAt: now });
       const next = {
         count: (counted?.count ?? 0) + 1,
         changedAt: asDate(now),
@@ -103,7 +110,8 @@ export async function withdrawAttempt(
 ): Promise<void> {
   const before = attempt.before.get(key);
   if (!before) return;
-  const ours = sql`${rateLimits.changedAt} = ${asDate(attempt.at)}`;
+  // One counted since at the same moment left the same time, but a higher count.
+  const ours = sql`(${rateLimits.changedAt} = ${asDate(attempt.at)} and ${rateLimits.count} <= ${before.count + 1})`;
   await db
     .update(rateLimits)
     .set({
@@ -115,7 +123,7 @@ export async function withdrawAttempt(
 }
 
 /** Forgets the count under `key` at once. */
-export async function forgetCount(db: Database, key: string): Promise<void> {
+export async function forgetCount(db: Database | Transaction, key: string): Promise<void> {
   await db.delete(rateLimits).where(eq(rateLimits.key, key));
 }
 

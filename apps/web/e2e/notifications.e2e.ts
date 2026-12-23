@@ -3,9 +3,17 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 
 // A member's own notifications from a household, newest first, each a link to the plan it is
 // about, which nobody else sees (ADR-0014 §7, clarification): heads hear that a draft is ready,
-// members with tasks that a plan is published (§2). Behind its release flag (CODE-20).
+// members with tasks that a plan is published, a member that their plan changed, never why, and
+// that a swap is offered to them or theirs answered, heads that a member is no longer in the
+// household, an adult the last head named head that they are, and whoever has a task at set times
+// that it can be done (§2). Some of what they tell about is still behind release flags (CODE-20).
 
-const flags = { 'sign-in': true, onboarding: true, plans: true, notifications: true };
+const flags = {
+  'sign-in': true,
+  onboarding: true,
+  swaps: true,
+  'plan-change-notifications': true,
+};
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -76,6 +84,137 @@ test('a head hears that a draft is ready, a member that their plan is published,
   }
 });
 
+test('a member is reminded of a task at set times, once reminders are released (ADR-0014 §4)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  // Today, and not tomorrow, whose reminder could come this evening already.
+  const window = { from: '00:00', to: '23:59' };
+  await accounts.addTask(id, { name: 'Bins', duration: 10, frequency: 'weekly', window });
+  await accounts.publishThisWeek(id);
+  await accounts.remind();
+
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/notifications`);
+  const reminder = page.getByRole('link', { name: /^Time to do: Bins \(by \w+ 23:59\)\.$/ });
+  await expect(reminder).toHaveCount(0);
+
+  await forceFlags(context, baseURL, { ...flags, reminders: true });
+  await page.reload();
+  await expect(reminder).toHaveCount(1);
+  await expectAccessible(page, 'a reminder');
+  await reminder.click();
+  await expect(page).toHaveURL(`/households/${id}/plan`);
+});
+
+test('a member hears of a swap offered to them, and its proposer of the answer', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  // Ash Lane, whose head Robin, the test's account, has a share of 0, so Alex has every task.
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, account.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    // Alex offers Robin one of their dishes, for nothing in return.
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/plan`);
+    const swap = other.locator('details').filter({ hasText: 'Swap or hand off' }).first();
+    await swap.getByText('Swap or hand off').click();
+    await swap.getByLabel('Offer it to').selectOption({ label: 'Robin, for nothing in return' });
+    await swap.getByRole('button', { name: /^Offer: Dishes/ }).click();
+    await expect(other.getByText('Dishes is offered. It moves once they accept.')).toBeVisible();
+
+    // Robin hears of it, and accepts it on the plan it leads to.
+    await signIn(page, account, `/households/${id}`);
+    await page.goto(`/households/${id}/notifications`);
+    const offered = page
+      .getByRole('list', { name: 'Notifications' })
+      .getByRole('link', { name: 'Alex offers you Dishes, for nothing in return.' });
+    await expect(offered).toBeVisible();
+    await expectAccessible(page, 'a swap offered');
+    await offered.click();
+    await expect(page).toHaveURL(`/households/${id}/plan`);
+    await page.getByRole('button', { name: 'Accept' }).click();
+    await expect(page.getByText('The swap is done.')).toBeVisible();
+
+    // Alex hears that it was accepted.
+    await other.goto(`/households/${id}/notifications`);
+    await expect(
+      other
+        .getByRole('list', { name: 'Notifications' })
+        .getByRole('link', { name: 'Robin accepted your offer of Dishes.' }),
+    ).toBeVisible();
+    await expectAccessible(other, 'a swap answered');
+  } finally {
+    await device.close();
+  }
+});
+
+test('a member hears that their plan changed when someone can’t, never why', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  // Ash Lane, where Robin, the test's account, has every task of this week's plan.
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, alex.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  await accounts.setShare(id, alex.email, 100);
+
+  // Robin can't for the rest of the week, so Alex gets their tasks.
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/availability`);
+  const you = page.getByRole('region', { name: 'Robin (you)' });
+  const field = you.getByLabel('Until the end of');
+  const last = await field.locator('option').last().getAttribute('value');
+  await field.selectOption(last ?? '');
+  await you.getByRole('button', { name: 'I can’t' }).click();
+  await expect(you.getByRole('status')).toHaveText('Noted. Others see until which day, never why.');
+
+  // Alex sees at once how many of their tasks changed, and opens the plan from it.
+  // As many as Robin had left, which depends on the day the test runs.
+  const said = 'in your plan changed.';
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/notifications`);
+    const changed = other
+      .getByRole('list', { name: 'Notifications' })
+      .getByRole('link', { name: said });
+    await expect(changed).toBeVisible();
+    await expectAccessible(other, 'a changed plan');
+    await changed.click();
+    await expect(other).toHaveURL(`/households/${id}/plan`);
+  } finally {
+    await device.close();
+  }
+  // Robin, whose own action it was, isn't told (ADR-0014 §2).
+  await page.goto(`/households/${id}/notifications`);
+  await expect(page.getByRole('link', { name: said })).toHaveCount(0);
+});
+
 test('with nothing yet, the page says so', async ({ page, accounts, account }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await signIn(page, account, `/households/${id}`);
@@ -85,18 +224,78 @@ test('with nothing yet, the page says so', async ({ page, accounts, account }) =
   await expectAccessible(page, 'no notifications');
 });
 
-test('the notifications aren’t there while their flag is off (CODE-20)', async ({
+test('a head sees that a member is no longer in the household, never how', async ({
   page,
-  context,
-  baseURL,
+  browser,
   accounts,
   account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, notifications: false });
+}, testInfo) => {
+  // Ash Lane, whose head is Robin, the test's account, with Alex, who has tasks this week.
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+
+  // Alex leaves, to be shown in the household's history under their name.
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/leave`);
+    await other.getByRole('radio', { name: 'Under your name, Alex' }).check();
+    await other.getByRole('button', { name: 'Leave the household' }).click();
+    await expect(other).toHaveURL('/?left');
+  } finally {
+    await device.close();
+  }
+
+  // Robin sees it in their list, which leads to the household's members.
   await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Notifications', exact: true })).toHaveCount(0);
-  expect((await page.goto(`/households/${id}/notifications`))?.status()).toBe(404);
+  await page.goto(`/households/${id}/notifications`);
+  const ended = page
+    .getByRole('list', { name: 'Notifications' })
+    .getByRole('link', { name: 'Alex is no longer in the household.' });
+  await expect(ended).toBeVisible();
+  await expectAccessible(page, 'a member no longer in the household');
+  await ended.click();
+  await expect(page).toHaveURL(`/households/${id}`);
+  await expect(page.getByRole('heading', { name: 'Members' })).toBeVisible();
+});
+
+test('an adult the last head names head hears of it, on the page that asks them', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  // Ash Lane, whose last head is Robin, the test's account, with Alex, an adult with an account.
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+
+  // Robin leaves, naming Alex head.
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/leave`);
+  await page
+    .getByRole('group', { name: 'Who becomes head?' })
+    .getByRole('radio', { name: 'Alex', exact: true })
+    .check();
+  await page.getByRole('button', { name: 'Leave the household' }).click();
+  await expect(page).toHaveURL('/?left');
+
+  // Alex hears of it, and it leads to the household's page, which asks them.
+  await signIn(page, alex, `/households/${id}`);
+  await page.goto(`/households/${id}/notifications`);
+  const named = page.getByRole('list', { name: 'Notifications' }).getByRole('link', {
+    name: 'You’re head now: the household’s last head named you when they left.',
+  });
+  await expect(named).toBeVisible();
+  await expectAccessible(page, 'named head');
+  await named.click();
+  await expect(page).toHaveURL(`/households/${id}`);
+  await expect(page.getByRole('region', { name: 'You’re head now' })).toBeVisible();
 });
 
 test('a household’s notifications are not found for anyone outside it', async ({

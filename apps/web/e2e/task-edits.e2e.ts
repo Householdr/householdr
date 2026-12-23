@@ -3,13 +3,13 @@ import type { Page } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Heads change and remove a household's tasks (ADR-0001 §2, ADR-0004 §3–§4), from what they saw
-// (ADR-0019 §5). Behind the tasks' flag (CODE-20).
+// (ADR-0019 §5).
 
 const rollOver = { name: 'It moves on to the next week' };
 const lapse = { name: 'It’s dropped: the moment has passed' };
 
 test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true, tasks: true });
+  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
 });
 
 /** Adds a weekly task of 30 minutes called `name` with the list's form, as a head. */
@@ -264,18 +264,4 @@ test('a task’s page is only for heads with two factors (ADR-0010 §3)', async 
   const task = `/households/${id}/tasks/${crypto.randomUUID()}`;
   expect((await page.goto(task))?.status()).toBe(403);
   expect((await page.goto(`${task}/remove`))?.status()).toBe(403);
-});
-
-test('a task’s page isn’t there while the tasks’ flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await headWithTasks(page, accounts, account, 'Vacuum');
-  const edit = await openTask(page, 'Vacuum');
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true, tasks: false });
-  expect((await page.goto(edit))?.status()).toBe(404);
-  expect((await page.goto(`${edit}/remove`))?.status()).toBe(404);
 });

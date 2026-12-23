@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Heads put a task on an advanced schedule of rules and dates, which the list says in words
-// (ADR-0004 §3, clarifications). Behind the tasks' flag (CODE-20).
+// (ADR-0004 §3, clarifications).
 
 /** The form that adds a task, apart from the one for one-off tasks beside it (ADR-0006 §3). */
 const adding = (page: Page) => page.getByRole('region', { name: 'Add a task' });
@@ -12,7 +12,7 @@ const fromNow = (days: number) =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true, tasks: true });
+  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
 });
 
 for (const javaScriptEnabled of [true, false]) {
@@ -147,6 +147,38 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
+
+test('a button longer than a screen of 320 px with text at 200% wraps its text (UI-16)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`/households/${id}/tasks`);
+  const form = adding(page);
+  await form.getByLabel('How often').selectOption({ label: 'Advanced schedule' });
+  await form.getByRole('button', { name: 'Add a date to leave out' }).click();
+  const remove = form.getByRole('button', { name: 'Remove date to leave out 1' });
+  await expect(remove).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+    // The button moves to its new size over a moment.
+    for (const animation of document.getAnimations()) animation.finish();
+  });
+  // Within the page's margins, 32 px on each side.
+  const box = await remove.boundingBox();
+  expect(box?.x).toBeGreaterThanOrEqual(32);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(288);
+  // Nor does a word longer than the button, as some are in Dutch, stick out of it.
+  const sizes = await remove.evaluate((button) => {
+    button.textContent = 'Aansprakelijkheidsverzekering';
+    return { text: button.scrollWidth, button: button.clientWidth };
+  });
+  expect(sizes.text).toBeLessThanOrEqual(sizes.button);
+});
 
 test('names the rules when none is complete, and leads to them', async ({
   page,
