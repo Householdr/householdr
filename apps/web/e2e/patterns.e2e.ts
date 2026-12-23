@@ -36,7 +36,8 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
-      await signIn(page, account, `/households/${id}/availability`);
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/availability`);
       await open(page, 'When you’re usually here');
       await expect(page).toHaveTitle('When you’re usually here · Householdr');
       await expect(now(page)).toContainText('Here all the time.');
@@ -85,7 +86,8 @@ for (const javaScriptEnabled of [true, false]) {
 
     test('says what won’t do, and keeps it', async ({ page, accounts, account }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
-      await signIn(page, account, `/households/${id}/availability`);
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/availability`);
       await open(page, 'When you’re usually here');
       await page.getByRole('radio', { name: kinds.days }).check();
       await page.getByLabel('From time').fill('08:00');
@@ -137,7 +139,8 @@ for (const javaScriptEnabled of [true, false]) {
       const theirs = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
       try {
         const other = await theirs.newPage();
-        await signIn(other, alex, `/households/${id}/availability`);
+        await signIn(other, alex, `/households/${id}`);
+        await other.goto(`/households/${id}/availability`);
         const sam = other.getByRole('region', { name: 'Sam' });
         await expect(sam).toContainText('Usually away in the next four weeks:');
         await expect(sam).not.toContainText('18:00');
@@ -156,7 +159,8 @@ test('fits 320 pixels and text at 200%, and works with the keyboard (UI-7, UI-9)
 }) => {
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await page.setViewportSize({ width: 320, height: 640 });
-  await signIn(page, account, `/households/${id}/availability`);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/availability`);
   await open(page, 'When you’re usually here');
   await page.getByRole('radio', { name: kinds.week }).focus();
   await page.keyboard.press('ArrowUp');
