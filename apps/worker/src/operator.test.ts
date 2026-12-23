@@ -104,6 +104,37 @@ describe('the operator’s commands', () => {
     expect(await run(closing)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
   });
 
+  it('take an account by its id as by its address, but not by both', async () => {
+    const { email, id, household } = await head();
+    const why = '--reason lost-access --case 9 --confirm';
+    const inviting = `invite-head --household ${household}`;
+    const unknown = `--account ${crypto.randomUUID()}`;
+    expect(await run(`suspend ${unknown} ${why}`)).toMatchObject({
+      ok: false,
+      lines: ['Refused: not-found', expect.any(String) as string],
+    });
+    expect(await run(`suspend --account ${id} ${why}`)).toEqual({
+      ok: true,
+      lines: [`Suspended: account ${id}`, 'Households: 1, paused: 1', `- ${household}: paused`],
+    });
+    expect(await run(`${inviting} ${unknown}`)).toEqual({
+      ok: false,
+      lines: ['Refused: not-head'],
+    });
+    expect(await run(`${inviting} --account ${id}`)).toMatchObject({ ok: true });
+    for (const command of [`suspend ${why}`, 'lift', inviting]) {
+      expect(await run(`${command} --account ${id} --email ${email}`)).toMatchObject({
+        ok: false,
+        lines: [expect.stringMatching(/^Usage:/) as string],
+      });
+    }
+    expect(await run(`lift ${unknown}`)).toEqual({ ok: false, lines: ['Refused: not-found'] });
+    expect(await run(`lift --account ${id}`)).toEqual({
+      ok: true,
+      lines: [`Lifted: account ${id}`],
+    });
+  });
+
   it('say how they are typed when they can’t be read', async () => {
     for (const line of ['', 'delete', 'suspend now', 'lift --everyone']) {
       expect(await run(line)).toMatchObject({

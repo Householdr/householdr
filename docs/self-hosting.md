@@ -188,6 +188,9 @@ This only shows what it would do, in ids and counts:
 docker compose exec worker /nodejs/bin/node build/operator.js suspend --email person@example.org --reason taken-over --case 2026-1
 ```
 
+Name the account by its id where you have it, with `--account <id>` instead of `--email`, here and in
+the commands below. An address can change; the id doesn't. Neither is proof of who someone is.
+
 Add `--confirm` to do it. The reason is `taken-over`, `lost-access` or `misuse`, and the case number is
 your own, of letters, digits and hyphens: your notes belong there, not in the app. The app keeps both
 until a year after the suspension ended.

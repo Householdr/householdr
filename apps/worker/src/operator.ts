@@ -12,10 +12,11 @@ import {
 import { liftSuspension, suspendAccount } from '@householdr/auth';
 
 const usage = `Usage:
-  suspend --email <address> --reason <taken-over|lost-access|misuse> --case <number> [--confirm]
-  lift --email <address>
-  invite-head --household <id> --email <address of its suspended account>
+  suspend <account> --reason <taken-over|lost-access|misuse> --case <number> [--confirm]
+  lift <account>
+  invite-head <account of its suspended head> --household <id>
   close --household <id> [--confirm]
+<account> is --account <id> or --email <address>, one of the two.
 Without --confirm, suspend and close only show what they would do.`;
 
 /** What a command prints, and whether it did what was asked. */
@@ -41,6 +42,7 @@ export async function operate(context: OperatorContext, args: string[]): Promise
       args,
       allowPositionals: true,
       options: {
+        account: { type: 'string' },
         email: { type: 'string' },
         reason: { type: 'string' },
         case: { type: 'string' },
@@ -54,6 +56,7 @@ export async function operate(context: OperatorContext, args: string[]): Promise
   const { positionals, values } = parsed;
   const [command, ...more] = positionals;
   if (more.length > 0) return refused(usage);
+  if (values.account !== undefined && values.email !== undefined) return refused(usage);
   if (command === 'suspend') return suspend(context, values);
   if (command === 'lift') {
     const result = await liftSuspension(context, values);
@@ -95,12 +98,12 @@ async function close(
 
 async function suspend(
   context: OperatorContext,
-  values: { email?: string; reason?: string; case?: string; confirm: boolean },
+  values: { account?: string; email?: string; reason?: string; case?: string; confirm: boolean },
 ): Promise<Answer> {
-  const { email, reason, case: caseNumber, confirm } = values;
+  const { account, email, reason, case: caseNumber, confirm } = values;
   const result = await suspendAccount(
     context,
-    { email, reason, caseNumber },
+    { account, email, reason, caseNumber },
     { preview: !confirm },
   );
   if (!result.ok) return refused(`Refused: ${result.error}`, usage);

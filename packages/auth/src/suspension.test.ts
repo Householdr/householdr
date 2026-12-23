@@ -116,13 +116,15 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
     expect(await logOf(id)).toEqual([]);
   });
 
-  it('takes an address with an account, a reason from the list and a case number, once', async () => {
-    const { email } = await newAccount();
+  it('takes one account, a reason from the list and a case number, once', async () => {
+    const { id, email } = await newAccount();
     for (const input of [
       { email, reason: 'something else', caseNumber: '1' },
       { email, reason: 'misuse', caseNumber: 'Robin, who called' },
       { email, reason: 'misuse' },
       { email: 'nobody', reason: 'misuse', caseNumber: '1' },
+      { account: id, email, reason: 'misuse', caseNumber: '1' },
+      { reason: 'misuse', caseNumber: '1' },
     ]) {
       expect(await suspendAccount(context, input, { preview: false })).toEqual({
         ok: false,
