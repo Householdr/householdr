@@ -53,6 +53,16 @@ export interface AccountInTheMaking {
  */
 export const accountInTheMaking = new AsyncLocalStorage<AccountInTheMaking>();
 
+/** How the library's table knows a reset link by its token, hashed. */
+export const resetLinkId = (token: string) => `reset-password:${token}`;
+
+/**
+ * The account that registers a new passkey with a reset link in the current call (ADR-0010 §8), and
+ * its address while the passkey's options are made. Without a session, the library asks callbacks
+ * of its configuration whom a passkey is for, so they find it here.
+ */
+export const accountRecovering = new AsyncLocalStorage<{ id: string; email?: string }>();
+
 /**
  * The account whose password the current call reset. The library reports it to a callback of its
  * configuration rather than to whoever asked, so the asker waits for it here.

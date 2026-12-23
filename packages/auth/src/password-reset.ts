@@ -19,7 +19,7 @@ import {
 } from './account-emails';
 import { createAuth } from './auth';
 import { AccountGone, holdAccount } from './holds';
-import { passwordResetInTheMaking } from './links';
+import { passwordResetInTheMaking, resetLinkId } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
 import type { SignInContext } from './sign-in';
 import { checkOwnCode } from './two-factor-codes';
@@ -67,13 +67,13 @@ export async function requestPasswordReset(
  * The account of the reset link with `token`, if the link still works: it was never used and is
  * under 30 minutes old (ADR-0010 §8). The link stays as it is.
  */
-async function linkAccount(
+export async function linkAccount(
   context: Pick<SignInContext, 'auth' | 'clock'>,
   token: string | undefined,
 ): Promise<string | null> {
   if (!token || token.length > 256) return null;
   const internal = await context.auth.$context;
-  const link = await internal.internalAdapter.findVerificationValue(`reset-password:${token}`);
+  const link = await internal.internalAdapter.findVerificationValue(resetLinkId(token));
   if (!link || link.expiresAt.getTime() <= context.clock.now().epochMilliseconds) return null;
   return link.value;
 }
@@ -93,6 +93,53 @@ export async function resetLink(
   return { code: await twoFactorOn(context, accountId) };
 }
 
+/** Why what a reset link does wasn't done, for want of a right code (ADR-0010 §8). */
+export type LinkCodeFailure =
+  /** The account has two-factor on, and no code came (ADR-0010 §8). */
+  | { ok: false; error: 'needs-code' }
+  /** The code is wrong, used already, or not a code at all. */
+  | { ok: false; error: 'incorrect-code' }
+  /** Turned away unchecked, after repeated wrong codes (ADR-0010 §2, clarification). */
+  | { ok: false; error: 'wait'; until: Temporal.Instant };
+
+type LinkCode = v.InferOutput<typeof eitherCode>;
+
+/**
+ * The code that came with a reset link of `accountId`, not checked yet; none if the account has no
+ * two-factor on. It is asked for only once the link is known to work, so it shows nothing to anyone
+ * else.
+ */
+export async function linkCode(
+  context: Pick<SignInContext, 'db'>,
+  accountId: string,
+  input: unknown,
+): Promise<{ ok: true; code?: LinkCode } | LinkCodeFailure> {
+  if (!(await twoFactorOn(context, accountId))) return { ok: true };
+  const typed = typeof input === 'string' ? input.trim() : '';
+  if (typed === '') return { ok: false, error: 'needs-code' };
+  const parsed = v.safeParse(eitherCode, typed);
+  // Nothing was checked, so there is nothing to count.
+  if (!parsed.success) return { ok: false, error: 'incorrect-code' };
+  return { ok: true, code: parsed.output };
+}
+
+/**
+ * Checks `code` as at sign-in, and uses it up if it is right: with what it was counted as, a failure,
+ * for the caller to take back.
+ */
+export async function checkLinkCode(
+  context: SignInContext,
+  accountId: string,
+  code: LinkCode,
+): Promise<{ ok: true; counted: { key: string; attempt: CountedAttempt } } | LinkCodeFailure> {
+  const { key, attempt } = await countCodeAttempt(context, accountId);
+  if ('waitUntil' in attempt) return { ok: false, error: 'wait', until: attempt.waitUntil };
+  if (!(await checkOwnCode(context, accountId, code))) {
+    return { ok: false, error: 'incorrect-code' };
+  }
+  return { ok: true, counted: { key, attempt: attempt.counted } };
+}
+
 export type NewPasswordResult =
   | { ok: true }
   /** At least 12 characters and at most 128 (ADR-0010 §2). */
@@ -101,12 +148,7 @@ export type NewPasswordResult =
   | { ok: false; error: 'breached' }
   /** The link was used already, has expired, or never was one. */
   | { ok: false; error: 'expired' }
-  /** The account has two-factor on, and no code came with the password (ADR-0010 §8). */
-  | { ok: false; error: 'needs-code' }
-  /** The code is wrong, used already, or not a code at all. */
-  | { ok: false; error: 'incorrect-code' }
-  /** Turned away unchecked, after repeated wrong codes (ADR-0010 §2, clarification). */
-  | { ok: false; error: 'wait'; until: Temporal.Instant };
+  | LinkCodeFailure;
 
 /**
  * Sets a new password with the token of a reset link (ADR-0010 §8). If the account has two-factor
@@ -129,26 +171,14 @@ export async function setNewPassword(
   if (length) return { ok: false, error: length };
   const accountId = await linkAccount(context, token);
   if (!accountId) return { ok: false, error: 'expired' };
-  // Asked for only once the link is known to work, so it shows nothing to anyone else.
-  const withCode = await twoFactorOn(context, accountId);
-  let code: v.InferOutput<typeof eitherCode> | undefined;
-  if (withCode) {
-    const typed = typeof input.code === 'string' ? input.code.trim() : '';
-    if (typed === '') return { ok: false, error: 'needs-code' };
-    const parsed = v.safeParse(eitherCode, typed);
-    // Nothing was checked, so there is nothing to count.
-    if (!parsed.success) return { ok: false, error: 'incorrect-code' };
-    code = parsed.output;
-  }
+  const typed = await linkCode(context, accountId, input.code);
+  if (!typed.ok) return typed;
   if (await passwordBreached(context, password)) return { ok: false, error: 'breached' };
   let counted: { key: string; attempt: CountedAttempt } | undefined;
-  if (code) {
-    const { key, attempt } = await countCodeAttempt(context, accountId);
-    if ('waitUntil' in attempt) return { ok: false, error: 'wait', until: attempt.waitUntil };
-    if (!(await checkOwnCode(context, accountId, code))) {
-      return { ok: false, error: 'incorrect-code' };
-    }
-    counted = { key, attempt: attempt.counted };
+  if (typed.code) {
+    const checked = await checkLinkCode(context, accountId, typed.code);
+    if (!checked.ok) return checked;
+    ({ counted } = checked);
   }
   const reset: { account?: { id: string; email: string } } = {};
   try {

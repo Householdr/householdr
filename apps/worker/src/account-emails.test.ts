@@ -527,3 +527,13 @@ describe('Download my data (ADR-0012 §6, clarification)', () => {
     }
   });
 });
+
+describe('the passkey-recovered e-mail (ADR-0010 §8, ADR-0014 §2)', () => {
+  it('says every device was signed out, and what to do if it wasn’t you, with no link', () => {
+    const { subject, text, html } = written({ kind: 'passkey-recovered', to: 'robin@example.org' });
+    expect(subject).toBe('A new passkey was added to your Householdr account');
+    expect(text).toContain('every device was signed out');
+    expect(text).toContain('Secure your e-mail account first.');
+    expect(html).not.toContain('<a ');
+  });
+});

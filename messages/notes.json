@@ -430,6 +430,18 @@
     "note": "For someone who didn't add it: someone else is signed in. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
     "needsReview": ["nl"]
   },
+  "email.passkey-recovered.subject": {
+    "note": "Subject of the e-mail sent when someone who lost their passkey registered a new one with the link from a password reset e-mail (ADR-0010 §8). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "email.passkey-recovered.done": {
+    "note": "First line of the passkey-recovered e-mail: what happened, and what a passkey can do.",
+    "needsReview": ["nl"]
+  },
+  "email.passkey-recovered.not-you": {
+    "note": "For someone who didn't add it, in the passkey-recovered e-mail: the link came by e-mail, so someone else reads theirs, as in email.password-changed.not-you.",
+    "needsReview": ["nl"]
+  },
   "email.passkey-removed.subject": {
     "note": "Subject of the e-mail sent when a passkey was removed from the account. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
@@ -486,6 +498,10 @@
     "note": "Status message on the sign-in page after a new password was saved.",
     "needsReview": ["nl"]
   },
+  "sign-in.passkey-added": {
+    "note": "Status on the sign-in page after a new passkey was registered through a reset link (ADR-0010 §8). Same pattern as sign-in.password-changed.",
+    "needsReview": ["nl"]
+  },
   "forgot.title": {
     "note": "Heading of the page to ask for a link to choose a new password (ADR-0010 §8).",
     "needsReview": ["nl"]
@@ -496,6 +512,10 @@
   },
   "forgot.intro": {
     "note": "Explains the forgotten-password page.",
+    "needsReview": ["nl"]
+  },
+  "forgot.passkey": {
+    "note": "Below forgot.intro, on the page that sends a reset link: the link also registers a new passkey (ADR-0010 §8).",
     "needsReview": ["nl"]
   },
   "forgot.email": {
@@ -552,6 +572,26 @@
   },
   "reset.breached": {
     "note": "When the new password is in Have I Been Pwned's list of breached passwords (ADR-0010 §2). Calm: it says why, without blame.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey": {
+    "note": "Heading below the new-password form, for someone who lost their passkey (ADR-0010 §8).",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-intro": {
+    "note": "Below reset.passkey: what it does.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-submit": {
+    "note": "Button that has the browser make the passkey.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-failed": {
+    "note": "Heading of the error summary when no passkey was added.",
+    "needsReview": ["nl"]
+  },
+  "reset.passkey-not-added": {
+    "note": "In the error summary when making the passkey was cancelled, timed out or refused.",
     "needsReview": ["nl"]
   },
   "reset.expired": {

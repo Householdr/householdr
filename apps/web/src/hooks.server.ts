@@ -22,6 +22,8 @@ export const init: ServerInit = () => {
 const tokenLinkPages = new Set([
   '/reset-password/[token]',
   '/reset-password',
+  '/reset-password/passkey/options',
+  '/reset-password/passkey',
   '/sign-up/[token]',
   '/sign-up/household',
   '/sign-up/household/passkey/options',
@@ -97,6 +99,8 @@ const open = new Set([
   '/sign-in/two-factor',
   '/forgot-password',
   '/reset-password',
+  '/reset-password/passkey/options',
+  '/reset-password/passkey',
   '/reset-password/[token]',
   '/sign-up',
   '/sign-up/[token]',
