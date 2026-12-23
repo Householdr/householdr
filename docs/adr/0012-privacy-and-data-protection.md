@@ -129,6 +129,26 @@ touches it, and how people exercise their rights.
 > counts, never the account's id or the code itself, with a count and when it changed, on the same
 > basis as the other counters, and forgotten when its window ends (§5).
 
+> **Clarification (2026-12-23):** what **reminders of fixed tasks** and the morning e-mail that lists
+> them ([ADR-0014](0014-notifications-and-reminders.md) §4, §5, clarifications) keep, so that none
+> comes twice, is chore records on the basis of the contract (b):
+>
+> - with an **occurrence**, which of its reminders were decided, never when or for whom. It is kept
+>   with the occurrence;
+> - with an **occurrence**, the **member whose morning e-mail listed it last**. It is forgotten once
+>   the member no longer has it, as their next list is made; at once when their membership ends; and
+>   otherwise within a day of its window closing;
+> - with a **member**, the **day from which their next list may come**, or 5 minutes on after one
+>   failed, never when one was sent. It is forgotten when their membership ends;
+> - with an **assignment**, the **day it went to its member without notice**, whose morning e-mail
+>   leaves it out (ADR-0014 §2, clarification). It says nothing about who had it before, and is
+>   forgotten within a day of that day ending.
+>
+> These are shown to nobody, and aren't in *Download my data* (§6): they only say what the worker
+> has still to do, and the file has the member's assignments and in-app notifications already.
+> **Requests for a data export** are one more thing the rate-limit counters count per account, at
+> most 3 an hour and 12 a day, kept and forgotten as the others are.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
