@@ -1,7 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import { createHousehold } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
-import { accountEmails, accounts, sessions, twoFactors, type JobQueue } from '@householdr/db';
+import {
+  accountEmails,
+  accounts,
+  rateLimits,
+  sessions,
+  twoFactors,
+  type JobQueue,
+} from '@householdr/db';
 import { symmetricDecrypt } from 'better-auth/crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -30,7 +37,7 @@ import {
   turnOffTwoFactor,
   type TwoFactorContext,
 } from './two-factor';
-import { signInWithCode } from './two-factor-sign-in';
+import { signInWithCode, useAppCode, usedCodeKey } from './two-factor-sign-in';
 
 // Turning two-factor on and off on the security page (ADR-0010 §2, §3, §6), and how its secrets
 // are kept (ADR-0012 §4, ADR-0017 §7), on a real database (TEST-11).
@@ -210,6 +217,50 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     expect(await signInWith(person.email, { code })).toEqual({ ok: false, error: 'incorrect' });
     const following = totpCode(key, now.add({ seconds: 30 }));
     expect(await signInWith(person.email, { code: following })).toMatchObject({ ok: true });
+  });
+
+  it('refuses a code that is marked already, as sign-in does, and leaves two-factor off', async () => {
+    const person = await signedIn();
+    const started = await startTwoFactor(context, person.session);
+    if (!started.ok) throw new Error(started.error);
+    const { setup } = started;
+    const now = Temporal.Now.instant();
+    const code = totpCode(setup.key, now);
+    expect(await useAppCode(context, person.session.accountId, code)).not.toBeNull();
+    const finish = (typed: string) =>
+      finishTwoFactor(
+        context,
+        person.session,
+        headersWith(person.cookie),
+        { key: setup.key, code: typed },
+        testPasswordFactor(password),
+      );
+    expect(await finish(code)).toEqual({ ok: false, error: 'setup-code', setup });
+    expect(await accountTwoFactor(context, person.session)).toEqual({ on: false });
+    expect(await waiting(person.session.accountId)).toEqual([]);
+    // The setup still waits, for the next code.
+    expect(await finish(totpCode(setup.key, now.add({ seconds: 30 })))).toMatchObject({ ok: true });
+  });
+
+  it('marks no wrong code as used', async () => {
+    const person = await signedIn();
+    const started = await startTwoFactor(context, person.session);
+    if (!started.ok) throw new Error(started.error);
+    const { setup } = started;
+    const wrong = String((Number(totpCode(setup.key)) + 1) % 1_000_000).padStart(6, '0');
+    expect(
+      await finishTwoFactor(
+        context,
+        person.session,
+        headersWith(person.cookie),
+        { key: setup.key, code: wrong },
+        testPasswordFactor(password),
+      ),
+    ).toEqual({ ok: false, error: 'setup-code', setup });
+    const key = usedCodeKey(context, person.session.accountId, wrong);
+    expect(await test.context.db.select().from(rateLimits).where(eq(rateLimits.key, key))).toEqual(
+      [],
+    );
   });
 
   it('replaces this session with a new one on the same device', async () => {

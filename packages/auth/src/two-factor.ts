@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { mayTurnOffTwoFactor } from '@householdr/application';
-import { accounts, twoFactors, type Transaction } from '@householdr/db';
+import { accounts, forgetCount, twoFactors, type Transaction } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { generateRandomString, symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
@@ -204,8 +204,9 @@ type FinishResult =
  * Finishes turning two-factor on, with one of the account's factors (ADR-0028 §3), the key of the
  * setup the page showed, and a code from the app that was set up with it, which the library checks:
  * from then on, a password sign-in asks for a code too, and the library starts a new session in
- * place of this one. That code is used up, as one at sign-in is. It makes ten recovery codes, shown this once, and e-mails the member that
- * two-factor was turned on, in one change (ADR-0010 §2, ADR-0014 §2, §7).
+ * place of this one. The code works once, as one at sign-in does. It makes ten recovery codes, shown
+ * this once, and e-mails the member that two-factor was turned on, in one change (ADR-0010 §2,
+ * ADR-0014 §2, §7).
  */
 export async function finishTwoFactor(
   context: TwoFactorContext,
@@ -230,6 +231,10 @@ export async function finishTwoFactor(
     const auth = await authWithin(context.auth, tx);
     const held = await unfinishedSetup({ auth, db: tx }, session);
     if (!held || !shows(held, input.key)) return { ok: false, error: 'setup-gone' } as const;
+    // Works once, as at sign-in (ADR-0010 §2): marked before the library checks it, and refused if it
+    // was marked already.
+    const used = await useAppCode({ ...context, db: tx }, session.accountId, code.output);
+    if (!used) return { ok: false, error: 'setup-code', setup: held } as const;
     let set: Headers;
     try {
       ({ headers: set } = await auth.api.verifyTOTP({
@@ -239,13 +244,12 @@ export async function finishTwoFactor(
       }));
     } catch (error) {
       if (isAPIError(error) && error.body?.code === 'INVALID_CODE') {
+        // Returning keeps what this transaction wrote, and a wrong code isn't a used one.
+        await forgetCount(tx, used);
         return { ok: false, error: 'setup-code', setup: held } as const;
       }
       throw error;
     }
-    // Used now, so it doesn't sign in as well (ADR-0010 §2). No other request can use it before this
-    // change is done, as two-factor is off until then.
-    await useAppCode({ ...context, db: tx }, session.accountId, code.output);
     const cookies = cookiesFrom(set);
     const replaced = await currentSession(
       auth,
