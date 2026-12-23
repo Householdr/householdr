@@ -55,7 +55,8 @@ export {
   type RebalancePreset,
   type WeekSettlement,
 } from './ledger/settlement';
-export { swapEffect, type SwapCosts } from './ledger/swap';
+export { swapEffect } from './ledger/swap';
+export { wholePoints } from './ledger/whole-points';
 export {
   countries,
   countryOfTimeZone,

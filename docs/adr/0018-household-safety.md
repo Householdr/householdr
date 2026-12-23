@@ -104,6 +104,14 @@ will then be closed.
 > how its history should show the person: nobody can open it any more. They show as "Former member",
 > as anyone does until they pick their name.
 
+> **Clarification (2026-12-23):** nobody **in the household** can prevent or undo these. While the
+> operator has **suspended** an account (§8), whatever the reason, the app refuses them to that
+> account. Its holder can still ask the operator to leave a household, delete the account or get its
+> data. The operator does it by hand once it is certain who asks, within the month of
+> [ADR-0012](0012-privacy-and-data-protection.md) §6, and with commands that follow the app's own
+> rules. This gives nobody the account, which
+> [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) turned down.
+
 ### 3. Whereabouts: no more than the plan needs
 
 | Information | What others in the household see |
@@ -287,6 +295,68 @@ These are excluded on purpose, however often they are requested:
   > to the security contact. Where the app or one of its e-mails says how to report, it names that
   > contact; an instance with neither says to contact whoever runs it. A form for reports isn't
   > built.
+
+  > **Clarification (2026-12-23):** what was left to decide about suspension.
+  >
+  > **The account.** Suspending it ends its sessions, and it can't sign in or be used until the
+  > suspension is lifted. The open invitations it made are revoked, and its pending change of e-mail
+  > address, its reset links and its data export stop working. Someone who signs in correctly reads
+  > that the account is suspended and whom to contact: the abuse contact (above), under a neutral
+  > label. Nobody else is told. Nothing is sent to the account while it is suspended
+  > ([ADR-0014](0014-notifications-and-reminders.md) §2, clarification).
+  >
+  > **The operator** suspends an account with a documented command. It first shows, in ids and counts,
+  > who becomes head, which households pause and which children have no other guardian. The operator's
+  > log ([ADR-0012](0012-privacy-and-data-protection.md) §2, §5, clarifications) keeps a reason from a
+  > fixed list. The operator reviews every suspension each month. Suspending a whole **household**
+  > isn't built.
+  >
+  > **Its households.** The person's chores stay in the plan, in later weeks too. A week in progress
+  > goes on, unless the household is paused.
+  >
+  > **A paused household** has no adult who can open it. Children with an account see one page there,
+  > which says that it is paused and whom to contact, without a reason. They keep what
+  > [ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10 gives them. All of the
+  > household's open invitations are revoked. A household that is closed for deletion stays closed
+  > ([ADR-0012](0012-privacy-and-data-protection.md) §6) and doesn't show this page.
+  >
+  > From the moment it pauses, its days count as the household being away
+  > ([ADR-0005](0005-membership-and-availability.md) §5), as those of a closed one do
+  > ([ADR-0012](0012-privacy-and-data-protection.md) §6, clarification), without a head having
+  > marked it and without an entry in the activity log. No balance changes for those days; the days
+  > before them are settled as usual. Unlike in ADR-0005 §5, tasks that are open when it pauses and
+  > whose time passes meanwhile also close as "away". A one-off task that rolls over goes back into
+  > the pool for the next plan instead, with nothing owed for the pause. A plan that is already
+  > published stays, and what is still open in it after the household resumes can be done. A week
+  > without a published plan isn't planned any more: the next plan is for the first full week after
+  > the household resumes.
+  >
+  > **Inactivity periods** ([ADR-0012](0012-privacy-and-data-protection.md) §5) stand still while an
+  > account is suspended or a household is paused.
+  >
+  > **A child whose only guardian is suspended** keeps them as guardian, and nothing changes by
+  > itself. The operator follows the process of §6.
+  >
+  > **Getting the account back.** The operator never changes an e-mail address or a way to sign in,
+  > only lifts the suspension. Where the owner has to recover the account first, the suspension is
+  > lifted without the head role, they recover the account as anyone does
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §8), and then the operator
+  > gives the head role back. Where the suspension proved unfounded, the role comes back at once. In
+  > no other case does the operator give it back (22 December, above).
+  >
+  > Until then, the account can't act as head or use its guardianships, also where it is still the head
+  > of a household that was paused. That household runs as with a head without two factors
+  > (ADR-0010 §3). If the owner never recovers the account, the operator suspends it again. Deleting
+  > an account is a separate step of the operator's.
+  >
+  > **Still to decide**, in an ADR of its own: how the only head of a paused household comes back when
+  > they can't recover the account, what applies when that head is suspended for misuse, how long a
+  > pause may last, and what accepting a new invitation does to the old account. Suspension isn't
+  > built before that.
+  >
+  > **Leaving and deleting.** A suspended adult can't be named as successor, and the pages leave them
+  > out of the names. Where only suspended adults with an account would remain, the pages say that the
+  > household will be paused, without saying why.
 
 ## Alternatives considered
 
