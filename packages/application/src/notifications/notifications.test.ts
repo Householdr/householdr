@@ -818,6 +818,18 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
     });
   });
 
+  it('tells the other heads when a head leaves, in their lists only', async () => {
+    const h = await household();
+    await underWay(h);
+    await h.inIt((tx) => tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex)));
+    expect(await leaveHousehold(h.head, { shownAs: 'name' })).toEqual({ ok: true });
+    expect(await ended(h)).toEqual([{ to: 'Alex', push: null, email: null }]);
+    const named = await h.inIt((tx) =>
+      tx.select().from(notifications).where(eq(notifications.kind, 'head.named')),
+    );
+    expect(named).toEqual([]);
+  });
+
   it('tells whoever takes the role as the last head leaves, named or by the rule', async () => {
     for (const successor of ['alex', '']) {
       const h = await household();
