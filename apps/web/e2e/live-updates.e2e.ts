@@ -54,21 +54,24 @@ test('a plan shows what another member does, as it happens', async ({
     await expect(alexs).toHaveCount(2);
     await expect(said(other)).toHaveText('This week’s plan is published.');
 
-    // A head marks a task of Alex's done: Alex's page shows it, their focus and scroll as they were.
+    // A head marks a task of Alex's done: Alex's page shows it, their focus and what they look at as they were.
     await signIn(page, account, `/households/${id}`);
     await openLive(page, `/households/${id}/plan`);
     const back = other.getByRole('link', { name: 'Back to Ash Lane' });
     await back.focus();
-    const scrolled = await other.evaluate(() => window.scrollY);
+    // Where it is on the screen: the page above it gets shorter, as a done task has less to offer.
+    const place = () => back.evaluate((link) => Math.round(link.getBoundingClientRect().top));
+    const before = await place();
     const dishes = page.getByRole('listitem').filter({ hasText: 'Dishes' });
-    await dishes.getByText('Done together, or by someone else?').click();
-    await dishes.getByLabel('Alex').check();
-    await dishes.getByLabel('Robin (you)').uncheck();
-    await dishes.getByRole('button', { name: /^Done: Dishes/ }).click();
+    await dishes.getByText('Someone did it?').click();
+    const who = dishes.getByRole('group', { name: 'Who did it?' });
+    await who.getByRole('checkbox', { name: 'Alex' }).check();
+    await who.getByRole('checkbox', { name: 'Robin (you)' }).uncheck();
+    await dishes.getByRole('button', { name: /^Mark as done: Dishes, / }).click();
     await expect(alexs.filter({ hasText: 'Dishes' })).toContainText(/Done .*by you/);
     await expect(said(other)).toHaveText('Dishes: done by you.');
     await expect(back).toBeFocused();
-    expect(await other.evaluate(() => window.scrollY)).toBe(scrolled);
+    expect(await place()).toBe(before);
     // Whoever did it hears it from the page itself, not a second time.
     await expect(said(page)).toBeEmpty();
 
