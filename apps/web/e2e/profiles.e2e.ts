@@ -103,7 +103,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Save' }).click();
       await expect(summary).toBeFocused();
       await expect(summary.getByRole('link')).toHaveText([
-        'By the birth date kept here, they’re under 18, so they can’t be made an adult yet.',
+        'By the birth date kept here, 1 March 2016, they’re under 18, so they can’t be made an adult yet.',
       ]);
       if (javaScriptEnabled) await expectAccessible(page, 'a child who can’t be made an adult');
 

@@ -1339,7 +1339,7 @@
   "profile.role": "Rol",
   "profile.invalid-role": "Kies of het lid volwassen of een kind is.",
   "profile.is-adult": "Dit lid is 18 jaar of ouder: kies Volwassene.",
-  "profile.under-age": "Volgens de geboortedatum die hier staat, is die nog geen 18, dus die kan nog geen volwassene worden.",
+  "profile.under-age": "Volgens de bewaarde geboortedatum, {date}, is dit lid nog geen 18 en kan het dus nog geen volwassene worden.",
   "profile.invalid-consent": "Bevestig, om er een kind van te maken, dat je het ouderlijk gezag over het kind hebt en ermee akkoord gaat dat het Householdr gebruikt.",
   "profile.invitation-ends": "Als je dit lid hebt uitgenodigd, werkt de uitnodigingslink niet meer: alleen volwassenen worden er lid mee.",
   "profile.conflict": "Dit profiel is net gewijzigd, dus jouw wijzigingen zijn niet bewaard. Ze staan nog in het formulier: vergelijk ze met het huidige profiel en bewaar opnieuw.",

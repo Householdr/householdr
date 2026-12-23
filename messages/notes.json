@@ -3751,7 +3751,7 @@
     "needsReview": ["nl"]
   },
   "profile.under-age": {
-    "note": "Problem next to the role when a head chooses Adult for a child whose birth date, as saved, says they are under 18 (ADR-0012 §6, clarification).",
+    "note": "Problem next to the role when a head chooses Adult for a child whose birth date, as saved, says they are under 18 (ADR-0012 §6, clarification). {date} is that birth date, such as “1 March 2016”: its field is hidden while Adult is chosen.",
     "needsReview": ["nl"]
   },
   "profile.invalid-consent": {

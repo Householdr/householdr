@@ -1339,7 +1339,7 @@
   "profile.role": "Role",
   "profile.invalid-role": "Choose whether they’re an adult or a child.",
   "profile.is-adult": "They’re 18 or older: choose Adult instead.",
-  "profile.under-age": "By the birth date kept here, they’re under 18, so they can’t be made an adult yet.",
+  "profile.under-age": "By the birth date kept here, {date}, they’re under 18, so they can’t be made an adult yet.",
   "profile.invalid-consent": "To make them a child, confirm that you have parental responsibility for them and agree to them using Householdr.",
   "profile.invitation-ends": "If you invited them, their invitation link stops working: only adults join with one.",
   "profile.conflict": "This profile was changed a moment ago, so your changes weren’t saved. They’re still in the form: compare them with the profile now, then save again.",

@@ -20,6 +20,14 @@
     { value: 'child', id: 'role-child', label: m['household.child'] },
   ] as const;
 
+  /**
+   * Why a child can't be made an adult yet, with the birth date kept, as its field is hidden then.
+   * Without one, they were changed on another device since.
+   */
+  const underAge = () =>
+    data.profile.birthDate
+      ? m['profile.under-age']({ date: dayText(data.profile.birthDate, data.locale) })
+      : m['profile.invalid-role']();
   /** Why the server refused a correction, in words, next to the field it is about (CODE-13). */
   const problems: Record<ProfileProblem, { id: string; problem: () => string }> = $derived({
     name: {
@@ -27,7 +35,7 @@
       problem: data.own ? m['account.name-invalid'] : m['household.invalid-name'],
     },
     role: { id: 'role-adult', problem: m['profile.invalid-role'] },
-    underAge: { id: 'role-adult', problem: m['profile.under-age'] },
+    underAge: { id: 'role-adult', problem: underAge },
     birthDate: { id: 'birth-date', problem: m['household.invalid-birth-date'] },
     adult: { id: 'birth-date', problem: m['profile.is-adult'] },
     consent: { id: 'consent', problem: m['profile.invalid-consent'] },
