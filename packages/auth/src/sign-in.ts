@@ -5,6 +5,8 @@ import * as v from 'valibot';
 import type { Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { addressPrefix, type CounterKey } from './counter-keys';
+import { passwordHashAt, settledPasswordHashAt } from './stored-password';
+import { bindStep } from './two-factor-step';
 import { forgetFailuresAfter, signInWaits, waitAfter } from './waits';
 
 /** What the password sign-in form sends (CODE-12). */
@@ -48,7 +50,7 @@ export interface Client {
  * turns out not to be one; after repeated failures the next attempt waits, and one made during the
  * wait is turned away without its password being checked (§2, clarification). The session keeps
  * the names of the client's browser and system (§6). An account with two-factor on gets no session
- * yet: a code comes first.
+ * yet: a code comes first. A sign-in under way as the password changes needs the new one (§8).
  */
 export async function signInWithPassword(
   context: SignInContext,
@@ -71,18 +73,29 @@ export async function signInWithPassword(
     forgetFailuresAfter,
   );
   if ('waitUntil' in attempt) return { ok: false, error: 'wait', until: attempt.waitUntil };
+  const before = await passwordHashAt(context, email);
   try {
     const { headers, response } = await context.auth.api.signInEmail({
       body: { email, password },
       headers: new Headers(client.userAgent ? { 'user-agent': client.userAgent } : {}),
       returnHeaders: true,
     });
+    const hash = await stillStored(context, email, password, before);
+    if (!hash) {
+      if (!('twoFactorRedirect' in response)) {
+        const internal = await context.auth.$context;
+        await internal.internalAdapter.deleteSession(response.token);
+      }
+      return { ok: false, error: 'incorrect' };
+    }
     // The two-factor plugin answers in the sign-in's place. The password was right, so this was no
     // failure; the e-mail address's count goes once the code is right too.
     if ('twoFactorRedirect' in response) {
       await withdrawAttempt(context.db, attempt.counted, emailKey);
       await withdrawAttempt(context.db, attempt.counted, addressKey);
-      return { ok: false, error: 'needs-code', cookies: cookiesFrom(headers) };
+      const cookies = cookiesFrom(headers);
+      await bindStep(context, cookies, hash);
+      return { ok: false, error: 'needs-code', cookies };
     }
     // Signing in clears the e-mail address's count, never the IP address's.
     await forgetCount(context.db, emailKey);
@@ -98,4 +111,21 @@ export async function signInWithPassword(
     if (error.body?.code === 'INVALID_EMAIL_OR_PASSWORD') return { ok: false, error: 'incorrect' };
     throw error;
   }
+}
+
+/**
+ * The hash `password` is stored as for the account at `email`, now that the library accepted it;
+ * null if the password changed since. `before` is what was stored before that: the same hash still, and
+ * nothing changed. Another one is checked, as the new password may be the one that was typed.
+ */
+async function stillStored(
+  context: SignInContext,
+  email: string,
+  password: string,
+  before: string | null,
+) {
+  const hash = await settledPasswordHashAt(context, email);
+  if (!hash || hash === before) return hash;
+  const internal = await context.auth.$context;
+  return (await internal.password.verify({ hash, password })) ? hash : null;
 }

@@ -1,15 +1,16 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { mayRemoveAccountPasskey } from '@householdr/application';
-import { accounts, passkeys, sessions, verifications, type Transaction } from '@householdr/db';
+import { passkeys, sessions, verifications } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { and, eq, like } from 'drizzle-orm';
 import * as v from 'valibot';
 import { accountAddress } from './account';
-import { queueAccountEmail } from './account-emails';
-import { recentSignIn } from './auth';
+import { librarySettings, queueAccountEmail } from './account-emails';
+import { createAuth, recentSignIn } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
 import { checkFactor, signInAgain, type Factor, type FactorFailure } from './factor';
+import { holdAccount, whileSignedIn } from './holds';
 import { hashOf } from './links';
 import type { PasswordResetContext } from './password-reset';
 import type { Session } from './sessions';
@@ -18,26 +19,6 @@ import { appCode } from './two-factor-sign-in';
 
 /** What adding and removing passkeys needs from the app: signing in, and the job queue. */
 export type PasskeysContext = Omit<PasswordResetContext, 'checkBreach'>;
-
-/**
- * Holds the account's row until the transaction `tx` ends, and says whether its TOTP is on. Every
- * change that can take away a second factor holds it first and checks in the same transaction, so
- * two at once wait for each other: removing a head's passkey and turning their TOTP off together
- * can't leave them with neither (ADR-0010 §3).
- *
- * A transaction that also locks the account's passkeys or two-factor holds the account first. An
- * account e-mail locks it too, through its foreign key, so one that queues it last would otherwise
- * lock the two the other way round, and wait in a circle with one that holds the account.
- */
-export async function holdAccount(tx: Transaction, accountId: string) {
-  const [account] = await tx
-    .select({ totp: accounts.twoFactorEnabled })
-    .from(accounts)
-    .where(eq(accounts.id, accountId))
-    .for('update');
-  if (!account) throw new Error('A session without an account.');
-  return account;
-}
 
 /** A passkey of the account, as the security page lists it (ADR-0010 §2). */
 interface Passkey {
@@ -252,7 +233,7 @@ type AddPasskeyResult =
 /**
  * Adds the passkey the browser made to the session's account, named after the device it was
  * added on, with the session's confirmation and its `token`, which it uses up (ADR-0028 §3), and
- * e-mails the member that a passkey was added (ADR-0010 §2, ADR-0014 §2).
+ * e-mails the member that a passkey was added, in one change (ADR-0010 §2, ADR-0014 §2).
  */
 export async function addPasskey(
   context: PasskeysContext,
@@ -267,25 +248,28 @@ export async function addPasskey(
   // Used up whatever comes of it, as the passkey's challenge is.
   if (!(await useAddingConfirmation(context, session, token)))
     return { ok: false, error: 'factor' };
-  let added: { id: string };
-  try {
-    added = await context.auth.api.verifyPasskeyRegistration({
-      headers,
-      body: { response: parsed.output.response },
-    });
-  } catch (error) {
-    if (!isAPIError(error)) throw error;
-    return { ok: false, error: 'failed' };
-  }
-  await context.db.transaction(async (tx) => {
+  return whileSignedIn(context, session, async (tx, hold) => {
     await holdAccount(tx, session.accountId);
+    await hold();
+    // The library writes the passkey through this transaction too.
+    const auth = createAuth({ db: tx, ...librarySettings(context.auth) });
+    let added: { id: string };
+    try {
+      added = await auth.api.verifyPasskeyRegistration({
+        headers,
+        body: { response: parsed.output.response },
+      });
+    } catch (error) {
+      if (!isAPIError(error)) throw error;
+      return { ok: false, error: 'failed' } as const;
+    }
     await tx
       .update(passkeys)
       .set(deviceOf(client.userAgent))
       .where(and(eq(passkeys.id, added.id), eq(passkeys.userId, session.accountId)));
     await queueAccountEmail(tx, context.queue, session.accountId, 'passkey-added');
+    return { ok: true } as const;
   });
-  return { ok: true };
 }
 
 /** What the form to remove a passkey sends (CODE-12). */
@@ -317,8 +301,9 @@ export async function removePasskey(
   if (!parsed.success) return { ok: false, error: 'not-found' };
   const checked = await checkFactor(context, session, 'remove-passkey', factor);
   if (!checked.ok) return checked;
-  return context.db.transaction(async (tx) => {
+  return whileSignedIn(context, session, async (tx, hold) => {
     await holdAccount(tx, session.accountId);
+    await hold();
     if (!(await mayRemoveAccountPasskey(session.accountId, parsed.output.passkey, tx))) {
       return { ok: false, error: 'head' } as const;
     }
