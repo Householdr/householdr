@@ -47,6 +47,7 @@ const on = {
   passkeys: true,
   'two-factor': false,
   walkthrough: false,
+  'schedule-seasons': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,

@@ -9,6 +9,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     passkeys: false,
     'two-factor': false,
     walkthrough: false,
+    'schedule-seasons': false,
     'push-notifications': true,
     'morning-email': true,
     reminders: true,
