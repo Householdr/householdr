@@ -29,11 +29,11 @@
   <p>{lastHead ? m['step-down.last-head']() : m['step-down.at-once']()}</p>
   <p>{m['step-down.after']()}</p>
 
-  {#if stepDown.step === 'nobody'}
-    <p>{m['step-down.nobody']()}</p>
-  {:else if data.waitDays}
+  {#if data.waitDays}
     <!-- After a recovery with a code (ADR-0030 §2). -->
     <p>{m['recovery-wait.head']({ count: data.waitDays })}</p>
+  {:else if stepDown.step === 'nobody'}
+    <p>{m['step-down.nobody']()}</p>
   {:else if stepDown.step === 'two factors'}
     <!-- The last head asks someone, which head powers are needed for (ADR-0010 §3). -->
     <p>{m['step-down.two-factors']()}</p>

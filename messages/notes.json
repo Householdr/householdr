@@ -463,7 +463,7 @@
     "needsReview": ["nl"]
   },
   "email.passkey-added.not-you": {
-    "note": "For someone who didn't add it: someone else is signed in. In this order, as removing a passkey can wait 7 days until a link from an e-mail is used (ADR-0030 §2). The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
+    "note": "For someone who didn't add it: someone else is signed in. In this order: removing a passkey can wait 7 days until a link from an e-mail is used (ADR-0030 §2), and signing out other devices comes last. The quoted text is the sign-in page's link, sign-in.forgot-password, and must match it.",
     "needsReview": ["nl"]
   },
   "email.passkey-recovered.subject": {
