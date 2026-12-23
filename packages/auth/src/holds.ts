@@ -3,8 +3,12 @@ import { and, eq } from 'drizzle-orm';
 import type { Session } from './sessions';
 
 // What the changes of an account hold until they are done, always in this order, so no two wait for
-// each other in a circle: its unsent e-mails, its links, the account, its sessions, and then its
-// password, passkeys or two-factor.
+// each other in a circle: its unsent e-mails, its links to confirm a new address and its
+// confirmations to add a passkey, the account, its links to reset the password, its sessions, and
+// then its password, passkeys or two-factor.
+
+/** The account is gone, though a session or a link of it was there. */
+export class AccountGone extends Error {}
 
 /**
  * Holds the account's row until the transaction `tx` ends, and says whether its TOTP is on. Every
@@ -22,7 +26,7 @@ export async function holdAccount(tx: Transaction, accountId: string) {
     .from(accounts)
     .where(eq(accounts.id, accountId))
     .for('update');
-  if (!account) throw new Error('A session without an account.');
+  if (!account) throw new AccountGone('No such account.');
   return account;
 }
 
@@ -33,9 +37,10 @@ class SessionEnded extends Error {}
  * Makes a change asked from `session` in one transaction, or undoes it if the session ended in the
  * meantime, such as by a reset of the password (ADR-0010 §8): the factor checked for it before then
  * no longer counts, so the answer is as without one (ADR-0028 §3). `change` calls `hold` before it
- * writes to the account, its passkeys, password or two-factor, and after its e-mails and links.
- * Whatever ends the session then waits for the change. The account is held with it, the way an
- * account e-mail's foreign key does, since that comes first in the order above.
+ * writes to its passkeys, password or two-factor, and after its e-mails and links. Whatever ends the
+ * session then waits for the change. The account is held with it, the way an account e-mail's foreign
+ * key does, since that comes first in the order above. A change that needs a stronger hold on the
+ * account takes that before it calls `hold`: confirming an address by its own update.
  */
 export async function whileSignedIn<T>(
   { db }: { db: Database },

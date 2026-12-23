@@ -166,9 +166,11 @@ describe('signing in with a password (ADR-0010 §2)', () => {
         return check(...args);
       },
     );
-    const signingIn = signIn(account.email, 'a whole new password');
-    expect(await signingIn).toMatchObject({ ok: true });
-    vi.restoreAllMocks();
+    try {
+      expect(await signIn(account.email, 'a whole new password')).toMatchObject({ ok: true });
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('turns away what isn’t an e-mail address and a password, without counting it', async () => {

@@ -52,12 +52,12 @@ export async function changePassword(
     await forgetEmailChanges(tx, session.accountId);
     await tx.delete(verifications).where(addingConfirmationsOf(session.accountId));
     await hold();
-    // One statement adds the password or replaces it. A first password that another change, or a
-    // reset link, adds at the same moment is in the database's one-password index before it's
-    // committed: this waits for it there, then replaces it. So it takes no lock on the account that
-    // such a row's foreign key would wait for, and `hold` doesn't either: the row checks its key
-    // only after the index, and the two would wait for each other in a circle. A reset that comes
-    // second is refused by the index, which `setNewPassword` takes as its link having gone.
+    // One statement adds the password or replaces it. A first password that another change adds at
+    // the same moment is in the database's one-password index before it's committed: this waits for
+    // it there, then replaces it. So it takes no lock on the account that such a row's foreign key
+    // would wait for, and `hold` doesn't either: the row checks its key only after the index, and
+    // the two would wait for each other in a circle. A reset holds the account, so one that comes
+    // second waits for `hold` and then replaces the password.
     await tx
       .insert(credentials)
       // As the library links a password to an account: under the account's own id.

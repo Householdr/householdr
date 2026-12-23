@@ -4,7 +4,6 @@ import {
   accounts,
   countAllowed,
   forgetCount,
-  refusedBy,
   sessions,
   withdrawAttempt,
   type CountedAttempt,
@@ -13,8 +12,14 @@ import {
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
-import { emailAllowances, forgetEmailChanges, queueAccountEmail } from './account-emails';
-import { holdAccount } from './holds';
+import {
+  emailAllowances,
+  forgetEmailChanges,
+  librarySettings,
+  queueAccountEmail,
+} from './account-emails';
+import { createAuth } from './auth';
+import { AccountGone, holdAccount } from './holds';
 import { passwordResetInTheMaking } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
 import type { SignInContext } from './sign-in';
@@ -112,6 +117,7 @@ export type NewPasswordResult =
  * (§2, clarification); a right one works once, as at sign-in. The new password ends every session
  * of the account and a change of its address under way, forgets the failed sign-ins of its e-mail
  * address and the wrong codes of the account, and e-mails the member that the password was changed.
+ * All but the forgetting is one change: if it fails, the old password, the link and the sessions stay.
  */
 export async function setNewPassword(
   context: PasswordResetContext,
@@ -147,15 +153,22 @@ export async function setNewPassword(
   }
   const reset: { account?: { id: string; email: string } } = {};
   try {
-    await passwordResetInTheMaking.run(reset, () =>
-      context.auth.api.resetPassword({ body: { token, newPassword: password } }),
-    );
+    await context.db.transaction(async (tx) => {
+      await forgetEmailChanges(tx, accountId);
+      // From here on no session starts, and a change that puts one in place of another is done.
+      await holdAccount(tx, accountId);
+      // The library works through this transaction too: a link that is gone undoes all of it.
+      const auth = createAuth({ db: tx, ...librarySettings(context.auth), clearExpired: false });
+      await passwordResetInTheMaking.run(reset, () =>
+        auth.api.resetPassword({ body: { token, newPassword: password } }),
+      );
+      await tx.delete(sessions).where(eq(sessions.userId, accountId));
+      await queueAccountEmail(tx, context.queue, accountId, 'password-changed');
+    });
   } catch (error) {
     const gone =
-      isAPIError(error) && ['INVALID_TOKEN', 'USER_NOT_FOUND'].includes(error.body?.code ?? '');
-    // Or another reset of an account without a password set one first: this call used its own
-    // link up all the same.
-    if (gone || refusedBy(error, 'credentials_one_password')) {
+      error instanceof AccountGone || (isAPIError(error) && error.body?.code === 'INVALID_TOKEN');
+    if (gone) {
       // The link went in the meantime, after a right code: that was no failure.
       if (counted) await withdrawAttempt(context.db, counted.attempt, counted.key);
       return { ok: false, error: 'expired' };
@@ -164,14 +177,6 @@ export async function setNewPassword(
   }
   const { account } = reset;
   if (!account) throw new Error('The library reset no password.');
-  await context.db.transaction(async (tx) => {
-    await forgetEmailChanges(tx, account.id);
-    // A change that puts a session in place of another holds the account, so it is done by now.
-    await holdAccount(tx, account.id);
-    // With the new password stored, every session ends, one started in the meantime too (§8).
-    await tx.delete(sessions).where(eq(sessions.userId, account.id));
-    await queueAccountEmail(tx, context.queue, account.id, 'password-changed');
-  });
   await forgetCount(context.db, context.counterKey('sign-in:email', account.email));
   await forgetCount(context.db, context.counterKey('sign-in:account', account.id));
   return { ok: true };
