@@ -22,8 +22,8 @@ import { aboutEach, closedQuestions, type NotificationAbout } from './about';
 import { savedOf, type SavedPreferences } from './preferences';
 import { isReleased } from './released';
 import type { PushDeliveryContext } from './push-context';
-import { workingPush } from './push-delivery';
 import { newUnsubscribeToken } from './unsubscribe';
+import { workingPush } from './working-push';
 
 /**
  * What the morning e-mails need: what delivering pushes needs, since whether a member has working
