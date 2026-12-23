@@ -1,0 +1,69 @@
+import {
+  accountEmails,
+  comparisons,
+  members,
+  notifications,
+  occurrences,
+  queueJob,
+  type JobQueue,
+  type Transaction,
+} from '@householdr/db';
+import { eq, sql } from 'drizzle-orm';
+import type { Clock } from '../ports';
+import { changeLog } from './change-log';
+import { dropHeadProposals } from './head-proposals';
+
+/** What ending an account's link to a profile needs. */
+interface Unlinking {
+  householdId: string;
+  clock: Clock;
+  queue: JobQueue;
+}
+
+/**
+ * Ends the link of `accountId` to member `memberId`, as head `by` decided (ADR-0010 §5, ADR-0030
+ * §3). The profile keeps its role, history and balance, and the account its other households and
+ * its guardianships. What was only the account holder's goes, so whoever is linked next starts
+ * fresh: the comparison answers, and the burdens learned from them, the notifications, and the exact
+ * completion times and the points of each task, which are hidden from then on. The activity log
+ * shows it, once the household has started, and the account gets a security e-mail (ADR-0014 §2).
+ * Its caller has decided that it may end, and holds the member's row; this locks the household's, so
+ * its caller does that before.
+ */
+export async function endAccountLink(
+  tx: Transaction,
+  { householdId, clock, queue }: Unlinking,
+  { memberId, accountId, by }: { memberId: string; accountId: string; by: string },
+) {
+  const log = await changeLog(tx, { householdId, clock, member: { id: by } });
+  await log('account.unlinked', memberId);
+  await tx
+    .update(members)
+    .set({
+      accountId: null,
+      // Stays known, as when a membership ends (ADR-0012 §2, clarification).
+      hadAccount: true,
+      unlinkedAt: new Date(clock.now().epochMilliseconds),
+      remindersEmailAfter: null,
+      version: sql`${members.version} + 1`,
+    })
+    .where(eq(members.id, memberId));
+  await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));
+  await tx.delete(notifications).where(eq(notifications.memberId, memberId));
+  await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
+  await dropHeadProposals(tx, memberId);
+  const [email] = await tx
+    .insert(accountEmails)
+    .values({ kind: 'account-unlinked', accountId })
+    .returning({ id: accountEmails.id });
+  if (!email) throw new Error('No account e-mail was written.');
+  await queueJob(queue, tx, 'account-email', { id: email.id });
+}
+
+/**
+ * Whether the account linked to a member now may know what was only the account holder's at `at`: the
+ * exact time of something done then, and the points of a task done, or in a plan drafted, then,
+ * which tell the burden learned. Not from before another account was unlinked (ADR-0030 §3).
+ */
+export const isSinceUnlinked = (at: Date, unlinkedAt: Date | null) =>
+  unlinkedAt === null || at >= unlinkedAt;

@@ -21,11 +21,12 @@ ALTER TABLE "activity_log" ADD CONSTRAINT "activity_log_action" CHECK ("activity
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
-        'profile.deleted', 'member.succeeded'));--> statement-breakpoint
+        'profile.deleted', 'account.unlinked', 'member.succeeded'));--> statement-breakpoint
 ALTER TABLE "activity_log" ADD CONSTRAINT "activity_log_subject" CHECK ("activity_log"."subject_id" is null or "activity_log"."action" in ('completion.logged', 'completion.undone', 'completion.picked-up',
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
-  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected'));--> statement-breakpoint
+  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
+  'account.unlinked'));--> statement-breakpoint
 -- Whether the operator suspended an account: its suspension hasn't ended (ADR-0018 §8, clarifications).
 CREATE FUNCTION "account_suspended"("account" uuid) RETURNS boolean
   LANGUAGE sql STABLE SET search_path = public, pg_temp

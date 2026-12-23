@@ -158,6 +158,8 @@ export interface HouseholdMember {
   invitationExpiresAt: Temporal.Instant | null;
   /** Whether the viewer may remove them: a head, for anyone but a head (ADR-0018 §4). */
   removable: boolean;
+  /** Whether the viewer may unlink their account, or invite them again (ADR-0010 §5, §8). */
+  unlinkable: boolean;
   /** Whether the viewer may correct anything of their profile (ADR-0012 §6). */
   correctable: boolean;
   /** Whether the viewer may propose them as head: a head, for an adult not yet asked (§3). */
@@ -276,6 +278,7 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
         headProposal:
           mayPropose && proposal ? { id: proposal.id, stepsDown: proposal.stepsDown } : null,
         removable: can(context.member, { action: 'member.remove', member: seen }),
+        unlinkable: can(context.member, { action: 'account.unlink', member: seen }),
         // Whoever may correct anything may correct the name.
         correctable: can(context.member, { action: 'profile.name', member: seen }),
       };

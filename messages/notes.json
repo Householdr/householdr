@@ -4847,7 +4847,10 @@
     "note": "Heading of the page where a head proposes a member as head.",
     "needsReview": ["nl"]
   },
-  "propose-head.intro": { "note": "What proposing does (ADR-0010 §3).", "needsReview": ["nl"] },
+  "propose-head.intro": {
+    "note": "What proposing does (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
   "propose-head.means": {
     "note": "What making someone head means, before proposing it (ADR-0018 §4).",
     "needsReview": ["nl"]
@@ -5014,6 +5017,106 @@
   },
   "activity.profile-deleted": {
     "note": "Activity log entry: a head deleted the profile of a former member who never had an account. {actor} is a name, or “A former member”. Never whose. {who} picks the wording: 'you' when the reader did it, '*' otherwise.",
+    "needsReview": ["nl"]
+  },
+  "household.account": {
+    "note": "Link on the household's page, for heads, under a member with an account who isn't a head: to the page that unlinks the account from {name}'s profile or invites them again (ADR-0010 §5, §8).",
+    "needsReview": ["nl"]
+  },
+  "household.unlinked": {
+    "note": "Status on the household's page right after a head unlinked a member's account.",
+    "needsReview": ["nl"]
+  },
+  "unlink.page-title": {
+    "note": "Page title. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "unlink.title": {
+    "note": "Heading of the page where a head unlinks {name}'s account from their profile, or invites them again.",
+    "needsReview": ["nl"]
+  },
+  "unlink.stays": {
+    "note": "What unlinking leaves as it is, whether at once or by a new invitation (ADR-0030 §3).",
+    "needsReview": ["nl"]
+  },
+  "unlink.goes": {
+    "note": "What isn't passed on to the next account (ADR-0030 §3).",
+    "needsReview": ["nl"]
+  },
+  "unlink.logged": {
+    "note": "Who learns of the unlinking (ADR-0010 §5, ADR-0018 §5).",
+    "needsReview": ["nl"]
+  },
+  "unlink.told": {
+    "note": "As unlink.logged, before the household has started, when nothing is in the activity log yet.",
+    "needsReview": ["nl"]
+  },
+  "unlink.again-title": {
+    "note": "Heading above inviting a member again who lost access to their account (ADR-0010 §8).",
+    "needsReview": ["nl"]
+  },
+  "unlink.again": {
+    "note": "Under unlink.again-title (ADR-0030 §3).",
+    "needsReview": ["nl"]
+  },
+  "unlink.waiting": {
+    "note": "A link made earlier with unlink.invite still works and wasn't used.",
+    "needsReview": ["nl"]
+  },
+  "unlink.invite": {
+    "note": "Button that makes the new invitation link.",
+    "needsReview": ["nl"]
+  },
+  "unlink.revoked": {
+    "note": "Status after revoking the link of unlink.invite.",
+    "needsReview": ["nl"]
+  },
+  "unlink.now-title": {
+    "note": "Heading above unlinking at once (ADR-0010 §5).",
+    "needsReview": ["nl"]
+  },
+  "unlink.now": {
+    "note": "Under unlink.now-title.",
+    "needsReview": ["nl"]
+  },
+  "unlink.submit": {
+    "note": "Button that unlinks the account at once.",
+    "needsReview": ["nl"]
+  },
+  "unlink.back": {
+    "note": "Link back without changing anything.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-unlink": {
+    "note": "As security.confirm-intro-member, for unlinking an account or inviting a member again.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-unlink": {
+    "note": "As security.confirmed-member, for unlinking an account or inviting a member again.",
+    "needsReview": ["nl"]
+  },
+  "email.account-unlinked.subject": {
+    "note": "Subject of the e-mail to an account that a head unlinked from its profile in a household (ADR-0010 §5). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "email.account-unlinked.done": {
+    "note": "First line of the account-unlinked e-mail. It can't name the household.",
+    "needsReview": ["nl"]
+  },
+  "email.account-unlinked.not-you": {
+    "note": "For someone who didn't expect the account-unlinked e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.account-unlinked.own": {
+    "note": "For someone whose own profile it was, in the account-unlinked e-mail: they no longer see the household, so its data isn't in 'Download my data'. The instance's contact is linked after it when it has one (ADR-0010 §5, ADR-0018 §2, clarifications).",
+    "needsReview": ["nl"]
+  },
+  "email.account-unlinked.ask": {
+    "note": "Text of the link to the instance's contact, after email.account-unlinked.own; only when the instance has one.",
+    "needsReview": ["nl"]
+  },
+  "activity.account-unlinked": {
+    "note": "Activity log entry: {actor} unlinked an account from {subject}'s profile, or invited them again and another account joined (ADR-0018 §5). {who} picks the wording: 'you' when the reader did it, 'to-you' when it is the reader's profile, who joined with another account since, '*' otherwise.",
     "needsReview": ["nl"]
   },
   "activity.member-succeeded": {

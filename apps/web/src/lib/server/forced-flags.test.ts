@@ -15,6 +15,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     swaps: false,
     'profile-corrections': false,
     'profile-deletion': false,
+    'account-unlinking': false,
     'head-proposals': false,
     'account-suspension': false,
     'email-change': false,

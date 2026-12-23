@@ -199,6 +199,7 @@
     if (data.confirmFor === 'data-export') return m['security.confirmed-export']();
     if (data.confirmFor === 'approve-device') return m['security.confirmed-device']();
     if (data.confirmFor === 'head-role') return m['security.confirmed-head']();
+    if (data.confirmFor === 'unlink-account') return m['security.confirmed-unlink']();
     return '';
   });
 
@@ -296,6 +297,8 @@
           {m['security.confirm-intro-device']()}
         {:else if data.confirmFor === 'head-role'}
           {m['security.confirm-intro-head']()}
+        {:else if data.confirmFor === 'unlink-account'}
+          {m['security.confirm-intro-unlink']()}
         {:else}
           {m['security.confirm-intro-member']()}
         {/if}
