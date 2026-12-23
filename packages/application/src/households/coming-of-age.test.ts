@@ -7,7 +7,7 @@ import {
   suspensions,
   type Database,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { announcements, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdNotifications } from '../notifications/household-notifications';
@@ -22,9 +22,10 @@ import { correctProfile } from './correct-profile';
 // (TEST-2). The households' clock starts on Thursday 8 October 2026, 10:00 in Brussels.
 
 let db: Database;
+let url: string;
 let close: () => Promise<void>;
 beforeAll(async () => {
-  ({ db, close } = await testDatabase());
+  ({ db, url, close } = await testDatabase());
 });
 afterAll(() => close());
 
@@ -225,6 +226,17 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
       await run('2026-10-08T08:00:00Z');
     });
     expect(await kimNow(h)).toEqual(child('2016-03-01'));
+  });
+
+  it('announces no change', async () => {
+    const h = await withKim('2008-10-08');
+    const listening = await announcements(url);
+    try {
+      expect(await listening.during(() => run('2026-10-08T08:00:00Z'))).toEqual([]);
+    } finally {
+      await listening.close();
+    }
+    expect(await kimNow(h)).toEqual(adult);
   });
 
   it('leaves younger children as they are', async () => {
