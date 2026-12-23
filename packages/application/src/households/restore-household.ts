@@ -7,11 +7,10 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { householdDate } from '@householdr/domain';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { AccountContext } from '../notifications/preferences';
 import { notifyDeletion } from '../notifications/notify';
-import { redraftOpen } from '../plans/draft-plan';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import { cancelDeletion, closingOf, deletedAt } from './closing';
@@ -121,13 +120,6 @@ export async function restoreHousehold(
     }
     // A head suspended meanwhile kept the role until now (ADR-0018 §8, clarifications).
     await passHeadRole(tx, id, context.clock);
-    // Whoever left meanwhile is still in the drafts, as nothing is drafted for a closed household.
-    const [left] = await tx
-      .select({ id: members.id })
-      .from(members)
-      .where(gt(members.leftAt, closing.closedAt))
-      .limit(1);
-    if (left) await redraftOpen(tx, { householdId: id, planning, now });
     await tx.insert(activityLog).values({
       householdId: id,
       at: new Date(now.epochMilliseconds),

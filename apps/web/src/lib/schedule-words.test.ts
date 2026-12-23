@@ -37,6 +37,27 @@ describe('scheduleWords (ADR-0004 §3)', () => {
     expect(words({ rules: [{ kind: 'year', start: '2027-03-03' }] })).toBe('Every year on 3 March');
   });
 
+  it('says the part of the year a rule keeps to (ADR-0004 §2)', () => {
+    const tuesdays = { kind: 'weeks', every: 1, days: [2], start } as const;
+    const pmd = { kind: 'weekdays-of-month', every: 1, which: [2, 4], day: 2, start } as const;
+    expect(
+      words({
+        rules: [
+          { ...pmd, season: { from: '09-01', to: '06-30' } },
+          { ...tuesdays, season: { from: '07-01', to: '08-31' } },
+        ],
+      }),
+    ).toBe(
+      'Every 2nd and 4th Tuesday of the month from September to June and every Tuesday from July to August',
+    );
+    const season = (from: string, to: string) =>
+      words({ rules: [{ ...tuesdays, season: { from, to } }] });
+    expect(season('07-01', '07-31')).toBe('Every Tuesday in July');
+    expect(season('06-15', '09-15')).toBe('Every Tuesday from 15 June to 15 September');
+    expect(season('12-01', '02-29')).toBe('Every Tuesday from December to February');
+    expect(season('12-01', '02-28')).toBe('Every Tuesday from 1 December to 28 February');
+  });
+
   it('adds extra dates in order, or gives them alone', () => {
     const rule = { kind: 'weeks', every: 1, days: [3], start } as const;
     expect(words({ rules: [rule], extraDates: ['2026-12-24', '2026-11-12'] })).toBe(

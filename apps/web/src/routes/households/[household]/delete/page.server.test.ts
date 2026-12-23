@@ -56,11 +56,20 @@ const founded = async (minutesAgo = 1) => {
   const { householdId } = created;
   const robin = await membership(test.context, accountId, householdId);
   if (!robin) throw new Error('Not a member');
-  const { rows } = await db.$client.query<{ id: string }>(
-    "insert into members (household_id, name, role) values ($1, 'Alex', 'head') returning id",
-    [householdId],
-  );
-  const alex = rows[0]?.id ?? '';
+  const alex = crypto.randomUUID();
+  const client = await db.$client.connect();
+  try {
+    // Set for the transaction, as every household's data is reached (ADR-0008 §9).
+    await client.query('begin');
+    await client.query("select set_config('householdr.household_id', $1, true)", [householdId]);
+    await client.query(
+      "insert into members (id, household_id, name, role) values ($1, $2, 'Alex', 'head')",
+      [alex, householdId],
+    );
+    await client.query('commit');
+  } finally {
+    client.release();
+  }
   const localsOf = (id: string) => ({
     flags: { onboarding: true, 'household-deletion': true },
     session,
@@ -163,12 +172,18 @@ describe('the page to delete the household (ADR-0012 §6, clarification)', () =>
     }
   });
 
-  it('is not found while its flag is off (CODE-20)', async () => {
+  it('is not found, nor shown on the household’s page, while its flag is off (CODE-20)', async () => {
     const { robin } = await founded();
     const off = { ...robin, flags: { ...robin.flags, 'household-deletion': false } };
     expect(await page(off)).toBe(404);
     expect(await agree(off, 'start')).toBe(404);
     expect(await cancel(off)).toBe(404);
+    // As when the flag goes off again once a deletion has started.
+    await agree(robin, 'start');
+    const household = (locals: object) =>
+      householdLoad(event(locals) as unknown as Parameters<typeof householdLoad>[0]);
+    expect(await household(robin)).toMatchObject({ deletion: { agreed: true } });
+    expect(await household(off)).toMatchObject({ deletion: null });
   });
 
   it('closes the household as the only head who hasn’t agreed steps down, who is told so', async () => {

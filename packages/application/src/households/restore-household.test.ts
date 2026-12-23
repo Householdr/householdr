@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { recordingLogger } from '../testing';
+import { lockWaits, recordingLogger } from '../testing';
 import { deleteClosedHouseholds } from './closed-households';
 import { agreeToDeletion } from './delete-household';
 import { leaveHousehold } from './leave';
@@ -195,7 +195,7 @@ describe('restoreHousehold (ADR-0012 §6, clarifications)', () => {
     ]);
   });
 
-  it('drafts again without someone who left while it was closed', async () => {
+  it('has nobody in its drafts who left while it was closed', async () => {
     const two = await twoHeads();
     const { h, heads, alex } = two;
     await h.task('Dishes', 20, 'daily', '2026-10-12');
@@ -271,6 +271,20 @@ describe('restoreHousehold (ADR-0012 §6, clarifications)', () => {
     h.clock.advance({ hours: 14 * 24, seconds: 1 });
     const [, result] = await Promise.all([nightly(two), restoreHousehold(robin, h.householdId)]);
     expect(await exists(two)).toBe(result.ok);
+  });
+
+  it('is still possible when a head is suspended as the household closes (TEST-10)', async () => {
+    const two = await twoHeads();
+    const { h, robin, alex } = two;
+    let suspending!: Promise<void>;
+    await h.inIt(async (tx) => {
+      await tx.update(households).set({ closedAt: new Date(h.clock.now().epochMilliseconds) });
+      await tx.update(members).set({ agreedToDelete: true });
+      suspending = suspend(h, robin.account);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+    });
+    await suspending;
+    expect(await restoreHousehold(alex, h.householdId)).toEqual({ ok: true });
   });
 
   it('is done once when two heads do it at the same moment (TEST-10)', async () => {

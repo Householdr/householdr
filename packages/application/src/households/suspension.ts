@@ -19,7 +19,7 @@ import { householdDate, planWeek } from '@householdr/domain';
 import { and, eq, gt, isNull, lte, max, ne, sql } from 'drizzle-orm';
 import { planningOf, type Planning } from '../plans/planning';
 import type { Clock } from '../ports';
-import { cancelDeletion } from './closing';
+import { cancelDeletion, isClosed } from './closing';
 import { isCurrentMember } from './former-members';
 import { becomeAdult, becomeHead } from './head-proposals';
 import { successors } from './succession';
@@ -90,6 +90,11 @@ export async function suspendInHouseholds(
           return { household, newHead: null, paused: false, onlyGuardianOf };
         }
         await planningOf(inIt, { lock: true });
+        // Closed since they were listed: its heads stay as they are, who can restore it (ADR-0012
+        // §6, clarification).
+        if (await isClosed(inIt)) {
+          return { household, newHead: null, paused: false, onlyGuardianOf };
+        }
         const [self] = await inIt
           .select({ role: members.role })
           .from(members)
