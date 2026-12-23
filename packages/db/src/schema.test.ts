@@ -1287,6 +1287,12 @@ describe('notifications (ADR-0014 §7)', () => {
     expect(await refusal(add(n, { ...guarded, pushAfter: new Date() }))).toBe(
       'notifications_in_app_only',
     );
+    // And so does that a child turned 18 (ADR-0010 §7).
+    const grown = { ...ended, kind: 'member.came-of-age' as const };
+    expect(await refusal(add(n, grown))).toBeUndefined();
+    expect(await refusal(add(n, { ...grown, pushAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
     // Being named head is about no plan either, and its push and e-mail may go.
     const named = { kind: 'head.named' as const, week: null, pushAfter: new Date() };
     expect(await refusal(add(n, { ...named, emailAfter: new Date() }))).toBeUndefined();

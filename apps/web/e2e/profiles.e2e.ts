@@ -246,3 +246,39 @@ test('a member who isn’t a head corrects only their own name', async ({
   await signIn(page, alex, `/households/${id}`);
   await expect(page.getByRole('link', { name: /^Correct / })).toHaveText(['Correct your name']);
 });
+
+test('a child who turned 18 is an adult, which the heads and guardians are told (ADR-0010 §7)', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await household(accounts, account.email);
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.addChild(id, 'Kim', '2016-03-01', alex.email);
+  await accounts.turnEighteen(id, 'Kim');
+  await accounts.makeGrownAdults(id);
+
+  // Alex, a guardian who isn't a head.
+  await signIn(page, alex, `/households/${id}`);
+  const members = page.getByRole('list', { name: 'Members' }).getByRole('listitem');
+  await expect(members.filter({ hasText: 'Kim' })).toContainText('Adult');
+  await page.goto(`/households/${id}/notifications`);
+  const notice = page.getByRole('link', {
+    name: 'Kim turned 18, so their profile is an adult’s now. Nobody has parental responsibility for them here any more.',
+  });
+  await expect(notice).toBeVisible();
+  await expectAccessible(page, 'notifications');
+  await notice.click();
+  await expect(page).toHaveURL(`/households/${id}`);
+
+  // By nobody, and without saying that it was a birthday (ADR-0018 §5, clarification).
+  await page.goto(`/households/${id}/activity`);
+  await expect(page.getByText('Kim is an adult in the household now.')).toBeVisible();
+  await expectAccessible(page, 'activity');
+
+  await page.goto('/notification-settings');
+  await expect(page.getByText('A child turned 18')).toBeVisible();
+  await expectAccessible(page, 'notification settings');
+});

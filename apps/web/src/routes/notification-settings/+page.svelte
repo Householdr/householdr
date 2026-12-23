@@ -154,6 +154,16 @@
         </p>
       </div>
       <div class="flex flex-col gap-1">
+        <p class="text-sm font-medium">{m['notification-settings.came-of-age']()}</p>
+        <p class="text-sm text-muted-foreground">
+          {m['notification-settings.came-of-age-who']()}
+        </p>
+        <p>{m['notification-settings.app']()}</p>
+        <p class="text-sm text-muted-foreground">
+          {m['notification-settings.came-of-age-why']()}
+        </p>
+      </div>
+      <div class="flex flex-col gap-1">
         <p class="text-sm font-medium">{m['notification-settings.security']()}</p>
         <p>{m['notification-settings.security-channel']()}</p>
         <p class="text-sm text-muted-foreground">{m['notification-settings.security-why']()}</p>

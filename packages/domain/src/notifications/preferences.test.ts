@@ -46,6 +46,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
   it('leaves a member no longer in the household to the catalogue: in the app only (ADR-0018 §8)', () => {
     expect(isChosen('membership.ended')).toBe(false);
     expect(isChosen('guardianship.ended')).toBe(false);
+    expect(isChosen('member.came-of-age')).toBe(false);
     expect(isChosen('plan.changed')).toBe(true);
   });
 

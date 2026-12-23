@@ -207,6 +207,10 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     expect(pushContent({ ...push, about: ended }, 'h-1').body).toBe(
       'Kim’s profile is an adult’s now, so your parental responsibility no longer counts here.',
     );
+    const grown = { kind: 'member.came-of-age' as const, member: 'Kim' };
+    expect(pushContent({ ...push, about: grown }, 'h-1').body).toBe(
+      'Kim turned 18, so their profile is an adult’s now. Nobody has parental responsibility for them here any more.',
+    );
   });
 
   it('tells an adult named head so, leading to the household’s page, where they are asked', () => {

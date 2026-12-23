@@ -526,8 +526,10 @@ async function activityOf(
     const entry = {
       action,
       at: context.when(at, own),
-      // Nobody did what happened by the rule.
-      ...(action === 'member.succeeded' || (action === 'member.removed' && subjectId === id)
+      // Nobody did what happened by the rule, or by turning 18.
+      ...(action === 'member.succeeded' ||
+      action === 'member.came-of-age' ||
+      (action === 'member.removed' && subjectId === id)
         ? {}
         : { by: context.person(actorId) }),
       ...(toSomeone && { member: context.person(subjectId) }),

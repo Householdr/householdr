@@ -98,6 +98,11 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return entry.toReader
           ? m['activity.member-succeeded-you']()
           : m['activity.member-succeeded']({ subject: toWhom.subject });
+      // Never that it was their birthday, which only heads can work out (ADR-0018 §5).
+      case 'member.came-of-age':
+        return entry.toReader
+          ? m['activity.came-of-age-you']()
+          : m['activity.came-of-age']({ subject: toWhom.subject });
       // Whose, never what was wrong or right (ADR-0018 §5).
       case 'profile.corrected':
         return m['activity.profile-corrected'](toWhom);

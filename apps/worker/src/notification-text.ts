@@ -91,6 +91,11 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       const member = about.member ?? m['activity.former-member']({}, say);
       return m['notifications.guardianship-ended']({ member }, say);
     }
+    case 'member.came-of-age': {
+      // Only in the heads' and guardians' lists (ADR-0014 §2); said as the list says it.
+      const member = about.member ?? m['activity.former-member']({}, say);
+      return m['notifications.came-of-age']({ member }, say);
+    }
     case 'head.named':
       return m['notifications.head-named']({}, say);
     case 'head.proposed':
@@ -162,6 +167,7 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
       };
     case 'membership.ended':
     case 'guardianship.ended':
+    case 'member.came-of-age':
       return { ...about, member: about.member === null ? null : cut(about.member, nameLength) };
   }
 }

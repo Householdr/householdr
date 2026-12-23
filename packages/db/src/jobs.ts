@@ -28,6 +28,11 @@ export interface Jobs {
    */
   'closed-households': Record<string, never>;
   /**
+   * Makes an adult of the children who are 18, every hour, as midnight comes at another hour in each
+   * time zone: carries nothing (ADR-0010 §7, clarification).
+   */
+  'coming-of-age': Record<string, never>;
+  /**
    * Forgets when pushes and same-day e-mails took their place in the daily ceiling, two days on:
    * carries nothing (ADR-0014 §4–§5, clarifications).
    */
@@ -133,6 +138,7 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'expired-notifications': { retryLimit: 0 },
   'expired-consents': { retryLimit: 0 },
   'closed-households': { retryLimit: 0 },
+  'coming-of-age': { retryLimit: 0 },
   'expired-pushes': { retryLimit: 0 },
   'expired-account-emails': { retryLimit: 0 },
   'expired-security-records': { retryLimit: 0 },
@@ -179,7 +185,7 @@ const keys: { [Q in QueueName]?: (data: Jobs[Q]) => string } = {
 
 /**
  * The queues that get a job on a schedule, in cron's terms and UTC: the deletion jobs (ADR-0012 §5,
- * §6, ADR-0014 §4, §7), the plans' tick (ADR-0008 §10), the pushes' (ADR-0014 §7) and the
+ * §6, ADR-0014 §4, §7), the children who turn 18 (ADR-0010 §7), the plans' tick (ADR-0008 §10), the pushes' (ADR-0014 §7) and the
  * e-mails' (§5).
  */
 const schedules: Partial<Record<QueueName, string>> = {
@@ -191,6 +197,8 @@ const schedules: Partial<Record<QueueName, string>> = {
   'expired-consents': '11 4 * * *',
   // Every night, off the other deletions.
   'closed-households': '29 4 * * *',
+  // Every hour, just after it begins, so soon after midnight in most time zones.
+  'coming-of-age': '3 * * * *',
   // Every night, off the other deletions.
   'expired-security-records': '47 4 * * *',
   // Every night, off the other deletions.

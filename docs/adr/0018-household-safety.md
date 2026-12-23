@@ -225,6 +225,11 @@ Entries say who did what to whom, never a value hidden from the reader: no share
 > head who proposed them ("Robin made Alex head"), also before the household starts, as it affects
 > everyone.
 
+> **Clarification (2026-12-23):** a child becoming an adult at 18
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7) is logged as done by nobody:
+> "Kim is an adult in the household now", without their age or birthday, also before the household
+> starts.
+
 The log can't be edited or deleted by anyone in the household, and is kept as long as the ledger.
 Members notice what is done in their name; disputes have a record.
 

@@ -150,7 +150,9 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 
 > **Clarification (2026-12-23):** when a child's profile without an account becomes an adult's, its
 > other guardians in the household are told **in the app only**, without a choice
-> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)).
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)). When the app makes that change
+> at 18 ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7), it tells the heads and
+> the guardians in the household, the same way.
 
 > **Clarification (2026-12-23):** a **recovery with a code** and the end of an account's link to a
 > profile through a **new invitation** are each a security e-mail to that account's address

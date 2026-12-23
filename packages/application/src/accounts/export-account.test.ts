@@ -899,11 +899,12 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
       tx.insert(activityLog).values([
         { ...entry, action: 'profile.corrected' },
         { ...entry, action: 'away.added' },
+        { ...entry, actorId: null, action: 'member.came-of-age', subjectId: h.robin },
       ]),
     );
     const file = await exported(h, await accountOf(h, h.robin));
     const [membership] = file.households[0]?.memberships ?? [];
-    expect(membership?.activity).toHaveLength(2);
+    expect(membership?.activity).toHaveLength(3);
     expect(membership?.activity).toEqual(
       expect.arrayContaining([
         {
@@ -912,6 +913,8 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
           by: { me: true },
           member: { formerMember: true },
         },
+        // Done by nobody (ADR-0018 §5, clarification).
+        { action: 'member.came-of-age', at: '2026-10-08', member: { me: true } },
         // Done to nobody, so the time is their own.
         { action: 'away.added', at: at.toISOString(), by: { me: true } },
       ]),
