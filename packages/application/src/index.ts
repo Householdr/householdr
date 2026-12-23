@@ -225,4 +225,13 @@ export { defaultFlags, flagValues } from './flags/values';
 export { logQueueErrors } from './queue-errors';
 // The apps open the database and the job queue here, to put them into their contexts (ADR-0023 §4);
 // only use cases and `auth` query the one and queue jobs on the other.
-export { connect, jobQueue, type Database, type JobQueue, type Jobs } from '@householdr/db';
+export {
+  connect,
+  jobQueue,
+  listenForChanges,
+  type Change,
+  type Database,
+  type JobQueue,
+  type Jobs,
+} from '@householdr/db';
+export { hears } from './hears';
