@@ -1,4 +1,11 @@
-import { areas, inHousehold, parentalConsents, tasks, type Database } from '@householdr/db';
+import {
+  areas,
+  inHousehold,
+  parentalConsents,
+  profileGuardians,
+  tasks,
+  type Database,
+} from '@householdr/db';
 import type { CatalogueArea, TemplateKey } from '@householdr/domain';
 import { eq, sql } from 'drizzle-orm';
 import { defaultFlags } from './flags/values';
@@ -94,6 +101,19 @@ export function keptConsents(db: Database, householdId: string) {
         language: parentalConsents.language,
       })
       .from(parentalConsents),
+  );
+}
+
+/** Makes `account` the only guardian of child profile `child`, as if it had added them. */
+export function onlyGuardian(
+  db: Database,
+  { householdId, child, account }: { householdId: string; child: string; account: string },
+) {
+  return inHousehold(db, householdId, (tx) =>
+    tx
+      .update(profileGuardians)
+      .set({ accountId: account })
+      .where(eq(profileGuardians.memberId, child)),
   );
 }
 

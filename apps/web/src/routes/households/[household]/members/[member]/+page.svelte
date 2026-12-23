@@ -100,6 +100,11 @@
           {/if}
         </dl>
       </section>
+    {:else if form?.guarded}
+      <ErrorSummary
+        heading={m['settings.failed']()}
+        message={m['profile.guarded']({ name: data.profile.name })}
+      />
     {:else if form?.problems}
       <ErrorSummary
         heading={m['settings.failed']()}
@@ -175,6 +180,9 @@
           value={values.birthDate ?? ''}
           {...problemAttributes('birth-date')}
         />
+        {#if data.profile.role === 'child'}
+          <p class="text-sm text-muted-foreground">{m['profile.adult-hint']()}</p>
+        {/if}
         <FieldProblem id="birth-date-problem" problem={problemOf('birth-date')} />
       </div>
     {/if}

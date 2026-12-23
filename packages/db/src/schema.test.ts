@@ -1208,6 +1208,12 @@ describe('notifications (ADR-0014 §7)', () => {
     expect(await refusal(add(n, { ...ended, subjectId: null }))).toBeUndefined();
     expect(await refusal(add(n, { subjectId: n.member.id }))).toBe('notifications_subject_id');
     expect(await refusal(add(n, { ...ended, week: '2026-10-12' }))).toBe('notifications_week');
+    // So does the end of a guardianship, named and kept in the app alike (ADR-0029).
+    const guarded = { ...ended, kind: 'guardianship.ended' as const };
+    expect(await refusal(add(n, guarded))).toBeUndefined();
+    expect(await refusal(add(n, { ...guarded, pushAfter: new Date() }))).toBe(
+      'notifications_in_app_only',
+    );
     // Being named head is about no plan either, and its push and e-mail may go.
     const named = { kind: 'head.named' as const, week: null, pushAfter: new Date() };
     expect(await refusal(add(n, { ...named, emailAfter: new Date() }))).toBeUndefined();

@@ -203,6 +203,10 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       pushContent({ ...push, about: { kind: 'membership.ended', member } }, 'h-1').body;
     expect(said('Alex')).toBe('Alex is no longer in the household.');
     expect(said(null)).toBe('A former member is no longer in the household.');
+    const ended = { kind: 'guardianship.ended' as const, member: 'Kim' };
+    expect(pushContent({ ...push, about: ended }, 'h-1').body).toBe(
+      'Kim’s profile is an adult’s now, so your parental responsibility no longer counts here.',
+    );
   });
 
   it('tells an adult named head so, leading to the household’s page, where they are asked', () => {

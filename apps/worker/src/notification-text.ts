@@ -86,6 +86,11 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       const member = about.member ?? m['activity.former-member']({}, say);
       return m['notifications.membership-ended']({ member }, say);
     }
+    case 'guardianship.ended': {
+      // Only in the guardians' lists (ADR-0029); said as the list says it.
+      const member = about.member ?? m['activity.former-member']({}, say);
+      return m['notifications.guardianship-ended']({ member }, say);
+    }
     case 'head.named':
       return m['notifications.head-named']({}, say);
     case 'reminder.due': {
@@ -153,6 +158,7 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
         tasks: about.tasks.map(({ until, ...task }) => ({ ...cutTask(task), until })),
       };
     case 'membership.ended':
+    case 'guardianship.ended':
       return { ...about, member: about.member === null ? null : cut(about.member, nameLength) };
   }
 }

@@ -107,6 +107,13 @@ for (const javaScriptEnabled of [true, false]) {
       ]);
       if (javaScriptEnabled) await expectAccessible(page, 'a child who can’t be made an adult');
 
+      // A birth date corrected to 18 or older makes them an adult (ADR-0029).
+      await page.getByRole('radio', { name: 'Child' }).check();
+      await birthDate.fill('1990-03-01');
+      await page.getByRole('button', { name: 'Save' }).click();
+      await saved(page);
+      await expect(page.getByRole('radio', { name: 'Adult' })).toBeChecked();
+
       await page.goto(`/households/${id}/activity`);
       await expect(page.getByText('You corrected Sammy’s profile.')).toBeVisible();
     });

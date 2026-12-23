@@ -89,6 +89,35 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await expect(page.getByRole('button', { name: 'Delete Sam’s profile' })).toBeVisible();
 });
 
+test('a head neither corrects nor deletes a child’s profile while another guardian has a say (ADR-0029)', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await household(accounts, account.email);
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.addChild(id, 'Kim', '2016-03-01', alex.email);
+  await signIn(page, account, `/households/${id}`);
+  await page.getByRole('link', { name: 'Correct Kim’s profile' }).click();
+  await expect(page).toHaveTitle('Correct Kim · Ash Lane · Householdr');
+  await page.getByRole('textbox', { name: 'Name' }).fill('Kimi');
+  await page.getByRole('button', { name: 'Save' }).click();
+  const say = 'Someone else with parental responsibility for Kim has a say in this';
+  const summary = page.getByRole('region', { name: 'Saving didn’t work' });
+  await expect(summary).toBeFocused();
+  await expect(summary).toContainText(say);
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Kimi');
+  await expectAccessible(page, 'a refused correction');
+
+  await page.getByRole('link', { name: 'Delete Kim’s profile' }).click();
+  await expect(page).toHaveTitle('Delete Kim’s profile · Ash Lane · Householdr');
+  await expect(page.getByText(say)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete Kim’s profile' })).toHaveCount(0);
+  await expectAccessible(page, 'a refused deletion');
+});
+
 test('is not offered while its flag is off (CODE-20)', async ({
   page,
   context,

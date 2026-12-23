@@ -35,6 +35,7 @@ describe('mayNeedSameDay (ADR-0014 §5, clarification)', () => {
       'plan.drafted',
       'head.named',
       'membership.ended',
+      'guardianship.ended',
       'reminder.due',
     ] as const) {
       expect(mayNeedSameDay(kind)).toBe(false);

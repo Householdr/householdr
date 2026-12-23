@@ -5,20 +5,23 @@ import {
   invitations,
   members,
   nextVersion,
+  profileGuardians,
   type Transaction,
 } from '@householdr/db';
 import { can, householdDate, isAdultOn, type Member, type Role } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { notifyGuardianshipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import { basisOf, seen, shareColumns, type ShareRow } from '../shares/member-share';
 import { keepDefaultShare } from '../shares/share-changes';
 import { changeLog } from './change-log';
 import type { HouseholdContext } from './context';
 import { isCurrentMember } from './former-members';
+import { anotherGuardianHasASay } from './guardians';
 import { name } from './name';
 import { keepConsent, type ConsentingContext } from './parental-consent';
-import { childBirthDate, problemsOf, type ProfileProblem } from './profile-fields';
+import { birthDay, childBirthDate, problemsOf, type ProfileProblem } from './profile-fields';
 
 /** A profile as whoever may correct it sees it (ADR-0012 §6). */
 interface ProfileDetails {
@@ -124,27 +127,44 @@ interface ProfileCorrection {
 /** Why a correction isn't accepted, in the form's order (CODE-12). */
 const problemOrder = ['name', 'role', 'underAge', 'birthDate', 'adult', 'consent'] as const;
 
-/** Whether `row` is a child who, by the birth date kept for them, is under 18 on `today`. */
-const isUnderAge = (row: ShareRow, today: Temporal.PlainDate) =>
-  row.role === 'child' &&
-  row.birthDate !== null &&
-  !isAdultOn(Temporal.PlainDate.from(row.birthDate), today);
+/** Whether child `row` is 18 or older on `today`, by the birth date kept for them. */
+const isGrownUp = (row: ShareRow, today: Temporal.PlainDate) =>
+  row.birthDate === null || isAdultOn(Temporal.PlainDate.from(row.birthDate), today);
+
+/** Whether `sent` is a birth date that says 18 or older on `today`. */
+const saysAdult = (sent: unknown, today: Temporal.PlainDate) => {
+  const day = v.safeParse(birthDay(today), sent);
+  return day.success && isAdultOn(day.output, today);
+};
 
 /**
  * What a correction of `row` may send, on the household's date `today` (CODE-12). A child needs a
- * birth date, and one whose birth date says they are under 18 can't be made an adult (ADR-0012 §6,
- * clarification). Making an adult's profile a child's needs the consent that adding a child does, which
- * is never assumed (ADR-0010 §9, PRIN-14).
+ * birth date, and can be made an adult only if that kept or the one sent, `adult`, says 18 or older
+ * (ADR-0012 §6, clarification, ADR-0029). Making an adult's profile a child's needs the consent that
+ * adding a child does, which is never assumed (ADR-0010 §9, PRIN-14).
  */
-const correction = (row: ShareRow, may: Correctable, child: boolean, today: Temporal.PlainDate) =>
+const correction = (
+  row: ShareRow,
+  may: Correctable,
+  { child, adult }: { child: boolean; adult: boolean },
+  today: Temporal.PlainDate,
+) =>
   v.object({
     name,
     role: v.pipe(
       v.picklist(may.details ? (['adult', 'child'] as const) : [row.role]),
       // The message tells this problem apart from the others.
-      v.check((role) => role === 'child' || !isUnderAge(row, today), 'underAge'),
+      v.check(
+        (role) => role === 'child' || row.role !== 'child' || adult || isGrownUp(row, today),
+        'underAge',
+      ),
     ),
-    birthDate: child && may.details ? childBirthDate(today) : v.unknown(),
+    birthDate:
+      child && may.details
+        ? row.role === 'child'
+          ? birthDay(today)
+          : childBirthDate(today)
+        : v.unknown(),
     consent: child && row.role !== 'child' ? v.literal(true) : v.unknown(),
   });
 
@@ -156,6 +176,8 @@ type CorrectProfileResult =
   /** Nothing of it is theirs to correct (ADR-0012 §6). */
   | { ok: false; error: 'not-allowed' }
   | { ok: false; error: 'invalid'; problems: ProfileProblem[] }
+  /** Another guardian of the child has a say (ADR-0029). */
+  | { ok: false; error: 'guarded' }
   /** Someone changed the member since the form was loaded, so nothing was saved (ADR-0019 §5). */
   | { ok: false; error: 'conflict'; current: ProfileDetails };
 
@@ -165,11 +187,12 @@ type CorrectProfileResult =
  * account. What isn't theirs to correct stays as it is, whatever is sent. The version comes first:
  * what is sent is only checked against the profile it was made from.
  *
- * A child is made an adult only once the birth date kept for them, not one sent along, says 18 or
- * older (§6, clarification). An adult has no birth date (§2). A profile made a child's needs one, with the head's consent as
- * when adding a child (ADR-0010 §9), and its invitation link goes, which only adults have (§5). One
- * made an adult's keeps its guardians and consent records: no guardian is removed by another
- * (ADR-0018 §6), and the records are proof kept as long as the profile (ADR-0012 §5). The default
+ * While another guardian of a child has a say, only an adult is made of them, at 18 by the birth date
+ * kept; anything else is refused (ADR-0029). A birth date corrected to 18 or older makes the profile
+ * an adult's too. An adult has no birth date (§2). A profile made a child's needs one, with the head's
+ * consent as when adding a child (ADR-0010 §9), and its invitation link goes, which only adults have
+ * (§5). One made an adult's ends its guardianship, of which the other guardians in the household are
+ * told, and keeps its consent records: proof kept as long as the profile (ADR-0012 §5). The default
  * share the role and age give changes from the next unpublished plan (ADR-0001 §4).
  *
  * Once the household has started, a head's correction is in the activity log, without what it
@@ -202,13 +225,17 @@ export async function correctProfile(
       ...input,
       role: may.details ? input.role : row.role,
     };
-    const child = sent.role === 'child';
     const today = householdDate(now, planning.calendar.timeZone);
-    const parsed = v.safeParse(correction(row, may, child, today), sent);
+    const asked = { child: sent.role === 'child', adult: saysAdult(sent.birthDate, today) };
+    const parsed = v.safeParse(correction(row, may, asked, today), sent);
     if (!parsed.success) {
       return { ok: false, error: 'invalid', problems: problemsOf(parsed.issues, problemOrder) };
     }
-    const { name, role } = parsed.output;
+    const { name } = parsed.output;
+    // Only a member's own name is corrected of a child with an account, whatever is sent.
+    const grown = may.details && row.role === 'child' && asked.adult;
+    const role = grown ? 'adult' : parsed.output.role;
+    const child = role === 'child';
     const born = parsed.output.birthDate;
     const birthDate = !child
       ? null
@@ -218,6 +245,14 @@ export async function correctProfile(
     const forAnother = id !== context.member.id;
     const newBasis = role !== row.role || birthDate !== row.birthDate;
     if (name === row.name && !newBasis) return { ok: true };
+    const endsGuardianship = row.role === 'child' && !child;
+    if (
+      forAnother &&
+      !(endsGuardianship && isGrownUp(row, today)) &&
+      (await anotherGuardianHasASay(tx, { child: id, actor: context.member.id }))
+    ) {
+      return { ok: false, error: 'guarded' };
+    }
 
     if (newBasis) {
       await keepDefaultShare(tx, planning, now, {
@@ -241,6 +276,11 @@ export async function correctProfile(
     if (child && row.role !== 'child') {
       await keepConsent(tx, context, id);
       await tx.delete(invitations).where(eq(invitations.memberId, id));
+    }
+    if (endsGuardianship) {
+      const actor = context.member.id;
+      await notifyGuardianshipEnded(tx, { householdId, at: now, actor }, id);
+      await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, id));
     }
     if (forAnother) await log('profile.corrected', id);
     return { ok: true };

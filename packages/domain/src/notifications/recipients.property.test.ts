@@ -30,6 +30,9 @@ const event: fc.Arbitrary<NotificationEvent> = fc.oneof(
   }),
   fc.constant({ kind: 'membership.ended' as const }),
   id.map((member) => ({ kind: 'head.named' as const, member })),
+  fc
+    .subarray(['a', 'b', 'c', 'd', 'e', 'f'])
+    .map((ids) => ({ kind: 'guardianship.ended' as const, guardians: new Set(ids) })),
 );
 const actor = fc.option(id, { nil: undefined });
 

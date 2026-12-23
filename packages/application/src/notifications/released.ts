@@ -18,6 +18,7 @@ const releasedBy: Readonly<Record<NotificationKind, FlagKey | null>> = {
   'swap.closed': 'plan-change-notifications',
   'membership.ended': null,
   'head.named': null,
+  'guardianship.ended': null,
   'reminder.due': 'reminders',
 };
 
