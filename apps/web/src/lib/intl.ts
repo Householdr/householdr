@@ -46,6 +46,12 @@ export function weekdayName(day: number, locale: string) {
   return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(date);
 }
 
+/** The month `month`, 1 for January to 12 for December, in `locale`. */
+export function monthName(month: number, locale: string) {
+  const date = Date.UTC(2026, month - 1, 1);
+  return new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(date);
+}
+
 /**
  * The time zone `timeZone`, an IANA name, by its city and its name in `locale`, such as
  * “Brussels (Central European Time)”; where Intl has no name for a zone, its offset, such as
