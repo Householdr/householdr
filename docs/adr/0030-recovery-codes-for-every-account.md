@@ -1,6 +1,6 @@
 # ADR-0030: Recovery codes for every account, and the way back without them
 
-- **Status:** Draft
+- **Status:** Accepted (2026-12-23, Jens)
 - **Date:** 2026-12-23
 - **Deciders:** Jens
 - **Related:** [ADR-0007](0007-onboarding.md) §2 (setup step 1);
@@ -9,15 +9,18 @@
   [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §2, §3 (the way back, factors)
 - **Supersedes:**
   - in [ADR-0010](0010-identity-invitations-and-childrens-accounts.md): §2, that recovery codes come
-    with two-factor only (§1); §5, that only heads invite (§4) and that an invited person takes over
-    the burdens (§3); §8, that someone with only a recovery code has lost everything (§1), and that a
-    new invitation closes the old account (§3)
+    with two-factor only (§1); §5, that only heads invite (§4) and that a person invited again takes
+    over the burdens (§3); §8, that a recovery code works only after the e-mail link (§1), that a new
+    invitation closes the old account (§3), and in its clarification of 2026-12-23, that the other
+    passkeys and the password stay, where the link undoes a recovery (§2)
   - in [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md): §2, that nobody can invite
     someone again to a household they head (§4); §3, that "nothing of §8 changes" (§1)
   - in [ADR-0018](0018-household-safety.md) §8, clarification of 2026-12-22: that an account is closed
     when the person is invited again (§3), and that a paused household isn't closed (§4)
+  - in [ADR-0012](0012-privacy-and-data-protection.md) §6, clarification of 2026-12-23, that a paused
+    household's 14 days stand still, for one the operator closes (§4)
   - for the 7 days of §2: in ADR-0010 §3 and §4, ADR-0028 §3, ADR-0018 §2 and
-    [ADR-0012](0012-privacy-and-data-protection.md) §6, that what waits can be done at once
+    ADR-0012 §6, that what waits can be done at once
 
 ## Context
 
@@ -47,8 +50,8 @@ If a user doesn't have these codes to get back into their account, we end that l
 
 ### 2. Risky actions wait 7 days
 
-- For 7 days after getting in with a code, the account can't change its e-mail address or two-factor,
-  make new codes, remove a passkey, approve a device, delete itself or download its data, nor do what
+- For 7 days after getting in with the e-mail address and a code, the account can't change its e-mail
+  address or two-factor, make new codes (except after the last one, §1), remove a passkey, approve a device, delete itself or download its data, nor do what
   only heads and guardians can. This is **one state of the account**, checked in one place. Each
   refusal says from when it works.
 - Plans keep running, as with a head without two factors (ADR-0010 §3). Leaving a household stays
@@ -70,15 +73,15 @@ If a user doesn't have these codes to get back into their account, we end that l
 
 ### 4. When nobody in the household can help
 
-- An **only head who has lost everything** asks the operator, who suspends the account once it is
-  certain whose it is, on documented evidence. The household then goes on under another adult, or
-  pauses (ADR-0018 §8).
+- A **head who has lost everything** asks the operator, who suspends the account once it is certain
+  whose it is, on documented evidence. The household then goes on under another head or adult, who can
+  invite them again, or pauses (ADR-0018 §8).
 - **The operator invites the only head of a paused household again**, once certain who they are. The
-  new account takes over the head role too, and the household resumes once it has two factors. This
-  isn't for someone suspended for misuse.
-- **The operator closes a paused household** at a monthly review: after **6 months** if nobody has come
-  forward, or **3 months more** if someone has but it stays unclear who they are. It is then deleted
-  after 14 days, as any closed household (ADR-0012 §6).
+  new account takes over the head role too, and the household resumes. They act as head once they have
+  two factors (ADR-0010 §3). This isn't for someone suspended for misuse.
+- **The operator closes a paused household** at a monthly review: after **6 months**, or **3 months
+  more** if someone has come forward and it stays unclear who they are. It is then deleted after 14
+  days, as any closed household (ADR-0012 §6), also while its head is suspended.
 - The page of every paused household says in one fixed sentence how long it is kept, without a reason.
 
 ## Alternatives considered
@@ -93,8 +96,9 @@ If a user doesn't have these codes to get back into their account, we end that l
 ## Consequences
 
 - Sign-up gets one page more.
-- Someone who gets in with a code can't act as head for a week, unless they use the e-mail link.
+- Someone who gets in with the e-mail address and a code can't act as head for a week,
+  unless they use the e-mail link.
 - Guardianships don't move to a new account by themselves. Another guardian can invite it (ADR-0010
   §9), or the operator changes them (ADR-0018 §6).
 - Rare cases, such as restoring a household within its 14 days, are the operator's to do by hand.
-- Suspension can be built once this is accepted.
+- Suspension can be built, as this settles what it waited for (ADR-0018 §8).
