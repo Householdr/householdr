@@ -27,8 +27,9 @@ This is about a child's profile **without an account**.
 - **A head corrects or deletes a child's profile, unless another guardian has a say.** Then it is
   refused, with one sentence on the way on: that guardian makes the change if they are a head here, or
   the operator helps, on documented evidence (ADR-0018 §6).
-- **Every guardian has a say, except one who left the household themself.** The activity log already
-  shows whom a head removed (ADR-0018 §5), so nothing new is stored.
+- **Every guardian has a say, except one who left the household themself.** The activity log shows
+  whom a head removed (ADR-0018 §5), so nothing new is stored. Where it doesn't show that they left
+  themself, they keep their say.
 - **Guardianship of a profile ends when it becomes an adult's.** At 18 any head can make that change,
   until the app does it by itself (ADR-0010 §7); the other guardians in the household are told in the
   app. A correction to a birth date that says 18 or older makes the profile an adult's too, and is a
