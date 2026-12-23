@@ -11,8 +11,9 @@
   [ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §2, §3 (the way back, factors)
 - **Supersedes:**
   - in [ADR-0010](0010-identity-invitations-and-childrens-accounts.md): §2, that recovery codes come
-    with two-factor only and stand in only for the app's code (§1, §2); §3, that two factors are enough
-    to act as head or guardian, for 7 days after getting in with a code (§3); §5, that only heads make
+    with two-factor only and stand in only for the app's code (§1, §2); §3 and §4, that two factors are
+    enough to act as head or guardian, and a recent sign-in to approve a device, for 7 days after
+    getting in with a code (§3); §5, that only heads make
     invitations (§6) and that an invited person takes over the burdens (§5); §8, that someone with
     only a recovery code has lost everything (§2), and that a new invitation closes the old account
     (§5)
@@ -37,9 +38,9 @@ with two-factor on. What is left is a head's new invitation, which by ADR-0010 �
 account. But that account can be in other households, be the only head of one, or guard children.
 
 A household is **paused** while its only adults with an account are suspended (ADR-0018 §8,
-clarifications). If its only head can't get their account back, nobody can invite them
-again, and the pause has no end. The same goes for an only head who lost every way in while nobody else
-took the account.
+clarifications). If its only head can't get their account back, nobody can invite them again, and the
+pause has no end. An only head who lost every way in while nobody else took the account can't come back
+either.
 
 Jens decided on 2026-12-23: "We should provide the user with 10 recovery codes upon account creation.
 If a user doesn't have these codes to get back into their account, we end that link only." One code is
@@ -71,19 +72,22 @@ decide.
 ### 3. The seven days after getting back in with a code
 
 - **What waits**, for everyone who got in with a code: changing the e-mail address or two-factor,
-  making new codes, removing a passkey from before, deleting the account, downloading its data, and
-  everything only heads and guardians can do. Plans keep running, as with a head who has no two
+  making new codes, removing a passkey from before, approving a new device (ADR-0010 §4), deleting the
+  account, downloading its data, and everything only heads and guardians can do. What waits is refused
+  with the date from when it works. Plans keep running, as with a head who has no two
   factors yet (ADR-0010 §3). Leaving a household stays possible at once, unless it would close the
   household.
 - **Signing in meanwhile:** with the passkey they set, or with the password. Two-factor stays on, so
   the password still asks for the app's code or another recovery code. Who lost the app uses their
-  codes, and never runs out, as the last one shows ten new ones (§1). After the 7 days they can set up
-  two-factor again.
-- **If it wasn't them**, the holder uses the e-mail link, or signs in with a passkey from before.
-  Within the 7 days that also removes every password and passkey set since the recovery, ends all
-  codes and sessions, and shows ten new codes. Where the link asks for a code (ADR-0010 §8), any code
+  codes, and never runs out, as the last one shows ten new ones (§1). They can also **add a passkey**
+  at once, which undoing removes again. After the 7 days they can set up two-factor again.
+- **If it wasn't them**, the holder uses the e-mail link, or signs in with a passkey from before and
+  chooses to undo the recovery. Within the 7 days that also removes every password and passkey set
+  since the recovery, ends all codes, sessions and device approvals not collected yet, and shows ten new codes. Where the link asks for a code (ADR-0010 §8), any code
   from before the recovery counts, also one used since. The e-mail about the recovery says so.
-- That ends the wait at once. At other times the e-mail link does what it did, and nothing waits after
+- Getting in with another code during the 7 days starts them anew, and undoing then goes back to before
+  the first.
+- Undoing, or using the link, ends the wait at once. At other times the e-mail link does what it did, and nothing waits after
   it.
 
 ### 4. Showing, storing and limiting them
