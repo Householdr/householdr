@@ -10,6 +10,7 @@ import {
 import { and, eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prepareAccountEmail, startEmailChange } from './account-emails';
+import { createAuth } from './auth';
 import type { Cookie } from './cookies';
 import { passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
 import { recoverWithPasskey, recoversPasskey, recoveryPasskeyOptions } from './passkey-recovery';
@@ -343,6 +344,21 @@ describe('registering a new passkey with two-factor on (ADR-0010 §8)', () => {
       ok: false,
       error: 'wait',
     });
+  });
+
+  it('counts nothing and uses no code up when it can’t be checked, for want of keys (ADR-0017 §7)', async () => {
+    const { id, token, key, recoveryCodes } = await lostWithTwoFactor();
+    const before = await standing(id);
+    const auth = createAuth({ db: test.context.db, baseUrl: site, secret: test.secret });
+    const keyless = { ...context, auth };
+    for (const code of [codeNow(key), recoveryCodes[0] ?? '']) {
+      for (let i = 0; i < 6; i++) {
+        await expect(recoveryPasskeyOptions(keyless, token, { code })).rejects.toThrow('Secret');
+      }
+      // With the keys back, the same code still works, with no wait.
+      expect(await recoveryPasskeyOptions(context, token, { code })).toMatchObject({ ok: true });
+    }
+    expect(await standing(id)).toEqual(before);
   });
 
   it('needs one too when two-factor went on after the passkey was started', async () => {

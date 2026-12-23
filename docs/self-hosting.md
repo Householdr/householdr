@@ -65,7 +65,8 @@ Every setting is explained in the file itself. With Compose, set at least:
   `web` and `worker` don't start.
 - **`TOTP_ENCRYPTION_KEYS`** and **`TOTP_ENCRYPTION_KEY_CURRENT`**, for two-factor authentication:
   `1:` followed by a key from `openssl rand -base64 32`, and `1`. Leave both empty for an instance
-  without two-factor.
+  without two-factor: it isn't offered then, and heads secure their account with a passkey. Once
+  someone has two-factor on, keep the keys, and a copy of them: see [Backups](#backups).
 - **`SMTP_HOST`**, **`SMTP_PORT`**, **`SMTP_USER`**, **`SMTP_PASSWORD`** and **`MAIL_FROM`**.
 - **`VAPID_PUBLIC_KEY`**, **`VAPID_PRIVATE_KEY`** and **`VAPID_SUBJECT`**, for push notifications: see
   below, or leave all three empty for an instance without push.
@@ -171,6 +172,12 @@ docker compose exec -T postgres pg_dump --username postgres --format custom hous
 
 Keep dumps somewhere other than the server, and as private as the instance: they contain every
 household's data.
+
+A dump doesn't hold the settings in `.env`. Keep a copy of `TOTP_ENCRYPTION_KEYS` and
+`TOTP_ENCRYPTION_KEY_CURRENT` somewhere safe, apart from the dumps: together they give away the
+two-factor secrets. Without those keys, nobody's authenticator app or recovery codes can be checked.
+Accounts with two-factor on then can't sign in with their password, or choose a new one with a reset
+link, until the keys are back. A passkey still signs them in, and can turn two-factor off.
 
 Restoring replaces the whole database with the one in the dump, tables a newer release added
 included. These commands stop the app and the worker first, so nothing is connected to it, and

@@ -115,7 +115,11 @@
   {#if data.flags.leaving && data.needsTwoFactors}
     <section aria-labelledby="two-factors" class="flex flex-col gap-2 rounded-lg border p-4">
       <h2 id="two-factors" class="text-lg font-semibold">{m['household.two-factors-title']()}</h2>
-      <p>{m['household.two-factors']()}</p>
+      <p>
+        {data.twoFactorOffered
+          ? m['household.two-factors']()
+          : m['household.two-factors-passkey']()}
+      </p>
       <a
         href={resolve('/security')}
         class="flex min-h-11 items-center self-start underline underline-offset-4"

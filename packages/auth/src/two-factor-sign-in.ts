@@ -166,6 +166,7 @@ export async function signInWithCode(
     if (!marked) return { ok: false, error: 'incorrect' };
     used = marked;
   }
+  let accepted = false;
   try {
     const { headers: set, response } =
       'code' in parsed.output
@@ -179,6 +180,7 @@ export async function signInWithCode(
             headers: step,
             returnHeaders: true,
           });
+    accepted = true;
     // The password changed as the code was checked. The code was right, so this was no failure, but
     // signing in starts again.
     if (!(await started.passwordKept())) {
@@ -193,7 +195,17 @@ export async function signInWithCode(
     await forgetCount(context.db, context.counterKey('sign-in:email', response.user.email));
     return { ok: true, cookies: cookiesFrom(set) };
   } catch (error) {
-    if (!isAPIError(error)) throw error;
+    if (!isAPIError(error)) {
+      // It couldn't be checked, such as without the key: that was no failure, and the code can be
+      // used again. The error that came first is the one to report.
+      if (!accepted) {
+        await Promise.allSettled([
+          withdrawAttempt(context.db, attempt.counted, accountKey),
+          ...(used ? [forgetCount(context.db, used)] : []),
+        ]);
+      }
+      throw error;
+    }
     if (used) await forgetCount(context.db, used);
     const code = error.body?.code ?? '';
     if (['INVALID_CODE', 'INVALID_BACKUP_CODE'].includes(code)) {

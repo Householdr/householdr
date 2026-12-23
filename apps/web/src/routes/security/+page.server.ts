@@ -8,6 +8,7 @@ import {
   confirmWithPassword,
   requestEmailChange,
   finishTwoFactor,
+  offersTwoFactor,
   removePasskey,
   replaceRecoveryCodes,
   signedInDevices,
@@ -35,7 +36,10 @@ function signedIn(locals: App.Locals): Session {
   return locals.session;
 }
 
-/** Two-factor exists while signing in and two-factor are released (CODE-20). */
+/**
+ * Two-factor exists while signing in and two-factor are released (CODE-20). Turning it on, and new
+ * recovery codes, aren't there either where the instance has no TOTP keys.
+ */
 function twoFactorSession(locals: App.Locals): Session {
   if (!locals.flags['sign-in'] || !locals.flags['two-factor']) error(404);
   if (!locals.session) error(401);
@@ -83,6 +87,7 @@ export const load = (async ({ locals, url }) => {
   const now = context.clock.now();
   const devices = await signedInDevices(context, session);
   const twoFactor = await accountTwoFactor(context, session);
+  const offered = await offersTwoFactor(context);
   const owned = await accountPasskeys(context, session);
   const passkeys = locals.flags.passkeys ? listed(owned, now) : null;
   const changeable = await signedInRecently(context, session);
@@ -100,8 +105,11 @@ export const load = (async ({ locals, url }) => {
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14).
     password: { set: await accountHasPassword(context, session), address },
-    // Nothing about it for an account without a password, whose passkeys are two factors.
-    twoFactor: locals.flags['two-factor'] ? twoFactor : null,
+    // Nothing about it for an account without a password, whose passkeys are two factors, nor where
+    // the instance has no TOTP keys, unless it is on already (ADR-0017 §7).
+    twoFactor: locals.flags['two-factor'] && (offered || twoFactor?.on) ? twoFactor : null,
+    // Making new recovery codes takes those keys too.
+    recoveryCodes: offered,
     // What the account can confirm a change with (ADR-0028 §3): its password, with a code while
     // two-factor is on, or one of its passkeys.
     factor: {
@@ -248,6 +256,7 @@ export const actions = {
     const session = twoFactorSession(locals);
     const result = await startTwoFactor(await authContext(), session);
     if (result.ok) return { twoFactor: 'setup' as const, setup: shown(result.setup) };
+    if (result.error === 'not-offered') error(404);
     return fail(409, { twoFactor: result.error });
   },
   // Finishes it with a factor, the key this page showed and the app's first code, and shows the
@@ -278,6 +287,7 @@ export const actions = {
     if (result.error === 'setup-code') {
       return fail(400, { twoFactor: 'incorrect' as const, setup: shown(result.setup) });
     }
+    if (result.error === 'not-offered') error(404);
     return fail(409, { twoFactor: result.error });
   },
   // Turns two-factor off, with a factor (ADR-0028 §3); without one, the page asks for it.
@@ -305,6 +315,7 @@ export const actions = {
       const { status, data } = factorProblem('recovery-codes', result, context.clock.now());
       return fail(status, data);
     }
+    if (result.error === 'not-offered') error(404);
     return fail(409, { twoFactor: result.error });
   },
 } satisfies Actions;

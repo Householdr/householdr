@@ -947,6 +947,7 @@
   "household.declined-head": "Je hebt geweigerd. Iemand anders is nu hoofd.",
   "household.two-factors-title": "Beveilig je account",
   "household.two-factors": "Je kunt doen wat hoofden doen zodra je inlogt met twee factoren: voeg een passkey toe of zet tweestapsverificatie aan.",
+  "household.two-factors-passkey": "Je kunt doen wat hoofden doen zodra je inlogt met twee factoren: voeg een passkey toe.",
   "household.two-factors-link": "Naar de beveiligingspagina",
   "remove.page-title": "{name} verwijderen · {household} · Householdr",
   "remove.title": "{name} verwijderen",
