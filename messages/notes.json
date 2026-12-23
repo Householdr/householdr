@@ -2650,6 +2650,10 @@
     "note": "Second choice: shown under their own name, {name}.",
     "needsReview": ["nl"]
   },
+  "leave.shown-as-hint": {
+    "note": "Under the choice of how the household's history shows the member: what 'Former member' (leave.as-former, worded the same) does and doesn't do. One plain sentence, no warning.",
+    "needsReview": ["nl"]
+  },
   "leave.submit": {
     "note": "Button that leaves the household at once.",
     "needsReview": ["nl"]
@@ -3852,6 +3856,46 @@
   },
   "account.data-later": {
     "note": "Shown when the account asked for more copies than the limit allows (ADR-0017 §5).",
+    "needsReview": ["nl"]
+  },
+  "account.former-title": {
+    "note": "Heading of the account page's section with the households the person left or was removed from; the words must fit both, and someone who has come back since (ADR-0018 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "account.former-intro": {
+    "note": "Under the heading. Changing the choice is quiet: nothing is logged and nobody in the household gets a message. That mustn't read as if nobody can notice.",
+    "needsReview": ["nl"]
+  },
+  "account.former-legend": {
+    "note": "Legend of the choice for one household, {household} being its name. The two choices are leave.as-former and leave.as-name.",
+    "needsReview": ["nl"]
+  },
+  "account.former-until": {
+    "note": "Under the legend: {day} is the day their membership ended, such as 8 October 2026. It tells two households with the same name, or two stays in one, apart.",
+    "needsReview": ["nl"]
+  },
+  "account.former-save": {
+    "note": "Button that saves the choice for one household, {household} being its name.",
+    "needsReview": ["nl"]
+  },
+  "account.former-shows-former": {
+    "note": "How the household shows them now, as a status once saved, and after a conflict to compare with the choice still in the form: as 'Former member', the same words the history uses.",
+    "needsReview": ["nl"]
+  },
+  "account.former-shows-name": {
+    "note": "As account.former-shows-former, but under the name they had there.",
+    "needsReview": ["nl"]
+  },
+  "account.former-failed": {
+    "note": "Heading of the summary of why the choice wasn't saved.",
+    "needsReview": ["nl"]
+  },
+  "account.former-conflict": {
+    "note": "The same person saved another choice from another device after this page loaded (ADR-0019 §5). The choice made here stays selected.",
+    "needsReview": ["nl"]
+  },
+  "account.former-gone": {
+    "note": "The household was deleted since the page loaded, so it left the list.",
     "needsReview": ["nl"]
   },
   "email.data-export-ready.subject": {
