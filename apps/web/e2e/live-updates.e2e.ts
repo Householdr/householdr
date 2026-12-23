@@ -277,6 +277,64 @@ test('a member who is removed no longer sees the plan they had open', async ({
   }
 });
 
+test('a page whose stream is refused for good loads once more, after what is open on it', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, account.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+
+  // The server ends the first stream, as it does at its next check. The browser connects again once
+  // Alex has left, which announces nothing.
+  let leave = () => {};
+  const left = new Promise<void>((resolve) => (leave = resolve));
+  let streams = 0;
+  await page.route('**/live', async (route) => {
+    streams += 1;
+    if (streams === 1) {
+      await route.fulfill({ contentType: 'text/event-stream', body: 'retry: 100\n\n' });
+      return;
+    }
+    await left;
+    await route.continue();
+  });
+  await signIn(page, alex, `/households/${id}`);
+  const again = page.waitForResponse('**/__data.json*');
+  await page.goto(`/households/${id}/plan`);
+  await (await again).finished();
+  const summary = page.getByText('Done together, or by someone else?');
+  await summary.click();
+
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/leave`);
+    await other.getByRole('button', { name: 'Leave the household' }).click();
+    await expect(other).toHaveURL('/?left');
+  } finally {
+    await device.close();
+  }
+  leave();
+
+  // The choice Alex has open stays until they close it; then the guard answers.
+  await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Who did it?' })).toBeVisible();
+  await summary.click();
+  await expect(page.getByText('Dishes')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('You can’t open this page');
+  // The stream that ended, the one refused, and asking why.
+  expect(streams).toBe(3);
+});
+
 test('with live updates switched off, a page opens no stream and shows nothing of them', async ({
   page,
   context,

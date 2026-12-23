@@ -51,6 +51,26 @@ function keepFocus(path: HTMLElement[]) {
 }
 
 /**
+ * Why the stream at `url` was refused, which an `EventSource` doesn't tell: `gone` when the reader
+ * may no longer open the page, `off` when no page follows changes any more, or `busy` when it is
+ * worth trying again, as while the server restarts.
+ */
+async function refusal(url: string): Promise<'gone' | 'off' | 'busy'> {
+  const asking = new AbortController();
+  try {
+    // To the sign-in page once signed out; it is never followed.
+    const response = await fetch(url, { redirect: 'manual', signal: asking.signal });
+    if (response.status === 404 || response.type === 'opaqueredirect') return 'gone';
+    return response.status === 204 ? 'off' : 'busy';
+  } catch {
+    return 'busy';
+  } finally {
+    // It may be a stream after all.
+    asking.abort();
+  }
+}
+
+/**
  * Keeps an open page of household `household` as it is now (ADR-0019 §1, §3, §4): it holds one
  * stream, which says only that something changed, and loads the page again when that is of a kind the
  * page shows, by its data's `live`. It waits while a form is being filled in, is on its way or didn't
@@ -171,6 +191,18 @@ export function useLiveUpdates(household: () => string) {
       });
     };
 
+    /** Tries again later, or loads the page once more when it is gone, for the guard's answer. */
+    const refused = async (stream: EventSource) => {
+      const why = await refusal(url);
+      // Another stream was opened meanwhile, or the reader left the page.
+      if (stream !== source) return;
+      if (why === 'busy') reconnecting = setTimeout(connect, minute);
+      if (why === 'gone') {
+        const unheard = { completion: false, plan: false };
+        changed({ reorders: true, others: true, own: true, said: unheard });
+      }
+    };
+
     let connectedBefore = false;
     const connect = () => {
       clearTimeout(reconnecting);
@@ -189,8 +221,8 @@ export function useLiveUpdates(household: () => string) {
         source.addEventListener(type, hear);
       }
       source.onerror = () => {
-        // The browser connects again by itself, unless it was refused, as while the server restarts.
-        if (source?.readyState === EventSource.CLOSED) reconnecting = setTimeout(connect, minute);
+        // The browser connects again by itself, unless it was refused.
+        if (source?.readyState === EventSource.CLOSED) void refused(source);
       };
     };
     const disconnect = () => {
