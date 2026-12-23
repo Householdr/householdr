@@ -100,7 +100,8 @@ export {
 } from './households/membership';
 export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
-export { householdBalances, type MemberBalance, type SettledWeek } from './ledger/balances';
+export { householdBalances, type BalanceChange, type MemberBalance } from './ledger/balances';
+export { balanceToCorrect, correctBalance, type CorrectionField } from './ledger/correct-balance';
 export { settlePlanWeek } from './ledger/settle-plan-week';
 export { deleteExpiredNotifications, forgetListedReminders } from './notifications/expired';
 export { unsubscribe, unsubscribeLinkWorks } from './notifications/unsubscribe';
@@ -213,6 +214,7 @@ export type {
   Member,
   NotificationCategory,
   NotificationKind,
+  CorrectionReason,
   PastDay,
   Reason,
   RebalancePreset,

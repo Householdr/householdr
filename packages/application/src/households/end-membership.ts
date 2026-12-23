@@ -219,7 +219,8 @@ async function isGuardian(tx: Transaction, memberId: string) {
  * Whether member `memberId` has history to stay in as a former member (ADR-0005 §4,
  * clarification): an occurrence in a published plan, or a published plan of a week begun by
  * `today` that was drafted once they had joined, which the week's settlement counts them in; a
- * completion they did or logged; a ledger entry; or a consent record.
+ * completion they did or logged; a ledger entry of theirs, or a correction they made; a consent
+ * record; or a one-off task they added.
  */
 async function hasHistory(tx: Transaction, memberId: string, today: Temporal.PlainDate) {
   const [member] = await tx
@@ -258,7 +259,7 @@ async function hasHistory(tx: Transaction, memberId: string, today: Temporal.Pla
       tx
         .select({ id: ledgerEntries.id })
         .from(ledgerEntries)
-        .where(eq(ledgerEntries.memberId, memberId))
+        .where(or(eq(ledgerEntries.memberId, memberId), eq(ledgerEntries.correctedBy, memberId)))
         .limit(1),
     () =>
       tx
@@ -266,6 +267,7 @@ async function hasHistory(tx: Transaction, memberId: string, today: Temporal.Pla
         .from(parentalConsents)
         .where(eq(parentalConsents.memberId, memberId))
         .limit(1),
+    () => tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.addedBy, memberId)).limit(1),
   ];
   for (const query of queries) {
     if ((await query()).length > 0) return true;
