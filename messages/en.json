@@ -1694,5 +1694,15 @@
   "security.approve-device": "Sign in a new device",
   "security.confirm-intro-device": "Approving a new device asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back and approve it.",
   "security.confirmed-device": "Confirmed. For the next 10 minutes, you can approve a device without confirming again.",
-  "security.back-to-device": "Back to the new device"
+  "security.back-to-device": "Back to the new device",
+  "contact.ask": "Ask about this",
+  "contact.whoever-runs-it": "For questions, contact whoever runs this Householdr.",
+  "suspended.page-title": "Account suspended · Householdr",
+  "suspended.title": "This account is suspended",
+  "suspended.intro": "You can’t use it until the suspension is lifted. You can still ask to leave a household, delete the account or get a copy of its data.",
+  "suspended.sign-in": "Back to signing in",
+  "paused.page-title": "Household paused · Householdr",
+  "paused.title": "This household is paused",
+  "paused.intro": "It is kept for 6 months, or 9 at most while it’s still unclear who can run it, and is deleted after that.",
+  "paused.account": "Your account"
 }

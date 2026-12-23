@@ -2,6 +2,7 @@ import {
   accountHouseholds,
   accounts,
   headProposals,
+  householdPaused,
   households,
   inHousehold,
   invitations,
@@ -54,6 +55,13 @@ export async function membership(
   const twoFactor = hasTwoFactors(await signInMethods(context.db, accountId));
   return { ...member, hasAccount: true, twoFactor };
 }
+
+/**
+ * Whether household `id` is paused (ADR-0018 §8, clarifications), so that its page only says so.
+ * Only a child can still open it: every adult with an account in it is suspended.
+ */
+export const isPaused = (context: HouseholdsContext, id: string): Promise<boolean> =>
+  inHousehold(context.db, id, (tx) => householdPaused(tx, id));
 
 /** A household of the signed-in account, as the list of them shows it. */
 export interface AccountHousehold {

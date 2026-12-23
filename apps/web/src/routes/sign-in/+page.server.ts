@@ -43,6 +43,7 @@ export const actions = {
       for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
       redirect(303, '/sign-in/two-factor');
     }
+    if (result.error === 'suspended') redirect(303, '/suspended');
     // The e-mail address stays in the form; the password never comes back (UI-10).
     const typed = typeof email === 'string' ? email : '';
     if (result.error === 'wait') {

@@ -9,6 +9,7 @@ import {
   pushSubscriptions,
   sessions,
   unsubscribeTokens,
+  suspensions,
   type Database,
   type JobQueue,
   type Jobs,
@@ -93,6 +94,15 @@ const choose = (account: string, fields: Partial<typeof notificationPreferences.
     emailFallback: true,
     version: 1,
     ...fields,
+  });
+
+/** Suspends `account`, as the operator does (ADR-0018 §8). */
+const suspend = (account: string) =>
+  db.insert(suspensions).values({
+    accountId: account,
+    reason: 'taken-over',
+    caseNumber: '1',
+    suspendedAt: new Date('2026-10-08T08:00:00Z'),
   });
 
 /** Until when the member's notifications may go in a morning e-mail, as stored, oldest first. */
@@ -325,6 +335,16 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
       answered.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')),
     );
     expect(await prepareMorningEmail(answered.context, answered.job)).toBeNull();
+  });
+
+  it('sends nothing to a suspended account, also not after that is lifted (§2, clarification)', async () => {
+    const { h, account, context, job } = await household();
+    await suspend(account);
+    h.clock.advance(h.clock.now().until(friday));
+    expect(await prepareMorningEmail(context, job)).toBeNull();
+    await db.delete(suspensions).where(eq(suspensions.accountId, account));
+    expect(await prepareMorningEmail(context, job)).toBeNull();
+    expect(await emailAfter(h, h.robin)).toEqual([null, null]);
   });
 
   it('says what the member gets by e-mail, in the order it came, to the address they sign in with, once', async () => {

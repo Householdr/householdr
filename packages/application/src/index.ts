@@ -81,6 +81,7 @@ export {
   accountHouseholdList,
   mayRemoveAccountPasskey,
   mayTurnOffTwoFactor,
+  isPaused,
   membership,
   viewHousehold,
   type AccountHousehold,

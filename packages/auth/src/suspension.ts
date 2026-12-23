@@ -83,7 +83,6 @@ export async function suspendAccount(
       const effects = await suspendInHouseholds(tx, clock, accountId);
       await forgetEmailChanges(tx, accountId);
       await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
-      // Held: a sign-in that finishes meanwhile waits, and then finds the account suspended.
       await holdAccount(tx, accountId);
       await tx
         .delete(verifications)
@@ -135,22 +134,19 @@ export async function liftSuspension(
         .update(suspensions)
         .set({ endedAt: asDate(clock.now()) })
         .where(and(eq(suspensions.accountId, found.id), isNull(suspensions.endedAt)));
+      // None is left but one that started just as it was suspended.
+      await tx.delete(sessions).where(eq(sessions.userId, found.id));
     });
     return { ok: true, accountId: found.id };
   });
 }
 
 /**
- * Whether the account is suspended, for a sign-in in `tx` that is about to finish: it waits for a
- * suspension under way, which ends the sessions there are.
+ * Whether the account is suspended (ADR-0018 §8, clarifications). Every request asks, so not even a
+ * session that started just as the account was suspended can be used.
  */
-export async function isSuspended(tx: Transaction, accountId: string) {
-  await tx
-    .select({ id: accounts.id })
-    .from(accounts)
-    .where(eq(accounts.id, accountId))
-    .for('key share');
-  const [account] = await tx
+export async function isSuspended(db: Database | Transaction, accountId: string) {
+  const [account] = await db
     .select({ suspended: accountSuspended(accounts.id) })
     .from(accounts)
     .where(eq(accounts.id, accountId));

@@ -173,9 +173,7 @@ describe('startedHouseholds (ADR-0007 §2, ADR-0008 §10)', () => {
     const paused = await newHousehold(account);
     const goesOn = await newHousehold(account, await newAccount());
     for (const id of [paused, goesOn]) {
-      await inHousehold(db, id, (tx) =>
-        tx.update(households).set({ firstPlanWeek: '2026-10-12' }),
-      );
+      await inHousehold(db, id, (tx) => tx.update(households).set({ firstPlanWeek: '2026-10-12' }));
     }
     const suspendedAt = new Date('2026-10-08T08:00:00Z');
     await db

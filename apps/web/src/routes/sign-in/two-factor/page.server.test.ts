@@ -1,6 +1,6 @@
 import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
-import { currentSession, signInWithPassword, type Cookie } from '@householdr/auth';
+import { currentSession, signInWithPassword, suspendAccount, type Cookie } from '@householdr/auth';
 import {
   createTestAccount,
   testPasswordFactor,
@@ -116,6 +116,15 @@ describe('the code step (ADR-0010 §2)', () => {
     expect(isHttpError(thrown, 404)).toBe(true);
     // An account that turned two-factor on keeps being asked for a code.
     expect(await opened(cookie)).toBeUndefined();
+  });
+
+  it('goes to the page that says the account is suspended, after a right code (ADR-0018 §8)', async () => {
+    const { email, key } = await withTwoFactor();
+    const suspending = { email, reason: 'taken-over', caseNumber: '1' };
+    await suspendAccount(test.context, suspending, { preview: false });
+    const { thrown, set } = await submit('code', await step(email), { code: totpCode(key) });
+    expect(isRedirect(thrown) && thrown.location).toBe('/suspended');
+    expect(set).not.toHaveBeenCalled();
   });
 
   it('sends back to the password without a step that waits for a code', async () => {

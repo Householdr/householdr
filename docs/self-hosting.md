@@ -175,6 +175,47 @@ from. If your proxy keeps an access log, keep neither the full address nor the `
 it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §2). Some pages take a head's answers in
 their address, such as whether the home has children, and tell them that the answers aren't kept.
 
+## Suspending an account
+
+When an account was taken over, its holder has lost every way in, or it is misused, you can suspend
+it ([ADR-0018](adr/0018-household-safety.md) §8). Do that on evidence, never on a report alone. It is
+signed out everywhere, can't sign in, and gets no e-mail or push until you lift the suspension. Its
+households go on: where it was the only head, another adult with an account becomes head.
+
+> The command is behind the release flag `account-suspension`, which is off until it is released.
+
+This only shows what it would do, in ids and counts:
+
+```sh
+docker compose exec worker node build/operator.js suspend --email person@example.org --reason taken-over --case 2026-1
+```
+
+Add `--confirm` to do it. The reason is `taken-over`, `lost-access` or `misuse`, and the case number is
+your own, of letters, digits and hyphens: your notes belong there, not in the app. The app keeps both
+until a year after the suspension ended.
+
+- **`new head`**: the member who becomes head. They can act as head once they have two factors.
+- **`paused`**: nobody is left who can run the household, so nothing is planned or sent for it until
+  you lift the suspension. Look at paused households every month.
+- **`only guardian of`**: profiles of children without another guardian.
+
+This lifts it again, always:
+
+```sh
+docker compose exec worker node build/operator.js lift --email person@example.org
+```
+
+The account signs in as before. If it was the head of a household that went on, it is an adult member
+there now, and a head can propose it as head again.
+
+These list the suspensions there are, to review them every month:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select account_id, reason, case_number, suspended_at from auth.suspensions
+  where ended_at is null order by suspended_at"
+```
+
 ## Upgrading
 
 There are no update checks, so watch the repository's releases and security advisories on GitHub

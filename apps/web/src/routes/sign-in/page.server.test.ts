@@ -1,6 +1,6 @@
 import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
-import { currentSession, signInWithPassword } from '@householdr/auth';
+import { currentSession, signInWithPassword, suspendAccount } from '@householdr/auth';
 import {
   createTestAccount,
   testPasswordFactor,
@@ -132,6 +132,15 @@ describe('the sign-in page (ADR-0010 §2)', () => {
       data: { email, error: 'incorrect' },
     });
     expect(JSON.stringify(returned)).not.toContain('not the password');
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('goes to the page that says the account is suspended, signing nobody in (ADR-0018 §8)', async () => {
+    const email = await newAccount();
+    const suspending = { email, reason: 'taken-over', caseNumber: '1' };
+    await suspendAccount(test.context, suspending, { preview: false });
+    const { thrown, set } = await submit({ email, password });
+    expect(isRedirect(thrown) && thrown).toMatchObject({ status: 303, location: '/suspended' });
     expect(set).not.toHaveBeenCalled();
   });
 

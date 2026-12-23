@@ -5,6 +5,7 @@ import {
   sessionCookie,
   signInWithPassword,
   type PasskeysContext,
+  suspendAccount,
 } from '@householdr/auth';
 import {
   addTestPasskey,
@@ -74,7 +75,7 @@ const withPasskey = async () => {
     testPasswordFactor(password),
     authenticator,
   );
-  return { session, authenticator };
+  return { email, session, authenticator };
 };
 
 /** Calls `endpoint` from `origin` with `cookies` and `body`, and returns what came of it. */
@@ -150,6 +151,21 @@ describe('signing in with a passkey through the endpoints', () => {
       expect.any(String),
       expect.objectContaining({ path: '/', secure: true, httpOnly: true, sameSite: 'lax' }),
     );
+  });
+
+  it('say that the account is suspended, and set no cookie (ADR-0018 §8)', async () => {
+    const person = await withPasskey();
+    const suspending = { email: person.email, reason: 'taken-over', caseNumber: '1' };
+    await suspendAccount(test.context, suspending, { preview: false });
+    const started = await call(start);
+    const options = (await started.response?.json()) as Options;
+    const { response, set } = await call(verify, {
+      cookies: sent(started.set),
+      body: { response: person.authenticator.authenticate(options, site) },
+    });
+    expect(response?.status).toBe(400);
+    expect(await response?.json()).toEqual({ error: 'suspended' });
+    expect(set).not.toHaveBeenCalled();
   });
 
   it('say when signing in didn’t work, and set no cookie', async () => {

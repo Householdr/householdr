@@ -1,9 +1,16 @@
 import type { Clock } from '@householdr/application';
-import { knownBrowsers, type Database, type JobQueue, type Transaction } from '@householdr/db';
+import {
+  knownBrowsers,
+  sessions,
+  type Database,
+  type JobQueue,
+  type Transaction,
+} from '@householdr/db';
 import { and, eq, lte } from 'drizzle-orm';
 import { queueAccountEmail } from './account-emails';
 import type { CounterKey } from './counter-keys';
 import { recordSignIn } from './security-records';
+import { isSuspended } from './suspension';
 
 /** How long a browser is known after its last sign-in to the account (ADR-0010 §2). */
 const kept = Temporal.Duration.from({ hours: 365 * 24 });
@@ -39,19 +46,25 @@ export async function rememberBrowser(
 
 /**
  * Records a finished sign-in with a password or a passkey (ADR-0012 §2), and e-mails the account's
- * holder if the browser is new to the account (ADR-0010 §2).
+ * holder if the browser is new to the account (ADR-0010 §2). False if the account is suspended: its
+ * new session is ended again, and the app says so (ADR-0018 §8, clarifications).
  */
 export async function finishSignIn(
   context: { db: Database; clock: Clock; counterKey: CounterKey; queue: JobQueue },
   accountId: string,
   client: Parameters<typeof recordSignIn>[2] & { browser?: string },
-) {
-  await context.db.transaction(async (tx) => {
+): Promise<boolean> {
+  return context.db.transaction(async (tx) => {
+    if (await isSuspended(tx, accountId)) {
+      await tx.delete(sessions).where(eq(sessions.userId, accountId));
+      return false;
+    }
     const inTransaction = { ...context, db: tx };
     await recordSignIn(inTransaction, accountId, client);
     if (await rememberBrowser(inTransaction, accountId, client)) {
       await queueAccountEmail(tx, context.queue, accountId, 'new-browser');
     }
+    return true;
   });
 }
 

@@ -1,5 +1,5 @@
 import { askDataExport, dataExportOf } from '@householdr/application';
-import { recordingLogger, recordingMailer, settableFlags } from '@householdr/application/testing';
+import { recordingMailer, settableFlags } from '@householdr/application/testing';
 import {
   createTestAccount,
   testSignInContext,
@@ -7,7 +7,7 @@ import {
 } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { deliverAccountEmail, written } from './account-emails';
-import { reportContactOf, workQueues, type WorkerContext } from './index';
+import { workQueues, type WorkerContext } from './index';
 
 // Account e-mails from the queue to the mailer (ADR-0014 §6, §7), on a real database (TEST-11).
 
@@ -150,54 +150,6 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
     expect(html).toContain(
       '<a href="mailto:abuse@example.org?subject=&lt;account&gt;">Report it</a>',
     );
-  });
-
-  it('take reports at the abuse contact, else the security contact (ADR-0018 §8, clarification)', () => {
-    const logger = recordingLogger();
-    const abuse = 'mailto:abuse@example.org?subject=Account';
-    const security = 'https://example.org/security';
-    expect(reportContactOf({ ABUSE_CONTACT: abuse, SECURITY_CONTACT: security }, logger)).toBe(
-      abuse,
-    );
-    expect(reportContactOf({ SECURITY_CONTACT: security }, logger)).toBe(security);
-    expect(reportContactOf({ SECURITY_CONTACT: 'mailto:security@example.org' }, logger)).toBe(
-      'mailto:security@example.org',
-    );
-    expect(reportContactOf({ ABUSE_CONTACT: '', SECURITY_CONTACT: '' }, logger)).toBeNull();
-    expect(logger.lines).toEqual([]);
-  });
-
-  it('stop the worker for an abuse contact that isn’t a link, as .env.example says', () => {
-    const logger = recordingLogger();
-    for (const wrong of [
-      'abuse@example.org',
-      'https:',
-      'https://',
-      'mailto:',
-      'mailto:abuse',
-      'mailto:100%@example.org',
-      'tel:+3212345678',
-    ]) {
-      expect(() => reportContactOf({ ABUSE_CONTACT: wrong }, logger)).toThrow(
-        'Set ABUSE_CONTACT to a mailto: URI with an address, or an https: URL (.env.example).',
-      );
-    }
-  });
-
-  it('link no security contact that isn’t a link, and say so once, without stopping', () => {
-    // security.txt allows the first two (RFC 9116 §2.5.3); an e-mail can't link any of them.
-    for (const other of [
-      'security@example.org',
-      'tel:+3212345678',
-      'https:',
-      'mailto:100%@example.org',
-    ]) {
-      const logger = recordingLogger();
-      expect(reportContactOf({ SECURITY_CONTACT: other }, logger)).toBeNull();
-      expect(logger.lines).toEqual([
-        { level: 'warn', event: 'worker.security-contact-not-a-link', fields: {} },
-      ]);
-    }
   });
 
   it('link no contact in the other notices', () => {

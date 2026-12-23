@@ -1694,5 +1694,15 @@
   "security.approve-device": "Een nieuw apparaat laten inloggen",
   "security.confirm-intro-device": "Een nieuw apparaat goedkeuren kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug om het goed te keuren.",
   "security.confirmed-device": "Bevestigd. De komende 10 minuten kun je een apparaat goedkeuren zonder opnieuw te bevestigen.",
-  "security.back-to-device": "Terug naar het nieuwe apparaat"
+  "security.back-to-device": "Terug naar het nieuwe apparaat",
+  "contact.ask": "Hier een vraag over stellen",
+  "contact.whoever-runs-it": "Neem voor vragen contact op met wie deze Householdr beheert.",
+  "suspended.page-title": "Account opgeschort · Householdr",
+  "suspended.title": "Dit account is opgeschort",
+  "suspended.intro": "Je kunt het niet gebruiken tot de opschorting voorbij is. Je kunt wel vragen om een huishouden te verlaten, het account te verwijderen of een kopie van de gegevens te krijgen.",
+  "suspended.sign-in": "Terug naar inloggen",
+  "paused.page-title": "Huishouden gepauzeerd · Householdr",
+  "paused.title": "Dit huishouden is gepauzeerd",
+  "paused.intro": "Het blijft 6 maanden bewaard, of hoogstens 9 zolang nog niet duidelijk is wie het kan beheren, en wordt daarna verwijderd.",
+  "paused.account": "Je account"
 }

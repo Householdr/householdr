@@ -141,12 +141,14 @@ describe('a head whose account is suspended (ADR-0018 §2, §8)', () => {
       const { householdId } = h;
       const children = await tx
         .insert(members)
-        .values(['Mia', 'Noah'].map((name) => ({
+        .values(
+          ['Mia', 'Noah'].map((name) => ({
             householdId,
             name,
             role: 'child' as const,
             birthDate: '2018-03-02',
-          })))
+          })),
+        )
         .returning({ id: members.id });
       const [mia, noah] = children.map(({ id }) => id);
       if (!mia || !noah) throw new Error('No children.');

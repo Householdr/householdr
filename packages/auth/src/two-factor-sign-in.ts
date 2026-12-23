@@ -74,6 +74,8 @@ export type CodeResult =
    * was started with has changed.
    */
   | { ok: false; error: 'expired' }
+  /** The code was right, but the account is suspended (ADR-0018 §8). */
+  | { ok: false; error: 'suspended' }
   /** Turned away unchecked, after repeated wrong codes (ADR-0010 §2, clarification). */
   | { ok: false; error: 'wait'; until: Temporal.Instant };
 
@@ -154,7 +156,8 @@ export async function signInWithCode(
 ): Promise<CodeResult> {
   const result = await codeSession(context, headers, input);
   if (!result.ok) return result;
-  await finishSignIn(context, result.accountId, client);
+  const finished = await finishSignIn(context, result.accountId, client);
+  if (!finished) return { ok: false, error: 'suspended' };
   return { ok: true, cookies: result.cookies };
 }
 

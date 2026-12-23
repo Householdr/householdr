@@ -84,6 +84,7 @@ const on = {
   'profile-corrections': false,
   'profile-deletion': false,
   'head-proposals': false,
+  'account-suspension': false,
   'email-change': false,
   'former-households': false,
   'device-sign-in': false,

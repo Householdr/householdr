@@ -81,7 +81,7 @@ export async function suspendInHouseholds(
   const effects: SuspensionEffect[] = [];
   const itsOwn = new Set(await accountHouseholds(tx, accountId));
   // Also those where it only guards a child. In one order, so two suspensions never wait in a circle.
-  for (const household of [...(await accountDataHouseholds(tx, accountId))].sort()) {
+  for (const household of (await accountDataHouseholds(tx, accountId)).toSorted()) {
     effects.push(
       await inHousehold(tx, household, async (inIt) => {
         const onlyGuardianOf = await onlyGuarded(inIt, accountId);
@@ -129,7 +129,7 @@ export async function resumeInHouseholds(
   accountId: string,
   lift: () => Promise<void>,
 ) {
-  const households = [...(await accountHouseholds(tx, accountId))].sort();
+  const households = (await accountHouseholds(tx, accountId)).toSorted();
   for (const id of households) await inHousehold(tx, id, (inIt) => endPause(inIt, id, clock));
   await lift();
   for (const id of households) await inHousehold(tx, id, (inIt) => passHeadRole(inIt, id, clock));

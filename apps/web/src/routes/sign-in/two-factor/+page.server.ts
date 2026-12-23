@@ -46,6 +46,7 @@ async function signInWith(
     // The account's household, or the list of them (ADR-0005 §1).
     redirect(303, '/');
   }
+  if (result.error === 'suspended') redirect(303, '/suspended');
   if (result.error === 'wait') {
     const seconds = result.until.since(context.clock.now()).total('seconds');
     return fail(429, { field, error: result.error, seconds: Math.ceil(seconds) });

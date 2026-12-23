@@ -16,6 +16,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'profile-corrections': false,
     'profile-deletion': false,
     'head-proposals': false,
+    'account-suspension': false,
     'email-change': false,
     'former-households': false,
     'device-sign-in': false,
