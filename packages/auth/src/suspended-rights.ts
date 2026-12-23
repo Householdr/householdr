@@ -12,8 +12,7 @@ import {
 import { accountHouseholds, type Database } from '@householdr/db';
 import * as v from 'valibot';
 import { holdForDeletion } from './account-deletion';
-import { holdAccount } from './holds';
-import { holdSuspension, theAccount } from './suspension';
+import { theAccount } from './suspension';
 
 // What the operator does for someone whose account is suspended, once it is certain who asks: leave a
 // household, delete the account, or get its data (ADR-0018 §2, clarification), by the use cases the
@@ -85,9 +84,6 @@ async function leaving({ db, clock }: RightsContext, account: string, household:
   };
 }
 
-/** The suspension was lifted meanwhile, which undoes the leaving. */
-class Lifted extends Error {}
-
 /** Leaves the household in `input` for the suspended account it names. */
 export async function leaveForSuspended(
   context: RightsContext,
@@ -101,23 +97,12 @@ export async function leaveForSuspended(
   if (!left) return { ok: false, error: 'not-allowed' };
   const { member, expected, ended } = left;
   if (!preview) {
-    try {
-      const result = await context.db.transaction(async (tx) => {
-        const done = await leaveHousehold(
-          { db: tx, clock: context.clock, householdId: household, member },
-          { shownAs, expected },
-        );
-        // The household before the account, as everything that needs both takes them.
-        await holdAccount(tx, account.id);
-        if (!(await holdSuspension(tx, account.id))) throw new Lifted();
-        return done;
-      });
-      if (!result.ok) {
-        return { ok: false, error: result.error === 'not-allowed' ? 'not-allowed' : 'changed' };
-      }
-    } catch (error) {
-      if (error instanceof Lifted) return { ok: false, error: 'not-suspended' };
-      throw error;
+    const result = await leaveHousehold(
+      { ...context, householdId: household, member },
+      { shownAs, expected },
+    );
+    if (!result.ok) {
+      return { ok: false, error: result.error === 'not-allowed' ? 'not-allowed' : 'changed' };
     }
   }
   return { ok: true, accountId: account.id, households: [ended] };

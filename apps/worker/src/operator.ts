@@ -1,7 +1,7 @@
 // The operator's commands (ADR-0018 §2, §8, clarifications), run by hand in the worker's container:
 // docs/self-hosting.md says how. They print ids and counts, never a name or an address (SEC-3), but
 // for `data`, whose file is for the person themselves (ADR-0012 §6).
-import { parseArgs } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
 import { systemClock } from '@householdr/adapters';
 import {
   closePausedHousehold,
@@ -194,7 +194,8 @@ async function main(args: string[], env: Record<string, string | undefined>) {
     const answer = await operate({ db, clock: systemClock, origin }, args);
     // A refusal apart, so that it never ends up in the file `data` is sent to.
     const output = answer.ok ? process.stdout : process.stderr;
-    await new Promise((written) => output.write(`${answer.lines.join('\n')}\n`, written));
+    // Fails when it can't be written, so that part of a file never passes for all of it.
+    await promisify<string>(output.write.bind(output))(`${answer.lines.join('\n')}\n`);
     return answer.ok;
   } finally {
     await close();

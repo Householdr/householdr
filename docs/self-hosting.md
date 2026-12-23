@@ -257,19 +257,48 @@ docker compose exec worker /nodejs/bin/node build/operator.js delete --account <
 docker compose exec -T worker /nodejs/bin/node build/operator.js data --account <id> > data.json
 ```
 
-Without `--confirm`, the first two only show what they would do: which households close, and who
-becomes head. Ask how the households' history should show the person: as "Former member", or under
-their name with `--show-name`. The file holds everything about the account, so hand it over in a way
-only they can open, not by e-mail to the account's address, and then delete it.
+Without `--confirm`, the first two only show what they would do: which households close, who becomes
+head, and how many children's profiles are left without a guardian. Tell the person that first, and
+that a deleted account can't be brought back. If they agreed to the use of a child's data, that is
+kept as proof, with their name and address. Ask how the households' history should show them: as
+"Former member", or under their name with `--show-name`. Nobody gets an e-mail about it, so tell them
+when it is done.
 
-## Changing a child's profile when guardians disagree
+The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
+to the account's address, and then delete it.
+
+## Changing who guards a child
 
 A head can't correct or delete a child's profile while another guardian has a say, and may come to you
-([ADR-0029](adr/0029-guardians-approve-changes-to-a-childs-profile.md)). There is no command for this.
-Ask for documented evidence, such as a court's decision, and don't act on what one of them says
-([ADR-0018](adr/0018-household-safety.md) §6). If it shows that someone is no longer a guardian, you
-end that guardianship by hand in the database, in `profile_guardians`, and the head makes the change in
-the app. Keep a note of what you did and why with your case. Without such evidence, change nothing.
+([ADR-0029](adr/0029-guardians-approve-changes-to-a-childs-profile.md)). A guardian keeps that say when
+a head removed them from the household, or while their account is suspended.
+
+Change nothing on what one parent says. Ask for documented evidence, such as a court's decision
+([ADR-0018](adr/0018-household-safety.md) §6). If it names another guardian, **move** the guardianship
+to them, so that the child is never left without one. There is no command for it. Make a backup first
+(below). This lists the profiles someone guards:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select g.member_id as child, m.name, g.account_id as guardian
+  from profile_guardians g join members m on m.id = g.member_id
+  join auth.accounts a on a.id = g.account_id where a.email = 'person@example.org'"
+```
+
+And this moves one of them:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  update profile_guardians set account_id = '<account of the new guardian>'
+  where member_id = '<profile of the child>' and account_id = '<account of the old guardian>'"
+```
+
+It must say `UPDATE 1`. An error about a duplicate means that the new guardian is one already: then
+delete that one row instead, with `delete from profile_guardians` and the same `where`. The child's
+profile in another household and other children have rows of their own.
+
+Note the date, the three ids and which evidence you saw. The new guardian then makes the change in the
+app, as a head.
 
 ## Upgrading
 

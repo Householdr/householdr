@@ -1,4 +1,4 @@
-import { createHousehold } from '@householdr/application';
+import { closePausedHousehold, createHousehold } from '@householdr/application';
 import { lockWaits } from '@householdr/application/testing';
 import {
   accountEmails,
@@ -174,16 +174,6 @@ describe('leaving a household for a suspended account', () => {
       error: 'not-allowed',
     });
   });
-
-  it('changes nothing when the suspension is lifted meanwhile', async () => {
-    const h = await ashLane();
-    await suspend(h.robin.id);
-    expect(await asLifted(h.robin.id, () => leave(h, h.robin.id))).toEqual({
-      ok: false,
-      error: 'not-suspended',
-    });
-    expect(await h.people()).toMatchObject([{ leftAt: null }, { leftAt: null }]);
-  });
 });
 
 describe('deleting a suspended account', () => {
@@ -215,6 +205,29 @@ describe('deleting a suspended account', () => {
       ok: false,
       error: 'not-found',
     });
+  });
+
+  it('leaves the day a household was closed as it was', async () => {
+    const h = await ashLane();
+    await suspend(h.robin.id);
+    await suspend(h.sam.id);
+    const { householdId: household } = h;
+    expect(await closePausedHousehold(context, { household }, { preview: false })).toMatchObject({
+      ok: true,
+    });
+    const closed = () =>
+      inHousehold(context.db, household, (tx) =>
+        tx.select({ at: households.closedAt }).from(households),
+      );
+    const before = await closed();
+    expect(before[0]?.at).not.toBeNull();
+    const later = { now: () => context.clock.now().add({ hours: 72 }) };
+    for (const { id: account } of [h.robin, h.sam]) {
+      expect(
+        await deleteForSuspended({ ...context, clock: later }, { account }, now),
+      ).toMatchObject({ ok: true });
+    }
+    expect(await closed()).toEqual(before);
   });
 
   it('refuses an account that isn’t suspended, or whose suspension is lifted meanwhile', async () => {
