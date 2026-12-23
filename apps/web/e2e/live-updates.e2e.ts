@@ -164,6 +164,33 @@ test('a form being filled in is never replaced: a message offers to load the pag
   }
 });
 
+test('what is entered while the page loads again stays', async ({ page, accounts, account }) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  // A slow answer to the load that follows opening the page.
+  let answer = () => {};
+  const typed = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/__data.json*', async (route) => {
+    await typed;
+    await route.continue();
+  });
+  const loading = page.waitForRequest('**/__data.json*');
+  await page.goto(`/households/${id}/settings`);
+  await loading;
+  const name = page.getByLabel('Household name');
+  await name.fill('Elm Lane');
+  await page.getByLabel('Country').selectOption({ label: 'Netherlands' });
+  const loaded = page.waitForResponse('**/__data.json*');
+  answer();
+  await (await loaded).finished();
+  await page.getByRole('button', { name: 'Save the settings' }).click();
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+  await expect(name).toHaveValue('Elm Lane');
+  await expect(page.getByLabel('Country').locator('option:checked')).toHaveText('Netherlands');
+  await expect(page.getByLabel('Time zone')).toHaveValue('Europe/Amsterdam');
+});
+
 test('a choice someone has open stays open, and the plan follows once they close it', async ({
   page,
   browser,
@@ -314,6 +341,7 @@ test('what didn’t change on a page stays as it is, focus and all, when the res
     await other.goto(`/households/${id}/settings`);
     await other.getByLabel('Household name').fill('Elm Lane');
     await other.getByRole('button', { name: 'Save the settings' }).click();
+    await expect(other.getByRole('status')).toHaveText('The settings are saved.');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Elm Lane');
     await expect(link).toBeFocused();
     await expect(link).toHaveAttribute('data-changes', '0');

@@ -3,6 +3,7 @@ import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { tick } from 'svelte';
 import { completionsSaid } from '#lib/completions-said.js';
+import { keepEntered } from '#lib/entered.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { ChangeType } from '@householdr/application';
 
@@ -90,6 +91,8 @@ export function useLiveUpdates(household: () => string) {
 
   /** The forms being filled in: typed or chosen in, and not gone through since. */
   let edited: Element[] = [];
+  /** What was entered since the last load began. */
+  let entered = keepEntered();
   /** The form on its way to the server. */
   let sent: Element | undefined;
   // What came of it. The page loads again with it, and moves the focus itself (UI-7).
@@ -129,8 +132,10 @@ export function useLiveUpdates(household: () => string) {
       const before = page.data;
       const path = focusPath();
       said = '';
+      entered = keepEntered();
       await refreshAll();
       await tick();
+      entered.putBack();
       keepFocus(path);
       // Of a plan, only that it changed: never what moved, why, or whose doing it was.
       if (worth.plan) said = m['live.plan-changed']();
@@ -245,6 +250,7 @@ export function useLiveUpdates(household: () => string) {
       }
     });
     listen('input', ({ target }) => {
+      entered.note(target);
       const form = target instanceof Element ? target.closest('form') : null;
       if (form && !edited.includes(form)) edited.push(form);
     });
