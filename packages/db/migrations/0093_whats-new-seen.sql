@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."accounts" ADD COLUMN "whats_new_seen" integer DEFAULT 0 NOT NULL;

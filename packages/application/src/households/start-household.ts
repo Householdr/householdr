@@ -1,6 +1,7 @@
 import {
   absences,
   activityLog,
+  announceChange,
   availabilityPatterns,
   households,
   inHousehold,
@@ -137,6 +138,7 @@ export async function startHousehold(
       action: 'household.started',
       setBeforeStart: await setBeforeStart(tx),
     });
+    await announceChange(tx, 'household', context.member.id);
     if (when === 'week start') return { ok: true, when, firstWeek: week.start, drafted: false };
     const planId = await draftWeek(tx, {
       householdId,
@@ -146,6 +148,7 @@ export async function startHousehold(
       replacing: undefined,
     });
     if (planId === undefined) return { ok: true, when, firstWeek: week.start, drafted: false };
+    await announceChange(tx, 'draft', context.member.id);
     // Any other head hears that the draft is ready (ADR-0014 §2, clarification).
     await notify(tx, householdId, now, context.member.id, {
       event: { kind: 'plan.drafted' },

@@ -24,7 +24,7 @@ vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(conte
 beforeAll(async () => {
   test = await testSignInContext();
   queue = await startTestQueue(test.context.db);
-  context = { ...test.context, terms: null, queue };
+  context = { ...test.context, terms: null, whatsNew: 0, queue };
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });

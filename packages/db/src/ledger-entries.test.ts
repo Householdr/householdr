@@ -1,3 +1,4 @@
+import type { CorrectionReason } from '@householdr/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { inHousehold, type Database } from './connection';
 import { households, ledgerEntries, members, plans, type LedgerKind } from './schema';
@@ -92,9 +93,40 @@ describe('the ledger (ADR-0002 §7)', () => {
 
   it('takes only the kinds it knows', async () => {
     const { id, robin } = await household();
-    expect(await refusal(settle(id, robin, 0, 'correction' as LedgerKind))).toBe(
-      'ledger_entries_kind',
+    // PostgreSQL checks the constraints by name, so a kind that breaks several names the first.
+    expect(await refusal(settle(id, robin, 0, 'gift' as LedgerKind))).toBe(
+      'ledger_entries_correction',
     );
+  });
+
+  it('takes a correction only with who and why, and of no week (ADR-0002 §7)', async () => {
+    const { id, robin } = await household();
+    const birch = await household();
+    const correction = {
+      householdId: id,
+      memberId: robin,
+      kind: 'correction' as const,
+      change: 30,
+      at: new Date('2026-10-18T22:00:00Z'),
+      correctedBy: robin,
+      reason: 'not-logged' as const,
+    };
+    const post = (over: Partial<typeof ledgerEntries.$inferInsert> = {}) =>
+      refusal(
+        inHousehold(db, id, (tx) => tx.insert(ledgerEntries).values({ ...correction, ...over })),
+      );
+    expect(await post()).toBeUndefined();
+    for (const wrong of [
+      { correctedBy: null },
+      { reason: null },
+      { week },
+      { kind: 'settlement' as const },
+      { kind: 'settlement' as const, week },
+    ]) {
+      expect(await post(wrong)).toBe('ledger_entries_correction');
+    }
+    expect(await post({ reason: 'was ill' as CorrectionReason })).toBe('ledger_entries_reason');
+    expect(await post({ correctedBy: birch.robin })).toBe('ledger_entries_corrected_by');
   });
 
   it('never refers to another household’s member or plan week, or to a week without a plan', async () => {

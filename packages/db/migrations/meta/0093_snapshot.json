@@ -1,5 +1,5 @@
 {
-  "id": "e0d975de-5734-47a4-9861-3cdb07eb0aee",
+  "id": "6cea765c-a3d8-4470-9b89-dddd5a2e2c45",
   "prevId": "a5b098ab-1b05-4c68-b999-24608b613af4",
   "version": "7",
   "dialect": "postgresql",
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'pattern.changed')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -285,7 +285,7 @@
         },
         "activity_log_subject": {
           "name": "activity_log_subject",
-          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked', 'pattern.changed')"
+          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked')"
         },
         "activity_log_set_before_start": {
           "name": "activity_log_set_before_start",
@@ -637,173 +637,6 @@
         "assignments_unassigned_cause": {
           "name": "assignments_unassigned_cause",
           "value": "\"assignments\".\"unassigned_cause\" in ('nobody eligible', 'bound member not eligible',\n        'linked member not eligible')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.availability_patterns": {
-      "name": "availability_patterns",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "household_id": {
-          "name": "household_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "member_id": {
-          "name": "member_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "days": {
-          "name": "days",
-          "type": "smallint[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "start": {
-          "name": "start",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "to_day": {
-          "name": "to_day",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "from_time": {
-          "name": "from_time",
-          "type": "time",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_time": {
-          "name": "to_time",
-          "type": "time",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "first_day": {
-          "name": "first_day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_day": {
-          "name": "last_day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "availability_patterns_household_member": {
-          "name": "availability_patterns_household_member",
-          "columns": [
-            {
-              "expression": "household_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "member_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "availability_patterns_current": {
-          "name": "availability_patterns_current",
-          "columns": [
-            {
-              "expression": "member_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"availability_patterns\".\"last_day\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "availability_patterns_household_id_households_id_fk": {
-          "name": "availability_patterns_household_id_households_id_fk",
-          "tableFrom": "availability_patterns",
-          "tableTo": "households",
-          "columnsFrom": [
-            "household_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "availability_patterns_member": {
-          "name": "availability_patterns_member",
-          "tableFrom": "availability_patterns",
-          "tableTo": "members",
-          "columnsFrom": [
-            "household_id",
-            "member_id"
-          ],
-          "columnsTo": [
-            "household_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "household_only": {
-          "name": "household_only",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"availability_patterns\".\"household_id\" = nullif(current_setting('householdr.household_id', true), '')::uuid",
-          "withCheck": "\"availability_patterns\".\"household_id\" = nullif(current_setting('householdr.household_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "availability_patterns_dates": {
-          "name": "availability_patterns_dates",
-          "value": "\"availability_patterns\".\"last_day\" >= \"availability_patterns\".\"first_day\""
-        },
-        "availability_patterns_shape": {
-          "name": "availability_patterns_shape",
-          "value": "\"availability_patterns\".\"days\" <@ '{1,2,3,4,5,6,7}'::smallint[] and (\"availability_patterns\".\"to_day\" is null or \"availability_patterns\".\"to_day\" between 1 and 7)\n        and case \"availability_patterns\".\"kind\"\n          when 'days' then cardinality(\"availability_patterns\".\"days\") > 0 and \"availability_patterns\".\"start\" is null and \"availability_patterns\".\"to_day\" is null\n          when 'week' then cardinality(\"availability_patterns\".\"days\") = 1 and \"availability_patterns\".\"start\" is null and \"availability_patterns\".\"to_day\" is not null\n          when 'fortnight' then cardinality(\"availability_patterns\".\"days\") = 0 and \"availability_patterns\".\"start\" is not null\n            and \"availability_patterns\".\"to_day\" is not null\n          else false\n        end"
         }
       },
       "isRLSEnabled": false
@@ -4384,6 +4217,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "whats_new_seen": {
+          "name": "whats_new_seen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "version": {
           "name": "version",

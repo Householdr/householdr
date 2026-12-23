@@ -6,6 +6,7 @@ import {
   invite,
   revokeInvitation,
   viewHousehold,
+  whatsNewFor,
   withdrawHeadProposal,
 } from '@householdr/application';
 import { offersTwoFactor } from '@householdr/auth';
@@ -15,6 +16,7 @@ import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { daysUntil, recoveryWaitDays } from '#lib/server/recovery-wait.js';
+import { newestOf, whatsNewEntries } from '#lib/server/whats-new.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -38,7 +40,7 @@ const memberIn = async (request: Request) => {
  * a head started it on the week start day, which sends them here, when its first plan comes
  * (ADR-0007 §3).
  */
-export const load = (async ({ locals, url }) => {
+export const load = (async ({ locals, url, cookies }) => {
   const context = await householdContext(locals);
   const result = await viewHousehold(context);
   if (!result.ok) error(403);
@@ -79,6 +81,13 @@ export const load = (async ({ locals, url }) => {
     proposed: url.searchParams.has('proposed'),
     steppedDown: url.searchParams.has('stepped-down'),
     you: context.member.id,
+    // Null for a child, and without entries: the page then has no link to them (ADR-0032).
+    whatsNew:
+      locals.session &&
+      (await whatsNewFor(
+        { db: context.db, account: locals.session.accountId },
+        newestOf(whatsNewEntries(cookies)),
+      )),
   };
 }) satisfies PageServerLoad;
 

@@ -60,6 +60,8 @@ export const accounts = auth.table(
      */
     recoveredAt: timestamp({ withTimezone: true }),
     waitsUntil: timestamp({ withTimezone: true }),
+    /** The number of the newest entry of What's new the account has seen, 0 for none (ADR-0032). */
+    whatsNewSeen: integer().notNull().default(0),
     /**
      * For versioned updates of what the person corrects themselves, such as their name (CODE-14,
      * ADR-0019 §5). The library's own updates leave it as it is.
