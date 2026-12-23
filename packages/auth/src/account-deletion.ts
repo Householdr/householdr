@@ -1,33 +1,63 @@
-import { accountEmails, accounts, verifications, type Transaction } from '@householdr/db';
-import { and, eq } from 'drizzle-orm';
+import {
+  accountEmails,
+  accounts,
+  credentials,
+  sessions,
+  verifications,
+  type Transaction,
+} from '@householdr/db';
+import { and, eq, like, or } from 'drizzle-orm';
 import { forgetEmailChanges } from './account-emails';
+import { factorChallengesOf } from './factor';
+import { hashOf } from './links';
 import { addingConfirmationsOf } from './passkeys';
+import type { Session } from './sessions';
+
+/** What came of holding an account to delete it. */
+export type HeldForDeletion =
+  | 'held'
+  /** It is deleted already. */
+  | 'gone'
+  /** The session that asked for it has ended, though the account is there. */
+  | 'signed-out';
 
 /**
  * Drops what of the account's its key doesn't take along when it is deleted, inside `tx`, and holds
- * the account until that ends: its e-mails not sent yet, its links to confirm a new address, which
- * hold that address, its confirmations to add a passkey and its links to reset the password. False
- * if the account is gone already. In the order every change of an account holds them (`holds.ts`).
+ * the account until that ends: its e-mails not sent yet, and all its short-lived links, challenges
+ * and steps. Only for `session`, which asked for the deletion, while that hasn't ended, as every
+ * change made from one (`whileSignedIn`). In the order every change of an account holds what it
+ * needs (`holds.ts`).
  */
-export async function holdForDeletion(tx: Transaction, accountId: string): Promise<boolean> {
-  await dropWaiting(tx, accountId);
+export async function holdForDeletion(tx: Transaction, session: Session): Promise<HeldForDeletion> {
+  const { accountId } = session;
+  await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
+  await forgetEmailChanges(tx, accountId);
+  await tx.delete(verifications).where(addingConfirmationsOf(accountId));
   const [held] = await tx
     .select({ id: accounts.id })
     .from(accounts)
     .where(eq(accounts.id, accountId))
     .for('update');
-  if (!held) return false;
-  // Once more, for what was asked while this waited for the account; none can be now it is held.
-  await dropWaiting(tx, accountId);
-  await tx
-    .delete(verifications)
-    .where(and(eq(verifications.purpose, 'password-reset'), eq(verifications.value, accountId)));
-  return true;
-}
-
-/** Drops the account's e-mails not sent yet, and its links and confirmations taken before it. */
-async function dropWaiting(tx: Transaction, accountId: string) {
+  if (!held) return 'gone';
+  const open = await tx
+    .select({ id: sessions.id })
+    .from(sessions)
+    .where(eq(sessions.userId, accountId))
+    .for('update');
+  if (!open.some(({ id }) => id === session.id)) return 'signed-out';
+  // Whatever is left of them, now that the account is held and none can be added.
   await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
-  await forgetEmailChanges(tx, accountId);
-  await tx.delete(verifications).where(addingConfirmationsOf(accountId));
+  const [password] = await tx
+    .select({ hash: credentials.password })
+    .from(credentials)
+    .where(and(eq(credentials.userId, accountId), eq(credentials.providerId, 'credential')));
+  await tx.delete(verifications).where(
+    or(
+      // They name the account, but for two that go by its password or its session.
+      like(verifications.value, `%${accountId}%`),
+      password?.hash ? eq(verifications.value, hashOf(password.hash)) : undefined,
+      ...open.map(({ id }) => factorChallengesOf(id)),
+    ),
+  );
+  return 'held';
 }

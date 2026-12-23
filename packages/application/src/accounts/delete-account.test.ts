@@ -18,6 +18,7 @@ import { completeOccurrence } from '../completions/complete-occurrence';
 import { leaveHousehold } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
+import { planningOf } from '../plans/planning';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { lockWaits, settableClock } from '../testing';
 import { accountDeletionOf, deleteAccount } from './delete-account';
@@ -95,9 +96,9 @@ const contextOf = (account: string, recentSignIn = true) => ({
   account,
   recentSignIn,
   // As the authentication package holds it, but for what waits to be sent.
-  holdAccount: async (tx: Transaction, id: string) => {
-    const held = await tx.select().from(accounts).where(eq(accounts.id, id)).for('update');
-    return held.length > 0;
+  holdAccount: async (tx: Transaction): Promise<'held' | 'gone' | 'signed-out'> => {
+    const held = await tx.select().from(accounts).where(eq(accounts.id, account)).for('update');
+    return held.length > 0 ? 'held' : 'gone';
   },
 });
 
@@ -348,9 +349,9 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
     const context = contextOf(alex);
     const joining = {
       ...context,
-      holdAccount: async (tx: Transaction, id: string) => {
+      holdAccount: async (tx: Transaction) => {
         await add(birch, 'Lex', alex);
-        return context.holdAccount(tx, id);
+        return context.holdAccount(tx);
       },
     };
     const { expected } = await pageOf(alex);
@@ -375,10 +376,10 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
     let joined = false;
     const joining = {
       ...context,
-      holdAccount: async (tx: Transaction, id: string) => {
+      holdAccount: async (tx: Transaction) => {
         if (!joined) await add(birch, 'Lex', alex);
         joined = true;
-        return context.holdAccount(tx, id);
+        return context.holdAccount(tx);
       },
     };
     expect(await deleteAccount(joining, { ...input, shownAgain: 2 })).toEqual({ ok: true });
@@ -409,13 +410,13 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
       let left = times;
       return {
         ...context,
-        holdAccount: async (tx: Transaction, id: string) => {
+        holdAccount: async (tx: Transaction) => {
           left -= 1;
-          if (left < 0) return context.holdAccount(tx, id);
+          if (left < 0) return context.holdAccount(tx);
           await tx.execute(
             sql.raw(`do $$ begin raise exception using errcode = '${code}'; end $$`),
           );
-          return true;
+          return 'held' as const;
         },
       };
     };
@@ -458,6 +459,61 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
     // Whoever comes second finds that Ash Lane now closes, or passes to them.
     expect(results.filter(({ ok }) => ok)).toHaveLength(1);
     expect(results).toContainEqual({ ok: false, error: 'changed' });
+    // From a fresh page, theirs goes through too.
+    const last = (await exists(robin)) ? robin : alex;
+    expect(await erase(last)).toEqual({ ok: true });
+    expect([await exists(robin), await exists(alex)]).toEqual([false, false]);
+    expect(await closedAt(ash)).toBeInstanceOf(Date);
+  });
+
+  it('goes through while a week is drafted, or published, and leaves nobody’s work to them', async () => {
+    const h = await published();
+    const alex = await accountOf(h, h.alex);
+    const { expected } = await pageOf(alex);
+    const next = '2026-10-12';
+    const other = await published();
+    const lex = await accountOf(other, other.alex);
+    const drafted = await draftPlan(other.head, { week: next });
+    if (!drafted.ok) throw new Error('Not drafted');
+    const version = (await other.plan(next))?.version;
+    const cases = [
+      { of: h, account: alex, change: () => draftPlan(h.head, { week: next }) },
+      {
+        of: other,
+        account: lex,
+        change: () => publishPlan(other.head, { week: next, version }),
+      },
+    ];
+    for (const { of, account, change } of cases) {
+      const said = of === h ? expected : (await pageOf(account)).expected;
+      let both: Promise<[{ ok: boolean }, { ok: boolean }]> | undefined;
+      // The household is held until both wait for it, the plan's change first.
+      await of.inIt(async (tx) => {
+        await planningOf(tx, { lock: true });
+        const changing = change();
+        await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+        const deleting = deleteAccount(contextOf(account), { shownAs: 'name', expected: said });
+        await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(2);
+        both = Promise.all([changing, deleting]);
+      });
+      expect(await both).toMatchObject([{ ok: true }, { ok: true }]);
+      const rows = (await of.plan(next))?.rows ?? [];
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.map(({ member }) => member)).not.toContain('Alex');
+    }
+  });
+
+  it('changes nothing when the session that asked for it has ended since', async () => {
+    const h = await published();
+    const alex = await accountOf(h, h.alex);
+    const { expected } = await pageOf(alex);
+    const ended = { ...contextOf(alex), holdAccount: () => Promise.resolve('signed-out' as const) };
+    expect(await deleteAccount(ended, { shownAs: 'name', expected })).toEqual({
+      ok: false,
+      error: 'signed-out',
+    });
+    expect(await exists(alex)).toBe(true);
+    expect((await current(h)).map(({ name }) => name)).toContain('Alex');
   });
 
   it('needs a recent sign-in, a way to be shown, and an account that isn’t a child’s', async () => {

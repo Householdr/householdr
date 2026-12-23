@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import {
   accountDataHouseholds,
   accounts,
@@ -31,10 +33,11 @@ interface DeletionContext extends AccountContext {
 interface DeletingContext extends DeletionContext {
   clock: Clock;
   /**
-   * Drops the account's e-mails and links that wait, and holds the account until `tx` ends; false
-   * if it is gone already. Signing in is the authentication package's, so this is too.
+   * Drops the account's e-mails and links that wait, and holds the account until `tx` ends, unless
+   * it is gone already, or the session that asks has ended. Signing in is the authentication
+   * package's, so this is too.
    */
-  holdAccount: (tx: Transaction, account: string) => Promise<boolean>;
+  holdAccount: (tx: Transaction) => Promise<'held' | 'gone' | 'signed-out'>;
 }
 
 /**
@@ -204,6 +207,8 @@ type DeleteAccountResult =
   | { ok: false; error: 'not-allowed' }
   /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
   | { ok: false; error: 'not-recent' }
+  /** The session that asked for it has ended since. */
+  | { ok: false; error: 'signed-out' }
   /** Not a way to be shown. */
   | { ok: false; error: 'invalid' }
   /** Deleting does something else by now than the page said, so nothing was done. */
@@ -211,7 +216,7 @@ type DeleteAccountResult =
 
 /** Undoes the whole deletion, with why. */
 class Refused extends Error {
-  constructor(readonly error: 'not-allowed' | 'changed') {
+  constructor(readonly error: 'not-allowed' | 'changed' | 'signed-out') {
     super('The account was not deleted.');
   }
 }
@@ -249,6 +254,8 @@ export async function deleteAccount(
     } catch (error) {
       if (error instanceof Refused) return { ok: false, error: error.error };
       if (attempt === attempts || !(error instanceof Joined || passes(error))) throw error;
+      // Apart, so that two that gave way to each other don't meet again.
+      await setTimeout(randomInt(longestPause));
     }
   }
 }
@@ -258,6 +265,9 @@ class Joined extends Error {}
 
 /** How often the deletion is made before its failure is told. */
 const attempts = 5;
+
+/** How long it waits at most before it is made again, in milliseconds. */
+const longestPause = 200;
 
 async function erase(
   tx: Transaction,
@@ -273,7 +283,9 @@ async function erase(
     if (effect) effects.push(effect);
   }
   // Deleted already, such as by the same form sent twice.
-  if (!(await holdAccount(tx, account))) return;
+  const held = await holdAccount(tx);
+  if (held === 'gone') return;
+  if (held === 'signed-out') throw new Refused('signed-out');
   // Held, it joins no household any more; one it joined since the first look isn't in what the page
   // said either.
   const now = await householdsOf(tx, account);
