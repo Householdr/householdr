@@ -42,6 +42,8 @@
     {/key}
 
     <form method="POST" use:enhance class="flex flex-col gap-8">
+      <!-- Which form this is: sent twice, it creates one household (ADR-0019 §6). -->
+      <input type="hidden" name="key" value={data.form.key} />
       <HouseholdFields {household} {invalid} terms={data.form.terms} />
       <Button type="submit" class="w-full">{m['new-household.create']()}</Button>
     </form>
