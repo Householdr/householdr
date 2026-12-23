@@ -103,9 +103,10 @@ They also need `TEST_DATABASE_URL`: each run starts both on a database of its ow
 adds the accounts it signs in to, and drops it at the end. The worker sends its e-mails to
 [Mailpit](https://mailpit.axllent.org) on its default ports (SMTP on 1025, the web interface and API
 on 8025), where the tests read them: run it with
-`docker run -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.31.4`, the version CI uses, or its binary. The dev server
-(`pnpm --filter @householdr/web dev`), which starts only with `DATABASE_URL`, `ORIGIN` and
-`SESSION_SECRET` set, and the test build also have a pseudo-locale: with the cookie
+`docker run -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.31.4`, the version CI uses, or its binary.
+
+The dev server (`pnpm --filter @householdr/web dev`) starts only with `DATABASE_URL`, `ORIGIN` and
+`SESSION_SECRET` set. The dev server and the test build also have a pseudo-locale: with the cookie
 `PARAGLIDE_LOCALE=en-XA`, all text from the message catalogue shows accented, longer and in
 brackets, so a hard-coded string or a layout too tight for longer languages stands out
 (ADR-0016 §5).

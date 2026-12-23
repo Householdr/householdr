@@ -190,8 +190,9 @@ household's page.
 
 Anyone who can open the address can create a household of their own, apart from yours. To prevent that,
 limit who can reach the instance in your proxy or your network. Or, once your household exists, block
-`/sign-up/household` and everything under it in the proxy. Don't block all of `/sign-up`: people you
-invite confirm their address there before they get an account.
+`/sign-up/household`, with everything under it, and `/households/new` in the proxy. Don't block all of
+`/sign-up`: people you invite confirm their address there before they get an account. They open the
+link in that e-mail in the same browser as the invitation, or they end up on the blocked page.
 
 ## Suspending an account
 

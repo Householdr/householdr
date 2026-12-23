@@ -73,7 +73,8 @@ function termsOf(env: Environment): Terms | null {
 
 /**
  * The versioned keys that encrypt two-factor secrets (ADR-0017 §7; .env.example): both settings, or
- * neither. Without them nothing can encrypt or read those secrets, so the instance then offers no two-factor.
+ * neither. Without them nothing can encrypt or read those secrets, so the instance then offers no
+ * two-factor.
  */
 function totpKeysOf(env: Environment): TotpKeys | undefined {
   const { TOTP_ENCRYPTION_KEYS: keys, TOTP_ENCRYPTION_KEY_CURRENT: current } = env;
