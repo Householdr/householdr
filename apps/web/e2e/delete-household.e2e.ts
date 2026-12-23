@@ -63,11 +63,11 @@ for (const javaScriptEnabled of [true, false]) {
       await other.getByRole('button', { name: 'Cancel the deletion' }).click();
       await expect(other.getByText('The deletion is cancelled.')).toBeVisible();
 
-      // Robin's page is from before that, so agreeing again starts it anew.
-      await page.reload();
+      // Agreeing again starts it anew. Opened again, as a reload could send the form once more.
+      await page.goto(`/households/${id}/delete`);
       await page.getByRole('button', { name: 'Start deleting the household' }).click();
       await expect(page.getByText('Still to agree: Alex.')).toBeVisible();
-      await other.reload();
+      await other.goto(`/households/${id}/delete`);
       await expect(other.getByText('closes as soon as you agree too')).toBeVisible();
       await other.getByRole('button', { name: 'Agree and close the household' }).click();
       await expect(other).toHaveURL('/?closed');
