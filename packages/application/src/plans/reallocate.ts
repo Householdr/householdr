@@ -191,13 +191,21 @@ async function reallocateIn(
     rebalanceRate: rebalanceRates[planning.rebalance],
     members: others,
     // As when drafting, by the rules heads have set now: the plan doesn't keep those it was drafted
-    // by, and nobody is given a task that isn't for them any more.
+    // by, and nobody is given a task that isn't for them any more. But without same-person links:
+    // the allocator would pair these occurrences among themselves, so one whose own partner is done
+    // or someone else's would be joined to a later one it doesn't belong with (ADR-0001 §7).
     tasks: allocationTasks(
       Array.from(durations, ([id, duration]) => ({ id, duration })),
       others,
       await rulesByTask(tx),
       burdenOf,
-    ),
+    ).map(({ id, duration, burden, minimumAge, constraints }) => ({
+      id,
+      duration,
+      burden,
+      constraints,
+      ...(minimumAge !== undefined && { minimumAge }),
+    })),
     occurrences: affected.map(({ occurrence }) => occurrence),
     preAssigned: new Map(),
     carried: new Map(),
