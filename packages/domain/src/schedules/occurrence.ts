@@ -80,22 +80,21 @@ function window(
 }
 
 // Local times stay as written across daylight saving; a time that doesn't exist that day (in the
-// spring gap) moves forward, and one that exists twice takes the earlier (Temporal's default).
+// spring gap) moves forward, and one that exists twice takes the earlier (Temporal's default). When
+// that would leave nothing of a short window, its end keeps its distance on the clock from the start.
 function fixedWindow(
   date: Temporal.PlainDate,
   from: WindowEdge,
   to: WindowEdge,
   calendar: HouseholdCalendar,
 ): Window {
-  const at = (edge: WindowEdge) =>
-    date
-      .add({ days: edge.dayOffset })
-      .toZonedDateTime({ timeZone: calendar.timeZone, plainTime: edge.time });
-  const window = { start: at(from), end: at(to) };
-  if (Temporal.ZonedDateTime.compare(window.start, window.end) >= 0) {
-    throw new RangeError(`Window ends before it starts on ${date.toString()}`);
-  }
-  return window;
+  const local = (edge: WindowEdge) => date.add({ days: edge.dayOffset }).toPlainDateTime(edge.time);
+  const length = local(from).until(local(to));
+  if (length.sign <= 0) throw new RangeError(`Window ends before it starts on ${date.toString()}`);
+  const start = local(from).toZonedDateTime(calendar.timeZone);
+  const end = local(to).toZonedDateTime(calendar.timeZone);
+  const isLater = Temporal.ZonedDateTime.compare(end, start) > 0;
+  return { start, end: isLater ? end : start.add(length) };
 }
 
 function weekWindow(date: Temporal.PlainDate, calendar: HouseholdCalendar) {

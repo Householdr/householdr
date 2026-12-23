@@ -316,6 +316,14 @@ describe('the start entry of the activity log (ADR-0007 §2, ADR-0018 §5, clari
       '2026-10-08',
     );
     await h.absent(h.alex, '2026-10-22', '2026-10-23');
+    // A pattern that was removed again before the start isn't listed, as a removed absence isn't.
+    const jo = await profile(h, 'Jo');
+    await h.usually(
+      jo,
+      { kind: 'week', fromDay: 1, from: midnight, toDay: 6, to: midnight },
+      '2026-10-01',
+      '2026-10-07',
+    );
     await started(h, 'week start');
     expect(await entries(h)).toEqual([
       {
