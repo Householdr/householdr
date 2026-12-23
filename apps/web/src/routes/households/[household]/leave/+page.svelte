@@ -80,6 +80,9 @@
           <span class="wrap-break-word">{option.label}</span>
         </label>
       {/each}
+      {#if !leave.closes}
+        <p class="mt-2 text-sm text-muted-foreground">{m['leave.shown-as-hint']()}</p>
+      {/if}
     </fieldset>
     <Button type="submit" variant="destructive" class="w-full">
       {leave.closes ? m['leave.submit-closes']() : m['leave.submit']()}
