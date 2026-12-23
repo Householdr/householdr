@@ -77,9 +77,9 @@ const household = async () => {
     },
   );
   if (!created.ok) throw new Error(`Not created: ${created.error}`);
-  const member = await membership({ db }, account, created.householdId);
-  if (!member) throw new Error('Not a member');
   const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+  const member = await membership({ db, clock }, account, created.householdId);
+  if (!member) throw new Error('Not a member');
   const head = { db, clock, householdId: created.householdId, member };
   const kim = await addAdult(head, { name: 'Kim' });
   if (!kim.ok) throw new Error('No profile');
@@ -191,7 +191,7 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
       ok: true,
       householdId: head.householdId,
     });
-    expect(await membership({ db }, sam.id, head.householdId)).toMatchObject({
+    expect(await membership({ db, clock }, sam.id, head.householdId)).toMatchObject({
       id: kim,
       role: 'adult',
       hasAccount: true,
@@ -209,7 +209,7 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
         { id: kim, name: 'Kim', account: { name: 'Sam', email: sam.email }, invitable: false },
       ],
     });
-    const samsMember = await membership({ db }, sam.id, head.householdId);
+    const samsMember = await membership({ db, clock }, sam.id, head.householdId);
     if (!samsMember) throw new Error('Not a member');
     const samsView = await viewHousehold({ ...head, member: samsMember });
     expect(samsView).toMatchObject({ members: [{ account: null }, { account: null }] });
@@ -350,7 +350,7 @@ describe('accepting as the last adult with an account leaves (ADR-0018 §2, clar
     if (!options.ok) throw new Error(options.error);
     const { expected } = options;
     expect(await leaveHousehold(head, { shownAs: 'name', expected })).toEqual({ ok: true });
-    expect(await membership({ db }, sam, householdId)).toMatchObject({ role: 'head' });
+    expect(await membership(head, sam, householdId)).toMatchObject({ role: 'head' });
   });
 
   it('lets nobody in once the household closed first', async () => {

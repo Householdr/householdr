@@ -160,6 +160,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       mayStepDown: true,
       // Robin signs in with a password alone in this test (ADR-0010 §3).
       needsTwoFactors: true,
+      waitDays: null,
       twoFactorOffered: false,
       started: null,
       removed: false,
@@ -386,6 +387,7 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
     expect(await opened({ flags, membership })).toMatchObject({
       namedHead: { mayDecline: false },
       needsTwoFactors: true,
+      waitDays: null,
     });
   });
 

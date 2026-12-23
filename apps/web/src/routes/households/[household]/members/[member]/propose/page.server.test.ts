@@ -213,6 +213,7 @@ describe('stepping down (ADR-0018 §4, clarification)', () => {
       expected: 'successor',
       successors: [{ id: sam, name: 'Sam' }],
       needsTwoFactors: false,
+      waitDays: null,
       confirm: false,
     });
     expect(await stepDown(locals, householdId, { expected: 'successor' })).toMatchObject({

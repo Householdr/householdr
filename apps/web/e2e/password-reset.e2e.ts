@@ -172,7 +172,7 @@ test.describe('a new passkey with the link (ADR-0010 §8)', () => {
     await section.getByRole('button', { name: 'Add a new passkey' }).click();
     await expect(page).toHaveURL('/sign-in?passkey=added');
     await expect(page.getByRole('status')).toHaveText(
-      'Your new passkey is added. Sign in with it. If you lost a device, remove its passkey on the security page: until then it still works.',
+      'Your new passkey is added. Sign in with it. If you lost a device, remove its passkey on the security page: until then it still works. If you used a recovery code, that works only after 7 days.',
     );
     await expectAccessible(page, 'passkey added');
     await mailTo(account.email, 'A new passkey was added to your Householdr account');

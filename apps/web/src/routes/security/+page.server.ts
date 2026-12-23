@@ -28,6 +28,7 @@ import { authContext } from '#lib/server/auth.js';
 import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
 import { passkeysSession } from '#lib/server/passkeys.js';
 import { qrCode } from '#lib/server/qr-code.js';
+import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The page exists while sign-in's flag is on (CODE-20), for whoever is signed in. */
@@ -99,6 +100,8 @@ export const load = (async ({ locals, url }) => {
   // The address the account signs in with and gets its e-mails at (ADR-0010 §1, §2).
   const address = await accountAddress(context, session);
   return {
+    // While changes wait after a recovery with a code (ADR-0030 §2).
+    waitDays: await recoveryWaitDays(locals),
     devices: devices.map(({ lastUsed, ...device }) => ({
       ...device,
       daysSinceUse: daysSince(now, lastUsed),
@@ -259,6 +262,7 @@ export const actions = {
     const result = await startTwoFactor(await authContext(), session);
     if (result.ok) return { twoFactor: 'setup' as const, setup: shown(result.setup) };
     if (result.error === 'not-offered') error(404);
+    if (result.error === 'recovery-wait') return fail(403, { twoFactor: result.error });
     return fail(409, { twoFactor: result.error });
   },
   // Finishes it with a factor, the key this page showed and the app's first code. The password and

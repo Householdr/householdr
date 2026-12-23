@@ -224,7 +224,7 @@ touches it, and how people exercise their rights.
 > request.
 
 > **Clarification (2026-12-23):** the **account** also keeps **hashes of its recovery codes**, never the
-> codes, and until when risky actions wait after a recovery with one
+> codes, when it was recovered with one, and until when risky actions wait after that
 > ([ADR-0030](0030-recovery-codes-for-every-account.md) §1, §2). They are for signing in and protecting
 > the account, on the basis of the contract (b), kept while the account exists.
 

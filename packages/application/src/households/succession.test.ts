@@ -38,7 +38,7 @@ const addAdult = async (h: PlannedHousehold, name: string, joinedAt: string) => 
 
 /** `accountId`'s membership of `h` as the guard finds it now. */
 const as = async (h: PlannedHousehold, accountId: string): Promise<HouseholdContext> => {
-  const member = await membership({ db }, accountId, h.householdId);
+  const member = await membership({ db, clock: h.clock }, accountId, h.householdId);
   if (!member) throw new Error('Not a member');
   return { db, clock: h.clock, householdId: h.householdId, member };
 };

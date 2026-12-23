@@ -1,6 +1,7 @@
 import { stepDown, stepDownOptions } from '@householdr/application';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { signInContext } from '#lib/server/sign-in-context.js';
+import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** What stepping down does, and for the last head, who can become head (ADR-0018 §4). */
@@ -14,6 +15,7 @@ export const load = (async ({ locals }) => {
     successors,
     needsTwoFactors,
     confirm,
+    waitDays: await recoveryWaitDays(locals),
   };
 }) satisfies PageServerLoad;
 
@@ -31,6 +33,8 @@ export const actions = {
     const household = `/households/${params.household}`;
     if (result.ok) redirect(303, `${household}?${result.waits ? 'proposed' : 'stepped-down'}`);
     if (result.error === 'not-allowed') error(403);
+    // After a recovery with a code, the page says how long it waits (ADR-0030 §2).
+    if (result.error === 'recovery-wait') redirect(303, `${household}/step-down`);
     // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6).
     if (result.error === 'not-recent') redirect(303, `${household}/step-down`);
     // The choice stays chosen (UI-10).

@@ -157,7 +157,7 @@ const logged = async (h: PlannedHousehold) => {
 
 /** The plan and the household in the export, as the account `id` sees them. */
 const seenBy = async (h: Lived, id: string) => {
-  const member = await membership({ db }, id, h.householdId);
+  const member = await membership({ db, clock: h.clock }, id, h.householdId);
   if (!member) throw new Error('Not a member');
   const { householdId, clock } = h;
   const view = await viewPlan({ db, clock, householdId, member });
@@ -202,7 +202,7 @@ describe('unlinkAccount (ADR-0010 §5)', () => {
       // So once they have left, their profile isn't deleted as one that never had an account.
       hadAccount: true,
     });
-    expect(await membership({ db }, h.account, h.householdId)).toBeNull();
+    expect(await membership({ db, clock: h.clock }, h.account, h.householdId)).toBeNull();
     expect(await logged(h)).toContainEqual(['account.unlinked', 'Robin', 'Alex']);
     // It is a profile without an account now, which a head invites as any other.
     expect(await invite(h.head, { member: h.alex })).toMatchObject({ ok: true });
@@ -256,7 +256,7 @@ describe('inviteAgain (ADR-0010 §8, ADR-0030 §3)', () => {
     expect(await acceptInvitation(context, again, token)).toMatchObject({ ok: true });
     expect(await personal(h)).toEqual(after);
     expect(await alexs(h)).toMatchObject({ name: 'Alex', accountId: again });
-    expect(await membership({ db }, h.account, h.householdId)).toBeNull();
+    expect(await membership({ db, clock: h.clock }, h.account, h.householdId)).toBeNull();
     // As done by the head who invited them.
     expect(await logged(h)).toContainEqual(['account.unlinked', 'Robin', 'Alex']);
     expect(await acceptInvitation(context, await newAccount(), token)).toMatchObject({ ok: false });

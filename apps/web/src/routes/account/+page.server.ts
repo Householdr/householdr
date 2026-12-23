@@ -9,6 +9,7 @@ import {
 import { signedInRecently } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The account's own page (ADR-0012 §6), for whoever is signed in. */
@@ -48,6 +49,7 @@ export const load = (async ({ locals }) => {
   if (!result.ok) error(403);
   return {
     details: result.details,
+    waitDays: await recoveryWaitDays(locals),
     dataExport: await dataExport(locals),
     formerHouseholds: await formerHouseholds(locals),
   };
@@ -84,6 +86,8 @@ export const actions = {
     if (!result.ok && result.error === 'not-allowed') error(403);
     // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6, clarification).
     if (!result.ok && result.error === 'not-recent') redirect(303, '/account');
+    // After a recovery with a code, the page says from when it works (ADR-0030 §2).
+    if (!result.ok && result.error === 'recovery-wait') redirect(303, '/account');
     if (!result.ok && result.error === 'later') return fail(429, { exportLater: true });
     // Asked for, now or on another device a moment ago: the page shows that one.
     return { exportLater: false };

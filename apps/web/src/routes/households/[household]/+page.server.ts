@@ -14,6 +14,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
 import { qrCode } from '#lib/server/qr-code.js';
+import { daysUntil, recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -31,10 +32,6 @@ const memberIn = async (request: Request) => {
   const member = (await request.formData()).get('member');
   return typeof member === 'string' ? member : '';
 };
-
-/** Whole days, rounded up, until `then`, so the page needs no time zone. */
-const daysUntil = (now: Temporal.Instant, then: Temporal.Instant) =>
-  Math.ceil(then.since(now).total('hours') / 24);
 
 /**
  * The household's name and its members, and what the member opening it may do there. Right after
@@ -61,6 +58,8 @@ export const load = (async ({ locals, url }) => {
     askedAsHead: result.askedAsHead,
     mayStepDown: result.mayStepDown,
     needsTwoFactors: result.needsTwoFactors,
+    // A head's powers wait after a recovery with a code (ADR-0030 §2).
+    waitDays: await recoveryWaitDays(locals),
     // Without two-factor, only a passkey gives them two factors (ADR-0010 §3, CODE-20).
     twoFactorOffered: locals.flags['two-factor'] && (await offersTwoFactor(await authContext())),
     started:

@@ -126,13 +126,17 @@
         <p class="wrap-break-word">{m['household.asked-steps-down']({ name: asked.by })}</p>
       {/if}
       {#if asked.needsTwoFactors}
-        <p>{m['household.asked-two-factors']()}</p>
-        <a
-          href={resolve('/security')}
-          class="flex min-h-11 items-center self-start underline underline-offset-4"
-        >
-          {m['household.two-factors-link']()}
-        </a>
+        {#if data.waitDays}
+          <p>{m['recovery-wait.head']({ count: data.waitDays })}</p>
+        {:else}
+          <p>{m['household.asked-two-factors']()}</p>
+          <a
+            href={resolve('/security')}
+            class="flex min-h-11 items-center self-start underline underline-offset-4"
+          >
+            {m['household.two-factors-link']()}
+          </a>
+        {/if}
       {/if}
       <form
         method="POST"
@@ -154,8 +158,11 @@
     </section>
   {/if}
 
-  <!-- Head powers wait for two factors (ADR-0010 §3, ADR-0018 §2). -->
-  {#if data.needsTwoFactors}
+  <!-- Head powers wait for two factors (ADR-0010 §3, ADR-0018 §2), and for 7 days after a recovery
+       with a code (ADR-0030 §2). -->
+  {#if data.needsTwoFactors && data.waitDays}
+    <p class="rounded-lg border p-4">{m['recovery-wait.head']({ count: data.waitDays })}</p>
+  {:else if data.needsTwoFactors}
     <section aria-labelledby="two-factors" class="flex flex-col gap-2 rounded-lg border p-4">
       <h2 id="two-factors" class="text-lg font-semibold">{m['household.two-factors-title']()}</h2>
       <p>

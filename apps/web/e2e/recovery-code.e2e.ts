@@ -8,7 +8,7 @@ import {
   test,
   withAuthenticator,
 } from './fixtures';
-import { forgetMail, mailTo } from './mail';
+import { forgetMail, mailTo, resetLink } from './mail';
 
 // Getting back into an account with its e-mail address and a recovery code (ADR-0030 §1), behind
 // the release flag of reset links (CODE-20).
@@ -97,4 +97,73 @@ test('a code gets someone back in, who adds a new passkey', async ({
   await old.close();
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   await expect(page).toHaveURL('/security');
+});
+
+test('what is risky waits 7 days, and a link from an e-mail undoes it (ADR-0030 §2)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, onboarding: true });
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const code = await accounts.leaveOneRecoveryCode(account.email);
+  await page.goto('/recovery-code');
+  await page.getByLabel('E-mail address').fill(account.email);
+  await page.getByLabel('Recovery code').fill(code);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const password = `a new password for ${test.info().project.name}`;
+  await page.getByLabel('New password').fill(password);
+  await page.getByRole('button', { name: 'Save the new password' }).click();
+  await page.getByRole('link', { name: 'Continue' }).click();
+  await signInWithForm(page, { ...account, password }, `/households/${id}`);
+  await page.goto('/security');
+
+  const recovered = 'Your account was recovered with a recovery code. ';
+  const waits = `${recovered}To be safe, this has to wait 7 more days.`;
+  // Said before anyone tries.
+  const changes = 'and making new recovery codes have to wait 7 more days.';
+  await expect(page.getByText(changes)).toBeVisible();
+  await page.getByRole('button', { name: 'Make new recovery codes' }).click();
+  const summary = page.getByRole('region', { name: 'No new recovery codes were made' });
+  await expect(summary).toBeFocused();
+  await expect(summary).toContainText(waits);
+  await expectAccessible(page, 'changes wait');
+  const pages = [
+    [
+      `/households/${id}`,
+      `${recovered}To be safe, what only heads can do has to wait 7 more days.`,
+    ],
+    [`/households/${id}/leave`, waits],
+    ['/account', waits],
+    ['/account/delete', waits],
+  ] as const;
+  for (const [path, text] of pages) {
+    await page.goto(path);
+    await expect(page.getByText(text)).toBeVisible();
+    await expectAccessible(page, path);
+  }
+  await expect(page.getByRole('button', { name: 'Delete your account' })).toHaveCount(0);
+
+  await forgetMail(account.email);
+  await page.goto('/forgot-password');
+  await page.getByLabel('E-mail address').fill(account.email);
+  await page.getByRole('button', { name: 'Send the link' }).click();
+  await page.goto(await resetLink(account.email));
+  // The page says what that does before it happens.
+  await expect(
+    page.getByText('Choosing a new password or adding a passkey here undoes that'),
+  ).toBeVisible();
+  await expectAccessible(page, 'a link that undoes a recovery');
+  await page.getByLabel('New password').fill(`${password} again`);
+  await page.getByRole('button', { name: 'Save the new password' }).click();
+  // Those from before don't work any more, so ten new ones come first.
+  const codes = page.getByRole('list', { name: 'Your recovery codes' });
+  await expect(codes.getByRole('listitem')).toHaveCount(10);
+  await page.getByRole('link', { name: 'Continue' }).click();
+  await signInWithForm(page, { ...account, password: `${password} again` }, `/households/${id}`);
+  await page.goto('/account');
+  await expect(page.getByRole('button', { name: 'Ask for a copy of your data' })).toBeVisible();
+  await expect(page.getByText(recovered)).toHaveCount(0);
 });

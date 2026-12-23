@@ -103,7 +103,7 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     });
     // Their account is no longer in it, and the household sees only that.
     if (!accountId) throw new Error('No account');
-    expect(await membership({ db }, accountId, h.householdId)).toBeNull();
+    expect(await membership({ db, clock: h.clock }, accountId, h.householdId)).toBeNull();
     const view = await viewHousehold(h.head);
     expect(view.ok && view.members.map((m) => m.name)).toEqual(['Robin']);
     // Not logged (ADR-0018 §8).
@@ -294,7 +294,9 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
         .values({ householdId: other.householdId, name: 'Alex', role: 'adult', accountId }),
     );
     expect(await leave(h.adult)).toEqual({ ok: true });
-    expect(await membership({ db }, accountId, other.householdId)).not.toBeNull();
+    expect(
+      await membership({ db, clock: other.clock }, accountId, other.householdId),
+    ).not.toBeNull();
   });
 
   it('closes their pending swaps, those they proposed and those proposed to them (ADR-0019 §6)', async () => {
@@ -442,7 +444,7 @@ describe('leaveHousehold, as the last head (ADR-0018 §2, clarification)', () =>
       tx.select({ id: members.accountId }).from(members).where(eq(members.id, sam)),
     );
     if (!account?.id) throw new Error('No account');
-    expect(await membership({ db }, account.id, h.householdId)).toMatchObject({
+    expect(await membership({ db, clock: h.clock }, account.id, h.householdId)).toMatchObject({
       role: 'head',
       twoFactor: false,
     });

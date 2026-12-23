@@ -1,4 +1,4 @@
-import { resetLink } from '@householdr/auth';
+import { resetLink, suspendAccount } from '@householdr/auth';
 import {
   createTestAccount,
   giveTestRecoveryCodes,
@@ -59,7 +59,21 @@ describe('the page for getting back in with a recovery code (ADR-0030 §1)', () 
     });
     const [[name, token]] = set.mock.calls as [[string, string]];
     expect(name).toBe('__Host-householdr.reset');
-    expect(await resetLink(test.context, token)).toEqual({ email, code: false });
+    expect(await resetLink(test.context, token)).toEqual({ email, code: false, undoes: false });
+  });
+
+  it('goes to the page that says the account is suspended, after a right code (ADR-0018 §8)', async () => {
+    const email = 'alex@example.org';
+    const id = await createTestAccount(test.context.auth, {
+      email,
+      password: 'correct horse battery staple',
+    });
+    const [code = ''] = await giveTestRecoveryCodes(test.context, id);
+    const suspending = { email, reason: 'taken-over', caseNumber: '1' };
+    await suspendAccount(test.context, suspending, { preview: false });
+    const { thrown, set } = await submit({ email, code });
+    expect(isRedirect(thrown) && thrown).toMatchObject({ status: 303, location: '/suspended' });
+    expect(set).not.toHaveBeenCalled();
   });
 
   it('keeps the address and not the code, and says in whole seconds how long to wait', async () => {

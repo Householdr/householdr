@@ -58,9 +58,9 @@ const household = async () => {
     },
   );
   if (!created.ok) throw new Error('No household');
-  const member = await membership({ db }, account.id, created.householdId);
-  if (!member) throw new Error('Not a member');
   const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+  const member = await membership({ db, clock }, account.id, created.householdId);
+  if (!member) throw new Error('Not a member');
   return { db, clock, householdId: created.householdId, member };
 };
 

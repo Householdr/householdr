@@ -55,6 +55,12 @@ export const accounts = auth.table(
      */
     twoFactorEnabled: boolean().notNull().default(false),
     /**
+     * When someone got back in with a recovery code, the first time of those whose wait isn't over,
+     * and until when the account's risky actions wait because of the last (ADR-0030 §2).
+     */
+    recoveredAt: timestamp({ withTimezone: true }),
+    waitsUntil: timestamp({ withTimezone: true }),
+    /**
      * For versioned updates of what the person corrects themselves, such as their name (CODE-14,
      * ADR-0019 §5). The library's own updates leave it as it is.
      */
@@ -71,6 +77,7 @@ export const accounts = auth.table(
       sql`(${t.termsVersion} is null and ${t.termsAcceptedAt} is null)
         or (${t.termsVersion} is not null and ${t.termsAcceptedAt} is not null)`,
     ),
+    check('accounts_recovery', sql`(${t.recoveredAt} is null) = (${t.waitsUntil} is null)`),
   ],
 );
 

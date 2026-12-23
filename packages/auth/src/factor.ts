@@ -1,3 +1,4 @@
+import { recoveryWait, type RecoveryWaits } from '@householdr/application';
 import { sessions, verifications } from '@householdr/db';
 import { eq, like } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -25,6 +26,15 @@ const factorChanges = [
 
 export type FactorChange = (typeof factorChanges)[number];
 
+/** Those that wait after a recovery with a code, whatever factor comes with them (ADR-0030 §2). */
+const waitingChanges: readonly FactorChange[] = [
+  'email',
+  'remove-passkey',
+  'two-factor-on',
+  'two-factor-off',
+  'recovery-codes',
+];
+
 /** What a change's request carries to show it comes from the account's holder (ADR-0028 §3). */
 export interface Factor {
   /** The account's password, with `code` while two-factor is on. */
@@ -43,6 +53,7 @@ export interface Factor {
 }
 
 export type FactorFailure =
+  | RecoveryWaits
   /** None came with the change: the page asks for one. */
   | { ok: false; error: 'factor' }
   /** The password is wrong. */
@@ -107,7 +118,8 @@ export async function factorChallenge(
  * of the factors it had before: a passkey, or its password, with a code from its app or a recovery
  * code while two-factor is on (ADR-0028 §3). It signs nothing in: the session the check makes ends
  * at once, and `session` stays as it was. A wrong password or code counts as at sign-in, and a
- * passkey's challenge, or a recovery code, is used up (ADR-0010 §2).
+ * passkey's challenge, or a recovery code, is used up (ADR-0010 §2). A change that waits after a
+ * recovery is refused before anything is checked (ADR-0030 §2).
  */
 export async function checkFactor(
   context: SignInContext,
@@ -115,6 +127,11 @@ export async function checkFactor(
   change: FactorChange,
   factor: Factor,
 ): Promise<{ ok: true } | FactorFailure> {
+  if (waitingChanges.includes(change)) {
+    if (await recoveryWait(context, session.accountId)) {
+      return { ok: false, error: 'recovery-wait' };
+    }
+  }
   if (given(factor.passkey)) {
     const confirmed = await passkeyFactor(context, session, change, factor);
     return confirmed ? { ok: true } : { ok: false, error: 'passkey' };

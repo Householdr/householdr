@@ -209,9 +209,10 @@ This lifts it again, always:
 docker compose exec worker /nodejs/bin/node build/operator.js lift --account <id>
 ```
 
-The account signs in as before. If it was the head of a household that went on, it is an adult member
-there now, and a head can propose it as head again. Lifting doesn't reopen a household that was
-closed.
+The account signs in as before. Have them choose a new password with “Forgot your password?”, then
+remove passkeys they don't recognise, sign out all other devices and make new recovery codes. If it
+was the head of a household that went on, it is an adult member there now, and a head can propose it
+as head again. Lifting doesn't reopen a household that was closed.
 
 These list the suspensions there are, to review them every month:
 

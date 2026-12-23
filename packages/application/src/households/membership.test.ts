@@ -109,35 +109,41 @@ describe('membership (ADR-0017 §2)', () => {
   it('is the account’s member in the household, with two factors once it has a passkey', async () => {
     const robin = await newAccount();
     const id = await household(robin);
-    const head = await membership({ db }, robin, id);
+    const head = await membership({ db, clock }, robin, id);
     expect(head).toMatchObject({ role: 'head', hasAccount: true, twoFactor: false });
     await addPasskey(robin);
-    expect(await membership({ db }, robin, id)).toMatchObject({ twoFactor: true });
+    expect(await membership({ db, clock }, robin, id)).toMatchObject({ twoFactor: true });
   });
 
   it('has two factors with a password once TOTP is on, and not before (ADR-0010 §3)', async () => {
     const robin = await newAccount();
     const id = await household(robin);
     await addPassword(robin);
-    expect(await membership({ db }, robin, id)).toMatchObject({ role: 'head', twoFactor: false });
+    expect(await membership({ db, clock }, robin, id)).toMatchObject({
+      role: 'head',
+      twoFactor: false,
+    });
     await setTotp(robin, true);
-    expect(await membership({ db }, robin, id)).toMatchObject({ role: 'head', twoFactor: true });
+    expect(await membership({ db, clock }, robin, id)).toMatchObject({
+      role: 'head',
+      twoFactor: true,
+    });
     await setTotp(robin, false);
-    expect(await membership({ db }, robin, id)).toMatchObject({ twoFactor: false });
+    expect(await membership({ db, clock }, robin, id)).toMatchObject({ twoFactor: false });
   });
 
   it('has no two factors from TOTP without a password', async () => {
     const robin = await newAccount();
     const id = await household(robin);
     await setTotp(robin, true);
-    expect(await membership({ db }, robin, id)).toMatchObject({ twoFactor: false });
+    expect(await membership({ db, clock }, robin, id)).toMatchObject({ twoFactor: false });
   });
 
   it('is nothing for an account outside the household, or an id that isn’t one', async () => {
     const id = await household(await newAccount());
-    expect(await membership({ db }, await newAccount(), id)).toBeNull();
-    expect(await membership({ db }, await newAccount(), crypto.randomUUID())).toBeNull();
-    expect(await membership({ db }, await newAccount(), "x' or 1=1 --")).toBeNull();
+    expect(await membership({ db, clock }, await newAccount(), id)).toBeNull();
+    expect(await membership({ db, clock }, await newAccount(), crypto.randomUUID())).toBeNull();
+    expect(await membership({ db, clock }, await newAccount(), "x' or 1=1 --")).toBeNull();
   });
 });
 
@@ -237,7 +243,7 @@ describe('viewHousehold (ADR-0007 §1, ADR-0018 §3)', () => {
     const robin = await newAccount();
     const id = await household(robin);
     await addMembers(id, { name: 'Sam', role: 'child' }, { name: 'Alex', role: 'adult' });
-    const member = await membership({ db }, robin, id);
+    const member = await membership({ db, clock }, robin, id);
     if (!member) throw new Error('Not a member');
     const view = await viewHousehold({ db, clock, householdId: id, member });
     expect(view).toMatchObject({

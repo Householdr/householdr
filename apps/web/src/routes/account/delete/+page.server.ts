@@ -8,6 +8,7 @@ import {
 import { holdForDeletion, signedInRecently, signOut, type Session } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The page exists while signing in does (CODE-20), for whoever is signed in. */
@@ -44,6 +45,7 @@ export const load = (async ({ locals }) => {
     agreed,
     confirm,
     expected,
+    waitDays: await recoveryWaitDays(locals),
     leftBefore: former.ok && former.households.length > 0,
     // One being made, or not downloaded yet, which goes with the account.
     exportWaits:
@@ -74,6 +76,8 @@ export const actions = {
     if (result.error === 'signed-out') redirect(303, '/sign-in');
     // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6).
     if (result.error === 'not-recent') redirect(303, '/account/delete');
+    // After a recovery with a code, the page says from when it works (ADR-0030 §2).
+    if (result.error === 'recovery-wait') redirect(303, '/account/delete');
     // The choice stays chosen (UI-10).
     const again = result.error === 'changed' ? shownAgain + 1 : shownAgain;
     return fail(result.error === 'invalid' ? 400 : 409, {

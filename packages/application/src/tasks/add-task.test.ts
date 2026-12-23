@@ -55,9 +55,10 @@ const founded = async (twoFactor = true, now = morning) => {
     },
   );
   if (!result.ok) throw new Error(`Not created: ${result.error}`);
-  const member = await membership({ db }, account.id, result.householdId);
+  const clock = settableClock(now);
+  const member = await membership({ db, clock }, account.id, result.householdId);
   if (!member) throw new Error('Not a member');
-  return { db, clock: settableClock(now), householdId: result.householdId, member };
+  return { db, clock, householdId: result.householdId, member };
 };
 
 /** The household's tasks as stored, with their schedules' rules. */

@@ -99,6 +99,7 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
       // The only adult with an account.
       successors: [],
       expected: 'closes',
+      waitDays: null,
       support: { name: '1712', phone: '1712', website: 'https://www.1712.be' },
     });
   });
@@ -151,6 +152,7 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
     expect(await opened({ membership: head })).toMatchObject({
       successors: [],
       expected: 'closes',
+      waitDays: null,
     });
     // Sent from a page opened before that was so, it asks once more, with the choice kept (UI-10).
     expect(await leave({ membership: head }, 'name', '')).toMatchObject({

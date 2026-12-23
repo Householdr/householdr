@@ -151,16 +151,41 @@ describe('the new-password page (ADR-0010 §8)', () => {
 
   it('says beforehand whether the link still works, and whose account it is for', async () => {
     const { email, token } = await linked();
-    expect(await opened(token)).toEqual({ account: email, code: false, passkey: false });
-    expect(await opened('not-a-token')).toEqual({ account: null, code: false, passkey: false });
-    expect(await opened(undefined)).toEqual({ account: null, code: false, passkey: false });
+    expect(await opened(token)).toEqual({
+      account: email,
+      code: false,
+      undoes: false,
+      passkey: false,
+    });
+    expect(await opened('not-a-token')).toEqual({
+      account: null,
+      code: false,
+      undoes: false,
+      passkey: false,
+    });
+    expect(await opened(undefined)).toEqual({
+      account: null,
+      code: false,
+      undoes: false,
+      passkey: false,
+    });
     await submit(token, newPassword);
-    expect(await opened(token)).toEqual({ account: null, code: false, passkey: false });
+    expect(await opened(token)).toEqual({
+      account: null,
+      code: false,
+      undoes: false,
+      passkey: false,
+    });
   });
 
   it('also takes a new passkey for an account that has one, while both flags are on (CODE-20)', async () => {
     const { email, token } = await linked(false, true);
-    expect(await opened(token)).toEqual({ account: email, code: false, passkey: true });
+    expect(await opened(token)).toEqual({
+      account: email,
+      code: false,
+      undoes: false,
+      passkey: true,
+    });
     for (const off of ['sign-in', 'passkeys']) {
       const flags = { 'password-reset': true, 'sign-in': true, passkeys: true, [off]: false };
       expect(await opened(token, flags)).toMatchObject({ account: email, passkey: false });
@@ -224,8 +249,18 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
 
   it('asks for a code, once the link is known to work', async () => {
     const { email, token } = await linked(true);
-    expect(await opened(token)).toEqual({ account: email, code: true, passkey: false });
-    expect(await opened('not-a-token')).toEqual({ account: null, code: false, passkey: false });
+    expect(await opened(token)).toEqual({
+      account: email,
+      code: true,
+      undoes: false,
+      passkey: false,
+    });
+    expect(await opened('not-a-token')).toEqual({
+      account: null,
+      code: false,
+      undoes: false,
+      passkey: false,
+    });
   });
 
   it('keeps the link without a code, or with a wrong one, and never sends it back', async () => {
@@ -244,7 +279,12 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
     expect(JSON.stringify(refused.returned)).not.toContain(wrong);
     expect(JSON.stringify(refused.returned)).not.toContain(newPassword);
     for (const { remove } of [missing, refused]) expect(remove).not.toHaveBeenCalled();
-    expect(await opened(token)).toEqual({ account: email, code: true, passkey: false });
+    expect(await opened(token)).toEqual({
+      account: email,
+      code: true,
+      undoes: false,
+      passkey: false,
+    });
     // The old password is still the one: it gets as far as the code.
     expect(await signInWithPassword(test.context, { email, password }, client)).toMatchObject({
       error: 'needs-code',
