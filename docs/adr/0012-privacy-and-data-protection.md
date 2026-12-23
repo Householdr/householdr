@@ -517,8 +517,8 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   deletion is **cancelled**, and the other heads can start again.
 > - In a household that has **closed**, nobody becomes head when a membership ends, and the 14 days
 >   run on.
-> - The activity log shows only a head's own starting, confirming and cancelling. A deletion that
->   ends in another way gives no entry.
+> - The activity log shows only a head's own starting, confirming, cancelling and restoring. A
+>   deletion that ends in another way gives no entry.
 
 ### 7. Children
 

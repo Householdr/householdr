@@ -38,7 +38,8 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }, testInfo) => {
       const { id, alex } = await household(accounts, account, testInfo);
-      await signIn(page, account, `/households/${id}/settings`);
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/settings`);
       await page.getByRole('link', { name: 'Delete the household' }).click();
       await expect(page).toHaveTitle('Delete Ash Lane · Householdr');
       await expect(page.getByText('That means: Alex.')).toBeVisible();
@@ -51,7 +52,8 @@ for (const javaScriptEnabled of [true, false]) {
 
       const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
       const other = await device.newPage();
-      await signIn(other, alex, `/households/${id}/notifications`);
+      await signIn(other, alex, `/households/${id}`);
+      await other.goto(`/households/${id}/notifications`);
       await expect(other.getByText('A head has started deleting the household.')).toBeVisible();
       await other.goto(`/households/${id}`);
       const asked = other.getByRole('region', { name: 'The household is being deleted' });
@@ -84,13 +86,15 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }, testInfo) => {
       const { id, alex } = await household(accounts, account, testInfo);
-      await signIn(page, account, `/households/${id}/delete`);
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/delete`);
       await page.getByRole('button', { name: 'Start deleting the household' }).click();
       await expect(page.getByText('Still to agree: Alex.')).toBeVisible();
 
       const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
       const other = await device.newPage();
-      await signIn(other, alex, `/households/${id}/step-down`);
+      await signIn(other, alex, `/households/${id}`);
+      await other.goto(`/households/${id}/step-down`);
       await expect(other.getByText('so it closes when you step down')).toBeVisible();
       await expect(
         other.getByRole('button', { name: 'Step down and close the household' }),
@@ -115,7 +119,8 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   account,
 }, testInfo) => {
   const { id } = await household(accounts, account, testInfo);
-  await signIn(page, account, `/households/${id}/delete`);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/delete`);
   await accounts.signedInLongAgo(account.email);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Start deleting' })).toHaveCount(0);
@@ -140,7 +145,8 @@ test('nothing shows while its flag is off (CODE-20)', async ({
 }, testInfo) => {
   const { id } = await household(accounts, account, testInfo);
   await forceFlags(context, baseURL, { ...flags, 'household-deletion': false });
-  await signIn(page, account, `/households/${id}/settings`);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/settings`);
   await expect(page.getByRole('link', { name: 'Back to the household' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Delete the household' })).toHaveCount(0);
   expect((await page.goto(`/households/${id}/delete`))?.status()).toBe(404);
