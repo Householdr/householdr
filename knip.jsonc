@@ -10,6 +10,8 @@
       // Read, not run: the config finds the inlang project from the working directory and writes
       // the pseudo-locale's copy there (ADR-0016 §5).
       "vite": { "config": [], "entry": ["vite.config.ts"] },
+      // Linked from src/error.html, which knip doesn't read.
+      "entry": ["static/error.css"],
     },
   },
 }
