@@ -3970,6 +3970,10 @@
     "note": "Under the legend: {day} is the day their membership ended, such as 8 October 2026. It tells two households with the same name, or two stays in one, apart.",
     "needsReview": ["nl"]
   },
+  "account.former-closed": {
+    "note": "Instead of the choice, for a household that has closed since the person left it. It is deleted 14 days after it closed.",
+    "needsReview": ["nl"]
+  },
   "account.former-save": {
     "note": "Button that saves the choice for one household, {household} being its name.",
     "needsReview": ["nl"]

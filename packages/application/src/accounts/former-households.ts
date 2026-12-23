@@ -21,6 +21,8 @@ export interface FormerHousehold {
   /** Their former membership: one for each time they left. */
   member: string;
   household: string;
+  /** Whether it is closed, so nobody can open it any more, until it is deleted. */
+  closed: boolean;
   /** The name they had there. */
   name: string;
   /** The day they left, in the household's time zone. */
@@ -45,6 +47,7 @@ async function formerIn(tx: Transaction, account: string): Promise<FormerHouseho
       householdId: households.id,
       member: members.id,
       household: households.name,
+      closedAt: households.closedAt,
       timeZone: households.timeZone,
       name: members.name,
       leftAt: members.leftAt,
@@ -55,11 +58,12 @@ async function formerIn(tx: Transaction, account: string): Promise<FormerHouseho
     .innerJoin(households, eq(households.id, members.householdId))
     .where(eq(members.formerAccountId, account))
     .orderBy(desc(members.leftAt), members.id);
-  return rows.map(({ timeZone, leftAt, showsName, ...row }) => {
+  return rows.map(({ timeZone, closedAt, leftAt, showsName, ...row }) => {
     if (!leftAt) throw new Error('A former member who hasn’t left.');
     const left = Temporal.Instant.fromEpochMilliseconds(leftAt.getTime());
     return {
       ...row,
+      closed: closedAt !== null,
       leftOn: householdDate(left, timeZone).toString(),
       shownAs: showsName ? 'name' : 'former member',
     };
@@ -72,7 +76,7 @@ type FormerHouseholdsResult =
 /**
  * The households the account has left or was removed from, by name, with how the history of each
  * shows the person (ADR-0018 §2, clarifications), until the household is deleted. Of a household it
- * gives nothing but its name.
+ * gives nothing but its name and whether it is closed.
  */
 export async function formerHouseholdsOf(context: AccountContext): Promise<FormerHouseholdsResult> {
   if (!isOwn(context)) return { ok: false, error: 'not-allowed' };

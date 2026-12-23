@@ -1404,6 +1404,7 @@
   "account.former-intro": "Jij kiest hoe de geschiedenis van elk van deze huishoudens je toont. Niemand daar krijgt een bericht als je dat verandert, maar ze kunnen het wel zien, en e-mails en pushmeldingen die al verstuurd zijn, houden de naam die erin stond.",
   "account.former-legend": "Hoe moet de geschiedenis van {household} je tonen?",
   "account.former-until": "Je was er lid van tot {day}.",
+  "account.former-closed": "{household} is gesloten: niemand kan het nog openen. Het verdwijnt uit deze lijst zodra het verwijderd is.",
   "account.former-save": "Bewaren voor {household}",
   "account.former-shows-former": "De geschiedenis van {household} toont je als ‘Voormalig lid’.",
   "account.former-shows-name": "De geschiedenis van {household} toont je onder je naam.",

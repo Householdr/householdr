@@ -126,7 +126,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(asFormer(page)).toBeChecked();
     });
 
-    test('a household that closed since stays, and can still be changed', async ({
+    test('a household that closed since stays, with nothing to choose', async ({
       page,
       browser,
       accounts,
@@ -145,13 +145,13 @@ for (const javaScriptEnabled of [true, false]) {
         await device.close();
       }
 
-      await asName(page).check();
-      await save(page);
-      await expect(sectionOf(page).getByRole('status')).toHaveText(
-        'The history of Ash Lane shows you under your name.',
-      );
       await page.goto('/account');
-      await expect(asName(page)).toBeChecked();
+      await expect(sectionOf(page)).toContainText(
+        'Ash Lane is closed: nobody can open it any more. It leaves this list once it is deleted.',
+      );
+      await expect(sectionOf(page).getByRole('radio')).toHaveCount(0);
+      await expect(sectionOf(page).getByRole('button')).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(page, 'a closed household');
     });
   });
 }

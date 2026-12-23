@@ -39,6 +39,8 @@ export function useFormerHouseholds(
         householdId,
         member,
         version: former.version,
+        /** Of one that is closed there is nothing to choose, only this to say. */
+        closed: former.closed ? m['account.former-closed']({ household }) : undefined,
         legend: m['account.former-legend']({ household }),
         until: m['account.former-until']({ day: dayText(former.leftOn, data().locale) }),
         save: m['account.former-save']({ household }),

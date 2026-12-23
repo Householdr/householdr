@@ -1404,6 +1404,7 @@
   "account.former-intro": "You decide how the history of each of these households shows you. Nobody there gets a message when you change it, but they can see it, and e-mails and push notifications already sent keep the name they had.",
   "account.former-legend": "How should the history of {household} show you?",
   "account.former-until": "You were in it until {day}.",
+  "account.former-closed": "{household} is closed: nobody can open it any more. It leaves this list once it is deleted.",
   "account.former-save": "Save for {household}",
   "account.former-shows-former": "The history of {household} shows you as “Former member”.",
   "account.former-shows-name": "The history of {household} shows you under your name.",

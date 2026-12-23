@@ -69,6 +69,7 @@ describe('formerHouseholdsOf (ADR-0018 §2, clarifications)', () => {
         householdId: h.householdId,
         member: h.alex,
         household: 'Ash Lane',
+        closed: false,
         name: 'Alex',
         leftOn: '2026-10-08',
         shownAs: 'former member',
@@ -92,11 +93,12 @@ describe('formerHouseholdsOf (ADR-0018 §2, clarifications)', () => {
     expect(await listed({ db, account: await accountOf(h, h.robin) })).toEqual([]);
   });
 
-  it('lists one that closed since like any other, until it is deleted', async () => {
+  it('lists one that closed since, as closed, until it is deleted', async () => {
     const { h, alex } = await leftBy();
     const before = await listed(alex);
     await h.inIt((tx) => tx.update(households).set({ closedAt: new Date() }));
-    expect(await listed(alex)).toEqual(before);
+    expect(await listed(alex)).toEqual(before.map((one) => ({ ...one, closed: true })));
+    // A page opened before it closed can still send a choice.
     expect(
       await changeShownAs(alex, { ...before[0], household: h.householdId, shownAs: 'name' }),
     ).toEqual({ ok: true });
