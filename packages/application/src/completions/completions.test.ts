@@ -6,6 +6,7 @@ import {
   completions,
   members,
   occurrences,
+  taskConstraints,
   tasks,
   type Database,
 } from '@householdr/db';
@@ -206,6 +207,56 @@ describe('completeOccurrence (ADR-0006 §4)', () => {
     );
     await completed(h.adult, robins);
     expect(await logged(h)).toHaveLength(1);
+  });
+
+  it('refuses a pick-up a task’s rules are against, only to whoever may know (ADR-0002 §4)', async () => {
+    const h = await household();
+    /** Excludes `memberId` from the task of `occurrence`. */
+    const exclude = (occurrence: string, memberId: string) =>
+      h.inIt(async (tx) => {
+        const [row] = await tx
+          .select({ taskId: occurrences.taskId })
+          .from(occurrences)
+          .where(eq(occurrences.id, occurrence));
+        if (!row) throw new Error('No occurrence');
+        await tx.insert(taskConstraints).values({
+          householdId: h.householdId,
+          taskId: row.taskId,
+          memberId,
+          constraint: 'excluded',
+        });
+      });
+    const occurrence = await occurrenceOf(h, 'Robin');
+    await exclude(occurrence, h.alex);
+    const refused = { ok: false, error: 'not-for-them', members: [h.alex] };
+    expect(await completeOccurrence(h.adult, { occurrence })).toEqual(refused);
+    expect(await completeOccurrence(h.head, { occurrence, doers: [h.alex, h.samId] })).toEqual(
+      refused,
+    );
+    expect(await statusOf(h, occurrence)).toBe('open');
+    // A head without a second factor sees no rules, so nothing tells them of one either.
+    const { head } = h;
+    const { completionId } = (await completeOccurrence(
+      { ...head, member: { ...head.member, twoFactor: false } },
+      { occurrence, doers: [h.alex] },
+    )) as { completionId: string };
+    expect(await undoCompletion(h.head, { completion: completionId })).toEqual({ ok: true });
+    // Nor does anything tell Sam, whose entry for Alex is recorded as any other.
+    expect(await completeOccurrence(h.sam, { occurrence, doers: [h.alex] })).toMatchObject({
+      ok: true,
+    });
+    // Together with its assignee, or their own, it isn't a pick-up.
+    const [shared, own] = [await occurrenceOf(h, 'Robin'), await occurrenceOf(h, 'Kim')];
+    await h.inIt((tx) => tx.delete(taskConstraints));
+    await exclude(shared, h.alex);
+    expect(
+      await completeOccurrence(h.adult, { occurrence: shared, doers: [h.alex, h.robin] }),
+    ).toMatchObject({ ok: true });
+    await h.inIt((tx) => tx.delete(taskConstraints));
+    await exclude(own, h.kim);
+    expect(await completeOccurrence(h.head, { occurrence: own, doers: [h.kim] })).toMatchObject({
+      ok: true,
+    });
   });
 
   it('credits each who did it together at their own cost, and logs it for the others', async () => {

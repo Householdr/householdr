@@ -18,6 +18,7 @@ import type { HouseholdContext } from '../households/membership';
 import { balancesOf } from '../ledger/balances';
 import { householdBurdens } from '../burdens/household-burdens';
 import { notify } from '../notifications/notify';
+import { rulesAgainst } from '../tasks/rules-against';
 import { planningOf } from './planning';
 
 const id = v.pipe(v.string(), v.uuid());
@@ -109,6 +110,8 @@ type ProposeSwapResult =
   | { ok: false; error: 'not-found' }
   /** Done, or in a plan that isn't published or whose week is over. */
   | { ok: false; error: 'not-swappable' }
+  /** The rules of the task asked for keep it from the proposer, whom only this tells. */
+  | { ok: false; error: 'not-for-them' }
   /** It is offered in another swap that waits for an answer already. */
   | { ok: false; error: 'already-proposed' };
 
@@ -118,7 +121,9 @@ type ProposeSwapResult =
  * nothing (a hand-off). `to` accepts or declines it, and is told (ADR-0014 §2, clarification). A
  * head proposing for a profile without an account is logged (ADR-0018 §5). It holds the
  * household's planning lock, as leaving does, so that a member leaving at the same moment leaves
- * first and isn't offered a swap that would wait for them (ADR-0019 §6).
+ * first and isn't offered a swap that would wait for them (ADR-0019 §6). It refuses a task whose
+ * rules keep it from the proposer. When they keep `give` from `to`, it says nothing: only heads see
+ * constraints, so `to` learns that themselves when they accept (ADR-0002 §5, clarification).
  */
 export async function proposeSwap(
   context: HouseholdContext,
@@ -145,6 +150,9 @@ export async function proposeSwap(
     if (take && (!taken || taken.memberId !== to)) return { ok: false, error: 'not-found' };
     if (!given.live || (taken && (!taken.live || taken.planId !== given.planId))) {
       return { ok: false, error: 'not-swappable' };
+    }
+    if (taken && (await rulesAgainst(tx))(taken.taskId, from, taken.weekStart)) {
+      return { ok: false, error: 'not-for-them' };
     }
     const [added] = await tx
       .insert(swaps)
@@ -176,7 +184,12 @@ type AnswerSwapResult =
   | { ok: false; error: 'invalid' }
   /** No swap waiting for an answer with that id in the household: answered already, say. */
   | { ok: false; error: 'not-found' }
-  /** An occurrence in it was done, moved or its week ended since: it is void now. */
+  /**
+   * The rules of the task offered keep it from the member it is proposed to, whom only this tells.
+   * The swap still waits, to be declined.
+   */
+  | { ok: false; error: 'not-for-them' }
+  /** It can no longer go through, never why: it is void now. */
   | { ok: false; error: 'gone' };
 
 /**
@@ -188,6 +201,11 @@ type AnswerSwapResult =
  * its proposer that it no longer applies, never why (ADR-0019 §6; ADR-0014 §2, clarification),
  * unless it only lapsed with its week or its plan: nothing in it changed, so it tells nobody. A
  * head answering for a profile without an account is logged (ADR-0018 §5).
+ *
+ * A task's rules count too, and only heads see constraints (ADR-0002 §5, clarification). When they
+ * keep `give` from the member accepting, that member is told and nothing changes, so the proposer
+ * sees a swap nobody answered yet. When they keep `take` from the proposer, set since the offer, the
+ * swap becomes void as for any other reason, so the member accepting can't tell which it was.
  */
 export async function answerSwap(
   context: HouseholdContext,
@@ -253,7 +271,7 @@ export async function answerSwap(
       await answered('void');
       // Its proposer is told only when one of its occurrences changed since: done, moved or gone
       // (ADR-0014 §2, clarification). One that lapsed as its week ended or its plan settled closes
-      // silently: nothing in it changed, so "one of its tasks changed" would be untrue.
+      // silently: nothing in it changed.
       const changed = (row: typeof given, member: string) =>
         row === undefined || row.open === 'done' || row.memberId !== member;
       if (
@@ -262,6 +280,15 @@ export async function answerSwap(
       ) {
         await tell('swap.closed');
       }
+      return { ok: false, error: 'gone' };
+    }
+    const againstRule = await rulesAgainst(tx);
+    if (againstRule(given.taskId, swap.toMember, given.weekStart)) {
+      return { ok: false, error: 'not-for-them' };
+    }
+    if (taken && againstRule(taken.taskId, swap.fromMember, taken.weekStart)) {
+      await answered('void');
+      await tell('swap.closed');
       return { ok: false, error: 'gone' };
     }
     // Each at their own cost: their own burden (ADR-0003 §1).

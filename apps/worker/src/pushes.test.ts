@@ -157,7 +157,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     );
     // Never why, nor who (ADR-0018 §8).
     expect(said({ kind: 'swap.closed', week, give: { name: 'Vacuum' } })).toBe(
-      'Your offer of Vacuum no longer applies: one of its tasks changed.',
+      'Your offer of Vacuum no longer applies.',
     );
   });
 
@@ -183,7 +183,7 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       'Alex accepted your offer of Vacuum the floors.',
     );
     expect(said({ kind: 'swap.closed', week, give })).toBe(
-      'Your offer of Vacuum the floors no longer applies: one of its tasks changed.',
+      'Your offer of Vacuum the floors no longer applies.',
     );
     const until = Temporal.PlainDateTime.from('2026-10-13T19:30');
     expect(said({ kind: 'reminder.due', tasks: [{ template: 'cook-dinner', until }] })).toBe(

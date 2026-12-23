@@ -167,7 +167,7 @@ describe('morningEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(text).toContain(
       [
         '- 2 tasks in your plan changed.',
-        `- Your offer of ${give.slice(0, 49)}… no longer applies: one of its tasks changed.`,
+        `- Your offer of ${give.slice(0, 49)}… no longer applies.`,
       ].join('\n'),
     );
   });
