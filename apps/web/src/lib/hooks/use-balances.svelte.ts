@@ -61,10 +61,10 @@ const rates: Record<RebalancePreset, () => string> = {
 
 /**
  * What the balances page needs besides its data (CODE-9): every member's balance and each week's
- * and correction's change in whole points with their sign, such as "-80 points" (ADR-0002 §6, clarification), and
- * weeks, in the page's language with the account's conventions (ADR-0008 §6, UI-22), and how fast
- * this household evens balances out (§3); and the former members' frozen ones, by name or as
- * "Former member", as each chose (ADR-0005 §4, ADR-0018 §2, clarifications).
+ * and correction's change in whole points with their sign, such as "-80 points" (ADR-0002 §6,
+ * clarification), and weeks, in the page's language with the account's conventions (ADR-0008 §6,
+ * UI-22), and how fast this household evens balances out (§3); and the former members' frozen ones,
+ * by name or as "Former member", as each chose (ADR-0005 §4, ADR-0018 §2, clarifications).
  */
 export function useBalances(
   data: () => {

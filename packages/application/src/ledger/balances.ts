@@ -119,8 +119,9 @@ const roleOrder: Record<Role, number> = { head: 0, adult: 1, child: 2 };
  * separately, so the weeks may not add up to it exactly. The history is what each settled week
  * changed the balance by, and the heads' corrections with who, what and why (§7), and nothing else:
  * what a member owed and did would tell their share and how hard they find their tasks, which stay
- * private (ADR-0018 §4, ADR-0003 §5), so neither is kept. It goes back to the household's first settled week: the 3-month limit on detailed history
- * is our hosted service's free plan's (ADR-0013 §3), which the core doesn't know about.
+ * private (ADR-0018 §4, ADR-0003 §5), so neither is kept. It goes back to the household's first
+ * settled week: the 3-month limit on detailed history is our hosted service's free plan's (ADR-0013
+ * §3), which the core doesn't know about.
  */
 export async function householdBalances(
   context: HouseholdContext,
@@ -148,7 +149,6 @@ export async function householdBalances(
       .orderBy(desc(members.leftAt), asc(members.id));
     const balances = await balancesOf(tx);
     const by = alias(members, 'by');
-    // Weeks are settled in order, so the order entries were posted in is also that of the weeks.
     const entries = await tx
       .select({
         id: ledgerEntries.id,
@@ -163,7 +163,14 @@ export async function householdBalances(
       .from(ledgerEntries)
       .leftJoin(plans, eq(plans.weekStart, ledgerEntries.week))
       .leftJoin(by, eq(by.id, ledgerEntries.correctedBy))
-      .orderBy(desc(ledgerEntries.at), desc(ledgerEntries.week), desc(ledgerEntries.id));
+      .orderBy(desc(ledgerEntries.at), desc(ledgerEntries.id));
+    // Newest first, a week by its end and a correction by its day, not by when a week was settled, as
+    // nothing keeps weeks from being settled out of order. On the day a week ends, the next one's
+    // first, a correction was made after it; those of one day stay in the order they were made.
+    const dayOf = (entry: BalanceChange) => (entry.kind === 'settlement' ? entry.end : entry.day);
+    const newestFirst = (a: BalanceChange, b: BalanceChange) =>
+      Temporal.PlainDate.compare(dayOf(b), dayOf(a)) ||
+      Number(a.kind === 'settlement') - Number(b.kind === 'settlement');
     const shown = ({ id, at, start, end, by, reason, ...entry }: (typeof entries)[number]) => {
       const change = wholePoints(entry.change);
       if (start !== null && end !== null) {
@@ -182,7 +189,10 @@ export async function householdBalances(
     };
     const balanceOf = (id: string) => ({
       balance: wholePoints(balances.get(id) ?? 0),
-      history: entries.filter((entry) => entry.member === id).map(shown),
+      history: entries
+        .filter((entry) => entry.member === id)
+        .map(shown)
+        .sort(newestFirst),
     });
     return {
       ok: true as const,

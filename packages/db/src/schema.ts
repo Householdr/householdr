@@ -1455,8 +1455,9 @@ export type LedgerKind = 'settlement' | 'correction';
  * member (§1), posted once the week is over: one per member and week. Neither what they owed nor
  * what they did is kept, as both would tell their share and how hard they find their tasks
  * (ADR-0018 §4, ADR-0003 §5). A correction is by a head, for one of a fixed list of reasons, and its
- * id comes with the form, so that sending it twice posts it once (§7, clarification). An entry never changes and is never deleted while the household
- * exists: the app's role may only add and read them (`migrate.ts`).
+ * id comes with the form, so that sending it twice posts it once (§7, clarification). An entry never
+ * changes and is never deleted while the household exists: the app's role may only add and read them
+ * (`migrate.ts`).
  */
 export const ledgerEntries = pgTable(
   'ledger_entries',

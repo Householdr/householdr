@@ -756,7 +756,7 @@
       }
     }
   ],
-  "balances.history": "Wat het veranderde",
+  "balances.history": "Wat er veranderde",
   "balances.when": "Wanneer",
   "balances.change": "Verschil",
   "balances.no-history": "Nog niets: een week telt mee zodra ze voorbij is.",
@@ -1922,8 +1922,8 @@
   "correct-balance.points": "Hoeveel punten",
   "correct-balance.points-hint": "Een geheel getal van 1 tot {max}. Door die grens kan een tikfout de planningen niet in de war sturen.",
   "correct-balance.reason": "Waarom",
-  "correct-balance.not-logged": "Werk dat niet genoteerd was",
-  "correct-balance.logged-by-mistake": "Werk dat per vergissing genoteerd was",
+  "correct-balance.not-logged": "Werk dat niet afgevinkt was",
+  "correct-balance.logged-by-mistake": "Werk dat per vergissing afgevinkt was",
   "correct-balance.wrong-points": "De punten klopten niet",
   "correct-balance.agreed": "Iets wat we samen afspraken",
   "correct-balance.earlier-correction": "Een eerdere correctie rechtzetten",
