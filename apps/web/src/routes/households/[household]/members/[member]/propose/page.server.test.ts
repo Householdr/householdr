@@ -236,7 +236,10 @@ describe('stepping down (ADR-0018 §4, clarification)', () => {
       location: `/households/${householdId}?proposed`,
     });
     const { members } = await householdPage(locals);
-    expect(members.find(({ id }) => id === sam)?.headProposal).toEqual(expect.any(String));
+    expect(members.find(({ id }) => id === sam)?.headProposal).toEqual({
+      id: expect.any(String) as string,
+      stepsDown: true,
+    });
   });
 
   it('is at once while another head remains', async () => {

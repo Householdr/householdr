@@ -1,6 +1,11 @@
 # ADR-0018: Safety inside the household
 
-- **Status:** Accepted
+- **Status:** Accepted; in §6, for a child's profile without an account, that leaving a household
+  changes nothing for a guardian is superseded by
+  [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md); in §8 (clarification of
+  2026-12-22), that an account is closed when the person is invited again and that a paused household
+  isn't closed, and in §2, for 7 days after a recovery with a code, what can be done at once, are
+  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §2 (roles),

@@ -37,8 +37,8 @@ export type TaskWindow = TaskName & { start: Temporal.Instant; end: Temporal.Ins
  * only the task they offered: never who was on the other side, so never that they left, nor why
  * (ADR-0018 §8). That a member is no longer in the household names them as the household's history
  * does, none for a former member who didn't choose their name (ADR-0014 §2, clarification). Being
- * named or proposed as head needs nothing more: the reader is who was. A reminder names the reader's tasks to
- * do, soonest due first, and by when: none if they were removed since.
+ * named or proposed as head needs nothing more: the reader is who was. A reminder names the
+ * reader's tasks to do, soonest due first, and by when: none if they were removed since.
  */
 export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDateTime> =
   | { kind: 'plan.drafted' | 'plan.published'; week: PlanDays<Day> }
@@ -140,8 +140,9 @@ async function swapsOf(tx: Transaction, ids: string[]): Promise<Map<string, Swap
  * dropped, as a reminder's is once its task is done or its window closed (ADR-0014 §4,
  * clarification): a swap offer that has closed since, answered or no longer applying for whatever
  * reason, in which a leave overnight would otherwise show (ADR-0018 §8); and a naming as head that
- * its member has since taken on or declined, or left; and a proposal as head that is no longer open. The list keeps them, and an offer says it no
- * longer applies when opened (§2, clarification).
+ * its member has since taken on or declined, or left; and a proposal as head that is no longer
+ * open. The list keeps them, and an offer says it no longer applies when opened (§2,
+ * clarification).
  */
 export async function closedQuestions(
   tx: Transaction,

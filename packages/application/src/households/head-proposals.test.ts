@@ -159,7 +159,7 @@ describe('proposeHead (ADR-0010 §3, clarification)', () => {
       if (!view.ok) throw new Error('Not shown');
       return {
         asked: view.askedAsHead,
-        listed: view.members.flatMap(({ headProposal }) => headProposal ?? []),
+        listed: view.members.flatMap(({ headProposal }) => headProposal?.id ?? []),
         proposable: view.members.filter((member) => member.proposable).map(({ name }) => name),
       };
     };

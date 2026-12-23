@@ -92,6 +92,9 @@ test('the last head steps down for a successor, and can withdraw the question', 
   await expect(page).toHaveURL(`/households/${id}?proposed`);
 
   await expect(page.getByText('Asked to become head. Waiting for their answer.')).toBeVisible();
+  await expect(
+    page.getByText('The head who asked them steps down as head once they accept.'),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Withdraw the question to Alex' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Alex' })).toHaveText(
     'Alex is no longer asked to become head.',

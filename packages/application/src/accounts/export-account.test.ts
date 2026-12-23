@@ -7,6 +7,7 @@ import {
   completionCredits,
   completions,
   credentials,
+  headProposals,
   households,
   inHousehold,
   ledgerEntries,
@@ -426,6 +427,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         endsAt: new Date('2026-10-08T22:00:00Z'),
       });
       await tx.insert(taskConstraints).values({ ...own, taskId: windows, constraint: 'excluded' });
+      await tx.insert(headProposals).values({ ...own, proposedBy: h.robin, stepsDown: true });
       await tx
         .insert(comparisons)
         .values({ ...own, harderTaskId: windows, easierTaskId: h.dishes, answeredAt: at });
@@ -467,6 +469,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
       },
       absences: [{ firstDay: '2026-12-24', lastDay: '2026-12-26' }],
       unavailable: [{ firstDay: '2026-10-08', lastDay: '2026-10-08' }],
+      headProposals: [{ from: { name: 'Robin' }, to: { me: true }, stepsDown: true }],
       constraints: [{ task: 'Windows', constraint: 'excluded' }],
       oneOffTasksAdded: [{ task: 'Fix the shelf', date: '2026-10-20', deadline: '2026-10-22' }],
       completions: [

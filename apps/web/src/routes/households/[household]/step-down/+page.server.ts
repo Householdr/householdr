@@ -1,24 +1,11 @@
 import { stepDown, stepDownOptions } from '@householdr/application';
-import { signedInRecently } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { authContext } from '#lib/server/auth.js';
+import { signInContext } from '#lib/server/sign-in-context.js';
 import type { Actions, PageServerLoad } from './$types';
-
-/**
- * The household's context for the head stepping down; the guard has checked that they are one of its members
- * (ADR-0017 §2), and this whether their sign-in is recent, which it needs (ADR-0010 §6). The page
- * exists only while its release flag is on (CODE-20).
- */
-async function steppingDownContext(locals: App.Locals) {
-  if (!locals.flags['head-proposals'] || !locals.membership || !locals.session) error(404);
-  const context = await authContext();
-  const recentSignIn = await signedInRecently(context, locals.session);
-  return { db: context.db, clock: context.clock, ...locals.membership, recentSignIn };
-}
 
 /** What stepping down does, and for the last head, who can become head (ADR-0018 §4). */
 export const load = (async ({ locals }) => {
-  const result = await stepDownOptions(await steppingDownContext(locals));
+  const result = await stepDownOptions(await signInContext(locals, 'head-proposals'));
   if (!result.ok) error(403);
   const { household, expected, successors, needsTwoFactors, confirm } = result;
   return {
@@ -36,7 +23,7 @@ const sent = (value: FormDataEntryValue | null) => (typeof value === 'string' ? 
 export const actions = {
   // Steps down, at once or once the successor they ask accepts (ADR-0018 §4, clarification).
   default: async ({ locals, params, request }) => {
-    const context = await steppingDownContext(locals);
+    const context = await signInContext(locals, 'head-proposals');
     const form = await request.formData();
     // What the page they sent said, not what holds now, as for leaving (ADR-0018 §2).
     const [expected, successor] = [sent(form.get('expected')), sent(form.get('successor'))];

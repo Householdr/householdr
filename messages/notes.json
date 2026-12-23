@@ -546,6 +546,10 @@
     "note": "Browser tab title of the new-password page. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
   },
+  "reset.account": {
+    "note": "Below the title of the page to choose a new password or add a passkey: whose account it is for, by its e-mail address.",
+    "needsReview": ["nl"]
+  },
   "reset.password": {
     "note": "Label of the new password field.",
     "needsReview": ["nl"]
@@ -4552,6 +4556,10 @@
   },
   "household.head-proposed": {
     "note": "On the household's page, which only heads see: this member was asked to become head and hasn't answered (ADR-0010 §3, clarification).",
+    "needsReview": ["nl"]
+  },
+  "household.head-proposed-steps-down": {
+    "note": "After household.head-proposed, when the household's last head asked this member: that head stays head until the member accepts (ADR-0018 §4). Heads see it, usually the one who asked.",
     "needsReview": ["nl"]
   },
   "household.withdraw-head": {

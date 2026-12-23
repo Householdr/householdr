@@ -249,8 +249,11 @@
 
           {#if data.flags['head-proposals'] && member.headProposal}
             <p class="text-sm">{m['household.head-proposed']()}</p>
+            {#if member.headProposal.stepsDown}
+              <p class="text-sm">{m['household.head-proposed-steps-down']()}</p>
+            {/if}
             <form method="POST" action="?/withdrawHeadProposal" use:enhance>
-              <input type="hidden" name="proposal" value={member.headProposal} />
+              <input type="hidden" name="proposal" value={member.headProposal.id} />
               <input type="hidden" name="member" value={member.id} />
               <Button type="submit" variant="outline">
                 {m['household.withdraw-head']({ name: member.name })}

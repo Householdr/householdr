@@ -148,6 +148,14 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > **Clarification (2026-12-23):** *asked to become head* doesn't say who asks: the household's page
 > does. What is still waiting to be sent is dropped once the proposal is no longer open.
 
+> **Clarification (2026-12-23):** when a child's profile without an account becomes an adult's, its
+> other guardians in the household are told **in the app only**, without a choice
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)).
+
+> **Clarification (2026-12-23):** a **recovery with a code** and the end of an account's link to a
+> profile through a **new invitation** are each a security e-mail to that account's address
+> ([ADR-0030](0030-recovery-codes-for-every-account.md) §1, §3).
+
 ### 3. Preferences
 
 - Each member chooses, for each category, **how they receive it**: by push, by e-mail, both, or only

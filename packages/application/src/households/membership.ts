@@ -149,8 +149,11 @@ export interface HouseholdMember {
   correctable: boolean;
   /** Whether the viewer may propose them as head: a head, for an adult not yet asked (§3). */
   proposable: boolean;
-  /** The proposal that waits for their answer, which only heads see here (§3, clarification). */
-  headProposal: string | null;
+  /**
+   * The proposal that waits for their answer, and whether the head who made it steps down as they
+   * accept; only heads see it here (§3, clarification).
+   */
+  headProposal: { id: string; stepsDown: boolean } | null;
 }
 
 type ViewHouseholdResult =
@@ -257,7 +260,8 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
         invitationExpiresAt:
           expiresAt && Temporal.Instant.compare(expiresAt, now) > 0 ? expiresAt : null,
         proposable: mayPropose && !proposal,
-        headProposal: mayPropose ? (proposal?.id ?? null) : null,
+        headProposal:
+          mayPropose && proposal ? { id: proposal.id, stepsDown: proposal.stepsDown } : null,
         removable: can(context.member, { action: 'member.remove', member: seen }),
         // Whoever may correct anything may correct the name.
         correctable: can(context.member, { action: 'profile.name', member: seen }),
