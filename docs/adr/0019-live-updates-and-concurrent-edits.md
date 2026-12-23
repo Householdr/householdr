@@ -63,8 +63,9 @@ the plan, and household settings. Private data, such as burden answers, never pr
 - A comment line every 25 seconds keeps proxies from closing idle streams. Streams run over HTTP/2
   through the reverse proxy, so many open tabs don't hit the browser's per-site connection limit.
 
-> **Clarification (2026-12-23):** the server checks the session, the membership and the household again with every comment line, so a
-> stream closes at most 25 seconds after they end.
+> **Clarification (2026-12-23):** the server checks the session, the
+> membership and the household again with every comment line, so a stream closes at most 25 seconds
+> after they end.
 
 ### 4. Updates never pull the rug
 

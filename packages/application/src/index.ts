@@ -100,7 +100,8 @@ export {
 } from './households/membership';
 export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
-export { householdBalances, type MemberBalance, type SettledWeek } from './ledger/balances';
+export { householdBalances, type BalanceChange, type MemberBalance } from './ledger/balances';
+export { balanceToCorrect, correctBalance, type CorrectionField } from './ledger/correct-balance';
 export { settlePlanWeek } from './ledger/settle-plan-week';
 export { deleteExpiredNotifications, forgetListedReminders } from './notifications/expired';
 export { unsubscribe, unsubscribeLinkWorks } from './notifications/unsubscribe';
@@ -213,6 +214,7 @@ export type {
   Member,
   NotificationCategory,
   NotificationKind,
+  CorrectionReason,
   PastDay,
   Reason,
   RebalancePreset,
@@ -225,4 +227,13 @@ export { defaultFlags, flagValues } from './flags/values';
 export { logQueueErrors } from './queue-errors';
 // The apps open the database and the job queue here, to put them into their contexts (ADR-0023 §4);
 // only use cases and `auth` query the one and queue jobs on the other.
-export { connect, jobQueue, type Database, type JobQueue, type Jobs } from '@householdr/db';
+export {
+  connect,
+  jobQueue,
+  listenForChanges,
+  type Change,
+  type Database,
+  type JobQueue,
+  type Jobs,
+} from '@householdr/db';
+export { hears } from './hears';
