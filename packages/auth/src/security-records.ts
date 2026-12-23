@@ -39,7 +39,6 @@ export async function recordDeviceApproval(
   await db.insert(securityRecords).values({
     kind: 'device-approval',
     accountId,
-    approvedBy: accountId,
     occurredAt: asDate(clock.now()),
     ipAddress: address,
     browser: device.browser,

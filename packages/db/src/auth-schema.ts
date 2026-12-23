@@ -185,8 +185,6 @@ export const securityRecords = auth.table(
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),
     kind: text().$type<SecurityRecordKind>().notNull().default('sign-in'),
-    /** Who approved the device; nobody once their account is gone. */
-    approvedBy: uuid().references(() => accounts.id, { onDelete: 'set null' }),
     occurredAt: timestamp({ withTimezone: true }).notNull(),
     /** Kept here only: a session has none (ADR-0012 §2, clarification). */
     ipAddress: text().notNull(),
@@ -196,11 +194,6 @@ export const securityRecords = auth.table(
   },
   (t) => [
     check('security_records_kind', sql`${t.kind} in ('sign-in', 'device-approval')`),
-    check(
-      'security_records_approved_by',
-      sql`${t.kind} = 'device-approval' or ${t.approvedBy} is null`,
-    ),
-    index('security_records_approved_by').on(t.approvedBy),
     index('security_records_account').on(t.accountId, t.occurredAt),
     index('security_records_occurred_at').on(t.occurredAt),
   ],

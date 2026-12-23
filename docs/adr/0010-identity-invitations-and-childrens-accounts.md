@@ -203,7 +203,8 @@ Rules:
 
 > **Clarification (2026-12-23):** the approver isn't told whether both devices are on the same
 > network. Comparing the code does the work. This replaces that part of the clarification above, and
-> what [ADR-0017](0017-security-baseline.md) §5 says of it.
+> what [ADR-0017](0017-security-baseline.md) §5 says of it. An approval the new device hasn't collected
+> also lapses when the approver signs out all other devices (§6).
 
 ### 5. Invitations
 
