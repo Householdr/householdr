@@ -56,14 +56,15 @@ const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
 /** Whether morning e-mails list the day's reminders (CODE-20). */
-const listsReminders = ({ flags }: MorningEmailContext) =>
+export const listsReminders = ({ flags }: Pick<MorningEmailContext, 'flags'>) =>
   flags.isOn('morning-email') && flags.isOn('reminders');
 
 /**
  * The household's members with an account for whom the day's reminders are due to be listed at
  * `now` (ADR-0014 §5, clarification): once a day, from when today's morning e-mail comes, however
  * late the worker is. A member whose first list isn't planned yet gets it with the next one, never
- * in the middle of a day.
+ * in the middle of a day. While lists are off, the nightly clean-up makes the next one a first
+ * again; turned off and on before it ran, they can come late that day, as after an outage.
  */
 async function membersToList(tx: Transaction, now: Temporal.Instant, timeZone: string) {
   const rows = await tx
@@ -105,21 +106,13 @@ async function membersToList(tx: Transaction, now: Temporal.Instant, timeZone: s
  * quiet hours ended since it came, in the household's time zone; or, once reminders are released,
  * the day's are due to be listed for them (`membersToList`). Each is keyed by its member, so a
  * tick that runs twice queues it once (CODE-19). It visits every household not closed: one still in
- * setup has no plans, but its last head may leave naming the next (ADR-0010 §3). While the day's
- * reminders aren't released, it forgets when each next list was to come, so that a release starts
- * with a first one.
+ * setup has no plans, but its last head may leave naming the next (ADR-0010 §3).
  */
 export async function queueDueEmails(context: MorningEmailContext & { queue: JobQueue }) {
+  if (!context.flags.isOn('morning-email')) return;
   const now = context.clock.now();
   for (const household of await openHouseholds(context.db)) {
     await inHousehold(context.db, household, async (tx) => {
-      if (!listsReminders(context)) {
-        await tx
-          .update(members)
-          .set({ remindersEmailAfter: null })
-          .where(isNotNull(members.remindersEmailAfter));
-      }
-      if (!context.flags.isOn('morning-email')) return;
       const [zone] = await tx.select({ timeZone: households.timeZone }).from(households);
       if (!zone) return;
       const waiting = await tx
@@ -271,7 +264,8 @@ export async function prepareMorningEmail(
   job: MorningEmailJob,
 ): Promise<PreparedEmail | null> {
   return inHousehold(context.db, job.household, async (tx) => {
-    // Held while the day's tasks are read, so that none is moved meanwhile.
+    // Held while the day's tasks are read, so that none changes hands meanwhile: whatever moves one
+    // in a published plan takes it too.
     if (listsReminders(context)) await planningOf(tx, { lock: true });
     const now = context.clock.now();
     const [member] = await tx

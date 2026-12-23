@@ -2,6 +2,7 @@ import {
   assignments,
   households,
   inHousehold,
+  members,
   notifications,
   occurrences,
   openHouseholds,
@@ -10,6 +11,7 @@ import { householdDate } from '@householdr/domain';
 import { and, isNotNull, lt, lte } from 'drizzle-orm';
 import type { HouseholdsContext } from '../households/context';
 import type { Clock } from '../ports';
+import { listsReminders, type MorningEmailContext } from './morning-email';
 
 /** How long an in-app notification is kept (ADR-0014 §7, ADR-0012 §5). */
 const kept = Temporal.Duration.from({ hours: 90 * 24 });
@@ -31,10 +33,13 @@ export async function deleteExpiredNotifications(context: HouseholdsContext & { 
 /**
  * Forgets, household by household, what the morning e-mails' lists of the day's reminders no longer
  * need (ADR-0014 §5, clarification, ADR-0012 §1): for whom one listed an occurrence whose window
- * has closed, and which assignments a day now over left out. Running twice forgets nothing more
- * (CODE-19).
+ * has closed, which assignments a day now over left out, and, while the lists aren't released, when
+ * each member's next was to come, so that they start again with a first one. Running twice forgets
+ * nothing more (CODE-19).
  */
-export async function forgetListedReminders(context: HouseholdsContext & { clock: Clock }) {
+export async function forgetListedReminders(
+  context: HouseholdsContext & Pick<MorningEmailContext, 'clock' | 'flags'>,
+) {
   const now = context.clock.now();
   for (const householdId of await openHouseholds(context.db)) {
     await inHousehold(context.db, householdId, async (tx) => {
@@ -53,6 +58,11 @@ export async function forgetListedReminders(context: HouseholdsContext & { clock
         .update(assignments)
         .set({ unlistedOn: null })
         .where(lt(assignments.unlistedOn, householdDate(now, household.timeZone).toString()));
+      if (listsReminders(context)) return;
+      await tx
+        .update(members)
+        .set({ remindersEmailAfter: null })
+        .where(isNotNull(members.remindersEmailAfter));
     });
   }
 }

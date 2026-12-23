@@ -506,6 +506,37 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     goTo(h, '2026-10-13T00:00');
     await forgetListedReminders(context);
     expect(await leftOut()).toEqual([]);
+    // Released all along, so the next list stays planned.
+    const planned = await h.inIt((tx) =>
+      tx
+        .select({ after: members.remindersEmailAfter })
+        .from(members)
+        .where(eq(members.id, h.robin)),
+    );
+    expect(planned).toEqual([{ after: new Date('2026-10-12T22:00:00Z') }]);
+
+    // The clean-up visits no closed household, so closing it forgets at once.
+    await h.inIt((tx) => tx.update(assignments).set({ unlistedOn: '2026-10-13' }));
+    await h.inIt((tx) => tx.update(occurrences).set({ listedFor: h.robin }));
+    expect(await leaveHousehold(h.head, { shownAs: 'former member' })).toMatchObject({
+      closed: true,
+    });
+    expect(await leftOut()).toEqual([]);
+    expect(await listedFor(h)).toEqual([]);
+  });
+
+  it('leaves out work that changed hands without notice in a list that is late too', async () => {
+    // Off and on again before the clean-up, so Tuesday's comes at noon.
+    const { h, context } = await household([paint]);
+    await giveTo(h, 'Paint', week, h.alex);
+    await toMonday(h, context);
+    await emails(h, context);
+    goTo(h, '2026-10-13T00:10');
+    await alexLeaves(h);
+    goTo(h, '2026-10-13T12:00');
+    expect(await emails(h, context)).toEqual(new Map());
+    goTo(h, '2026-10-14T07:30');
+    expect((await emailTo(h, context))?.reminders).toEqual([painting]);
   });
 
   it('starts again with the next morning when reminders were off meanwhile', async () => {
@@ -516,8 +547,9 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
       const { h, context } = await household();
       await toMonday(h, context);
       await emails(h, context);
-      goTo(h, '2026-10-12T10:00');
-      await emails(h, { ...context, flags: settableFlags(off) });
+      // The nightly clean-up, at 03:41 UTC.
+      goTo(h, '2026-10-13T05:41');
+      await forgetListedReminders({ ...context, flags: settableFlags(off) });
       goTo(h, '2026-10-13T12:00');
       expect(await emails(h, context)).toEqual(new Map());
       goTo(h, '2026-10-14T07:30');
