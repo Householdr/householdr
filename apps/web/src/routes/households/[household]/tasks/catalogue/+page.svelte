@@ -4,6 +4,8 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import HomeQuestions from '#lib/components/HomeQuestions.svelte';
+  import SetupContinue from '#lib/components/SetupContinue.svelte';
+  import SetupStep from '#lib/components/SetupStep.svelte';
   import TemplateChoice from '#lib/components/TemplateChoice.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { choicesProblemId, useTemplateChoices } from '#lib/hooks/use-template-choices.svelte.js';
@@ -19,6 +21,17 @@
     () => data.locale,
     () => tasks,
   );
+  /** Step 3 until the questions are answered or skipped, which the address says (ADR-0007 §2). */
+  const step = $derived(data.choosing && !data.answered ? 3 : 4);
+  /** The page with the questions skipped: answered as they stand, which leads to the tasks. */
+  const skipped = $derived(
+    resolve(
+      `/households/[household]/tasks/catalogue?${new URLSearchParams(
+        ['', ...data.home].map((has) => ['home', has]),
+      ).toString()}#choices`,
+      params,
+    ),
+  );
   /** Whether a task listed asks when it was last done, which one hint explains for all. */
   const asksLastDone = $derived(
     choices.areas.some(({ templates }) =>
@@ -32,6 +45,9 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
+  {#if data.setup}
+    <SetupStep {step} tasks={data.setup.tasks} household={params.household} />
+  {/if}
   <h1 class="text-2xl font-semibold">{m['catalogue.title']()}</h1>
 
   <!-- A new summary for every attempt, so it takes the focus again. -->
@@ -49,6 +65,15 @@
       <h2 id="home" class="text-lg font-semibold">{m['home.questions-title']()}</h2>
       <p>{data.choosing ? m['home.intro-choosing']() : m['home.intro']()}</p>
       <HomeQuestions home={data.home} show="#choices" />
+      {#if data.setup && step === 3}
+        <a
+          href={skipped}
+          data-sveltekit-reload
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['setup.skip-questions']()}
+        </a>
+      {/if}
     </section>
 
     <!-- Step 4, where the answers lead: its heading takes the focus. -->
@@ -100,6 +125,11 @@
       {/each}
       <Button type="submit" class="w-full" disabled={choices.busy}>{m['catalogue.add']()}</Button>
     </form>
+  {/if}
+
+  <!-- Skipping step 4 adds what is ticked, so that is its button above until a task was added. -->
+  {#if data.setup && !data.choosing}
+    <SetupContinue step={4} household={params.household} />
   {/if}
 
   <a href={tasks} class="flex min-h-11 items-center self-start underline underline-offset-4">

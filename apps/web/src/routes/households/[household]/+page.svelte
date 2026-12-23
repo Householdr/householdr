@@ -4,6 +4,8 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import QrCode from '#lib/components/QrCode.svelte';
+  import SetupContinue from '#lib/components/SetupContinue.svelte';
+  import SetupStep from '#lib/components/SetupStep.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -12,6 +14,7 @@
   import { dayAndTime, weekDay } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { NewChildProblem, Role } from '@householdr/application';
+  import { setupStepCount } from '@householdr/domain';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -126,6 +129,27 @@
       >
         {m['household.two-factors-link']()}
       </a>
+    </section>
+  {/if}
+
+  <!-- Step 2 of setting up is this page's members; from a later one, the way back to it. -->
+  {#if data.setup}
+    <section aria-labelledby="setup" class="flex flex-col gap-4 rounded-lg border p-4">
+      <h2 id="setup" class="text-lg font-semibold">{m['setup.title']()}</h2>
+      {#if data.setup.next === 2}
+        <SetupStep step={2} tasks={data.setup.tasks} household={params.household} />
+        <p>{m['setup.members']()}</p>
+        <SetupContinue step={2} household={params.household} />
+      {:else}
+        <p>{m['setup.reached']({ step: data.setup.next, count: setupStepCount })}</p>
+        <Button
+          href={resolve('/households/[household]/setup', params)}
+          data-sveltekit-reload
+          class="w-full"
+        >
+          {m['setup.resume']()}
+        </Button>
+      {/if}
     </section>
   {/if}
 

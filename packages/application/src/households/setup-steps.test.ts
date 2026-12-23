@@ -1,0 +1,102 @@
+import { households, type Database } from '@householdr/db';
+import { testDatabase } from '@householdr/db/testing';
+import { catalogueAreas } from '@householdr/domain';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { addTemplates } from '../tasks/add-templates';
+import { accountHouseholdList } from './membership';
+import { finishSetupStep, setupProgress } from './setup-steps';
+import { startHousehold } from './start-household';
+
+// Setting up resumes where the head left off (ADR-0007 §2, clarification), on a real database
+// (TEST-11).
+
+let db: Database;
+let close: () => Promise<void>;
+beforeAll(async () => {
+  ({ db, close } = await testDatabase());
+});
+afterAll(() => close());
+
+const inSetup = () => plannedHousehold(db, { started: null });
+
+const next = async (h: PlannedHousehold) => {
+  const result = await setupProgress(h.head);
+  return result.ok ? result.next : result.error;
+};
+const finish = async (h: PlannedHousehold, step: unknown) => {
+  const result = await finishSetupStep(h.head, { step });
+  return result.ok ? result.next : result.error;
+};
+const choose = (h: PlannedHousehold, ...templates: string[]) =>
+  addTemplates(h.head, {
+    areaNames: { en: Object.fromEntries(catalogueAreas.map((area) => [area, area])) },
+    templates: templates.map((template) => ({ template })),
+  });
+
+describe('the steps of setting up (ADR-0007 §2, clarification)', () => {
+  it('begins at the members, then resumes at the first step not finished', async () => {
+    const h = await inSetup();
+    expect(await next(h)).toBe(2);
+    expect(await finish(h, 2)).toBe(3);
+    expect(await next(h)).toBe(3);
+    // No task follows an outside calendar, so there is no step 5.
+    expect(await finish(h, 4)).toBe(6);
+    expect(await next(h)).toBe(6);
+    expect(await finish(h, 6)).toBe(7);
+    expect(await next(h)).toBe(7);
+  });
+
+  it('goes on by itself once tasks are chosen, to step 5 if one follows an outside calendar', async () => {
+    const h = await inSetup();
+    expect(await choose(h, 'cook-dinner')).toMatchObject({ ok: true, calendarNext: false });
+    expect(await next(h)).toBe(6);
+    expect(await choose(h, 'bin-recycling')).toMatchObject({ ok: true, calendarNext: true });
+    expect(await next(h)).toBe(5);
+    expect(await finish(h, 5)).toBe(6);
+    expect(await next(h)).toBe(6);
+  });
+
+  it('is kept for the household, and an earlier step finished again undoes nothing', async () => {
+    const h = await inSetup();
+    await finish(h, 6);
+    expect(await finish(h, 2)).toBe(3);
+    expect(await next(h)).toBe(7);
+  });
+
+  it('is for heads with two factors, and for a step that can be finished', async () => {
+    const h = await inSetup();
+    const notAllowed = { ok: false, error: 'not-allowed' };
+    const oneFactor = { ...h.head, member: { ...h.head.member, twoFactor: false } };
+    for (const context of [h.adult, oneFactor]) {
+      expect(await setupProgress(context)).toEqual(notAllowed);
+      expect(await finishSetupStep(context, { step: 2 })).toEqual(notAllowed);
+    }
+    // The answers about the home aren't kept, so step 3 ends with choosing the tasks.
+    for (const step of [1, 3, 7, '2', undefined]) expect(await finish(h, step)).toBe('invalid');
+    expect(await next(h)).toBe(2);
+  });
+
+  it('ends with the start, after which nothing is kept', async () => {
+    const h = await inSetup();
+    expect(await startHousehold(h.head, { when: 'now' })).toMatchObject({ ok: true });
+    expect(await next(h)).toBe('already-started');
+    expect(await finish(h, 2)).toBe('already-started');
+    expect(await choose(h, 'cook-dinner')).toMatchObject({ ok: true });
+    expect(
+      await h.inIt((tx) => tx.select({ step: households.setupStep }).from(households)),
+    ).toEqual([{ step: 2 }]);
+  });
+
+  it('is told in the list of an account’s households, to their heads only', async () => {
+    const [h, started] = [await inSetup(), await plannedHousehold(db)];
+    const list = async (of: PlannedHousehold, member: string) => {
+      const rows = await of.inIt((tx) => tx.query.members.findMany());
+      const accountId = rows.find(({ id }) => id === member)?.accountId ?? '';
+      return (await accountHouseholdList({ db }, accountId)).map(({ settingUp }) => settingUp);
+    };
+    expect(await list(h, h.robin)).toEqual([true]);
+    expect(await list(h, h.alex)).toEqual([false]);
+    expect(await list(started, started.robin)).toEqual([false]);
+  });
+});

@@ -1536,5 +1536,16 @@
   "calendar.window": "Vaste tijden, rond elk van deze dagen: {window}",
   "calendar.save": "Dagen bewaren",
   "calendar.failed": "De dagen bewaren is niet gelukt",
-  "calendar.back": "Terug naar de ophaaldagen"
+  "calendar.back": "Terug naar de ophaaldagen",
+  "setup.title": "Instellen",
+  "setup.step": "Stap {step} van {count}",
+  "setup.back": "Terug naar de vorige stap",
+  "setup.members": "Voeg hieronder iedereen in het huishouden toe en ga dan verder.",
+  "setup.reached": "Je bent bij stap {step} van {count}.",
+  "setup.resume": "Verder met instellen",
+  "setup.continue": "Doorgaan",
+  "setup.skip-questions": "Deze vragen overslaan",
+  "setup.constraints": "Op de pagina van een taak kun je ook instellen wie die altijd doet, of nooit.",
+  "setup.tasks": "Naar de taken",
+  "setup.optional": "Je kunt deze stap laten zoals die is, en die later aanpassen."
 }

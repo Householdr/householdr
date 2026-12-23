@@ -103,6 +103,19 @@ The target is a first plan in **under five minutes** when the head accepts the d
 - Onboarding sits behind one **release flag** that is evaluated before the household exists
   ([ADR-0015](0015-feature-flags-and-experiments.md) §3, clarification).
 
+> **Clarification (2026-12-23):** where setup **resumes** is kept per household, so for any of its
+> heads. Only the start page takes a head to the first step that isn't finished, or its link to the
+> household when they have several. So the household's page stays reachable, and it links to that
+> step. Each step's page says which step it is ("Step 3 of 7"), and leads back to the one before and
+> on to the next. Going on without changing anything skips the step: it then counts as finished, and
+> stays reachable by going back, which undoes nothing.
+>
+> - The answers of **step 3** aren't stored, so a head who left before choosing the tasks resumes at
+>   the questions.
+> - **Step 4** is finished once tasks are added from the catalogue. Its default is accepted by adding
+>   the pre-selection. A head with only custom tasks goes on from the task list.
+> - **Step 5** is passed over while no task usually follows an outside calendar.
+
 > **Clarification (2026-10-09):** the entry at Start also lists the starting head's **own share**, if
 > they set it before Start, because a head changing their own share is logged like any other
 > ([ADR-0018](0018-household-safety.md) §4).

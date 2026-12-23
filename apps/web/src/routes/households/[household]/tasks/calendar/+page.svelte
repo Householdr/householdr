@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
+  import SetupContinue from '#lib/components/SetupContinue.svelte';
+  import SetupStep from '#lib/components/SetupStep.svelte';
   import TaskDetails from '#lib/components/TaskDetails.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -13,6 +15,9 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
+  {#if data.setup}
+    <SetupStep step={5} tasks={data.setup.tasks} household={params.household} />
+  {/if}
   <h1 id="calendar" class="text-2xl font-semibold">{m['calendar.title']()}</h1>
 
   {#if data.saved !== undefined}
@@ -49,7 +54,11 @@
   {/if}
 
   <!-- The step can be skipped: the tasks stay as they are (ADR-0007 §2). -->
-  <Button href={resolve('/households/[household]/tasks', params)} class="w-full">
-    {m['calendar.continue']()}
-  </Button>
+  {#if data.setup}
+    <SetupContinue step={5} household={params.household} />
+  {:else}
+    <Button href={resolve('/households/[household]/tasks', params)} class="w-full">
+      {m['calendar.continue']()}
+    </Button>
+  {/if}
 </main>
