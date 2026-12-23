@@ -715,23 +715,24 @@ describe('the passkeys table', () => {
   });
 });
 
-describe('adding a passkey and removing it at the same moment', () => {
-  it('adds it, and then removes it', async () => {
+describe('adding a passkey and removing another at the same moment', () => {
+  it('adds the one, and then removes the other', async () => {
     const person = await signedIn();
     const { session } = person;
+    await added(person);
+    const [first] = await accountPasskeys(context, session);
     expect(
       await meetingMidway(
         test.context.db,
         () => added(person),
-        async () => {
-          const [passkey] = await accountPasskeys(context, session);
-          return removePasskey(context, session, { passkey: passkey?.id }, factor);
-        },
+        () => removePasskey(context, session, { passkey: first?.id }, factor),
       ),
     ).toEqual([
       { status: 'fulfilled', value: { ok: true } },
       { status: 'fulfilled', value: { ok: true } },
     ]);
-    expect(await accountPasskeys(context, session)).toEqual([]);
+    const left = await accountPasskeys(context, session);
+    expect(left).toHaveLength(1);
+    expect(left[0]?.id).not.toBe(first?.id);
   });
 });

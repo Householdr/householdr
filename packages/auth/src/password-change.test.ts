@@ -1,14 +1,14 @@
 import { lockWaits, recordingLogger } from '@householdr/application/testing';
 import { accountEmails, credentials, rateLimits, sessions, type JobQueue } from '@householdr/db';
-import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { and, eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cookie } from './cookies';
 import { accountHasPassword } from './account';
 import { prepareAccountEmail } from './account-emails';
 import { emailChangeAddress, requestEmailChange } from './email-change';
 import { confirmAddingPasskey, passkeyOptions } from './passkeys';
 import { changePassword } from './password-change';
-import type { PasswordResetContext } from './password-reset';
+import { requestPasswordReset, setNewPassword, type PasswordResetContext } from './password-reset';
 import { currentSession, type Session } from './sessions';
 import { signInWithPassword } from './sign-in';
 import {
@@ -104,6 +104,18 @@ const passkeyOnly = async (person: { session: Session; cookie: Cookie }) => {
   return authenticator;
 };
 
+/** Asks for a reset link for `email` and returns its token, as the worker would send it. */
+const resetToken = async (accountId: string, email: string) => {
+  await requestPasswordReset(context, { email });
+  const [row] = await test.context.db
+    .select({ id: accountEmails.id })
+    .from(accountEmails)
+    .where(and(eq(accountEmails.accountId, accountId), eq(accountEmails.kind, 'password-reset')));
+  const prepared = await prepareAccountEmail(context, row?.id ?? '');
+  if (prepared?.kind !== 'password-reset') throw new Error('No link');
+  return prepared.link.split('/').at(-1) ?? '';
+};
+
 /** The kinds of the account e-mails waiting for `accountId`. */
 const waiting = async (accountId: string) =>
   (
@@ -169,11 +181,11 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
     expect(await waiting(session.accountId)).toEqual(['passkey-added', 'password-set']);
   });
 
-  it('waits for a first password a reset adds at the same moment, and replaces it', async () => {
+  it('waits for a first password another change adds at the same moment, and replaces it', async () => {
     const person = await signedIn();
     const { session, email, cookie } = person;
     const authenticator = await passkeyOnly(person);
-    // Answered before the reset starts, so the change's first wait is for the reset's row.
+    // Answered before the other change starts, so this one's first wait is for the other's row.
     const withPasskey = await testPasskeyFactor(
       context,
       session,
@@ -181,34 +193,34 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
       'password',
       authenticator,
     );
-    const reset = await test.context.db.$client.connect();
+    const other = await test.context.db.$client.connect();
     try {
-      // As the library adds one when a reset link is used, not yet committed: the change can't
-      // see it, and the database's one-password index refuses a second.
-      await reset.query('begin');
-      await reset.query(
+      // Not yet committed: this change can't see it, and the database's one-password index refuses
+      // a second.
+      await other.query('begin');
+      await other.query(
         `insert into auth.credentials (account_id, provider_id, user_id, password)
-         values ($1::text, 'credential', $1::uuid, 'the hash of the reset’s password')`,
+         values ($1::text, 'credential', $1::uuid, 'the hash of the other password')`,
         [session.accountId],
       );
-      const resetting = await reset.query<{ pid: number }>('select pg_backend_pid() as pid');
+      const adding = await other.query<{ pid: number }>('select pg_backend_pid() as pid');
       const changing = changePassword(context, session, { password: newPassword }, withPasskey);
-      await waitingFor(resetting.rows[0]?.pid ?? 0);
-      await reset.query('commit');
+      await waitingFor(adding.rows[0]?.pid ?? 0);
+      await other.query('commit');
       expect(await changing).toEqual({ ok: true });
     } finally {
       // Never back into the pool, in case its transaction is still open.
-      reset.release(true);
+      other.release(true);
     }
     expect(await passwordRows(session.accountId)).toHaveLength(1);
     expect(await signIn(email, newPassword)).toMatchObject({ accountId: session.accountId });
   });
 
-  it('replaces a first password a reset is adding while the change runs, never deadlocking', async () => {
+  it('replaces a first password another change is adding while it runs, never deadlocking', async () => {
     const person = await signedIn();
     const { session, email, cookie } = person;
     const authenticator = await passkeyOnly(person);
-    // Answered before the reset starts, so the change's first wait is for the reset's row.
+    // Answered before the other change starts, so this one's first wait is for the other's row.
     const withPasskey = await testPasskeyFactor(
       context,
       session,
@@ -217,38 +229,88 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
       authenticator,
     );
     const pause = await test.context.db.$client.connect();
-    const reset = await test.context.db.$client.connect();
+    const other = await test.context.db.$client.connect();
     try {
-      const [pausing, resetting] = await Promise.all(
-        [pause, reset].map((connection) =>
+      const [pausing, adding] = await Promise.all(
+        [pause, other].map((connection) =>
           connection.query<{ pid: number }>('select pg_backend_pid() as pid'),
         ),
       );
       await pause.query('select pg_advisory_lock(241)');
-      // The reset's row goes into the one-password index first. Its foreign key is checked at the
-      // end of the statement, which first waits here, until the change has started.
-      const added = reset.query(
+      // The other change's row goes into the one-password index first. Its foreign key is checked
+      // at the end of the statement, which first waits here, until this change has started.
+      const added = other.query(
         `with added as (
            insert into auth.credentials (account_id, provider_id, user_id, password)
-           values ($1::text, 'credential', $1::uuid, 'the hash of the reset’s password') returning id
+           values ($1::text, 'credential', $1::uuid, 'the hash of the other password') returning id
          )
          select pg_advisory_xact_lock(241) from added`,
         [session.accountId],
       );
       await waitingFor(pausing?.rows[0]?.pid ?? 0);
       const changing = changePassword(context, session, { password: newPassword }, withPasskey);
-      // The change waits for the reset's row in the index, holding whatever it holds by then.
-      await waitingFor(resetting?.rows[0]?.pid ?? 0);
+      // The change waits for the other's row in the index, holding whatever it holds by then.
+      await waitingFor(adding?.rows[0]?.pid ?? 0);
       await pause.query('select pg_advisory_unlock(241)');
       const [, changed] = await Promise.all([added, changing]);
       expect(changed).toEqual({ ok: true });
     } finally {
       pause.release(true);
-      reset.release(true);
+      other.release(true);
     }
     expect(await passwordRows(session.accountId)).toHaveLength(1);
     expect(await signIn(email, newPassword)).toMatchObject({ accountId: session.accountId });
   });
+
+  it.each(['reset', 'change'] as const)(
+    'leaves the password of a reset sent at the same moment as a first one, the %s going first',
+    async (first) => {
+      const person = await signedIn();
+      const { session, email, cookie } = person;
+      const authenticator = await passkeyOnly(person);
+      const withPasskey = await testPasskeyFactor(
+        context,
+        session,
+        cookie,
+        'password',
+        authenticator,
+      );
+      const token = await resetToken(session.accountId, email);
+      const fromReset = 'a password from the reset link';
+      const start = {
+        reset: () => setNewPassword(context, { token, password: fromReset }),
+        change: () => changePassword(context, session, { password: newPassword }, withPasskey),
+      };
+      // The first has written its password, and waits to queue its e-mail.
+      const [written, goOn] = [Promise.withResolvers<null>(), Promise.withResolvers<null>()];
+      const send = queue.send.bind(queue);
+      vi.spyOn(queue, 'send').mockImplementationOnce(async (...args: Parameters<typeof send>) => {
+        written.resolve(null);
+        await goOn.promise;
+        return send(...args);
+      });
+      const one = start[first]();
+      let two;
+      try {
+        await Promise.race([written.promise, one]);
+        two = start[first === 'reset' ? 'change' : 'reset']();
+        await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+      } finally {
+        goOn.resolve(null);
+        vi.restoreAllMocks();
+      }
+      // The reset ends the session, so a change that comes after it isn't made.
+      expect(await Promise.all([one, two])).toEqual(
+        first === 'reset'
+          ? [{ ok: true }, { ok: false, error: 'factor' }]
+          : [{ ok: true }, { ok: true }],
+      );
+      expect(await passwordRows(session.accountId)).toHaveLength(1);
+      expect(await sessionExists(session)).toBe(false);
+      expect(await signIn(email, newPassword)).toBe('incorrect');
+      expect(await signIn(email, fromReset)).toMatchObject({ accountId: session.accountId });
+    },
+  );
 
   it('adds one password row when two first passwords are sent at once', async () => {
     const person = await signedIn();
@@ -416,6 +478,34 @@ describe('changePassword (ADR-0010 §2, ADR-0028 §3)', () => {
       ok: false,
       error: 'expired',
     });
+  });
+
+  it('refuses a sign-in under way with the password from before, and keeps the other devices', async () => {
+    const { session, other, email } = await signedIn();
+    // The change has written the password, and waits to queue its e-mail.
+    const [written, goOn] = [Promise.withResolvers<null>(), Promise.withResolvers<null>()];
+    const send = queue.send.bind(queue);
+    vi.spyOn(queue, 'send').mockImplementationOnce(async (...args: Parameters<typeof send>) => {
+      written.resolve(null);
+      await goOn.promise;
+      return send(...args);
+    });
+    const changing = changePassword(context, session, { password: newPassword }, factor);
+    let signingIn;
+    try {
+      await Promise.race([written.promise, changing]);
+      signingIn = signIn(email, password);
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+    } finally {
+      goOn.resolve(null);
+      vi.restoreAllMocks();
+    }
+    expect(await Promise.all([changing, signingIn])).toEqual([{ ok: true }, 'incorrect']);
+    const left = await test.context.db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.userId, session.accountId));
+    expect(left.map(({ id }) => id).sort()).toEqual([session.id, other.id].sort());
   });
 
   it('changes only the account signed in', async () => {

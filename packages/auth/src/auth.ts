@@ -22,6 +22,12 @@ import type { TotpKeys } from './totp-keys';
 export interface AuthSettings {
   /** The database, or a transaction that everything the library writes joins. */
   db: Database | Transaction;
+  /**
+   * Whether looking up a link or code also deletes every one that expired, as the library does now
+   * and then. Off in a transaction that holds an account: another change of it may hold one of those
+   * and wait for the account.
+   */
+  clearExpired?: boolean;
   /** The public URL people reach the app at, such as `https://householdr.example.org`. */
   baseUrl: string;
   /** Signs session cookies: at least 32 random bytes. */
@@ -69,7 +75,7 @@ function totpEncryption(keys: TotpKeys | undefined) {
  * The authentication library over the `auth` tables (ADR-0008 §9 and ADR-0023 §2,
  * clarifications). Sign-in methods are added by the features that offer them (ADR-0010 §2).
  */
-export function createAuth({ db, baseUrl, secret, totpKeys }: AuthSettings) {
+export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true }: AuthSettings) {
   return betterAuth({
     appName: 'Householdr',
     baseURL: baseUrl,
@@ -173,6 +179,7 @@ export function createAuth({ db, baseUrl, secret, totpKeys }: AuthSettings) {
     // Tokens and codes are looked up by their hash, never stored as they are (SEC-7).
     verification: {
       storeIdentifier: 'hashed',
+      disableCleanup: !clearExpired,
       additionalFields: { purpose: { type: 'string', required: false, input: false } },
     },
     plugins: [

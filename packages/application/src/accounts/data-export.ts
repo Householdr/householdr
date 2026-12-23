@@ -163,7 +163,7 @@ export async function downloadDataExport(
  * nothing of it (ADR-0012 §6, clarification, ADR-0014 §2). Nothing happens for one that is gone,
  * replaced or built already, so a job may run twice (CODE-19). If its `last` try fails, the row
  * goes, so the account can ask again. The error it throws says nothing of what failed but a code:
- * the job keeps it for a week, and the database's own would quote the file.
+ * it is logged, and the database's own would quote the file.
  */
 export async function buildDataExport(
   context: ExportContext & { queue: JobQueue },

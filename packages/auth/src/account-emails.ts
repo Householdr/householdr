@@ -320,7 +320,7 @@ export async function deleteOldAccountEmails(context: Pick<SignInContext, 'db' |
 }
 
 /** What the library was set up with, to set it up the same over a transaction. */
-function librarySettings(auth: Auth) {
+export function librarySettings(auth: Auth) {
   const { secret } = auth.options;
   if (!secret) throw new Error('The library has no secret.');
   return { baseUrl: origin(auth), secret };

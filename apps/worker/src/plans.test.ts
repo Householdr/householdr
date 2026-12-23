@@ -21,7 +21,7 @@ import {
   startTestHousehold,
   testSignInContext,
 } from '@householdr/auth/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { workQueues, type WorkerContext } from './index';
 import {
   closeScheduledOccurrences,
@@ -127,6 +127,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       for (const { householdId } of [one, two]) await setTestTimeZone(db, householdId, timeZone);
     };
     await zone('No/Such_Zone');
+    const written = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     const queue = await workQueues({
       ...test.context,
       clock,
@@ -142,12 +143,13 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       await queue.drain('plan-draft');
       expect(await nextWeek(three.head)).toBe('draft');
       const failed = (await queue.findJobs('plan-tick')).filter(({ state }) => state === 'failed');
-      expect(failed.map(({ output }) => output)).toContainEqual(
-        expect.objectContaining({
-          message: expect.stringMatching(/^plan-steps\.failed: 2 of /) as unknown,
-        }),
+      // The job keeps no more than that it failed; the log says how many households did.
+      expect(failed.map(({ output }) => output)).toContainEqual({ name: 'JobFailed' });
+      expect(written.mock.calls.map(([line]) => String(line))).toContainEqual(
+        expect.stringMatching(/"message":"plan-steps\.failed: 2 of .*"event":"job\.failed"/),
       );
     } finally {
+      written.mockRestore();
       await zone('Europe/Brussels');
       await queue.stop({ graceful: false });
     }

@@ -153,6 +153,17 @@ A CSP violation during end-to-end tests fails the test (§10).
   > | E-mail address changes | 3 per account per hour and 12 per day |
   >
   > Over it, the screen says to try again later, the same whatever the address.
+
+  > **Clarification (2026-12-23):** a data export
+  > ([ADR-0012](0012-privacy-and-data-protection.md) §6) sends an e-mail to the account's own
+  > address, apart from the limit on e-mails to one address above. So the requests that start one have
+  > a limit of their own, per account:
+  >
+  > | What | Limit |
+  > |---|---|
+  > | Data exports | 3 per account per hour and 12 per day |
+  >
+  > Over it, the screen says to try again later.
 - **No user-written text goes into e-mails** to other people: an invitation e-mail says who invited
   you to which household and nothing more. That keeps our sending domain from carrying someone else's
   phishing message.

@@ -4,7 +4,8 @@ import type { Database, Transaction } from './connection';
 
 /**
  * Every queue, with what its jobs carry: an ID, never personal data, which a job would otherwise
- * keep in the queue's archive (ADR-0014 §7, clarification).
+ * keep in the queue's archive (ADR-0014 §7, clarification). Of our own errors, a failed job
+ * keeps only a code.
  */
 export interface Jobs {
   /** An account e-mail to send: the ID of its row in `auth.account_emails`. */
@@ -185,17 +186,80 @@ function asError(reported: unknown): Error {
   return Object.assign(new Error(message), { stack, code });
 }
 
+/** A job that failed: its queue, and its own ID. */
+export interface FailedJob {
+  queue: string;
+  id: string;
+}
+
+/** PostgreSQL's codes, such as `40P01`, and those of Node.js and nodemailer, such as `EENVELOPE`. */
+const plainCode = /^(?:[0-9A-Z]{5}|E[A-Z0-9_]+)$/;
+
+/** The first code of `error` or of what caused it, if any has one. */
+function codeOf(error: unknown): string | undefined {
+  const seen = new Set<unknown>();
+  for (let at = error; at instanceof Error && !seen.has(at); at = at.cause) {
+    seen.add(at);
+    if ('code' in at && typeof at.code === 'string' && plainCode.test(at.code)) return at.code;
+  }
+  return undefined;
+}
+
+/**
+ * What a failed job keeps, for about a week, of an error of ours: only a code (SEC-10). pg-boss's
+ * own messages stay as they are: of a job that ran out of time, of one still active as the worker
+ * stops, and of one it couldn't mark as done.
+ */
+class JobFailed extends Error {
+  constructor(readonly code: string | undefined) {
+    super('The job failed.');
+    this.name = 'JobFailed';
+  }
+
+  /** What pg-boss writes to the job. */
+  toJSON() {
+    return { name: this.name, code: this.code };
+  }
+}
+
+type Handler = (jobs: { id: string }[], ...rest: unknown[]) => Promise<unknown>;
+
+/**
+ * Has every handler `boss` works a queue with report its error to `onError`, for the log, and fail
+ * its jobs with only a code. What a handler returns isn't kept either.
+ */
+function keepOnlyCodes(boss: PgBoss, onError: (error: Error, job: FailedJob) => void) {
+  const work = boss.work.bind(boss) as (queue: string, ...rest: unknown[]) => Promise<string>;
+  boss.work = ((queue: string, ...rest: unknown[]) => {
+    const handler = rest.pop() as Handler;
+    return work(queue, ...rest, async (...given: Parameters<Handler>) => {
+      try {
+        await handler(...given);
+      } catch (thrown) {
+        const error = thrown instanceof Error ? thrown : new Error('Not an error was thrown.');
+        for (const { id } of given[0]) onError(error, { queue, id });
+        throw new JobFailed(codeOf(error));
+      }
+    });
+  }) as PgBoss['work'];
+  return boss;
+}
+
 /**
  * The job queue over `db`, for the web app to queue jobs and for the worker to work them and send
  * the scheduled ones; `start` it before use. It never changes the schema: the migration step does
- * (ADR-0008 §10, clarification). An error outside any job, as when the database is away, goes to
- * `onError`: without a listener, it would end the process.
+ * (ADR-0008 §10, clarification). Every error a handler throws goes to `onError` with its job, and
+ * so does one outside any job, as when the database is away, without: unheard, it would end the
+ * process. A job that runs out of time isn't reported; only the job itself says so.
  */
 export function jobQueue(
   db: Database,
-  { worker = false, onError }: { worker?: boolean; onError: (error: Error) => void },
+  {
+    worker = false,
+    onError,
+  }: { worker?: boolean; onError: (error: Error, job?: FailedJob) => void },
 ) {
-  return new PgBoss({
+  const boss = new PgBoss({
     db: overPool(db),
     migrate: false,
     supervise: worker,
@@ -203,6 +267,7 @@ export function jobQueue(
   }).on('error', (reported: unknown) => {
     onError(asError(reported));
   });
+  return keepOnlyCodes(boss, onError);
 }
 
 /** The job queue, as `jobQueue` makes it. */
