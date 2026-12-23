@@ -16,6 +16,9 @@ const dailyPushes = 5;
 /** How long after its notification a push may still go out (ADR-0014 §4, clarification). */
 const pushWindow = Temporal.Duration.from({ hours: 24 });
 
+/** How long into quiet hours a reminder due before them may still go (ADR-0014 §4, clarification). */
+const intoQuietHours = Temporal.Duration.from({ minutes: 10 });
+
 /** How long changes to a member's plan gather into one notification (ADR-0014 §4, clarification). */
 const coalescing = Temporal.Duration.from({ minutes: 5 });
 
@@ -42,19 +45,26 @@ function isQuiet(time: Temporal.PlainTime, { start, end }: QuietHours): boolean 
 }
 
 /**
- * When a push due at `at` may go out (ADR-0014 §4, clarification): then, or when the quiet hours
- * it falls in end, read in `timeZone`, the zone of the household it comes from. An end that a
- * daylight-saving change skips comes as late as the clock allows: 02:30 on the night clocks go
- * from 02:00 to 03:00 is 03:30. In the hour clocks repeat, it comes after the push was due.
+ * When a push tried at `at` may go out (ADR-0014 §4, clarifications): then, or when the quiet hours
+ * it falls in end, read in `timeZone`, the zone of the household it comes from. A fixed-task
+ * reminder's says when it was `due`: if that was before they began, it may still go out until 10
+ * minutes after they begin. An end that a daylight-saving change skips comes as late as the clock
+ * allows: 02:30 on the night clocks go from 02:00 to 03:00 is 03:30. In the hour clocks repeat, it
+ * comes after `at`.
  */
 export function pushTime(
   at: Temporal.Instant,
   quiet: QuietHours,
   timeZone: string,
+  due = at,
 ): Temporal.Instant {
   const local = at.toZonedDateTimeISO(timeZone);
   const time = local.toPlainTime();
   if (!isQuiet(time, quiet)) return at;
+  // Quiet hours began since then only if it was neither due in them nor over 10 minutes into them.
+  const earliest = at.subtract(intoQuietHours);
+  const since = Temporal.Instant.compare(due, earliest) > 0 ? due : earliest;
+  if (!isQuiet(since.toZonedDateTimeISO(timeZone).toPlainTime(), quiet)) return at;
   // Quiet hours that pass midnight end the next day, if they began today.
   const endsTomorrow =
     Temporal.PlainTime.compare(quiet.start, quiet.end) > 0 &&
@@ -132,8 +142,8 @@ export function mornings(now: Temporal.Instant, quiet: QuietHours, timeZone: str
 /**
  * Whether one more push, or same-day e-mail, may go to an account at `at`, given when those before
  * it were `sent`: fewer than 5 since the day began in `timeZone`, the zone of the household it
- * comes from, whatever household they came from (ADR-0014 §4–§5, clarifications). One that isn't a
- * fixed-task reminder leaves room for the pushes of `reminders` still to go out that day, given
+ * comes from, whatever household they came from (ADR-0014 §4–§5, clarifications). A push that isn't
+ * a fixed-task reminder's leaves room for the pushes of `reminders` still to go out that day, given
  * when they do, as `reminderPushTimes` gives them for each of the account's households (§4,
  * clarification): only reminders that are pushed to it, not those it gets by e-mail or in the app.
  */

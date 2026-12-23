@@ -9,6 +9,12 @@ const beforeClosing = Temporal.Duration.from({ hours: 1 });
 /** How far apart a member's reminders may be due to come as one (ADR-0014 §4, clarification). */
 const together = Temporal.Duration.from({ minutes: 5 });
 
+/**
+ * How long after a reminder is due its notification may come and its push still count as due then:
+ * the worker looks for reminders once a minute (ADR-0014 §4, clarification).
+ */
+const untilNoticed = Temporal.Duration.from({ minutes: 2 });
+
 /** Which of an occurrence's reminders: as its window opens, or before it closes. */
 export type ReminderKind = 'start' | 'nudge';
 
@@ -30,7 +36,7 @@ export interface RemindedOccurrence {
 export interface RemindedMember {
   id: string;
   quiet: QuietHours;
-  /** When the "I can't today" they are in ends (ADR-0005 §3), if they are in one. */
+  /** When their last "I can't today" ends, or ended (ADR-0005 §3), if they had one. */
   cannotUntil: Temporal.Instant | null;
 }
 
@@ -85,17 +91,26 @@ function upcoming(
   { members, timeZone }: HouseholdReminders,
 ): Upcoming[] {
   const quiet = members.find(({ id }) => id === occurrence.member)?.quiet;
+  return timesOf(occurrence, quiet, timeZone).filter(
+    ({ kind }) => !occurrence.settled.includes(kind),
+  );
+}
+
+/** The reminders of `occurrence`, decided or not, with when each is due around `quiet`. */
+function timesOf(
+  occurrence: RemindedOccurrence,
+  quiet: QuietHours | undefined,
+  timeZone: string,
+): Upcoming[] {
   const nudge = occurrence.end.subtract(beforeClosing);
   const times: [ReminderKind, Temporal.Instant][] = [['start', occurrence.start]];
   if (isAfter(nudge, occurrence.start)) times.push(['nudge', nudge]);
-  return times
-    .filter(([kind]) => !occurrence.settled.includes(kind))
-    .map(([kind, time]) => ({
-      occurrence,
-      kind,
-      time,
-      at: quiet ? reminderTime(time, quiet, timeZone) : time,
-    }));
+  return times.map(([kind, time]) => ({
+    occurrence,
+    kind,
+    time,
+    at: quiet ? reminderTime(time, quiet, timeZone) : time,
+  }));
 }
 
 /**
@@ -197,10 +212,29 @@ export type ReminderPush =
   | { kind: 'drop' };
 
 /**
+ * When the push of `reminder` was due (ADR-0014 §4, clarification): when the reminder itself was, if
+ * the worker noticed it less than 2 minutes later. One noticed 2 minutes late or more counts as due
+ * when it was noticed, as its notification was made. Never before the member could again.
+ */
+function dueAt(
+  { notifiedAt, occurrences }: PendingReminder,
+  { quiet, cannotUntil }: RemindedMember,
+  household: HouseholdReminders,
+): Temporal.Instant {
+  const due = household.occurrences
+    .filter(({ id }) => occurrences.includes(id))
+    .flatMap((occurrence) => timesOf(occurrence, quiet, household.timeZone))
+    .map(({ at }) => at)
+    .filter((at) => !isAfter(at, notifiedAt) && isAfter(at.add(untilNoticed), notifiedAt))
+    .reduce((first, at) => (isAfter(first, at) ? at : first), notifiedAt);
+  return cannotUntil ? later(cannotUntil, due) : due;
+}
+
+/**
  * When the push of `reminder`, tried at `now`, can go out, as far as is known then, and what it is
- * still about by that time (ADR-0014 §4, clarification): once the member can again and outside
- * their quiet hours, for the occurrences they may still be reminded of, in the notification's
- * order. It is about none a day after its notification.
+ * still about by that time (ADR-0014 §4, clarifications): once the member can again and outside
+ * their quiet hours, or just into them if it was due before, for the occurrences they may still be
+ * reminded of, in the notification's order. It is about none a day after its notification.
  */
 function foreseen(
   reminder: PendingReminder,
@@ -209,7 +243,8 @@ function foreseen(
   now: Temporal.Instant,
 ): { at: Temporal.Instant; occurrences: string[] } {
   const can = member.cannotUntil ? later(member.cannotUntil, now) : now;
-  const at = pushTime(can, member.quiet, household.timeZone);
+  const due = dueAt(reminder, member, household);
+  const at = pushTime(can, member.quiet, household.timeZone, due);
   if (isTooLate(reminder.notifiedAt, at)) return { at, occurrences: [] };
   return {
     at,
@@ -223,7 +258,8 @@ function foreseen(
 
 /**
  * What to do at `now` about the push of `reminder` to the member with ID `member` (ADR-0014 §4,
- * clarification). It waits while they can't and in their quiet hours, even if it would have nothing
+ * clarifications). It waits while they can't and in their quiet hours, unless it was due before
+ * those began and they began less than 10 minutes ago (`pushTime`), even if it would have nothing
  * left to say by then, as "I can after all" may come first. It is dropped once it has nothing left
  * to say, a day after its notification, or when they no longer have an account in the household.
  * The daily ceiling is `underCeiling`'s.

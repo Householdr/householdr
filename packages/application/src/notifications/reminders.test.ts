@@ -32,7 +32,7 @@ import { addTask } from '../tasks/add-task';
 import { removeTask } from '../tasks/remove-task';
 import { lockWaits, recordingLogger, settableFlags } from '../testing';
 import { householdNotifications } from './household-notifications';
-import { preparePush } from './push-delivery';
+import { preparePush, pushSent } from './push-delivery';
 import { queueDueReminders } from './reminders';
 
 // Fixed tasks' reminders, from the tick to their push (ADR-0014 §4, §7, clarifications), on a real
@@ -490,6 +490,49 @@ describe('queueDueReminders (ADR-0014 §4, §7)', () => {
     expect(await preparePush(context, job)).toMatchObject({
       about: { tasks: [{ name: 'Bins', until: local('2026-10-12T05:45') }] },
     });
+  });
+
+  it('sends it just into quiet hours after a failed try, or if the tick was late (clarification)', async () => {
+    const { h, account, context } = await household([daily('Bins', '05:00', '09:00')]);
+    goTo(h, at('2026-10-11T19:29:50Z'));
+    await queueDueReminders(context);
+    const job = await jobFor(h);
+    const push = await preparePush(context, job);
+    if (!push) throw new Error('No push');
+    await pushSent(context, {
+      ...job,
+      account,
+      place: push.place,
+      outcomes: push.targets.map(({ endpoint }) => ({ endpoint, outcome: 'failed' })),
+    });
+    // 21:34:50, in quiet hours since 21:30.
+    goTo(h, at('2026-10-11T19:34:50Z'));
+    expect(await preparePush(context, job)).toMatchObject({ about: { tasks: [{ name: 'Bins' }] } });
+    const late = await household([daily('Bins', '05:00', '09:00')]);
+    goTo(late.h, at('2026-10-11T19:30:20Z'));
+    await queueDueReminders(late.context);
+    goTo(late.h, at('2026-10-11T19:39:59Z'));
+    expect(await preparePush(late.context, await jobFor(late.h))).not.toBeNull();
+  });
+
+  it('holds it from 10 minutes into quiet hours, or if its member could again only in them (clarification)', async () => {
+    const late = await household([daily('Bins', '05:00', '09:00')]);
+    goTo(late.h, at('2026-10-11T19:29:00Z'));
+    await queueDueReminders(late.context);
+    goTo(late.h, at('2026-10-11T19:40:00Z'));
+    expect(await preparePush(late.context, await jobFor(late.h))).toBeNull();
+    expect(await dueAt(late.h)).toBe('2026-10-12T05:30:00.000Z');
+    const { h, context } = await household([daily('Bins', '05:00', '09:00')]);
+    goTo(h, at('2026-10-11T19:00:00Z'));
+    await cannot(h, at('2026-10-11T22:00:00Z'));
+    goTo(h, at('2026-10-11T19:29:00Z'));
+    await queueDueReminders(context);
+    expect(await preparePush(context, await jobFor(h))).toBeNull();
+    goTo(h, at('2026-10-11T19:33:00Z'));
+    expect(await endUnavailable(h.head, { member: h.robin })).toEqual({ ok: true });
+    expect(await dueAt(h)).toBe('2026-10-11T19:33:00.000Z');
+    expect(await preparePush(context, await jobFor(h))).toBeNull();
+    expect(await dueAt(h)).toBe('2026-10-12T05:30:00.000Z');
   });
 
   it('comes to nobody for a task done, or while the household is away (ADR-0005 §5)', async () => {

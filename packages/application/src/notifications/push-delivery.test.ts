@@ -280,6 +280,41 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     expect(await dueAt(h, row.id)).toBeNull();
   });
 
+  it('holds an offer’s push that failed just before quiet hours, as only reminders go just into them (clarification)', async () => {
+    const { h, account, context } = await household();
+    await publishPlan(h.scheduler, { week });
+    // Monday 12 October, 21:29 in Brussels, a minute before Robin's quiet hours.
+    h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T19:29:00Z')));
+    const [first] = await alexs(h);
+    if (!first) throw new Error('Alex has nothing');
+    const proposed = await proposeSwap(h.adult, { from: h.alex, give: first.id, to: h.robin });
+    if (!proposed.ok) throw new Error(proposed.error);
+    const [row] = await h.inIt((tx) =>
+      tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(eq(notifications.swapId, proposed.swapId)),
+    );
+    if (!row) throw new Error('No notification');
+    const job = { household: h.householdId, notification: row.id };
+    const released = {
+      ...context,
+      flags: settableFlags({ 'push-notifications': true, 'plan-change-notifications': true }),
+    };
+    const push = await preparePush(released, job);
+    if (!push) throw new Error('No push');
+    await pushSent(released, {
+      ...job,
+      account,
+      place: push.place,
+      outcomes: push.targets.map(({ endpoint }) => ({ endpoint, outcome: 'failed' })),
+    });
+    expect(await dueAt(h, row.id)).toBe('2026-10-12T19:34:00.000Z');
+    h.clock.advance({ minutes: 5 });
+    expect(await preparePush(released, job)).toBeNull();
+    expect(await dueAt(h, row.id)).toBe('2026-10-13T05:30:00.000Z');
+  });
+
   it('pushes a naming as head at once, and drops one held in quiet hours once answered', async () => {
     const released = (context: PushDeliveryContext) => ({
       ...context,

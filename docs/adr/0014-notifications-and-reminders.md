@@ -234,6 +234,17 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > of the day's 5 are left after it for the fixed-task reminders still to be pushed to the account
 > that day, from any of its households; otherwise it stays in the list only.
 
+> **Clarification (2026-12-23):** the push of a **fixed-task reminder** that was **due before quiet
+> hours began** but hasn't gone out by then, as the worker looks once a minute or a try failed, may
+> still go out until **10 minutes** after they begin, so "bin out tonight", due at the last minute
+> before them, isn't lost. No other push goes out in quiet hours, even if it was due before, as this
+> section has it. A reminder that the worker notices less than two minutes after it was due counts
+> as due when it was; one noticed later, as due when it was noticed; and one whose member couldn't
+> then ("I can't today"), as due when they can again. That has two consequences. After a longer
+> interruption of the worker, a reminder first noticed in quiet hours waits until they end, so it
+> can still come too late. And a fixed task given to someone in the first minute of quiet hours can
+> still bring its push then.
+
 ### 5. Members without push
 
 An adult member with no working push subscription (never allowed, not installed on iOS, or the
@@ -280,6 +291,14 @@ home screen) at the moments it would have helped, at most once a week.
 > make us send to an address ([ADR-0017](0017-security-baseline.md) §5), which it can't be: it goes
 > only to a member's own address, about their household. Beyond the 5, it waits for the morning
 > e-mail, as does every other notification.
+
+> **Clarification (2026-12-23):** a **same-day e-mail goes first**: it goes out as long as any of
+> the day's 5 is left, without leaving room for the fixed-task reminders still to be pushed that
+> day, since it comes only for what can't wait for the morning. This replaces the part of the
+> clarification of 2026-12-22 that has it leave them room "like a push". It still counts toward the
+> 5, so a reminder after it may find none left, and is then in the list only. Pushes keep their
+> priority (§4, clarification): one that isn't a fixed-task reminder still leaves the reminders
+> room.
 
 ### 6. Content
 

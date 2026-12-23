@@ -280,6 +280,10 @@ by the fewest people possible, and every such access is logged with its reason.
 > older than 3 days. Its retries wait at most about 34 hours in all, so only one whose job ended
 > without a last try, or never ran while the worker was down, is ever that old.
 
+> **Clarification (2026-12-23):** the token of an **unsubscribe link** expires at the end of a day:
+> it is kept for at least 30 days, until the end of that day in UTC, unless it is used or dropped
+> sooner. The stored expiry then doesn't show the moment its e-mail went.
+
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
 ### 6. People's rights, built into the product

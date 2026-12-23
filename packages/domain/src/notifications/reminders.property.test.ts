@@ -194,12 +194,17 @@ function pushes(household: HouseholdReminders, from: Temporal.Instant) {
 }
 
 describe('reminderPush invariants (ADR-0014 §4, clarification)', () => {
-  it("waits once, out of quiet hours and until the member can, and then goes if it's of use", async () => {
+  it("waits once, until quiet hours end and the member can, and then goes if it's of use", async () => {
     await fc.assert(
       fc.property(generated, ({ base, household, ann }) => {
         for (const { notifiedAt, occurrences, at, push } of pushes(household, base)) {
           expect(Temporal.Instant.compare(at, notifiedAt)).toBeGreaterThanOrEqual(0);
-          expect(pushTime(at, ann.quiet, household.timeZone)).toEqual(at);
+          // Or just into them, for a reminder due the minute before that was noticed only then.
+          const isIn = (time: Temporal.Instant) =>
+            !pushTime(time, ann.quiet, household.timeZone).equals(time);
+          expect(isIn(at) && (!at.equals(notifiedAt) || isIn(at.subtract({ minutes: 2 })))).toBe(
+            false,
+          );
           if (ann.cannotUntil) {
             expect(Temporal.Instant.compare(at, ann.cannotUntil)).toBeGreaterThanOrEqual(0);
           }
