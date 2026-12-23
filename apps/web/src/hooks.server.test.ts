@@ -175,7 +175,11 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       passkeys: false,
       'two-factor': false,
       walkthrough: false,
+<<<<<<< HEAD
       'household-deletion': false,
+=======
+      'schedule-seasons': false,
+>>>>>>> origin/main
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -192,7 +196,11 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       passkeys: false,
       'two-factor': false,
       walkthrough: false,
+<<<<<<< HEAD
       'household-deletion': false,
+=======
+      'schedule-seasons': false,
+>>>>>>> origin/main
       'push-notifications': true,
       'morning-email': true,
       reminders: true,

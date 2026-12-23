@@ -9,7 +9,11 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     passkeys: false,
     'two-factor': false,
     walkthrough: false,
+<<<<<<< HEAD
     'household-deletion': false,
+=======
+    'schedule-seasons': false,
+>>>>>>> origin/main
     'push-notifications': true,
     'morning-email': true,
     reminders: true,

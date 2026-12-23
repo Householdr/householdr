@@ -81,6 +81,7 @@
         today=""
         starts={data.starts}
         dates={data.dates}
+        seasons={data.flags['schedule-seasons']}
         action="?/save"
         locale={data.locale}
       />
