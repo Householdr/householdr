@@ -406,6 +406,10 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
   > either. The profile of a former member who had an account is never a head's to delete: how the
   > history shows them stays that person's choice ([ADR-0018](0018-household-safety.md) §2).
 
+  > **Clarification (2026-12-23):** the same goes for a **current member**: a head deletes only a
+  > profile that **never had an account** (§2, clarification), a child's included. One that ever had
+  > an account can be removed from the household, not deleted, also once it has none any more.
+
   > **Clarification (2026-12-23):** a head turns a child's profile without an account into an
   > adult's only once the **birth date kept** for the child says they are 18 or older. Until then it
   > is refused, whatever date is sent with it.
