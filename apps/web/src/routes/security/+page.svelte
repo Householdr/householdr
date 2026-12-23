@@ -268,13 +268,11 @@
     <p role="status">{status}</p>
   </section>
 
-  {#if data.confirming || data.confirmed || data.email || data.password || data.passkeys || data.twoFactor}
-    <!-- Where confirming it's you can be asked: takes no room while empty, but stays in place to be
-         announced (UI-12). -->
-    <p role="status" class="empty:-mb-6">
-      {confirmedStatus}
-    </p>
-  {/if}
+  <!-- Where confirming it's you can be asked: takes no room while empty, but stays in place to be
+       announced (UI-12). -->
+  <p role="status" class="empty:-mb-6">
+    {confirmedStatus}
+  </p>
 
   {#if data.confirming}
     <!-- For the page that sent someone here: it asks for a sign-in in the last 10 minutes (ADR-0010
@@ -403,73 +401,69 @@
     </section>
   {/if}
 
-  {#if data.password}
-    <section aria-labelledby="password" class="flex flex-col gap-4">
-      <h2 id="password" tabindex="-1" bind:this={passwordHeading} class="text-lg font-semibold">
-        {m['security.password']()}
-      </h2>
-      <p>{data.password.set ? m['security.password-intro']() : m['security.no-password']()}</p>
-      {#key form}
-        {#key passkeys.attempts}
-          {#if passwordProblem}
-            <ErrorSummary
-              heading={m['security.password-failed']()}
-              message={passwordProblem}
-              fields={[{ id: 'new-password', problem: passwordProblem }]}
-            />
-          {:else if passwordFactor}
-            <ErrorSummary
-              heading={m['security.password-failed']()}
-              message={passwordFactor.message}
-              fields={factorField('password-factor', passwordFactor)}
-            />
-          {/if}
-        {/key}
-      {/key}
-      <form
-        method="POST"
-        action="?/password"
-        use:enhance={afterChange(() => passwordHeading)}
-        class="flex flex-col gap-4"
-      >
-        <!-- What password managers save the new password under; never shown or focused (UI-14). -->
-        <input hidden type="email" autocomplete="username" value={data.password.address} />
-        <div class="flex flex-col gap-2">
-          <Label for="new-password">{m['security.new-password']()}</Label>
-          <Input
-            id="new-password"
-            name="password"
-            type="password"
-            autocomplete="new-password"
-            required
-            minlength={12}
-            maxlength={128}
-            aria-invalid={passwordProblem ? true : undefined}
-            aria-describedby={passwordProblem
-              ? 'new-password-hint new-password-problem'
-              : 'new-password-hint'}
+  <section aria-labelledby="password" class="flex flex-col gap-4">
+    <h2 id="password" tabindex="-1" bind:this={passwordHeading} class="text-lg font-semibold">
+      {m['security.password']()}
+    </h2>
+    <p>{data.password.set ? m['security.password-intro']() : m['security.no-password']()}</p>
+    {#key form}
+      {#key passkeys.attempts}
+        {#if passwordProblem}
+          <ErrorSummary
+            heading={m['security.password-failed']()}
+            message={passwordProblem}
+            fields={[{ id: 'new-password', problem: passwordProblem }]}
           />
-          <p id="new-password-hint" class="text-sm text-muted-foreground">
-            {m['reset.hint']()}
-          </p>
-          <FieldProblem id="new-password-problem" problem={passwordProblem} />
-        </div>
-        <FactorFields
-          id="password-factor"
-          password={data.factor.password}
-          code={data.factor.code}
-          passkey={withPasskey}
-          submit={data.password.set
-            ? m['security.change-password']()
-            : m['security.add-password']()}
-          onpasskey={confirmWith('password')}
-          problem={passwordFactor?.message}
-          field={passwordFactor?.field}
+        {:else if passwordFactor}
+          <ErrorSummary
+            heading={m['security.password-failed']()}
+            message={passwordFactor.message}
+            fields={factorField('password-factor', passwordFactor)}
+          />
+        {/if}
+      {/key}
+    {/key}
+    <form
+      method="POST"
+      action="?/password"
+      use:enhance={afterChange(() => passwordHeading)}
+      class="flex flex-col gap-4"
+    >
+      <!-- What password managers save the new password under; never shown or focused (UI-14). -->
+      <input hidden type="email" autocomplete="username" value={data.password.address} />
+      <div class="flex flex-col gap-2">
+        <Label for="new-password">{m['security.new-password']()}</Label>
+        <Input
+          id="new-password"
+          name="password"
+          type="password"
+          autocomplete="new-password"
+          required
+          minlength={12}
+          maxlength={128}
+          aria-invalid={passwordProblem ? true : undefined}
+          aria-describedby={passwordProblem
+            ? 'new-password-hint new-password-problem'
+            : 'new-password-hint'}
         />
-      </form>
-      <p role="status">{form?.password === 'saved' ? m['security.password-saved']() : ''}</p>
-    </section>
-  {/if}
+        <p id="new-password-hint" class="text-sm text-muted-foreground">
+          {m['reset.hint']()}
+        </p>
+        <FieldProblem id="new-password-problem" problem={passwordProblem} />
+      </div>
+      <FactorFields
+        id="password-factor"
+        password={data.factor.password}
+        code={data.factor.code}
+        passkey={withPasskey}
+        submit={data.password.set ? m['security.change-password']() : m['security.add-password']()}
+        onpasskey={confirmWith('password')}
+        problem={passwordFactor?.message}
+        field={passwordFactor?.field}
+      />
+    </form>
+    <p role="status">{form?.password === 'saved' ? m['security.password-saved']() : ''}</p>
+  </section>
 
   {#if data.passkeys}
     <section aria-labelledby="passkeys" class="flex flex-col gap-4">

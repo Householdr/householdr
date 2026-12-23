@@ -108,13 +108,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'password-change': {
-    kind: 'release',
-    description:
-      'Setting or changing the password on the security page, which a passkey-only account uses to add one (ADR-0010 §2, ADR-0018 §2).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'email-change': {
     kind: 'release',
     description:
