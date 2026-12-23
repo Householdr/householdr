@@ -202,11 +202,11 @@ export async function forceFlags(
 }
 
 /**
- * Signs in on `page`, landing on `landing`: the security page while onboarding's flag is off. It
+ * Signs in on `page`, landing on `landing`: its household, or the list of them (ADR-0005 §1). It
  * sends what the sign-in page's form sends without loading the page, for tests about something
  * else; tests about signing in use `signInWithForm`.
  */
-export async function signIn(page: Page, { email, password }: TestAccount, landing = '/security') {
+export async function signIn(page: Page, { email, password }: TestAccount, landing: string) {
   const response = await page.request.post('/sign-in', {
     form: { email, password },
     // As the browser sends it: from the server's own page, for a page in return.
@@ -219,14 +219,10 @@ export async function signIn(page: Page, { email, password }: TestAccount, landi
 }
 
 /**
- * Signs in on `page` with the sign-in page's form, landing on `landing`: the security page while
- * onboarding's flag is off.
+ * Signs in on `page` with the sign-in page's form, landing on `landing`: the start page for an
+ * account without a household.
  */
-export async function signInWithForm(
-  page: Page,
-  { email, password }: TestAccount,
-  landing = '/security',
-) {
+export async function signInWithForm(page: Page, { email, password }: TestAccount, landing = '/') {
   await page.goto('/sign-in');
   await page.getByLabel('E-mail address').fill(email);
   await page.getByLabel('Password').fill(password);
@@ -234,9 +230,16 @@ export async function signInWithForm(
   await expect(page).toHaveURL(landing);
 }
 
+/** Signs an account without a household in on `page` with the form, then opens the security page. */
+export async function signInToSecurity(page: Page, account: TestAccount) {
+  await signInWithForm(page, account);
+  await page.goto('/security');
+}
+
 /**
  * `who`'s device, another person's or another of the account's own: a browser context of its own,
- * set up as the test sets devices up, from a network of its own (`ownNetwork`), with `flags` forced.
+ * set up as the test sets devices up, from a network of its own (`ownNetwork`), with `flags`
+ * forced, if any.
  * It runs JavaScript unless `javaScriptEnabled` is false. With JavaScript, `goto` and `reload` on
  * its pages wait until the app has run its scripts on the page (`waitsForHydration`). `userAgent`
  * makes it another browser.
@@ -248,8 +251,15 @@ export async function signInWithForm(
 export async function deviceOf(
   browser: Browser,
   who: string,
-  flags: Partial<Record<FlagKey, boolean>>,
-  { javaScriptEnabled = true, userAgent }: { javaScriptEnabled?: boolean; userAgent?: string } = {},
+  {
+    flags = {},
+    javaScriptEnabled = true,
+    userAgent,
+  }: {
+    flags?: Partial<Record<FlagKey, boolean>>;
+    javaScriptEnabled?: boolean;
+    userAgent?: string;
+  } = {},
 ) {
   const { testId, project } = test.info();
   const context = await browser.newContext({

@@ -1,39 +1,30 @@
 import { recoversPasskey, resetLink, setNewPassword } from '@householdr/auth';
-import { error, fail, redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { resetCookie } from '#lib/server/reset-link.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * The page exists only while its release flag is on (CODE-20). An account with two-factor on is
- * asked for a code here too, as at sign-in, whatever two-factor's own flag: only that flag lets an
- * account turn it on, and it stays asked for once it has.
+ * An account with two-factor on is asked for a code here too, as at sign-in, and one with a passkey
+ * can register a new one with the same link instead (ADR-0010 §8).
  */
-function needsFlag(locals: App.Locals) {
-  if (!locals.flags['password-reset']) error(404);
-}
-
-export const load: PageServerLoad = async ({ locals, cookies }) => {
-  needsFlag(locals);
+export const load: PageServerLoad = async ({ cookies }) => {
   // A link that no longer works says so before a new password is typed, and one that does says
   // which account it is for and whether a code is needed too.
   const context = await authContext();
   const token = cookies.get(resetCookie.name);
   const link = await resetLink(context, token);
-  // The same link registers a new passkey, while passkeys are released (ADR-0010 §8, CODE-20).
-  const passkeys = locals.flags['sign-in'] && locals.flags.passkeys;
   return {
     // The address of the account the link is for; null for a link that no longer works.
     account: link?.email ?? null,
     code: link?.code ?? false,
-    passkey: passkeys && (await recoversPasskey(context, token)),
+    passkey: await recoversPasskey(context, token),
   };
 };
 
 export const actions = {
   // Sets the new password with the link's token, and a code if two-factor is on (ADR-0010 §8).
-  default: async ({ locals, request, cookies }) => {
-    needsFlag(locals);
+  default: async ({ request, cookies }) => {
     const form = await request.formData();
     const token = cookies.get(resetCookie.name);
     const context = await authContext();

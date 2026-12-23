@@ -1,14 +1,8 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // Setting up a household step by step, with back and skip, resuming where the head left off, from
 // the start page only (ADR-0007 §2, clarification).
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 const goOn = (page: Page) => page.getByRole('button', { name: 'Continue', exact: true }).click();
 const goBack = (page: Page) =>

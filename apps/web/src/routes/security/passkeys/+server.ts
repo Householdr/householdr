@@ -1,7 +1,7 @@
 import { addPasskey } from '@householdr/auth';
 import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
 import { authContext } from '#lib/server/auth.js';
-import { passkeysSession } from '#lib/server/passkeys.js';
+import { requireSession } from '#lib/server/require-session.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
 import type { RequestHandler } from './$types';
 
@@ -10,7 +10,7 @@ import type { RequestHandler } from './$types';
  * confirmation from a factor, which it uses up (ADR-0028 §3).
  */
 export const POST: RequestHandler = async ({ locals, request, url, cookies, getClientAddress }) => {
-  const session = passkeysSession(locals);
+  const session = requireSession(locals);
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
   const token = cookies.get(addingPasskeyCookie.name);

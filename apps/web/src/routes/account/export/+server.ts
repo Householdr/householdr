@@ -10,8 +10,7 @@ import type { RequestHandler } from './$types';
  * (ADR-0010 §6, clarification), it leads back to the page, which says what to do.
  */
 export const GET: RequestHandler = async ({ locals, request }) => {
-  const { flags, session } = locals;
-  if (!flags['sign-in']) error(404);
+  const { session } = locals;
   // Same-origin requests only (ADR-0017 §4). `none` is the person's own, such as from a bookmark;
   // a browser that doesn't say sends nothing.
   const from = request.headers.get('sec-fetch-site');

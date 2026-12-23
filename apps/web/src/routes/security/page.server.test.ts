@@ -71,11 +71,6 @@ const signedIn = async (devices = 1) => {
 };
 
 const on = {
-  'sign-in': true,
-  'password-reset': false,
-  onboarding: false,
-  passkeys: false,
-  'two-factor': false,
   'push-notifications': true,
   'morning-email': true,
   'plan-change-notifications': false,
@@ -131,11 +126,7 @@ const submit = async (
 const devicesOf = async (session: Locals['session']) => (await loadFor({ session })).devices;
 
 describe('the security page’s devices (ADR-0010 §6)', () => {
-  it('isn’t there while sign-in’s flag is off, and needs a session', async () => {
-    const thrown = await loadFor({
-      flags: { ...on, 'sign-in': false },
-    }).catch((e: unknown) => e);
-    expect(isHttpError(thrown, 404)).toBe(true);
+  it('needs a session', async () => {
     const signedOut = await loadFor({}).catch((e: unknown) => e);
     expect(isRedirect(signedOut) && signedOut.location).toBe('/sign-in');
   });
@@ -262,8 +253,7 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
   it('isn’t there to add a way of signing in, which asks for a factor (ADR-0028 §3)', async () => {
     const session = await signedIn();
     await signedInLongAgo(session.id);
-    const flags = { ...on, 'two-factor': true, passkeys: true };
-    expect(await loadFor({ session, flags })).toMatchObject({
+    expect(await loadFor({ session })).toMatchObject({
       confirming: false,
       confirmFor: null,
     });
@@ -288,7 +278,7 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
     });
   });
 
-  it('confirms it’s you with only sign-in on', async () => {
+  it('confirms it’s you, for whoever is signed in', async () => {
     const session = await signedIn();
     await signedInLongAgo(session.id);
     const { thrown } = await submit('confirm', session, { password });
@@ -298,13 +288,10 @@ describe('the security page’s confirm step (ADR-0010 §6, ADR-0028 §3)', () =
     });
     const signedOut = await submit('confirm', null, { password });
     expect(isHttpError(signedOut.thrown, 401)).toBe(true);
-    const off = await submit('confirm', session, { password }, { ...on, 'sign-in': false });
-    expect(isHttpError(off.thrown, 404)).toBe(true);
   });
 });
 
 describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
-  const withPasskeys = { ...on, passkeys: true };
   const client = { address: '192.0.2.1', userAgent: firefox };
 
   /** A new account signed in on one device: its session and the cookie that carries it. */
@@ -330,19 +317,12 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     ]);
   };
 
-  it('aren’t there while their flag is off (CODE-20)', async () => {
-    const { session } = await signedInHere();
-    expect((await loadFor({ session })).passkeys).toBeNull();
-    const { thrown } = await submit('removePasskey', session, { passkey: crypto.randomUUID() });
-    expect(isHttpError(thrown, 404)).toBe(true);
-  });
-
   it('lists the passkeys, named after their device, while changes are open', async () => {
     const { session, cookie } = await signedInHere();
     expect(
       await addTestPasskey(context, session, cookie, client, testPasswordFactor(password)),
     ).toEqual({ ok: true });
-    const loaded = await loadFor({ session, flags: withPasskeys });
+    const loaded = await loadFor({ session });
     expect(loaded.passkeys).toEqual([
       {
         id: expect.any(String) as string,
@@ -357,30 +337,25 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
   it('asks for a factor to remove a passkey, then removes it, and says so (ADR-0028 §3)', async () => {
     const { session, cookie } = await signedInHere();
     await addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
-    const passkeys = (await loadFor({ session, flags: withPasskeys })).passkeys;
-    const id = passkeys?.[0]?.id ?? '';
-    const asked = await submit('removePasskey', session, { passkey: id }, withPasskeys);
+    const passkeys = (await loadFor({ session })).passkeys;
+    const id = passkeys[0]?.id ?? '';
+    const asked = await submit('removePasskey', session, { passkey: id });
     expect(isActionFailure(asked.returned) && [asked.returned.status, asked.returned.data]).toEqual(
       [400, { change: 'remove-passkey', factor: 'factor', passkey: id }],
     );
     const wrong = { passkey: id, 'factor-password': 'not the password' };
-    const refused = await submit('removePasskey', session, wrong, withPasskeys);
+    const refused = await submit('removePasskey', session, wrong);
     expect(isActionFailure(refused.returned) && refused.returned).toMatchObject({
       status: 403,
       data: { change: 'remove-passkey', factor: 'incorrect', passkey: id },
     });
     // The password never comes back into the page (ADR-0011 §6, clarification).
     expect(JSON.stringify(refused.returned)).not.toContain('not the password');
-    expect((await loadFor({ session, flags: withPasskeys })).passkeys).toHaveLength(1);
+    expect((await loadFor({ session })).passkeys).toHaveLength(1);
 
-    const removed = await submit(
-      'removePasskey',
-      session,
-      { passkey: id, ...factor },
-      withPasskeys,
-    );
+    const removed = await submit('removePasskey', session, { passkey: id, ...factor });
     expect(removed.returned).toEqual({ done: 'passkey-removed' });
-    const again = await submit('removePasskey', session, { passkey: id, ...factor }, withPasskeys);
+    const again = await submit('removePasskey', session, { passkey: id, ...factor });
     expect(isActionFailure(again.returned) && again.returned).toMatchObject({
       status: 404,
       data: { done: 'passkey-not-found' },
@@ -399,9 +374,9 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
       authenticator,
     );
     await addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
-    const loaded = await loadFor({ session, flags: withPasskeys });
+    const loaded = await loadFor({ session });
     expect(loaded.factor).toEqual({ password: true, code: false, passkey: true });
-    const id = loaded.passkeys?.[1]?.id ?? '';
+    const id = loaded.passkeys[1]?.id ?? '';
     const answer = await testPasskeyFactor(
       context,
       session,
@@ -410,10 +385,10 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
       authenticator,
     );
     const fields = { passkey: id, 'factor-passkey': String(answer.passkey) };
-    const removed = await submit('removePasskey', session, fields, withPasskeys, answer.headers);
+    const removed = await submit('removePasskey', session, fields, on, answer.headers);
     expect(removed.returned).toEqual({ done: 'passkey-removed' });
     // The answer is used up.
-    const again = await submit('removePasskey', session, fields, withPasskeys, answer.headers);
+    const again = await submit('removePasskey', session, fields, on, answer.headers);
     expect(isActionFailure(again.returned) && again.returned).toMatchObject({
       status: 403,
       data: { change: 'remove-passkey', factor: 'passkey' },
@@ -440,33 +415,23 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
       },
     );
     expect(created.ok).toBe(true);
-    const id = (await loadFor({ session, flags: withPasskeys })).passkeys?.[0]?.id ?? '';
-    const refused = await submit(
-      'removePasskey',
-      session,
-      { passkey: id, ...factor },
-      withPasskeys,
-    );
+    const id = (await loadFor({ session })).passkeys[0]?.id ?? '';
+    const refused = await submit('removePasskey', session, { passkey: id, ...factor });
     expect(isActionFailure(refused.returned) && refused.returned).toMatchObject({
       status: 403,
       data: { passkeys: 'head' },
     });
-    expect((await loadFor({ session, flags: withPasskeys })).passkeys).toHaveLength(1);
+    expect((await loadFor({ session })).passkeys).toHaveLength(1);
   });
 
   it('asks for a factor to add one, however old the sign-in (ADR-0028 §3)', async () => {
     const { session, cookie } = await signedInHere();
-    const none = await submit('addPasskey', session, {}, withPasskeys);
+    const none = await submit('addPasskey', session, {});
     expect(isActionFailure(none.returned) && none.returned).toMatchObject({
       status: 400,
       data: { change: 'add-passkey', factor: 'factor' },
     });
-    const refused = await submit(
-      'addPasskey',
-      session,
-      { 'factor-password': 'not the password' },
-      withPasskeys,
-    );
+    const refused = await submit('addPasskey', session, { 'factor-password': 'not the password' });
     expect(isActionFailure(refused.returned) && refused.returned).toMatchObject({
       status: 403,
       data: { change: 'add-passkey', factor: 'incorrect' },
@@ -474,12 +439,7 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     // The password never comes back into the page (ADR-0011 §6, clarification).
     expect(JSON.stringify(refused.returned)).not.toContain('not the password');
     await signedInLongAgo(session.id);
-    const confirmed = await submit(
-      'addPasskey',
-      session,
-      { 'factor-password': password },
-      withPasskeys,
-    );
+    const confirmed = await submit('addPasskey', session, { 'factor-password': password });
     expect(confirmed.returned).toEqual({ adding: true });
     // Kept to this browser, by a cookie of its own (ADR-0017 §4).
     expect(confirmed.set).toHaveBeenCalledExactlyOnceWith(
@@ -488,19 +448,14 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
       { path: '/', httpOnly: true, secure: true, sameSite: 'lax', maxAge: 600 },
     );
     await addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
-    const loaded = await loadFor({ session, flags: withPasskeys });
+    const loaded = await loadFor({ session });
     expect(loaded).toMatchObject({ changeable: false, confirming: false, confirmFor: null });
     // Removing one asks for a factor instead, however old the sign-in (ADR-0028 §3).
-    const id = loaded.passkeys?.[0]?.id ?? '';
-    const removed = await submit(
-      'removePasskey',
-      session,
-      { passkey: id, ...factor },
-      withPasskeys,
-    );
+    const id = loaded.passkeys[0]?.id ?? '';
+    const removed = await submit('removePasskey', session, { passkey: id, ...factor });
     expect(removed.returned).toEqual({ done: 'passkey-removed' });
 
-    const wrong = await submit('confirm', session, { password: 'not the password' }, withPasskeys);
+    const wrong = await submit('confirm', session, { password: 'not the password' });
     expect(isActionFailure(wrong.returned) && wrong.returned).toMatchObject({
       status: 400,
       data: { confirm: 'incorrect' },
@@ -508,7 +463,7 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
     // The password never comes back into the page (ADR-0011 §6, clarification).
     expect(JSON.stringify(wrong.returned)).not.toContain('not the password');
 
-    const { thrown, set } = await submit('confirm', session, { password }, withPasskeys);
+    const { thrown, set } = await submit('confirm', session, { password });
     expect(isRedirect(thrown) && thrown).toMatchObject({
       status: 303,
       location: '/security?confirmed',
@@ -523,13 +478,12 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
   it('says it’s confirmed only while changes are open', async () => {
     const { session } = await signedInHere();
     const after = 'https://householdr.example.org/security?confirmed';
-    expect((await loadFor({ session, flags: withPasskeys }, after)).confirmed).toBe(true);
-    expect((await loadFor({ session, flags: withPasskeys })).confirmed).toBe(false);
+    expect((await loadFor({ session }, after)).confirmed).toBe(true);
+    expect((await loadFor({ session })).confirmed).toBe(false);
   });
 });
 
 describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
-  const withTwoFactor = { ...on, 'two-factor': true };
   const client = { address: '192.0.2.1', userAgent: firefox };
 
   /** A new account signed in on one device: its session, the cookie that carries it, its address. */
@@ -563,7 +517,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     action: keyof typeof actions,
     { session, cookie }: { session: Locals['session']; cookie: Cookie },
     fields: Record<string, string> = {},
-    flags: Locals['flags'] = withTwoFactor,
+    flags: Locals['flags'] = on,
   ) => {
     const body = new FormData();
     for (const [name, value] of Object.entries(fields)) body.set(name, value);
@@ -591,22 +545,6 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     }
   };
 
-  it('isn’t there while its flag is off, and the page is as before (CODE-20)', async () => {
-    const person = await signedInHere();
-    const loaded = await loadFor({ session: person.session });
-    expect(loaded.twoFactor).toBeNull();
-    expect(loaded.confirmWithCode).toBe(false);
-    for (const action of [
-      'startTwoFactor',
-      'finishTwoFactor',
-      'turnOffTwoFactor',
-      'newRecoveryCodes',
-    ] as const) {
-      const { thrown } = await send(action, person, { code: '123456' }, on);
-      expect([action, isHttpError(thrown, 404)]).toEqual([action, true]);
-    }
-  });
-
   /** What came of `run` on an instance whose operator set no TOTP keys (ADR-0017 §7). */
   const withoutKeys = async <T>(run: () => Promise<T>) => {
     const { auth } = context;
@@ -624,7 +562,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
 
   it('isn’t there without TOTP keys, for an account that has it off', async () => {
     const person = await signedInHere();
-    const locals = { session: person.session, flags: withTwoFactor };
+    const locals = { session: person.session };
     const loaded = await withoutKeys(() => loadFor(locals));
     expect(loaded).toMatchObject({ twoFactor: null, factor: { password: true, code: false } });
     for (const action of ['startTwoFactor', 'finishTwoFactor', 'newRecoveryCodes'] as const) {
@@ -641,7 +579,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
       person.cookie,
       testPasswordFactor(password),
     );
-    const locals = { session: on.session, flags: withTwoFactor };
+    const locals = { session: on.session };
     expect(await loadFor(locals)).toMatchObject({ twoFactor: { on: true }, recoveryCodes: true });
     expect(await withoutKeys(() => loadFor(locals))).toMatchObject({
       twoFactor: { on: true },
@@ -653,7 +591,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
 
   it('turns it on with the app’s first code, and shows the recovery codes once', async () => {
     const person = await signedInHere();
-    expect((await loadFor({ session: person.session, flags: withTwoFactor })).twoFactor).toEqual({
+    expect((await loadFor({ session: person.session })).twoFactor).toEqual({
       on: false,
     });
     const started = await send('startTwoFactor', person);
@@ -701,7 +639,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
       expect.objectContaining({ httpOnly: true }),
     );
     expect(finished.locals.session?.id).not.toBe(person.session.id);
-    const loaded = await loadFor({ session: finished.locals.session, flags: withTwoFactor });
+    const loaded = await loadFor({ session: finished.locals.session });
     expect(loaded).toMatchObject({
       twoFactor: { on: true },
       changeable: true,
@@ -731,7 +669,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     const sentBack = JSON.stringify(isActionFailure(refused.returned) && refused.returned.data);
     expect(sentBack).not.toContain('not the password');
     expect(sentBack).not.toContain(`"${code}"`);
-    const loaded = await loadFor({ session: person.session, flags: withTwoFactor });
+    const loaded = await loadFor({ session: person.session });
     expect(loaded.twoFactor).toEqual({ on: false });
     const finished = await send('finishTwoFactor', person, { key, code, ...factor });
     expect(finished.returned).toMatchObject({ twoFactor: 'on' });
@@ -754,7 +692,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
         { twoFactor: 'setup-gone' },
       ]);
     }
-    const loaded = await loadFor({ session: person.session, flags: withTwoFactor });
+    const loaded = await loadFor({ session: person.session });
     expect(loaded.twoFactor).toEqual({ on: false });
     expect(JSON.stringify(loaded)).not.toContain(second);
   });
@@ -768,7 +706,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
       testPasswordFactor(password),
     );
     await signedInLongAgo(on.session.id);
-    const loaded = await loadFor({ session: on.session, flags: withTwoFactor });
+    const loaded = await loadFor({ session: on.session });
     expect(loaded).toMatchObject({
       changeable: false,
       confirmWithCode: true,
@@ -820,7 +758,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
     });
     const off = await send('turnOffTwoFactor', on, { ...factor, 'factor-code': made[0] ?? '' });
     expect(off.returned).toEqual({ twoFactor: 'off' });
-    expect((await loadFor({ session: on.session, flags: withTwoFactor })).twoFactor).toEqual({
+    expect((await loadFor({ session: on.session })).twoFactor).toEqual({
       on: false,
     });
     const again = await send('newRecoveryCodes', on, factor);
@@ -861,7 +799,7 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
       status: 403,
       data: { twoFactor: 'head' },
     });
-    expect((await loadFor({ session: on.session, flags: withTwoFactor })).twoFactor).toEqual({
+    expect((await loadFor({ session: on.session })).twoFactor).toEqual({
       on: true,
     });
   });
@@ -956,13 +894,6 @@ describe('the security page’s password (ADR-0010 §2, §6)', () => {
   it('refuses a request without a session', async () => {
     const { thrown } = await submit('password', null, { password: newPassword });
     expect(isHttpError(thrown) && thrown.status).toBe(401);
-  });
-
-  it('isn’t there while signing in is off (CODE-20)', async () => {
-    const session = await signedIn();
-    const off = { ...on, 'sign-in': false };
-    const { thrown } = await submit('password', session, { password: newPassword }, off);
-    expect(isHttpError(thrown) && thrown.status).toBe(404);
   });
 });
 

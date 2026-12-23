@@ -13,8 +13,8 @@ describe('defaultFlags', () => {
     for (const key of keys) expect(defaultFlags.isOn(key)).toBe(safeDefault(flags[key]));
   });
 
-  it('keeps the sign-in page hidden until it is switched on', () => {
-    expect(defaultFlags.isOn('sign-in')).toBe(false);
+  it('keeps a release flag off until it is switched on', () => {
+    expect(defaultFlags.isOn('swaps')).toBe(false);
   });
 });
 
@@ -34,7 +34,7 @@ describe('flagValues', () => {
 
 describe('settableFlags', () => {
   it('takes the defaults, except what a test sets (TEST-9)', () => {
-    expect(settableFlags().isOn('sign-in')).toBe(false);
-    expect(settableFlags({ 'sign-in': true }).isOn('sign-in')).toBe(true);
+    expect(settableFlags().isOn('swaps')).toBe(false);
+    expect(settableFlags({ swaps: true }).isOn('swaps')).toBe(true);
   });
 });

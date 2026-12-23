@@ -1,6 +1,6 @@
 import { passkeyChallenge } from '@householdr/auth';
 import { authContext } from '#lib/server/auth.js';
-import { passkeysSession } from '#lib/server/passkeys.js';
+import { requireSession } from '#lib/server/require-session.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
 import type { RequestHandler } from './$types';
 
@@ -9,7 +9,7 @@ import type { RequestHandler } from './$types';
  * passkeys can sign, since the request carries its session.
  */
 export const POST: RequestHandler = async ({ locals, request, url, cookies }) => {
-  passkeysSession(locals);
+  requireSession(locals);
   requireSameOrigin(request, url);
   const { options, cookies: set } = await passkeyChallenge(await authContext(), request.headers);
   for (const cookie of set) cookies.set(cookie.name, cookie.value, cookie.options);

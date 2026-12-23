@@ -65,7 +65,7 @@
   {/key}
 
   <!-- Passkeys first, where the browser has them (ADR-0010 §1, ADR-0011 §6). -->
-  {#if data.flags.passkeys && passkeys.supported}
+  {#if passkeys.supported}
     <Button type="button" class="w-full" onclick={signInWithPasskey}>
       {m['sign-in.passkey']()}
     </Button>
@@ -97,12 +97,8 @@
     <Button type="submit" class="mt-2 w-full">{m['sign-in.submit']()}</Button>
   </form>
 
-  {#if data.flags['password-reset']}
-    <p>
-      <a href={resolve('/forgot-password')} class="underline">{m['sign-in.forgot-password']()}</a>
-    </p>
-  {/if}
-  {#if data.flags.onboarding}
-    <p><a href={resolve('/sign-up')} class="underline">{m['sign-in.create-household']()}</a></p>
-  {/if}
+  <p>
+    <a href={resolve('/forgot-password')} class="underline">{m['sign-in.forgot-password']()}</a>
+  </p>
+  <p><a href={resolve('/sign-up')} class="underline">{m['sign-in.create-household']()}</a></p>
 </main>

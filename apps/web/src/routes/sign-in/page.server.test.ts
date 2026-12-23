@@ -8,7 +8,7 @@ import {
   turnOnTestTwoFactor,
   startTestQueue,
 } from '@householdr/auth/testing';
-import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
+import { isActionFailure, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
 
@@ -37,17 +37,15 @@ const newAccount = async () => {
   return email;
 };
 
-/** Sends the form, with the flag on unless said otherwise, and returns what came of it. */
+/** Sends the form, and returns what came of it. */
 const submit = async (
   fields: Record<string, string>,
-  flags = { 'sign-in': true },
   address = 'https://householdr.example.org/sign-in',
 ) => {
   const body = new FormData();
   for (const [name, value] of Object.entries(fields)) body.set(name, value);
   const set = vi.fn();
   const event = {
-    locals: { flags },
     request: new Request(address, { method: 'POST', body }),
     url: new URL(address),
     cookies: { set },
@@ -61,20 +59,9 @@ const submit = async (
 };
 
 describe('the sign-in page (ADR-0010 §2)', () => {
-  it('isn’t there while its flag is off (CODE-20)', async () => {
-    const off = { 'sign-in': false };
-    const url = new URL('https://householdr.example.org/sign-in');
-    expect(() =>
-      load({ locals: { flags: off }, url } as unknown as Parameters<typeof load>[0]),
-    ).toThrow(expect.objectContaining({ status: 404 }) as Error);
-    const { thrown } = await submit({ email: 'person@example.org', password }, off);
-    expect(isHttpError(thrown, 404)).toBe(true);
-  });
-
   it('says the password is changed when a reset sent it here (ADR-0010 §8)', () => {
     const opened = (address: string) =>
       load({
-        locals: { flags: { 'sign-in': true } },
         url: new URL(address),
       } as unknown as Parameters<typeof load>[0]);
     expect(opened('https://householdr.example.org/sign-in?password=changed')).toEqual({
@@ -90,7 +77,6 @@ describe('the sign-in page (ADR-0010 §2)', () => {
   it('says the passkey is added when a reset link’s sent it here (ADR-0010 §8)', () => {
     expect(
       load({
-        locals: { flags: { 'sign-in': true } },
         url: new URL('https://householdr.example.org/sign-in?passkey=added'),
       } as unknown as Parameters<typeof load>[0]),
     ).toEqual({ passwordChanged: false, passkeyAdded: true });
@@ -110,7 +96,7 @@ describe('the sign-in page (ADR-0010 §2)', () => {
   it('goes back to the invitation it came from, and nowhere else (ADR-0010 §5)', async () => {
     const email = await newAccount();
     const at = (next: string) =>
-      submit({ email, password }, undefined, `https://householdr.example.org/sign-in?next=${next}`);
+      submit({ email, password }, `https://householdr.example.org/sign-in?next=${next}`);
     const back = await at('invitation');
     expect(isRedirect(back.thrown) && back.thrown).toMatchObject({ location: '/invitation' });
     for (const next of ['https://example.com', '//example.com', '/security']) {

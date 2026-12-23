@@ -5,15 +5,6 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // category, the locked rows, quiet hours and the e-mail fallback, saved from the version
 // the form was loaded with (ADR-0019 §5).
 
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
-
 const published = (page: Page) => page.getByLabel('Your week’s plan is published');
 const drafted = (page: Page) => page.getByLabel('A draft plan is ready to check');
 const fallback = (page: Page) =>
@@ -97,7 +88,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(page, account, `/households/${id}`);
       await page.goto('/notification-settings');
 
-      const device = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'other', { javaScriptEnabled });
       try {
         const other = await device.newPage();
         await signIn(other, account, `/households/${id}`);
@@ -138,7 +129,7 @@ test('a member chooses how reminders reach them, once they are released (ADR-001
   const reminders = page.getByLabel('Reminders of tasks at set times');
   await expect(reminders).toHaveCount(0);
 
-  await forceFlags(context, baseURL, { ...flags, reminders: true });
+  await forceFlags(context, baseURL, { reminders: true });
   await page.reload();
   await expect(reminders).toHaveValue('push');
   await expectAccessible(page, 'reminders to choose');

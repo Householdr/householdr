@@ -25,13 +25,6 @@ afterAll(() => test.close());
 
 const site = 'https://householdr.example.org';
 const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
-const on = {
-  'sign-in': true,
-  'password-reset': false,
-  onboarding: true,
-  passkeys: true,
-  'two-factor': false,
-};
 const signUpCookie = '__Host-householdr.sign-up';
 let next = 0;
 
@@ -51,7 +44,7 @@ type Sent = { name: string; value: string };
 /** Calls `endpoint` from `origin` with `cookies` and `body`, and returns what came of it. */
 const call = async (
   endpoint: typeof start | typeof create,
-  { origin = site, cookies = [] as Sent[], body = {}, flags = on } = {},
+  { origin = site, cookies = [] as Sent[], body = {} } = {},
 ) => {
   const set = vi.fn();
   const deleted = vi.fn();
@@ -64,7 +57,6 @@ const call = async (
     cookie: cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; '),
   });
   const event = {
-    locals: { flags, session: null },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     cookies: {
@@ -88,14 +80,6 @@ const linkCookie = async () => ({
 });
 
 describe('creating a household through the endpoints', () => {
-  it('aren’t there while the onboarding flag is off (CODE-20)', async () => {
-    const off = { ...on, onboarding: false };
-    for (const endpoint of [start, create]) {
-      const { thrown } = await call(endpoint, { cookies: [await linkCookie()], flags: off });
-      expect(isHttpError(thrown, 404)).toBe(true);
-    }
-  });
-
   it('refuse a request from another site (ADR-0017 §4)', async () => {
     for (const endpoint of [start, create]) {
       const from = { origin: 'https://elsewhere.example.org', cookies: [await linkCookie()] };

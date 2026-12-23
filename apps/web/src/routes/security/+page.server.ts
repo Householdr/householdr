@@ -25,43 +25,20 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
 import { authContext } from '#lib/server/auth.js';
 import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
-import { passkeysSession } from '#lib/server/passkeys.js';
 import { qrCode } from '#lib/server/qr-code.js';
+import { requireSession } from '#lib/server/require-session.js';
 import type { Actions, PageServerLoad } from './$types';
 
-/** The page exists while sign-in's flag is on (CODE-20), for whoever is signed in. */
+/** The page is for whoever is signed in. */
 function signedIn(locals: App.Locals): Session {
-  if (!locals.flags['sign-in']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   return locals.session;
 }
 
-/**
- * Two-factor exists while signing in and two-factor are released (CODE-20). Turning it on, and new
- * recovery codes, aren't there either where the instance has no TOTP keys.
- */
-function twoFactorSession(locals: App.Locals): Session {
-  if (!locals.flags['sign-in'] || !locals.flags['two-factor']) error(404);
-  if (!locals.session) error(401);
-  return locals.session;
-}
-
-/** Changing the address exists while signing in and changing it here are released (CODE-20). */
+/** Changing the address exists while its release flag is on (CODE-20). */
 function emailSession(locals: App.Locals): Session {
-  if (!locals.flags['sign-in'] || !locals.flags['email-change']) error(404);
-  if (!locals.session) error(401);
-  return locals.session;
-}
-
-/**
- * The session that sets a password (ADR-0010 §2), or confirms it's you, for what still asks for a
- * sign-in in the last 10 minutes (ADR-0010 §6): removing a member, deleting a profile, or a copy of
- * the account's data.
- */
-function formSession(locals: App.Locals): Session {
-  if (!locals.flags['sign-in']) error(404);
-  if (!locals.session) error(401);
-  return locals.session;
+  if (!locals.flags['email-change']) error(404);
+  return requireSession(locals);
 }
 
 /** Whole days since `then`, so the page needs no time zone. */
@@ -89,7 +66,6 @@ export const load = (async ({ locals, url }) => {
   const twoFactor = await accountTwoFactor(context, session);
   const offered = await offersTwoFactor(context);
   const owned = await accountPasskeys(context, session);
-  const passkeys = locals.flags.passkeys ? listed(owned, now) : null;
   const changeable = await signedInRecently(context, session);
   const asked = url.searchParams.get('confirm');
   const confirmFor = confirmingFor.find((page) => page === asked) ?? null;
@@ -100,14 +76,14 @@ export const load = (async ({ locals, url }) => {
       ...device,
       daysSinceUse: daysSince(now, lastUsed),
     })),
-    passkeys,
+    passkeys: listed(owned, now),
     email: locals.flags['email-change'] ? { address } : null,
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14).
     password: { set: await accountHasPassword(context, session), address },
     // Nothing about it for an account without a password, whose passkeys are two factors, nor where
     // the instance has no TOTP keys, unless it is on already (ADR-0017 §7).
-    twoFactor: locals.flags['two-factor'] && (offered || twoFactor?.on) ? twoFactor : null,
+    twoFactor: offered || twoFactor?.on ? twoFactor : null,
     // Making new recovery codes takes those keys too.
     recoveryCodes: offered,
     // What the account can confirm a change with (ADR-0028 §3): its password, with a code while
@@ -156,7 +132,7 @@ export const actions = {
   // a sign-in in the last 10 minutes: removing a member, deleting a profile, or a copy of the
   // account's data (ADR-0010 §6). Neither ever comes back into the page (ADR-0011 §6, clarification).
   confirm: async ({ locals, request, cookies, getClientAddress, url }) => {
-    const session = formSession(locals);
+    const session = requireSession(locals);
     const context = await authContext();
     const form = await request.formData();
     const result = await confirmWithPassword(
@@ -201,7 +177,7 @@ export const actions = {
   // Sets a new password, or a first one, with a factor (ADR-0010 §2, ADR-0028 §3). It never comes
   // back into the page (ADR-0011 §6, clarification).
   password: async ({ locals, request, getClientAddress }) => {
-    const session = formSession(locals);
+    const session = requireSession(locals);
     const context = await authContext();
     const form = await request.formData();
     const factor = factorOf(form, request, getClientAddress());
@@ -221,7 +197,7 @@ export const actions = {
   // Removes a passkey, with a factor (ADR-0028 §3). Without one, the page asks for it, for this
   // passkey.
   removePasskey: async ({ locals, request, getClientAddress }) => {
-    const session = passkeysSession(locals);
+    const session = requireSession(locals);
     const context = await authContext();
     const form = await request.formData();
     const passkey = form.get('passkey');
@@ -239,7 +215,7 @@ export const actions = {
   // Confirms adding a passkey with a factor (ADR-0028 §3): the browser then makes it, in this
   // browser and session, within five minutes. Without one, the page asks for it.
   addPasskey: async ({ locals, request, cookies, getClientAddress }) => {
-    const session = passkeysSession(locals);
+    const session = requireSession(locals);
     const context = await authContext();
     const factor = factorOf(await request.formData(), request, getClientAddress());
     const result = await confirmAddingPasskey(context, session, factor);
@@ -253,7 +229,7 @@ export const actions = {
   // Starts turning two-factor on: the app's setup, for its first code (ADR-0010 §2). It asks for
   // no factor: finishing does (ADR-0028 §3).
   startTwoFactor: async ({ locals }) => {
-    const session = twoFactorSession(locals);
+    const session = requireSession(locals);
     const result = await startTwoFactor(await authContext(), session);
     if (result.ok) return { twoFactor: 'setup' as const, setup: shown(result.setup) };
     if (result.error === 'not-offered') error(404);
@@ -263,7 +239,7 @@ export const actions = {
   // recovery codes this once. The password and the codes don't come back into the page (ADR-0011 §6,
   // clarification, ADR-0028 §3); the key does, with the setup it belongs to.
   finishTwoFactor: async ({ locals, request, cookies, getClientAddress }) => {
-    const session = twoFactorSession(locals);
+    const session = requireSession(locals);
     const context = await authContext();
     const form = await request.formData();
     const factor = factorOf(form, request, getClientAddress());
@@ -292,7 +268,7 @@ export const actions = {
   },
   // Turns two-factor off, with a factor (ADR-0028 §3); without one, the page asks for it.
   turnOffTwoFactor: async ({ locals, request, getClientAddress }) => {
-    const session = twoFactorSession(locals);
+    const session = requireSession(locals);
     const context = await authContext();
     const factor = factorOf(await request.formData(), request, getClientAddress());
     const result = await turnOffTwoFactor(context, session, factor);
@@ -306,7 +282,7 @@ export const actions = {
   },
   // Makes new recovery codes, with a factor (ADR-0028 §3); without one, the page asks for it.
   newRecoveryCodes: async ({ locals, request, getClientAddress }) => {
-    const session = twoFactorSession(locals);
+    const session = requireSession(locals);
     const context = await authContext();
     const factor = factorOf(await request.formData(), request, getClientAddress());
     const result = await replaceRecoveryCodes(context, session, factor);

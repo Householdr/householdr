@@ -1,17 +1,8 @@
 import type { TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // A head removes a member who isn't a head, after a recent sign-in, and everyone sees it in the
 // activity log (ADR-0005 §4, ADR-0018 §4–§5, ADR-0010 §6).
-
-const flags = {
-  'sign-in': true,
-  onboarding: true,
-};
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** Ash Lane, whose head is the test's account, with two factors, and Alex, with an account. */
 const household = async (

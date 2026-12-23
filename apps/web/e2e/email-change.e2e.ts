@@ -4,7 +4,7 @@ import {
   expect,
   expectAccessible,
   forceFlags,
-  signInWithForm,
+  signInToSecurity,
   test,
   withAuthenticator,
 } from './fixtures';
@@ -14,7 +14,7 @@ import { emailChangeLink, forgetMail, mailTo } from './mail';
 // §3), confirmed by a link to the new one while signed in to the account (ADR-0010 §1, §2, ADR-0017
 // §2), and the e-mail that tells the previous one (ADR-0014 §2). Behind its release flag (CODE-20).
 
-const flags = { 'sign-in': true, 'email-change': true };
+const flags = { 'email-change': true };
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -30,7 +30,7 @@ for (const javaScriptEnabled of [true, false]) {
       const newAddress = `new-${test.info().testId}@example.org`;
       await forgetMail(account.email);
       await forgetMail(newAddress);
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       const section = page.getByRole('region', { name: 'E-mail address', exact: true });
       await expect(section).toContainText(`Your account’s address is ${account.email}.`);
       const field = section.getByLabel('New e-mail address');
@@ -88,7 +88,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto('/security');
       await page.getByRole('button', { name: 'Sign out' }).first().click();
       await expect(page).toHaveURL('/sign-in');
-      await signInWithForm(page, { ...account, email: newAddress });
+      await signInToSecurity(page, { ...account, email: newAddress });
     });
 
     test('a link needs its account signed in, and says when it no longer works', async ({
@@ -98,7 +98,7 @@ for (const javaScriptEnabled of [true, false]) {
       // Only the account that asked confirms, so the guard asks to sign in first (ADR-0017 §2).
       await page.goto('/change-email/not-a-token');
       await expect(page).toHaveURL('/sign-in');
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       await page.goto('/change-email/not-a-token');
       await expect(page).toHaveURL('/change-email');
       await expect(page.getByRole('status')).toHaveText(
@@ -121,7 +121,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       const newAddress = `new-${test.info().testId}@example.org`;
       await forgetMail(newAddress);
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       const section = page.getByRole('region', { name: 'E-mail address', exact: true });
       await section.getByLabel('New e-mail address').fill(newAddress);
       await section.getByLabel('Your current password').fill(account.password);
@@ -134,9 +134,9 @@ for (const javaScriptEnabled of [true, false]) {
         password: account.password,
       };
       await accounts.add(other);
-      const otherDevice = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
+      const otherDevice = await deviceOf(browser, 'other', { flags, javaScriptEnabled });
       const otherPage = await otherDevice.newPage();
-      await signInWithForm(otherPage, other);
+      await signInToSecurity(otherPage, other);
       await otherPage.goto(link);
       await expect(otherPage.getByRole('status')).toHaveText(
         'This link is for another account than the one you’re signed in to, so nothing changed. Sign in to that account, then open the link again.',
@@ -166,7 +166,7 @@ for (const javaScriptEnabled of [true, false]) {
     }) => {
       const newAddress = `new-${test.info().testId}@example.org`;
       await forgetMail(newAddress);
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       await accounts.signedInLongAgo(account.email);
       await page.reload();
       // No step comes first any more.
@@ -199,7 +199,7 @@ for (const javaScriptEnabled of [true, false]) {
       page,
       account,
     }) => {
-      await signInWithForm(page, account);
+      await signInToSecurity(page, account);
       const section = page.getByRole('region', { name: 'E-mail address', exact: true });
       await section.getByLabel('New e-mail address').fill(account.email);
       await section.getByLabel('Your current password').fill(account.password);
@@ -226,9 +226,9 @@ test('a passkey of the account sends the link in place of the password (ADR-0028
 }) => {
   const newAddress = `new-${test.info().testId}@example.org`;
   await forgetMail(newAddress);
-  await forceFlags(context, baseURL, { ...flags, passkeys: true });
+  await forceFlags(context, baseURL, flags);
   await withAuthenticator(page);
-  await signInWithForm(page, account);
+  await signInToSecurity(page, account);
   await addPasskeyOnPage(page, account.password);
   const section = page.getByRole('region', { name: 'E-mail address', exact: true });
   // Its fields say what they ask for: what this account can confirm a change with.
@@ -248,7 +248,7 @@ test('the account page links to the e-mail address while its flag is on (CODE-20
   account,
 }) => {
   await forceFlags(context, baseURL, flags);
-  await signInWithForm(page, account);
+  await signInToSecurity(page, account);
   await page.goto('/account');
   const change = page.getByRole('link', { name: 'Change your e-mail address' });
   await expect(change).toHaveAttribute('href', '/security#email');
@@ -260,7 +260,7 @@ test('the account page links to the e-mail address while its flag is on (CODE-20
       .getByLabel('New e-mail address'),
   ).toBeVisible();
 
-  await forceFlags(context, baseURL, { ...flags, 'email-change': false });
+  await forceFlags(context, baseURL, { 'email-change': false });
   await page.goto('/account');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Change your e-mail address' })).toHaveCount(0);
@@ -272,8 +272,8 @@ test('changing the address isn’t there while its flag is off (CODE-20)', async
   baseURL,
   account,
 }) => {
-  await forceFlags(context, baseURL, { ...flags, 'email-change': false });
-  await signInWithForm(page, account);
+  await forceFlags(context, baseURL, { 'email-change': false });
+  await signInToSecurity(page, account);
   await expect(page.getByRole('region', { name: 'E-mail address', exact: true })).toHaveCount(0);
   expect((await page.goto('/change-email/a-token'))?.status()).toBe(404);
 });

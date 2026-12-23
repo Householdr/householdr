@@ -1,15 +1,8 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // One-off tasks: every member with an account adds them on the tasks page, and changes or removes
 // those they added until they are done (ADR-0004 §4, ADR-0006 §3, clarifications).
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, {
-    'sign-in': true,
-    onboarding: true,
-  });
-});
 
 /** The form that adds a one-off task. */
 const adding = (page: Page) => page.getByRole('region', { name: 'Add a one-off task' });

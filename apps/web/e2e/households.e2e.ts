@@ -1,7 +1,7 @@
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // Where a signed-in account starts: its household, or the list of them (ADR-0005 §1), and a
-// household's page, for its members only (ADR-0017 §2). Behind onboarding's flag (CODE-20).
+// household's page, for its members only (ADR-0017 §2).
 
 /**
  * The date `years` years ago in Brussels, the test households' time zone: far enough from an 18th
@@ -9,10 +9,6 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
  */
 const yearsAgo = (years: number) =>
   Temporal.Now.plainDateISO('Europe/Brussels').subtract({ years }).toString();
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
-});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {

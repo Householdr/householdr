@@ -1,9 +1,9 @@
 import { recordingLogger } from '@householdr/application/testing';
 import { type JobQueue } from '@householdr/application';
 import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
-import { isActionFailure, isHttpError } from '@sveltejs/kit';
+import { isActionFailure } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { actions, load } from './+page.server';
+import { actions } from './+page.server';
 
 // The forgotten-password route maps the results of `auth` to the page's answer (TEST-4), against
 // a real database (TEST-11).
@@ -23,12 +23,11 @@ afterAll(async () => {
   await test.close();
 });
 
-/** Sends the form, with the flag on unless said otherwise, and returns what came of it. */
-const submit = async (email: string, flags = { 'password-reset': true }) => {
+/** Sends the form, and returns what came of it. */
+const submit = async (email: string) => {
   const body = new FormData();
   body.set('email', email);
   const event = {
-    locals: { flags },
     request: new Request('https://householdr.example.org/forgot-password', {
       method: 'POST',
       body,
@@ -50,15 +49,6 @@ const waiting = async () => {
 };
 
 describe('the forgotten-password page (ADR-0010 §8)', () => {
-  it('isn’t there while its flag is off (CODE-20)', async () => {
-    const off = { 'password-reset': false };
-    expect(() => load({ locals: { flags: off } } as unknown as Parameters<typeof load>[0])).toThrow(
-      expect.objectContaining({ status: 404 }) as Error,
-    );
-    const { thrown } = await submit('person@example.org', off);
-    expect(isHttpError(thrown, 404)).toBe(true);
-  });
-
   it('queues a link for an address with an account', async () => {
     const email = 'robin@example.org';
     await createTestAccount(test.context.auth, { email, password: 'correct horse battery' });

@@ -28,8 +28,7 @@ let started: Promise<AuthContext> | undefined;
 
 /**
  * What signing in, sessions, password resets and signing up need, from the instance's settings
- * (ADR-0008 §13): opened on first use, so an instance whose sign-in is still behind its flag runs
- * without a database (CODE-20).
+ * (ADR-0008 §13): opened on first use, so the server starts without waiting for the database.
  */
 export function authContext(env: Environment = process.env): Promise<AuthContext> {
   started ??= start(env).catch((error: unknown) => {
@@ -71,8 +70,7 @@ function termsOf(env: Environment): Terms | null {
 
 /**
  * The versioned keys that encrypt two-factor secrets (ADR-0017 §7; .env.example): both settings, or
- * neither. Without them nothing can encrypt or read those secrets, so two-factor can't be turned on,
- * and an instance where it never was runs as before (CODE-20).
+ * neither. Without them nothing can encrypt or read those secrets, so two-factor can't be turned on.
  */
 function totpKeysOf(env: Environment): TotpKeys | undefined {
   const { TOTP_ENCRYPTION_KEYS: keys, TOTP_ENCRYPTION_KEY_CURRENT: current } = env;

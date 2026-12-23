@@ -40,7 +40,6 @@ const path = '/security/factor';
 const password = 'correct horse battery staple';
 const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
 const client = { address: '192.0.2.1', userAgent: firefox };
-const on = { 'sign-in': true };
 let next = 0;
 
 type Options = Parameters<TestAuthenticator['authenticate']>[0];
@@ -64,11 +63,7 @@ const withPasskey = async () => {
 /** Calls the endpoint for `person` with `body`, and returns what came of it. */
 const call = async (
   person: { session: App.Locals['session']; cookie: Cookie },
-  {
-    body = {},
-    flags = on,
-    origin = site,
-  }: { body?: unknown; flags?: Partial<App.Locals['flags']>; origin?: string } = {},
+  { body = {}, origin = site }: { body?: unknown; origin?: string } = {},
 ) => {
   const set = vi.fn();
   const headers = new Headers({
@@ -78,7 +73,7 @@ const call = async (
     cookie: `${person.cookie.name}=${encodeURIComponent(person.cookie.value)}`,
   });
   const event = {
-    locals: { flags, session: person.session },
+    locals: { session: person.session },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
     cookies: { set },
@@ -110,10 +105,8 @@ describe('the challenge for confirming a change with a passkey (ADR-0028 §3)', 
     expect(set).not.toHaveBeenCalled();
   });
 
-  it('isn’t there while sign-in’s flag is off, and needs a session from this site', async () => {
+  it('needs a session from this site', async () => {
     const person = await withPasskey();
-    const off = await call(person, { body: { change: 'email' }, flags: { 'sign-in': false } });
-    expect(isHttpError(off.thrown, 404)).toBe(true);
     const signedOut = await call({ ...person, session: null }, { body: { change: 'email' } });
     expect(isHttpError(signedOut.thrown, 401)).toBe(true);
     const elsewhere = await call(person, {

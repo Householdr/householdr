@@ -9,8 +9,6 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // that it can be done (§2). Some of what they tell about is still behind release flags (CODE-20).
 
 const flags = {
-  'sign-in': true,
-  onboarding: true,
   swaps: true,
   'plan-change-notifications': true,
 };
@@ -68,7 +66,7 @@ test('a head hears that a draft is ready, a member that their plan is published,
   await expect(page).toHaveURL(`/households/${id}/plan`);
 
   // Alex sees their own published plan, and nothing of the draft, which only heads see.
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex', { flags });
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -128,7 +126,7 @@ test('a member hears of a swap offered to them, and its proposer of the answer',
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   await accounts.publishThisWeek(id);
 
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex', { flags });
   try {
     // Alex offers Robin one of their dishes, for nothing in return.
     const other = await device.newPage();
@@ -195,7 +193,7 @@ test('a member hears that their plan changed when someone can’t, never why', a
   // Alex sees at once how many of their tasks changed, and opens the plan from it.
   // As many as Robin had left, which depends on the day the test runs.
   const said = 'in your plan changed.';
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex', { flags });
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -239,7 +237,7 @@ test('a head sees that a member is no longer in the household, never how', async
   await accounts.publishThisWeek(id);
 
   // Alex leaves, to be shown in the household's history under their name.
-  const device = await deviceOf(browser, 'alex', flags);
+  const device = await deviceOf(browser, 'alex', { flags });
   try {
     const other = await device.newPage();
     await signIn(other, alex, `/households/${id}`);

@@ -1,16 +1,10 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // Start, the last step of setting up a household (ADR-0007 §2 step 7, §3): a head starts now and
 // publishes this week's draft for the days left, or starts on the week start day and is told when
 // the first plan comes; the activity log shows who started it, with what was set for others
 // before, never a value (ADR-0018 §5).
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** Opens the Start page from the household's page, where a head in setup is led to it. */
 const openStart = async (page: Page, id: string) => {
@@ -153,7 +147,7 @@ test('the activity log lists what was set before the start, the head’s own sha
   await expect(page).toHaveURL(`/households/${id}?started`);
 
   // Every member sees it, by name, themselves as "you", and no share or day (ADR-0018 §5).
-  const theirs = await deviceOf(browser, 'alex', flags);
+  const theirs = await deviceOf(browser, 'alex');
   try {
     const other = await theirs.newPage();
     await signIn(other, alex, `/households/${id}`);
@@ -193,7 +187,7 @@ test('only heads are led to Start, and its page is forbidden to anyone else', as
   };
   await accounts.add(noSecondFactor);
   const theirs = await accounts.addHousehold(noSecondFactor.email, 'Birch Court');
-  const context = await deviceOf(browser, 'sam', flags);
+  const context = await deviceOf(browser, 'sam');
   try {
     const other = await context.newPage();
     await signIn(other, noSecondFactor, `/households/${theirs}`);

@@ -16,7 +16,6 @@ import type { Actions, PageServerLoad } from './$types';
  * The account's own notification settings (ADR-0014 §3, clarification), for whoever is signed in.
  */
 async function accountContext(locals: App.Locals) {
-  if (!locals.flags['sign-in']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   const { db } = await authContext();
   return { db, account: locals.session.accountId, session: locals.session.id };

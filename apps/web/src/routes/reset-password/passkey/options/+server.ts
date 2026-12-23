@@ -1,7 +1,5 @@
 import { recoveryPasskeyOptions } from '@householdr/auth';
-import { error } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
-import { requirePasskeys } from '#lib/server/passkeys.js';
 import { resetCookie } from '#lib/server/reset-link.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
 import type { RequestHandler } from './$types';
@@ -11,10 +9,7 @@ import type { RequestHandler } from './$types';
  * on: what the browser needs to make it, in WebAuthn's JSON form. A WebAuthn step needs JavaScript
  * anyway, so it is an endpoint rather than a form action (ADR-0023 §2, clarification).
  */
-export const POST: RequestHandler = async ({ locals, request, url, cookies }) => {
-  // There while the release flags of both reset links and passkeys are on (CODE-20).
-  if (!locals.flags['password-reset']) error(404);
-  requirePasskeys(locals);
+export const POST: RequestHandler = async ({ request, url, cookies }) => {
   requireSameOrigin(request, url);
   const body = (await request.json().catch(() => null)) as { code?: unknown } | null;
   const context = await authContext();

@@ -18,20 +18,15 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-/** Opens the page with `token` in the cookie, the flag on unless said otherwise. */
-const open = (token: string | undefined, flags = { onboarding: true }) =>
+/** Opens the page with `token` in the cookie. */
+const open = (token: string | undefined) =>
   load({
-    locals: { flags },
     cookies: {
       get: (name: string) => (name === '__Host-householdr.sign-up' ? token : undefined),
     },
   } as unknown as Parameters<typeof load>[0]);
 
 describe('setting up a household, from a sign-up link (ADR-0007 §2)', () => {
-  it('isn’t there while its flag is off (CODE-20)', async () => {
-    await expect(open('a-token', { onboarding: false })).rejects.toMatchObject({ status: 404 });
-  });
-
   it('knows the address the link confirmed, and offers the languages households can have (ADR-0016 §1)', async () => {
     const token = await signUpLinkTo(test.context, 'new@example.org');
     expect(await open(token)).toEqual({

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { expect, expectAccessible, signIn, test } from './fixtures';
 
 // Heads put a task on an advanced schedule of rules and dates, which the list says in words
 // (ADR-0004 §3, clarifications).
@@ -10,10 +10,6 @@ const adding = (page: Page) => page.getByRole('region', { name: 'Add a task' });
 /** A day `days` from now, as `YYYY-MM-DD`. */
 const fromNow = (days: number) =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true, onboarding: true });
-});
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-10)', () => {

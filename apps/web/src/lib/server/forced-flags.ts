@@ -1,6 +1,6 @@
 import { flags, type FlagKey } from '@householdr/application';
 
-/** The cookie through which an end-to-end test forces flags, as `sign-in=on&other=off`. */
+/** The cookie through which an end-to-end test forces flags, as `swaps=on&other=off`. */
 export const testFlagsCookie = 'test-flags';
 
 /**

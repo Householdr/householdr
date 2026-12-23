@@ -136,11 +136,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
     const locals = {} as App.Locals;
     await respond(flag, {}, locals);
     expect(locals.flags).toEqual({
-      'sign-in': false,
-      'password-reset': false,
-      onboarding: false,
-      passkeys: false,
-      'two-factor': false,
       'push-notifications': true,
       'morning-email': true,
       'plan-change-notifications': false,
@@ -156,18 +151,13 @@ describe('the flags of a request (ADR-0015 §3)', () => {
 
   it('can be forced by a test, in the test build (ADR-0015 §10)', async () => {
     const locals = {} as App.Locals;
-    await respond(flag, {}, locals, { 'test-flags': 'sign-in=on' });
+    await respond(flag, {}, locals, { 'test-flags': 'swaps=on' });
     expect(locals.flags).toEqual({
-      'sign-in': true,
-      'password-reset': false,
-      onboarding: false,
-      passkeys: false,
-      'two-factor': false,
       'push-notifications': true,
       'morning-email': true,
       'plan-change-notifications': false,
       reminders: false,
-      swaps: false,
+      swaps: true,
       'profile-corrections': false,
       'profile-deletion': false,
       'head-proposals': false,

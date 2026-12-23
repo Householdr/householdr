@@ -4,7 +4,7 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // A head asks a member to become head, who accepts, and a head steps down (ADR-0010 §3, ADR-0018
 // §4, with their clarifications).
 
-const flags = { 'sign-in': true, onboarding: true, 'head-proposals': true };
+const flags = { 'head-proposals': true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -44,7 +44,7 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByText('Asked to become head. Waiting for their answer.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'asked');
 
-      const device = await deviceOf(browser, 'alex', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'alex', { flags, javaScriptEnabled });
       const other = await device.newPage();
       await signIn(other, alex, `/households/${id}`);
       const question = other.getByRole('region', { name: 'Will you become head?' });

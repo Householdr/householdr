@@ -5,8 +5,6 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // each shows them (ADR-0018 §2, clarifications). Behind its release flag (CODE-20).
 
 const flags = {
-  'sign-in': true,
-  onboarding: true,
   'former-households': true,
 };
 
@@ -94,7 +92,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }, testInfo) => {
       const { alex } = await left(page, accounts, account, testInfo);
-      const device = await deviceOf(browser, 'other', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'other', { flags, javaScriptEnabled });
       try {
         const other = await device.newPage();
         await signIn(other, alex, '/');
@@ -133,7 +131,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }, testInfo) => {
       const { id } = await left(page, accounts, account, testInfo);
-      const device = await deviceOf(browser, 'head', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'head', { flags, javaScriptEnabled });
       try {
         // With no other adult with an account, the head's leaving closes it.
         const head = await device.newPage();

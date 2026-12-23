@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, forceFlags, test } from './fixtures';
+import { deviceOf, expect, test } from './fixtures';
 
 // A page a test opens runs its scripts before the test acts on it (TEST-7). A test that selected a
 // field's text while Svelte was still taking over the page lost the selection, and typed after
@@ -25,10 +25,7 @@ const marked = async (page: Page) => await page.locator(':root').getAttribute('d
 
 test('a page a test opens or reloads runs its scripts before the test goes on', async ({
   page,
-  context,
-  baseURL,
 }) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
   const held = await slowScripts(page);
   await page.goto('/sign-in');
   expect(await marked(page)).toBe('');
@@ -43,7 +40,7 @@ test('a page a test opens or reloads runs its scripts before the test goes on', 
 test('a page on another device a test sets up runs its scripts before the test goes on', async ({
   browser,
 }) => {
-  const device = await deviceOf(browser, 'other', { 'sign-in': true });
+  const device = await deviceOf(browser, 'other');
   try {
     const page = await device.newPage();
     const held = await slowScripts(page);
@@ -55,12 +52,7 @@ test('a page on another device a test sets up runs its scripts before the test g
   }
 });
 
-test('a page whose scripts never run fails the test, saying so', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await forceFlags(context, baseURL, { 'sign-in': true });
+test('a page whose scripts never run fails the test, saying so', async ({ page }) => {
   await page.route(/\/_app\/immutable\/entry\/start\./, (route) => route.abort());
   await expect(page.goto('/sign-in')).rejects.toThrow(
     /\/sign-in wasn't marked data-hydrated \(useHydrationMark\) within 10 s/,

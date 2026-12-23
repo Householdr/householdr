@@ -23,10 +23,8 @@ reviewed, and only accepted ADRs are built
 ([ADR-0022](docs/adr/0022-development-standards-and-adr-first.md)). Most of what a household would see
 is built: signing up, households and invitations, tasks and how heavy each is for whom, the weekly
 plan, balances, absences and notifications. A feature sits behind a release flag until it is released
-([ADR-0015](docs/adr/0015-feature-flags-and-experiments.md)), and some flags are still off, those of
-signing up and signing in among them. So a release installs and runs, as
-[self-hosting](#self-hosting) describes, but offers no sign-up yet: a feature reaches a release once
-its flag is removed or defaults to on.
+([ADR-0015](docs/adr/0015-feature-flags-and-experiments.md)), and some flags are still off: a feature
+reaches a release once its flag is removed or defaults to on.
 
 | Package | Holds |
 |---|---|

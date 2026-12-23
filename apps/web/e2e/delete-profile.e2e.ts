@@ -4,8 +4,6 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 // ADR-0010 §6). Behind its release flag (CODE-20).
 
 const flags = {
-  'sign-in': true,
-  onboarding: true,
   'profile-corrections': true,
   'profile-deletion': true,
 };

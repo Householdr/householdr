@@ -11,6 +11,6 @@ describe('flagSource (ADR-0015 §2, §4)', () => {
   it('asks Flipt when the instance has one, with the defaults until it answers', () => {
     const flags = flagSource({ FLIPT_URL: 'http://127.0.0.1:9' });
     expect(flags).not.toBe(defaultFlags);
-    expect(flags.isOn('sign-in')).toBe(false);
+    expect(flags.isOn('swaps')).toBe(false);
   });
 });

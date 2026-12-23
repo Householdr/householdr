@@ -1,20 +1,15 @@
 import type { testAccounts } from '@householdr/auth/testing';
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // The comparison game: a member says which of two tasks is harder for them, shown in a random
 // order, and sees what their answers change as an order of their tasks, without figures, which
 // nobody else sees (ADR-0003 §3a, §5 and clarifications).
 
-const flags = { 'sign-in': true, onboarding: true };
 const title = 'What’s hard for you';
 const order = 'What’s hard for you, hardest first';
 const noAnswers =
   'Once you’ve answered a question, you’ll see your tasks here, from the hardest for you to the easiest.';
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** The two tasks asked about, by name. */
 const pairOn = (page: Page) =>
@@ -137,7 +132,7 @@ test('another member sees none of a member’s answers, and the other way round'
   const before = await yours.getByRole('listitem').allInnerTexts();
   expect(before).toHaveLength(3);
 
-  const elsewhere = await deviceOf(browser, 'sam', flags);
+  const elsewhere = await deviceOf(browser, 'sam');
   const theirs = await elsewhere.newPage();
   await signIn(theirs, sam, `/households/${id}`);
   await theirs.getByRole('link', { name: title }).click();

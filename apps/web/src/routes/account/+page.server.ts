@@ -13,7 +13,6 @@ import type { Actions, PageServerLoad } from './$types';
 
 /** The account's own page (ADR-0012 §6), for whoever is signed in. */
 async function accountContext(locals: App.Locals) {
-  if (!locals.flags['sign-in']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   const { db, clock, queue, counterKey } = await authContext();
   return { db, clock, queue, counterKey, account: locals.session.accountId };

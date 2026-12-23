@@ -24,18 +24,18 @@ afterEach(() => {
 describe('fliptFlags', () => {
   it('uses the registry defaults until Flipt answers', () => {
     const flags = fliptFlags(settings, recordingLogger(), () => new Promise(() => undefined));
-    expect(flags.isOn('sign-in')).toBe(false);
+    expect(flags.isOn('swaps')).toBe(false);
   });
 
   it('evaluates with Flipt’s rules once connected, for everyone', async () => {
     const asked: unknown[] = [];
     const flags = fliptFlags(settings, recordingLogger(), () =>
-      Promise.resolve(evaluator(['sign-in'], asked)),
+      Promise.resolve(evaluator(['swaps'], asked)),
     );
     await vi.waitFor(() => {
-      expect(flags.isOn('sign-in')).toBe(true);
+      expect(flags.isOn('swaps')).toBe(true);
     });
-    expect(asked).toContainEqual({ flagKey: 'sign-in', entityId: 'everyone', context: {} });
+    expect(asked).toContainEqual({ flagKey: 'swaps', entityId: 'everyone', context: {} });
   });
 
   it('connects with the instance’s settings', async () => {
@@ -56,7 +56,7 @@ describe('fliptFlags', () => {
       }),
     );
     await vi.waitFor(() => {
-      expect(flags.isOn('sign-in')).toBe(false);
+      expect(flags.isOn('swaps')).toBe(false);
     });
   });
 
@@ -66,32 +66,32 @@ describe('fliptFlags', () => {
     const connect = vi
       .fn<() => Promise<Evaluator>>()
       .mockRejectedValueOnce(new Error('connection refused'))
-      .mockResolvedValueOnce(evaluator(['sign-in']));
+      .mockResolvedValueOnce(evaluator(['swaps']));
     const flags = fliptFlags(settings, logger, connect);
     await vi.waitFor(() => {
       expect(logger.lines).toEqual([
         { level: 'warn', event: 'flags.unreachable', fields: { retryInSeconds: 30 } },
       ]);
     });
-    expect(flags.isOn('sign-in')).toBe(false);
+    expect(flags.isOn('swaps')).toBe(false);
     await vi.advanceTimersByTimeAsync(30_000);
     expect(connect).toHaveBeenCalledTimes(2);
-    expect(flags.isOn('sign-in')).toBe(true);
+    expect(flags.isOn('swaps')).toBe(true);
     expect(JSON.stringify(logger.lines)).not.toContain('client-token');
   });
 
   it('closes the client it connected', async () => {
-    const connected = evaluator(['sign-in']);
+    const connected = evaluator(['swaps']);
     const flags = fliptFlags(settings, recordingLogger(), () => Promise.resolve(connected));
     await vi.waitFor(() => {
-      expect(flags.isOn('sign-in')).toBe(true);
+      expect(flags.isOn('swaps')).toBe(true);
     });
     flags.close();
     expect(connected.close).toHaveBeenCalled();
   });
 
   it('closes a client that connects only after it was closed', async () => {
-    const connected = evaluator(['sign-in']);
+    const connected = evaluator(['swaps']);
     let connect: (client: Evaluator) => void = () => undefined;
     const flags = fliptFlags(
       settings,
@@ -103,7 +103,7 @@ describe('fliptFlags', () => {
     await vi.waitFor(() => {
       expect(connected.close).toHaveBeenCalled();
     });
-    expect(flags.isOn('sign-in')).toBe(false);
+    expect(flags.isOn('swaps')).toBe(false);
   });
 
   it('stops trying again once closed', async () => {
@@ -128,7 +128,7 @@ describe('fliptFlags', () => {
       },
       { timeout: 5_000 },
     );
-    expect(flags.isOn('sign-in')).toBe(false);
+    expect(flags.isOn('swaps')).toBe(false);
     flags.close();
   });
 });

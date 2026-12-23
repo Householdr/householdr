@@ -8,7 +8,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { form }: PageProps = $props();
 
   /** The error code of a refused request, in words (CODE-13). */
   const problem = $derived.by(() => {
@@ -52,7 +52,5 @@
     <Button type="submit" class="mt-2 w-full">{m['sign-up.submit']()}</Button>
   </form>
 
-  {#if data.flags['sign-in']}
-    <p><a href={resolve('/sign-in')} class="underline">{m['sign-up.have-account']()}</a></p>
-  {/if}
+  <p><a href={resolve('/sign-in')} class="underline">{m['sign-up.have-account']()}</a></p>
 </main>

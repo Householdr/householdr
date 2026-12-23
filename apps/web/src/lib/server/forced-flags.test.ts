@@ -3,11 +3,6 @@ import { withForcedFlags } from './forced-flags';
 
 describe('withForcedFlags (ADR-0015 §10)', () => {
   const values = {
-    'sign-in': false,
-    'password-reset': false,
-    onboarding: false,
-    passkeys: false,
-    'two-factor': false,
     'push-notifications': true,
     'morning-email': true,
     'plan-change-notifications': false,
@@ -21,14 +16,14 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
   };
 
   it('turns the flags a test names on or off, and leaves the rest', () => {
-    expect(withForcedFlags(values, 'sign-in=on')).toEqual({ ...values, 'sign-in': true });
-    expect(withForcedFlags({ ...values, 'sign-in': true }, 'sign-in=off')).toEqual(values);
+    expect(withForcedFlags(values, 'swaps=on')).toEqual({ ...values, swaps: true });
+    expect(withForcedFlags({ ...values, swaps: true }, 'swaps=off')).toEqual(values);
     expect(withForcedFlags(values, undefined)).toEqual(values);
   });
 
   it('fails on a flag that isn’t in the registry, or a value that isn’t on or off', () => {
     expect(() => withForcedFlags(values, 'sign-up=on')).toThrow('No flag sign-up');
     expect(() => withForcedFlags(values, 'toString=on')).toThrow('No flag toString');
-    expect(() => withForcedFlags(values, 'sign-in=yes')).toThrow('not yes');
+    expect(() => withForcedFlags(values, 'swaps=yes')).toThrow('not yes');
   });
 });

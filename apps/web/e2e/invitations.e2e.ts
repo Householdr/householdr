@@ -1,32 +1,19 @@
 import type { Browser, Page } from '@playwright/test';
-import {
-  deviceOf,
-  expect,
-  expectAccessible,
-  forceFlags,
-  signIn,
-  test,
-  withAuthenticator,
-} from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test, withAuthenticator } from './fixtures';
 import { termsUrl } from './global-setup';
 import { forgetMail, signUpLink } from './mail';
 
 // Invitation links (ADR-0010 §5): a head makes one for a profile, someone with an account accepts
-// it and joins as that profile, and the head sees who did. Behind onboarding's flag (CODE-20).
+// it and joins as that profile, and the head sees who did.
 
-const flags = { 'sign-in': true, onboarding: true };
 const password = 'correct horse battery staple';
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** The members as the list shows them. */
 const membersOf = (page: Page) => page.getByRole('list', { name: 'Members' }).getByRole('listitem');
 
 /** A page in another person's browser, with or without JavaScript. */
 async function someoneElse(browser: Browser, javaScriptEnabled = true) {
-  const context = await deviceOf(browser, 'invitee', flags, { javaScriptEnabled });
+  const context = await deviceOf(browser, 'invitee', { javaScriptEnabled });
   return context.newPage();
 }
 

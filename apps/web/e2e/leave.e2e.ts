@@ -1,15 +1,9 @@
 import type { TestInfo } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
 
 // Leaving a household at once, from its leave page, which asks only how its history shows the
 // member, and names its country's support service in one plain line (ADR-0005 §4, ADR-0018 §2,
 // §8).
-
-const flags = { 'sign-in': true, onboarding: true };
-
-test.beforeEach(async ({ context, baseURL }) => {
-  await forceFlags(context, baseURL, flags);
-});
 
 /** Ash Lane in Belgium, whose head is the test's account, with Alex, an adult with an account. */
 const household = async (
@@ -145,7 +139,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto(`/households/${id}/leave`);
       const warning = page.getByText('You’re the only adult with an account in the household');
       await expect(warning).toHaveCount(0);
-      const device = await deviceOf(browser, 'head', flags, { javaScriptEnabled });
+      const device = await deviceOf(browser, 'head', { javaScriptEnabled });
       try {
         // The last head leaves, and Alex is now the only adult with an account.
         const head = await device.newPage();

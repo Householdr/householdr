@@ -7,7 +7,7 @@
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { form }: PageProps = $props();
 </script>
 
 <svelte:head>
@@ -17,9 +17,7 @@
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold">{m['forgot.title']()}</h1>
   <p>{m['forgot.intro']()}</p>
-  {#if data.flags['sign-in'] && data.flags.passkeys}
-    <p>{m['forgot.passkey']()}</p>
-  {/if}
+  <p>{m['forgot.passkey']()}</p>
 
   {#key form}
     {#if form?.error}

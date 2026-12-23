@@ -6,8 +6,6 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // release flag (CODE-20).
 
 const flags = {
-  'sign-in': true,
-  onboarding: true,
   'profile-corrections': true,
 };
 
@@ -123,7 +121,7 @@ test('a profile corrected on another device since is never overwritten (ADR-0019
   await signIn(page, account, `/households/${id}`);
   await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
 
-  const device = await deviceOf(browser, 'other', flags);
+  const device = await deviceOf(browser, 'other', { flags });
   try {
     const other = await device.newPage();
     await signIn(other, account, `/households/${id}`);
@@ -167,7 +165,7 @@ test('a child’s form can still be saved after another device made them an adul
   await expect(consent).toHaveCount(0);
   await accounts.turnEighteen(id, 'Sam');
 
-  const device = await deviceOf(browser, 'other', flags);
+  const device = await deviceOf(browser, 'other', { flags });
   try {
     const other = await device.newPage();
     await signIn(other, account, `/households/${id}`);

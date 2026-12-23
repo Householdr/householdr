@@ -1,5 +1,4 @@
 import { joinWithPasskey } from '@householdr/auth';
-import { error } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { invitationCookie } from '#lib/server/invitation-link.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
@@ -10,9 +9,7 @@ import type { RequestHandler } from './$types';
  * Creates the account with the passkey the browser made for the challenge it was given, joins the
  * household as the invited profile, and signs in with the new session (ADR-0010 §1, §5).
  */
-export const POST: RequestHandler = async ({ locals, request, url, cookies }) => {
-  // There while onboarding's release flag is on (CODE-20).
-  if (!locals.flags.onboarding) error(404);
+export const POST: RequestHandler = async ({ request, url, cookies }) => {
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
   const result = await joinWithPasskey(
