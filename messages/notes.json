@@ -3162,6 +3162,14 @@
     "note": "A rule of an advanced schedule, inside a sentence (it starts lower case). {date} is a day and month, such as '3 March'.",
     "needsReview": ["nl"]
   },
+  "schedule.season": {
+    "note": "A rule of an advanced schedule that keeps to part of the year, inside a sentence. {rule} is the rule in words, such as 'every Tuesday'; {from} and {to} are both months, such as 'July' and 'August', or both days, such as '15 June' and '15 September', and both are included.",
+    "needsReview": ["nl"]
+  },
+  "schedule.season-month": {
+    "note": "A rule of an advanced schedule that keeps to one month of the year, inside a sentence. {rule} is the rule in words, such as 'every Tuesday'; {month} is the month, such as 'July'.",
+    "needsReview": ["nl"]
+  },
   "schedule.first": {
     "note": "Which of a weekday in its month, as in 'every 1st Monday of the month'.",
     "needsReview": ["nl"]
@@ -3248,6 +3256,30 @@
   },
   "schedule.start-hint": {
     "note": "The advanced schedule editor in the form that adds or changes a task (ADR-0004 §3). Hint under a rule's first time.",
+    "needsReview": ["nl"]
+  },
+  "schedule.season-legend": {
+    "note": "The advanced schedule editor in the form that adds or changes a task (ADR-0004 §3). Legend of the fields that keep a rule to part of the year.",
+    "needsReview": ["nl"]
+  },
+  "schedule.seasonal": {
+    "note": "The advanced schedule editor in the form that adds or changes a task (ADR-0004 §3). Checkbox that keeps a rule to part of every year, between the two days below it.",
+    "needsReview": ["nl"]
+  },
+  "schedule.season-from-day": {
+    "note": "The advanced schedule editor in the form that adds or changes a task (ADR-0004 §3). Label of the day of the month, 1 to 31, on which a rule's part of the year starts.",
+    "needsReview": ["nl"]
+  },
+  "schedule.season-from-month": {
+    "note": "The advanced schedule editor in the form that adds or changes a task (ADR-0004 §3). Label of the month in which a rule's part of the year starts.",
+    "needsReview": ["nl"]
+  },
+  "schedule.season-to-day": {
+    "note": "The advanced schedule editor in the form that adds or changes a task (ADR-0004 §3). Label of the day of the month, 1 to 31, on which a rule's part of the year ends, included.",
+    "needsReview": ["nl"]
+  },
+  "schedule.season-to-month": {
+    "note": "The advanced schedule editor in the form that adds or changes a task (ADR-0004 §3). Label of the month in which a rule's part of the year ends.",
     "needsReview": ["nl"]
   },
   "schedule.remove-rule": {
