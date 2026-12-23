@@ -79,6 +79,7 @@ const on = {
   'two-factor': false,
   walkthrough: false,
   'first-comparisons': false,
+  'schedule-seasons': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,

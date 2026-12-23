@@ -3,6 +3,7 @@ import { followTemplate } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { newRule } from '#lib/task-schedule.js';
 import { inLanguage } from '#lib/testing.js';
 import { actions, load } from './+page.server';
 
@@ -109,7 +110,7 @@ describe('a task’s page (ADR-0001 §2)', () => {
         sharedWith: [],
         constraints: [],
         // One rule from today, should it turn to an advanced schedule (ADR-0004 §3).
-        rules: [{ kind: 'weeks', every: '1', days: [], which: [], day: '1', start: '2026-10-08' }],
+        rules: [newRule('2026-10-08')],
         extraDates: [],
         exceptionDates: [],
       },
