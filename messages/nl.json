@@ -941,7 +941,7 @@
   "remove.page-title": "{name} verwijderen · {household} · Householdr",
   "remove.title": "{name} verwijderen",
   "remove.intro": "{name} verlaat {household} meteen, alsof die zelf was vertrokken.",
-  "remove.history": "Wat die deed, blijft in de geschiedenis van het huishouden, als ‘Voormalig lid’. Het saldo telt deze week nog mee tot nu, en blijft daarna zoals het is. Wat die nog moest doen, gaat naar anderen die het kunnen doen.",
+  "remove.history": "Wat die deed, blijft in de geschiedenis van het huishouden, als ‘Voormalig lid’. Deze week telt nog mee in het saldo, tot nu. Daarna blijft het zoals het is. Wat die nog moest doen, gaat naar anderen die het kunnen doen.",
   "remove.child": "Het account, de ouders en de andere huishoudens van het kind blijven zoals ze zijn.",
   "remove.logged": "Iedereen in het huishouden ziet bij de activiteit dat jij het lid hebt verwijderd.",
   "remove.confirm": "Je bent meer dan 10 minuten geleden ingelogd. Bevestig eerst op de beveiligingspagina dat jij het bent en kom dan hier terug.",
