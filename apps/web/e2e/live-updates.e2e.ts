@@ -292,6 +292,9 @@ test('a page whose stream is refused for good loads once more, after what is ope
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
 
+  // Its own page follows changes too, so the plan's streams are counted from here.
+  await signIn(page, alex, `/households/${id}`);
+
   // The server ends the first stream, as it does at its next check. The browser connects again once
   // Alex has left, which announces nothing.
   let leave = () => {};
@@ -306,7 +309,6 @@ test('a page whose stream is refused for good loads once more, after what is ope
     await left;
     await route.continue();
   });
-  await signIn(page, alex, `/households/${id}`);
   const again = page.waitForResponse('**/__data.json*');
   await page.goto(`/households/${id}/plan`);
   await (await again).finished();
