@@ -187,7 +187,7 @@ households go on: where it was the only head, another adult with an account beco
 This only shows what it would do, in ids and counts:
 
 ```sh
-docker compose exec worker node build/operator.js suspend --email person@example.org --reason taken-over --case 2026-1
+docker compose exec worker /nodejs/bin/node build/operator.js suspend --email person@example.org --reason taken-over --case 2026-1
 ```
 
 Add `--confirm` to do it. The reason is `taken-over`, `lost-access` or `misuse`, and the case number is
@@ -202,7 +202,7 @@ until a year after the suspension ended.
 This lifts it again, always:
 
 ```sh
-docker compose exec worker node build/operator.js lift --email person@example.org
+docker compose exec worker /nodejs/bin/node build/operator.js lift --email person@example.org
 ```
 
 The account signs in as before. If it was the head of a household that went on, it is an adult member
