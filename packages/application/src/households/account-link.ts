@@ -3,6 +3,7 @@ import {
   comparisons,
   members,
   notifications,
+  occurrences,
   queueJob,
   type JobQueue,
   type Transaction,
@@ -24,9 +25,10 @@ interface Unlinking {
  * §3). The profile keeps its role, history and balance, and the account its other households and
  * its guardianships. What was only the account holder's goes, so whoever is linked next starts
  * fresh: the comparison answers, and the burdens learned from them, the notifications, and the exact
- * completion times, which are hidden from then on. The activity log shows it, once the household has
- * started, and the account gets a security e-mail (ADR-0014 §2). Its caller has decided that it may
- * end, and holds the member's row; this locks the household's, so its caller does that before.
+ * completion times and the points of each task, which are hidden from then on. The activity log
+ * shows it, once the household has started, and the account gets a security e-mail (ADR-0014 §2).
+ * Its caller has decided that it may end, and holds the member's row; this locks the household's, so
+ * its caller does that before.
  */
 export async function endAccountLink(
   tx: Transaction,
@@ -39,6 +41,8 @@ export async function endAccountLink(
     .update(members)
     .set({
       accountId: null,
+      // Stays known, as when a membership ends (ADR-0012 §2, clarification).
+      hadAccount: true,
       unlinkedAt: new Date(clock.now().epochMilliseconds),
       remindersEmailAfter: null,
       version: sql`${members.version} + 1`,
@@ -46,6 +50,7 @@ export async function endAccountLink(
     .where(eq(members.id, memberId));
   await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));
   await tx.delete(notifications).where(eq(notifications.memberId, memberId));
+  await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
   await dropHeadProposals(tx, memberId);
   const [email] = await tx
     .insert(accountEmails)
@@ -56,8 +61,9 @@ export async function endAccountLink(
 }
 
 /**
- * Whether the account linked to a member now may know the exact time of something they did at `at`:
- * not from before another account was unlinked (ADR-0030 §3).
+ * Whether the account linked to a member now may know what was only the account holder's at `at`: the
+ * exact time of something done then, and the points of a task done, or in a plan drafted, then,
+ * which tell the burden learned. Not from before another account was unlinked (ADR-0030 §3).
  */
 export const isSinceUnlinked = (at: Date, unlinkedAt: Date | null) =>
   unlinkedAt === null || at >= unlinkedAt;

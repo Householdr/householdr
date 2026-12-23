@@ -17,6 +17,7 @@ import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
 import { endAccountLink } from './account-link';
 import { isCurrentMember } from './former-members';
+import { isHeadNow } from './head-proposals';
 import type { HouseholdContext } from './membership';
 
 /** How long an invitation link works (ADR-0010 §5). */
@@ -238,7 +239,10 @@ export async function acceptInvitation(
     if (profile?.role !== 'adult') return { ok: false, error: 'expired' } as const;
     if (profile.accountId !== null) {
       const by = invitation.invitedAgainBy;
-      if (by === null) return { ok: false, error: 'expired' } as const;
+      // Only a head ends a link, so whoever invited them again still is one.
+      if (by === null || !(await isHeadNow(tx, by))) {
+        return { ok: false, error: 'expired' } as const;
+      }
       const { householdId } = found;
       const { clock, queue } = context;
       const link = { memberId: profile.id, accountId: profile.accountId, by };

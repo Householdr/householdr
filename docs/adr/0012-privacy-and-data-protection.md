@@ -218,7 +218,7 @@ touches it, and how people exercise their rights.
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3, clarification).
 
 > **Clarification (2026-12-23):** a **member's** record also keeps when an account was last unlinked from
-> it, to hide the exact completion times from before
+> it, to hide the exact completion times and the points of each task from before
 > ([ADR-0030](0030-recovery-codes-for-every-account.md) §3), and an **invitation** which head invited
 > someone again. The first is kept with the membership, the second until the invitation is accepted,
 > replaced or revoked. As an exception to §6, neither is in *Download my data*: they are about how the

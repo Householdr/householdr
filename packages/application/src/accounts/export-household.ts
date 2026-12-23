@@ -311,7 +311,7 @@ async function availabilityOf(tx: Transaction, context: Household, id: string) {
 async function assignmentsOf(
   tx: Transaction,
   { twoFactor, task: say }: Household,
-  { id, role, leftAt }: MemberRow,
+  { id, role, leftAt, unlinkedAt }: MemberRow,
 ) {
   const seesDrafts =
     leftAt === null && can({ id, role, hasAccount: true, twoFactor }, { action: 'plan.draft' });
@@ -319,6 +319,7 @@ async function assignmentsOf(
     .select({
       week: plans.weekStart,
       plan: plans.status,
+      draftedAt: plans.draftedAt,
       task: namedBy(tasks),
       date: occurrences.date,
       from: assignments.windowStart,
@@ -334,7 +335,11 @@ async function assignmentsOf(
       and(eq(assignments.memberId, id), seesDrafts ? undefined : eq(plans.status, 'published')),
     )
     .orderBy(asc(assignments.windowStart), ...byTask);
-  return rows.map(({ task, ...row }) => ({ ...row, task: say(taskNameOf(task)) }));
+  return rows.map(({ task, draftedAt, points, ...row }) => ({
+    ...row,
+    task: say(taskNameOf(task)),
+    points: isSinceUnlinked(draftedAt, unlinkedAt) ? points : null,
+  }));
 }
 
 /**
@@ -374,8 +379,9 @@ async function completionsOf(tx: Transaction, context: Household, { id, unlinked
       at: context.when(first.at, own),
       loggedBy: context.person(first.loggedBy),
       doneBy: credits.map(({ doer }) => context.person(doer)).sort(byShown),
-      // Only their own: what it costs another tells how hard they find it (ADR-0003 §5).
-      points: credit?.points ?? null,
+      // Only their own: what it costs another tells how hard they find it (ADR-0003 §5), also
+      // whoever's account was linked before (ADR-0030 §3).
+      points: own ? credit.points : null,
     };
     return [{ at: first.at, own, entry }];
   });

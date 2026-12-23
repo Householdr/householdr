@@ -6,11 +6,12 @@ import {
   headProposals,
   members,
   notifications,
+  occurrences,
   profileGuardians,
   type Database,
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { accountExport } from '../accounts/export-account';
 import { completeOccurrence } from '../completions/complete-occurrence';
@@ -74,14 +75,18 @@ const lived = async () => {
   const h = await plannedHousehold(db, { started: thisWeek, startedNow: true });
   const dishes = await h.task('Dishes', 20, 'daily', '2026-10-08');
   const windows = await h.task('Windows', 30, 'daily', '2026-10-08');
+  const own = { householdId: h.householdId, memberId: h.alex };
+  const at = new Date('2026-10-08T07:00:00Z');
+  // Before the plan is drafted, so that its points tell what Alex answered.
+  await h.inIt((tx) =>
+    tx
+      .insert(comparisons)
+      .values({ ...own, harderTaskId: windows, easierTaskId: dishes, answeredAt: at }),
+  );
   await draftPlan(h.head, { week: thisWeek });
   await publishPlan(h.head, { week: thisWeek, version: (await h.plan(thisWeek))?.version });
   const { accountId } = await alexs(h);
   if (!accountId) throw new Error('No account');
-  const view = await viewPlan(h.adult);
-  if (!view.ok) throw new Error('No plan');
-  const own = { householdId: h.householdId, memberId: h.alex };
-  const at = new Date('2026-10-08T07:00:00Z');
   await h.inIt(async (tx) => {
     const [child] = await tx
       .insert(members)
@@ -96,9 +101,6 @@ const lived = async () => {
     await tx
       .insert(profileGuardians)
       .values({ householdId: h.householdId, memberId: child.id, accountId });
-    await tx
-      .insert(comparisons)
-      .values({ ...own, harderTaskId: windows, easierTaskId: dishes, answeredAt: at });
     await tx.insert(headProposals).values({ ...own, proposedBy: h.robin, stepsDown: false });
   });
   const occurrence = await h.inIt(async (tx) => {
@@ -110,6 +112,13 @@ const lived = async () => {
   expect(await completeOccurrence(h.adult, { occurrence, doers: [h.alex] })).toMatchObject({
     ok: true,
   });
+  // Listed, as in Alex's morning e-mail.
+  await h.inIt((tx) =>
+    tx
+      .update(occurrences)
+      .set({ listedFor: h.alex })
+      .where(and(eq(occurrences.taskId, windows), eq(occurrences.date, '2026-10-08'))),
+  );
   return { ...h, account: accountId };
 };
 type Lived = Awaited<ReturnType<typeof lived>>;
@@ -120,6 +129,7 @@ const personal = async (h: Lived) => {
     answers: await tx.$count(comparisons, eq(comparisons.memberId, h.alex)),
     notifications: await tx.$count(notifications, eq(notifications.memberId, h.alex)),
     proposals: await tx.$count(headProposals),
+    listed: await tx.$count(occurrences, eq(occurrences.listedFor, h.alex)),
     guards: await tx.$count(profileGuardians, eq(profileGuardians.accountId, h.account)),
     completions: await tx.$count(completions),
   }));
@@ -130,9 +140,12 @@ const personal = async (h: Lived) => {
   return { ...own, mails: mails.map(({ kind }) => kind) };
 };
 
-const before = { answers: 1, notifications: 1, proposals: 1, guards: 1, completions: 1, mails: [] };
+const before = {
+  ...{ answers: 1, notifications: 1, proposals: 1, listed: 1, guards: 1, completions: 1 },
+  mails: [],
+};
 const after = {
-  ...{ answers: 0, notifications: 0, proposals: 0, guards: 1, completions: 1 },
+  ...{ answers: 0, notifications: 0, proposals: 0, listed: 0, guards: 1, completions: 1 },
   mails: ['account-unlinked'],
 };
 
@@ -142,21 +155,36 @@ const logged = async (h: PlannedHousehold) => {
   return log.entries.map((entry) => [entry.action, entry.actor, entry.subject]);
 };
 
-/** The exact times of the dishes done, as the account `id` sees them in the plan and its export. */
-const exactTimes = async (h: Lived, id: string) => {
+/** The plan and the household in the export, as the account `id` sees them. */
+const seenBy = async (h: Lived, id: string) => {
   const member = await membership({ db }, id, h.householdId);
   if (!member) throw new Error('Not a member');
   const { householdId, clock } = h;
   const view = await viewPlan({ db, clock, householdId, member });
   if (!view.ok) throw new Error('No plan');
   const file = await accountExport({ db, clock, templateName: String }, id);
+  return { member, view, memberships: file?.households.flatMap((one) => one.memberships) ?? [] };
+};
+
+/** The exact times of the dishes done, as the account `id` sees them in the plan and its export. */
+const exactTimes = async (h: Lived, id: string) => {
+  const { view, memberships } = await seenBy(h, id);
   return {
     plan: JSON.stringify(view).match(/"at":"[^"]+"/g) ?? [],
-    export: file?.households.flatMap((one) =>
-      one.memberships.flatMap(({ completions: done }) =>
-        done.map(({ at }) => (at instanceof Date ? at.toISOString() : at)),
-      ),
+    export: memberships.flatMap(({ completions: done }) =>
+      done.map(({ at }) => (at instanceof Date ? at.toISOString() : at)),
     ),
+  };
+};
+
+/** The points of Alex's tasks, as the account `id` sees them in the plan and its export. */
+const points = async (h: Lived, id: string) => {
+  const { member, view, memberships } = await seenBy(h, id);
+  const own = view.thisWeek?.members.find((one) => one.id === member.id);
+  return {
+    plan: own?.assignments.map(({ cost }) => cost) ?? [],
+    assignments: memberships.flatMap((one) => one.assignments.map((given) => given.points)),
+    completions: memberships.flatMap((one) => one.completions.map((done) => done.points)),
   };
 };
 
@@ -243,6 +271,42 @@ describe('inviteAgain (ADR-0010 §8, ADR-0030 §3)', () => {
     const again = await newAccount();
     await acceptInvitation(context, again, token);
     expect(await exactTimes(h, again)).toEqual({ plan: [], export: ['2026-10-08'] });
+  });
+
+  it('hides the points of tasks from before, which tell the burdens learned, not those since', async () => {
+    const { h, token, context } = await invitedAgain();
+    const old = await points(h, h.account);
+    expect(old.plan.length).toBeGreaterThan(0);
+    expect(old.completions).toHaveLength(1);
+    // The answer moved them: the dishes no longer cost their 20 minutes.
+    expect(old.completions).not.toEqual([20]);
+    const all = [...old.plan, ...old.assignments, ...old.completions];
+    expect(all.every((one) => typeof one === 'number')).toBe(true);
+    h.clock.advance({ hours: 1 });
+    const again = await newAccount();
+    await acceptInvitation(context, again, token);
+    const hidden = (list: unknown[]) => list.map(() => null);
+    expect(await points(h, again)).toEqual({
+      plan: hidden(old.plan),
+      assignments: hidden(old.assignments),
+      completions: hidden(old.completions),
+    });
+
+    expect(await draftPlan(h.head, { week: '2026-10-12' })).toMatchObject({ ok: true });
+    const version = (await h.plan('2026-10-12'))?.version;
+    await publishPlan(h.head, { week: '2026-10-12', version });
+    const since = (await points(h, again)).assignments.filter((one) => one !== null);
+    expect(since.length).toBeGreaterThan(0);
+  });
+
+  it('no longer works once whoever invited them isn’t a head, who alone may end a link', async () => {
+    const { h, token, context } = await invitedAgain();
+    await h.inIt((tx) => tx.update(members).set({ role: 'adult' }).where(eq(members.id, h.robin)));
+    expect(await acceptInvitation(context, await newAccount(), token)).toEqual({
+      ok: false,
+      error: 'expired',
+    });
+    expect(await personal(h)).toEqual(before);
   });
 
   it('isn’t for the account that is linked already, which stays', async () => {

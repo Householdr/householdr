@@ -192,7 +192,8 @@ export const members = pgTable(
     hadAccount: boolean().notNull().default(false),
     /**
      * When an account was last unlinked from the profile, by a head or by a new invitation: exact
-     * completion times from before it aren't shown to the account linked now (ADR-0030 §3).
+     * completion times, and the points of each task, from before it aren't shown to the account linked
+     * now (ADR-0030 §3).
      */
     unlinkedAt: timestamp({ withTimezone: true }),
     /**
