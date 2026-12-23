@@ -50,20 +50,6 @@ export const flags = {
       'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good. What isn’t queued yet waits, and is e-mailed once the switch is on again, if it is under a day old.',
     owner: 'Jens',
   },
-  'account-unlinking': {
-    kind: 'release',
-    description:
-      'A page where a head unlinks a member’s account from their profile, or invites an adult again who lost their account (ADR-0010 §5, §8, ADR-0030 §3).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'head-proposals': {
-    kind: 'release',
-    description:
-      'Heads proposing another adult with an account as head, who accepts or declines on the household’s page, and a head stepping down (ADR-0010 §3, ADR-0018 §4, clarifications), with the notification that asks the adult.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'account-suspension': {
     kind: 'release',
     description:

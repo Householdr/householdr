@@ -4,7 +4,7 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // A head asks a member to become head, who accepts, and a head steps down (ADR-0010 §3, ADR-0018
 // §4, with their clarifications).
 
-const flags = { 'sign-in': true, onboarding: true, 'head-proposals': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);

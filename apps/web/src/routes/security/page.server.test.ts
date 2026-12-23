@@ -80,8 +80,6 @@ const on = {
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
-  'account-unlinking': false,
-  'head-proposals': false,
   'account-suspension': false,
   'email-change': false,
   'account-deletion': false,
