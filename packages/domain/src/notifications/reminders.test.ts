@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   dueReminders,
+  earlyReminders,
   reminderPush,
   reminderPushTimes,
   type HouseholdReminders,
@@ -166,6 +167,27 @@ describe('dueReminders (ADR-0014 §4, clarification)', () => {
     expect(
       dueReminders(household([bin], { members }), local('2026-10-12T14:00')).notifications,
     ).toHaveLength(1);
+  });
+});
+
+describe('earlyReminders (ADR-0014 §2, clarification)', () => {
+  const early = occurrence('early', '2026-10-13T05:00', '2026-10-13T08:45');
+
+  it('gives those that quiet hours made due, only while their own time is to come', () => {
+    const at = (time: string) => earlyReminders(household([early]), local(time));
+    const start = [{ occurrence: 'early', kind: 'start' }];
+    expect(at('2026-10-12T21:28')).toEqual([]);
+    expect(at('2026-10-12T21:29')).toEqual(start);
+    expect(at('2026-10-13T04:59')).toEqual(start);
+    // Due by its own time now, and its nudge at 07:45, outside quiet hours, isn't due yet.
+    expect(at('2026-10-13T05:00')).toEqual([]);
+  });
+
+  it('gives none settled already, done, or of someone without an account', () => {
+    const night = local('2026-10-12T22:00');
+    for (const rest of [{ settled: ['start' as const] }, { isOpen: false }, { member: 'cat' }]) {
+      expect(earlyReminders(household([{ ...early, ...rest }]), night)).toEqual([]);
+    }
   });
 });
 

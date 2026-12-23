@@ -5,7 +5,8 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // about, which nobody else sees (ADR-0014 §7, clarification): heads hear that a draft is ready,
 // members with tasks that a plan is published, a member that their plan changed, never why, and
 // that a swap is offered to them or theirs answered, heads that a member is no longer in the
-// household, and an adult the last head named head that they are (§2). Behind their release flags
+// household, an adult the last head named head that they are, and whoever has a task at set times
+// that it can be done (§2). Behind their release flags
 // (CODE-20).
 
 const flags = {
@@ -88,6 +89,34 @@ test('a head hears that a draft is ready, a member that their plan is published,
   } finally {
     await device.close();
   }
+});
+
+test('a member is reminded of a task at set times, once reminders are released (ADR-0014 §4)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  // Today, and not tomorrow, whose reminder could come this evening already.
+  const window = { from: '00:00', to: '23:59' };
+  await accounts.addTask(id, { name: 'Bins', duration: 10, frequency: 'weekly', window });
+  await accounts.publishThisWeek(id);
+  await accounts.remind();
+
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/notifications`);
+  const reminder = page.getByRole('link', { name: /^Time to do: Bins \(by \w+ 23:59\)\.$/ });
+  await expect(reminder).toHaveCount(0);
+
+  await forceFlags(context, baseURL, { ...flags, reminders: true });
+  await page.reload();
+  await expect(reminder).toHaveCount(1);
+  await expectAccessible(page, 'a reminder');
+  await reminder.click();
+  await expect(page).toHaveURL(`/households/${id}/plan`);
 });
 
 test('a member hears of a swap offered to them, and its proposer of the answer', async ({

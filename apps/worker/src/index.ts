@@ -20,7 +20,13 @@ import {
   tickPlans,
   type PlansContext,
 } from './plans';
-import { deliverPush, forgetSentPushes, tickPushes, type PushesContext } from './pushes';
+import {
+  deliverPush,
+  forgetSentPushes,
+  tickPushes,
+  tickReminders,
+  type PushesContext,
+} from './pushes';
 import { deliverSameDayEmail, tickSameDayEmails } from './same-day-emails';
 
 /**
@@ -122,7 +128,14 @@ export async function workQueues(context: WorkerContext) {
   await queue.work<Jobs['same-day-email']>('same-day-email', async (jobs) => {
     for (const job of jobs) await deliverSameDayEmail(context, job.data);
   });
-  await queue.work<Jobs['plan-tick']>('plan-tick', () => tickPlans({ ...context, queue }));
+  await queue.work<Jobs['plan-tick']>('plan-tick', async () => {
+    try {
+      await tickPlans({ ...context, queue });
+    } finally {
+      // Whatever came of the plans: a reminder missed can't always come later (ADR-0014 §4).
+      await tickReminders({ ...context, queue, logger: stdoutLogger() });
+    }
+  });
   await queue.work<Jobs['plan-draft']>('plan-draft', async (jobs) => {
     for (const job of jobs) await draftScheduledPlan(context, job.data);
   });

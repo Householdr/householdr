@@ -10,8 +10,8 @@ import {
 import { m } from './lib/paraglide/messages.js';
 import { baseLocale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
-import { cut, cutNames, nameLength, type MorningEmailsContext } from './morning-emails';
-import { localeOf, sentence } from './notification-text';
+import type { MorningEmailsContext } from './morning-emails';
+import { cut, cutNames, localeOf, nameLength, sentence } from './notification-text';
 import { delivery } from './pushes';
 
 /** Queues the same-day e-mails that may be due, every minute (ADR-0014 §5, clarification). */

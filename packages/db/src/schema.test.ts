@@ -1144,6 +1144,18 @@ describe('notifications (ADR-0014 §7)', () => {
     );
   });
 
+  it('names the occurrences of a reminder, and of nothing else (ADR-0014 §4)', async () => {
+    const n = await notified();
+    const reminder = { kind: 'reminder.due' as const, week: null, pushAfter: new Date() };
+    const reminded = [crypto.randomUUID()];
+    expect(await refusal(add(n, { ...reminder, reminded }))).toBeUndefined();
+    expect(await refusal(add(n, reminder))).toBe('notifications_reminded');
+    expect(await refusal(add(n, { reminded }))).toBe('notifications_reminded');
+    expect(await refusal(add(n, { ...reminder, reminded, week: '2026-10-12' }))).toBe(
+      'notifications_week',
+    );
+  });
+
   it('keeps a notice whose member’s profile goes, naming nobody then', async () => {
     const n = await notified();
     const [other] = await inHousehold(db, n.id, (tx) =>
@@ -1194,6 +1206,7 @@ describe('notification_preferences (ADR-0014 §3, clarifications)', () => {
     expect(await refusal(save({}))).toBeUndefined();
     expect(await refusal(save({ channels: {} }))).toBeUndefined();
     expect(await refusal(save({ channels: { head: 'email' } }))).toBeUndefined();
+    expect(await refusal(save({ channels: { reminders: 'app' } }))).toBeUndefined();
     const unknown = { 'plan.lost': 'push' } as Preferences['channels'];
     expect(await refusal(save({ channels: unknown }))).toBe('notification_preferences_channels');
     const wrong = { 'plan.published': 'sms' } as unknown as Preferences['channels'];

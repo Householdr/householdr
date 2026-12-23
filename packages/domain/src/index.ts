@@ -91,12 +91,14 @@ export {
 } from './notifications/timing';
 export {
   dueReminders,
+  earlyReminders,
   reminderPush,
   reminderPushTimes,
   type HouseholdReminders,
   type RemindedMember,
   type RemindedOccurrence,
   type ReminderKind,
+  type ReminderPush,
 } from './notifications/reminders';
 export { mayNeedSameDay, sameDayTasks } from './notifications/same-day';
 export { leadsTo, type NotificationPage } from './notifications/leads-to';

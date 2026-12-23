@@ -29,6 +29,7 @@ const time = (text: string) => Temporal.PlainTime.from(text);
 /** What the form sends: every category, the quiet hours, the fallback, and the version it saw. */
 const form = {
   'plan.published': 'push-and-email',
+  reminders: 'push',
   'plan.changed': 'push',
   swaps: 'email',
   'plan.drafted': 'app',
@@ -46,6 +47,7 @@ describe('notificationPreferencesOf (ADR-0014 §3)', () => {
       preferences: {
         channels: {
           'plan.published': 'push',
+          reminders: 'push',
           'plan.changed': 'push',
           swaps: 'push',
           'plan.drafted': 'push',
@@ -68,6 +70,7 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
       preferences: {
         channels: {
           'plan.published': 'push-and-email',
+          reminders: 'push',
           'plan.changed': 'push',
           swaps: 'email',
           'plan.drafted': 'app',
@@ -148,6 +151,7 @@ describe('changeNotificationPreferences (ADR-0014 §3, ADR-0019 §5)', () => {
       current: {
         channels: {
           'plan.published': 'push-and-email',
+          reminders: 'push',
           'plan.changed': 'push',
           swaps: 'email',
           'plan.drafted': 'app',

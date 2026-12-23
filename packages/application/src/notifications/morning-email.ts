@@ -21,7 +21,8 @@ import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { aboutEach, closedQuestions, type NotificationAbout } from './about';
 import { savedOf, type SavedPreferences } from './preferences';
 import { isReleased } from './released';
-import { workingPush, type PushDeliveryContext } from './push-delivery';
+import type { PushDeliveryContext } from './push-context';
+import { workingPush } from './push-delivery';
 import { newUnsubscribeToken } from './unsubscribe';
 
 /**
@@ -139,6 +140,7 @@ export async function prepareMorningEmail(
         weekEnd: plans.weekEnd,
         swapId: notifications.swapId,
         changed: notifications.changed,
+        reminded: notifications.reminded,
         subjectId: notifications.subjectId,
         memberId: notifications.memberId,
       })

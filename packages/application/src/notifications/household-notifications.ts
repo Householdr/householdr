@@ -48,6 +48,7 @@ export async function householdNotifications(
         weekEnd: plans.weekEnd,
         swapId: notifications.swapId,
         changed: notifications.changed,
+        reminded: notifications.reminded,
         subjectId: notifications.subjectId,
       })
       .from(notifications)

@@ -9,6 +9,7 @@ import {
   type PlanTask,
   type Reason,
   type RebalancePreset,
+  type ReminderKind,
   type Role,
   type Timing,
   type UnassignedCause,
@@ -967,6 +968,11 @@ export const occurrences = pgTable(
      * own week's work, until that plan's week begins, when it closes if nobody did it.
      */
     closedByPlan: uuid(),
+    /**
+     * For a fixed task's, which of its reminders were decided, whether one came or not, so none
+     * is decided twice (ADR-0014 §7). Never when, nor whom it went to.
+     */
+    settledReminders: text().array().$type<ReminderKind[]>().notNull().default([]),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -985,7 +991,10 @@ export const occurrences = pgTable(
     }),
     // The open ones, which every draft reads as the pool from earlier weeks.
     index('occurrences_household_status').on(t.householdId, t.status),
+    // Those whose window is still open, which the reminders' tick reads every minute.
+    index('occurrences_window_end').on(t.householdId, t.windowEnd),
     check('occurrences_window', sql`${t.windowStart} < ${t.windowEnd}`),
+    check('occurrences_settled_reminders', sql`${t.settledReminders} <@ array['start', 'nudge']`),
     check('occurrences_status', sql`${t.status} in ('open', 'done', 'missed', 'away')`),
     // A closed one names the plan that closed it; an open or done one may name the plan that will.
     check(
@@ -1299,6 +1308,11 @@ export const notifications = pgTable(
      */
     changed: uuid().array(),
     /**
+     * For a reminder, the occurrences of fixed tasks it names, each once (ADR-0014 §4,
+     * clarification). One that is gone since, as its task was removed, isn't named any more.
+     */
+    reminded: uuid().array(),
+    /**
      * For a notice that a member is no longer in the household, that member, whom it names as the
      * household's history does when it is read; none once their profile is deleted, when it says
      * "a former member" (ADR-0014 §2, ADR-0012 §6, clarifications).
@@ -1370,7 +1384,7 @@ export const notifications = pgTable(
       .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'reminder.due')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
     // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,
@@ -1384,6 +1398,10 @@ export const notifications = pgTable(
       sql`(${t.kind} in ('swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed')) = (${t.swapId} is not null)`,
     ),
     check('notifications_changed', sql`(${t.kind} = 'plan.changed') = (${t.changed} is not null)`),
+    check(
+      'notifications_reminded',
+      sql`(${t.kind} = 'reminder.due') = (${t.reminded} is not null)`,
+    ),
     // Only a notification of a change that may give a task names what it gave.
     check(
       'notifications_given',

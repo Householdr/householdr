@@ -27,6 +27,7 @@ import { and, eq, gt } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
 import { balancesOf } from '../ledger/balances';
 import { notifyPlanChanged } from '../notifications/notify';
+import { settleEarlyReminders } from '../notifications/reminders';
 import { fairPortions } from './fair-portions';
 import { awayIn, type Planning } from './planning';
 
@@ -134,7 +135,7 @@ interface Rule {
 /**
  * Runs the allocator on member `memberId`'s open occurrences in published plan `plan` that `rule`
  * takes from them, among the others, with the members' loads in the plan as its starting point,
- * and tells whoever gets one if `telling` says so.
+ * and tells whoever gets one if `telling` says so. If not, no reminder comes at that moment either.
  */
 async function reallocateIn(
   tx: Transaction,
@@ -250,6 +251,9 @@ async function reallocateIn(
         assignment: idOf(given.occurrence),
       })),
     });
+  } else {
+    const moved = allocation.assignments.map(({ occurrence }) => idOf(occurrence));
+    await settleEarlyReminders(tx, now, moved);
   }
   if (rule.nobody === 'unassigned') {
     unassign.push(...allocation.unassigned.map(({ occurrence }) => idOf(occurrence)));

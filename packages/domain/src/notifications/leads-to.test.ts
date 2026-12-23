@@ -16,6 +16,7 @@ describe('leadsTo (ADR-0014 §6, clarification)', () => {
       'swap.accepted',
       'swap.declined',
       'swap.closed',
+      'reminder.due',
     ] as const) {
       expect(leadsTo(kind)).toBe('plan');
     }

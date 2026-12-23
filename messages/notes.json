@@ -2222,6 +2222,22 @@
     "note": "A notification for the adult whom a household's last head named head as they left: they are head from that moment, and the household's page asks whether they take it on (ADR-0014 §2, ADR-0018 §2, ADR-0010 §3, clarifications). Worded as the household page's own question (household.named-head), but without asking, as the only adult with an account can't decline. Pushed, or e-mailed. A link to the household's page.",
     "needsReview": ["nl"]
   },
+  "notifications.reminder": {
+    "note": "A reminder of one or more fixed tasks of the reader's, as their window opens or an hour before it closes (ADR-0014 §4). {tasks} is a list of notifications.reminder-task, such as “Bin out (by Tuesday 07:00) and Bottles (by Tuesday 07:00)”. Also a push, read on a lock screen: short, what to do and by when, with no guilt or urgency. A link to the plan.",
+    "needsReview": ["nl"]
+  },
+  "notifications.reminder-task": {
+    "note": "One task in notifications.reminder: its name as the household wrote it, and the weekday and time until which it can be done, such as “Tuesday 07:00”.",
+    "needsReview": ["nl"]
+  },
+  "notifications.reminder-more": {
+    "note": "The last item of the list in notifications.reminder, in a push only, when there are more tasks than it names: “Bins (by Tuesday 07:00), … and 3 more”. {count} is how many more, 1 or higher.",
+    "needsReview": ["nl"]
+  },
+  "notifications.reminder-gone": {
+    "note": "In the list only, in place of notifications.reminder, when every task it named has been removed since.",
+    "needsReview": ["nl"]
+  },
   "notifications.membership-ended": {
     "note": "A notification for the household's heads, in the app only: a member left or was removed (ADR-0014 §2, ADR-0018 §2, §8, clarifications). Neutral on purpose: it says only that the membership ended, never whether they left or were removed, nor why. {member} is the member's name, or “A former member” (activity.former-member) when they didn't choose to be shown by name, so it starts the sentence. A link to the household's page, with its members.",
     "needsReview": ["nl"]
@@ -2284,6 +2300,14 @@
   },
   "notification-settings.plan-published-who": {
     "note": "Under “Your week’s plan is published”: who gets it (ADR-0014 §3, clarification).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.reminders": {
+    "note": "A category on the notification settings page: a reminder of a task with a fixed window, such as putting a bin out (ADR-0014 §2, §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.reminders-who": {
+    "note": "Under “Reminders of tasks at set times”: who gets them, and when.",
     "needsReview": ["nl"]
   },
   "notification-settings.plan-changed": {

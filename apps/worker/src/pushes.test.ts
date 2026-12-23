@@ -1,10 +1,13 @@
 import { createECDH, randomBytes } from 'node:crypto';
 import {
+  addTask,
   createHousehold,
   draftPlan,
   householdNotifications,
+  publishPlan,
   savePushSubscription,
   type Database,
+  type Flags,
 } from '@householdr/application';
 import {
   recordingMailer,
@@ -37,9 +40,13 @@ const keys = {
 
 /**
  * Ash Lane, started from the week of 12 October 2026, whose head Robin has push on for a phone;
- * the scheduler then drafts that week, which Robin hears of.
+ * the scheduler then drafts that week, which Robin hears of, once `setUp` added any tasks.
  */
-const household = async (db: Database, clock: ReturnType<typeof settableClock>) => {
+const household = async (
+  db: Database,
+  clock: ReturnType<typeof settableClock>,
+  setUp: (head: Parameters<typeof addTask>[0]) => Promise<void> = () => Promise.resolve(),
+) => {
   const email = `robin-${crypto.randomUUID()}@example.org`;
   const account = await createTestAccount(test.context.auth, { email, password });
   const created = await createHousehold(
@@ -75,8 +82,9 @@ const household = async (db: Database, clock: ReturnType<typeof settableClock>) 
   const endpoint = `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`;
   await savePushSubscription({ db, account, session: session.id }, { endpoint, keys });
   const householdId = created.householdId;
-  await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
   const head = { id: created.memberId, role: 'head' as const, hasAccount: true, twoFactor: true };
+  await setUp({ db, clock, householdId, member: head });
+  await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
   const [notification] = await notificationsOf({
     db,
     clock,
@@ -201,6 +209,38 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
   });
 });
 
+describe('pushContent for a reminder (ADR-0014 §4, §6)', () => {
+  it('names each task and by when, on the household’s clock, as its member’s account writes them', () => {
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
+    const task = (name: string, until: string) => ({
+      name,
+      until: Temporal.PlainDateTime.from(until),
+    });
+    const tasks = [task('Bins', '2026-10-13T07:00'), task('Cook', '2026-10-13T19:30')];
+    const about = { kind: 'reminder.due' as const, tasks };
+    expect(pushContent({ ...push, about }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'Time to do: Bins (by Tuesday 07:00) and Cook (by Tuesday 19:30).',
+      path: '/households/h-1/plan',
+    });
+    expect(pushContent({ ...push, about, culture: 'en-US' }, 'h-1').body).toMatch(
+      /^Time to do: Bins \(by Tuesday 07:00\sAM\) and Cook \(by Tuesday 07:30\sPM\)\.$/,
+    );
+    // Small enough for any push service (RFC 8030 §7.2), however many and however long.
+    const long = Array.from({ length: 7 }, () => task('🧹'.repeat(200), '2026-10-13T07:00'));
+    const { body } = pushContent({ ...push, about: { ...about, tasks: long } }, 'h-1');
+    expect(body.match(/🧹/gu)).toHaveLength(5 * 49);
+    expect(body).toMatch(/… \(by Tuesday 07:00\) and 2 more\.$/);
+    expect(Buffer.byteLength(body)).toBeLessThan(3000);
+  });
+});
+
 describe('the pushes’ jobs (ADR-0014 §7)', () => {
   it('send a due push to the member’s device, from the tick, once', async () => {
     // Thursday 8 October 2026, 10:00 in Brussels.
@@ -243,6 +283,65 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
       // A tick again sends nothing more.
       await tick();
       expect(sent()).toHaveLength(1);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  }, 30_000);
+
+  it('send a reminder of a fixed task as its window opens, from the plans’ tick, once, whatever comes of the plans', async () => {
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const push = recordingPush();
+    const released = settableFlags({ 'push-notifications': true, reminders: true });
+    const context = {
+      ...test.context,
+      clock,
+      mailer: recordingMailer(),
+      push,
+      origin: 'https://householdr.example.org',
+      // The plans' part of the tick fails as it starts.
+      flags: {
+        isOn: (flag) => {
+          if (flag === 'plans') throw new Error('No plans.');
+          return released.isOn(flag);
+        },
+      } satisfies Flags,
+    };
+    const { householdId, endpoint } = await household(context.db, clock, async (head) => {
+      const cook = await addTask(head, {
+        name: 'Cook',
+        duration: 30,
+        frequency: 'daily',
+        start: '2026-10-12',
+        onMiss: 'lapse',
+        when: 'set',
+        fromDay: 0,
+        fromTime: '17:00',
+        toDay: 0,
+        toTime: '19:00',
+      });
+      expect(cook).toMatchObject({ ok: true });
+    });
+    const scheduler = { db: context.db, clock, householdId, member: 'scheduler' as const };
+    await publishPlan(scheduler, { week: '2026-10-12' });
+    // Monday 12 October 2026, 17:00 in Brussels.
+    clock.advance(clock.now().until(Temporal.Instant.from('2026-10-12T15:00:00Z')));
+    const queue = await workQueues(context);
+    const tick = async () => {
+      await queue.drain('plan-tick');
+      await queue.send('plan-tick', {});
+      await queue.drain('plan-tick');
+      await queue.drain('notification-push');
+    };
+    const reminders = () =>
+      push.sent.filter(
+        ({ to, content }) =>
+          to.endpoint === endpoint && content.body === 'Time to do: Cook (by Monday 19:00).',
+      );
+    try {
+      await tick();
+      expect(reminders()).toHaveLength(1);
+      await tick();
+      expect(reminders()).toHaveLength(1);
     } finally {
       await queue.stop({ graceful: false });
     }

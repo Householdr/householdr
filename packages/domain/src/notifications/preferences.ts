@@ -13,6 +13,7 @@ export type ChannelChoice = (typeof channelChoices)[number];
  */
 export const notificationCategories = [
   'plan.published',
+  'reminders',
   'plan.changed',
   'swaps',
   'plan.drafted',
@@ -33,6 +34,7 @@ export const isChosen = (kind: NotificationKind): kind is ChosenKind => kind !==
 /** The category of each kind of notification the member chooses for: its row of the catalogue. */
 const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {
   'plan.published': 'plan.published',
+  'reminder.due': 'reminders',
   'plan.drafted': 'plan.drafted',
   'plan.changed': 'plan.changed',
   // One row: a swap proposed to you, or your swap answered.
@@ -50,6 +52,7 @@ export const categoryOf = (kind: ChosenKind): NotificationCategory => categories
 /** The catalogue's channels, the defaults until a member chooses (ADR-0014 §2, §3): all pushed. */
 const defaultChannels: Readonly<Record<NotificationCategory, ChannelChoice>> = {
   'plan.published': 'push',
+  reminders: 'push',
   'plan.changed': 'push',
   swaps: 'push',
   'plan.drafted': 'push',

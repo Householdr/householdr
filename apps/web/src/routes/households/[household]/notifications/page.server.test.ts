@@ -1,13 +1,18 @@
 import {
   acceptInvitation,
   addAdult,
+  addTask,
   createHousehold,
   draftPlan,
   invite,
+  jobQueue,
   leaveHousehold,
   membership,
+  publishPlan,
+  queueDueReminders,
   startHousehold,
 } from '@householdr/application';
+import { recordingLogger, settableClock, settableFlags } from '@householdr/application/testing';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -103,6 +108,51 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
           about: { kind: 'plan.drafted', week: { first: '2026-10-12', last: '2026-10-18' } },
         },
       ],
+    });
+  });
+
+  it('shows a reminder’s tasks, each with when its window closes on the household’s clock', async () => {
+    const head = await household();
+    const { db } = test.context;
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const cook = await addTask(
+      { db, clock, ...head },
+      {
+        name: 'Cook',
+        duration: 30,
+        frequency: 'daily',
+        start: '2026-10-12',
+        onMiss: 'lapse',
+        when: 'set',
+        fromDay: 0,
+        fromTime: '17:00',
+        toDay: 0,
+        toTime: '19:00',
+      },
+    );
+    expect(cook).toMatchObject({ ok: true });
+    const scheduler = { db, clock, householdId: head.householdId, member: 'scheduler' as const };
+    await draftPlan(scheduler, { week: '2026-10-12' });
+    await publishPlan(scheduler, { week: '2026-10-12' });
+    // Monday 12 October 2026, 17:00 in Brussels.
+    clock.advance(clock.now().until(Temporal.Instant.from('2026-10-12T15:00:00Z')));
+    const flags = settableFlags({ reminders: true });
+    await queueDueReminders({
+      db,
+      clock,
+      flags,
+      pushOffered: false,
+      queue: jobQueue(db),
+      logger: recordingLogger(),
+    });
+    const loaded = await opened({
+      flags: { notifications: true, reminders: true },
+      membership: head,
+    });
+    if (typeof loaded !== 'object') throw new Error('Not shown');
+    expect(loaded.notifications.map(({ about }) => about)).toContainEqual({
+      kind: 'reminder.due',
+      tasks: [{ name: 'Cook', until: '2026-10-12T19:00' }],
     });
   });
 

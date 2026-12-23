@@ -5,7 +5,7 @@ import type { Role } from '../permissions/household';
  * §2): a week's draft is ready for the heads to review, a week's plan is published, a member's plan
  * changed, a swap is proposed, accepted, declined, or closed as it no longer applies, a member is
  * no longer in the household, as they left or were removed, or the household's last head named an
- * adult head as they left.
+ * adult head as they left, or fixed tasks of a member's are due soon.
  */
 export type NotificationKind =
   | 'plan.drafted'
@@ -16,7 +16,8 @@ export type NotificationKind =
   | 'swap.declined'
   | 'swap.closed'
   | 'membership.ended'
-  | 'head.named';
+  | 'head.named'
+  | 'reminder.due';
 
 /** A member of the household, as notifications see them. */
 export interface Notifiable {

@@ -1,5 +1,6 @@
 import {
   assignments,
+  households,
   members,
   occurrences,
   swaps,
@@ -18,6 +19,12 @@ export interface PlanDays<Day = Temporal.PlainDate> {
   last: Day;
 }
 
+/** A fixed task a reminder names, with when its window closes, in the household's time zone. */
+interface RemindedTask<Time> {
+  name: string;
+  until: Time;
+}
+
 /**
  * What a notification is about, which its sentence says in the reader's words when it is shown
  * (ADR-0014 §6, §7, clarifications): the week of the plan it is about; for a changed plan, how many
@@ -28,16 +35,18 @@ export interface PlanDays<Day = Temporal.PlainDate> {
  * only the task they offered: never who was on the other side, so never that they left, nor why
  * (ADR-0018 §8). That a member is no longer in the household names them as the household's history
  * does, none for a former member who didn't choose their name (ADR-0014 §2, clarification). Being
- * named head needs nothing more: the reader is who was named.
+ * named head needs nothing more: the reader is who was named. A reminder names the reader's tasks to
+ * do, soonest due first, and by when: none if they were removed since.
  */
-export type NotificationAbout<Day = Temporal.PlainDate> =
+export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDateTime> =
   | { kind: 'plan.drafted' | 'plan.published'; week: PlanDays<Day> }
   | { kind: 'plan.changed'; week: PlanDays<Day>; count: number }
   | (SwapAbout<Day> & { kind: 'swap.proposed'; applies: boolean })
   | (SwapAbout<Day> & { kind: 'swap.accepted' | 'swap.declined' })
   | { kind: 'swap.closed'; week: PlanDays<Day>; give: string }
   | { kind: 'membership.ended'; member: string | null }
-  | { kind: 'head.named' };
+  | { kind: 'head.named' }
+  | { kind: 'reminder.due'; tasks: RemindedTask<Time>[] };
 
 /** What a swap's notification is about. */
 interface SwapAbout<Day> {
@@ -54,6 +63,7 @@ interface Stored {
   weekEnd: string | null;
   swapId: string | null;
   changed: string[] | null;
+  reminded: string[] | null;
   subjectId: string | null;
 }
 
@@ -171,6 +181,28 @@ export async function closedQuestions(
   return closed;
 }
 
+/** The tasks of the occurrences `ids`, by those, each with when its own window closes. */
+async function remindedTasks(tx: Transaction, ids: string[]) {
+  if (ids.length === 0) return new Map<string, RemindedTask<Temporal.PlainDateTime>>();
+  const rows = await tx
+    .select({
+      id: occurrences.id,
+      name: tasks.name,
+      end: occurrences.windowEnd,
+      timeZone: households.timeZone,
+    })
+    .from(occurrences)
+    .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+    .innerJoin(households, eq(households.id, occurrences.householdId))
+    .where(inArray(occurrences.id, ids));
+  return new Map(
+    rows.map(({ id, name, end, timeZone }) => {
+      const at = Temporal.Instant.fromEpochMilliseconds(end.getTime());
+      return [id, { name, until: at.toZonedDateTimeISO(timeZone).toPlainDateTime() }];
+    }),
+  );
+}
+
 /** Each of `rows` with what it is about, in the same order. */
 export async function aboutEach<Row extends Stored>(
   tx: Transaction,
@@ -180,6 +212,7 @@ export async function aboutEach<Row extends Stored>(
   const swapOf = await swapsOf(tx, [...new Set(swapIds)]);
   const subjects = rows.flatMap(({ subjectId }) => (subjectId === null ? [] : [subjectId]));
   const nameOf = await namesOf(tx, [...new Set(subjects)]);
+  const taskOf = await remindedTasks(tx, [...new Set(rows.flatMap((row) => row.reminded ?? []))]);
   return rows.map((row) => {
     const { kind } = row;
     switch (kind) {
@@ -195,6 +228,10 @@ export async function aboutEach<Row extends Stored>(
       }
       case 'head.named':
         return { ...row, about: { kind } };
+      case 'reminder.due': {
+        const named = (row.reminded ?? []).flatMap((id) => taskOf.get(id) ?? []);
+        return { ...row, about: { kind, tasks: named } };
+      }
       case 'swap.proposed':
       case 'swap.accepted':
       case 'swap.declined':

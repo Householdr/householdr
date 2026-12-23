@@ -24,14 +24,9 @@ import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { settableFlags } from '../testing';
+import type { PushDeliveryContext } from './push-context';
 import { placeOf } from './testing';
-import {
-  deleteExpiredPushes,
-  preparePush,
-  pushSent,
-  queueDuePushes,
-  type PushDeliveryContext,
-} from './push-delivery';
+import { deleteExpiredPushes, preparePush, pushSent, queueDuePushes } from './push-delivery';
 
 // Deciding and recording each notification's push (ADR-0014 §3–§5, §7, clarifications), on a real
 // database (TEST-11). Invented households, endpoints and keys (TEST-8).

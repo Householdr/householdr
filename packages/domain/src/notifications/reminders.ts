@@ -67,6 +67,8 @@ interface DueReminders {
 interface Upcoming {
   occurrence: RemindedOccurrence;
   kind: ReminderKind;
+  /** When it would be due without anyone's quiet hours. */
+  time: Temporal.Instant;
   at: Temporal.Instant;
 }
 
@@ -91,6 +93,7 @@ function upcoming(
     .map(([kind, time]) => ({
       occurrence,
       kind,
+      time,
       at: quiet ? reminderTime(time, quiet, timeZone) : time,
     }));
 }
@@ -142,6 +145,22 @@ export function dueReminders(household: HouseholdReminders, now: Temporal.Instan
   };
 }
 
+/**
+ * The reminders of open occurrences due by `now` only because of the quiet hours of whoever has
+ * the occurrence, their own time still to come. Settled as work changes hands without notice, they
+ * don't come at that moment (ADR-0014 §2, clarification).
+ */
+export function earlyReminders(
+  household: HouseholdReminders,
+  now: Temporal.Instant,
+): DueReminders['settled'] {
+  return household.occurrences
+    .filter(({ isOpen }) => isOpen)
+    .flatMap((occurrence) => upcoming(occurrence, household))
+    .filter(({ time, at }) => !isAfter(at, now) && isAfter(time, now))
+    .map(({ occurrence, kind }) => ({ occurrence: occurrence.id, kind }));
+}
+
 /** A notification of reminders whose push hasn't gone out. */
 interface PendingReminder {
   notifiedAt: Temporal.Instant;
@@ -152,7 +171,7 @@ interface PendingReminder {
  * What to do about a push now: send it, about the occurrences it is still about; decide it again at
  * `until`, or sooner if the member can after all; or never send it.
  */
-type ReminderPush =
+export type ReminderPush =
   | { kind: 'send'; occurrences: string[] }
   | { kind: 'wait'; until: Temporal.Instant }
   | { kind: 'drop' };

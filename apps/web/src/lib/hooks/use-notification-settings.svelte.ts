@@ -27,6 +27,11 @@ export function useNotificationSettings(locale: string) {
       who: m['notification-settings.plan-published-who'](),
     },
     {
+      field: 'reminders',
+      name: m['notification-settings.reminders'](),
+      who: m['notification-settings.reminders-who'](),
+    },
+    {
       field: 'plan.changed',
       name: m['notification-settings.plan-changed'](),
       who: m['notification-settings.plan-changed-who'](),
@@ -61,6 +66,7 @@ export function useNotificationSettings(locale: string) {
 
   const problems: Record<PreferencesField, () => string> = {
     'plan.published': m['notification-settings.invalid-channel'],
+    reminders: m['notification-settings.invalid-channel'],
     'plan.changed': m['notification-settings.invalid-channel'],
     swaps: m['notification-settings.invalid-channel'],
     'plan.drafted': m['notification-settings.invalid-channel'],

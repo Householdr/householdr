@@ -25,6 +25,7 @@ const coalescing = Temporal.Duration.from({ minutes: 5 });
  */
 const fallsBack: Readonly<Record<NotificationCategory, boolean>> = {
   'plan.published': true,
+  reminders: true,
   'plan.changed': true,
   swaps: true,
   'plan.drafted': false,

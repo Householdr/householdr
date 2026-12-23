@@ -127,6 +127,30 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
+test('a member chooses how reminders reach them, once they are released (ADR-0014 §3)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto('/notification-settings');
+  const reminders = page.getByLabel('Reminders of tasks at set times');
+  await expect(reminders).toHaveCount(0);
+
+  await forceFlags(context, baseURL, { ...flags, reminders: true });
+  await page.reload();
+  await expect(reminders).toHaveValue('push');
+  await expectAccessible(page, 'reminders to choose');
+  await reminders.selectOption({ label: 'Only in the app' });
+  await page.getByRole('button', { name: 'Save the settings' }).click();
+  await expect(page.getByRole('status').first()).toHaveText('The settings are saved.');
+  await page.reload();
+  await expect(reminders).toHaveValue('app');
+});
+
 test('that a member left shows as a locked row once its notices are released (ADR-0014 §3)', async ({
   page,
   context,
