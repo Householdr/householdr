@@ -179,7 +179,10 @@ async function setBeforeStart(tx: Transaction): Promise<SetBeforeStart> {
   const pattern = tx
     .select({ id: availabilityPatterns.id })
     .from(availabilityPatterns)
-    .where(eq(availabilityPatterns.memberId, members.id));
+    // Not one that was removed again: it ended.
+    .where(
+      and(eq(availabilityPatterns.memberId, members.id), isNull(availabilityPatterns.lastDay)),
+    );
   const daysAway = await tx
     .select({ id: members.id })
     .from(members)
