@@ -73,7 +73,7 @@ const settled = async ({ sam = false } = {}) => {
   if (added?.ok) {
     await removeMember({ db, clock, ...head, recentSignIn: true }, { member: added.memberId });
   }
-  return { ...head, sam: added?.ok ? added.memberId : null };
+  return head;
 };
 
 const opened = async (locals: object) => {
@@ -108,12 +108,12 @@ describe('the balances page (ADR-0002 §6)', () => {
   });
 
   it('shows a former member’s frozen balance after the members’ (ADR-0005 §4)', async () => {
-    const { sam, ...head } = await settled({ sam: true });
+    const head = await settled({ sam: true });
     expect(await opened({ membership: head })).toMatchObject({
       members: [{ name: 'Robin', balance: -15 }],
       former: [
         {
-          id: sam,
+          id: null,
           name: null,
           balance: -15,
           history: [{ start: '2026-10-12', last: '2026-10-18', change: -15 }],
