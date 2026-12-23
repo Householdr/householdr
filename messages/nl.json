@@ -1904,11 +1904,9 @@
   "how-it-works.child-comparisons": "De app vraagt je welke van twee taken zwaarder is. Ze toont jouw antwoorden aan niemand anders, ook niet aan je ouders. Deel je een tablet? Dan kunnen anderen daar meekijken.",
   "how-it-works.child-privacy": "De app bewaart dingen zoals je naam, je verjaardag, je taken en je antwoorden. Iedereen thuis kan de planning zien en wat jij deed. Er is geen reclame.",
   "how-it-works.child-install": "Wil je herinneringen? Vraag een volwassene om Householdr op je beginscherm te zetten.",
-  "live.this-week-published": "De planning van deze week is gepubliceerd.",
-  "live.next-week-published": "De planning van volgende week is gepubliceerd.",
   "live.done": "{task}: gedaan door {doers}.",
   "live.done-several": "{count} taken zijn afgevinkt.",
   "live.plan-changed": "De planning is veranderd.",
-  "live.waiting": "Deze pagina is misschien veranderd. Wat je hebt ingevuld blijft staan tot je ze opnieuw laadt.",
+  "live.waiting": "Deze pagina is misschien veranderd. Wat je hebt ingevuld, blijft staan tot je opnieuw laadt.",
   "live.load": "Opnieuw laden"
 }

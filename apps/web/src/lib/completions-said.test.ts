@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { WeekData } from '#lib/hooks/use-plan.svelte.js';
-import { planChangesSaid } from './plan-changes';
+import { completionsSaid } from './completions-said';
 import { inLanguage } from './testing';
 
-// What an open plan says of what others changed, from its data before and after (ADR-0019 §4).
+// What an open plan says of what others did, from its data before and after (ADR-0019 §4).
 
 type Assigned = WeekData['members'][number]['assignments'][number];
 
@@ -39,9 +39,9 @@ const page = (thisWeek: WeekData | null, nextWeek: WeekData | null = null) => ({
 });
 
 const said = (before: object, after: object, locale: 'en' | 'nl' = 'en') =>
-  inLanguage(locale, () => Promise.resolve(planChangesSaid(before, after)));
+  inLanguage(locale, () => Promise.resolve(completionsSaid(before, after)));
 
-describe('what an open plan says of a change', () => {
+describe('what an open plan says of tasks done and undone', () => {
   const before = page(week({ sam: [item('Dishes'), item('Vacuum')], alex: [] }));
 
   it('is which task is done, and by whom, the reader as “you”', async () => {
@@ -62,20 +62,14 @@ describe('what an open plan says of a change', () => {
     expect(await said(done, before)).toBe('Dishes is open again.');
   });
 
-  it('is only that the plan changed when tasks move, come or go: never why or whose doing', async () => {
+  it('is nothing of tasks that changed hands, came or went, nor of whose they were', async () => {
     const moved = page(week({ sam: [item('Dishes')], alex: [item('Vacuum')] }));
     const gone = page(week({ sam: [item('Dishes')], alex: [] }));
-    expect(await said(before, moved)).toBe('The plan changed.');
-    expect(await said(before, gone)).toBe('The plan changed.');
-    expect(await said(gone, before)).toBe('The plan changed.');
-  });
-
-  it('is that a week’s plan is published, whether or not its draft was shown', async () => {
-    const tasks = { sam: [item('Dishes')] };
-    expect(await said(page(null), page(week(tasks)))).toBe('This week’s plan is published.');
-    expect(await said(page(null, week(tasks, 'draft')), page(null, week(tasks)))).toBe(
-      'Next week’s plan is published.',
-    );
+    expect(await said(before, moved)).toBe('');
+    expect(await said(before, gone)).toBe('');
+    expect(await said(gone, before)).toBe('');
+    const andDone = page(week({ sam: [item('Dishes', 'sam')], alex: [item('Vacuum')] }));
+    expect(await said(before, andDone)).toBe('Dishes: done by Sam.');
   });
 
   it('is nothing when nothing changed, or on a page without a plan', async () => {

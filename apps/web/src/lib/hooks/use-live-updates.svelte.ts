@@ -2,7 +2,8 @@ import { refreshAll } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { tick } from 'svelte';
-import { planChangesSaid } from '#lib/plan-changes.js';
+import { completionsSaid } from '#lib/completions-said.js';
+import { m } from '#lib/paraglide/messages.js';
 import type { ChangeType } from '@householdr/application';
 
 /** How long a hidden page keeps its stream, and one that was refused waits, in milliseconds. */
@@ -17,6 +18,8 @@ interface Changes {
   reorders: boolean;
   /** Whether someone else changed any of it, as far as known. */
   others: boolean;
+  /** What others did that is worth saying: tasks done or undone, or a changed plan. */
+  said: { completion: boolean; plan: boolean };
 }
 
 /** What keeps the focus where it was: the element, and what it is in, the nearest first. */
@@ -82,14 +85,16 @@ export function useLiveUpdates(household: () => string) {
         matchMedia('(hover: hover)').matches &&
         document.querySelector('main li:hover') !== null);
 
-    const load = async ({ others }: Changes) => {
+    const load = async ({ said: worth }: Changes) => {
       const before = page.data;
       const path = focusPath();
       said = '';
       await refreshAll();
       await tick();
       keepFocus(path);
-      if (others) said = planChangesSaid(before, page.data);
+      // Of a plan, only that it changed: never what moved, why, or whose doing it was.
+      if (worth.plan) said = m['live.plan-changed']();
+      else if (worth.completion) said = completionsSaid(before, page.data);
     };
 
     const settle = () => {
@@ -120,14 +125,25 @@ export function useLiveUpdates(household: () => string) {
       changes = {
         reorders: found.reorders || changes?.reorders === true,
         others: found.others || changes?.others === true,
+        said: {
+          completion: found.said.completion || changes?.said.completion === true,
+          plan: found.said.plan || changes?.said.plan === true,
+        },
       };
       settle();
     };
 
     const hear = ({ type, data }: MessageEvent<string>) => {
-      if (page.data.live?.includes(type as ChangeType)) {
-        changed({ reorders: type !== 'completion', others: data !== 'yours' });
-      }
+      if (!page.data.live?.includes(type as ChangeType)) return;
+      const others = data !== 'yours';
+      changed({
+        reorders: type !== 'completion',
+        others,
+        said: {
+          completion: others && type === 'completion',
+          plan: others && (type === 'plan' || type === 'draft'),
+        },
+      });
     };
 
     let connectedBefore = false;
@@ -137,7 +153,9 @@ export function useLiveUpdates(household: () => string) {
       source = new EventSource(url);
       source.onopen = () => {
         // What was announced while there was no stream is lost, so everything loads again (§3).
-        if (connectedBefore) changed({ reorders: true, others: true });
+        if (connectedBefore) {
+          changed({ reorders: true, others: true, said: { completion: false, plan: false } });
+        }
         connectedBefore = true;
       };
       for (const type of ['completion', 'plan', 'draft', 'household'] satisfies ChangeType[]) {

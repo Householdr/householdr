@@ -5566,14 +5566,6 @@
     "note": "For children, under a heading that says it is about iPhones and iPads.",
     "needsReview": ["nl"]
   },
-  "live.this-week-published": {
-    "note": "Announced to screen readers only, on the open plan, when someone else or the app publishes the plan of this week (ADR-0019 §4).",
-    "needsReview": ["nl"]
-  },
-  "live.next-week-published": {
-    "note": "As live.this-week-published, for next week's plan.",
-    "needsReview": ["nl"]
-  },
   "live.done": {
     "note": "Announced to screen readers only, on the open plan, when someone else marks a task done. {task} is its name, {doers} one or more names, or “you” when someone marked it done for the reader.",
     "needsReview": ["nl"]
@@ -5583,7 +5575,7 @@
     "needsReview": ["nl"]
   },
   "live.plan-changed": {
-    "note": "Announced to screen readers only, on the open plan, when tasks changed hands, were added or went. Never why or whose doing it was (ADR-0019 §1).",
+    "note": "Announced to screen readers only, on the open plan, when a plan was published, or tasks changed hands, were added or went. Never what, why or whose doing it was (ADR-0019 §1).",
     "needsReview": ["nl"]
   },
   "live.waiting": {

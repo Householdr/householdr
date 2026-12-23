@@ -52,7 +52,7 @@ test('a plan shows what another member does, as it happens', async ({
     await accounts.publishThisWeek(id);
     const alexs = other.getByRole('region', { name: 'Alex (you)' }).getByRole('listitem');
     await expect(alexs).toHaveCount(2);
-    await expect(said(other)).toHaveText('This week’s plan is published.');
+    await expect(said(other)).toHaveText('The plan changed.');
 
     // A head marks a task of Alex's done: Alex's page shows it, their focus and what they look at as they were.
     await signIn(page, account, `/households/${id}`);
