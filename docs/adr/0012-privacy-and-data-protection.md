@@ -177,6 +177,16 @@ touches it, and how people exercise their rights.
 > **Requests for a data export** are one more thing the rate-limit counters count per account
 > ([ADR-0017](0017-security-baseline.md) §5, clarification), kept and forgotten as the others are.
 
+> **Clarification (2026-12-23):** for the **path** in the server logs, the app's logs name a page by
+> its **route**, never by its address, and the page someone came from (the `Referer` header) isn't
+> logged: an address can hold answers the app doesn't keep, such as those about the home
+> ([ADR-0007](0007-onboarding.md) §2). A proxy in front of the app should keep neither the full
+> address nor the `Referer` in its log.
+
+> **Clarification (2026-12-23):** a **consent record** keeps the birth date the child's profile has
+> when it is deleted. A profile that was made an adult's before has none any more, as adults have no
+> birth date, so the record then keeps the name only.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -290,6 +300,11 @@ by the fewest people possible, and every such access is logged with its reason.
 > **Clarification (2026-12-23):** the token of an **unsubscribe link** expires at the end of a day:
 > it is kept for at least 30 days, until the end of that day in UTC, unless it is used or dropped
 > sooner. The stored expiry then doesn't show the moment its e-mail went.
+
+> **Clarification (2026-12-23):** a **new password**, set on the security page or through a reset
+> link, also ends a change of the account's e-mail address under way
+> ([ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3). The link to confirm the new
+> address, and its e-mail if that wasn't sent yet, are then deleted at once.
 
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 

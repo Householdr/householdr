@@ -135,9 +135,10 @@ Caddy passes on the visitor's address in `X-Forwarded-For`, which the app uses t
 sign-ins per address; `ADDRESS_HEADER` and `XFF_DEPTH` in `.env` are already set for one proxy in
 front. Another proxy works the same way, as long as it sets that header and terminates TLS.
 
-If your proxy keeps an access log, leave the query string and the `Referer` header out of it. Some
-pages take a head's answers in their address, such as whether the home has children, and tell them
-that the answers aren't kept.
+The app's logs name a page by its route, never by its address, and leave out the page someone came
+from. If your proxy keeps an access log, keep neither the full address nor the `Referer` header in
+it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §2). Some pages take a head's answers in
+their address, such as whether the home has children, and tell them that the answers aren't kept.
 
 ## Upgrading
 
