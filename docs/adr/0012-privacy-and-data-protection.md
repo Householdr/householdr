@@ -284,6 +284,13 @@ by the fewest people possible, and every such access is logged with its reason.
 > it is kept for at least 30 days, until the end of that day in UTC, unless it is used or dropped
 > sooner. The stored expiry then doesn't show the moment its e-mail went.
 
+> **Clarification (2026-12-23):** the **operator's log** of suspended accounts
+> ([ADR-0018](0018-household-safety.md) §8, clarification) keeps the account, when it was
+> suspended and when that ended, a reason from a fixed list and a case number, without free text. It
+> accounts for a decision about someone, on the basis of legitimate interest (f). It is kept until
+> **1 year after the suspension ended**. Only the operator sees it. It isn't in *Download my data*
+> (§6): the account's holder gets it on request.
+
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
 ### 6. People's rights, built into the product

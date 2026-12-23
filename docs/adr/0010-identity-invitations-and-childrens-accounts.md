@@ -178,6 +178,24 @@ Rules:
   typing a password. Used by **children**: the only way a managed account (§7) signs in for the first
   time.
 
+> **Clarification (2026-12-23):** device sign-in starts for adults, and for children once managed
+> accounts exist (§7).
+>
+> - **What the approver sees** is the kind of device, the browser, the time, the short code to compare
+>   with the one on the new device, and whether both devices are on the same network, which mobile
+>   data makes differ too. The **approximate location** isn't shown yet: it needs a source of its own.
+> - **Scanning** is done with any camera app, or the short code is typed. The app has no scanner of its
+>   own yet. The code is 8 characters, without ones that look alike.
+> - Opening the link approves nothing: the approver always confirms on the page.
+> - The **new device** names the account it is signed in to, with a direct way to sign out if it isn't
+>   the person's own.
+> - Its session **doesn't count as a recent sign-in** (§6): a sensitive action on it asks to confirm
+>   identity first.
+> - The account's holder is **e-mailed after every approval**, as when a new device signs in (§2). What
+>   counts as a new device when someone signs in with a password or a passkey isn't decided yet.
+> - An approval the new device hasn't collected **lapses** when the session that gave it ends, and at a
+>   password reset or a recovery (§8).
+
 ### 5. Invitations
 
 An invitation links a **member profile** to an account:

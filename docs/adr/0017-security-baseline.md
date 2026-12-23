@@ -168,6 +168,16 @@ A CSP violation during end-to-end tests fails the test (§10).
   > | Data exports | 3 per account per hour and 12 per day |
   >
   > Over it, the screen says to try again later.
+
+  > **Clarification (2026-12-23):** device sign-in
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4) gets its values:
+  >
+  > | What | Limit |
+  > |---|---|
+  > | Device sign-in requests | 10 per IP address and 5 per device per hour |
+  > | Short codes typed to find a request | 20 per account per hour |
+  >
+  > Over them, the screen says to try again later.
 - **No user-written text goes into e-mails** to other people: an invitation e-mail says who invited
   you to which household and nothing more. That keeps our sending domain from carrying someone else's
   phishing message.

@@ -100,6 +100,11 @@ will then be closed.
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10, clarification), and goes
 > with the household when it is deleted.
 
+> **Clarification (2026-12-23):** nobody **in the household** can prevent or undo these. While the
+> operator has **suspended** an account (§8), the app refuses them to that account, since it isn't
+> certain who is using it. Its holder can still ask the operator to leave a household, delete the
+> account or get its data. The operator does it by hand, after checking who asks.
+
 ### 3. Whereabouts: no more than the plan needs
 
 | Information | What others in the household see |
@@ -276,6 +281,41 @@ These are excluded on purpose, however often they are requested:
   > an account is suspended or a household paused, a child whose only guardian is suspended, how an
   > owner recovers a suspended account, what the leave and delete pages say when the role would go
   > to a suspended adult, and whether a suspended adult can be named as successor.
+
+  > **Clarification (2026-12-23):** what was left to decide about suspension.
+  >
+  > **The account.** Suspending it ends its sessions, and it can't sign in or be used until the
+  > suspension is lifted. Someone who signs in correctly reads that the account is suspended and whom
+  > to contact; nobody else is told, and no e-mail is sent. Nothing is sent to the account while it is
+  > suspended. The operator suspends it with a documented command, which first shows what will happen:
+  > who becomes head, which households pause and which children have no other guardian. The operator's
+  > log ([ADR-0012](0012-privacy-and-data-protection.md) §5, clarification) keeps a reason from a
+  > fixed list. Suspending a whole **household** isn't built.
+  >
+  > **Its households.** The person's chores stay in the plan. A week in progress goes on, unless the
+  > household is paused.
+  >
+  > **A paused household** shows its members one page, which says that it is paused and whom to
+  > contact, without a reason. They can still leave it and download their data. The week in progress
+  > stands still: nothing counts as missed and no balance changes. The next plan is for the first full
+  > week after it resumes.
+  >
+  > **Inactivity periods** ([ADR-0012](0012-privacy-and-data-protection.md) §5) stand still while an
+  > account is suspended or a household is paused.
+  >
+  > **A child whose only guardian is suspended** keeps them as guardian, and nothing changes by
+  > itself. The operator follows the process of §6.
+  >
+  > **Getting the account back**: the operator only lifts the suspension, and never changes an e-mail
+  > address or a way to sign in. The holder then signs in or recovers the account as anyone does
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §8). If they can't, the account
+  > stays suspended and a head can invite them again (ADR-0010 §8). That ends only the old account's
+  > link to the profile. Deleting the old account is a separate step of the operator's, and its
+  > guardianships end with that.
+  >
+  > **Leaving and deleting**: a suspended adult can't be named as successor, and the pages leave them
+  > out of the names. Where only suspended adults with an account would remain, the pages say that the
+  > household will be paused, without saying why.
 
   > **Clarification (2026-12-22):** reports of misuse or of a taken account go to the instance's
   > **abuse contact**: an `ABUSE_CONTACT` setting, a `mailto:` or `https:` URI, like the security
