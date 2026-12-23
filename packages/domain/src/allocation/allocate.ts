@@ -41,6 +41,11 @@ export interface AllocationInput {
   preAssigned: ReadonlyMap<string, string>;
   /** Member ids by occurrence id, for links from an occurrence assigned last week. */
   carried: ReadonlyMap<string, string>;
+  /**
+   * Member ids by occurrence id, after publishing: who has or did an occurrence linked to it that
+   * isn't allocated with it. The first who can take its unit gets it (ADR-0001 §7, clarification).
+   */
+  partners?: ReadonlyMap<string, readonly string[]>;
 }
 
 /**
@@ -119,6 +124,16 @@ export function allocate(input: AllocationInput): Allocation {
   };
   const member = (id: string | undefined) => input.members.find((m) => m.id === id);
 
+  // For each part with bound members, who they are: the unit can only go to someone in all of them.
+  const boundTo = (unit: readonly PlannedOccurrence[]) =>
+    unit.flatMap((part) => {
+      const members = [...task(part.task).constraints].filter(([, c]) => c === 'bound');
+      return members.length ? [new Set(members.map(([id]) => id))] : [];
+    });
+  const isBound = (unit: readonly PlannedOccurrence[]) => boundTo(unit).length > 0;
+  const candidates = (unit: readonly PlannedOccurrence[]) =>
+    input.members.filter((m) => eligible(m, unit) && boundTo(unit).every((ids) => ids.has(m.id)));
+
   // Step 3 and the clarification: what heads placed, and links carried over from last week.
   const open: PlannedOccurrence[][] = [];
   for (const unit of units) {
@@ -136,20 +151,17 @@ export function allocate(input: AllocationInput): Allocation {
       if (previous && eligible(previous, unit)) give(unit, previous, 'linked');
       else leave(unit, 'linked member not eligible');
     } else {
-      open.push(unit);
+      const able = candidates(unit);
+      const partner = unit
+        .flatMap((part) => input.partners?.get(part.id) ?? [])
+        .map((id) => able.find((m) => m.id === id))
+        .find((m) => m !== undefined);
+      if (partner) give(unit, partner, 'linked');
+      else open.push(unit);
     }
   }
 
   // Steps 3 to 6: bound units first, then the rest, each sorted by fewest candidates, then longest.
-  // For each part with bound members, who they are: the unit can only go to someone in all of them.
-  const boundTo = (unit: readonly PlannedOccurrence[]) =>
-    unit.flatMap((part) => {
-      const members = [...task(part.task).constraints].filter(([, c]) => c === 'bound');
-      return members.length ? [new Set(members.map(([id]) => id))] : [];
-    });
-  const isBound = (unit: readonly PlannedOccurrence[]) => boundTo(unit).length > 0;
-  const candidates = (unit: readonly PlannedOccurrence[]) =>
-    input.members.filter((m) => eligible(m, unit) && boundTo(unit).every((ids) => ids.has(m.id)));
   const duration = (unit: readonly PlannedOccurrence[]) =>
     unit.reduce((sum, part) => sum + task(part.task).duration, 0);
   const sorted = (list: PlannedOccurrence[][]) =>

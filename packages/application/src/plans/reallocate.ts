@@ -32,6 +32,7 @@ import { rulesByTask } from '../tasks/task-rules';
 import { allocationTasks } from './allocation-tasks';
 import { earlierLinks } from './earlier-links';
 import { fairPortions } from './fair-portions';
+import { linkPartners } from './link-partners';
 import { awayIn, type Planning } from './planning';
 
 // Re-allocation after publishing (ADR-0006 §3): the normal allocator on some occurrences of a
@@ -146,8 +147,8 @@ interface Rule {
  * takes from them, among the others, with the members' loads in the plan as its starting point,
  * and tells whoever gets one if `telling` says so. If not, no reminder comes at that moment either,
  * and no e-mail lists it that day. Two occurrences a same-person link pairs go to one member when
- * both are taken, and otherwise each goes on its own (ADR-0001 §7). Gives the occurrences that went
- * to someone.
+ * both are taken. When only one is, it goes to whoever has or did the other in this plan, if they
+ * can take it, and otherwise on its own (ADR-0001 §7, clarification). Gives the occurrences that went to someone.
  */
 async function reallocateIn(
   tx: Transaction,
@@ -166,6 +167,7 @@ async function reallocateIn(
       cost: assignments.cost,
       windowStart: assignments.windowStart,
       windowEnd: assignments.windowEnd,
+      occurrenceId: occurrences.id,
       taskId: occurrences.taskId,
       date: occurrences.date,
       status: occurrences.status,
@@ -225,6 +227,15 @@ async function reallocateIn(
   const burdenOf = await householdBurdens(tx, householdDate(now, timeZone));
   const rules = await rulesByTask(tx);
   const wholePlan = planned.map(({ occurrence }) => occurrence);
+  const toAllocate = affected.map(({ occurrence }) => occurrence);
+  const earlier = await earlierLinks(
+    tx,
+    week.start,
+    timeZone,
+    rules,
+    wholePlan,
+    (id) => rule.givenBefore?.has(id) ?? false,
+  );
   const allocation = allocate({
     week: week.start,
     calendar,
@@ -238,16 +249,20 @@ async function reallocateIn(
       rules,
       burdenOf,
     ),
-    occurrences: affected.map(({ occurrence }) => occurrence),
+    occurrences: toAllocate,
     preAssigned: new Map(),
-    ...(await earlierLinks(
+    ...earlier,
+    partners: await linkPartners(
       tx,
-      week.start,
-      timeZone,
       rules,
-      wholePlan,
-      (id) => rule.givenBefore?.has(id) ?? false,
-    )),
+      planned.map(({ row, occurrence }) => ({
+        stored: row.occurrenceId,
+        id: occurrence.id,
+        memberId: row.memberId,
+      })),
+      new Set(toAllocate.map(({ id }) => id)),
+      earlier.pairedAmong,
+    ),
   });
   const rowOf = new Map(affected.map(({ row, occurrence }) => [occurrence.id, row.id]));
   const idOf = (occurrence: string) => {

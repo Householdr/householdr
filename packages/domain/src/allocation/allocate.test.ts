@@ -312,6 +312,35 @@ describe('same-person links (ADR-0001 §7, step 2)', () => {
       { occurrence: 'in', cause: 'linked member not eligible' },
     ]);
   });
+
+  describe('with a part that isn’t allocated now (clarification)', () => {
+    const input = (rest: Partial<AllocationInput>) =>
+      week({
+        members: [member('ann'), member('bob', { load: 50 }), member('cas', { load: 60 })],
+        tasks: bins,
+        occurrences: [occurrence('in', 'in', '2026-10-13T08:00', 14)],
+        partners: new Map([['in', ['bob']]]),
+        ...rest,
+      });
+
+    it('go to whoever has or did that one, whatever their load', () => {
+      expect(allocate(input({})).assignments).toEqual([
+        { occurrence: 'in', member: 'bob', cost: 5, reason: 'linked' },
+      ]);
+    });
+
+    it('go by the usual rule when they can’t take it, or it is bound to someone else', () => {
+      const members = [member('ann'), member('bob', { availability: away('2026-10-13') })];
+      expect(who(input({ members }))).toEqual({ in: 'ann' });
+      const toCas = [task('in', 5, { constraints: { cas: 'bound' } })];
+      expect(who(input({ tasks: toCas }))).toEqual({ in: 'cas' });
+    });
+
+    it('go to the first who can take it when there are more such parts', () => {
+      const partners = new Map([['in', ['gone', 'cas', 'bob']]]);
+      expect(who(input({ partners }))).toEqual({ in: 'cas' });
+    });
+  });
 });
 
 describe('head pre-assignments (ADR-0006 §2)', () => {
