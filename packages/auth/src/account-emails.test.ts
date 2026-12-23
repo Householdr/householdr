@@ -69,7 +69,9 @@ describe('preparing a password reset e-mail (ADR-0010 §8)', () => {
   it('needs one connection at a time', async () => {
     const account = await newAccount();
     const id = await waiting(account.id);
-    const one = await connect(test.context.db.$client.options.connectionString ?? '');
+    const one = await connect(test.context.db.$client.options.connectionString ?? '', (error) => {
+      throw error;
+    });
     try {
       // A pool of one: a second connection would never come.
       const { db } = one;

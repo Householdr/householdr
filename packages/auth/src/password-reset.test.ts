@@ -2,7 +2,6 @@ import { recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   credentials,
-  jobQueue,
   rateLimits,
   sessions,
   verifications,
@@ -26,6 +25,7 @@ import {
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
+  startTestQueue,
 } from './testing';
 import { signInWithCode } from './two-factor-sign-in';
 
@@ -38,7 +38,7 @@ let breach: 'breached' | 'not-breached' | 'unknown' = 'not-breached';
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = {
     ...test.context,
     queue,

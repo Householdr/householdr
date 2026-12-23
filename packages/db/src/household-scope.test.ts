@@ -759,7 +759,9 @@ describe('areas (ADR-0001 §1, clarification)', () => {
 
 describe('connect (ADR-0008 §9)', () => {
   it('refuses a superuser, whom row-level security does not bind', async () => {
-    await expect(connect(testServerUrl())).rejects.toThrow('bypasses row-level security');
+    await expect(connect(testServerUrl(), () => undefined)).rejects.toThrow(
+      'bypasses row-level security',
+    );
   });
 
   it('refuses the owner of the tables, whom row-level security does not bind', async () => {

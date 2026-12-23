@@ -1,12 +1,5 @@
 import { lockWaits, recordingLogger } from '@householdr/application/testing';
-import {
-  accountEmails,
-  credentials,
-  jobQueue,
-  rateLimits,
-  sessions,
-  type JobQueue,
-} from '@householdr/db';
+import { accountEmails, credentials, rateLimits, sessions, type JobQueue } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
@@ -25,6 +18,7 @@ import {
   testPasskeyFactor,
   testPasswordFactor,
   testSignInContext,
+  startTestQueue,
 } from './testing';
 
 // Setting or changing the password from the security page (ADR-0010 §2, ADR-0018 §2, ADR-0028 §3),
@@ -37,7 +31,7 @@ let breach: 'breached' | 'not-breached' | 'unknown' = 'not-breached';
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = {
     ...test.context,
     queue,

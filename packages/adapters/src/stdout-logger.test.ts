@@ -3,6 +3,11 @@ import { scrub, stdoutLogger } from './stdout-logger';
 
 const at = new Date('2026-10-08T07:40:00.000Z');
 
+/** Where an error of this file was thrown: files and lines only. */
+const frames = expect.arrayContaining([
+  expect.stringMatching(/^\S*stdout-logger\.test\.ts:\d+$/),
+]) as string[];
+
 function logged() {
   const lines: unknown[] = [];
   const logger = stdoutLogger(
@@ -58,7 +63,7 @@ describe('stdoutLogger (ADR-0008 §13)', () => {
     expect(lines[0]).toMatchObject({ email: '[redacted]', note: 'for [e-mail]' });
   });
 
-  it('logs an error by its name and its message, without e-mail addresses or a stack', () => {
+  it('logs an error by its name and its message, without e-mail addresses', () => {
     const { lines, logger } = logged();
     logger.error('send-failed', {}, new TypeError('No mailbox for robin@example.org'));
     expect(lines[0]).toEqual({
@@ -67,6 +72,7 @@ describe('stdoutLogger (ADR-0008 §13)', () => {
       event: 'send-failed',
       error: 'TypeError',
       message: 'No mailbox for [e-mail]',
+      stack: frames,
     });
   });
 
@@ -97,6 +103,7 @@ describe('stdoutLogger (ADR-0008 §13)', () => {
         message: query,
         cause: 'error',
         code: '23505',
+        stack: frames,
       },
     ]);
   });
@@ -119,7 +126,56 @@ describe('stdoutLogger (ADR-0008 §13)', () => {
       error: 'RangeError',
       message: 'Not sent\nparams: none',
       cause: 'TypeError',
+      stack: frames,
     });
+  });
+
+  it('logs the files and lines of the stack, and nothing of a message that looks like it', () => {
+    const { lines, logger } = logged();
+    const message = 'Robin\n    at Robin (/home/robin.ts:1:2)\n    at /home/robin.ts:3:4';
+    logger.error('job.failed', {}, new Error(message));
+    const { stack } = lines[0] as { stack: string[] };
+    expect(stack).toEqual(frames);
+    for (const frame of stack) expect(frame).toMatch(/^\S+:\d+$/);
+    expect(stack.join()).not.toMatch(/robin/i);
+  });
+
+  it('logs no stack when it can’t tell the message from it', () => {
+    const { lines, logger } = logged();
+    const changed = new Error('Robin\n    at Robin (/home/robin.ts:1:2)');
+    // Reading the stack settles its text.
+    expect(changed.stack).toContain('Robin');
+    changed.message = 'changed';
+    logger.error('job.failed', {}, changed);
+    expect(lines[0]).toMatchObject({ message: 'changed', stack: [] });
+  });
+
+  it('logs the system’s code of an error, and of each of those it gathers', () => {
+    const { lines, logger } = logged();
+    const refused = (code: string) => Object.assign(new Error('to Robin'), { code });
+    logger.error('job.failed', {}, refused('ECONNREFUSED'));
+    const gathered = new AggregateError([
+      refused('ECONNREFUSED'),
+      refused('ECONNREFUSED'),
+      refused('ENETUNREACH'),
+      refused('for Robin'),
+    ]);
+    logger.error('job.failed', {}, gathered);
+    logger.error('job.failed', {}, new Error('Not connected', { cause: gathered }));
+    expect(lines).toMatchObject([
+      { code: 'ECONNREFUSED' },
+      { error: 'AggregateError', message: '', code: 'ECONNREFUSED, ENETUNREACH' },
+      { cause: 'AggregateError', code: 'ECONNREFUSED, ENETUNREACH' },
+    ]);
+  });
+
+  it('logs an error whose message isn’t a text without it', () => {
+    const { lines, logger } = logged();
+    for (const message of [undefined, null, 7n, { name: 'Robin' }]) {
+      logger.error('job.failed', {}, Object.assign(new Error('x'), { message }));
+    }
+    expect(lines).toHaveLength(4);
+    for (const line of lines) expect(line).toMatchObject({ error: 'Error', message: '' });
   });
 
   it('does not let a field stand in for the time, level or event', () => {

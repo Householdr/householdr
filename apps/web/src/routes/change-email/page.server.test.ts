@@ -1,4 +1,4 @@
-import { jobQueue, type JobQueue } from '@householdr/application';
+import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import {
   currentSession,
@@ -6,7 +6,12 @@ import {
   requestEmailChange,
   signInWithPassword,
 } from '@householdr/auth';
-import { createTestAccount, testPasswordFactor, testSignInContext } from '@householdr/auth/testing';
+import {
+  createTestAccount,
+  testPasswordFactor,
+  testSignInContext,
+  startTestQueue,
+} from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
@@ -21,7 +26,7 @@ vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(conte
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });

@@ -4,7 +4,6 @@ import { lockWaits, recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   accounts,
-  jobQueue,
   rateLimits,
   sessions,
   unsubscribeTokens,
@@ -35,6 +34,7 @@ import {
   testPasswordFactor,
   testSignInContext,
   waitingAccountEmail,
+  startTestQueue,
 } from './testing';
 
 // Changing the account's e-mail address (ADR-0010 §1, §2, §6, ADR-0014 §2, ADR-0018 §1), on a real
@@ -46,7 +46,7 @@ let context: PasswordResetContext;
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = { ...test.context, queue, logger: recordingLogger() };
 });
 afterAll(async () => {

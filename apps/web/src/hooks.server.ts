@@ -1,12 +1,22 @@
-import { flagSource } from '@householdr/adapters';
+import { flagSource, stdoutLogger } from '@householdr/adapters';
 import { flagValues, membership, type Flags } from '@householdr/application';
 import { currentSession, sessionCookie } from '@householdr/auth';
 import { error, redirect } from '@sveltejs/kit';
-import { sequence, type Handle } from '@sveltejs/kit/hooks';
+import {
+  sequence,
+  type Handle,
+  type HandleServerError,
+  type ServerInit,
+} from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
-import { authContext } from './lib/server/auth';
+import { authContext, checkSessionSecret } from './lib/server/auth';
 import { testFlagsCookie, withForcedFlags } from './lib/server/forced-flags';
 import { securityHeaders } from './security';
+
+/** Runs once, before the server takes requests: an error here stops it. */
+export const init: ServerInit = () => {
+  checkSessionSecret();
+};
 
 /** The pages reached through a token link, from the link's own address to the page it leads to. */
 const tokenLinkPages = new Set([
@@ -128,3 +138,16 @@ export const guard: Handle = async ({ event, resolve }) => {
 
 // Hardening comes first, so it also covers any response the localisation returns itself.
 export const handle = sequence(harden, localise, flag, authenticate, guard);
+
+/**
+ * An unexpected error is logged as the worker logs one, so without a failed query's values (SEC-3,
+ * CODE-3), and names its route by its id: an address can hold a link's token. The message of any
+ * other error is logged as it is, so none may be thrown with what a visitor entered in it. An
+ * expected error, or a page that isn't there, is no failure to log. The visitor sees SvelteKit's
+ * own answer.
+ */
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+  if (kind !== 'unknown') return;
+  const fields = { method: event.request.method, route: event.route.id, status: 500 };
+  stdoutLogger().error('request.failed', fields, error);
+};
