@@ -13,8 +13,6 @@ const flags = {
   onboarding: true,
   swaps: true,
   'plan-change-notifications': true,
-  leaving: true,
-  'membership-notifications': true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {

@@ -149,10 +149,8 @@ test('a member chooses how reminders reach them, once they are released (ADR-001
   await expect(reminders).toHaveValue('app');
 });
 
-test('that a member left shows as a locked row once its notices are released (ADR-0014 §3)', async ({
+test('that a member left shows as a locked row (ADR-0014 §3)', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }) => {
@@ -160,10 +158,6 @@ test('that a member left shows as a locked row once its notices are released (AD
   await signIn(page, account, `/households/${id}`);
   await page.goto('/notification-settings');
   const row = page.getByText('A member left or was removed');
-  await expect(row).toHaveCount(0);
-
-  await forceFlags(context, baseURL, { ...flags, 'membership-notifications': true });
-  await page.reload();
   await expect(row).toBeVisible();
   const main = page.getByRole('main');
   await expect(main).toContainText('For heads.');

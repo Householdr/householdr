@@ -366,7 +366,7 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
     if (!member) throw new Error('Not a member');
     return { householdId: head.householdId, member };
   };
-  const flags = { onboarding: true, leaving: true, 'two-factor': false };
+  const flags = { onboarding: true, 'two-factor': false };
 
   it('asks them whether they take it on, and to set up two factors', async () => {
     const membership = await named();
@@ -406,14 +406,12 @@ describe('a member the last head named head (ADR-0018 §2, clarification)', () =
     expect(await answerHeadRole({ flags, membership }, 'take on')).toBe(403);
   });
 
-  it('refuses what isn’t an answer, and isn’t there while leaving’s flag is off (CODE-20)', async () => {
+  it('refuses what isn’t an answer', async () => {
     const membership = await named();
     const refused = await answerHeadRole({ flags, membership }, 'maybe');
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 400,
       data: { headProblem: 'invalid' },
     });
-    const off = { ...flags, leaving: false };
-    expect(await answerHeadRole({ flags: off, membership }, 'take on')).toBe(404);
   });
 });

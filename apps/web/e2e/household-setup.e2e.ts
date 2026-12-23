@@ -49,7 +49,7 @@ test.describe('with JavaScript and passkeys', () => {
     await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
       /Robin \(you\)\s*Head/,
     ]);
-    await page.getByRole('link', { name: 'Security' }).click();
+    await page.getByRole('link', { name: 'Security', exact: true }).click();
     await expect(
       page.getByRole('list', { name: 'Signed-in devices' }).getByRole('listitem'),
     ).toContainText('This device');
