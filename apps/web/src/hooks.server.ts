@@ -79,7 +79,8 @@ export const flag: Handle = ({ event, resolve }) => {
 
 /**
  * Who the request is signed in as, from its session cookie (ADR-0010 §6, ADR-0023 §2,
- * clarification). Only a request with the cookie needs the database.
+ * clarification). Only a request with the cookie needs the database. A browser keeps no copy of what
+ * someone signed in gets, so that going back after signing out shows none of it.
  */
 export const authenticate: Handle = async ({ event, resolve }) => {
   event.locals.session = null;
@@ -89,7 +90,9 @@ export const authenticate: Handle = async ({ event, resolve }) => {
     for (const cookie of cookies) event.cookies.set(cookie.name, cookie.value, cookie.options);
     event.locals.session = session;
   }
-  return resolve(event);
+  const response = await resolve(event);
+  if (event.locals.session) response.headers.set('cache-control', 'private, no-store');
+  return response;
 };
 
 /** The routes anyone may open; every other one needs a session (ADR-0017 §2). */
