@@ -46,8 +46,6 @@ const founded = async () => {
   return { head, sam: sam.memberId };
 };
 
-const on = { flags: { 'availability-patterns': true } };
-
 const outcome = async <T>(work: () => T | Promise<T>) => {
   try {
     return await work();
@@ -90,20 +88,17 @@ const everyOther = {
 };
 
 describe('the page of when a member is usually here (ADR-0005 §2)', () => {
-  it('isn’t there while its flag is off, or for someone outside the household (CODE-20)', async () => {
-    const { head, sam } = await founded();
-    const off = { membership: head, flags: { 'availability-patterns': false } };
-    for (const locals of [off, on]) {
-      expect(await opened(locals, sam)).toBe(404);
-      for (const name of ['preview', 'set', 'remove'] as const) {
-        expect(await send(name, locals, sam, everyOther)).toBe(404);
-      }
+  it('isn’t there for someone outside the household', async () => {
+    const { sam } = await founded();
+    expect(await opened({}, sam)).toBe(404);
+    for (const name of ['preview', 'set', 'remove'] as const) {
+      expect(await send(name, {}, sam, everyOther)).toBe(404);
     }
   });
 
   it('offers a first pattern, shows what it means, sets it and removes it', async () => {
     const { head, sam } = await founded();
-    const locals = { ...on, membership: head };
+    const locals = { membership: head };
     expect(await opened(locals, sam)).toMatchObject({
       name: 'Sam',
       self: false,
@@ -139,7 +134,7 @@ describe('the page of when a member is usually here (ADR-0005 §2)', () => {
 
   it('sets and shows the same days every week', async () => {
     const { head } = await founded();
-    const locals = { ...on, membership: head };
+    const locals = { membership: head };
     const fields = { ...everyOther, kind: 'days', days: ['1', '3'], from: '08:00', to: '20:00' };
     expect(await send('set', locals, head.member.id, fields)).toEqual({ done: 'set' });
     expect(await opened(locals, head.member.id)).toMatchObject({
@@ -151,7 +146,7 @@ describe('the page of when a member is usually here (ADR-0005 §2)', () => {
 
   it('keeps what was entered when it is refused, with its fields, or changed since', async () => {
     const { head, sam } = await founded();
-    const locals = { ...on, membership: head };
+    const locals = { membership: head };
     for (const name of ['preview', 'set'] as const) {
       const refused = await send(name, locals, sam, { ...everyOther, start: '', to: '' });
       expect(isActionFailure(refused) && [refused.status, refused.data]).toMatchObject([
@@ -173,7 +168,6 @@ describe('the page of when a member is usually here (ADR-0005 §2)', () => {
   it('is only for whoever manages the member’s availability (ADR-0018 §4)', async () => {
     const { head, sam } = await founded();
     const locals = {
-      ...on,
       membership: { ...head, member: { ...head.member, twoFactor: false } },
     };
     const other = (await founded()).sam;

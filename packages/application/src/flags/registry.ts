@@ -46,13 +46,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'availability-patterns': {
-    kind: 'release',
-    description:
-      'When members are usually at home, for co-parented children and weekend members (ADR-0005 §2, clarification): the page that sets it, and the days away it gives on the page of who is away.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'push-notifications': {
     kind: 'kill-switch',
     description:

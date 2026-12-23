@@ -49,7 +49,6 @@ const on = {
   passkeys: true,
   'two-factor': false,
   walkthrough: false,
-  'availability-patterns': false,
 };
 let next = 0;
 

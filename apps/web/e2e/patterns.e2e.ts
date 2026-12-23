@@ -5,7 +5,7 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // When members are usually here (ADR-0005 §2, clarification): they set it themselves, heads for
 // profiles without an account, and everyone else sees only the whole days away (ADR-0018 §3–§4).
 
-const flags = { 'sign-in': true, onboarding: true, 'availability-patterns': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
