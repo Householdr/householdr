@@ -59,13 +59,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'page-transitions': {
-    kind: 'release',
-    description:
-      'Pages sliding in from the end side when going deeper, and off to it when going back up, where the browser has View Transitions and motion isn’t reduced (ADR-0008 §7, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   notifications: {
     kind: 'release',
     description:
@@ -105,13 +98,6 @@ export const flags = {
     kind: 'release',
     description:
       'A page where a head deletes the profile of a member without an account, linked from the page that corrects it (ADR-0012 §6). Turn it on with profile-corrections.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'password-change': {
-    kind: 'release',
-    description:
-      'Setting or changing the password on the security page, which a passkey-only account uses to add one (ADR-0010 §2, ADR-0018 §2).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

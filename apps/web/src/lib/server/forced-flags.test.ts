@@ -9,7 +9,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     passkeys: false,
     'two-factor': false,
     leaving: false,
-    'page-transitions': false,
     notifications: false,
     'notification-preferences': false,
     'push-notifications': false,
@@ -21,7 +20,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     swaps: false,
     'profile-corrections': false,
     'profile-deletion': false,
-    'password-change': false,
     'email-change': false,
     'data-export': false,
   };
