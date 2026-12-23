@@ -13,6 +13,11 @@ interface OwnEnding {
   showsName: boolean;
   /** Who the household's last head names head; null leaves it to the rule. */
   successor: string | null;
+  /**
+   * Whether they were warned that it closes the household, as whoever would leave it without an
+   * adult with an account is before they leave (ADR-0018 §2).
+   */
+  warnedItCloses: boolean;
 }
 
 type EndOwnMembershipResult =
@@ -21,7 +26,9 @@ type EndOwnMembershipResult =
   /** They aren't in the household any more. */
   | { ok: false; error: 'not-allowed' }
   /** The member the last head named can't become head: not an adult of it with an account. */
-  | { ok: false; error: 'successor' };
+  | { ok: false; error: 'successor' }
+  /** It would close the household, which they weren't warned of. Once they are, it goes through. */
+  | { ok: false; error: 'closes' };
 
 /**
  * Ends the membership of member `memberId` as leaving does (ADR-0005 §4, ADR-0018 §2, with their
@@ -40,7 +47,7 @@ export async function endOwnMembership(
   tx: Transaction,
   { householdId, clock }: { householdId: string; clock: Clock },
   memberId: string,
-  { showsName, successor }: OwnEnding,
+  { showsName, successor, warnedItCloses }: OwnEnding,
 ): Promise<EndOwnMembershipResult> {
   // Locked, as drafting locks it: leaving changes plans.
   const planning = await planningOf(tx, { lock: true });
@@ -57,6 +64,8 @@ export async function endOwnMembership(
   if (await isLastHead(tx, self)) {
     const candidates = await successors(tx);
     const [longest] = candidates;
+    // Whoever else could head it may have left since the page was opened (ADR-0018 §2).
+    if (!longest && !warnedItCloses) return { ok: false, error: 'closes' };
     const named = successor === null ? null : candidates.find(({ id }) => id === successor);
     if (named === undefined) return { ok: false, error: 'successor' };
     if (named) next = { id: named.id, named: true };

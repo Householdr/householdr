@@ -66,13 +66,14 @@ const opened = async (locals: object) => {
 };
 
 /**
- * Sends the leave form, choosing `shownAs` and `successor` if given; a redirect comes back as where
- * it goes.
+ * Sends the leave form, choosing `shownAs` and `successor` if given, from a page that `warned` of
+ * something or not; a redirect comes back as where it goes.
  */
-const leave = async (locals: object, shownAs?: string, successor?: string) => {
+const leave = async (locals: object, shownAs?: string, successor?: string, warned?: string) => {
   const body = new FormData();
   if (shownAs !== undefined) body.set('shownAs', shownAs);
   if (successor !== undefined) body.set('successor', successor);
+  if (warned !== undefined) body.set('warned', warned);
   const request = new Request('https://householdr.example.org/', { method: 'POST', body });
   try {
     return await actions.default({ locals, request } as unknown as Parameters<
@@ -87,18 +88,22 @@ const leave = async (locals: object, shownAs?: string, successor?: string) => {
 
 describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
   it('shows the household, the member’s name to appear under and the support line', async () => {
-    const membership = as('adult', await founded());
+    const membership = await founded();
     expect(await opened({ ...on, membership })).toEqual({
       household: 'Ash Lane',
       name: 'Robin',
-      successors: null,
+      // The only adult with an account.
+      successors: [],
       support: { name: '1712', phone: '1712', website: 'https://www.1712.be' },
     });
   });
 
   it('leaves, then goes to the account’s households, which say so', async () => {
-    const membership = as('adult', await founded());
-    expect(await leave({ ...on, membership }, 'name')).toEqual({ status: 303, location: '/?left' });
+    const membership = await founded();
+    expect(await leave({ ...on, membership }, 'name', '', 'closes')).toEqual({
+      status: 303,
+      location: '/?left',
+    });
     // Gone: the member is a former one, who can't leave again.
     expect(await opened({ ...on, membership })).toBe(403);
   });
@@ -137,7 +142,12 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
     const head = await founded();
     // No one to pass it to: the page warns that leaving closes it (ADR-0018 §2, clarification).
     expect(await opened({ ...on, membership: head })).toMatchObject({ successors: [] });
-    expect(await leave({ ...on, membership: head }, 'name', '')).toEqual({
+    // Sent from a page opened before that was so, it asks once more, with the choice kept (UI-10).
+    expect(await leave({ ...on, membership: head }, 'name', '')).toMatchObject({
+      status: 409,
+      data: { problem: 'closes', shownAs: 'name' },
+    });
+    expect(await leave({ ...on, membership: head }, 'name', '', 'closes')).toEqual({
       status: 303,
       location: '/?left',
     });

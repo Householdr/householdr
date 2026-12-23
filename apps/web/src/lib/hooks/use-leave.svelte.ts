@@ -1,12 +1,16 @@
+import type { SubmitFunction } from '$app/forms';
+import { refreshAll } from '$app/navigation';
 import { m } from '#lib/paraglide/messages.js';
 import type { SupportService } from '@householdr/domain';
 
 /** Why leaving didn't go through, from the form action's error code. */
-type LeaveProblem = 'invalid' | 'successor';
+type LeaveProblem = 'invalid' | 'successor' | 'closes';
 
 const problems: Record<LeaveProblem, () => string> = {
   invalid: m['leave.invalid'],
   successor: m['leave.successor-gone'],
+  // The warning itself, which takes the focus as any reason does (UI-10).
+  closes: m['leave.last-adult'],
 };
 
 /** Stands for the website in the support line, to put its link there: a character no message has. */
@@ -83,6 +87,15 @@ export function useLeave(data: () => LeaveData) {
     get support() {
       return support;
     },
+    /**
+     * Sends the form. After a refusal the page is loaded again, as it is without JavaScript: who
+     * can become head, and whether leaving closes the household, may have just changed.
+     */
+    send: (() =>
+      async ({ result, update }) => {
+        await update();
+        if (result.type === 'failure') await refreshAll();
+      }) satisfies SubmitFunction,
     /** A refusal in words. */
     problem: (code: LeaveProblem) => problems[code](),
   };

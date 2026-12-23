@@ -31,14 +31,18 @@
     {/if}
   {/key}
 
-  <!-- The last adult with an account is warned that leaving closes the household (ADR-0018 §2). -->
-  {#if leave.closes}
+  <!-- The last adult with an account is warned that leaving closes the household (ADR-0018 §2),
+       above if it became so after the page was opened. -->
+  {#if leave.closes && form?.problem !== 'closes'}
     <p class="font-medium">{m['leave.last-adult']()}</p>
   {/if}
   <p>{m['leave.intro']()}</p>
   <p>{m['leave.history']()}</p>
   <p>{m['leave.rejoin']()}</p>
-  <form method="POST" use:enhance class="flex flex-col gap-6">
+  <form method="POST" use:enhance={leave.send} class="flex flex-col gap-6">
+    {#if leave.closes || form?.problem === 'closes'}
+      <input type="hidden" name="warned" value="closes" />
+    {/if}
     {#if leave.successors}
       <fieldset class="flex min-w-0 flex-col gap-2">
         <legend class="mb-2 font-semibold">{m['leave.successor']()}</legend>

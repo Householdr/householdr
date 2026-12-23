@@ -488,13 +488,42 @@ describe('leaveHousehold, as the last head (ADR-0018 §2, clarification)', () =>
     const h = await published();
     await addMember(h, 'Kim', { account: false });
     expect(await leave(h.adult)).toEqual({ ok: true });
-    expect(await leave(h.head)).toEqual({ ok: true, closed: true });
+    expect(await leaveHousehold(h.head, { shownAs: 'name', warnedItCloses: true })).toEqual({
+      ok: true,
+      closed: true,
+    });
     // Nobody opens it any more, it is in nobody's list, and the scheduler doesn't find it.
     const [household] = await h.inIt((tx) =>
       tx.select({ closedAt: households.closedAt }).from(households),
     );
     expect(household?.closedAt).toEqual(new Date(h.clock.now().epochMilliseconds));
     expect(await startedHouseholds(db)).not.toContain(h.householdId);
+  });
+
+  it('closes it only once they were warned that it does (ADR-0018 §2)', async () => {
+    const h = await published();
+    // Alex, whom Robin's page offers as head, leaves before Robin sends it.
+    expect(await leave(h.adult)).toEqual({ ok: true });
+    const before = await h.inIt((tx) => tx.select().from(members));
+    for (const successor of ['', h.alex]) {
+      expect(await leaveHousehold(h.head, { shownAs: 'name', successor })).toEqual({
+        ok: false,
+        error: 'closes',
+      });
+    }
+    expect(await h.inIt((tx) => tx.select().from(members))).toEqual(before);
+    expect(await leaveHousehold(h.head, { shownAs: 'name', warnedItCloses: true })).toEqual({
+      ok: true,
+      closed: true,
+    });
+  });
+
+  it('passes the role on all the same when someone who can be head came after that warning', async () => {
+    const h = await published();
+    expect(await leaveHousehold(h.head, { shownAs: 'name', warnedItCloses: true })).toEqual({
+      ok: true,
+    });
+    expect(await roles(h)).toEqual([{ name: 'Alex', role: 'head', namedHead: false }]);
   });
 
   it('passes nothing on when another head stays, whoever they named', async () => {
@@ -525,7 +554,11 @@ describe('endOwnMembership, in another use case’s transaction', () => {
   it('ends the membership with that transaction, or not at all', async () => {
     const h = await published();
     const ending = (tx: Transaction) =>
-      endOwnMembership(tx, h.head, h.robin, { showsName: true, successor: null });
+      endOwnMembership(tx, h.head, h.robin, {
+        showsName: true,
+        successor: null,
+        warnedItCloses: false,
+      });
     await expect(
       h.inIt(async (tx) => {
         expect(await ending(tx)).toEqual({ ok: true });
@@ -544,7 +577,11 @@ describe('endOwnMembership, in another use case’s transaction', () => {
     const h = await published();
     await h.inIt(async (tx) => {
       const ending = (successor: string | null) =>
-        endOwnMembership(tx, h.head, h.robin, { showsName: false, successor });
+        endOwnMembership(tx, h.head, h.robin, {
+          showsName: false,
+          successor,
+          warnedItCloses: false,
+        });
       expect(await ending(crypto.randomUUID())).toEqual({ ok: false, error: 'successor' });
       expect(await ending(null)).toEqual({ ok: true });
     });

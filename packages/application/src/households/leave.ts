@@ -11,11 +11,13 @@ import type { HouseholdContext } from './membership';
  * What leaving sends (CODE-12): how the household's history shows the member from now on, as
  * "Former member" or under their name (ADR-0018 §2, clarification), and from the household's last
  * head, who they name head, if anyone: empty leaves it to the rule (ADR-0018 §2, clarification).
- * Nothing else is asked, no reason (ADR-0018 §2).
+ * Nothing else is asked, no reason (ADR-0018 §2). With them, whether the page warned that leaving
+ * closes the household.
  */
 const leaving = v.object({
   shownAs: v.picklist(['former member', 'name']),
   successor: v.optional(v.union([v.literal(''), v.pipe(v.string(), v.uuid())]), ''),
+  warnedItCloses: v.optional(v.boolean(), false),
 });
 
 type LeaveHouseholdResult =
@@ -28,6 +30,8 @@ type LeaveHouseholdResult =
   | { ok: false; error: 'not-allowed' }
   /** The member the last head named can't become head: not an adult of it with an account. */
   | { ok: false; error: 'successor' }
+  /** Leaving would close the household, which the page they sent didn't warn of (ADR-0018 §2). */
+  | { ok: false; error: 'closes' }
   /** Not a way to be shown, or not a member to name. */
   | { ok: false; error: 'invalid' };
 
@@ -38,7 +42,8 @@ type LeaveHouseholdResult =
  * they named, who is asked later whether they take it on, or else to the adult with an account
  * longest in the household. With no other adult with an account to become head, leaving closes
  * the household at that moment: nobody can open it any more, and nothing is planned or sent for it
- * (ADR-0018 §2, clarification). The household sees only that they are no longer in it, and who its
+ * (ADR-0018 §2, clarification). It does so only once they were warned of it: if that became so
+ * after their page was opened, they are told first, and it is the only thing that holds them up. The household sees only that they are no longer in it, and who its
  * heads are: nothing is logged, and only its heads are told, in the app, that the membership ended;
  * not even whoever gets a task of theirs is (ADR-0018 §7–§8; ADR-0014 §2, clarification). An adult
  * they named head is told so, as the membership change a head needs.
@@ -54,11 +59,12 @@ export async function leaveHousehold(
   const parsed = v.safeParse(leaving, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { householdId } = context;
-  const { shownAs, successor } = parsed.output;
+  const { shownAs, successor, warnedItCloses } = parsed.output;
   return inHousehold(context.db, householdId, (tx) =>
     endOwnMembership(tx, { householdId, clock: context.clock }, self.id, {
       showsName: shownAs === 'name',
       successor: successor === '' ? null : successor,
+      warnedItCloses,
     }),
   );
 }
@@ -98,8 +104,9 @@ export async function leaveOptions(context: HouseholdContext): Promise<LeaveOpti
       .select({ name: households.name, country: households.country })
       .from(households);
     if (!household) throw new Error('The household of a member is gone.');
+    // Their role as it is now: the last head leaving may have just passed theirs to them.
     const [own] = await tx
-      .select({ name: members.name })
+      .select({ id: members.id, name: members.name, role: members.role })
       .from(members)
       .where(and(eq(members.id, self.id), isCurrentMember));
     if (!own) return { ok: false, error: 'not-allowed' };
@@ -107,7 +114,7 @@ export async function leaveOptions(context: HouseholdContext): Promise<LeaveOpti
       ok: true,
       household: household.name,
       name: own.name,
-      successors: (await isLastHead(tx, self)) ? await successors(tx) : null,
+      successors: (await isLastHead(tx, own)) ? await successors(tx) : null,
       support: supportServiceIn(household.country) ?? null,
     };
   });

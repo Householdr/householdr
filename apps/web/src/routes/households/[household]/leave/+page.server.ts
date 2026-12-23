@@ -30,7 +30,9 @@ export const actions = {
     const context = await householdContext(locals);
     const form = await request.formData();
     const [shownAs, successor] = [sent(form.get('shownAs')), sent(form.get('successor'))];
-    const result = await leaveHousehold(context, { shownAs, successor });
+    // What the page they sent said, not what holds now (ADR-0018 §2).
+    const warnedItCloses = form.get('warned') === 'closes';
+    const result = await leaveHousehold(context, { shownAs, successor, warnedItCloses });
     if (result.ok) redirect(303, '/?left');
     if (result.error === 'not-allowed') error(403);
     // The choices stay chosen (UI-10).

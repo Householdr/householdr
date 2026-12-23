@@ -1,5 +1,5 @@
 import type { TestInfo } from '@playwright/test';
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Leaving a household at once, from its leave page, which asks only how its history shows the
 // member, and names its country's support service in one plain line (ADR-0005 §4, ADR-0018 §2,
@@ -112,6 +112,42 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(members.getByRole('listitem').filter({ hasText: 'Sam (you)' })).toContainText(
         'Adult',
       );
+    });
+
+    test('is warned first when leaving closes the household since the page was opened', async ({
+      page,
+      browser,
+      accounts,
+      account,
+    }, testInfo) => {
+      const { id, alex } = await household(accounts, account, testInfo);
+      await signIn(page, alex, `/households/${id}`);
+      await page.goto(`/households/${id}/leave`);
+      const warning = page.getByText('You’re the only adult with an account in the household');
+      await expect(warning).toHaveCount(0);
+      const device = await deviceOf(browser, 'head', flags, { javaScriptEnabled });
+      try {
+        // The last head leaves, and Alex is now the only adult with an account.
+        const head = await device.newPage();
+        await signIn(head, account, `/households/${id}`);
+        await head.goto(`/households/${id}/leave`);
+        await head.getByRole('button', { name: 'Leave the household' }).click();
+        await expect(head).toHaveURL('/?left');
+      } finally {
+        await device.close();
+      }
+
+      await page.getByRole('radio', { name: 'Under your name, Alex' }).check();
+      await page.getByRole('button', { name: 'Leave the household' }).click();
+      const refused = page.getByRole('region', { name: 'You’re still in the household' });
+      await expect(refused).toBeFocused();
+      await expect(refused).toContainText('so leaving closes it');
+      await expect(warning).toHaveCount(1);
+      await expect(page.getByRole('radio', { name: 'Under your name, Alex' })).toBeChecked();
+      if (javaScriptEnabled) await expectAccessible(page, 'warned that it closes');
+      // Only that once.
+      await page.getByRole('button', { name: 'Leave and close the household' }).click();
+      await expect(page).toHaveURL('/?left');
     });
 
     test('a member named head takes it on, and isn’t asked again', async ({
