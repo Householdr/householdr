@@ -19,6 +19,7 @@ export {
 } from './allocation/eligibility';
 export {
   allocationUnits,
+  byTime,
   linkedPairs,
   type PairedOccurrence,
   type PlannedOccurrence,

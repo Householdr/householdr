@@ -1,6 +1,11 @@
 # ADR-0012: Privacy and data protection
 
-- **Status:** Accepted
+- **Status:** Accepted; in §6, for a child's profile without an account, that any head can correct or
+  delete it, and that making a child an adult is refused whatever date is sent with it (clarification
+  of 2026-12-23), are superseded by [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md);
+  in §6, that a paused household's 14 days stand still (clarification of 2026-12-23), for one the
+  operator closes, and what can be done at once, for 7 days after a recovery with a code, are
+  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §4 (no reasons for shares),
@@ -202,6 +207,15 @@ touches it, and how people exercise their rights.
 > accounts for a decision about someone, on the basis of legitimate interest (f). Only the operator
 > sees it. As an exception to §6, it isn't in *Download my data*: the account's holder gets it on
 > request.
+
+> **Clarification (2026-12-23):** the **account** also keeps **hashes of its recovery codes**, never the
+> codes, and until when risky actions wait after a recovery with one
+> ([ADR-0030](0030-recovery-codes-for-every-account.md) §1, §2). They are for signing in and protecting
+> the account, on the basis of the contract (b), kept while the account exists.
+
+> **Clarification (2026-12-23):** a head's **proposal** that a member becomes head keeps who asked whom
+> and whether the head steps down, until it is answered, withdrawn or lapsed
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3, clarification).
 
 What is deliberately **not** stored:
 

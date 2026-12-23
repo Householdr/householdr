@@ -128,7 +128,7 @@ const kim = { name: 'Kim', birthDate: '2016-03-01', consent: 'on' };
 describe('a household’s page (ADR-0007 §1)', () => {
   it('shows the household’s name and members, and which one is you', async () => {
     const membership = await founded();
-    const flags = { onboarding: true, 'two-factor': false };
+    const flags = { onboarding: true, 'two-factor': false, 'head-proposals': false };
     expect(await opened({ flags, membership })).toEqual({
       name: 'Ash Lane',
       members: [
@@ -141,6 +141,8 @@ describe('a household’s page (ADR-0007 §1)', () => {
           invitationDaysLeft: null,
           removable: false,
           correctable: true,
+          proposable: false,
+          headProposal: null,
         },
       ],
       mayAddMembers: false,
@@ -148,11 +150,15 @@ describe('a household’s page (ADR-0007 §1)', () => {
       mayChangeSettings: false,
       mayStart: false,
       namedHead: null,
+      askedAsHead: null,
+      mayStepDown: false,
       // Robin signs in with a password alone in this test (ADR-0010 §3).
       needsTwoFactors: true,
       twoFactorOffered: false,
       started: null,
       removed: false,
+      proposed: false,
+      steppedDown: false,
       you: membership.member.id,
     });
   });

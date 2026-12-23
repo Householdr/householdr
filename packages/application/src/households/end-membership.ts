@@ -24,6 +24,7 @@ import { notify } from '../notifications/notify';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
 import { reallocateLeaver } from '../plans/reallocate';
+import { dropHeadProposals } from './head-proposals';
 import { keepShareChange } from '../shares/share-changes';
 
 /**
@@ -76,11 +77,11 @@ interface Ending {
  * an answer that they proposed, or that was proposed to them, is void: it can no longer go through,
  * and nobody is asked to answer for someone who left (ADR-0019 §6). Their fair portion of this week
  * counts up to now. Whoever gets an occurrence of theirs is told only if head `removedBy` removed
- * them. Their comparison answers, invitation link and task constraints go (ADR-0001 §3,
- * clarification), and their absences, times they couldn't and temporary shares that start after
- * now; the others go once this week is settled, which counts them. A profile with nothing to keep
- * is deleted instead. Its caller holds the household's planning lock, as drafting does, and decides
- * who may end it.
+ * them. Their comparison answers, invitation link, proposals as head and task constraints go
+ * (ADR-0001 §3, clarification), and their absences, times they couldn't and temporary shares that
+ * start after now; the others go once this week is settled, which counts them. A profile with
+ * nothing to keep is deleted instead. Its caller holds the household's planning lock, as drafting
+ * does, and decides who may end it.
  */
 export async function endMembership(
   tx: Transaction,
@@ -108,6 +109,8 @@ export async function endMembership(
     })
     .where(eq(members.id, memberId));
   await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
+  // Silently: whoever proposed them, or was proposed by them, sees it is gone (ADR-0018 §8).
+  await dropHeadProposals(tx, memberId);
   const closed = await tx
     .update(swaps)
     .set({ status: 'void', answeredAt: leftAt })

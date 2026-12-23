@@ -5,6 +5,7 @@ import {
   comparisons,
   completionCredits,
   completions,
+  headProposals,
   households,
   ledgerEntries,
   members,
@@ -212,6 +213,7 @@ async function membershipExport(tx: Transaction, context: Household, member: Mem
     leftOn: member.leftAt && context.day(member.leftAt),
     shownAs: former && !member.showsName ? ('former member' as const) : ('name' as const),
     namedHeadByLastHead: member.namedHead,
+    headProposals: await headProposalsOf(tx, context, id),
     // Until the household starts, when the start entry lists it (ADR-0018 §5, clarification).
     correctedBeforeStart: member.correctedBeforeStart,
     share: await shareOf(tx, member),
@@ -423,6 +425,24 @@ async function swapsOf(tx: Transaction, context: Household, id: string) {
       answeredAt: answeredAt && context.when(answeredAt, false),
     };
   });
+}
+
+/** The proposals as head by or to the member that wait for an answer (ADR-0010 §3). */
+async function headProposalsOf(tx: Transaction, context: Household, id: string) {
+  const rows = await tx
+    .select({
+      from: headProposals.proposedBy,
+      to: headProposals.memberId,
+      stepsDown: headProposals.stepsDown,
+    })
+    .from(headProposals)
+    .where(or(eq(headProposals.proposedBy, id), eq(headProposals.memberId, id)))
+    .orderBy(asc(headProposals.id));
+  return rows.map(({ from, to, stepsDown }) => ({
+    from: context.person(from),
+    to: context.person(to),
+    stepsDown,
+  }));
 }
 
 /**
