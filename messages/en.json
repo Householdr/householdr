@@ -1242,7 +1242,7 @@
   "plan.swap-task": "{task} ({day})",
   "plan.swap-offer-hand-off": "{from} offers {to}: {give}, for nothing in return.",
   "plan.swap-offer-trade": "{from} offers {to}: {give}, for {take}.",
-  "plan.swap-balance": "{name}: {now} now, {after} once it’s done",
+  "plan.swap-balance": "Your balance: {now} now, {after} once it’s done",
   "plan.swap-accept": "Accept",
   "plan.swap-decline": "Decline",
   "plan.swap-waiting": "Waiting for {name} to answer.",

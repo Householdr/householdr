@@ -57,15 +57,16 @@ export interface SwapData {
   /** The assignments it moves, by id. */
   give: string;
   take: string | null;
-  balances: { from: { now: number; after: number }; to: { now: number; after: number } };
+  /** The reader's own, now and once they do what they then have; none if they aren't in it. */
+  balance: { now: number; after: number } | null;
   mayAnswer: boolean;
 }
 
-/** A swap as the page shows it: what is offered, what it does to both balances, and answering it. */
+/** A swap as the page shows it: what is offered, what it does to the reader's balance, and answering it. */
 export interface ShownSwap {
   id: string;
   said: string;
-  balances: string[];
+  balance: string | null;
   /** Whether the reader may accept or decline it; else it waits for the other. */
   mayAnswer: boolean;
   waiting: string | null;
@@ -465,7 +466,7 @@ export function usePlan(
     const nameOf = ({ name }: Named) => name ?? m['plan.a-former-member']();
     const named = (person: Named) =>
       person.id === you ? m['household.you']({ name: nameOf(person) }) : nameOf(person);
-    const points = (count: number) => m['plan.points']({ count: Math.round(count) });
+    const points = (count: number) => m['plan.points']({ count });
     return data().swaps.map((swap) => ({
       id: swap.id,
       said:
@@ -481,18 +482,12 @@ export function usePlan(
               give: what(swap.give),
               take: what(swap.take),
             }),
-      balances: [
+      balance:
+        swap.balance &&
         m['plan.swap-balance']({
-          name: named(swap.from),
-          now: points(swap.balances.from.now),
-          after: points(swap.balances.from.after),
+          now: points(swap.balance.now),
+          after: points(swap.balance.after),
         }),
-        m['plan.swap-balance']({
-          name: named(swap.to),
-          now: points(swap.balances.to.now),
-          after: points(swap.balances.to.after),
-        }),
-      ],
       mayAnswer: swap.mayAnswer,
       waiting: swap.mayAnswer ? null : m['plan.swap-waiting']({ name: nameOf(swap.to) }),
     }));
