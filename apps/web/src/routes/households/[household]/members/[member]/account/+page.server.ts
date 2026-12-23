@@ -4,7 +4,7 @@ import {
   revokeInvitation,
   unlinkAccount,
 } from '@householdr/application';
-import { error, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { signInContext } from '#lib/server/sign-in-context.js';
@@ -45,7 +45,9 @@ export const actions = {
   // Makes a link to invite them again, shown this once (ADR-0010 §8, ADR-0030 §3).
   invite: async ({ locals, params, url }) => {
     const context = await signInContext(locals);
-    const result = await inviteAgain(context, { member: params.member });
+    const { counterKey } = await authContext();
+    const result = await inviteAgain({ ...context, counterKey }, { member: params.member });
+    if (!result.ok && result.error === 'later') return fail(429, { later: true });
     if (!result.ok) refused(result.error, params);
     const link = new URL(`/invitations/${result.token}`, url).href;
     return { link, qr: qrCode(link) };

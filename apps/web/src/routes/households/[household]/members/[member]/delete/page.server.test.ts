@@ -183,9 +183,9 @@ describe('deleting a profile (ADR-0012 §6)', () => {
 
   it('refuses one that ever had an account, also when the form is sent directly (§6, clarification)', async () => {
     const { locals, householdId, sam } = await founded();
-    const { db, clock } = test.context;
+    const { db, clock, counterKey } = test.context;
     const context = { db, clock, ...locals.membership, recentSignIn: true };
-    const link = await invite(context, { member: sam });
+    const link = await invite({ ...context, counterKey }, { member: sam });
     if (!link.ok) throw new Error('Not invited');
     const account = await createTestAccount(test.context.auth, {
       email: `sam-${crypto.randomUUID()}@example.org`,

@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
   accounts,
+  countAllowed,
   householdPaused,
   households,
   inHousehold,
@@ -39,6 +40,30 @@ interface AcceptingContext extends InvitationContext {
   queue: JobQueue;
 }
 
+/** What a head making a link needs besides the household. */
+export interface InvitingContext {
+  /** The keyed hash a count is kept under (ADR-0017 §5, clarification). */
+  counterKey: (kind: 'invitations:day', household: string) => string;
+}
+
+/** The links the heads of one household make: 20 within 24 hours of the first (ADR-0017 §5). */
+const invitationsAllowed = { max: 20, window: Temporal.Duration.from({ hours: 24 }) };
+
+/**
+ * Counts one more link of the household's heads in `tx`, or says that they are used up. Its
+ * caller already holds the member's row, and makes the link right after, once nothing else can
+ * refuse it: so the count is always locked last, and a link that isn't made isn't counted.
+ */
+export const countInvitation = (
+  tx: Transaction,
+  { householdId, clock, counterKey }: HouseholdContext & InvitingContext,
+) =>
+  countAllowed(
+    tx,
+    [{ key: counterKey('invitations:day', householdId), ...invitationsAllowed }],
+    clock.now(),
+  );
+
 /** The hash of a link's token, which is all the database keeps of it (SEC-7). */
 const hashOf = (token: string) => createHash('sha256').update(token).digest('base64url');
 
@@ -54,14 +79,19 @@ type InviteResult =
   /** Only heads invite, once signed in with two factors (ADR-0001 §2, ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' }
   /** No adult's profile without an account by that id in the household. */
-  | { ok: false; error: 'not-found' };
+  | { ok: false; error: 'not-found' }
+  /** The household's heads made 20 links within 24 hours: again later (ADR-0017 §5). */
+  | { ok: false; error: 'later' };
 
 /**
  * Makes the invitation link of an adult's profile without an account (ADR-0010 §5): random, single
  * use, for 7 days, replacing any link the profile had. Children are invited only from the consent
  * age (§7, §9), which comes with their profiles.
  */
-export async function invite(context: HouseholdContext, input: unknown): Promise<InviteResult> {
+export async function invite(
+  context: HouseholdContext & InvitingContext,
+  input: unknown,
+): Promise<InviteResult> {
   if (!can(context.member, { action: 'household.invite' })) {
     return { ok: false, error: 'not-allowed' };
   }
@@ -77,6 +107,7 @@ export async function invite(context: HouseholdContext, input: unknown): Promise
     if (invitable?.role !== 'adult' || invitable.accountId !== null) {
       return { ok: false, error: 'not-found' };
     }
+    if (!(await countInvitation(tx, context))) return { ok: false, error: 'later' };
     return { ok: true, ...(await makeInvitation(tx, context, memberId)) };
   });
 }
