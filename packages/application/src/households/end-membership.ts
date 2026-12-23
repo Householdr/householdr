@@ -221,7 +221,7 @@ async function isGuardian(tx: Transaction, memberId: string) {
  * clarification): an occurrence in a published plan, or in a draft whose week is over by `today`,
  * which isn't made again; a published plan of a week begun by `today` that was drafted once they had
  * joined, which the week's settlement counts them in; a completion they did or logged; a ledger
- * entry of theirs, or a correction they made; or a consent record.
+ * entry of theirs, or a correction they made; a consent record; or a one-off task they added.
  */
 async function hasHistory(tx: Transaction, memberId: string, today: Temporal.PlainDate) {
   const [member] = await tx
@@ -273,6 +273,7 @@ async function hasHistory(tx: Transaction, memberId: string, today: Temporal.Pla
         .from(parentalConsents)
         .where(eq(parentalConsents.memberId, memberId))
         .limit(1),
+    () => tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.addedBy, memberId)).limit(1),
   ];
   for (const query of queries) {
     if ((await query()).length > 0) return true;
