@@ -456,6 +456,7 @@ describe('householdBalances (ADR-0002 §6)', () => {
 
   it('rounds the balance from the exact entries, so the weeks shown may not add up to it', async () => {
     const h = await household();
+    await planned(h, week2);
     const { householdId, robin: memberId } = h;
     const at = new Date('2026-10-26T00:00:00Z');
     await h.inIt((tx) =>
