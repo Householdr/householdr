@@ -7,12 +7,12 @@ import {
   profileGuardians,
   type Transaction,
 } from '@householdr/db';
-import { can } from '@householdr/domain';
+import { can, type Member } from '@householdr/domain';
 import { and, eq, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { notifyMembershipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
-import { basisOf, seen, shareColumns } from '../shares/member-share';
+import { basisOf, seen, shareColumns, type ShareRow } from '../shares/member-share';
 import { dropDeletedShares, keepDefaultShare } from '../shares/share-changes';
 import { changeLog } from './change-log';
 import { endMembership } from './end-membership';
@@ -22,12 +22,23 @@ import { detachConsents } from './parental-consent';
 import { whom, type RemovingContext } from './remove-member';
 
 /**
+ * Whether `actor` may delete the profile in `row`: a head, one that never had an account. Once it
+ * had one, it can be removed, not deleted, also for a current member (ADR-0012 §6, clarification).
+ */
+export const mayDelete = (actor: Member, row: ShareRow & { hadAccount: boolean }) =>
+  !row.hadAccount && can(actor, { action: 'profile.delete', member: seen(row) });
+
+/**
  * Member `id` of the household now, or a former member who never had an account (ADR-0012 §6,
  * clarification), locked until the transaction ends.
  */
 async function lockedDeletable(tx: Transaction, id: string) {
   const [row] = await tx
-    .select({ ...shareColumns, former: sql<boolean>`${members.leftAt} is not null` })
+    .select({
+      ...shareColumns,
+      hadAccount: members.hadAccount,
+      former: sql<boolean>`${members.leftAt} is not null`,
+    })
     .from(members)
     .where(and(eq(members.id, id), or(isCurrentMember, isDeletableFormer)))
     .for('update');
@@ -38,7 +49,7 @@ async function lockedDeletable(tx: Transaction, id: string) {
 type NotDeletable =
   /** No such member in the household now, nor a former one whose profile they may delete. */
   | { ok: false; error: 'not-found' }
-  /** Only a head with two factors deletes, and only a profile without an account (ADR-0012 §6). */
+  /** Only a head with two factors deletes, and only one that never had an account (ADR-0012 §6). */
   | { ok: false; error: 'not-allowed' };
 
 /**
@@ -82,7 +93,7 @@ export async function profileToDelete(
     async (tx): Promise<ProfileToDeleteResult> => {
       const row = await lockedDeletable(tx, parsed.output.member);
       if (!row) return { ok: false, error: 'not-found' };
-      if (!can(context.member, { action: 'profile.delete', member: seen(row) })) {
+      if (!mayDelete(context.member, row)) {
         return notAllowed(row);
       }
       const [household] = await tx
@@ -118,14 +129,14 @@ type DeleteProfileResult =
   | { ok: false; error: 'not-recent' };
 
 /**
- * A head deletes a profile without an account (ADR-0012 §6), unless another guardian of the child
- * has a say (ADR-0029). The membership ends as when they remove the member, which needs a recent
- * sign-in (ADR-0010 §6) and is in the activity log once the household has started (ADR-0018 §5).
- * What the profile says about the person goes: with nothing in the household's history, all of it,
- * and otherwise all but the record the others' balances depend on (ADR-0002 §7): without a name,
- * birth date, guardians or notifications, as an adult's whatever their role was, and with their
- * shares only until the weeks they were in are settled. A child's consent records are detached from
- * the profile, to be kept for their year (ADR-0012 §2, §5, clarifications).
+ * A head deletes a profile that never had an account (ADR-0012 §6), unless another guardian of the
+ * child has a say (ADR-0029). The membership ends as when they remove the member, which needs a
+ * recent sign-in (ADR-0010 §6) and is in the activity log once the household has started (ADR-0018
+ * §5). What the profile says about the person goes: with nothing in the household's history, all of
+ * it, and otherwise all but the record the others' balances depend on (ADR-0002 §7): without a
+ * name, birth date, guardians or notifications, as an adult's whatever their role was, and with
+ * their shares only until the weeks they were in are settled. A child's consent records are
+ * detached from the profile, to be kept for their year (ADR-0012 §2, §5, clarifications).
  *
  * The profile of a former member who never had an account goes the same way, without a membership
  * to end: the log says that a former member's was deleted, not whose (§6, clarification).
@@ -143,7 +154,7 @@ export async function deleteProfile(
     const planning = await planningOf(tx, { lock: true });
     const row = await lockedDeletable(tx, parsed.output.member);
     if (!row) return { ok: false, error: 'not-found' };
-    if (!can(context.member, { action: 'profile.delete', member: seen(row) })) {
+    if (!mayDelete(context.member, row)) {
       return notAllowed(row);
     }
     if (await anotherGuardianHasASay(tx, { child: row.id, actor: context.member.id })) {

@@ -120,6 +120,7 @@ async function aboutAccount(db: Database, account: string, now: Date) {
         startedAt: sessions.createdAt,
         lastUsedAt: sessions.updatedAt,
         until: sessions.expiresAt,
+        approvedOnOtherDevice: sessions.approved,
       })
       .from(sessions)
       .where(eq(sessions.userId, account))
@@ -132,7 +133,20 @@ async function aboutAccount(db: Database, account: string, now: Date) {
         system: securityRecords.system,
       })
       .from(securityRecords)
-      .where(eq(securityRecords.accountId, account))
+      .where(and(eq(securityRecords.accountId, account), eq(securityRecords.kind, 'sign-in')))
+      .orderBy(asc(securityRecords.occurredAt)),
+    // From where each was given, and to which device (ADR-0010 §4).
+    deviceApprovals: await db
+      .select({
+        at: securityRecords.occurredAt,
+        ipAddress: securityRecords.ipAddress,
+        browser: securityRecords.browser,
+        system: securityRecords.system,
+      })
+      .from(securityRecords)
+      .where(
+        and(eq(securityRecords.accountId, account), eq(securityRecords.kind, 'device-approval')),
+      )
       .orderBy(asc(securityRecords.occurredAt)),
     notificationPreferences: {
       channels: preferences.channels,

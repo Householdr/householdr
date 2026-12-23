@@ -7,13 +7,16 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { createAuth } from './auth';
 import { addressPrefix, counterKeys } from './counter-keys';
 import { signInWithPassword, type SignInContext } from './sign-in';
-import { createTestAccount } from './testing';
+import { createTestAccount, idleQueue } from './testing';
 
 // Password sign-in and its waits (ADR-0010 §2, clarification), on a real database (TEST-11).
 
 let db: Database;
 let close: () => Promise<void>;
-let context: SignInContext & { clock: ReturnType<typeof settableClock> };
+let context: SignInContext & {
+  clock: ReturnType<typeof settableClock>;
+  queue: typeof idleQueue;
+};
 let next = 0;
 const password = 'correct horse battery staple';
 
@@ -25,6 +28,7 @@ beforeAll(async () => {
     db,
     clock: settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z')),
     counterKey: counterKeys(secret),
+    queue: idleQueue,
   };
 });
 afterAll(() => close());

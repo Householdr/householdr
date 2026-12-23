@@ -14,6 +14,7 @@ import type { PasskeysContext } from './passkeys';
 import { checkLinkCode, linkAccount, linkCode, type LinkCodeFailure } from './password-reset';
 import type { NewCodes } from './recovery-codes';
 import type { Client, SignInContext } from './sign-in';
+import { knowOnlyThisBrowser } from './known-browsers';
 
 /**
  * Whether the reset link with `token` can also register a new passkey: it still works, and its
@@ -134,7 +135,7 @@ export async function recoverWithPasskey(
   token: string | undefined,
   headers: Headers,
   input: unknown,
-  client: Pick<Client, 'userAgent'>,
+  client: Pick<Client, 'userAgent' | 'browser'>,
 ): Promise<RecoverResult> {
   const accountId = await linkAccount(context, token);
   if (!token || !accountId) return { ok: false, error: 'expired' };
@@ -176,6 +177,8 @@ export async function recoverWithPasskey(
       }
       await tx.update(passkeys).set(deviceOf(client.userAgent)).where(eq(passkeys.id, added.id));
       await queueAccountEmail(tx, context.queue, accountId, 'passkey-recovered');
+      // Signing in here next brings no second e-mail (ADR-0010 §2, clarification).
+      await knowOnlyThisBrowser({ ...context, db: tx }, accountId, client);
     });
   } catch (error) {
     if (error instanceof NotRecovered) return { ok: false, error: error.reason };

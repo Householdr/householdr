@@ -65,6 +65,7 @@ export {
 } from './households/create-household';
 export { finishSetupStep, setupProgress } from './households/setup-steps';
 export { startHousehold, startOptions } from './households/start-household';
+export { accountToUnlink, inviteAgain, unlinkAccount } from './households/unlink-account';
 export {
   acceptInvitation,
   invite,
@@ -105,6 +106,7 @@ export {
   type SavedPreferences,
 } from './notifications/preferences';
 export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
+export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {
   askDataExport,
   buildDataExport,

@@ -11,9 +11,11 @@ import {
 } from '@householdr/db';
 import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError, getSessionFromCtx } from 'better-auth/api';
+import { APIError, createAuthEndpoint, getSessionFromCtx } from 'better-auth/api';
+import { setSessionCookie } from 'better-auth/cookies';
 import { twoFactor } from 'better-auth/plugins/two-factor';
 import { and, eq } from 'drizzle-orm';
+import * as v from 'valibot';
 import { deviceOf } from './device';
 import { libraryLog } from './library-log';
 import {
@@ -77,6 +79,27 @@ function totpEncryption(keys: TotpKeys | undefined) {
 }
 
 /**
+ * Starts a session for an account whose holder approved this device from another one (ADR-0010 §4),
+ * with the library's own cookie. Only `collectSession` calls it, once it has checked the approval:
+ * the library serves no route for it.
+ */
+const approvedSessions = {
+  id: 'approved-sessions',
+  endpoints: {
+    startApprovedSession: createAuthEndpoint.serverOnly(
+      { method: 'POST', body: v.object({ accountId: v.string() }) },
+      async (ctx) => {
+        const { internalAdapter } = ctx.context;
+        const user = await internalAdapter.findUserById(ctx.body.accountId);
+        if (!user) throw new Error('No such account.');
+        const session = await internalAdapter.createSession(user.id, false, { approved: true });
+        await setSessionCookie(ctx, { session, user });
+      },
+    ),
+  },
+} satisfies BetterAuthPlugin;
+
+/**
  * The authentication library over the `auth` tables (ADR-0008 §9 and ADR-0023 §2,
  * clarifications). Sign-in methods are added by the features that offer them (ADR-0010 §2).
  */
@@ -131,6 +154,8 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
       additionalFields: {
         browser: { type: 'string', required: false, input: false },
         system: { type: 'string', required: false, input: false },
+        // Whether another device approved it (ADR-0010 §4).
+        approved: { type: 'boolean', required: false, input: false },
       },
     },
     advanced: {
@@ -246,6 +271,7 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
         accountLockout: { enabled: false },
       }),
       totpEncryption(totpKeys),
+      approvedSessions,
     ],
     // Nothing leaves the server, on our hosting or a self-hosted one (SEC-13).
     telemetry: { enabled: false },

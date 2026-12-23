@@ -1,10 +1,10 @@
-import { sessions } from '@householdr/db';
+import { sessions, type JobQueue } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { cookiesFrom, type Cookie } from './cookies';
 import type { Session } from './sessions';
-import { recordSignIn } from './security-records';
+import { finishSignIn } from './known-browsers';
 import type { Client, SignInContext } from './sign-in';
 
 /** What signing in with a passkey needs from the app. */
@@ -77,14 +77,14 @@ export async function passkeyVerified(
  * recorded, as from `client` (ADR-0012 §2).
  */
 export async function signInWithPasskey(
-  context: PasskeySignInContext & Pick<SignInContext, 'clock'>,
+  context: SignInContext & { queue: JobQueue },
   headers: Headers,
   input: unknown,
   client: Client,
 ): Promise<PasskeySignInResult> {
   const result = await passkeyVerified(context, headers, input);
   if (!result) return { ok: false, error: 'failed' };
-  await recordSignIn(context, result.session.userId, client);
+  await finishSignIn(context, result.session.userId, client);
   return { ok: true, cookies: result.cookies };
 }
 

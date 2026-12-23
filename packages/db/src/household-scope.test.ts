@@ -884,6 +884,8 @@ describe('tables outside a household (ADR-0008 §9, clarification)', () => {
       'auth.accounts',
       'auth.credentials',
       'auth.data_exports',
+      'auth.device_requests',
+      'auth.known_browsers',
       'auth.notification_preferences',
       'auth.passkeys',
       'auth.push_subscriptions',

@@ -57,7 +57,8 @@ function emailSession(locals: App.Locals): Session {
 /**
  * The session that sets a password (ADR-0010 §2), makes new recovery codes (ADR-0030 §1), or
  * confirms it's you, for what still asks for a sign-in in the last 10 minutes (ADR-0010 §6):
- * removing a member, deleting a profile, or a copy of the account's data.
+ * removing a member, deleting a profile or the account, approving a device, or a copy of the
+ * account's data.
  */
 function formSession(locals: App.Locals): Session {
   if (!locals.flags['sign-in']) error(404);
@@ -80,7 +81,15 @@ const listed = (passkeys: Awaited<ReturnType<typeof accountPasskeys>>, now: Temp
 const shown = ({ uri, key }: TwoFactorSetup) => ({ qr: qrCode(uri), key });
 
 /** The pages that send someone here to confirm it's them, and come back after (ADR-0010 §6). */
-const confirmingFor = ['remove-member', 'delete-profile', 'data-export', 'head-role'] as const;
+const confirmingFor = [
+  'remove-member',
+  'delete-profile',
+  'data-export',
+  'approve-device',
+  'head-role',
+  'unlink-account',
+  'delete-account',
+] as const;
 
 export const load = (async ({ locals, url }) => {
   const session = signedIn(locals);
@@ -154,8 +163,8 @@ export const actions = {
     return { done: 'signed-out-others' as const };
   },
   // Confirms it's you with your password, and a code while two-factor is on, for what still asks for
-  // a sign-in in the last 10 minutes: removing a member, deleting a profile, or a copy of the
-  // account's data (ADR-0010 §6). Neither ever comes back into the page (ADR-0011 §6, clarification).
+  // a sign-in in the last 10 minutes: removing a member, deleting a profile or the account, or a copy
+  // of its data (ADR-0010 §6). Neither ever comes back into the page (ADR-0011 §6, clarification).
   confirm: async ({ locals, request, cookies, getClientAddress, url }) => {
     const session = formSession(locals);
     const context = await authContext();

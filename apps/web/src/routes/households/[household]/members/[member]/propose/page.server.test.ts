@@ -6,7 +6,7 @@ import {
   membership,
 } from '@householdr/application';
 import { currentSession, signInWithPassword } from '@householdr/auth';
-import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions as household, load as householdLoad } from '../../../+page.server';
@@ -17,11 +17,16 @@ import { actions, load } from './+page.server';
 // or a refusal (TEST-4), against a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
 beforeAll(async () => {
   test = await testSignInContext();
+  queue = await startTestQueue(test.context.db);
 });
-afterAll(() => test.close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await test.close();
+});
 
 const password = 'correct horse battery staple';
 
@@ -83,7 +88,7 @@ const founded = async (minutesAgo = 1) => {
   await db.$client.query('update auth.accounts set email_verified = true where id = $1', [
     samsAccount,
   ]);
-  const joined = await acceptInvitation(test.context, samsAccount, invited.token);
+  const joined = await acceptInvitation({ ...test.context, queue }, samsAccount, invited.token);
   if (!joined.ok) throw new Error(`Not joined: ${joined.error}`);
   const samNow = await membership(test.context, samsAccount, householdId);
   if (!samNow) throw new Error('Not a member');

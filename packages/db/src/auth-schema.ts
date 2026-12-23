@@ -121,6 +121,8 @@ export const sessions = auth.table(
     /** The browser and operating system the session was started on, by name (ADR-0010 §6). */
     browser: text(),
     system: text(),
+    /** Whether another device approved it: it is then no recent sign-in (ADR-0010 §4). */
+    approved: boolean().notNull().default(false),
     userId: uuid()
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),
@@ -133,8 +135,69 @@ export const sessions = auth.table(
 );
 
 /**
- * A sign-in to an account (ADR-0012 §2), to protect it: kept 90 days, also after the session ended
- * (§5). Only the account itself sees it (§3).
+ * A new device that asks to be signed in from another one (ADR-0010 §4). It holds only keyed hashes
+ * of the code it shows and of the cookie that ties it to its browser (ADR-0012 §2, clarification).
+ * Its approval goes with the session that gave it. Deleted 7 days after it expired or was used
+ * (ADR-0012 §5).
+ */
+export const deviceRequests = auth.table(
+  'device_requests',
+  {
+    id: key(),
+    deviceHash: text().notNull(),
+    codeHash: text().notNull().unique(),
+    /** The browser and operating system that asks, by name, as a session has them. */
+    browser: text(),
+    system: text(),
+    createdAt: createdAt(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    /** The account it was approved for, and the session that approved it. */
+    accountId: uuid().references(() => accounts.id, { onDelete: 'cascade' }),
+    approvedBySession: uuid().references(() => sessions.id, { onDelete: 'cascade' }),
+    /** When the new device got its session. */
+    usedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    index('device_requests_device').on(t.deviceHash),
+    index('device_requests_account').on(t.accountId),
+    index('device_requests_session').on(t.approvedBySession),
+    index('device_requests_expires_at').on(t.expiresAt),
+    check(
+      'device_requests_approved',
+      sql`(${t.accountId} is null) = (${t.approvedBySession} is null)`,
+    ),
+    check('device_requests_used', sql`${t.usedAt} is null or ${t.accountId} is not null`),
+  ],
+);
+
+/**
+ * A browser that signed in to an account (ADR-0010 §2, clarification), so its holder is e-mailed
+ * about a sign-in from another one: only a keyed hash of the browser's cookie and the account.
+ * Deleted a year after its last sign-in (ADR-0012 §5).
+ */
+export const knownBrowsers = auth.table(
+  'known_browsers',
+  {
+    id: key(),
+    accountId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    browserHash: text().notNull(),
+    usedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('known_browsers_account_browser').on(t.accountId, t.browserHash),
+    index('known_browsers_used_at').on(t.usedAt),
+  ],
+);
+
+/** What a security record is of (ADR-0012 §2). */
+export type SecurityRecordKind = 'sign-in' | 'device-approval';
+
+/**
+ * A sign-in to an account, or the approval of a device to sign in to it (ADR-0012 §2, ADR-0010 §4),
+ * to protect it: kept 90 days, also after the session ended (§5). Only the account itself sees it
+ * (§3).
  */
 export const securityRecords = auth.table(
   'security_records',
@@ -143,14 +206,16 @@ export const securityRecords = auth.table(
     accountId: uuid()
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),
+    kind: text().$type<SecurityRecordKind>().notNull().default('sign-in'),
     occurredAt: timestamp({ withTimezone: true }).notNull(),
     /** Kept here only: a session has none (ADR-0012 §2, clarification). */
     ipAddress: text().notNull(),
-    /** The browser and operating system, by name, as a session has them. */
+    /** The browser and operating system that signed in or was approved, by name. */
     browser: text(),
     system: text(),
   },
   (t) => [
+    check('security_records_kind', sql`${t.kind} in ('sign-in', 'device-approval')`),
     index('security_records_account').on(t.accountId, t.occurredAt),
     index('security_records_occurred_at').on(t.occurredAt),
   ],
@@ -282,7 +347,10 @@ export type AccountEmailKind =
   | 'two-factor-on'
   | 'two-factor-off'
   | 'recovery-codes-changed'
-  | 'data-export-ready';
+  | 'account-unlinked'
+  | 'data-export-ready'
+  | 'device-approved'
+  | 'new-browser';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
 export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;
@@ -304,7 +372,7 @@ export const accountEmails = auth.table(
   (t) => [
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to

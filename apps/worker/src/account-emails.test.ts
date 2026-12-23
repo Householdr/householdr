@@ -221,7 +221,7 @@ describe('the passkey e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
   });
 });
 
-describe('the two-factor e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
+describe('the e-mails about two-factor and new devices (ADR-0010 §2, ADR-0014 §2)', () => {
   it('say what changed and what to do if it wasn’t you, with no link and no code', () => {
     const on = written({ kind: 'two-factor-on', to: 'robin@example.org' });
     expect(on.subject).toBe('Two-factor authentication was turned on for your Householdr account');
@@ -235,7 +235,15 @@ describe('the two-factor e-mails (ADR-0010 §2, ADR-0014 §2)', () => {
     const codes = written({ kind: 'recovery-codes-changed', to: 'robin@example.org' });
     expect(codes.subject).toBe('New recovery codes were made for your Householdr account');
     expect(codes.text).toContain('The old ones no longer work.');
-    for (const mail of [on, off, codes]) {
+    const approved = written({ kind: 'device-approved', to: 'robin@example.org' });
+    expect(approved.subject).toBe('A new device can sign in to your Householdr account');
+    expect(approved.text).toContain('on a device that was signed in already');
+    expect(approved.text).toContain('On the security page, sign out all other devices');
+    const browser = written({ kind: 'new-browser', to: 'robin@example.org' });
+    expect(browser.subject).toBe('New sign-in to your Householdr account');
+    expect(browser.text).toContain('in a browser we don’t recognise');
+    expect(browser.text).toContain('“Forgot your password?”');
+    for (const mail of [on, off, codes, approved, browser]) {
       expect(mail.html).not.toContain('<a ');
       expect(mail.text).not.toMatch(/[A-Z2-9]{4}(-[A-Z2-9]{4}){3}/);
     }
@@ -471,6 +479,31 @@ describe('deleting old security records (ADR-0012 §5)', () => {
   });
 });
 
+describe('deleting old requests to sign in from another device (ADR-0012 §5)', () => {
+  it('is what the worker does with the scheduled job', async () => {
+    const { db, clock } = test.context;
+    const newer = clock.now().subtract({ hours: 7 * 24 - 1 });
+    for (const [code, at] of [
+      ['older', newer.subtract({ hours: 1 })],
+      ['newer', newer],
+    ] as const) {
+      await db.$client.query(
+        'insert into auth.device_requests (device_hash, code_hash, expires_at) values ($1, $1, $2)',
+        [code, at.toString()],
+      );
+    }
+    const queue = await workQueues(context);
+    try {
+      await queue.send('expired-device-requests', {});
+      expect(await queue.drain('expired-device-requests')).toMatchObject({ failed: 0 });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+    const { rows } = await db.$client.query('select code_hash from auth.device_requests');
+    expect(rows).toEqual([{ code_hash: 'newer' }]);
+  });
+});
+
 describe('deleting expired sign-up links (ADR-0012 §5, clarification)', () => {
   it('is what the worker does with the scheduled job', async () => {
     // Links that expired 8 and 6 days ago, by the test's clock.
@@ -563,5 +596,22 @@ describe('the passkey-recovered e-mail (ADR-0010 §8, ADR-0014 §2)', () => {
     expect(text).toContain('Secure your e-mail account first. Then sign in, or use “Forgot your');
     expect(text).toContain('remove the passkeys you don’t recognise and choose a new password.');
     expect(html).not.toContain('<a ');
+  });
+});
+
+describe('the account-unlinked e-mail (ADR-0010 §5, ADR-0030 §3)', () => {
+  it('says what ended and what stays, without naming the household', () => {
+    const { subject, text, html } = written({ kind: 'account-unlinked', to: 'sam@example.org' });
+    expect(subject).toBe('Your Householdr account was unlinked from a household');
+    expect(text).toContain('You no longer see that household. Your account, your other households');
+    expect(text).toContain('Ask a head of that household. They can invite you again.');
+    expect(text).toContain('whoever runs this Householdr can give you your data from it.');
+    expect(html).not.toContain('<a ');
+  });
+
+  it('links where to ask for their data, if the instance has a contact', () => {
+    const contact = 'mailto:abuse@example.org';
+    const { text } = written({ kind: 'account-unlinked', to: 'sam@example.org' }, contact);
+    expect(text).toContain(`Ask for your data:\n${contact}`);
   });
 });
