@@ -25,7 +25,7 @@ const releasedBy: Readonly<Record<NotificationKind, FlagKey | null>> = {
 
 /**
  * Whether notifications of `kind` are released, or not switched off: shown in the list, pushed and
- * e-mailed. Those written with a change all the same stay unseen until they are.
+ * e-mailed. Those written meanwhile stay unseen until then.
  */
 export const isReleased = (kind: NotificationKind, flags: Flags) => {
   const flag = releasedBy[kind];
