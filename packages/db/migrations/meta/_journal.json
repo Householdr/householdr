@@ -565,8 +565,50 @@
     {
       "idx": 80,
       "version": "7",
-      "when": 1798042212490,
-      "tag": "0080_suspensions",
+      "when": 1798041265242,
+      "tag": "0080_setup-step",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798042102578,
+      "tag": "0081_security-records",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798042705489,
+      "tag": "0082_guardianship-notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798043310095,
+      "tag": "0083_had-account",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798045036048,
+      "tag": "0084_device-sign-in",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798045038479,
+      "tag": "0085_known-browsers",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798046131174,
+      "tag": "0086_suspensions",
       "breakpoints": true
     }
   ]

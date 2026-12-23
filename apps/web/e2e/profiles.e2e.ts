@@ -94,6 +94,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Correct Sammy’s profile');
       await expect(page.getByRole('radio', { name: 'Child' })).toBeChecked();
       await expect(birthDate).toHaveValue('2016-03-01');
+      await expect(birthDate).toHaveAccessibleDescription(
+        'If the birth date says 18 or older, the profile becomes an adult’s.',
+      );
       // They consented: a child's own form doesn't ask again.
       await expect(consent).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'a child’s profile');
@@ -107,8 +110,16 @@ for (const javaScriptEnabled of [true, false]) {
       ]);
       if (javaScriptEnabled) await expectAccessible(page, 'a child who can’t be made an adult');
 
+      // A birth date corrected to 18 or older makes them an adult (ADR-0029).
+      await page.getByRole('radio', { name: 'Child' }).check();
+      await birthDate.fill('1990-03-01');
+      await page.getByRole('button', { name: 'Save' }).click();
+      await saved(page);
+      await expect(page.getByRole('radio', { name: 'Adult' })).toBeChecked();
+
       await page.goto(`/households/${id}/activity`);
-      await expect(page.getByText('You corrected Sammy’s profile.')).toBeVisible();
+      // As a child, then as an adult.
+      await expect(page.getByText('You corrected Sammy’s profile.')).toHaveCount(2);
     });
   });
 }

@@ -22,7 +22,7 @@ import { AccountGone, holdAccount } from './holds';
 import { passwordResetInTheMaking, resetLinkId } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
 import type { Client, SignInContext } from './sign-in';
-import { rememberBrowser } from './known-browsers';
+import { knowOnlyThisBrowser } from './known-browsers';
 import { checkOwnCode } from './two-factor-codes';
 import { countCodeAttempt, eitherCode, twoFactorOn } from './two-factor-sign-in';
 
@@ -206,7 +206,7 @@ export async function setNewPassword(
       );
       await queueAccountEmail(tx, context.queue, accountId, 'password-changed');
       // Signing in here next brings no second e-mail (ADR-0010 §2, clarification).
-      await rememberBrowser({ ...context, db: tx }, accountId, client);
+      await knowOnlyThisBrowser({ ...context, db: tx }, accountId, client);
     });
   } catch (error) {
     // Whatever went wrong, the code was right: that was no failure.

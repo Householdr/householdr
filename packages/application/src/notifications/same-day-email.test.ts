@@ -20,6 +20,7 @@ import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import type { NotificationKind } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { reportUnavailable } from '../availability/unavailability';
 import { endMembership } from '../households/end-membership';
 import { leaveHousehold } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
@@ -267,6 +268,25 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
     await give(h, h.alex, 'Cook', monday);
     h.clock.advance({ minutes: 5 });
     expect(await prepareSameDayEmail(listing, await jobOf(h, h.alex, 'plan.changed'))).toBeNull();
+  });
+
+  it('waits for the next morning e-mail while they can’t (ADR-0005 §3)', async () => {
+    const { h, context } = await household();
+    const listing = { ...context, flags: settableFlags({ ...flags, reminders: true }) };
+    await h.inIt((tx) => tx.update(members).set({ remindersEmailAfter: new Date(0) }));
+    // Until the end of Tuesday, so also as Tuesday's e-mail comes.
+    expect(await reportUnavailable(h.adult, { member: h.alex, lastDay: tuesday })).toEqual({
+      ok: true,
+    });
+    await give(h, h.alex, 'Cook', monday);
+    await give(h, h.alex, 'Cook', '2026-10-14');
+    h.clock.advance({ minutes: 5 });
+    expect(await prepareSameDayEmail(listing, await jobOf(h, h.alex, 'plan.changed'))).toBeNull();
+    // It says that their plan changed; what they can do again is listed once they can.
+    expect(await nextMorning(h, listing, h.alex)).toEqual(['plan.changed']);
+    h.clock.advance({ hours: 24 });
+    const job = { household: h.householdId, member: h.alex };
+    expect((await prepareMorningEmail(listing, job))?.reminders).toEqual([cookOn('2026-10-14')]);
   });
 
   it('waits for the morning with a task for later, or one at no set times', async () => {

@@ -12,6 +12,7 @@ import {
   type RebalancePreset,
   type ReminderKind,
   type Role,
+  type SetupStep,
   type TemplateKey,
   type Timing,
   type UnassignedCause,
@@ -85,6 +86,11 @@ export const households = pgTable(
      */
     startedNow: boolean().notNull().default(false),
     /**
+     * While it is in setup, the first step that no head finished or skipped, where setting up
+     * resumes (ADR-0007 §2, clarification). Step 1 created it, and the last step ends setup.
+     */
+    setupStep: smallint().$type<SetupStep>().notNull().default(2),
+    /**
      * When it closed, as the last adult with an account left: nobody can open it any more, and
      * nothing is planned or sent for it (ADR-0018 §2, clarification). None while it is open.
      */
@@ -104,6 +110,7 @@ export const households = pgTable(
     check('households_language', sql`${t.language} ~ '^[a-z]{2,3}$'`),
     check('households_time_zone', sql`${t.timeZone} <> ''`),
     check('households_week_start_day', sql`${t.weekStartDay} between 1 and 7`),
+    check('households_setup_step', sql`${t.setupStep} between 2 and 7`),
     // A change of start day has both its date and its previous day, which differs from the current
     // one and is the weekday of the date (ADR-0006 §1, clarification). Both sides are true or false,
     // never null, which a check would let through.
@@ -177,6 +184,12 @@ export const members = pgTable(
      * It goes with the account.
      */
     formerAccountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
+    /**
+     * Whether an account was ever linked to the profile, not which: a head deletes a former
+     * member's profile only if none was, and that stays known once the account is gone (ADR-0012
+     * §2, §6, clarifications). Former members from before this was kept count as having had one.
+     */
+    hadAccount: boolean().notNull().default(false),
     /**
      * Whether the household's last head named them head as they left, and they haven't yet said
      * whether they take it on: they hold the role meanwhile, and declining passes it on (ADR-0018
@@ -452,6 +465,8 @@ export type ActivityAction =
    * §4, ADR-0018 §4–§5, clarifications).
    */
   | 'member.removed'
+  /** Once it has started, a head deleted a former member's profile, never whose (ADR-0012 §6). */
+  | 'profile.deleted'
   /**
    * Its subject became head: they accepted a head's proposal (ADR-0010 §3, ADR-0018 §5). It is by
    * the head who proposed them.
@@ -603,7 +618,8 @@ export const activityLog = pgTable(
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
-        'swap.answered', 'profile.corrected', 'member.promoted', 'member.succeeded')`,
+        'swap.answered', 'profile.corrected', 'member.promoted',
+        'profile.deleted', 'member.succeeded')`,
     ),
     // The actions about a task name it, and only they.
     check(
@@ -1465,7 +1481,8 @@ export const notifications = pgTable(
     /**
      * For a notice that a member is no longer in the household, that member, whom it names as the
      * household's history does when it is read; none once their profile is deleted, when it says
-     * "a former member" (ADR-0014 §2, ADR-0012 §6, clarifications).
+     * "a former member" (ADR-0014 §2, ADR-0012 §6, clarifications). For a notice that a guardianship
+     * ended, the member whose profile became an adult's (ADR-0029).
      */
     subjectId: uuid().references(() => members.id, { onDelete: 'set null' }),
     /**
@@ -1534,7 +1551,7 @@ export const notifications = pgTable(
       .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'reminder.due')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'reminder.due')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
     // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,
@@ -1557,15 +1574,16 @@ export const notifications = pgTable(
       'notifications_given',
       sql`${t.given} is null or (jsonb_typeof(${t.given}) = 'object' and ${t.kind} in ('plan.published', 'plan.changed', 'swap.accepted'))`,
     ),
-    // Only a notice that a member is no longer in the household names one, and it is in the list
-    // alone: never pushed or e-mailed, so that leaving stays quiet (ADR-0018 §8).
+    // Only a notice that a member is no longer in the household, or that a guardianship ended, names
+    // one, and both are in the list alone: never pushed or e-mailed, so that leaving stays quiet
+    // (ADR-0018 §8, ADR-0029).
     check(
       'notifications_subject_id',
-      sql`${t.kind} = 'membership.ended' or ${t.subjectId} is null`,
+      sql`${t.kind} in ('membership.ended', 'guardianship.ended') or ${t.subjectId} is null`,
     ),
     check(
       'notifications_in_app_only',
-      sql`${t.kind} <> 'membership.ended' or (${t.pushAfter} is null and ${t.emailAfter} is null and ${t.sameDayAfter} is null)`,
+      sql`${t.kind} not in ('membership.ended', 'guardianship.ended') or (${t.pushAfter} is null and ${t.emailAfter} is null and ${t.sameDayAfter} is null)`,
     ),
   ],
 );

@@ -220,7 +220,7 @@ export async function acceptInvitation(
     if (already) return { ok: false, error: 'member' } as const;
     const [linked] = await tx
       .update(members)
-      .set({ accountId, version: sql`${members.version} + 1` })
+      .set({ accountId, hadAccount: true, version: sql`${members.version} + 1` })
       .where(
         and(
           eq(members.id, invitation.memberId),

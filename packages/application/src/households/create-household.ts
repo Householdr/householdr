@@ -93,7 +93,13 @@ export async function createHousehold(
       .values({ id: householdId, name: householdName, country, timeZone, language, weekStartDay });
     const [head] = await tx
       .insert(members)
-      .values({ householdId, name: headName, role: 'head', accountId: context.account.id })
+      .values({
+        householdId,
+        name: headName,
+        role: 'head',
+        accountId: context.account.id,
+        hadAccount: true,
+      })
       .returning({ id: members.id });
     if (!head) throw new Error('No head was written.');
     return head.id;

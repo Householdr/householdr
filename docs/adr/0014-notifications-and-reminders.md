@@ -343,6 +343,9 @@ home screen) at the moments it would have helped, at most once a week.
 > clarification). The first one after they can again lists those that are still theirs, open, and
 > not past their window.
 
+> **Clarification (2026-12-23):** no **same-day e-mail** about a task goes to a member who can't at
+> that moment; its notification is in the app, and waits for the next morning e-mail.
+
 ### 6. Content
 
 - Written in the **recipient's culture** ([ADR-0008](0008-tech-stack.md) §6), with times in the

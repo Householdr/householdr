@@ -1818,6 +1818,10 @@
     "note": "Status message once someone said they can after all.",
     "needsReview": ["nl"]
   },
+  "availability.available-today": {
+    "note": "Status message once someone said they can after all, while they can still do something that day. {tasks} is a list of task names, such as “Cook and Dishes”.",
+    "needsReview": ["nl"]
+  },
   "availability.already-available": {
     "note": "Status message when the “can't” had ended by itself, or someone else ended it a moment earlier.",
     "needsReview": ["nl"]
@@ -2418,6 +2422,10 @@
     "note": "A notification for the household's heads, in the app only: a member left or was removed (ADR-0014 §2, ADR-0018 §2, §8, clarifications). Neutral on purpose: it says only that the membership ended, never whether they left or were removed, nor why. {member} is the member's name, or “A former member” (activity.former-member) when they didn't choose to be shown by name, so it starts the sentence. A link to the household's page, with its members.",
     "needsReview": ["nl"]
   },
+  "notifications.guardianship-ended": {
+    "note": "A notification for the other guardians of a child without an account, in the app only: a head made the child's profile an adult's, at 18, which ends their guardianship, said here as household.child-consent does (ADR-0029, ADR-0014 §2, clarification). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted. A link to the household's page.",
+    "needsReview": ["nl"]
+  },
   "email.morning.subject": {
     "note": "Subject of the morning e-mail, once a day for each household, with the day's reminders of their tasks at set times, their notifications from it that they get by e-mail, or both (ADR-0014 §5): it has to fit each. {household} is the household's name, as its members wrote it; {day} is the day, such as “Friday 9 October 2026”.",
     "needsReview": ["nl"]
@@ -2556,6 +2564,18 @@
   },
   "notification-settings.membership-ended-why": {
     "note": "Why “A member left or was removed” can't be pushed or e-mailed (ADR-0014 §2, ADR-0018 §8): leaving stays quiet.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.guardianship-ended": {
+    "note": "Name of the fixed row for notifications.guardianship-ended, which has no choice (ADR-0014 §2, §3). It is about a child's profile without an account.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.guardianship-ended-who": {
+    "note": "Under notification-settings.guardianship-ended: who gets it.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.guardianship-ended-why": {
+    "note": "Why notification-settings.guardianship-ended can't be changed.",
     "needsReview": ["nl"]
   },
   "notification-settings.security-why": {
@@ -3878,6 +3898,14 @@
     "note": "Problem next to the role when a head chooses Adult for a child whose birth date, as saved, says they are under 18 (ADR-0012 §6, clarification). {date} is that birth date, such as “1 March 2016”: its field is hidden while Adult is chosen.",
     "needsReview": ["nl"]
   },
+  "profile.adult-hint": {
+    "note": "Under a child's birth date, for a head correcting it: saving then makes the profile an adult's, whichever role is chosen (ADR-0029).",
+    "needsReview": ["nl"]
+  },
+  "profile.guarded": {
+    "note": "Shown to a head who corrects or deletes a child's profile while another guardian has a say in it, instead of doing it (ADR-0029). “This” is either. Parental responsibility is said as in household.child-consent. It never says who they are.",
+    "needsReview": ["nl"]
+  },
   "profile.invalid-consent": {
     "note": "Problem next to the unticked consent when a head changes an adult's profile to a child's; the box is household.child-consent (ADR-0010 §9).",
     "needsReview": ["nl"]
@@ -4574,167 +4602,6 @@
     "note": "Link from one task’s collection days to the list of tasks that follow an outside calendar.",
     "needsReview": ["nl"]
   },
-  "household.propose-head": {
-    "note": "Link on the household's page, for heads, under an adult member with an account: to the page that asks {name} to become head (ADR-0010 §3).",
-    "needsReview": ["nl"]
-  },
-  "household.head-proposed": {
-    "note": "On the household's page, which only heads see: this member was asked to become head and hasn't answered (ADR-0010 §3, clarification).",
-    "needsReview": ["nl"]
-  },
-  "household.head-proposed-steps-down": {
-    "note": "After household.head-proposed, when the household's last head asked this member: that head stays head until the member accepts (ADR-0018 §4). Heads see it, usually the one who asked.",
-    "needsReview": ["nl"]
-  },
-  "household.withdraw-head": {
-    "note": "Button for heads under household.head-proposed: {name} is no longer asked to become head.",
-    "needsReview": ["nl"]
-  },
-  "household.head-withdrawn": {
-    "note": "Status after household.withdraw-head.",
-    "needsReview": ["nl"]
-  },
-  "household.head-asked": {
-    "note": "Status on the household's page after a head proposed a member as head (household.propose-head). Doesn't name them; the list of members shows who.",
-    "needsReview": ["nl"]
-  },
-  "household.asked-title": {
-    "note": "Heading on the household's page for an adult whom a head asks to become head (ADR-0010 §3).",
-    "needsReview": ["nl"]
-  },
-  "household.asked": {
-    "note": "Under household.asked-title. {name} is the head who asks.",
-    "needsReview": ["nl"]
-  },
-  "household.asked-steps-down": {
-    "note": "After household.asked, when the head who asks is the household's last and wants to step down (ADR-0018 §4, clarification).",
-    "needsReview": ["nl"]
-  },
-  "household.asked-two-factors": {
-    "note": "Instead of the accept button, for someone asked to become head whose account doesn't sign in with two factors yet (ADR-0010 §3). Followed by a link, household.two-factors-link.",
-    "needsReview": ["nl"]
-  },
-  "household.accept-head": {
-    "note": "Button that accepts household.asked. Beside it is household.decline-head.",
-    "needsReview": ["nl"]
-  },
-  "household.accepted-head": {
-    "note": "Status after household.accept-head.",
-    "needsReview": ["nl"]
-  },
-  "household.kept-role": {
-    "note": "Status after someone declined household.asked.",
-    "needsReview": ["nl"]
-  },
-  "household.proposal-gone": {
-    "note": "Status when someone answers household.asked after it was withdrawn or no longer holds. Says nothing about why.",
-    "needsReview": ["nl"]
-  },
-  "household.step-down": {
-    "note": "Link at the bottom of the household's page, for heads: to the page where they step down (ADR-0018 §4).",
-    "needsReview": ["nl"]
-  },
-  "household.stepped-down": {
-    "note": "Status on the household's page after a head stepped down.",
-    "needsReview": ["nl"]
-  },
-  "propose-head.page-title": {
-    "note": "Browser tab title of the page where a head proposes a member as head. Householdr is the product name, not translated.",
-    "needsReview": ["nl"]
-  },
-  "propose-head.title": {
-    "note": "Heading of the page where a head proposes a member as head.",
-    "needsReview": ["nl"]
-  },
-  "propose-head.intro": { "note": "What proposing does (ADR-0010 §3).", "needsReview": ["nl"] },
-  "propose-head.means": {
-    "note": "What making someone head means, before proposing it (ADR-0018 §4).",
-    "needsReview": ["nl"]
-  },
-  "propose-head.logged": {
-    "note": "What others see once the member accepts, and what the head hears if they decline (ADR-0018 §5).",
-    "needsReview": ["nl"]
-  },
-  "propose-head.submit": {
-    "note": "Button that asks {name} to become head.",
-    "needsReview": ["nl"]
-  },
-  "step-down.page-title": {
-    "note": "Browser tab title of the page where a head steps down. Householdr is the product name, not translated.",
-    "needsReview": ["nl"]
-  },
-  "step-down.title": {
-    "note": "Heading of the page where a head steps down (ADR-0018 §4).",
-    "needsReview": ["nl"]
-  },
-  "step-down.failed": {
-    "note": "Heading of the summary when stepping down didn't go through.",
-    "needsReview": ["nl"]
-  },
-  "step-down.changed": {
-    "note": "Why stepping down didn't go through: another head came or went meanwhile.",
-    "needsReview": ["nl"]
-  },
-  "step-down.successor-missing": {
-    "note": "Why stepping down didn't go through: the last head chose nobody, or someone who can't become head any more.",
-    "needsReview": ["nl"]
-  },
-  "step-down.at-once": {
-    "note": "What stepping down does while another head remains (ADR-0018 §4, clarification).",
-    "needsReview": ["nl"]
-  },
-  "step-down.last-head": {
-    "note": "What stepping down does for the household's last head (ADR-0018 §4, clarification).",
-    "needsReview": ["nl"]
-  },
-  "step-down.after": {
-    "note": "A plain warning on the page for stepping down: heads are protected from both, other members aren't (ADR-0018 §4).",
-    "needsReview": ["nl"]
-  },
-  "step-down.successor": {
-    "note": "The question above the adult members with an account, for the last head who steps down.",
-    "needsReview": ["nl"]
-  },
-  "step-down.nobody": {
-    "note": "For the last head, when there is nobody to name (ADR-0018 §4, clarification).",
-    "needsReview": ["nl"]
-  },
-  "step-down.two-factors": {
-    "note": "For the last head without two factors (ADR-0010 §3). Followed by a link, household.two-factors-link.",
-    "needsReview": ["nl"]
-  },
-  "step-down.submit": {
-    "note": "Button that makes the head an adult member at once.",
-    "needsReview": ["nl"]
-  },
-  "step-down.ask": {
-    "note": "Button for the last head: asks the chosen member, and they step down once that member accepts.",
-    "needsReview": ["nl"]
-  },
-  "security.confirm-intro-head": {
-    "note": "On the security page, for a head sent there to confirm it's them before proposing a head or stepping down (ADR-0010 §6).",
-    "needsReview": ["nl"]
-  },
-  "security.confirmed-head": {
-    "note": "Status on the security page after confirming, for security.confirm-intro-head.",
-    "needsReview": ["nl"]
-  },
-  "notifications.head-proposed": {
-    "note": "A notification for an adult whom a head asked to become head (ADR-0014 §2, ADR-0010 §3, clarifications). Past tense, as it stays in the list after the question was answered or withdrawn. Never says who asked. Pushed, or e-mailed. A link to the household's page, where they answer.",
-    "needsReview": ["nl"]
-  },
-  "activity.member-succeeded": {
-    "note": "Activity log: someone became head by the rule of ADR-0018 §2, which nobody did. {subject}: their name.",
-    "needsReview": ["nl"]
-  },
-  "activity.member-succeeded-you": {
-    "note": "Activity log: the reader became head by the rule of ADR-0018 §2.",
-    "needsReview": ["nl"]
-  },
-  "activity.member-promoted": {
-    "note": "Activity log entry: {subject} became head, as proposed by {actor} (ADR-0018 §5). {who} picks the wording: 'you' when the reader proposed them, 'to-you' when the reader became head, '*' otherwise.",
-    "needsReview": ["nl"]
-  },
   "sign-in.device": {
     "note": "Link on the sign-in page: another device that is signed in already approves this one (ADR-0010 §4).",
     "needsReview": ["nl"]
@@ -4908,6 +4775,255 @@
     "note": "Button back to approving the device.",
     "needsReview": ["nl"]
   },
+  "household.propose-head": {
+    "note": "Link on the household's page, for heads, under an adult member with an account: to the page that asks {name} to become head (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
+  "household.head-proposed": {
+    "note": "On the household's page, which only heads see: this member was asked to become head and hasn't answered (ADR-0010 §3, clarification).",
+    "needsReview": ["nl"]
+  },
+  "household.head-proposed-steps-down": {
+    "note": "After household.head-proposed, when the household's last head asked this member: that head stays head until the member accepts (ADR-0018 §4). Heads see it, usually the one who asked.",
+    "needsReview": ["nl"]
+  },
+  "household.withdraw-head": {
+    "note": "Button for heads under household.head-proposed: {name} is no longer asked to become head.",
+    "needsReview": ["nl"]
+  },
+  "household.head-withdrawn": {
+    "note": "Status after household.withdraw-head.",
+    "needsReview": ["nl"]
+  },
+  "household.head-asked": {
+    "note": "Status on the household's page after a head proposed a member as head (household.propose-head). Doesn't name them; the list of members shows who.",
+    "needsReview": ["nl"]
+  },
+  "household.asked-title": {
+    "note": "Heading on the household's page for an adult whom a head asks to become head (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
+  "household.asked": {
+    "note": "Under household.asked-title. {name} is the head who asks.",
+    "needsReview": ["nl"]
+  },
+  "household.asked-steps-down": {
+    "note": "After household.asked, when the head who asks is the household's last and wants to step down (ADR-0018 §4, clarification).",
+    "needsReview": ["nl"]
+  },
+  "household.asked-two-factors": {
+    "note": "Instead of the accept button, for someone asked to become head whose account doesn't sign in with two factors yet (ADR-0010 §3). Followed by a link, household.two-factors-link.",
+    "needsReview": ["nl"]
+  },
+  "household.accept-head": {
+    "note": "Button that accepts household.asked. Beside it is household.decline-head.",
+    "needsReview": ["nl"]
+  },
+  "household.accepted-head": {
+    "note": "Status after household.accept-head.",
+    "needsReview": ["nl"]
+  },
+  "household.kept-role": {
+    "note": "Status after someone declined household.asked.",
+    "needsReview": ["nl"]
+  },
+  "household.proposal-gone": {
+    "note": "Status when someone answers household.asked after it was withdrawn or no longer holds. Says nothing about why.",
+    "needsReview": ["nl"]
+  },
+  "household.step-down": {
+    "note": "Link at the bottom of the household's page, for heads: to the page where they step down (ADR-0018 §4).",
+    "needsReview": ["nl"]
+  },
+  "household.stepped-down": {
+    "note": "Status on the household's page after a head stepped down.",
+    "needsReview": ["nl"]
+  },
+  "propose-head.page-title": {
+    "note": "Browser tab title of the page where a head proposes a member as head. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "propose-head.title": {
+    "note": "Heading of the page where a head proposes a member as head.",
+    "needsReview": ["nl"]
+  },
+  "propose-head.intro": { "note": "What proposing does (ADR-0010 §3).", "needsReview": ["nl"] },
+  "propose-head.means": {
+    "note": "What making someone head means, before proposing it (ADR-0018 §4).",
+    "needsReview": ["nl"]
+  },
+  "propose-head.logged": {
+    "note": "What others see once the member accepts, and what the head hears if they decline (ADR-0018 §5).",
+    "needsReview": ["nl"]
+  },
+  "propose-head.submit": {
+    "note": "Button that asks {name} to become head.",
+    "needsReview": ["nl"]
+  },
+  "step-down.page-title": {
+    "note": "Browser tab title of the page where a head steps down. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "step-down.title": {
+    "note": "Heading of the page where a head steps down (ADR-0018 §4).",
+    "needsReview": ["nl"]
+  },
+  "step-down.failed": {
+    "note": "Heading of the summary when stepping down didn't go through.",
+    "needsReview": ["nl"]
+  },
+  "step-down.changed": {
+    "note": "Why stepping down didn't go through: another head came or went meanwhile.",
+    "needsReview": ["nl"]
+  },
+  "step-down.successor-missing": {
+    "note": "Why stepping down didn't go through: the last head chose nobody, or someone who can't become head any more.",
+    "needsReview": ["nl"]
+  },
+  "step-down.at-once": {
+    "note": "What stepping down does while another head remains (ADR-0018 §4, clarification).",
+    "needsReview": ["nl"]
+  },
+  "step-down.last-head": {
+    "note": "What stepping down does for the household's last head (ADR-0018 §4, clarification).",
+    "needsReview": ["nl"]
+  },
+  "step-down.after": {
+    "note": "A plain warning on the page for stepping down: heads are protected from both, other members aren't (ADR-0018 §4).",
+    "needsReview": ["nl"]
+  },
+  "step-down.successor": {
+    "note": "The question above the adult members with an account, for the last head who steps down.",
+    "needsReview": ["nl"]
+  },
+  "step-down.nobody": {
+    "note": "For the last head, when there is nobody to name (ADR-0018 §4, clarification).",
+    "needsReview": ["nl"]
+  },
+  "step-down.two-factors": {
+    "note": "For the last head without two factors (ADR-0010 §3). Followed by a link, household.two-factors-link.",
+    "needsReview": ["nl"]
+  },
+  "step-down.submit": {
+    "note": "Button that makes the head an adult member at once.",
+    "needsReview": ["nl"]
+  },
+  "step-down.ask": {
+    "note": "Button for the last head: asks the chosen member, and they step down once that member accepts.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-head": {
+    "note": "On the security page, for a head sent there to confirm it's them before proposing a head or stepping down (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-head": {
+    "note": "Status on the security page after confirming, for security.confirm-intro-head.",
+    "needsReview": ["nl"]
+  },
+  "notifications.head-proposed": {
+    "note": "A notification for an adult whom a head asked to become head (ADR-0014 §2, ADR-0010 §3, clarifications). Past tense, as it stays in the list after the question was answered or withdrawn. Never says who asked. Pushed, or e-mailed. A link to the household's page, where they answer.",
+    "needsReview": ["nl"]
+  },
+  "activity.member-promoted": {
+    "note": "Activity log entry: {subject} became head, as proposed by {actor} (ADR-0018 §5). {who} picks the wording: 'you' when the reader proposed them, 'to-you' when the reader became head, '*' otherwise.",
+    "needsReview": ["nl"]
+  },
+  "setup.title": {
+    "note": "Heading of the part of a household's page that is about setting the household up, for its heads.",
+    "needsReview": ["nl"]
+  },
+  "setup.step": {
+    "note": "Above the title of a page that is a step of setting up a household.",
+    "needsReview": ["nl"]
+  },
+  "setup.back": {
+    "note": "Link to the step before this one, while setting up a household.",
+    "needsReview": ["nl"]
+  },
+  "setup.members": {
+    "note": "On a household's page while its heads set it up: the members and the forms to add them are further down. 'Continue' is setup.continue.",
+    "needsReview": ["nl"]
+  },
+  "setup.reached": {
+    "note": "On a household's page, when setting it up is further than step 2, which is this page's list of members.",
+    "needsReview": ["nl"]
+  },
+  "setup.resume": {
+    "note": "Link to the step where setting up a household resumes.",
+    "needsReview": ["nl"]
+  },
+  "setup.continue": {
+    "note": "Button that finishes or skips a step of setting up a household, and goes on to the next.",
+    "needsReview": ["nl"]
+  },
+  "setup.skip-questions": {
+    "note": "Link past the questions about the home (home.question) to the tasks, while setting up a household.",
+    "needsReview": ["nl"]
+  },
+  "setup.constraints": {
+    "note": "On the page of the members' shares, while setting up a household.",
+    "needsReview": ["nl"]
+  },
+  "setup.tasks": {
+    "note": "Link to the list of tasks, after setup.constraints.",
+    "needsReview": ["nl"]
+  },
+  "setup.optional": {
+    "note": "Next to the button that goes on to the next step of setting up a household (setup.continue).",
+    "needsReview": ["nl"]
+  },
+  "delete-former.page-title": {
+    "note": "Page title of the page where a head deletes the profile of a former member who never had an account. Never a name: the household sees them as 'Former member'.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.title": {
+    "note": "Link at a former member's balance, and the heading and button of the page it leads to. Never a name.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.intro": {
+    "note": "What deleting a former member's profile does.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.history": {
+    "note": "What stays after deleting a former member's profile.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.consent": {
+    "note": "Like delete-profile.consent, for a former member, who isn't named.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.consent-name": {
+    "note": "Like delete-former.consent, when no birth date is kept.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.logged": {
+    "note": "On the page to delete a former member's profile.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.guarded": {
+    "note": "Like profile.guarded, for a former member, who isn't named. Shown instead of the button.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.back": {
+    "note": "Link back from the page to delete a former member's profile, without deleting it.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.deleted": {
+    "note": "On the balances page, right after a head deleted a former member's profile.",
+    "needsReview": ["nl"]
+  },
+  "activity.profile-deleted": {
+    "note": "Activity log entry: a head deleted the profile of a former member who never had an account. {actor} is a name, or “A former member”. Never whose. {who} picks the wording: 'you' when the reader did it, '*' otherwise.",
+    "needsReview": ["nl"]
+  },
+  "activity.member-succeeded": {
+    "note": "Activity log: someone became head by the rule of ADR-0018 §2, which nobody did. {subject}: their name.",
+    "needsReview": ["nl"]
+  },
+  "activity.member-succeeded-you": {
+    "note": "Activity log: the reader became head by the rule of ADR-0018 §2.",
+    "needsReview": ["nl"]
+  },
   "contact.ask": {
     "note": "Link to the instance's contact (an e-mail address or a page) on the pages of a suspended account and a paused household (ADR-0018 §8).",
     "needsReview": ["nl"]
@@ -4920,12 +5036,18 @@
     "note": "Browser title of the page after a correct sign-in to a suspended account.",
     "needsReview": ["nl"]
   },
-  "suspended.title": { "note": "Heading of that page (ADR-0018 §8).", "needsReview": ["nl"] },
+  "suspended.title": {
+    "note": "Heading of that page (ADR-0018 §8).",
+    "needsReview": ["nl"]
+  },
   "suspended.intro": {
     "note": "Says no reason. The contact link comes right below (ADR-0018 §2, clarification).",
     "needsReview": ["nl"]
   },
-  "suspended.sign-in": { "note": "Link to the sign-in page.", "needsReview": ["nl"] },
+  "suspended.sign-in": {
+    "note": "Link to the sign-in page.",
+    "needsReview": ["nl"]
+  },
   "paused.page-title": {
     "note": "Browser title of the page a child sees for a paused household.",
     "needsReview": ["nl"]
@@ -4938,5 +5060,8 @@
     "note": "The one fixed sentence of ADR-0030 §4: how long a paused household is kept, without a reason.",
     "needsReview": ["nl"]
   },
-  "paused.account": { "note": "Link to the child's own account page.", "needsReview": ["nl"] }
+  "paused.account": {
+    "note": "Link to the child's own account page.",
+    "needsReview": ["nl"]
+  }
 }

@@ -20,19 +20,24 @@ async function deletingContext(locals: App.Locals) {
 export const load = (async ({ locals, params }) => {
   const result = await profileToDelete(await deletingContext(locals), { member: params.member });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
-  const { household, name, consent, birthDate, confirm, logged } = result;
-  return { household, name, consent, birthDate, confirm, logged };
+  const { household, name, consent, birthDate, guarded, confirm, logged } = result;
+  return { household, name, consent, birthDate, guarded, confirm, logged };
 }) satisfies PageServerLoad;
 
 export const actions = {
-  // Deletes the profile, then shows the household without it (ADR-0012 §6).
+  // Deletes the profile, then shows the household without it, or for a former member's, the
+  // balances, whose page led here (ADR-0012 §6, clarification).
   default: async ({ locals, params }) => {
     const context = await deletingContext(locals);
     const result = await deleteProfile(context, { member: params.member });
-    if (result.ok) redirect(303, `/households/${params.household}?removed`);
+    if (result.ok) {
+      const next = result.former ? '/balances?deleted' : '?removed';
+      redirect(303, `/households/${params.household}${next}`);
+    }
     if (result.error === 'not-found') error(404);
     if (result.error === 'not-allowed') error(403);
-    // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6).
+    // The page says that another guardian has a say (ADR-0029), or, after an old sign-in, asks to
+    // confirm it is them first (ADR-0010 §6).
     redirect(303, `/households/${params.household}/members/${params.member}/delete`);
   },
 } satisfies Actions;

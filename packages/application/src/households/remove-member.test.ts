@@ -256,6 +256,14 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
     const sam = await profile(h, 'Sam');
     expect(await removeMember(recently(h.head), { member: sam })).toEqual({ ok: true });
     expect(await row(h, sam)).toBeUndefined();
+    // A child's guardian too: no log has to name them yet.
+    const alex = await row(h, h.alex);
+    if (!alex?.accountId) throw new Error('No account');
+    const guardian = { householdId: h.householdId, accountId: alex.accountId };
+    const memberId = await profile(h, 'Kim');
+    await h.inIt((tx) => tx.insert(profileGuardians).values({ ...guardian, memberId }));
+    expect(await removeMember(recently(h.head), { member: h.alex })).toEqual({ ok: true });
+    expect(await row(h, h.alex)).toBeUndefined();
     expect(await h.inIt((tx) => tx.select().from(activityLog))).toEqual([]);
   });
 

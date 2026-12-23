@@ -1,4 +1,11 @@
-import { addAdult, createHousehold, membership } from '@householdr/application';
+import {
+  addAdult,
+  addChild,
+  createHousehold,
+  membership,
+  removeMember,
+} from '@householdr/application';
+import { onlyGuardian } from '@householdr/application/testing';
 import { currentSession, signInWithPassword } from '@householdr/auth';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
@@ -74,6 +81,15 @@ const founded = async (minutesAgo = 1) => {
   return { locals, householdId, sam: sam.memberId };
 };
 
+/** Makes another account the only guardian of child `child`, as if it had added them. */
+const guardedByAnother = async (householdId: string, child: string) => {
+  const account = await createTestAccount(test.context.auth, {
+    email: `alex-${crypto.randomUUID()}@example.org`,
+    password: 'correct horse battery staple',
+  });
+  await onlyGuardian(test.context.db, { householdId, child, account });
+};
+
 const opened = async (locals: object, member: string) => {
   try {
     return await load({ locals, params: { member } } as unknown as Parameters<typeof load>[0]);
@@ -104,6 +120,7 @@ describe('deleting a profile (ADR-0012 §6)', () => {
       name: 'Sam',
       consent: false,
       birthDate: false,
+      guarded: false,
       confirm: false,
       logged: false,
     });
@@ -112,6 +129,25 @@ describe('deleting a profile (ADR-0012 §6)', () => {
       location: `/households/${householdId}?removed`,
     });
     expect(await opened(locals, sam)).toBe(404);
+  });
+
+  it('goes back to the balances after a former member’s, who isn’t named (§6, clarification)', async () => {
+    const { locals, householdId } = await founded();
+    const { db, clock } = test.context;
+    const context = { db, clock, ...locals.membership, recentSignIn: true };
+    const kim = await addChild(
+      { ...context, consentText: { text: 'I agree.', language: 'en' } },
+      { name: 'Kim', birthDate: '2016-03-01', consent: true },
+    );
+    if (!kim.ok) throw new Error('No Kim');
+    // The consent record keeps them as a former member (ADR-0005 §4, clarification).
+    expect(await removeMember(context, { member: kim.memberId })).toEqual({ ok: true });
+    expect(await opened(locals, kim.memberId)).toMatchObject({ name: null, consent: true });
+    expect(await deleted(locals, householdId, kim.memberId)).toEqual({
+      status: 303,
+      location: `/households/${householdId}/balances?deleted`,
+    });
+    expect(await opened(locals, kim.memberId)).toBe(404);
   });
 
   it('asks to confirm it’s them first after an old sign-in, and deletes nothing (ADR-0010 §6)', async () => {
@@ -135,5 +171,22 @@ describe('deleting a profile (ADR-0012 §6)', () => {
     const off = { ...locals, flags: { 'profile-deletion': false } };
     expect(await opened(off, sam)).toBe(404);
     expect(await deleted(off, householdId, sam)).toBe(404);
+  });
+
+  it('says that another guardian has a say, and deletes nothing (ADR-0029)', async () => {
+    const { locals, householdId } = await founded();
+    const { db, clock } = test.context;
+    const kim = await addChild(
+      { db, clock, ...locals.membership, consentText: { text: 'I agree.', language: 'en' } },
+      { name: 'Kim', birthDate: '2016-03-01', consent: true },
+    );
+    if (!kim.ok) throw new Error('No Kim');
+    await guardedByAnother(householdId, kim.memberId);
+    expect(await opened(locals, kim.memberId)).toMatchObject({ guarded: true });
+    expect(await deleted(locals, householdId, kim.memberId)).toEqual({
+      status: 303,
+      location: `/households/${householdId}/members/${kim.memberId}/delete`,
+    });
+    expect(await opened(locals, kim.memberId)).toMatchObject({ name: 'Kim' });
   });
 });

@@ -90,6 +90,7 @@ describe('the language of a page (ADR-0016 §1)', () => {
 describe('the security headers (ADR-0017 §4)', () => {
   it('are on every response', async () => {
     const headers = (await respond(harden)).headers;
+    expect(headers.get('cache-control')).toBe('private, no-store');
     expect(headers.get('strict-transport-security')).toBe('max-age=63072000');
     expect(headers.get('x-content-type-options')).toBe('nosniff');
     expect(headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');

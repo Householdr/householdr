@@ -193,7 +193,7 @@ describe('the e-mails about two-factor and new devices (ADR-0010 §2, ADR-0014 �
     expect(approved.text).toContain('On the security page, sign out all other devices');
     const browser = written({ kind: 'new-browser', to: 'robin@example.org' });
     expect(browser.subject).toBe('New sign-in to your Householdr account');
-    expect(browser.text).toContain('in a browser that wasn’t used for it before');
+    expect(browser.text).toContain('in a browser we don’t recognise');
     expect(browser.text).toContain('“Forgot your password?”');
     for (const mail of [on, off, codes, approved, browser]) {
       expect(mail.html).not.toContain('<a ');

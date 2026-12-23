@@ -69,6 +69,8 @@ export interface AccountHousehold {
   name: string;
   /** The account's role in it. */
   role: Role;
+  /** Whether they are a head and it is in setup, which the start page resumes (ADR-0007 §2). */
+  settingUp: boolean;
 }
 
 /**
@@ -84,13 +86,16 @@ export async function accountHouseholdList(
   const list = await Promise.all(
     ids.map((id) =>
       inHousehold(context.db, id, async (tx) => {
-        const [household] = await tx.select({ name: households.name }).from(households);
+        const [household] = await tx
+          .select({ name: households.name, firstPlanWeek: households.firstPlanWeek })
+          .from(households);
         const [member] = await tx
           .select({ role: members.role })
           .from(members)
           .where(eq(members.accountId, accountId));
         if (!household || !member) throw new Error('A household without the account in it.');
-        return { id, name: household.name, role: member.role };
+        const settingUp = member.role === 'head' && household.firstPlanWeek === null;
+        return { id, name: household.name, role: member.role, settingUp };
       }),
     ),
   );

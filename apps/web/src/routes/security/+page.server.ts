@@ -83,8 +83,8 @@ const confirmingFor = [
   'remove-member',
   'delete-profile',
   'data-export',
-  'head-role',
   'approve-device',
+  'head-role',
 ] as const;
 
 export const load = (async ({ locals, url }) => {

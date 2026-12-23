@@ -135,7 +135,8 @@ set no lower age. Below that age, a person with parental responsibility has to c
   > **Clarification (2026-12-23):** a **new device**, for signing in with a password or a passkey, is
   > a browser that hasn't signed in to that account before. It is recognised by a cookie of its own
   > ([ADR-0012](0012-privacy-and-data-protection.md) §1 and §2, clarifications), used for nothing
-  > else, so clearing cookies or a private window makes it new again. Creating the account sends no
+  > else, so clearing cookies or a private window makes it new again. Recovering the account (§8)
+  > makes every browser new again but the one that did it. Creating the account sends no
   > such e-mail, nor does a sign-in another security e-mail already told about: an approved device
   > (§4), or the browser that just recovered the account (§8). The e-mail names no location.
 
