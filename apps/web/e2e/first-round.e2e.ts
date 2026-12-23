@@ -157,7 +157,9 @@ for (const javaScriptEnabled of [true, false]) {
       // Going back shows no question again, let alone an answer. Without JavaScript the browser may
       // show pages it kept, which never said what was answered.
       if (javaScriptEnabled) {
+        const reloaded = page.waitForResponse(/\/comparisons\/__data\.json/);
         await page.goBack();
+        await reloaded;
         await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ash Lane');
         await expect(pairOn(page)).toHaveCount(0);
       }
