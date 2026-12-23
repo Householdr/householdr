@@ -7,6 +7,7 @@ import {
   revokeInvitation,
   viewHousehold,
   withdrawHeadProposal,
+  type ChangeType,
 } from '@householdr/application';
 import { offersTwoFactor } from '@householdr/auth';
 import { error, fail } from '@sveltejs/kit';
@@ -46,6 +47,7 @@ export const load = (async ({ locals, url }) => {
   const { firstPlan } = result;
   return {
     name: result.name,
+    live: ['household'] satisfies ChangeType[],
     members: result.members.map(({ invitationExpiresAt, ...member }) => ({
       ...member,
       invitationDaysLeft: invitationExpiresAt ? daysUntil(now, invitationExpiresAt) : null,

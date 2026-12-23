@@ -229,6 +229,7 @@ export {
   jobQueue,
   listenForChanges,
   type Change,
+  type ChangeType,
   type Database,
   type JobQueue,
   type Jobs,

@@ -1,0 +1,214 @@
+import { refreshAll } from '$app/navigation';
+import { resolve } from '$app/paths';
+import { page } from '$app/state';
+import { tick } from 'svelte';
+import { planChangesSaid } from '#lib/plan-changes.js';
+import type { ChangeType } from '@householdr/application';
+
+/** How long a hidden page keeps its stream, and one that was refused waits, in milliseconds. */
+const minute = 60_000;
+
+/** How soon to look again whether a page that is in use is free, in milliseconds. */
+const lookAgain = 1000;
+
+/** What changed since the page last loaded. */
+interface Changes {
+  /** Whether the order of its lists may differ: anything but a task done or undone. */
+  reorders: boolean;
+  /** Whether someone else changed any of it, as far as known. */
+  others: boolean;
+}
+
+/** What keeps the focus where it was: the element, and what it is in, the nearest first. */
+function focusPath() {
+  const path: HTMLElement[] = [];
+  let element = document.activeElement;
+  while (element instanceof HTMLElement && element !== document.body) {
+    path.push(element);
+    element = element.parentElement;
+  }
+  return path;
+}
+
+/**
+ * Gives the focus back when loading took its element away or moved it: to the element, or to the
+ * nearest thing it was in that is still there, without scrolling (ADR-0019 §4).
+ */
+function keepFocus(path: HTMLElement[]) {
+  if (document.activeElement !== document.body) return;
+  const [element] = path;
+  const nearest = path.find((candidate) => candidate.isConnected);
+  if (!nearest) return;
+  if (nearest !== element && nearest.tabIndex < 0) nearest.tabIndex = -1;
+  nearest.focus({ preventScroll: true });
+}
+
+/**
+ * Keeps an open page of household `household` as it is now (ADR-0019 §1, §3, §4): it holds one
+ * stream, which says only that something changed, and loads the page again when that is of a kind the
+ * page shows, by its data's `live`. It waits while a form is being filled in, a finger or button is
+ * down, or the pointer is on a list that may get another order; `waiting` then says so. It never
+ * moves the focus or the scroll position. `said` tells what others changed, for the live region.
+ */
+export function useLiveUpdates(household: () => string) {
+  let waiting = $state(false);
+  let said = $state('');
+
+  const url = $derived(
+    page.data.flags['live-updates'] && page.data.live
+      ? resolve('/households/[household]/live', { household: household() })
+      : null,
+  );
+
+  $effect(() => {
+    if (!url) return;
+    let source: EventSource | undefined;
+    let changes: Changes | undefined;
+    let loading = false;
+    let pressed = false;
+    let hiddenAt = 0;
+    let reconnecting: ReturnType<typeof setTimeout> | undefined;
+    let closing: ReturnType<typeof setTimeout> | undefined;
+    let looking: ReturnType<typeof setTimeout> | undefined;
+    const listening = new AbortController();
+    /** The forms being filled in: typed or chosen in, and not sent since. */
+    let edited: Element[] = [];
+
+    const inUse = ({ reorders }: Changes) =>
+      pressed ||
+      edited.some((form) => form.isConnected) ||
+      // A touch leaves `:hover` behind; only a mouse rests on a list.
+      (reorders &&
+        matchMedia('(hover: hover)').matches &&
+        document.querySelector('main li:hover') !== null);
+
+    const load = async ({ others }: Changes) => {
+      const before = page.data;
+      const path = focusPath();
+      said = '';
+      await refreshAll();
+      await tick();
+      keepFocus(path);
+      if (others) said = planChangesSaid(before, page.data);
+    };
+
+    const settle = () => {
+      clearTimeout(looking);
+      if (!changes || loading) return;
+      if (inUse(changes)) {
+        looking = setTimeout(() => {
+          // Their own change needs no word: it is there once the page is free.
+          waiting = changes?.others === true && inUse(changes);
+          settle();
+        }, lookAgain);
+        return;
+      }
+      const found = changes;
+      changes = undefined;
+      waiting = false;
+      loading = true;
+      void load(found)
+        // Offline, say: the stream comes back too, and then everything loads again.
+        .catch(() => undefined)
+        .finally(() => {
+          loading = false;
+          settle();
+        });
+    };
+
+    const changed = (found: Changes) => {
+      changes = {
+        reorders: found.reorders || changes?.reorders === true,
+        others: found.others || changes?.others === true,
+      };
+      settle();
+    };
+
+    const hear = ({ type, data }: MessageEvent<string>) => {
+      if (page.data.live?.includes(type as ChangeType)) {
+        changed({ reorders: type !== 'completion', others: data !== 'yours' });
+      }
+    };
+
+    let connectedBefore = false;
+    const connect = () => {
+      clearTimeout(reconnecting);
+      source?.close();
+      source = new EventSource(url);
+      source.onopen = () => {
+        // What was announced while there was no stream is lost, so everything loads again (§3).
+        if (connectedBefore) changed({ reorders: true, others: true });
+        connectedBefore = true;
+      };
+      for (const type of ['completion', 'plan', 'draft', 'household'] satisfies ChangeType[]) {
+        source.addEventListener(type, hear);
+      }
+      source.onerror = () => {
+        // The browser connects again by itself, unless it was refused, as while the server restarts.
+        if (source?.readyState === EventSource.CLOSED) reconnecting = setTimeout(connect, minute);
+      };
+    };
+    const disconnect = () => {
+      clearTimeout(reconnecting);
+      source?.close();
+      source = undefined;
+    };
+
+    const listen = (type: string, heard: (event: Event) => void) => {
+      document.addEventListener(type, heard, { capture: true, signal: listening.signal });
+    };
+    listen('visibilitychange', () => {
+      clearTimeout(closing);
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        closing = setTimeout(disconnect, minute);
+        // A phone may stop the page's timers with it, so the time counts, not the timer.
+      } else if (!source || Date.now() - hiddenAt >= minute) {
+        connect();
+      }
+    });
+    listen('input', ({ target }) => {
+      const form = target instanceof Element ? target.closest('form') : null;
+      if (form && !edited.includes(form)) edited.push(form);
+    });
+    for (const type of ['submit', 'reset']) {
+      listen(type, ({ target }) => {
+        edited = edited.filter((form) => form !== target);
+      });
+    }
+    listen('pointerdown', () => (pressed = true));
+    for (const type of ['pointerup', 'pointercancel']) {
+      listen(type, () => {
+        pressed = false;
+      });
+    }
+
+    if (document.hidden) hiddenAt = Date.now() - minute;
+    else connect();
+    return () => {
+      listening.abort();
+      clearTimeout(closing);
+      clearTimeout(looking);
+      disconnect();
+      waiting = false;
+      said = '';
+    };
+  });
+
+  return {
+    /** Whether this page follows changes at all. */
+    get on() {
+      return url !== null;
+    },
+    get waiting() {
+      return waiting;
+    },
+    get said() {
+      return said;
+    },
+    /** Loads the page anew, as whoever fills something in chose to. */
+    loadAgain: () => {
+      location.reload();
+    },
+  };
+}

@@ -1,0 +1,191 @@
+import type { Page } from '@playwright/test';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+
+// Open pages follow what others change, without moving anything under their reader (ADR-0019 §1–§4).
+// The test helpers change the household from a process other than the server's, as the worker does.
+
+const flags = { 'sign-in': true, onboarding: true };
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await forceFlags(context, baseURL, flags);
+});
+
+/** Opens `path` and waits until the page's stream is open, so it hears whatever comes next. */
+const openLive = async (page: Page, path: string) => {
+  const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
+  await page.goto(path);
+  expect((await stream).status()).toBe(200);
+};
+
+/** What the page tells whoever hears it. */
+const said = (page: Page) => page.locator('[aria-live="polite"].sr-only');
+
+/** Marks the page as loaded, so a test can tell that it was never loaded anew. */
+const mark = (page: Page) => page.evaluate(() => (document.body.dataset.kept = 'yes'));
+const expectKept = (page: Page) => expect(page.locator('body')).toHaveAttribute('data-kept', 'yes');
+
+test('a plan shows what another member does, as it happens', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  // Ash Lane, whose head Robin, the test's account, has a share of 0, so Alex has every task.
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, account.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await openLive(other, `/households/${id}/plan`);
+    await mark(other);
+    await expect(other.getByText('There’s no plan to show yet.')).toBeVisible();
+
+    // The plan is published by another process than the server.
+    await accounts.publishThisWeek(id);
+    const alexs = other.getByRole('region', { name: 'Alex (you)' }).getByRole('listitem');
+    await expect(alexs).toHaveCount(2);
+    await expect(said(other)).toHaveText('This week’s plan is published.');
+
+    // A head marks a task of Alex's done: Alex's page shows it, their focus and scroll as they were.
+    await signIn(page, account, `/households/${id}`);
+    await openLive(page, `/households/${id}/plan`);
+    const back = other.getByRole('link', { name: 'Back to Ash Lane' });
+    await back.focus();
+    const scrolled = await other.evaluate(() => window.scrollY);
+    const dishes = page.getByRole('listitem').filter({ hasText: 'Dishes' });
+    await dishes.getByText('Done together, or by someone else?').click();
+    await dishes.getByLabel('Alex').check();
+    await dishes.getByLabel('Robin (you)').uncheck();
+    await dishes.getByRole('button', { name: /^Done: Dishes/ }).click();
+    await expect(alexs.filter({ hasText: 'Dishes' })).toContainText(/Done .*by you/);
+    await expect(said(other)).toHaveText('Dishes: done by you.');
+    await expect(back).toBeFocused();
+    expect(await other.evaluate(() => window.scrollY)).toBe(scrolled);
+    // Whoever did it hears it from the page itself, not a second time.
+    await expect(said(page)).toBeEmpty();
+
+    // The head gives Alex's other task to themselves: only that the plan changed is said.
+    const vacuum = page.getByRole('listitem').filter({ hasText: 'Vacuum' });
+    await vacuum.getByText('Move to someone else').click();
+    await vacuum.getByRole('radio', { name: 'Robin (you)' }).check();
+    await vacuum.getByRole('button', { name: /^Move: Vacuum/ }).click();
+    await expect(alexs).toHaveCount(1);
+    await expect(said(other)).toHaveText('The plan changed.');
+    await expect(back).toBeFocused();
+    await expectKept(other);
+    await expectAccessible(other, 'a plan that followed changes');
+  } finally {
+    await device.close();
+  }
+});
+
+test('a form being filled in is never replaced: a message offers to load the page', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex', 'head');
+  await accounts.addSecondFactor(alex.email);
+
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await openLive(other, `/households/${id}/settings`);
+    const name = other.getByLabel('Household name');
+    await name.fill('Alex’s place');
+
+    await signIn(page, account, `/households/${id}`);
+    await openLive(page, `/households/${id}/settings`);
+    await page.getByLabel('Household name').fill('Elm Lane');
+    await page.getByRole('button', { name: 'Save the settings' }).click();
+    await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+
+    const load = other.getByRole('button', { name: 'Load again' });
+    await expect(load).toBeVisible();
+    await expect(said(other)).toHaveText(/^This page may have changed\./);
+    await expect(name).toHaveValue('Alex’s place');
+    await expect(name).toBeFocused();
+    await expectAccessible(other, 'a form whose page may have changed');
+    // At 320 px nothing sticks out of the page (UI-7).
+    await other.setViewportSize({ width: 320, height: 640 });
+    expect(await other.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+    await expect(load).toBeInViewport();
+
+    await load.press('Enter');
+    await expect(name).toHaveValue('Elm Lane');
+    await expect(load).toHaveCount(0);
+    // Whoever saved it is told nothing more.
+    await expect(page.getByRole('button', { name: 'Load again' })).toHaveCount(0);
+  } finally {
+    await device.close();
+  }
+});
+
+test('a member who is removed no longer sees the plan they had open', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, account.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await openLive(other, `/households/${id}/plan`);
+    await expect(other.getByText('Dishes').first()).toBeVisible();
+
+    await signIn(page, account, `/households/${id}`);
+    await page.getByRole('link', { name: 'Remove Alex' }).click();
+    await page.getByRole('button', { name: 'Remove Alex' }).click();
+    await expect(page).toHaveURL(`/households/${id}?removed`);
+    await expect(other.getByText('Dishes')).toHaveCount(0);
+    expect((await other.request.get(`/households/${id}/live`)).status()).toBe(404);
+  } finally {
+    await device.close();
+  }
+});
+
+test('with live updates switched off, a page opens no stream and shows nothing of them', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const streams: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/live')) streams.push(request.url());
+  });
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  await expect(said(page)).toHaveCount(0);
+  expect(streams).toEqual([]);
+  expect((await page.request.get(`/households/${id}/live`)).status()).toBe(204);
+});

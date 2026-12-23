@@ -68,6 +68,11 @@
   }
 }
 
+/* What gets the focus stays clear of the bar at the bottom while it is there (UI-7). */
+html:has([data-live-waiting]) {
+  scroll-padding-bottom: 10rem;
+}
+
 @theme inline {
   --color-ring: var(--ring);
   --color-input: var(--input);

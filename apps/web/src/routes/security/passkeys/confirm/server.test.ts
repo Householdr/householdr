@@ -49,7 +49,7 @@ const on = {
   passkeys: true,
   'two-factor': false,
   walkthrough: false,
-  'live-updates': false,
+  'live-updates': true,
 };
 let next = 0;
 

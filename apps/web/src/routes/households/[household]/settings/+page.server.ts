@@ -2,6 +2,7 @@ import {
   changeHouseholdSettings,
   householdSettings,
   offeredLanguages,
+  type ChangeType,
 } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
@@ -22,7 +23,11 @@ export const load = (async ({ locals }) => {
   const result = await householdSettings(await settingsContext(locals));
   if (!result.ok) error(403);
   // The languages a household can have (ADR-0016 §1, §2).
-  return { settings: result.settings, languages: offeredLanguages };
+  return {
+    settings: result.settings,
+    languages: offeredLanguages,
+    live: ['household'] satisfies ChangeType[],
+  };
 }) satisfies PageServerLoad;
 
 const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : '');
