@@ -126,6 +126,15 @@ describe('setCalendarDays (ADR-0007 §2 step 5)', () => {
     expect(after.constraints).toEqual([{ memberId: h.alex, constraint: 'excluded' }]);
   });
 
+  it('keeps the name a head gave the task', async () => {
+    const h = await plannedHousehold(db);
+    const taskId = await added(h, 'bin-recycling');
+    await h.inIt((tx) => tx.update(tasks).set({ name: 'Bins' }).where(eq(tasks.id, taskId)));
+    const { version } = await only(h);
+    expect(await setCalendarDays(h.head, { taskId, version, ...tuesdays })).toEqual({ ok: true });
+    expect(await only(h)).toMatchObject({ name: 'Bins', frequency: 'advanced' });
+  });
+
   it('drops a link to a task since removed, as the task’s own page does (ADR-0001 §7)', async () => {
     const h = await plannedHousehold(db);
     const taskId = await added(h, 'bin-recycling');

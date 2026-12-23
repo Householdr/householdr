@@ -23,7 +23,6 @@ const named = (task: ComparedTask) => ({ id: task.id, name: nameOf(task) });
  * (ADR-0003 §3a, §5). Skipping records nothing, so it only asks for this page with one more pair
  * skipped.
  */
-
 export const load = (async ({ locals, url }) => {
   const context = await householdContext(locals);
   const result = await comparisonGame(context, {

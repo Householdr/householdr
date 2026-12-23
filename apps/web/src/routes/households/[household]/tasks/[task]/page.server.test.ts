@@ -284,6 +284,29 @@ describe('a task’s page (ADR-0001 §2)', () => {
     });
   });
 
+  it('is told of a new name when saved unchanged after another head renamed the task (ADR-0019 §5)', async () => {
+    const own = await founded();
+    const copy = await founded();
+    await followTemplate({ db: test.context.db, ...copy.membership }, copy.taskId, 'clean-oven');
+    for (const { membership, taskId, form } of [
+      { ...own, form: vacuum },
+      { ...copy, form: { ...vacuum, name: 'Clean the oven', 'shown-name': 'Clean the oven' } },
+    ]) {
+      const locals = { ...on, membership };
+      const renamed = await saved(locals, taskId, { ...form, name: 'Hoover', version: '1' });
+      expect(renamed).toEqual({ saved: true });
+      const late = await saved(locals, taskId, { ...form, version: '1' });
+      expect(isActionFailure(late) && late).toMatchObject({
+        status: 409,
+        data: {
+          values: { name: form.name, version: 2 },
+          conflict: { current: { name: 'Hoover' } },
+        },
+      });
+      expect(await opened(locals, taskId)).toMatchObject({ task: { name: 'Hoover', version: 2 } });
+    }
+  });
+
   it('is not found for a task the household doesn’t have (TEST-4)', async () => {
     const { membership } = await founded();
     const theirs = await founded();

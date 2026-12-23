@@ -106,9 +106,9 @@ export async function addTemplates(
   if (!valid) return { ok: false, error: 'invalid' };
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx): Promise<AddTemplatesResult> => {
-    // Locked (`planningOf`), as adding an area locks it, so that two adds at once don't both add a catalogue
-    // area or a copy of one template, nor one add a "Keuken" another is adding (CODE-3; ADR-0007
-    // §2, §6, clarifications).
+    // Locked (`planningOf`), as adding an area locks it, so that two adds at once don't both add a
+    // catalogue area or a copy of one template, nor one add a "Keuken" another is adding (CODE-3;
+    // ADR-0007 §2, §6, clarifications).
     const [household] = await tx
       .select({
         timeZone: households.timeZone,

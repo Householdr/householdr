@@ -4,7 +4,7 @@ import { addedCount } from '#lib/added-count.js';
 import { authContext } from '#lib/server/auth.js';
 import { changedSchedule, scheduleData, scheduleFields, sentSchedule } from '#lib/task-schedule.js';
 import { windowData, windowInput } from '#lib/task-window.js';
-import { areaNameText, byName, nameOf } from '#lib/template-names.js';
+import { areaNameText, byName, nameOf, namesOf } from '#lib/template-names.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -36,7 +36,7 @@ export const load = (async ({ locals, url }) => {
       result.tasks.map(({ window, schedule, sharedWith, linkedTo, ...task }) => ({
         ...task,
         name: nameOf(task),
-        ...(sharedWith && { sharedWith: sharedWith.map(nameOf) }),
+        ...(sharedWith && { sharedWith: namesOf(sharedWith) }),
         ...(linkedTo && { linkedTo: nameOf(linkedTo) }),
         window: window && windowData(window),
         schedule: schedule && scheduleData(schedule),

@@ -7,6 +7,7 @@ import {
   catalogueAreaNames,
   changedName,
   nameOf,
+  namesOf,
   templateDescription,
   templateName,
 } from './template-names';
@@ -16,6 +17,18 @@ import { inLanguage } from './testing';
 // The catalogue's words in every maintained language (ADR-0016 §6): a template's name follows
 // the reader until someone renames the task.
 describe('the catalogue’s names', () => {
+  it('gives several names in the reader’s order', async () => {
+    const tasks = [{ template: 'clean-oven' as const }, { name: 'Cook' }];
+    expect(await inLanguage('en', () => Promise.resolve(namesOf(tasks)))).toEqual([
+      'Clean the oven',
+      'Cook',
+    ]);
+    expect(await inLanguage('nl', () => Promise.resolve(namesOf(tasks)))).toEqual([
+      'Cook',
+      'De oven poetsen',
+    ]);
+  });
+
   // Every language has them all: the typed maps and `pnpm messages:check` see to that, since a
   // language without its own words would fall back to the base one here.
   it('gives words for every template and area', () => {

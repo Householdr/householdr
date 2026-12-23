@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHousehold } from '../households/create-household';
 import { membership } from '../households/membership';
 import { planningOf } from '../plans/planning';
-import { areaNamesByLanguage as areaNames, settableClock, untilWaitedOn } from '../testing';
+import { areaNamesByLanguage as areaNames, settableClock, lockWaits } from '../testing';
 import { addTemplates } from './add-templates';
 import { addArea, renameArea } from './areas';
 import { editTask } from './edit-task';
@@ -188,7 +188,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
       await planningOf(tx, { lock: true });
       await tx.insert(areas).values({ householdId: dutch.householdId, name: 'Keuken' });
       adding = addTemplates(dutch, { templates: [{ template: 'clean-oven' }], areaNames });
-      await untilWaitedOn(tx);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
     });
     expect(await adding).toMatchObject({ ok: true });
     const { areas: one, tasks: copies } = await stored(dutch);
@@ -441,7 +441,7 @@ describe('addTemplates (ADR-0007 §6)', () => {
         onMiss: 'roll over',
       });
       adding = addTemplates(head, { templates: [{ template: 'clean-oven' }], areaNames });
-      await untilWaitedOn(tx);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
     });
     expect(await adding).toEqual({ ok: false, error: 'added', templates: ['clean-oven'] });
     expect((await stored(head)).tasks).toHaveLength(1);

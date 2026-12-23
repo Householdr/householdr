@@ -175,7 +175,8 @@ const change = /^(add|remove)-(rule|extra|exception)(?:-(\d+))?$/;
 /**
  * The schedule fields after the change a button of its form asked for, adding a rule, whose first
  * time the form fills in with today or leaves to give, or a date to fill in, or removing one; or
- * undefined if it asked for none. The page shows the form again with them, with or without scripts (CODE-10).
+ * undefined if it asked for none. The page shows the form again with them, with or without scripts
+ * (CODE-10).
  */
 export function changedSchedule(values: ScheduleValues, asked: string): ScheduleValues | undefined {
   const [, action, row, at] = change.exec(asked) ?? [];

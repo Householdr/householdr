@@ -142,6 +142,23 @@ describe('a household’s areas page (ADR-0001 §1, clarification)', () => {
     expect(await nameIn('en')).toEqual(['Kookhoek']);
   });
 
+  it('never puts an old name back when saved unchanged after another head renamed it', async () => {
+    const membership = await founded();
+    const locals = { ...on, membership };
+    await sent('add', locals, { name: 'Shed' });
+    const kitchen = await catalogueArea({ db: test.context.db, ...membership }, 'kitchen');
+    for (const [areaId, was, now] of [
+      [(await areaOf(locals, 'Shed')).id, 'Shed', 'Garage'],
+      [kitchen, 'Kitchen', 'Galley'],
+    ] as const) {
+      const form = { areaId, name: was, 'shown-name': was };
+      expect(await sent('rename', locals, { ...form, name: now })).toEqual({ renamed: now });
+      // Areas have no version: the page says what it is called now.
+      expect(await sent('rename', locals, form)).toEqual({ renamed: now });
+      expect((await areaOf(locals, now)).id).toBe(areaId);
+    }
+  });
+
   it('keeps names apart from the catalogue areas as the household reads them, not the head (ADR-0007 §6, clarification)', async () => {
     const membership = await founded();
     const locals = { ...on, membership };

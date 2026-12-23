@@ -331,8 +331,7 @@ describe('editTask (ADR-0001 §2, ADR-0019 §5)', () => {
   });
 
   it.each([
-    // Without a name, it keeps its own (ADR-0016 §6): see 'keeps a template’s copy following it'.
-    ['name', ['', '   ', 'x'.repeat(101), 42, null]],
+    ['name', ['', '   ', 'x'.repeat(101), 42, null, undefined]],
     ['duration', [0, -5, 1441, 2.5, Number.NaN, '30', undefined]],
     ['frequency', ['', 'hourly', 'FREQ=WEEKLY', undefined]],
     ['start', ['', '2026-02-30', '8 October', 20261012, undefined]],
@@ -529,5 +528,11 @@ describe('editTask to and from "since last done" (ADR-0004 §8)', () => {
       await editTask(head, { ...vacuum, taskId, version: 2, duration: 40, name: 'Stofzuigen' }),
     ).toEqual({ ok: true });
     expect(await stored(head.householdId)).toMatchObject([{ name: 'Stofzuigen', version: 3 }]);
+    // A form loaded while it followed its template is told of the new name (ADR-0019 §5).
+    expect(await editTask(head, { ...unnamed, taskId, version: 2, duration: 40 })).toMatchObject({
+      ok: false,
+      error: 'conflict',
+      current: { name: 'Stofzuigen', version: 3 },
+    });
   });
 });

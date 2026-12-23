@@ -81,9 +81,9 @@ async function areaNamed(
 }
 
 /**
- * Takes the household's lock (`planningOf`), as adding a template's copy does, so that a name is still free when
- * it is given (CODE-3; ADR-0007 §6, clarification), and gives the catalogue's area names in the
- * household's language, if `names` has them.
+ * Takes the household's lock (`planningOf`), as adding a template's copy does, so that a name is
+ * still free when it is given (CODE-3; ADR-0007 §6, clarification), and gives the catalogue's area
+ * names in the household's language, if `names` has them.
  */
 async function lockedNames(tx: Transaction, names: v.InferOutput<typeof catalogueAreaNames>) {
   const [household] = await tx

@@ -96,18 +96,19 @@ export async function setCalendarDays(
 }
 
 /**
- * What `editTask` takes to leave everything but a task's dates as it is, its name included, which
- * it keeps when none is sent. A link to a task since removed, which no longer counts (ADR-0001 §7,
- * clarification), goes, as when the task's own page saves it, and so does a constraint for someone
- * who is no longer a member (§3, clarification).
+ * What `editTask` takes to leave everything but a task's dates as it is: its own name, or none
+ * while it follows its template's. A link to a task since removed, which no longer counts (ADR-0001
+ * §7, clarification), goes, as when the task's own page saves it, and so does a constraint for
+ * someone who is no longer a member (§3, clarification).
  */
 function unchanged(
   task: EditableTask,
   linkable: readonly { id: string }[],
   current: readonly { id: string }[],
 ) {
-  const { duration, areaId, onMiss, window, minimumAge, constraints, linkedTo } = task;
+  const { name, duration, areaId, onMiss, window, minimumAge, constraints, linkedTo } = task;
   return {
+    name,
     duration,
     areaId,
     onMiss,

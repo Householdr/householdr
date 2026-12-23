@@ -46,7 +46,7 @@
   {:else}
     <!-- Step 3, which can be skipped, and is asked again when adding tasks later (ADR-0007 §2). -->
     <section aria-labelledby="home" class="flex flex-col gap-4">
-      <h2 id="home" class="text-lg font-semibold">{m['home.title']()}</h2>
+      <h2 id="home" class="text-lg font-semibold">{m['home.questions-title']()}</h2>
       <p>{data.choosing ? m['home.intro-choosing']() : m['home.intro']()}</p>
       <HomeQuestions home={data.home} show="#choices" />
     </section>
