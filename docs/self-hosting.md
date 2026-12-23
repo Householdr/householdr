@@ -174,8 +174,8 @@ front. Another proxy works the same way, as long as it sets that header and term
 The app limits signing in, sending e-mails and making invitations. It doesn't limit requests in
 general: that is up to your proxy, per address
 ([ADR-0031](adr/0031-the-proxy-limits-requests-in-general.md)). Set it up before you open an instance
-to the internet. Caddy can't do it as it comes, so this `Caddyfile` doesn't: it needs a build with a
-rate-limit module, or a firewall that limits new connections per address.
+to the internet, and count an IPv6 address by its /64 prefix. Caddy can't do it as it comes, so this
+`Caddyfile` doesn't: it needs a build with a rate-limit module.
 
 The app's logs name a page by its route, never by its address, and leave out the page someone came
 from. If your proxy keeps an access log, keep neither the full address nor the `Referer` header in
