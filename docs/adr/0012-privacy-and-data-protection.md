@@ -1,6 +1,8 @@
 # ADR-0012: Privacy and data protection
 
-- **Status:** Accepted
+- **Status:** Accepted; in §6, for a child's profile without an account, that any head can correct or
+  delete it, and that making a child an adult is refused whatever date is sent with it (clarification
+  of 2026-12-23), are superseded by [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §4 (no reasons for shares),
