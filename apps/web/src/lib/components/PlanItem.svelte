@@ -138,11 +138,7 @@
     {@const { completion, question } = item.feedback}
     <!-- Optional, and only right after doing it: it is gone once the page is opened again
          (ADR-0003 §3b). -->
-    <div
-      role="group"
-      aria-labelledby="{key}-feedback"
-      class="flex flex-col gap-2 rounded-lg border p-3"
-    >
+    <div role="group" aria-labelledby="{key}-feedback" class="flex flex-col gap-2">
       <p id="{key}-feedback" class="font-medium wrap-break-word">{question}</p>
       <p class="text-sm text-muted-foreground">{m['plan.feedback-private']()}</p>
       <form

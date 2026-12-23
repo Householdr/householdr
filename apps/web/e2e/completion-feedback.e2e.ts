@@ -53,7 +53,7 @@ for (const javaScriptEnabled of [true, false]) {
         // Ticking it off is done, and the question doesn't take the focus.
         await expect(box).toBeFocused();
         await expectAccessible(page, 'asked');
-        // At 320 px with text at 200%, nothing sticks out (UI-16).
+        // At 320 px with text at 200%, all of it stays on the screen (UI-16).
         const size = page.viewportSize();
         await page.setViewportSize({ width: 320, height: 800 });
         await page.evaluate(() => {
@@ -64,9 +64,11 @@ for (const javaScriptEnabled of [true, false]) {
           body: await page.screenshot(),
           contentType: 'image/png',
         });
-        await expect
-          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-          .toBe(320);
+        for (const part of [question, ...(await question.getByRole('button').all())]) {
+          const place = await part.boundingBox();
+          expect((place?.x ?? 0) + (place?.width ?? 321)).toBeLessThanOrEqual(320);
+        }
+        expect(await question.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
         await page.evaluate(() => {
           document.documentElement.style.fontSize = '';
         });

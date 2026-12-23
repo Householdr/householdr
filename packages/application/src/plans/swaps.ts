@@ -1,5 +1,6 @@
 import {
   activityLog,
+  announceChange,
   assignments,
   inHousehold,
   members,
@@ -331,6 +332,9 @@ export async function answerSwap(
       )
       .returning({ id: swaps.id, give: swaps.give, fromMember: swaps.fromMember });
     for (const other of closed) await tell('swap.closed', other);
+    // Only now does the plan change: a swap offered, declined or closed is between two members
+    // (ADR-0019 §1, clarification).
+    await announceChange(tx, 'plan', context.member.id);
     await logForProfile(tx, context, 'swap.answered', answerer);
     return { ok: true };
   });

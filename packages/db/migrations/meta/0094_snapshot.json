@@ -1,6 +1,6 @@
 {
-  "id": "0118051d-9462-4a6b-a457-438fba62acc1",
-  "prevId": "17a7f687-46a5-4a68-97ef-e10f35ad7dd8",
+  "id": "b1a03074-f3c5-4431-a1f0-c38bb3fddb5e",
+  "prevId": "6cea765c-a3d8-4470-9b89-dddd5a2e2c45",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1161,140 +1161,6 @@
         }
       },
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.feedback": {
-      "name": "feedback",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "household_id": {
-          "name": "household_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "member_id": {
-          "name": "member_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "completion_id": {
-          "name": "completion_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "answer": {
-          "name": "answer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "estimate": {
-          "name": "estimate",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "answered_at": {
-          "name": "answered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "feedback_household_member": {
-          "name": "feedback_household_member",
-          "columns": [
-            {
-              "expression": "household_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "member_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "feedback_member": {
-          "name": "feedback_member",
-          "tableFrom": "feedback",
-          "tableTo": "members",
-          "columnsFrom": [
-            "household_id",
-            "member_id"
-          ],
-          "columnsTo": [
-            "household_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "feedback_completion": {
-          "name": "feedback_completion",
-          "tableFrom": "feedback",
-          "tableTo": "completions",
-          "columnsFrom": [
-            "household_id",
-            "completion_id"
-          ],
-          "columnsTo": [
-            "household_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "feedback_once": {
-          "name": "feedback_once",
-          "nullsNotDistinct": false,
-          "columns": [
-            "completion_id",
-            "member_id"
-          ]
-        }
-      },
-      "policies": {
-        "household_only": {
-          "name": "household_only",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"feedback\".\"household_id\" = nullif(current_setting('householdr.household_id', true), '')::uuid",
-          "withCheck": "\"feedback\".\"household_id\" = nullif(current_setting('householdr.household_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "feedback_answer": {
-          "name": "feedback_answer",
-          "value": "\"feedback\".\"answer\" in ('easier', 'about right', 'harder')"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.head_proposals": {
@@ -4358,6 +4224,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "whats_new_seen": {
+          "name": "whats_new_seen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "version": {
           "name": "version",

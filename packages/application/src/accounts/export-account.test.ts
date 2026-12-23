@@ -61,7 +61,7 @@ afterAll(() => close());
  */
 const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.accounts': {
-    in: 'name email email_verified culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until created_at',
+    in: 'name email email_verified culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at',
     out: 'id image version updated_at',
     why: 'an id, always empty, and how updates are made',
   },
@@ -431,6 +431,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         emailConfirmed: false,
         culture: 'en-BE',
         terms: { version: '2026-10-01', acceptedAt: then },
+        whatsNewSeen: 0,
         createdAt: then,
       },
       newEmailToConfirm: 'new@example.org',

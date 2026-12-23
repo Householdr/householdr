@@ -1,5 +1,6 @@
 import {
   activityLog,
+  announceChange,
   assignments,
   atVersion,
   inHousehold,
@@ -135,6 +136,7 @@ export async function moveAssignment(
         .set({ version: nextVersion(plans) })
         .where(eq(plans.id, row.planId));
     }
+    await announceChange(tx, published ? 'plan' : 'draft', context.member.id);
     return { ok: true };
   });
 }

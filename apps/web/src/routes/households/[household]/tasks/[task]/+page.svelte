@@ -73,7 +73,6 @@
       {problems}
       starts={data.starts}
       dates={data.dates}
-      seasons={data.flags['schedule-seasons']}
       today={data.today}
       shareable={data.shareable}
       sharesWith={data.task.sharedWith}

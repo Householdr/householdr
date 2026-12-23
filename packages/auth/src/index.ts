@@ -89,6 +89,7 @@ export {
 export { deleteExpiredSecurityRecords } from './security-records';
 export { codeAwaited, signInWithCode, type CodeResult } from './two-factor-sign-in';
 export {
+  sessionStands,
   currentSession,
   deviceToSignOut,
   sessionCookie,
