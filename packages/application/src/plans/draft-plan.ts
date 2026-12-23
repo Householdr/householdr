@@ -24,7 +24,7 @@ import {
   type Schedule,
   type Window,
 } from '@householdr/domain';
-import { and, eq, gt, gte, inArray, lt, notExists, sql } from 'drizzle-orm';
+import { and, eq, gt, gte, inArray, lt, lte, notExists, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { householdBurdens } from '../burdens/household-burdens';
 import { notify } from '../notifications/notify';
@@ -195,6 +195,26 @@ async function removeDraft(tx: Transaction, planId: string) {
       and(eq(occurrences.closedByPlan, planId), inArray(occurrences.status, ['missed', 'away'])),
     );
   await tx.delete(plans).where(eq(plans.id, planId));
+}
+
+/**
+ * Removes the drafts of the weeks that have begun by `now`, once the household was away for what is
+ * left of each (`removeDraft`). Its caller holds the household's planning lock, as drafting does.
+ */
+export async function removeBegunDrafts(
+  tx: Transaction,
+  { planning, now }: { planning: Planning; now: Temporal.Instant },
+) {
+  const today = householdDate(now, planning.calendar.timeZone);
+  const begun = await tx
+    .select({ id: plans.id })
+    .from(plans)
+    .where(and(eq(plans.status, 'draft'), lte(plans.weekStart, today.toString())));
+  for (const { id } of begun) {
+    await undoDraft(tx, id);
+    await removeDraft(tx, id);
+  }
+  await removeUnplanned(tx);
 }
 
 /** What drafting a week takes. */

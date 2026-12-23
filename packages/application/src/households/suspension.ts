@@ -16,7 +16,8 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { householdDate, planWeek } from '@householdr/domain';
-import { and, eq, gt, isNull, lte, max, ne, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lte, max, ne, sql } from 'drizzle-orm';
+import { removeBegunDrafts } from '../plans/draft-plan';
 import { planningOf, type Planning } from '../plans/planning';
 import type { Clock } from '../ports';
 import { cancelDeletion, isClosed } from './closing';
@@ -159,8 +160,9 @@ export async function endPause(tx: Transaction, householdId: string, clock: Cloc
  * Settles the time from `since` to `now` in which nobody could open household `householdId`, as it
  * was paused or closed: its days count as the household being away (ADR-0005 §5, ADR-0012 §6,
  * clarification). What was still open then and whose time passed is nobody's any more, so nobody
- * owes it, and it follows its on-miss policy. A week
- * without a published plan isn't planned any more. Its caller holds the planning lock.
+ * owes it, also if it closed as missed meanwhile, as when someone left; what is open follows its
+ * on-miss policy. A week without a published plan isn't planned any more, and a draft of it goes.
+ * Its caller holds the planning lock.
  */
 export async function countAsAway(
   tx: Transaction,
@@ -185,6 +187,7 @@ export async function countAsAway(
       .insert(awayPeriods)
       .values({ householdId, firstDay: from.toString(), lastDay: until.toString() });
   }
+  await removeBegunDrafts(tx, { planning, now });
   await tx
     .update(assignments)
     .set({
@@ -198,7 +201,7 @@ export async function countAsAway(
     .where(
       and(
         eq(occurrences.id, assignments.occurrenceId),
-        eq(occurrences.status, 'open'),
+        inArray(occurrences.status, ['open', 'missed']),
         gt(assignments.windowEnd, asDate(since)),
         lte(assignments.windowEnd, asDate(now)),
       ),
