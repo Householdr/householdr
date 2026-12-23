@@ -16,9 +16,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }) => {
       await accounts.suspend(account.email);
-      await page.goto('/sign-in');
-      await signInWithForm(page, account);
-      await expect(page).toHaveURL('/suspended');
+      await signInWithForm(page, account, '/suspended');
       await expect(page).toHaveTitle('Account suspended · Householdr');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('This account is suspended');
       await expect(
@@ -33,9 +31,7 @@ for (const javaScriptEnabled of [true, false]) {
 }
 
 test('the page of a paused household says how long it is kept', async ({ page, account }) => {
-  await page.goto('/sign-in');
   await signInWithForm(page, account);
-  await expect(page).not.toHaveURL('/sign-in');
   // The page itself: who is led there is the guard's, and only children with an account are.
   await page.goto('/paused');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This household is paused');
