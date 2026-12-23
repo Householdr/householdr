@@ -27,6 +27,7 @@ import { can, householdDate, type TemplateKey } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, or } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { burdenTasks, memberBurdens } from '../burdens/household-burdens';
+import { isSinceUnlinked } from '../households/account-link';
 import { shownName } from '../households/former-members';
 import { taskNameLogged, taskNameOf, type TaskName } from '../tasks/task-name';
 
@@ -234,7 +235,7 @@ async function membershipExport(tx: Transaction, context: Household, member: Mem
         .orderBy(asc(tasks.once), ...byTask)
     ).map(({ task, ...days }) => ({ task: context.task(taskNameOf(task)), ...days })),
     assignments: await assignmentsOf(tx, context, member),
-    completions: await completionsOf(tx, context, id),
+    completions: await completionsOf(tx, context, member),
     swaps: await swapsOf(tx, context, id),
     ledger: (
       await tx
@@ -338,9 +339,10 @@ async function assignmentsOf(
 
 /**
  * The completions the member logged or was credited for: with the exact time of their own, and the
- * day of one they only logged for someone else (ADR-0012 §3, ADR-0018 §3).
+ * day of one they only logged for someone else (ADR-0012 §3, ADR-0018 §3), or did before another
+ * account was unlinked (ADR-0030 §3).
  */
-async function completionsOf(tx: Transaction, context: Household, id: string) {
+async function completionsOf(tx: Transaction, context: Household, { id, unlinkedAt }: MemberRow) {
   const mine = tx
     .select({ id: completionCredits.completionId })
     .from(completionCredits)
@@ -365,7 +367,7 @@ async function completionsOf(tx: Transaction, context: Household, id: string) {
     const [first] = credits;
     if (!first) return [];
     const credit = credits.find(({ doer }) => doer === id);
-    const own = credit !== undefined;
+    const own = credit !== undefined && isSinceUnlinked(first.at, unlinkedAt);
     const entry = {
       task: context.task(taskNameOf(first.task)),
       date: first.date,
@@ -486,7 +488,11 @@ async function burdensOf(tx: Transaction, context: Household, member: MemberRow)
  * power visible inside a household they are no longer in. What was set before the start is listed
  * whole for whoever started the household, and as far as it is about them for anyone else.
  */
-async function activityOf(tx: Transaction, context: Household, { id, leftAt }: MemberRow) {
+async function activityOf(
+  tx: Transaction,
+  context: Household,
+  { id, leftAt, unlinkedAt }: MemberRow,
+) {
   const rows = await tx
     .select()
     .from(activityLog)
@@ -510,7 +516,7 @@ async function activityOf(tx: Transaction, context: Household, { id, leftAt }: M
       .filter((set) => set.for.length > 0);
     if (!byMe && subjectId !== id && before.length === 0) return [];
     const toSomeone = !toNobody.has(action);
-    const own = byMe && (!toSomeone || subjectId === id);
+    const own = byMe && (!toSomeone || subjectId === id) && isSinceUnlinked(at, unlinkedAt);
     const entry = {
       action,
       at: context.when(at, own),

@@ -24,6 +24,7 @@ import {
 } from '@householdr/domain';
 import { eq, inArray } from 'drizzle-orm';
 import { inPlanWeek } from '../completions/completion-week';
+import { isSinceUnlinked } from '../households/account-link';
 import { byShownName, named, shownName, type Named } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from './planning';
@@ -201,6 +202,7 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         joinedAt: members.joinedAt,
         shownName: shownName(),
         leftAt: members.leftAt,
+        unlinkedAt: members.unlinkedAt,
       })
       .from(members);
     people.sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.name.localeCompare(b.name));
@@ -266,7 +268,11 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
         when: pastDay(day, today, calendar),
         at:
           fixed ||
-          credited.some((member) => can(context.member, { action: 'exactTimes.view', member }))
+          credited.some(
+            (member) =>
+              can(context.member, { action: 'exactTimes.view', member }) &&
+              isSinceUnlinked(done.at, personOf(member.id).unlinkedAt),
+          )
             ? at
             : null,
         doers: done.doers.map(nameOf),

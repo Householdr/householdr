@@ -127,6 +127,11 @@ const notices = {
     m['email.two-factor-off.done'],
     m['email.two-factor-off.not-you'],
   ],
+  'account-unlinked': [
+    m['email.account-unlinked.subject'],
+    m['email.account-unlinked.done'],
+    m['email.account-unlinked.not-you'],
+  ],
   'recovery-codes-changed': [
     m['email.recovery-codes-changed.subject'],
     m['email.recovery-codes-changed.done'],

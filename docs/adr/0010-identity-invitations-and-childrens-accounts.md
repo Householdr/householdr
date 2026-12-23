@@ -240,6 +240,13 @@ Rules:
 - Invitations are for adults and for children taking over their own account (§7). A child below the
   consent age gets a managed account instead (§7).
 
+> **Clarification (2026-12-23):** **unlinking** and **inviting again** (§8) are on one page, for heads.
+> Unlinking works at once. After inviting again, the old account stays linked until another account
+> accepts, and the activity log then names the head who made the invitation. Either way the new account
+> starts fresh ([ADR-0030](0030-recovery-codes-for-every-account.md) §3), and the old one no longer sees
+> the household, nor has it in *Download my data*. Like removing a member, it is in the activity log
+> once the household has started.
+
 ### 6. Sessions
 
 - Server-side sessions in a secure, `HttpOnly`, `SameSite=Lax` cookie, valid for **30 days** and
