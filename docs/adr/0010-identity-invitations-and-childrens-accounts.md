@@ -196,8 +196,8 @@ Rules:
 > - The account's holder is **e-mailed after every approval** (§2). Who is told for a managed account,
 >   which has no mailbox, comes with managed accounts (§7).
 > - Requests and typed codes have **limits** ([ADR-0017](0017-security-baseline.md) §5,
->   clarification), an exception to §2, which never slows device sign-in down. Signing in with a passkey or a link we
->   e-mail stays as it is.
+>   clarification), an exception to §2, which never slows device sign-in down. Signing in with a
+>   passkey or a link we e-mail stays as it is.
 > - An approval the new device hasn't collected **lapses** when the session that gave it ends, and at a
 >   password reset or a recovery (§8).
 

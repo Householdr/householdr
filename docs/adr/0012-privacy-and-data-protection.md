@@ -46,6 +46,10 @@ touches it, and how people exercise their rights.
   sent anywhere else ([ADR-0015](0015-feature-flags-and-experiments.md)).
 - **Only strictly necessary cookies** (the session, and the culture before sign-in), so no cookie
   banner is needed.
+
+  > **Clarification (2026-12-23):** signing in with another device
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4) needs one more, only on the
+  > device that asks (§2, clarification).
 - **Data stays in the EU/EEA.** The hosting ADR picks a provider within that constraint.
 
 ### 2. What is stored, why, and on what basis
@@ -180,11 +184,17 @@ touches it, and how people exercise their rights.
 > when it is deleted. A profile that was made an adult's before has none any more, as adults have no
 > birth date, so the record then keeps the name only.
 
+> **Clarification (2026-12-23):** a browser that asks to be signed in from another device
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4) gets a **cookie** with a random
+> value, for an hour. It ties the request to that browser and counts its requests
+> ([ADR-0017](0017-security-baseline.md) §5, clarification). We keep only a keyed hash of it.
+
 > **Clarification (2026-12-23):** the **operator's log** of suspended accounts
 > ([ADR-0018](0018-household-safety.md) §8, clarification) keeps the account's id, when it was
 > suspended and when that ended, a reason from a fixed list and a case number, without free text. It
 > accounts for a decision about someone, on the basis of legitimate interest (f). Only the operator
-> sees it. It isn't in *Download my data* (§6): the account's holder gets it on request.
+> sees it. As an exception to §6, it isn't in *Download my data*: the account's holder gets it on
+> request.
 
 What is deliberately **not** stored:
 
@@ -422,9 +432,9 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   confirming, cancelling and restoring it are each an entry in the household's activity log
 >   ([ADR-0018](0018-household-safety.md) §5), which every member sees while it is open.
 
-> **Clarification (2026-12-23):** the 14 days stand still while the household is paused because of a
-> suspension ([ADR-0018](0018-household-safety.md) §8, clarification), as the periods of
-> inactivity do (§5).
+> **Clarification (2026-12-23):** when a suspension pauses a household whose deletion had already
+> started ([ADR-0018](0018-household-safety.md) §8, clarification), its 14 days stand still until it
+> resumes. Its heads can restore it then.
 
 ### 7. Children
 
