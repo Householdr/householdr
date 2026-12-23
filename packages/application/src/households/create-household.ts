@@ -38,6 +38,15 @@ export const newHousehold = v.pipe(
 /** A field of the new household's form. */
 export type NewHouseholdField = keyof typeof fields.entries;
 
+/** The fields of `input` that aren't valid, in the order it sends them (CODE-12). */
+export function invalidHouseholdFields(input: unknown): NewHouseholdField[] {
+  const invalid = (v.safeParse(newHousehold, input).issues ?? []).flatMap(({ path }) => {
+    const key = path?.[0]?.key;
+    return isField(key) ? [key] : [];
+  });
+  return [...new Set(invalid)];
+}
+
 const isField = (key: unknown): key is NewHouseholdField =>
   typeof key === 'string' && Object.hasOwn(fields.entries, key);
 
@@ -70,11 +79,7 @@ export async function createHousehold(
   }
   const parsed = v.safeParse(newHousehold, input);
   if (!parsed.success) {
-    const invalid = parsed.issues.flatMap(({ path }) => {
-      const key = path?.[0]?.key;
-      return isField(key) ? [key] : [];
-    });
-    return { ok: false, error: 'invalid', fields: [...new Set(invalid)] };
+    return { ok: false, error: 'invalid', fields: invalidHouseholdFields(input) };
   }
   const {
     name: householdName,

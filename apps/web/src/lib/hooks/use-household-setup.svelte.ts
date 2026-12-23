@@ -1,57 +1,17 @@
-import { countries, countryOfTimeZone, isCountry, timeZonesOf } from '@householdr/domain';
 import { onMount } from 'svelte';
-import { countryName, languageName, timeZoneName, weekdayName } from '#lib/intl.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
+import { useHouseholdFields, type SetupField } from '#lib/hooks/use-household-fields.svelte.js';
 import { passkeysSupported } from '#lib/hooks/use-passkeys.svelte.js';
-
-/** A field of the first step of onboarding, by the name its endpoints give it. */
-export type SetupField =
-  | 'name'
-  | 'country'
-  | 'timeZone'
-  | 'language'
-  | 'weekStartDay'
-  | 'headName'
-  | 'headLanguage'
-  | 'adult'
-  | 'terms';
-
-/** The fields in the order the form shows them, which its error summary follows. */
-const order: SetupField[] = [
-  'name',
-  'country',
-  'timeZone',
-  'language',
-  'weekStartDay',
-  'headName',
-  'headLanguage',
-  'adult',
-  'terms',
-];
 
 /**
  * Fills in the first step of onboarding and creates the household with a passkey (ADR-0007 §2,
- * ADR-0010 §1, §3). The country and time zone come from the browser's time zone, never its IP
- * address, and the languages from the browser's where they are offered; the head confirms them.
- * The passkey is made with the browser's own WebAuthn (PRIN-4); a browser without it can't create
- * the household, which the page says.
+ * ADR-0010 §1, §3). The passkey is made with the browser's own WebAuthn (PRIN-4); a browser without
+ * it can't create the household, which the page says.
  */
 export function useHouseholdSetup(languages: readonly string[]) {
   // Before there is an account, values are written in the page's language alone (ADR-0008 §6).
-  const locale = getLocale();
-  const offered = languages[0] ?? '';
-  const fields = $state({
-    name: '',
-    country: '',
-    timeZone: '',
-    language: offered,
-    // A select's value: 1 is Monday, the default (ADR-0007 §2).
-    weekStartDay: '1',
-    headName: '',
-    headLanguage: offered,
-    adult: false,
-    terms: false,
-  });
+  const household = useHouseholdFields(languages, getLocale());
+  const { fields } = household;
   /** Whether the browser can make the passkey; unknown until the page runs there. */
   let supported = $state<boolean | null>(null);
   let busy = $state(false);
@@ -63,34 +23,7 @@ export function useHouseholdSetup(languages: readonly string[]) {
 
   onMount(() => {
     supported = passkeysSupported();
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const country = countryOfTimeZone(timeZone);
-    if (country && !fields.country) {
-      fields.country = country;
-      fields.timeZone = timeZone;
-    }
-    const language = navigator.languages
-      .map((tag) => tag.split('-')[0]?.toLowerCase() ?? '')
-      .find((code) => languages.includes(code));
-    if (language) {
-      fields.language = language;
-      fields.headLanguage = language;
-    }
   });
-
-  const collator = new Intl.Collator(locale);
-  const countryOptions = countries
-    .map((code) => ({ code, name: countryName(code, locale) }))
-    .sort((a, b) => collator.compare(a.name, b.name));
-  const languageOptions = languages.map((code) => ({ code, name: languageName(code) }));
-  const weekdays = [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, name: weekdayName(day, locale) }));
-  // The chosen country's time zones, its main one first.
-  const timeZones = $derived(
-    (isCountry(fields.country) ? timeZonesOf(fields.country) : []).map((timeZone) => ({
-      timeZone,
-      name: timeZoneName(timeZone, locale),
-    })),
-  );
 
   /** Posts `body` to one of the step's endpoints. */
   const post = (path: string, body: unknown) =>
@@ -108,7 +41,7 @@ export function useHouseholdSetup(languages: readonly string[]) {
     } | null;
     if (answer?.error === 'invalid') {
       outcome = 'invalid';
-      invalid = order.filter((field) => answer.fields?.includes(field));
+      invalid = answer.fields ?? [];
     } else if (answer?.error === 'expired') {
       outcome = 'expired';
     } else {
@@ -157,25 +90,14 @@ export function useHouseholdSetup(languages: readonly string[]) {
   }
 
   return {
-    fields,
-    countryOptions,
-    languageOptions,
-    weekdays,
-    get timeZones() {
-      return timeZones;
-    },
-    /** Chooses a country, and its main time zone with it. */
-    chooseCountry: (country: string) => {
-      fields.country = country;
-      fields.timeZone = isCountry(country) ? (timeZonesOf(country)[0] ?? '') : '';
-    },
+    household,
     get supported() {
       return supported;
     },
     get outcome() {
       return outcome;
     },
-    /** The fields the server refused, in the order the form shows them. */
+    /** The fields the server refused. */
     get invalid() {
       return invalid;
     },
