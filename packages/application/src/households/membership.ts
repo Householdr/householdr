@@ -289,7 +289,11 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
       .from(members)
       .where(eq(members.id, context.member.id));
     const namedHead = own?.namedHead
-      ? { mayDecline: !(await isLastHead(tx, own)) || (await successors(tx)).length > 0 }
+      ? {
+          mayDecline:
+            !(await isLastHead(tx, own)) ||
+            (await successors(tx, { suspended: 'left out' })).length > 0,
+        }
       : null;
     const asked = proposals.find(({ memberId }) => memberId === context.member.id);
     return {

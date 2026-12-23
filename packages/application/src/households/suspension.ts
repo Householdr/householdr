@@ -52,7 +52,7 @@ async function passHeadRole(tx: Transaction, householdId: string, clock: Clock) 
     .where(and(eq(members.role, 'head'), isCurrentMember));
   let newHead: string | null = null;
   if (heads.every(({ suspended }) => suspended)) {
-    const [next] = await successors(tx);
+    const [next] = await successors(tx, { suspended: 'left out' });
     if (!next) throw new Error('A household that isn’t paused has nobody to head it.');
     await becomeHead(tx, next.id);
     // By the rule, so by nobody, and without saying why (ADR-0018 §8, clarification).

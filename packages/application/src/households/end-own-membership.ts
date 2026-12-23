@@ -71,7 +71,7 @@ export async function endOwnMembership(
   let next: { id: string; named: boolean } | null = null;
   let closes = false;
   const candidates = (await isLastHead(tx, self))
-    ? await successors(tx, { ifNobodyElse: 'suspended' })
+    ? await successors(tx, { suspended: 'if nobody else' })
     : null;
   const named = successor === null ? undefined : candidates?.find(({ id }) => id === successor);
   if (named) next = { id: named.id, named: true };

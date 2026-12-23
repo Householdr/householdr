@@ -114,7 +114,7 @@ export async function leaveOptions(context: HouseholdContext): Promise<LeaveOpti
       .where(and(eq(members.id, self.id), isCurrentMember));
     if (!own) return { ok: false, error: 'not-allowed' };
     const candidates = (await isLastHead(tx, own))
-      ? await successors(tx, { ifNobodyElse: 'suspended' })
+      ? await successors(tx, { suspended: 'if nobody else' })
       : null;
     return {
       ok: true,

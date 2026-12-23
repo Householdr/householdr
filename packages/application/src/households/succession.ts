@@ -27,12 +27,12 @@ export async function isLastHead(tx: Transaction, member: Pick<Member, 'id' | 'r
  * The household's members who can become head when its last head leaves, or the one they named
  * declines, longest in it first (ADR-0018 §2, with its clarifications). Leaving and declining hold
  * the planning lock, as ending any membership does, so they are still members when the role passes.
- * One whose account is suspended isn't among them. Only leaving asks for those too, `ifNobodyElse`:
- * the household is then paused rather than closed (ADR-0018 §8, clarification).
+ * One whose account is suspended is left out. Only as the last head leaves are they named if there is
+ * nobody else: the household is then paused rather than closed (ADR-0018 §8, clarification).
  */
 export async function successors(
   tx: Transaction,
-  { ifNobodyElse }: { ifNobodyElse?: 'suspended' } = {},
+  { suspended: asked }: { suspended: 'left out' | 'if nobody else' },
 ) {
   const rows = await tx
     .select({
@@ -56,7 +56,7 @@ export async function successors(
       })),
     ).map(({ id, name }) => ({ id, name }));
   const free = candidates(rows.filter(({ suspended }) => !suspended));
-  return free.length === 0 && ifNobodyElse === 'suspended' ? candidates(rows) : free;
+  return free.length === 0 && asked === 'if nobody else' ? candidates(rows) : free;
 }
 
 /** The answer of a member the last head named head: they take it on, or decline it (CODE-12). */
@@ -106,7 +106,7 @@ export async function answerHeadRole(
     }
     // The role passes on unless another head remains.
     const lastHead = await isLastHead(tx, named);
-    const [next] = lastHead ? await successors(tx) : [];
+    const [next] = lastHead ? await successors(tx, { suspended: 'left out' }) : [];
     if (lastHead && !next) return { ok: false, error: 'only-adult' };
     await becomeAdult(tx, self.id);
     if (next) await becomeHead(tx, next.id);
