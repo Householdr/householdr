@@ -51,6 +51,8 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(shownAs.getByRole('radio', { name: 'Under your name, Alex' })).not.toBeChecked();
       await expect(page.getByRole('textbox')).toHaveCount(0);
       await expect(page.getByText(told)).toBeVisible();
+      await expect(page.getByText('What you still had to do goes to the others.')).toBeVisible();
+      await expect(page.getByText('To come back, you need a new invitation')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page);
 
       await page.getByRole('button', { name: 'Leave the household' }).click();
@@ -213,6 +215,9 @@ test('the last adult with an account is told that leaving closes the household, 
     page.getByText('without giving a reason. Nobody gets a message about it.'),
   ).toBeVisible();
   await expect(page.getByText('notice in the app')).toHaveCount(0);
+  // No one is left to take work over, or to invite them again.
+  await expect(page.getByText('goes to the others')).toHaveCount(0);
+  await expect(page.getByText('you need a new invitation')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Leave the household' })).toHaveCount(0);
   await expectAccessible(page, 'last adult');
 });

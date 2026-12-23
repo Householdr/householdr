@@ -175,8 +175,8 @@ export async function testAccounts(url: string) {
       return result.householdId;
     },
     /**
-     * Makes the account at `email` an adult member of household `householdId`, named `name`, as
-     * accepting an invitation will (ADR-0010 §5).
+     * Makes the account at `email` a member of household `householdId`, named `name`: an adult, as
+     * accepting an invitation will (ADR-0010 §5), or a head.
      */
     addMember: async (
       email: string,

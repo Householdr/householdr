@@ -36,8 +36,11 @@
     <p class="font-medium">{m['leave.last-adult']()}</p>
   {/if}
   <p>{leave.intro}</p>
-  <p>{m['leave.history']()}</p>
-  <p>{m['leave.rejoin']()}</p>
+  <!-- Neither holds once the household is closed: no one is left to take work over or invite. -->
+  {#if !leave.closes}
+    <p>{m['leave.history']()}</p>
+    <p>{m['leave.rejoin']()}</p>
+  {/if}
   <form method="POST" use:enhance class="flex flex-col gap-6">
     {#if leave.successors}
       <fieldset class="flex min-w-0 flex-col gap-2">
