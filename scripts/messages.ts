@@ -24,6 +24,29 @@ function keys(catalogue: Catalogue) {
   return Object.keys(catalogue.messages).filter((key) => key !== '$schema');
 }
 
+const jsonToken = /"(?:[^"\\]|\\.)*"|[{}:]/g;
+
+/**
+ * The keys an object in the JSON `text` has more than once. `JSON.parse` keeps the last of them, so
+ * a message would silently take the place of another (ADR-0016 §4).
+ */
+export function repeatedKeys(text: string): string[] {
+  const repeated = new Set<string>();
+  const open: Set<string>[] = [];
+  let last = '';
+  for (const [token] of text.matchAll(jsonToken)) {
+    if (token === '{') open.push(new Set());
+    else if (token === '}') open.pop();
+    else if (token === ':') {
+      const key = JSON.parse(last) as string;
+      const seen = open.at(-1);
+      if (seen?.has(key)) repeated.add(key);
+      seen?.add(key);
+    } else last = token;
+  }
+  return [...repeated];
+}
+
 /**
  * Checks that every maintained language has every message of the base language, with the same
  * placeholders, and that every message has a note for translators (ADR-0016 §3, §4).
