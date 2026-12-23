@@ -1685,6 +1685,8 @@
   "email.account-unlinked.subject": "Je Householdr-account is losgekoppeld van een huishouden",
   "email.account-unlinked.done": "Een hoofd van een huishouden heeft je account net losgekoppeld van je profiel daar, of een ander account is aangesloten met een nieuwe uitnodiging ervoor. Je ziet dat huishouden niet meer. Je account, je andere huishoudens en de kinderen waarvan je ouder of voogd bent, blijven zoals ze zijn.",
   "email.account-unlinked.not-you": "Had je dit niet verwacht? Vraag het aan een hoofd van dat huishouden. Die kan je opnieuw uitnodigen.",
+  "email.account-unlinked.own": "Was dit je eigen profiel, dan kan wie deze Householdr beheert je je gegevens ervan geven.",
+  "email.account-unlinked.ask": "Vraag je gegevens op",
   "activity.account-unlinked": [
     {
       "declarations": ["input who", "input actor", "input subject"],

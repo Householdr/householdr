@@ -1685,6 +1685,8 @@
   "email.account-unlinked.subject": "Your Householdr account was unlinked from a household",
   "email.account-unlinked.done": "A head of a household just unlinked your account from your profile there, or another account joined with a new invitation to it. You no longer see that household. Your account, your other households and the children you are a guardian of stay as they are.",
   "email.account-unlinked.not-you": "Didn’t you expect this? Ask a head of that household. They can invite you again.",
+  "email.account-unlinked.own": "If this was your own profile, whoever runs this Householdr can give you your data from it.",
+  "email.account-unlinked.ask": "Ask for your data",
   "activity.account-unlinked": [
     {
       "declarations": ["input who", "input actor", "input subject"],

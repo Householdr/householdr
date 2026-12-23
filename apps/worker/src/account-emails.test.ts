@@ -572,6 +572,13 @@ describe('the account-unlinked e-mail (ADR-0010 §5, ADR-0030 §3)', () => {
     expect(subject).toBe('Your Householdr account was unlinked from a household');
     expect(text).toContain('You no longer see that household. Your account, your other households');
     expect(text).toContain('Ask a head of that household. They can invite you again.');
+    expect(text).toContain('whoever runs this Householdr can give you your data from it.');
     expect(html).not.toContain('<a ');
+  });
+
+  it('links where to ask for their data, if the instance has a contact', () => {
+    const contact = 'mailto:abuse@example.org';
+    const { text } = written({ kind: 'account-unlinked', to: 'sam@example.org' }, contact);
+    expect(text).toContain(`Ask for your data:\n${contact}`);
   });
 });

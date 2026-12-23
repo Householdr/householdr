@@ -4910,6 +4910,14 @@
     "note": "For someone who didn't expect the account-unlinked e-mail.",
     "needsReview": ["nl"]
   },
+  "email.account-unlinked.own": {
+    "note": "For someone whose own profile it was, in the account-unlinked e-mail: they no longer see the household, so its data isn't in 'Download my data'. The instance's contact is linked after it when it has one (ADR-0010 §5, ADR-0018 §2, clarifications).",
+    "needsReview": ["nl"]
+  },
+  "email.account-unlinked.ask": {
+    "note": "Text of the link to the instance's contact, after email.account-unlinked.own; only when the instance has one.",
+    "needsReview": ["nl"]
+  },
   "activity.account-unlinked": {
     "note": "Activity log entry: {actor} unlinked an account from {subject}'s profile, or invited them again and another account joined (ADR-0018 §5). {who} picks the wording: 'you' when the reader did it, 'to-you' when it is the reader's profile, who joined with another account since, '*' otherwise.",
     "needsReview": ["nl"]
