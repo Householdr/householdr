@@ -4699,6 +4699,14 @@
     "note": "A notification for an adult whom a head asked to become head (ADR-0014 §2, ADR-0010 §3, clarifications). Past tense, as it stays in the list after the question was answered or withdrawn. Never says who asked. Pushed, or e-mailed. A link to the household's page, where they answer.",
     "needsReview": ["nl"]
   },
+  "activity.member-succeeded": {
+    "note": "Activity log: someone became head by the rule of ADR-0018 §2, which nobody did. {subject}: their name.",
+    "needsReview": ["nl"]
+  },
+  "activity.member-succeeded-you": {
+    "note": "Activity log: the reader became head by the rule of ADR-0018 §2.",
+    "needsReview": ["nl"]
+  },
   "activity.member-promoted": {
     "note": "Activity log entry: {subject} became head, as proposed by {actor} (ADR-0018 §5). {who} picks the wording: 'you' when the reader proposed them, 'to-you' when the reader became head, '*' otherwise.",
     "needsReview": ["nl"]

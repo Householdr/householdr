@@ -73,6 +73,36 @@ export const accounts = auth.table(
   ],
 );
 
+/** Why the operator suspended an account: a fixed list, without free text (ADR-0012 §2). */
+export const suspensionReasons = ['taken-over', 'lost-access', 'misuse'] as const;
+export type SuspensionReason = (typeof suspensionReasons)[number];
+
+/**
+ * The operator's log of suspended accounts (ADR-0012 §2, §5, ADR-0018 §8, clarifications). An account
+ * is suspended while its suspension hasn't ended (`account_suspended`). Kept until a year after it
+ * ended; the account's id goes with the account, the case number stays.
+ */
+export const suspensions = auth.table(
+  'suspensions',
+  {
+    id: key(),
+    accountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
+    reason: text().$type<SuspensionReason>().notNull(),
+    caseNumber: text().notNull(),
+    suspendedAt: timestamp({ withTimezone: true }).notNull(),
+    endedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    // An account is suspended once at a time.
+    uniqueIndex('suspensions_open')
+      .on(t.accountId)
+      .where(sql`${t.endedAt} is null`),
+    index('suspensions_account').on(t.accountId),
+    check('suspensions_reason', sql`${t.reason} in ('taken-over', 'lost-access', 'misuse')`),
+    check('suspensions_case_number', sql`${t.caseNumber} ~ '^[A-Za-z0-9-]{1,40}$'`),
+  ],
+);
+
 /** A way to sign in to an account, such as a password (ADR-0010 §2): the library's `account`. */
 export const credentials = auth.table(
   'credentials',

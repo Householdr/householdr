@@ -1614,6 +1614,8 @@
   "security.confirm-intro-head": "Iemand vragen om hoofd te worden en zelf stoppen als hoofd kunnen alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug naar je huishouden.",
   "security.confirmed-head": "Bevestigd. De komende 10 minuten kun je iemand vragen om hoofd te worden of stoppen als hoofd zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden.",
   "notifications.head-proposed": "Je bent gevraagd om hoofd van het huishouden te worden.",
+  "activity.member-succeeded": "{subject} is hoofd geworden, als de volwassene die het langst in het huishouden zit.",
+  "activity.member-succeeded-you": "Je bent hoofd geworden, als de volwassene die het langst in het huishouden zit.",
   "activity.member-promoted": [
     {
       "declarations": ["input who", "input actor", "input subject"],

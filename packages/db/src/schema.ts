@@ -457,6 +457,8 @@ export type ActivityAction =
    * the head who proposed them.
    */
   | 'member.promoted'
+  /** They became head by the rule, not by anyone's doing (ADR-0018 §2, §8, clarification). */
+  | 'member.succeeded'
   /**
    * Once it has started, a head corrected the profile of its subject: a name, role or birth date,
    * never which or to what (ADR-0012 §6, ADR-0018 §5).
@@ -492,7 +494,7 @@ const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given
 const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.picked-up',
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
-  'member.promoted', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected'`);
+  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected'`);
 
 /**
  * What was set before the household started, which its start entry lists
@@ -601,7 +603,7 @@ export const activityLog = pgTable(
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
-        'swap.answered', 'profile.corrected', 'member.promoted')`,
+        'swap.answered', 'profile.corrected', 'member.promoted', 'member.succeeded')`,
     ),
     // The actions about a task name it, and only they.
     check(

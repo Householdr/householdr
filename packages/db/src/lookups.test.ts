@@ -1,12 +1,13 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { accounts } from './auth-schema';
+import { accounts, suspensions } from './auth-schema';
 import { inHousehold, type Database } from './connection';
 import {
   accountDataHouseholds,
   accountHouseholds,
   closedHouseholds,
   deletedProfileHouseholds,
+  householdPaused,
   invitationHousehold,
   openHouseholds,
   startedHouseholds,
@@ -157,14 +158,38 @@ describe('invitationHousehold (ADR-0010 §5)', () => {
 
 describe('startedHouseholds (ADR-0007 §2, ADR-0008 §10)', () => {
   it('finds the households past setup, and none in setup', async () => {
-    const inSetup = await newHousehold();
-    const started = await newHousehold();
+    const inSetup = await newHousehold(await newAccount());
+    const started = await newHousehold(await newAccount());
     await inHousehold(db, started, (tx) =>
       tx.update(households).set({ firstPlanWeek: '2026-10-12' }),
     );
     const found = await db.transaction((tx) => startedHouseholds(tx));
     expect(found).toContain(started);
     expect(found).not.toContain(inSetup);
+  });
+
+  it('leaves out a household while no adult in it has an account that isn’t suspended', async () => {
+    const account = await newAccount();
+    const paused = await newHousehold(account);
+    const goesOn = await newHousehold(account, await newAccount());
+    for (const id of [paused, goesOn]) {
+      await inHousehold(db, id, (tx) =>
+        tx.update(households).set({ firstPlanWeek: '2026-10-12' }),
+      );
+    }
+    const suspendedAt = new Date('2026-10-08T08:00:00Z');
+    await db
+      .insert(suspensions)
+      .values({ accountId: account, reason: 'taken-over', caseNumber: '1', suspendedAt });
+    expect(await startedHouseholds(db)).toContain(goesOn);
+    expect(await startedHouseholds(db)).not.toContain(paused);
+    expect(await inHousehold(db, paused, (tx) => householdPaused(tx, paused))).toBe(true);
+    await db
+      .update(suspensions)
+      .set({ endedAt: new Date('2026-10-09T08:00:00Z') })
+      .where(eq(suspensions.accountId, account));
+    expect(await startedHouseholds(db)).toContain(paused);
+    expect(await inHousehold(db, paused, (tx) => householdPaused(tx, paused))).toBe(false);
   });
 });
 

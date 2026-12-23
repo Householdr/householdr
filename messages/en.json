@@ -1614,6 +1614,8 @@
   "security.confirm-intro-head": "Asking someone to become head and stepping down as head ask for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your household.",
   "security.confirmed-head": "Confirmed. For the next 10 minutes, you can ask someone to become head or step down without confirming again. Go back to your household to do that.",
   "notifications.head-proposed": "You were asked to become head of the household.",
+  "activity.member-succeeded": "{subject} became head, as the adult who has been in the household longest.",
+  "activity.member-succeeded-you": "You became head, as the adult who has been in the household longest.",
   "activity.member-promoted": [
     {
       "declarations": ["input who", "input actor", "input subject"],

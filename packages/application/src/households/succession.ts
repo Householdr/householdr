@@ -1,4 +1,4 @@
-import { inHousehold, members, type Transaction } from '@householdr/db';
+import { accountSuspended, inHousehold, members, type Transaction } from '@householdr/db';
 import { can, headCandidates, type Member } from '@householdr/domain';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -36,11 +36,16 @@ export async function successors(tx: Transaction) {
       role: members.role,
       accountId: members.accountId,
       joinedAt: members.joinedAt,
+      suspended: accountSuspended(members.accountId),
     })
     .from(members)
     .where(isCurrentMember);
+  // One whose account is suspended only while there is nobody else: the household is then paused
+  // rather than closed (ADR-0018 §8, clarification).
+  const free = rows.filter(({ suspended }) => !suspended);
+  const someone = free.some(({ role, accountId }) => role === 'adult' && accountId !== null);
   return headCandidates(
-    rows.map((row) => ({
+    (someone ? free : rows).map((row) => ({
       id: row.id,
       name: row.name,
       role: row.role,
