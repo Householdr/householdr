@@ -6,6 +6,7 @@ import {
   ledgerEntries,
   members,
   schedules,
+  taskConstraints,
   tasks,
   type Database,
   type Transaction,
@@ -23,6 +24,7 @@ import { removeMember } from '../households/remove-member';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { changeShare } from '../shares/shares';
 import { addTask } from '../tasks/add-task';
+import { editTask } from '../tasks/edit-task';
 import { removeTask } from '../tasks/remove-task';
 import { lockWaits } from '../testing';
 import { draftPlan } from './draft-plan';
@@ -46,11 +48,8 @@ afterAll(() => close());
 const week = '2026-10-12';
 const blocked = (count: number) => expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(count);
 
-/**
- * Robin's household with Kim, an adult without an account, and one weekly chore, given to `whose`
- * in the plan published for `week`, on Wednesday 14 October.
- */
-const published = async (whose: 'robin' | 'kim') => {
+/** Robin's household with Kim, an adult without an account. */
+const withKim = async () => {
   const h = await plannedHousehold(db);
   const [added] = await h.inIt((tx) =>
     tx
@@ -64,16 +63,24 @@ const published = async (whose: 'robin' | 'kim') => {
       .returning({ id: members.id }),
   );
   if (!added) throw new Error('No Kim');
-  const kim = added.id;
+  return { ...h, kim: added.id, recent: { ...h.head, recentSignIn: true } };
+};
+
+/**
+ * That household with one weekly chore, given to `whose` in the plan published for `week`, on
+ * Wednesday 14 October.
+ */
+const published = async (whose: 'robin' | 'kim') => {
+  const h = await withKim();
   await h.task('Vacuum', 30, 'weekly', '2026-10-14');
   await draftPlan(h.scheduler, { week });
-  const member = whose === 'kim' ? kim : h.robin;
+  const member = whose === 'kim' ? h.kim : h.robin;
   await h.inIt((tx) => tx.update(assignments).set({ memberId: member, cost: 30 }));
   await publishPlan(h.scheduler, { week });
   h.clock.advance({ hours: 6 * 24 });
   const [chore] = await h.inIt((tx) => tx.select().from(assignments));
   if (!chore) throw new Error('No assignment');
-  return { ...h, kim, chore, recent: { ...h.head, recentSignIn: true } };
+  return { ...h, chore };
 };
 
 /**
@@ -169,6 +176,45 @@ describe('two changes to one member at the same moment never deadlock', () => {
       removeMember(h.recent, { member: h.kim }),
     );
     expect(both).toMatchObject([done, done]);
+  });
+});
+
+describe('a task’s rule for a profile never deadlocks with another change to it (ADR-0001 §3)', () => {
+  /** A chore only Kim does, before any plan, and what makes it one Kim never does. */
+  const ruled = async () => {
+    const h = await withKim();
+    const taskId = await h.task('Vacuum', 30, 'weekly', '2026-10-14');
+    const rule = (constraint: 'bound' | 'excluded', version: number) =>
+      editTask(h.head, {
+        ...{ taskId, version, name: 'Vacuum', duration: 30, onMiss: 'roll over' },
+        ...{ frequency: 'weekly', start: '2026-10-14' },
+        constraints: [{ memberId: h.kim, constraint }],
+      });
+    expect(await rule('bound', 1)).toEqual({ ok: true });
+    return { ...h, exclude: () => rule('excluded', 2) };
+  };
+  const rules = (h: PlannedHousehold) =>
+    h.inIt((tx) => tx.select({ constraint: taskConstraints.constraint }).from(taskConstraints));
+
+  it('making its first invitation link', async () => {
+    const h = await ruled();
+    const both = await overlapping(h, holdHousehold, h.exclude, () =>
+      invite(h.head, { member: h.kim }),
+    );
+    expect(both).toMatchObject([done, done]);
+    expect(await rules(h)).toEqual([{ constraint: 'excluded' }]);
+  });
+
+  it('removing it, which deletes the rule with it, as nothing else keeps it', async () => {
+    const h = await ruled();
+    const both = await overlapping(
+      h,
+      (tx) => tx.select().from(taskConstraints).for('update'),
+      h.exclude,
+      () => removeMember(h.recent, { member: h.kim }),
+    );
+    expect(both).toMatchObject([done, done]);
+    expect(await rules(h)).toEqual([]);
   });
 });
 
