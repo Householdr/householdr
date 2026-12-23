@@ -2,6 +2,8 @@ import {
   answerSwap,
   completeOccurrence,
   draftPlan,
+  feedbackAsked,
+  giveFeedback,
   moveAssignment,
   proposeSwap,
   publishPlan,
@@ -119,12 +121,23 @@ const field = (form: FormData, name: string) => {
 };
 
 /**
- * What completing occurrence `occurrence` came to, for the page to show next to it. Who did it
+ * What completing occurrence `occurrence` came to, for the page to show next to it. Whether to ask
+ * the member how it was, which only this answer to their own form says (ADR-0003 §3b). Who did it
  * already, if someone did; whom its task's rules keep it from; why else it can't be done: closed,
  * gone, or not in this week's plan.
  */
-function completed(occurrence: string, result: Awaited<ReturnType<typeof completeOccurrence>>) {
-  if (result.ok) return { occurrence, completed: true };
+async function completed(
+  locals: App.Locals,
+  occurrence: string,
+  result: Awaited<ReturnType<typeof completeOccurrence>>,
+) {
+  if (result.ok) {
+    const { completionId } = result;
+    const ask =
+      locals.flags['completion-feedback'] &&
+      (await feedbackAsked(await householdContext(locals), completionId));
+    return { occurrence, completed: true, ...(ask && { ask: completionId }) };
+  }
   if (result.error === 'not-allowed') error(403);
   if (result.error === 'invalid') error(400);
   if (result.error === 'already-done') {
@@ -243,12 +256,29 @@ export const actions = {
     return fail(409, { swapProblem: result.error, swap });
   },
 
+  // How a task was for the member who just did it (ADR-0003 §3b).
+  feedback: async ({ locals, request }) => {
+    if (!locals.flags['completion-feedback']) error(404);
+    const context = await householdContext(locals);
+    const form = await request.formData();
+    const occurrence = field(form, 'occurrence');
+    const result = await giveFeedback(context, {
+      completion: field(form, 'completion'),
+      answer: field(form, 'answer'),
+    });
+    if (result.ok) return { occurrence, answeredFeedback: true };
+    if (result.error === 'not-allowed') error(403);
+    if (result.error === 'invalid') error(400);
+    // Undone in the meantime, or its task removed: the page shows what there is.
+    return fail(409, { occurrence, problem: 'feedback-gone' as const });
+  },
+
   // One tap: the member marks a task done that they did themselves (ADR-0006 §4).
   complete: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
     const occurrence = field(form, 'occurrence');
-    return completed(occurrence, await completeOccurrence(context, { occurrence }));
+    return completed(locals, occurrence, await completeOccurrence(context, { occurrence }));
   },
 
   // Done by the members chosen: on someone's behalf, picked up, or together (ADR-0006 §4).
@@ -262,7 +292,7 @@ export const actions = {
     if (!result.ok && result.error === 'invalid' && doers.length === 0) {
       return fail(400, { occurrence, problem: 'no-doers' as const });
     }
-    return completed(occurrence, result);
+    return completed(locals, occurrence, result);
   },
 
   // Undone within its week by whoever logged it, a member it credits, or a head (ADR-0006 §4).

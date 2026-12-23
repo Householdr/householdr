@@ -74,6 +74,16 @@ estimate. To keep friction low:
 Whether it appears at completion, at week's end, or both is a UX experiment, not part of this decision;
 the model accepts it either way.
 
+> **Clarification (2026-12-24):** the question comes **right after a member marks a recurring task
+> done that they did themselves**, under that task, and never when someone logs it for them.
+>
+> - It is asked about roughly half of these, drawn at random, about **three a plan week** at most,
+>   and only while the estimate of that task is still uncertain for them.
+> - It never holds anything up: it is gone once the page is opened again. That it was asked or
+>   skipped is **not stored**, and nobody else learns of it, or of the answer (§5).
+> - There is one answer for each completion. Undoing the completion removes its answer too, and the
+>   next plan goes by what is left.
+
 **c. Household baseline (head only).** In the task editor the head can set a task's burden for the
 household directly, replacing the global seed. This moves the **prior** every member's estimate starts
 from and is pulled towards; it does not overwrite any member's own evidence. A member who has never

@@ -7,6 +7,7 @@ import {
   completionCredits,
   completions,
   credentials,
+  feedback,
   headProposals,
   households,
   inHousehold,
@@ -213,6 +214,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'id household_id member_id',
     why: 'ids',
   },
+  'public.feedback': {
+    in: 'completion_id answer answered_at',
+    out: 'id household_id member_id estimate',
+    why: 'ids, and where the estimate stood then, which only the fit needs',
+  },
   'public.notifications': {
     in: 'kind at week',
     out: 'id household_id member_id push_after email_after same_day_after given push_counted email_counted swap_id changed reminded subject_id',
@@ -293,7 +299,11 @@ interface Membership {
   completions: unknown[];
   activity: unknown[];
   swaps: unknown[];
-  burdens: { answers: unknown[]; estimates: { task: string; burden: number }[] };
+  burdens: {
+    answers: unknown[];
+    feedback: unknown[];
+    estimates: { task: string; burden: number }[];
+  };
 }
 
 /** A catalogue task's name in words, as the worker says it. */
@@ -491,6 +501,14 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
       await tx
         .insert(comparisons)
         .values({ ...own, harderTaskId: windows, easierTaskId: h.dishes, answeredAt: at });
+      const [done] = await tx.select({ id: completions.id }).from(completions);
+      await tx.insert(feedback).values({
+        ...own,
+        completionId: done?.id ?? '',
+        answer: 'harder',
+        estimate: 0,
+        answeredAt: at,
+      });
       await tx
         .insert(ledgerEntries)
         .values({ ...own, kind: 'settlement', week: thisWeek, change: 12.5, at });
@@ -555,7 +573,10 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         },
       ],
       ledger: [{ kind: 'settlement', week: thisWeek, points: 12.5, postedAt: '2026-10-08' }],
-      burdens: { answers: [{ harder: 'Windows', easier: 'Dishes', answeredAt: then }] },
+      burdens: {
+        answers: [{ harder: 'Windows', easier: 'Dishes', answeredAt: then }],
+        feedback: [{ task: 'Dishes', answer: 'harder', answeredAt: then }],
+      },
       notifications: [{ kind: 'plan.published', week: thisWeek, at: '2026-10-08' }],
     });
     // The dishes from Thursday to Sunday, in this week's plan.
@@ -783,7 +804,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         points: null,
       },
     ]);
-    expect(membership?.burdens).toMatchObject({ answers: [] });
+    expect(membership?.burdens).toMatchObject({ answers: [], feedback: [] });
     const text = JSON.stringify(file.households);
     for (const theirs of ['robin-', '"percent":3', '2027-02', '98.75', '06:07', '08:11']) {
       expect(text).not.toContain(theirs);
@@ -986,7 +1007,7 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
             leftOn: '2026-10-08',
             shownAs: 'former member',
             completions: [{ task: 'Dishes', loggedBy: { me: true }, doneBy: [{ me: true }] }],
-            burdens: { answers: [], estimates: [] },
+            burdens: { answers: [], feedback: [], estimates: [] },
             activity: [],
           },
         ],

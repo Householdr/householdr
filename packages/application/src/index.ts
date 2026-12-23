@@ -20,6 +20,7 @@ export {
 } from './households/activity';
 export { answerComparison } from './burdens/answer-comparison';
 export { comparisonGame, type ComparedTask } from './burdens/comparison-game';
+export { feedbackAsked, giveFeedback } from './burdens/feedback';
 export {
   answerFirstRound,
   firstRounds,

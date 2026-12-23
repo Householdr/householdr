@@ -4,6 +4,7 @@ import {
   comparisons,
   completionCredits,
   completions,
+  feedback,
   invitations,
   ledgerEntries,
   members,
@@ -164,6 +165,7 @@ export async function endMembership(
 
   // Burden evidence goes when the member leaves (ADR-0012 §5), as does an invitation link.
   await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));
+  await tx.delete(feedback).where(eq(feedback.memberId, memberId));
   await tx.delete(invitations).where(eq(invitations.memberId, memberId));
   const today = householdDate(now, planning.calendar.timeZone).toString();
   await tx

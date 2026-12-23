@@ -1,6 +1,7 @@
 import {
   accountEmails,
   comparisons,
+  feedback,
   members,
   notifications,
   occurrences,
@@ -53,6 +54,7 @@ export async function endAccountLink(
     })
     .where(eq(members.id, memberId));
   await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));
+  await tx.delete(feedback).where(eq(feedback.memberId, memberId));
   await tx.delete(notifications).where(eq(notifications.memberId, memberId));
   await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
   await dropHeadProposals(tx, memberId);

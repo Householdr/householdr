@@ -1931,5 +1931,14 @@
   "how-it-works.child-points": "Je krijgt punten voor de taken die je doet. Is er een niet gelukt? Dat is oké. Niemand krijgt straf: je haalt het later in.",
   "how-it-works.child-comparisons": "De app vraagt je welke van twee taken zwaarder is. Ze toont jouw antwoorden aan niemand anders, ook niet aan je ouders. Deel je een tablet? Dan kunnen anderen daar meekijken.",
   "how-it-works.child-privacy": "De app bewaart dingen zoals je naam, je verjaardag, je taken en je antwoorden. Iedereen thuis kan de planning zien en wat jij deed. Er is geen reclame.",
-  "how-it-works.child-install": "Wil je herinneringen? Vraag een volwassene om Householdr op je beginscherm te zetten."
+  "how-it-works.child-install": "Wil je herinneringen? Vraag een volwassene om Householdr op je beginscherm te zetten.",
+  "plan.completed-ask": "{task} staat als gedaan. Als je wilt, kun je eronder zeggen hoe zwaar het was.",
+  "plan.feedback-question": "Hoe zwaar was “{task}” deze keer?",
+  "plan.feedback-private": "Alleen jij ziet je antwoord. Het telt mee vanaf de volgende planning.",
+  "plan.feedback-easier": "Lichter dan anders",
+  "plan.feedback-usual": "Zoals anders",
+  "plan.feedback-harder": "Zwaarder dan anders",
+  "plan.feedback-skip": "Overslaan",
+  "plan.feedback-saved": "Bedankt, je antwoord is bewaard.",
+  "plan.feedback-gone": "“{task}” staat niet meer als gedaan, dus er viel niets meer te beantwoorden."
 }

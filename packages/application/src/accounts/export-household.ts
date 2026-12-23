@@ -5,6 +5,7 @@ import {
   comparisons,
   completionCredits,
   completions,
+  feedback,
   headProposals,
   households,
   ledgerEntries,
@@ -455,11 +456,12 @@ async function headProposalsOf(tx: Transaction, context: Household, id: string) 
 }
 
 /**
- * The member's own answers in the comparison game, and the burdens they lead to. Those of a former
+ * The member's own answers in the comparison game, how tasks were for them right after they did them
+ * (ADR-0003 §3b), and the burdens these lead to. Those of a former
  * member went as they left (ADR-0012 §5).
  */
 async function burdensOf(tx: Transaction, context: Household, member: MemberRow) {
-  if (member.leftAt !== null) return { answers: [], estimates: [] };
+  if (member.leftAt !== null) return { answers: [], feedback: [], estimates: [] };
   const harder = alias(tasks, 'harder');
   const easier = alias(tasks, 'easier');
   const list = await burdenTasks(tx, context.today);
@@ -481,6 +483,24 @@ async function burdensOf(tx: Transaction, context: Household, member: MemberRow)
       harder: context.task(taskNameOf(answer.harder)),
       easier: context.task(taskNameOf(answer.easier)),
       answeredAt: context.when(answer.answeredAt, true),
+    })),
+    feedback: (
+      await tx
+        .select({
+          task: namedBy(tasks),
+          answer: feedback.answer,
+          answeredAt: feedback.answeredAt,
+        })
+        .from(feedback)
+        .innerJoin(completions, eq(completions.id, feedback.completionId))
+        .innerJoin(occurrences, eq(occurrences.id, completions.occurrenceId))
+        .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+        .where(eq(feedback.memberId, member.id))
+        .orderBy(asc(feedback.answeredAt))
+    ).map(({ task, answer, answeredAt }) => ({
+      task: context.task(taskNameOf(task)),
+      answer,
+      answeredAt: context.when(answeredAt, true),
     })),
     estimates: list.map((task) => ({
       task: context.task(task),
