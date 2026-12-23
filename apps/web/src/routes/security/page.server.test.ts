@@ -78,7 +78,6 @@ const on = {
   'two-factor': false,
   'push-notifications': true,
   'morning-email': true,
-  'plan-change-notifications': false,
   reminders: false,
   swaps: false,
   'profile-corrections': false,

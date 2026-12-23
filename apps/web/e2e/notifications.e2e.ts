@@ -12,7 +12,6 @@ const flags = {
   'sign-in': true,
   onboarding: true,
   swaps: true,
-  'plan-change-notifications': true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {

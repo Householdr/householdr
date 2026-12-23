@@ -59,10 +59,6 @@ const [monday, tuesday, sunday] = ['2026-10-12', '2026-10-13', '2026-10-18'] as 
 const monday10 = at('2026-10-12T08:00:00Z');
 const tuesdayMorning = at('2026-10-13T05:30:00Z');
 
-const flags = {
-  'plan-change-notifications': true,
-};
-
 /** Cooking, daily from 17:00 to 19:00, a task at set times (ADR-0004 §4). */
 const cook = {
   name: 'Cook',
@@ -99,7 +95,7 @@ const household = async ({ published = true } = {}) => {
   const context: MorningEmailContext = {
     db,
     clock: h.clock,
-    flags: settableFlags(flags),
+    flags: settableFlags(),
     pushOffered: true,
   };
   const account = async (member: string) => {
@@ -240,7 +236,7 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
 
   it('waits for the morning with a task that morning’s e-mail listed for them', async () => {
     const { h, context } = await household();
-    const listing = { ...context, flags: settableFlags({ ...flags, reminders: true }) };
+    const listing = { ...context, flags: settableFlags({ reminders: true }) };
     await give(h, h.alex, 'Cook', monday);
     await h.inIt((tx) => tx.update(members).set({ remindersEmailAfter: new Date(0) }));
     const job = { household: h.householdId, member: h.alex };
@@ -256,7 +252,7 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
 
   it('waits for the next morning e-mail while they can’t (ADR-0005 §3)', async () => {
     const { h, context } = await household();
-    const listing = { ...context, flags: settableFlags({ ...flags, reminders: true }) };
+    const listing = { ...context, flags: settableFlags({ reminders: true }) };
     await h.inIt((tx) => tx.update(members).set({ remindersEmailAfter: new Date(0) }));
     // Until the end of Tuesday, so also as Tuesday's e-mail comes.
     expect(await reportUnavailable(h.adult, { member: h.alex, lastDay: tuesday })).toEqual({
@@ -608,7 +604,7 @@ describe('the daily ceiling (ADR-0014 §4–§5, clarifications)', () => {
       await withPush(alex.id);
       await choose(alex.id, { channels: { 'plan.changed': 'push-and-email' } });
       await sendBefore(alex.id, sent);
-      const released = { ...context, flags: settableFlags({ ...flags, reminders: true }) };
+      const released = { ...context, flags: settableFlags({ reminders: true }) };
       // Its push still leaves them room, so it is dropped; the e-mail then goes on its own.
       const pushed = await preparePush(released, job);
       return [pushed !== null, (await prepareSameDayEmail(released, job)) !== null];
@@ -742,14 +738,12 @@ describe('the jobs of same-day e-mails (ADR-0014 §7)', () => {
     return jobs.filter((j) => j.data.household === household).map((j) => j.data);
   };
 
-  it('are queued once a notification is ready, once, by its key, while released (CODE-20) and switched on', async () => {
+  it('are queued once a notification is ready, once, by its key, while switched on', async () => {
     const { h, context, job } = await given();
     const logger = recordingLogger();
-    for (const off of ['morning-email', 'plan-change-notifications']) {
-      const without = { ...context, flags: settableFlags({ ...flags, [off]: false }) };
-      await queueDueSameDayEmails({ ...without, queue, logger });
-      expect(await waitingFor(h.householdId)).toEqual([]);
-    }
+    const without = { ...context, flags: settableFlags({ 'morning-email': false }) };
+    await queueDueSameDayEmails({ ...without, queue, logger });
+    expect(await waitingFor(h.householdId)).toEqual([]);
     await queueDueSameDayEmails({ ...context, queue, logger });
     await queueDueSameDayEmails({ ...context, queue, logger });
     const theirs = (await waitingFor(h.householdId)).filter(
@@ -778,12 +772,12 @@ describe('the jobs of same-day e-mails (ADR-0014 §7)', () => {
     expect(new Set(logger.lines.map(({ fields }) => fields.household))).toEqual(new Set(refused));
   });
 
-  it('send none while it isn’t released: it waits for the morning e-mail', async () => {
+  it('send none while switched off: it waits for the morning e-mail', async () => {
     const { h, context } = await household({ published: false });
     await publishPlan(h.scheduler, { week });
-    const off = { ...context, flags: settableFlags() };
+    const off = { ...context, flags: settableFlags({ 'morning-email': false }) };
     expect(await prepareSameDayEmail(off, await jobOf(h, h.robin, 'plan.published'))).toBeNull();
-    expect(await nextMorning(h, off, h.robin)).toEqual(['plan.published']);
+    expect(await nextMorning(h, context, h.robin)).toEqual(['plan.published']);
   });
 
   it('try a failed one again in 5 minutes, or leave it to a morning e-mail that comes first', async () => {
