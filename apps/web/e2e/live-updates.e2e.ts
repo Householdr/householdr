@@ -376,6 +376,8 @@ test('a page whose stream is refused for good loads once more, after what is ope
   await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Who did it?' })).toBeVisible();
   await summary.click();
+  // Nor does a list change under the pointer.
+  await page.mouse.move(0, 0);
   await expect(page.getByText('Dishes')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('You can’t open this page');
   // The stream that ended, the one refused, and asking why.
