@@ -25,6 +25,12 @@ const section = (page: Page) => page.getByRole('region', { name: 'Two-factor aut
 const wrongCode = (key: string) => String((Number(totpCode(key)) + 1) % 1_000_000).padStart(6, '0');
 
 /**
+ * The code the app set up with `key` shows next, which works already: the one it showed as two-factor
+ * was turned on works once (ADR-0010 §2).
+ */
+const nextCode = (key: string) => totpCode(key, Temporal.Now.instant().add({ seconds: 30 }));
+
+/**
  * Turns two-factor on from the security page `page` shows, with the account's `password` (ADR-0028
  * §3): scans nothing, but reads the key the page shows for typing in. Returns the key and the
  * recovery codes.
@@ -221,7 +227,7 @@ for (const javaScriptEnabled of [true, false]) {
       }
       if (javaScriptEnabled) await expectAccessible(page, 'wrong code');
 
-      await page.getByLabel('Code from your authenticator app').fill(totpCode(key));
+      await page.getByLabel('Code from your authenticator app').fill(nextCode(key));
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page).toHaveURL('/security');
       await expect(section(page).getByRole('status')).toHaveText(
@@ -305,7 +311,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // The new password, and still the app's code after it.
       await password(page, { ...account, password: newPassword });
-      await page.getByLabel('Code from your authenticator app').fill(totpCode(key));
+      await page.getByLabel('Code from your authenticator app').fill(nextCode(key));
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page).toHaveURL('/security');
     });
@@ -342,7 +348,7 @@ for (const javaScriptEnabled of [true, false]) {
       await form.getByLabel('Your current password').fill(account.password);
       await form
         .getByLabel('Code from your authenticator app, or a recovery code')
-        .fill(totpCode(key));
+        .fill(nextCode(key));
       await form.getByRole('button', { name: 'Turn off two-factor authentication' }).click();
       await expect(section(page).getByRole('status')).toHaveText(
         'Two-factor authentication is off.',
@@ -410,7 +416,7 @@ test('keeps it on for a head without a passkey, and says why (ADR-0010 §3)', as
   await section(page).getByRole('button', { name: 'Turn off two-factor authentication' }).click();
   const form = section(page).getByRole('form', { name: 'Turn off two-factor authentication' });
   await form.getByLabel('Your current password').fill(account.password);
-  await form.getByLabel('Code from your authenticator app, or a recovery code').fill(totpCode(key));
+  await form.getByLabel('Code from your authenticator app, or a recovery code').fill(nextCode(key));
   await form.getByRole('button', { name: 'Turn off two-factor authentication' }).click();
   const summary = page.getByRole('region', { name: 'Two-factor authentication didn’t change' });
   await expect(summary).toContainText('As a head of a household, you need two factors to sign in.');

@@ -22,6 +22,7 @@ import {
   accounts,
   assignments,
   connect,
+  forgetCount,
   households,
   inHousehold,
   members,
@@ -49,6 +50,7 @@ import { sessionCookie, type Session } from './sessions';
 import type { Client, SignInContext } from './sign-in';
 import type { TotpKeys } from './totp-keys';
 import { finishTwoFactor, startTwoFactor, type TwoFactorContext } from './two-factor';
+import { usedCodeKey } from './two-factor-sign-in';
 
 /** What signs in to an account in tests. */
 export interface TestAccount {
@@ -476,8 +478,9 @@ export function totpCode(key: string, at: Temporal.Instant = Temporal.Now.instan
 
 /**
  * Turns two-factor on for the account of `session`, signed in with `cookie`, the way the security
- * page does, with `factor` and a code from the setup's key (ADR-0010 §2, ADR-0028 §3). Returns the
- * key, the recovery codes, and the session that replaced this one with its cookie.
+ * page does, with `factor` and a code from the setup's key (ADR-0010 §2, ADR-0028 §3). As if that was
+ * a while ago, the code isn't remembered as used, so a test can go on with the one the app shows now.
+ * Returns the key, the recovery codes, and the session that replaced this one with its cookie.
  */
 export async function turnOnTestTwoFactor(
   context: TwoFactorContext,
@@ -489,14 +492,10 @@ export async function turnOnTestTwoFactor(
   if (!started.ok) throw new Error(`Not started: ${started.error}`);
   const headers = new Headers({ cookie: `${cookie.name}=${encodeURIComponent(cookie.value)}` });
   const { key } = started.setup;
-  const finished = await finishTwoFactor(
-    context,
-    session,
-    headers,
-    { key, code: totpCode(key) },
-    factor,
-  );
+  const code = totpCode(key);
+  const finished = await finishTwoFactor(context, session, headers, { key, code }, factor);
   if (!finished.ok) throw new Error(`Not finished: ${finished.error}`);
+  await forgetCount(context.db, usedCodeKey(context, session.accountId, code));
   const replaced = finished.cookies.find(({ name }) => name === sessionCookie);
   if (!replaced) throw new Error('No new session');
   const { recoveryCodes, session: now } = finished;

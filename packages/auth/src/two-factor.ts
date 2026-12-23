@@ -13,7 +13,7 @@ import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { holdAccount, whileSignedIn } from './holds';
 import type { PasskeysContext } from './passkeys';
 import { currentSession, type Session } from './sessions';
-import { appCode } from './two-factor-sign-in';
+import { appCode, useAppCode } from './two-factor-sign-in';
 
 /**
  * What turning two-factor on and off needs from the app: the same as changing passkeys, which
@@ -204,7 +204,7 @@ type FinishResult =
  * Finishes turning two-factor on, with one of the account's factors (ADR-0028 §3), the key of the
  * setup the page showed, and a code from the app that was set up with it, which the library checks:
  * from then on, a password sign-in asks for a code too, and the library starts a new session in
- * place of this one. It makes ten recovery codes, shown this once, and e-mails the member that
+ * place of this one. That code is used up, as one at sign-in is. It makes ten recovery codes, shown this once, and e-mails the member that
  * two-factor was turned on, in one change (ADR-0010 §2, ADR-0014 §2, §7).
  */
 export async function finishTwoFactor(
@@ -243,6 +243,9 @@ export async function finishTwoFactor(
       }
       throw error;
     }
+    // Used now, so it doesn't sign in as well (ADR-0010 §2). No other request can use it before this
+    // change is done, as two-factor is off until then.
+    await useAppCode({ ...context, db: tx }, session.accountId, code.output);
     const cookies = cookiesFrom(set);
     const replaced = await currentSession(
       auth,

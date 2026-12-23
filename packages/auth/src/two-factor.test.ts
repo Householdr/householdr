@@ -192,6 +192,26 @@ describe('turning two-factor on (ADR-0010 §2)', () => {
     expect(await waiting(person.session.accountId)).toEqual(['two-factor-on']);
   });
 
+  it('uses up the code that finishes it: signing in needs the next one', async () => {
+    const person = await signedIn();
+    const started = await startTwoFactor(context, person.session);
+    if (!started.ok) throw new Error(started.error);
+    const { key } = started.setup;
+    const now = Temporal.Now.instant();
+    const code = totpCode(key, now);
+    const finished = await finishTwoFactor(
+      context,
+      person.session,
+      headersWith(person.cookie),
+      { key, code },
+      testPasswordFactor(password),
+    );
+    expect(finished.ok).toBe(true);
+    expect(await signInWith(person.email, { code })).toEqual({ ok: false, error: 'incorrect' });
+    const following = totpCode(key, now.add({ seconds: 30 }));
+    expect(await signInWith(person.email, { code: following })).toMatchObject({ ok: true });
+  });
+
   it('replaces this session with a new one on the same device', async () => {
     const person = await signedIn();
     const on = await turnOnTestTwoFactor(

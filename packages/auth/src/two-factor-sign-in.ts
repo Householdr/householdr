@@ -1,4 +1,12 @@
-import { accounts, countAllowed, countAttempt, forgetCount, withdrawAttempt } from '@householdr/db';
+import {
+  accounts,
+  countAllowed,
+  countAttempt,
+  forgetCount,
+  withdrawAttempt,
+  type Database,
+  type Transaction,
+} from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -86,16 +94,23 @@ export async function countCodeAttempt(
   return { key, attempt };
 }
 
+/** The key a used code of the account's app is remembered by, without the code itself. */
+export const usedCodeKey = (
+  context: Pick<SignInContext, 'counterKey'>,
+  accountId: string,
+  code: string,
+) => context.counterKey('two-factor:code', `${accountId}\n${code}`);
+
 /**
  * Marks a code from the account's app as used before it is checked, so two requests can't both
  * get in with it: the key to unmark it by if it turns out wrong, or null if it was used already.
  */
 export async function useAppCode(
-  context: Pick<SignInContext, 'db' | 'clock' | 'counterKey'>,
+  context: Pick<SignInContext, 'clock' | 'counterKey'> & { db: Database | Transaction },
   accountId: string,
   code: string,
 ) {
-  const used = context.counterKey('two-factor:code', `${accountId}\n${code}`);
+  const used = usedCodeKey(context, accountId, code);
   const fresh = [{ key: used, max: 1, window: usedCodeRemembered }];
   const allowed = await context.db.transaction((tx) =>
     countAllowed(tx, fresh, context.clock.now()),
