@@ -6,6 +6,7 @@ import { createAuth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
 import { accountInTheMaking, signUpLinkId, type AccountInTheMaking } from './links';
+import { recordSignIn } from './security-records';
 import type { Client, SignInContext } from './sign-in';
 
 /** The instance's own terms: where to read them, and their version (ADR-0021 §5, clarification). */
@@ -92,9 +93,9 @@ type CreateAccountResult =
  * challenge of `signUpPasskeyOptions` (ADR-0010 §1, §3, clarifications), and lets `joined` create
  * what the account comes with (a household, or a membership) in the same transaction: the account
  * with its confirmed address, culture and accepted terms, its passkey named after its device, its
- * session, and the link used up. On any failure, none of it is kept; `joined` throws `NotCreated`
- * to say why. The passkey is the account's first, part of creating it, so no e-mail says one was
- * added (ADR-0010 §2).
+ * session, the record of this first sign-in (ADR-0012 §2), and the link used up. On any failure,
+ * none of it is kept; `joined` throws `NotCreated` to say why. The passkey is the account's first,
+ * part of creating it, so no e-mail says one was added (ADR-0010 §2).
  */
 export async function createAccountWithPasskey(
   context: PasskeySignUpContext,
@@ -102,7 +103,7 @@ export async function createAccountWithPasskey(
   headers: Headers,
   account: NewAccount,
   input: unknown,
-  client: Pick<Client, 'userAgent'>,
+  client: Client,
   joined: (tx: Transaction, accountId: string) => Promise<void>,
 ): Promise<CreateAccountResult> {
   if (!token || token.length > 256) return { ok: false, error: 'expired' };
@@ -162,6 +163,7 @@ export async function createAccountWithPasskey(
       const { response, headers: set } = made;
       await tx.update(passkeys).set(deviceOf(client.userAgent)).where(eq(passkeys.id, response.id));
       await joined(tx, response.userId);
+      await recordSignIn({ db: tx, clock: context.clock }, response.userId, client);
       return { ok: true, cookies: cookiesFrom(set) } as const;
     });
   } catch (error) {

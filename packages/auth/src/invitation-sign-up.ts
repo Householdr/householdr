@@ -98,7 +98,7 @@ export async function joinWithPasskey(
   invitationToken: string | undefined,
   headers: Headers,
   input: unknown,
-  client: Pick<Client, 'userAgent'>,
+  client: Client,
 ): Promise<JoinWithPasskeyResult> {
   const parsed = parsedFields(context, input);
   if (!parsed.ok) return { ok: false, error: 'invalid', fields: parsed.invalid };

@@ -25,10 +25,12 @@ import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
+import { onlyGuardian } from '../testing';
 import { householdActivity } from './activity';
 import { correctProfile } from './correct-profile';
 import { deleteProfile, profileToDelete } from './delete-profile';
 import { acceptInvitation, invite, openInvitation } from './invitations';
+import { leaveHousehold } from './leave';
 import { viewHousehold, type HouseholdContext } from './membership';
 import { removeMember } from './remove-member';
 
@@ -216,14 +218,19 @@ describe('deleteProfile (ADR-0012 §6)', () => {
       .values({ name: 'Pat', email: 'pat@example.org', culture: 'en-BE' })
       .returning({ id: accounts.id });
     if (!account) throw new Error('No account');
-    // A guardian who isn't a member, so the profile alone ties them to the household.
-    await h.inIt((tx) =>
-      tx
+    // A guardian who was a member and left, so has no say (ADR-0029).
+    const { householdId } = h;
+    const left = { householdId, name: 'Pat', role: 'adult' as const, formerAccountId: account.id };
+    await h.inIt(async (tx) => {
+      await tx.insert(members).values({ ...left, leftAt: new Date('2026-10-07T10:00:00Z') });
+      await tx
         .insert(profileGuardians)
-        .values({ householdId: h.householdId, memberId: h.kim, accountId: account.id }),
-    );
+        .values({ householdId, memberId: h.kim, accountId: account.id });
+    });
     expect(await accountDataHouseholds(db, account.id)).toEqual([h.householdId]);
     expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+    // Without their own former membership, nothing ties them to it.
+    await h.inIt((tx) => tx.delete(members).where(eq(members.formerAccountId, account.id)));
     expect(await accountDataHouseholds(db, account.id)).toEqual([]);
     expect(await row(h, h.kim)).toMatchObject({ accountId: null, formerAccountId: null });
   });
@@ -249,6 +256,7 @@ describe('deleteProfile (ADR-0012 §6)', () => {
       name: null,
       consent: true,
       birthDate: true,
+      guarded: false,
       confirm: false,
       logged: true,
     });
@@ -303,6 +311,29 @@ describe('deleteProfile (ADR-0012 §6)', () => {
         error: 'not-found',
       });
     }
+  });
+
+  it('leaves the profile of a former child while another guardian has a say (ADR-0029)', async () => {
+    const h = await started();
+    const { householdId } = h;
+    const alex = (await row(h, h.alex))?.accountId ?? '';
+    await onlyGuardian(db, { householdId, child: h.kim, account: alex });
+    await removeMember(recently(h.head), { member: h.kim });
+    expect(await profileToDelete(recently(h.head), { member: h.kim })).toMatchObject({
+      name: null,
+      guarded: true,
+    });
+    expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({
+      ok: false,
+      error: 'guarded',
+    });
+    expect(await row(h, h.kim)).toMatchObject({ name: 'Kim' });
+    // Not once that guardian left the household themself.
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toMatchObject({ ok: true });
+    expect(await profileToDelete(recently(h.head), { member: h.kim })).toMatchObject({
+      guarded: false,
+    });
+    expect(await deleteProfile(recently(h.head), { member: h.kim })).toMatchObject({ ok: true });
   });
 
   it('never deletes that of a former member who had an account, also once it is gone (§2, clarification)', async () => {
@@ -640,6 +671,7 @@ describe('profileToDelete (ADR-0012 §6)', () => {
       name: 'Kim',
       consent: true,
       birthDate: true,
+      guarded: false,
       confirm: false,
       logged: true,
     });

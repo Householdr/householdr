@@ -2394,6 +2394,10 @@
     "note": "A notification for the household's heads, in the app only: a member left or was removed (ADR-0014 §2, ADR-0018 §2, §8, clarifications). Neutral on purpose: it says only that the membership ended, never whether they left or were removed, nor why. {member} is the member's name, or “A former member” (activity.former-member) when they didn't choose to be shown by name, so it starts the sentence. A link to the household's page, with its members.",
     "needsReview": ["nl"]
   },
+  "notifications.guardianship-ended": {
+    "note": "A notification for the other guardians of a child without an account, in the app only: a head made the child's profile an adult's, at 18, which ends their guardianship, said here as household.child-consent does (ADR-0029, ADR-0014 §2, clarification). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted. A link to the household's page.",
+    "needsReview": ["nl"]
+  },
   "email.morning.subject": {
     "note": "Subject of the morning e-mail, once a day for each household, with the day's reminders of their tasks at set times, their notifications from it that they get by e-mail, or both (ADR-0014 §5): it has to fit each. {household} is the household's name, as its members wrote it; {day} is the day, such as “Friday 9 October 2026”.",
     "needsReview": ["nl"]
@@ -2532,6 +2536,18 @@
   },
   "notification-settings.membership-ended-why": {
     "note": "Why “A member left or was removed” can't be pushed or e-mailed (ADR-0014 §2, ADR-0018 §8): leaving stays quiet.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.guardianship-ended": {
+    "note": "Name of the fixed row for notifications.guardianship-ended, which has no choice (ADR-0014 §2, §3). It is about a child's profile without an account.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.guardianship-ended-who": {
+    "note": "Under notification-settings.guardianship-ended: who gets it.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.guardianship-ended-why": {
+    "note": "Why notification-settings.guardianship-ended can't be changed.",
     "needsReview": ["nl"]
   },
   "notification-settings.security-why": {
@@ -3854,6 +3870,14 @@
     "note": "Problem next to the role when a head chooses Adult for a child whose birth date, as saved, says they are under 18 (ADR-0012 §6, clarification). {date} is that birth date, such as “1 March 2016”: its field is hidden while Adult is chosen.",
     "needsReview": ["nl"]
   },
+  "profile.adult-hint": {
+    "note": "Under a child's birth date, for a head correcting it: saving then makes the profile an adult's, whichever role is chosen (ADR-0029).",
+    "needsReview": ["nl"]
+  },
+  "profile.guarded": {
+    "note": "Shown to a head who corrects or deletes a child's profile while another guardian has a say in it, instead of doing it (ADR-0029). “This” is either. Parental responsibility is said as in household.child-consent. It never says who they are.",
+    "needsReview": ["nl"]
+  },
   "profile.invalid-consent": {
     "note": "Problem next to the unticked consent when a head changes an adult's profile to a child's; the box is household.child-consent (ADR-0010 §9).",
     "needsReview": ["nl"]
@@ -4773,6 +4797,10 @@
   },
   "delete-former.logged": {
     "note": "On the page to delete a former member's profile.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.guarded": {
+    "note": "Like profile.guarded, for a former member, who isn't named. Shown instead of the button.",
     "needsReview": ["nl"]
   },
   "delete-former.back": {

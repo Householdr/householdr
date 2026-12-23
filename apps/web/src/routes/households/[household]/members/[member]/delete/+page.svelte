@@ -17,6 +17,7 @@
         history: m['delete-former.history'](),
         consent: data.birthDate ? m['delete-former.consent']() : m['delete-former.consent-name'](),
         logged: m['delete-former.logged'](),
+        guarded: m['delete-former.guarded'](),
         back: m['delete-former.back'](),
       };
     }
@@ -29,6 +30,7 @@
         ? m['delete-profile.consent']({ name })
         : m['delete-profile.consent-name']({ name }),
       logged: m['remove.logged'](),
+      guarded: m['profile.guarded']({ name }),
       back: m['remove.keep']({ name }),
     };
   });
@@ -55,7 +57,9 @@
     <p>{words.logged}</p>
   {/if}
 
-  {#if data.confirm}
+  {#if data.guarded}
+    <p>{words.guarded}</p>
+  {:else if data.confirm}
     <!-- Deleting a profile needs a recent sign-in (ADR-0010 §6). -->
     <p>{m['remove.confirm']()}</p>
     <a
