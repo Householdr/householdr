@@ -1,5 +1,5 @@
 /**
- * The keys that encrypt the secrets of authenticator apps and the recovery codes, by version, and
+ * The keys that encrypt the secrets of authenticator apps, by version, and
  * the version that encrypts new ones (ADR-0017 §7). A key is rotated by adding a new version and
  * making it current; the old one stays until nothing encrypted with it is left (.env.example).
  */

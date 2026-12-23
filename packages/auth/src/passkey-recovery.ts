@@ -12,6 +12,7 @@ import { accountRecovering, hashOf, resetLinkId } from './links';
 import { challengeHeaders } from './passkey-sign-up';
 import type { PasskeysContext } from './passkeys';
 import { checkLinkCode, linkAccount, linkCode, type LinkCodeFailure } from './password-reset';
+import type { NewCodes } from './recovery-codes';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
 
@@ -48,7 +49,7 @@ const recoveryChallengeValue = (accountId: string, token: string, code: boolean)
 
 type RecoveryOptionsResult =
   /** What the browser needs to make the passkey, and the cookie that keeps its challenge. */
-  | { ok: true; options: unknown; cookies: Cookie[] }
+  | ({ ok: true; options: unknown; cookies: Cookie[] } & NewCodes)
   /** The link was used already, has expired, or never was one; or its account has no passkey. */
   | { ok: false; error: 'expired' }
   | LinkCodeFailure;
@@ -70,11 +71,13 @@ export async function recoveryPasskeyOptions(
   }
   const typed = await linkCode(context, accountId, input.code);
   if (!typed.ok) return typed;
+  let newCodes: NewCodes = {};
   if (typed.code) {
     const checked = await checkLinkCode(context, accountId, typed.code);
     if (!checked.ok) return checked;
     // The code was right, so this was no failure.
     await withdrawAttempt(context.db, checked.counted.attempt, checked.counted.key);
+    if (checked.recoveryCodes) newCodes = { recoveryCodes: checked.recoveryCodes };
   }
   const [account] = await context.db
     .select({ email: accounts.email })
@@ -97,7 +100,7 @@ export async function recoveryPasskeyOptions(
     value: recoveryChallengeValue(accountId, token, typed.code !== undefined),
     expiresAt: new Date(expiresAt.epochMilliseconds),
   });
-  return { ok: true, options: response, cookies: cookiesFrom(headers) };
+  return { ok: true, options: response, cookies: cookiesFrom(headers), ...newCodes };
 }
 
 /** What the browser sends back once it has made a passkey: WebAuthn's JSON form (CODE-12). */

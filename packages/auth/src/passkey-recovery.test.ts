@@ -335,7 +335,7 @@ describe('registering a new passkey with two-factor on (ADR-0010 §8)', () => {
       ['', 'needs-code'],
       ['not a code', 'incorrect-code'],
       [wrongCode(key), 'incorrect-code'],
-      ['aaaaa-aaaaa', 'incorrect-code'],
+      ['AAAA-AAAA-AAAA-AAAA', 'incorrect-code'],
     ] as const) {
       expect(await recoveryPasskeyOptions(context, token, { code })).toEqual({ ok: false, error });
     }
@@ -369,18 +369,20 @@ describe('registering a new passkey with two-factor on (ADR-0010 §8)', () => {
     });
   });
 
-  it('counts nothing and uses no code up when it can’t be checked, for want of keys (ADR-0017 §7)', async () => {
+  it('counts nothing and doesn’t use up the app’s code when it can’t be checked, for want of keys (ADR-0017 §7)', async () => {
     const { id, token, key, recoveryCodes } = await lostWithTwoFactor();
     const before = await standing(id);
     const auth = createAuth({ db: test.context.db, baseUrl: site, secret: test.secret });
     const keyless = { ...context, auth };
-    for (const code of [codeNow(key), recoveryCodes[0] ?? '']) {
-      for (let i = 0; i < 6; i++) {
-        await expect(recoveryPasskeyOptions(keyless, token, { code })).rejects.toThrow('Secret');
-      }
-      // With the keys back, the same code still works, with no wait.
-      expect(await recoveryPasskeyOptions(context, token, { code })).toMatchObject({ ok: true });
+    const code = codeNow(key);
+    for (let i = 0; i < 6; i++) {
+      await expect(recoveryPasskeyOptions(keyless, token, { code })).rejects.toThrow('Secret');
     }
+    // With the keys back, the same code still works, with no wait. A recovery code needs no keys.
+    expect(await recoveryPasskeyOptions(context, token, { code })).toMatchObject({ ok: true });
+    expect(await recoveryPasskeyOptions(keyless, token, { code: recoveryCodes[0] })).toMatchObject({
+      ok: true,
+    });
     expect(await standing(id)).toEqual(before);
   });
 

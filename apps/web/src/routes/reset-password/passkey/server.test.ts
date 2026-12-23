@@ -9,6 +9,7 @@ import {
 import {
   addTestPasskey,
   createTestAccount,
+  lastTestRecoveryCode,
   startTestQueue,
   testAuthenticator,
   testPasswordFactor,
@@ -103,12 +104,14 @@ const lost = async ({ twoFactor = false } = {}) => {
   const prepared = await prepareAccountEmail(test.context, rows[0]?.id ?? '');
   if (prepared?.kind !== 'password-reset') throw new Error('No link');
   const link = { name: resetCookie, value: prepared.link.split('/').at(-1) ?? '' };
-  return { link, recoveryCodes };
+  return { id, link, recoveryCodes };
 };
 
 /** What the browser sends once it made a passkey for the options in `started`. */
 const made = async (started: Awaited<ReturnType<typeof call>>, link: Sent) => {
-  const options = (await started.response?.json()) as Parameters<TestAuthenticator['register']>[0];
+  const { options } = (await started.response?.json()) as {
+    options: Parameters<TestAuthenticator['register']>[0];
+  };
   const [name, value] = started.set.mock.calls[0] as [string, string];
   return {
     cookies: [link, { name, value }],
@@ -167,6 +170,14 @@ describe('a new passkey through a reset link’s endpoints (ADR-0010 §8)', () =
     expect(deleted).not.toHaveBeenCalled();
   });
 
+  it('give ten new recovery codes with the last one (ADR-0030 §1)', async () => {
+    const { id, link, recoveryCodes } = await lost({ twoFactor: true });
+    const code = await lastTestRecoveryCode(test.context, id, recoveryCodes);
+    const { response } = await call(start, { cookies: [link], body: { code } });
+    const answer = (await response?.json()) as { recoveryCodes?: string[] };
+    expect(answer.recoveryCodes).toHaveLength(10);
+  });
+
   it('ask for a code while two-factor is on, and say how long to wait after wrong ones', async () => {
     const { link, recoveryCodes } = await lost({ twoFactor: true });
     const attempt = (code?: string) => call(start, { cookies: [link], body: { code } });
@@ -175,7 +186,7 @@ describe('a new passkey through a reset link’s endpoints (ADR-0010 §8)', () =
     expect(await none.response?.json()).toEqual({ error: 'needs-code' });
     const sent = await made(await attempt(recoveryCodes[0]), link);
     for (let i = 0; i < 6; i++) {
-      expect(await (await attempt('aaaaa-aaaaa')).response?.json()).toEqual({
+      expect(await (await attempt('AAAA-AAAA-AAAA-AAAA')).response?.json()).toEqual({
         error: 'incorrect-code',
       });
     }

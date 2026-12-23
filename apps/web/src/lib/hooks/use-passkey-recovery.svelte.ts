@@ -33,6 +33,7 @@ export function usePasskeyRecovery() {
   let attempts = $state(0);
   /** The code typed, forgotten once the server took it: each works once. */
   let code = $state('');
+  let recoveryCodes = $state.raw<string[] | null>(null);
   /** Whether the server asked for a code, also when two-factor went on after the page opened. */
   let codeAsked = $state(false);
   /**
@@ -78,8 +79,17 @@ export function usePasskeyRecovery() {
         const at = performance.now();
         const started = await post('/reset-password/passkey/options', { code }, 'failed');
         if (!started) return;
-        given = { options: (await started.json()) as PublicKeyCredentialCreationOptionsJSON, at };
+        const answer = (await started.json()) as {
+          options: PublicKeyCredentialCreationOptionsJSON;
+          recoveryCodes?: string[];
+        };
+        given = { options: answer.options, at };
         code = '';
+        // The last recovery code was used: ten new ones are saved first, and the button goes on.
+        if (answer.recoveryCodes) {
+          ({ recoveryCodes } = answer);
+          return;
+        }
       }
       const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(given.options);
       const credential = await navigator.credentials.create({ publicKey });
@@ -122,6 +132,10 @@ export function usePasskeyRecovery() {
     },
     get codeAsked() {
       return codeAsked;
+    },
+    /** Ten new recovery codes, once the last one was used (ADR-0030 §1). */
+    get recoveryCodes() {
+      return recoveryCodes;
     },
     /** Whether the server took what it needs, and only the passkey is left to make. */
     get started() {

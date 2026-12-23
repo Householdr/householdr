@@ -93,6 +93,8 @@ export async function confirmWithPassword(
   const code = v.safeParse(appCode, input.code);
   const fromApp = code.success ? { code: code.output } : null;
   const signedIn = await signInAgain(context, session, input.password, fromApp, client);
+  if (!signedIn.ok && signedIn.error === 'last-code')
+    throw new Error('Only the app’s codes are taken.');
   if (!signedIn.ok) return signedIn;
   await context.db.delete(sessions).where(eq(sessions.id, session.id));
   return { ok: true, cookies: signedIn.cookies };

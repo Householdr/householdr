@@ -40,7 +40,7 @@ export interface AuthSettings {
   /** Signs session cookies: at least 32 random bytes. */
   secret: string;
   /**
-   * The keys that encrypt the secrets of authenticator apps and the recovery codes (ADR-0017 §7).
+   * The keys that encrypt the secrets of authenticator apps (ADR-0017 §7).
    * Absent where nothing reads or writes those, such as in the worker: the library then can't.
    */
   totpKeys?: TotpKeys;
@@ -258,9 +258,10 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
           },
         },
       }),
-      // Codes from an authenticator app after the password, with ten recovery codes (ADR-0010
-      // §2). A password sign-in of an account that has them on leaves no session, only a step that
-      // waits for a code for 10 minutes; a passkey sign-in never asks for one.
+      // Codes from an authenticator app after the password (ADR-0010 §2); recovery codes are the
+      // app's own (ADR-0030 §1). A password sign-in of an account that has them on leaves no
+      // session, only a step that waits for a code for 10 minutes; a passkey sign-in never asks for
+      // one.
       twoFactor({
         issuer: 'Householdr',
         twoFactorCookieMaxAge: 10 * 60,
@@ -279,3 +280,14 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
 }
 
 export type Auth = ReturnType<typeof createAuth>;
+
+/** The library as `auth` is set up, with everything it reads and writes inside `tx`. */
+export async function authWithin(auth: Auth, tx: Transaction) {
+  const { baseURL, secret } = auth.options;
+  const { secretConfig } = await auth.$context;
+  if (typeof baseURL !== 'string' || !secret || typeof secretConfig === 'string') {
+    throw new Error('The library has no base URL, secret or TOTP keys.');
+  }
+  const totpKeys = { current: secretConfig.currentVersion, keys: secretConfig.keys };
+  return createAuth({ db: tx, baseUrl: baseURL, secret, totpKeys, clearExpired: false });
+}

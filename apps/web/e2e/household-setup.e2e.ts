@@ -1,7 +1,8 @@
+import { text } from 'node:stream/consumers';
 import { expect, expectAccessible, forceFlags, test, withAuthenticator } from './fixtures';
 import { termsUrl } from './global-setup';
 import { subjectsTo } from './mail';
-import { create, fillIn, household, openSignUpLink } from './sign-up';
+import { create, fillIn, household, openSignUpLink, passRecoveryCodes } from './sign-up';
 
 // The first step of setting up a household: its settings, the head's name and language, and the
 // account secured with a passkey, all created at once (ADR-0007 §2; ADR-0010 §1, §3,
@@ -44,6 +45,18 @@ test.describe('with JavaScript and passkeys', () => {
 
     await fillIn(page);
     await create(page).click();
+    // Its ten recovery codes, to copy, download or print, or to pass (ADR-0030 §1).
+    await expect(page.getByRole('heading', { name: 'Your recovery codes' })).toBeFocused();
+    const codes = page.getByRole('list', { name: 'Your recovery codes' }).getByRole('listitem');
+    await expect(codes).toHaveCount(10);
+    await expect(page.getByRole('button', { name: 'Copy the codes' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Print the codes' })).toBeVisible();
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download the codes' }).click();
+    const file = await (await downloading).createReadStream();
+    expect(await text(file)).toBe((await codes.allTextContents()).join('\n'));
+    await expectAccessible(page, 'recovery codes');
+    await passRecoveryCodes(page);
     await expect(page).toHaveURL(household);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ash Lane');
     await expect(page.getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveText([
@@ -120,6 +133,7 @@ test.describe('with JavaScript and passkeys', () => {
 
     await fillIn(page);
     await create(page).click();
+    await passRecoveryCodes(page);
     await expect(page).toHaveURL(household);
     expect(await authenticator.passkeys()).toHaveLength(1);
   });

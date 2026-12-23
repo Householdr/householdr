@@ -17,6 +17,7 @@ const failures: readonly string[] = [
   'factor',
   'incorrect',
   'incorrect-code',
+  'last-code',
   'passkey',
   'wait',
 ] satisfies FactorFailure['error'][];

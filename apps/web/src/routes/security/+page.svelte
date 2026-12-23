@@ -7,6 +7,7 @@
   import FactorFields from '#lib/components/FactorFields.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import QrCode from '#lib/components/QrCode.svelte';
+  import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
@@ -27,7 +28,6 @@
   let turnOffHeading = $state<HTMLElement>();
   let newCodesHeading = $state<HTMLElement>();
   let setupHeading = $state<HTMLElement>();
-  let codesHeading = $state<HTMLElement>();
   const passkeys = usePasskeys();
 
   const lastUsed = (days: number) =>
@@ -142,8 +142,6 @@
 
   /** The app's setup, while turning two-factor on: after starting, or after a wrong code. */
   const setup = $derived(form?.setup);
-  /** The recovery codes, shown once: after turning two-factor on, or making new ones. */
-  const recoveryCodes = $derived(form?.recoveryCodes);
 
   /** The setup key in groups of four, easier to read and type; apps ignore the spaces. */
   const groupsOfFour = /.{1,4}/g;
@@ -160,8 +158,6 @@
         return m['security.two-factor-unavailable']();
       case 'head':
         return m['security.two-factor-head']();
-      case 'off':
-        return m['security.two-factor-already-off']();
       default:
         return undefined;
     }
@@ -171,10 +167,9 @@
   const newCodesFactor = $derived(factorProblemOf('recovery-codes'));
 
   /** Two-factor's state, and what the last change to it did, for its status message (UI-12). */
-  const twoFactorStatus = $derived.by(() => {
-    if (form?.twoFactor === 'new-codes') return m['security.recovery-codes-made']();
-    return data.twoFactor?.on ? m['security.two-factor-on']() : m['security.two-factor-off']();
-  });
+  const twoFactorStatus = $derived(
+    data.twoFactor?.on ? m['security.two-factor-on']() : m['security.two-factor-off'](),
+  );
 
   // The button that was pressed leaves with its device, so the focus goes to the list's heading
   // rather than to the top of the page.
@@ -643,23 +638,7 @@
           {/if}
         {/key}
       {/key}
-      {#if recoveryCodes}
-        <h3 id="recovery-codes" tabindex="-1" bind:this={codesHeading} class="font-semibold">
-          {m['security.recovery-codes']()}
-        </h3>
-        <p>{m['security.recovery-codes-intro']()}</p>
-        <ul
-          aria-labelledby="recovery-codes"
-          class="grid grid-cols-2 gap-x-6 gap-y-2 rounded-lg border p-4 font-mono"
-        >
-          {#each recoveryCodes as code (code)}
-            <li>{code}</li>
-          {/each}
-        </ul>
-        <p>
-          <a href={resolve('/security')} class="underline">{m['security.recovery-codes-done']()}</a>
-        </p>
-      {:else if setup}
+      {#if setup}
         <h3 id="setup" tabindex="-1" bind:this={setupHeading} class="font-semibold">
           {m['security.setup']()}
         </h3>
@@ -680,7 +659,7 @@
             <form
               method="POST"
               action="?/finishTwoFactor"
-              use:enhance={afterChange(() => codesHeading)}
+              use:enhance={afterChange(() => twoFactorHeading)}
               class="flex flex-col gap-4"
             >
               <!-- Says which setup this is, should another have been started elsewhere since. -->
@@ -721,54 +700,6 @@
           </li>
         </ol>
       {:else if data.twoFactor.on}
-        {#if data.recoveryCodes}
-          {#if asking('recovery-codes')}
-            <!-- Making new codes asks for a factor first (ADR-0028 §3). -->
-            <form
-              method="POST"
-              action="?/newRecoveryCodes"
-              use:enhance={afterChange(() => codesHeading)}
-              aria-labelledby="new-codes"
-              class="flex flex-col gap-4"
-            >
-              <h3 id="new-codes" tabindex="-1" bind:this={newCodesHeading} class="font-semibold">
-                {m['security.new-recovery-codes']()}
-              </h3>
-              {#key form}
-                {#key passkeys.attempts}
-                  {#if newCodesFactor}
-                    <ErrorSummary
-                      heading={m['security.two-factor-failed']()}
-                      message={newCodesFactor.message}
-                      fields={factorField('new-codes-factor', newCodesFactor)}
-                    />
-                  {/if}
-                {/key}
-              {/key}
-              <FactorFields
-                id="new-codes-factor"
-                password={data.factor.password}
-                code={data.factor.code}
-                passkey={withPasskey}
-                submit={m['security.new-recovery-codes']()}
-                onpasskey={confirmWith('recovery-codes')}
-                problem={newCodesFactor?.message}
-                field={newCodesFactor?.field}
-              />
-            </form>
-          {:else}
-            <form
-              method="POST"
-              action="?/newRecoveryCodes"
-              use:enhance={afterChange(
-                () => codesHeading,
-                () => newCodesHeading,
-              )}
-            >
-              <Button type="submit" variant="outline">{m['security.new-recovery-codes']()}</Button>
-            </form>
-          {/if}
-        {/if}
         {#if asking('two-factor-off')}
           <!-- Turning it off asks for a factor first (ADR-0028 §3). -->
           <form
@@ -822,4 +753,68 @@
       {/if}
     </section>
   {/if}
+
+  <section aria-labelledby="recovery-codes" class="flex flex-col gap-4">
+    <h2 id="recovery-codes" class="text-lg font-semibold">{m['security.recovery-codes']()}</h2>
+    <p>{m['security.recovery-codes-intro']()}</p>
+    <p role="status">
+      {form?.recoveryCodes
+        ? m['security.recovery-codes-made']()
+        : m['security.recovery-codes-left']({ count: data.recoveryCodesLeft })}
+    </p>
+    {#if form?.recoveryCodes}
+      <RecoveryCodes
+        codes={form.recoveryCodes}
+        level={3}
+        next={{ href: resolve('/security'), text: m['security.recovery-codes-done']() }}
+      />
+    {:else}
+      {#if asking('recovery-codes')}
+        <!-- Making new codes asks for a factor first (ADR-0028 §3). -->
+        <form
+          method="POST"
+          action="?/newRecoveryCodes"
+          use:enhance={afterChange(() => undefined)}
+          aria-labelledby="new-codes"
+          class="flex flex-col gap-4"
+        >
+          <h3 id="new-codes" tabindex="-1" bind:this={newCodesHeading} class="font-semibold">
+            {m['security.new-recovery-codes']()}
+          </h3>
+          {#key form}
+            {#key passkeys.attempts}
+              {#if newCodesFactor}
+                <ErrorSummary
+                  heading={m['security.recovery-codes-failed']()}
+                  message={newCodesFactor.message}
+                  fields={factorField('new-codes-factor', newCodesFactor)}
+                />
+              {/if}
+            {/key}
+          {/key}
+          <FactorFields
+            id="new-codes-factor"
+            password={data.factor.password}
+            code={data.factor.code}
+            passkey={withPasskey}
+            submit={m['security.new-recovery-codes']()}
+            onpasskey={confirmWith('recovery-codes')}
+            problem={newCodesFactor?.message}
+            field={newCodesFactor?.field}
+          />
+        </form>
+      {:else}
+        <form
+          method="POST"
+          action="?/newRecoveryCodes"
+          use:enhance={afterChange(
+            () => undefined,
+            () => newCodesHeading,
+          )}
+        >
+          <Button type="submit" variant="outline">{m['security.new-recovery-codes']()}</Button>
+        </form>
+      {/if}
+    {/if}
+  </section>
 </main>

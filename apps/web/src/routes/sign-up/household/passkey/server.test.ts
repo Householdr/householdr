@@ -122,7 +122,9 @@ describe('creating a household through the endpoints', () => {
       body: { ...fields, response },
     });
     expect(created.response?.status).toBe(200);
-    expect(await created.response?.json()).toEqual({ ok: true });
+    // The new account's recovery codes, shown this once (ADR-0030 §1).
+    const { recoveryCodes } = (await created.response?.json()) as { recoveryCodes: string[] };
+    expect(recoveryCodes).toHaveLength(10);
     // Signed in, and the used-up link's cookie is gone (ADR-0010 §1, clarification).
     expect((created.set.mock.calls as [string][]).map(([cookie]) => cookie)).toContain(
       '__Host-householdr.session_token',

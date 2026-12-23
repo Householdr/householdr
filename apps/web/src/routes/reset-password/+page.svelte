@@ -1,22 +1,28 @@
 <script lang="ts">
-  import { enhance, type SubmitFunction } from '$app/forms';
+  import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import RecoveryCodes from '#lib/components/RecoveryCodes.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { useOneSubmit } from '#lib/hooks/use-one-submit.svelte.js';
   import { usePasskeyRecovery } from '#lib/hooks/use-passkey-recovery.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form: sent }: PageProps = $props();
+  /** Ten new recovery codes, after the last one was used (ADR-0030 §1). */
+  const made = $derived(sent?.recoveryCodes && { codes: sent.recoveryCodes, saved: sent.saved });
+  const form = $derived(sent && 'error' in sent ? sent : undefined);
   const passkey = usePasskeyRecovery();
 
   /** Saving a password replaces what the passkey's failure said. */
-  const savePassword: SubmitFunction = () => {
+  const savePassword = useOneSubmit()(({ update }) => {
     passkey.clear();
-  };
+    return update();
+  });
 
   /** The error code of a refused password, in words (CODE-13). */
   const problem = $derived.by(() => {
@@ -66,124 +72,138 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
-  <h1 class="text-2xl font-semibold">{m['reset.title']()}</h1>
-
-  {#if expired}
-    <p>{m['reset.expired']()}</p>
-    <p><a href={resolve('/forgot-password')} class="underline">{m['reset.ask-again']()}</a></p>
+  {#if made}
+    <RecoveryCodes
+      codes={made.codes}
+      level={1}
+      next={{
+        href: resolve(made.saved ? '/sign-in?password=changed' : '/forgot-password'),
+        text: m['recovery-codes.continue'](),
+      }}
+    />
   {:else}
-    <p class="wrap-break-word">{m['reset.account']({ email: data.account ?? '' })}</p>
-    {#key form}
-      {#if problem}
-        <ErrorSummary heading={m['reset.failed']()} message={problem} />
-      {:else if codeProblem}
-        <ErrorSummary
-          heading={m['reset.failed']()}
-          message={codeProblem}
-          fields={[{ id: 'code', problem: codeProblem }]}
-        />
-      {:else if wait}
-        <ErrorSummary heading={m['reset.failed']()} message={wait} />
-      {/if}
-    {/key}
+    <h1 class="text-2xl font-semibold">{m['reset.title']()}</h1>
 
-    <form method="POST" use:enhance={savePassword} class="flex flex-col gap-4">
-      <div class="flex flex-col gap-2">
-        <Label for="password">{m['reset.password']()}</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autocomplete="new-password"
-          required
-          minlength={12}
-          maxlength={128}
-          aria-describedby={problem ? 'password-hint password-problem' : 'password-hint'}
-          aria-invalid={problem ? true : undefined}
-        />
-        <p id="password-hint" class="text-sm text-muted-foreground">{m['reset.hint']()}</p>
+    {#if expired}
+      <p>{m['reset.expired']()}</p>
+      <p><a href={resolve('/forgot-password')} class="underline">{m['reset.ask-again']()}</a></p>
+    {:else}
+      <p class="wrap-break-word">{m['reset.account']({ email: data.account ?? '' })}</p>
+      {#key sent}
         {#if problem}
-          <p id="password-problem" class="text-sm text-destructive">{problem}</p>
-        {/if}
-      </div>
-      {#if asksCode}
-        <!-- One field for either code, told apart by its shape (ADR-0010 §2, §8). -->
-        <div class="flex flex-col gap-2">
-          <Label for="code">{m['reset.code']()}</Label>
-          <Input
-            id="code"
-            name="code"
-            autocomplete="one-time-code"
-            autocapitalize="none"
-            spellcheck="false"
-            required
-            aria-invalid={codeProblem ? true : undefined}
-            aria-describedby={codeProblem ? 'code-hint code-problem' : 'code-hint'}
+          <ErrorSummary heading={m['reset.failed']()} message={problem} />
+        {:else if codeProblem}
+          <ErrorSummary
+            heading={m['reset.failed']()}
+            message={codeProblem}
+            fields={[{ id: 'code', problem: codeProblem }]}
           />
-          <p id="code-hint" class="text-sm text-muted-foreground">
-            {m['sign-in-code.intro']()}
-            {m['reset.recovery-code-hint']()}
-          </p>
-          <FieldProblem id="code-problem" problem={codeProblem} />
-        </div>
-      {/if}
-      <Button type="submit" class="mt-2 w-full">{m['reset.submit']()}</Button>
-    </form>
+        {:else if wait}
+          <ErrorSummary heading={m['reset.failed']()} message={wait} />
+        {/if}
+      {/key}
 
-    <!-- The same link registers a new passkey, where the browser can (ADR-0010 §8). -->
-    {#if data.passkey && passkey.supported}
-      <form
-        aria-labelledby="new-passkey"
-        class="flex flex-col gap-4 border-t pt-6"
-        onsubmit={(event) => {
-          event.preventDefault();
-          void passkey.recover();
-        }}
-      >
-        <h2 id="new-passkey" class="text-lg font-semibold">{m['reset.passkey']()}</h2>
-        <p>{m['reset.passkey-intro']()}</p>
-        {#key passkey.attempts}
-          {#if passkeyProblem}
-            <ErrorSummary
-              heading={m['reset.passkey-failed']()}
-              message={passkeyProblem}
-              fields={passkeyCodeProblem
-                ? [{ id: 'passkey-code', problem: passkeyCodeProblem }]
-                : []}
-            />
+      <form method="POST" use:enhance={savePassword} class="flex flex-col gap-4">
+        <div class="flex flex-col gap-2">
+          <Label for="password">{m['reset.password']()}</Label>
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="new-password"
+            required
+            minlength={12}
+            maxlength={128}
+            aria-describedby={problem ? 'password-hint password-problem' : 'password-hint'}
+            aria-invalid={problem ? true : undefined}
+          />
+          <p id="password-hint" class="text-sm text-muted-foreground">{m['reset.hint']()}</p>
+          {#if problem}
+            <p id="password-problem" class="text-sm text-destructive">{problem}</p>
           {/if}
-        {/key}
-        {#if passkeyAsksCode}
+        </div>
+        {#if asksCode}
+          <!-- One field for either code, told apart by its shape (ADR-0010 §2, §8). -->
           <div class="flex flex-col gap-2">
-            <Label for="passkey-code">{m['reset.code']()}</Label>
+            <Label for="code">{m['reset.code']()}</Label>
             <Input
-              id="passkey-code"
-              bind:value={passkey.code}
+              id="code"
+              name="code"
               autocomplete="one-time-code"
               autocapitalize="none"
               spellcheck="false"
               required
-              aria-invalid={passkeyCodeProblem ? true : undefined}
-              aria-describedby={passkeyCodeProblem
-                ? 'passkey-code-hint passkey-code-problem'
-                : 'passkey-code-hint'}
+              aria-invalid={codeProblem ? true : undefined}
+              aria-describedby={codeProblem ? 'code-hint code-problem' : 'code-hint'}
             />
-            <p id="passkey-code-hint" class="text-sm text-muted-foreground">
+            <p id="code-hint" class="text-sm text-muted-foreground">
               {m['sign-in-code.intro']()}
               {m['reset.recovery-code-hint']()}
             </p>
-            <FieldProblem id="passkey-code-problem" problem={passkeyCodeProblem} />
+            <FieldProblem id="code-problem" problem={codeProblem} />
           </div>
         {/if}
-        <Button type="submit" variant="outline" class="w-full">
-          {m['reset.passkey-submit']()}
-        </Button>
+        <Button type="submit" class="mt-2 w-full">{m['reset.submit']()}</Button>
       </form>
-    {:else if data.passkey}
-      {#if passkey.supported === false}
-        <p class="border-t pt-6">{m['reset.passkey-unsupported']()}</p>
+
+      <!-- The same link registers a new passkey, where the browser can (ADR-0010 §8). -->
+      {#if data.passkey && passkey.supported}
+        <form
+          aria-labelledby="new-passkey"
+          class="flex flex-col gap-4 border-t pt-6"
+          onsubmit={(event) => {
+            event.preventDefault();
+            void passkey.recover();
+          }}
+        >
+          <h2 id="new-passkey" class="text-lg font-semibold">{m['reset.passkey']()}</h2>
+          <p>{m['reset.passkey-intro']()}</p>
+          {#key passkey.attempts}
+            {#if passkeyProblem}
+              <ErrorSummary
+                heading={m['reset.passkey-failed']()}
+                message={passkeyProblem}
+                fields={passkeyCodeProblem
+                  ? [{ id: 'passkey-code', problem: passkeyCodeProblem }]
+                  : []}
+              />
+            {/if}
+          {/key}
+          {#if passkey.recoveryCodes}
+            <RecoveryCodes codes={passkey.recoveryCodes} level={2} />
+          {/if}
+          {#if passkeyAsksCode}
+            <div class="flex flex-col gap-2">
+              <Label for="passkey-code">{m['reset.code']()}</Label>
+              <Input
+                id="passkey-code"
+                bind:value={passkey.code}
+                autocomplete="one-time-code"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+                aria-invalid={passkeyCodeProblem ? true : undefined}
+                aria-describedby={passkeyCodeProblem
+                  ? 'passkey-code-hint passkey-code-problem'
+                  : 'passkey-code-hint'}
+              />
+              <p id="passkey-code-hint" class="text-sm text-muted-foreground">
+                {m['sign-in-code.intro']()}
+                {m['reset.recovery-code-hint']()}
+              </p>
+              <FieldProblem id="passkey-code-problem" problem={passkeyCodeProblem} />
+            </div>
+          {/if}
+          <Button type="submit" variant="outline" class="w-full">
+            {m['reset.passkey-submit']()}
+          </Button>
+        </form>
+      {:else if data.passkey}
+        {#if passkey.supported === false}
+          <p class="border-t pt-6">{m['reset.passkey-unsupported']()}</p>
+        {/if}
+        <noscript><p class="border-t pt-6">{m['reset.passkey-unsupported']()}</p></noscript>
       {/if}
-      <noscript><p class="border-t pt-6">{m['reset.passkey-unsupported']()}</p></noscript>
     {/if}
   {/if}
 </main>
