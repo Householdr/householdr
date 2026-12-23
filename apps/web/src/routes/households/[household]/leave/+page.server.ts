@@ -5,10 +5,10 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * The household's context for the member leaving it; the guard has checked that they are one of
- * its members (ADR-0017 §2). The page exists only while leaving's release flag is on (CODE-20).
+ * its members (ADR-0017 §2).
  */
 async function householdContext(locals: App.Locals) {
-  if (!locals.flags.leaving || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }
@@ -17,8 +17,8 @@ async function householdContext(locals: App.Locals) {
 export const load = (async ({ locals }) => {
   const result = await leaveOptions(await householdContext(locals));
   if (!result.ok) error(403);
-  const { household, name, successors, support } = result;
-  return { household, name, successors, support };
+  const { household, name, successors, expected, support } = result;
+  return { household, name, successors, expected, support };
 }) satisfies PageServerLoad;
 
 /** A field as sent, if it was. */
@@ -30,7 +30,9 @@ export const actions = {
     const context = await householdContext(locals);
     const form = await request.formData();
     const [shownAs, successor] = [sent(form.get('shownAs')), sent(form.get('successor'))];
-    const result = await leaveHousehold(context, { shownAs, successor });
+    // What the page they sent said, not what holds now (ADR-0018 §2).
+    const expected = sent(form.get('expected'));
+    const result = await leaveHousehold(context, { shownAs, successor, expected });
     if (result.ok) redirect(303, '/?left');
     if (result.error === 'not-allowed') error(403);
     // The choices stay chosen (UI-10).

@@ -89,7 +89,7 @@ export {
   householdNotifications,
   type HouseholdNotification,
 } from './notifications/household-notifications';
-export { isCategoryReleased, isReleased } from './notifications/released';
+export { isCategoryReleased } from './notifications/released';
 export {
   changeNotificationPreferences,
   notificationPreferencesOf,
@@ -105,6 +105,11 @@ export {
   downloadDataExport,
 } from './accounts/data-export';
 export type { TemplateName } from './accounts/export-household';
+export {
+  changeShownAs,
+  formerHouseholdsOf,
+  type FormerHousehold,
+} from './accounts/former-households';
 export {
   morningEmailFailed,
   prepareMorningEmail,

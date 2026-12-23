@@ -54,7 +54,7 @@ afterAll(async () => {
 const local = (text: string) =>
   Temporal.PlainDateTime.from(text).toZonedDateTime('Europe/Brussels').toInstant();
 const week = '2026-10-12';
-const released = { 'morning-email': true, 'push-notifications': true, reminders: true };
+const released = { reminders: true };
 
 /** A task at set times from Monday 12 October 2026 on, `toDay` days after it opens. */
 const fixed = (
@@ -262,7 +262,7 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
   it('starts with the next morning, never in the middle of a day', async () => {
     const { h, context } = await household();
     goTo(h, '2026-10-09T07:30');
-    await emails(h, { ...context, flags: settableFlags({ 'morning-email': true }) });
+    await emails(h, { ...context, flags: settableFlags() });
     // Reminders are turned on on Monday at noon.
     goTo(h, '2026-10-12T12:00');
     expect(await emails(h, context)).toEqual(new Map());
@@ -535,7 +535,9 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     // The clean-up visits no closed household, so closing it forgets at once.
     await h.inIt((tx) => tx.update(assignments).set({ unlistedOn: '2026-10-13' }));
     await h.inIt((tx) => tx.update(occurrences).set({ listedFor: h.robin }));
-    expect(await leaveHousehold(h.head, { shownAs: 'former member' })).toMatchObject({
+    expect(
+      await leaveHousehold(h.head, { shownAs: 'former member', expected: 'closes' }),
+    ).toMatchObject({
       closed: true,
     });
     expect(await leftOut()).toEqual([]);
@@ -631,7 +633,7 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     expect((await emailTo(h, context))?.reminders).toEqual([cookOn(week)]);
   });
 
-  it('lists nothing while reminders or the e-mail aren’t released, or once closed (CODE-20)', async () => {
+  it('lists nothing while reminders aren’t released (CODE-20) or the e-mail is switched off, or once closed', async () => {
     for (const flags of [
       { ...released, reminders: false },
       { ...released, 'morning-email': false },

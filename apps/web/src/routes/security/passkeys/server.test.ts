@@ -46,20 +46,16 @@ const on = {
   onboarding: false,
   passkeys: true,
   'two-factor': false,
-  leaving: false,
-  notifications: false,
-  'notification-preferences': false,
-  'push-notifications': false,
-  'morning-email': false,
+  'push-notifications': true,
+  'morning-email': true,
   'plan-change-notifications': false,
-  'membership-notifications': false,
   reminders: false,
-  'security-txt': false,
   swaps: false,
   'profile-corrections': false,
   'profile-deletion': false,
   'email-change': false,
   'data-export': false,
+  'former-households': false,
 };
 let next = 0;
 

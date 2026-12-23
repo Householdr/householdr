@@ -13,7 +13,7 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const on = { 'sign-in': true, 'notification-preferences': true };
+const on = { 'sign-in': true };
 
 /** A signed-in account of its own. */
 const signedIn = async () => {
@@ -82,7 +82,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
       },
       // The categories of changes to a member's plan wait for their notifications' release
       // (CODE-20).
-      offered: ['plan.published', 'plan.drafted'],
+      offered: ['plan.published', 'plan.drafted', 'head'],
       // No push on an instance without a VAPID key (ADR-0014 §7, clarification).
       push: null,
     });
@@ -103,7 +103,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         emailFallback: false,
         version: 2,
       },
-      offered: ['plan.published', 'plan.drafted'],
+      offered: ['plan.published', 'plan.drafted', 'head'],
       push: null,
     });
   });
@@ -114,26 +114,14 @@ describe('the notification settings page (ADR-0014 §3)', () => {
       session: await signedIn(),
     };
     expect(await opened(locals)).toMatchObject({
-      offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted'],
+      offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head'],
     });
   });
 
   it('offers reminders once they are released (CODE-20)', async () => {
     const locals = { flags: { ...on, reminders: true }, session: await signedIn() };
     expect(await opened(locals)).toMatchObject({
-      offered: ['plan.published', 'reminders', 'plan.drafted'],
-    });
-  });
-
-  it('offers being named head, and shows that a member left as locked, once released (CODE-20)', async () => {
-    const session = await signedIn();
-    const off = { flags: { ...on, 'membership-notifications': false }, session };
-    expect(await opened(off)).toMatchObject({ membershipEnded: false });
-    const released = { flags: { ...on, 'membership-notifications': true }, session };
-    // That a member left is a fixed row, never a category to choose (ADR-0014 §2, §3).
-    expect(await opened(released)).toMatchObject({
-      offered: ['plan.published', 'plan.drafted', 'head'],
-      membershipEnded: true,
+      offered: ['plan.published', 'reminders', 'plan.drafted', 'head'],
     });
   });
 
@@ -159,12 +147,11 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     });
   });
 
-  it('isn’t there while its flags are off, and sends whoever isn’t signed in to sign in', async () => {
+  it('isn’t there while signing in is off (CODE-20), and sends whoever isn’t signed in to sign in', async () => {
     const session = await signedIn();
-    const off = { ...on, 'notification-preferences': false };
+    const off = { 'sign-in': false };
     expect(await opened({ flags: off, session })).toBe(404);
     expect(await saved({ flags: off, session }, form('0'))).toBe(404);
-    expect(await opened({ flags: { ...on, 'sign-in': false }, session })).toBe(404);
     expect(await opened({ flags: on, session: null })).toBe('/sign-in');
     expect(await saved({ flags: on, session: null }, form('0'))).toBe('/sign-in');
   });

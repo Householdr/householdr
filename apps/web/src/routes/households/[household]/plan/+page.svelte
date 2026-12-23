@@ -54,7 +54,7 @@
     <p>{m['plan.none']()}</p>
   {/if}
 
-  <!-- Swaps waiting for an answer, with what each does to both balances (ADR-0002 §5). -->
+  <!-- Swaps waiting for an answer, with what each does to the reader's own balance (ADR-0002 §5). -->
   {#if plan.swaps.length > 0 || plan.swapStatus() || plan.swapProblem()}
     <section aria-labelledby="swaps" class="flex flex-col gap-3">
       <h2 id="swaps" class="text-xl font-semibold">{m['plan.swaps']()}</h2>
@@ -68,11 +68,9 @@
         {#each plan.swaps as swap (swap.id)}
           <li class="flex flex-col gap-2 p-4">
             <p id="swap-{swap.id}" class="font-medium wrap-break-word">{swap.said}</p>
-            <ul class="text-sm">
-              {#each swap.balances as line, index (index)}
-                <li class="wrap-break-word">{line}</li>
-              {/each}
-            </ul>
+            {#if swap.balance}
+              <p class="text-sm wrap-break-word">{swap.balance}</p>
+            {/if}
             {#if swap.mayAnswer}
               <form method="POST" action="?/answer" use:enhance class="flex flex-wrap gap-3">
                 <input type="hidden" name="swap" value={swap.id} />

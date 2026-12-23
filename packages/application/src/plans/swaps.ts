@@ -10,7 +10,7 @@ import {
   tasks,
   type Transaction,
 } from '@householdr/db';
-import { can, householdDate, swapEffect, type Member } from '@householdr/domain';
+import { can, householdDate, swapEffect, wholePoints, type Member } from '@householdr/domain';
 import { and, eq, inArray, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import { isCurrentMember } from '../households/former-members';
@@ -317,18 +317,26 @@ export interface PendingSwap {
   /** The occurrences, by their assignments' ids. */
   give: string;
   take: string | null;
-  /** Both balances now, and once each does what they then have (ADR-0002 §5). */
-  balances: { from: { now: number; after: number }; to: { now: number; after: number } };
+  /**
+   * The balance of the member viewing now, and once they do what they then have, in whole points
+   * (ADR-0002 §5, clarification); none for a head who is only acting for a profile in it. Never
+   * the other's: with the minutes, it would tell how hard they find a task (ADR-0003 §5).
+   */
+  balance: { now: number; after: number } | null;
   /** Whether the member viewing may answer it: the member it is proposed to, or a head for them. */
   mayAnswer: boolean;
 }
 
 /**
  * The swaps waiting for an answer that the member viewing is in, or may act in for a profile
- * without an account, with what accepting would do to both balances, which every member sees anyway
- * (ADR-0002 §5–§6).
+ * without an account, with what accepting would do to their own balance, at their own burden as of
+ * `today` (ADR-0002 §5, clarification).
  */
-export async function pendingSwaps(tx: Transaction, viewer: Member): Promise<PendingSwap[]> {
+export async function pendingSwaps(
+  tx: Transaction,
+  viewer: Member,
+  today: Temporal.PlainDate,
+): Promise<PendingSwap[]> {
   const rows = await tx.select().from(swaps).where(eq(swaps.status, 'pending'));
   if (rows.length === 0) return [];
   const people = new Map(
@@ -349,10 +357,10 @@ export async function pendingSwaps(tx: Transaction, viewer: Member): Promise<Pen
       row && { id: row.id, role: row.role, hasAccount: row.accountId !== null, twoFactor: false }
     );
   };
-  const minutes = new Map(
+  const work = new Map(
     (
       await tx
-        .select({ id: assignments.id, duration: tasks.duration })
+        .select({ id: assignments.id, duration: tasks.duration, taskId: tasks.id })
         .from(assignments)
         .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
         .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
@@ -362,21 +370,29 @@ export async function pendingSwaps(tx: Transaction, viewer: Member): Promise<Pen
             rows.flatMap((row) => (row.take ? [row.give, row.take] : [row.give])),
           ),
         )
-    ).map((row) => [row.id, row.duration]),
+    ).map((row) => [row.id, row]),
   );
-  const balances = await balancesOf(tx);
+  const now = (await balancesOf(tx)).get(viewer.id) ?? 0;
+  const burdenOf = await householdBurdens(tx, today);
+  /** What an assignment costs the member viewing, in points; nothing for none. */
+  const costOf = (assignment: string | null) => {
+    const row = assignment === null ? undefined : work.get(assignment);
+    return row ? row.duration * burdenOf(row.taskId, viewer.id) : 0;
+  };
+  /** What the swap makes of the balance of the member viewing, if they are in it. */
+  const balanceIn = (row: (typeof rows)[number]) => {
+    if (viewer.id !== row.fromMember && viewer.id !== row.toMember) return null;
+    const [given, taken] =
+      viewer.id === row.fromMember ? [row.give, row.take] : [row.take, row.give];
+    const after = now + swapEffect({ gives: costOf(given), gets: costOf(taken) });
+    return { now: wholePoints(now), after: wholePoints(after) };
+  };
   return rows.flatMap((row) => {
     const from = asMember(row.fromMember);
     const to = asMember(row.toMember);
     if (!from || !to) return [];
     const mayAnswer = can(viewer, { action: 'swaps.act', member: to });
     if (!mayAnswer && !can(viewer, { action: 'swaps.act', member: from })) return [];
-    const costOf = (assignment: string) => {
-      const duration = minutes.get(assignment) ?? 0;
-      return { from: duration, to: duration };
-    };
-    const effect = swapEffect(costOf(row.give), row.take ? costOf(row.take) : null);
-    const now = (memberId: string) => balances.get(memberId) ?? 0;
     return [
       {
         id: row.id,
@@ -384,10 +400,7 @@ export async function pendingSwaps(tx: Transaction, viewer: Member): Promise<Pen
         to: { id: to.id, name: people.get(to.id)?.name ?? '' },
         give: row.give,
         take: row.take,
-        balances: {
-          from: { now: now(from.id), after: now(from.id) + effect.from },
-          to: { now: now(to.id), after: now(to.id) + effect.to },
-        },
+        balance: balanceIn(row),
         mayAnswer,
       },
     ];

@@ -128,7 +128,7 @@ describe('answerHeadRole (ADR-0018 §2, clarification)', () => {
     });
     // Someone the rule made head, without being named, isn't asked.
     const other = await plannedHousehold(db);
-    await leaveHousehold(other.head, { shownAs: 'name' });
+    await leaveHousehold(other.head, { shownAs: 'name', expected: other.alex });
     const head = await as(other, await accountOf(other, other.adult));
     expect(await viewHousehold(head)).toMatchObject({ namedHead: null });
     expect(await answerHeadRole(head, { answer: 'decline' })).toEqual({

@@ -2,7 +2,6 @@ import {
   changeNotificationPreferences,
   devicePushEndpoints,
   isCategoryReleased,
-  isReleased,
   notificationPreferencesOf,
   type FlagKey,
   type SavedPreferences,
@@ -15,10 +14,9 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * The account's own notification settings (ADR-0014 §3, clarification), for whoever is signed in.
- * The page exists only while its release flag is on (CODE-20).
  */
 async function accountContext(locals: App.Locals) {
-  if (!locals.flags['sign-in'] || !locals.flags['notification-preferences']) error(404);
+  if (!locals.flags['sign-in']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   const { db } = await authContext();
   return { db, account: locals.session.accountId, session: locals.session.id };
@@ -52,9 +50,6 @@ export const load = (async ({ locals }) => {
   return {
     preferences: formValues(result.preferences),
     offered: notificationCategories.filter((category) => isCategoryReleased(category, flags)),
-    // A fixed row of the catalogue is shown, on and locked, once its notifications are released
-    // (ADR-0014 §3, clarification): that a member is no longer in the household.
-    membershipEnded: isReleased('membership.ended', flags),
     push: publicKey && device?.ok ? { publicKey, endpoints: device.endpoints } : null,
   };
 }) satisfies PageServerLoad;

@@ -64,6 +64,7 @@ export {
 export {
   accountTwoFactor,
   finishTwoFactor,
+  offersTwoFactor,
   replaceRecoveryCodes,
   startTwoFactor,
   turnOffTwoFactor,

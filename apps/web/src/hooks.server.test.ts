@@ -55,6 +55,23 @@ describe('the start of the server', () => {
     vi.stubEnv('SESSION_SECRET', 'too short');
     expect(() => init()).toThrow('Set SESSION_SECRET to at least 32 characters');
   });
+
+  it('stops on a mistake in the TOTP keys, without repeating one (ADR-0017 §7, SEC-3)', () => {
+    vi.stubEnv('TOTP_ENCRYPTION_KEYS', `1:${'not-a-real-key'.padEnd(43, '-')}`);
+    for (const current of ['', '2']) {
+      vi.stubEnv('TOTP_ENCRYPTION_KEY_CURRENT', current);
+      expect(() => init()).toThrow(/^Set (?!.*not-a-real-key).*TOTP_ENCRYPTION_KEY_CURRENT/);
+    }
+    vi.stubEnv('TOTP_ENCRYPTION_KEYS', 'not-a-real-key');
+    expect(() => init()).toThrow(/^Write TOTP_ENCRYPTION_KEYS as (?!.*not-a-real-key)/);
+    vi.stubEnv('TOTP_ENCRYPTION_KEYS', '1:not-a-real-key');
+    vi.stubEnv('TOTP_ENCRYPTION_KEY_CURRENT', '1');
+    expect(() => init()).toThrow(/^Give each key in TOTP_ENCRYPTION_KEYS (?!.*not-a-real-key)/);
+    // Without any, the app starts, and offers no two-factor.
+    vi.stubEnv('TOTP_ENCRYPTION_KEYS', '');
+    vi.stubEnv('TOTP_ENCRYPTION_KEY_CURRENT', '');
+    expect(() => init()).not.toThrow();
+  });
 });
 
 describe('the language of a page (ADR-0016 §1)', () => {
@@ -122,20 +139,16 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       onboarding: false,
       passkeys: false,
       'two-factor': false,
-      leaving: false,
-      notifications: false,
-      'notification-preferences': false,
-      'push-notifications': false,
-      'morning-email': false,
+      'push-notifications': true,
+      'morning-email': true,
       'plan-change-notifications': false,
-      'membership-notifications': false,
       reminders: false,
-      'security-txt': false,
       swaps: false,
       'profile-corrections': false,
       'profile-deletion': false,
       'email-change': false,
       'data-export': false,
+      'former-households': false,
     });
   });
 
@@ -148,20 +161,16 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       onboarding: false,
       passkeys: false,
       'two-factor': false,
-      leaving: false,
-      notifications: false,
-      'notification-preferences': false,
-      'push-notifications': false,
-      'morning-email': false,
+      'push-notifications': true,
+      'morning-email': true,
       'plan-change-notifications': false,
-      'membership-notifications': false,
       reminders: false,
-      'security-txt': false,
       swaps: false,
       'profile-corrections': false,
       'profile-deletion': false,
       'email-change': false,
       'data-export': false,
+      'former-households': false,
     });
   });
 });

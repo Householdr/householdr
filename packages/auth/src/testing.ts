@@ -175,17 +175,22 @@ export async function testAccounts(url: string) {
       return result.householdId;
     },
     /**
-     * Makes the account at `email` an adult member of household `householdId`, named `name`, as
-     * accepting an invitation will (ADR-0010 §5).
+     * Makes the account at `email` a member of household `householdId`, named `name`: an adult, as
+     * accepting an invitation will (ADR-0010 §5), or a head.
      */
-    addMember: async (email: string, householdId: string, name = 'Sam') => {
+    addMember: async (
+      email: string,
+      householdId: string,
+      name = 'Sam',
+      role: 'head' | 'adult' = 'adult',
+    ) => {
       const [account] = await db
         .select({ id: accounts.id })
         .from(accounts)
         .where(eq(accounts.email, email));
       if (!account) throw new Error('No such account');
       await inHousehold(db, householdId, (tx) =>
-        tx.insert(members).values({ householdId, name, role: 'adult', accountId: account.id }),
+        tx.insert(members).values({ householdId, name, role, accountId: account.id }),
       );
     },
     /**

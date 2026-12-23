@@ -32,6 +32,7 @@ import {
 import {
   accountTwoFactor,
   finishTwoFactor,
+  offersTwoFactor,
   replaceRecoveryCodes,
   startTwoFactor,
   turnOffTwoFactor,
@@ -595,19 +596,145 @@ describe('the secrets of two-factor (ADR-0012 §4, ADR-0017 §7)', () => {
     expect(await replaceRecoveryCodes(rotated, on.session, withCode)).toMatchObject({ ok: true });
     expect((await twoFactorRow(person.session.accountId))?.backupCodes).toMatch(/^\$ba\$2\$/);
   });
+});
 
-  it('can’t be written by a process without the keys, such as the worker', async () => {
+describe('without TOTP keys (ADR-0010 §2, ADR-0017 §7)', () => {
+  /** What the app has on an instance whose operator set no keys. */
+  const keyless = () => ({
+    ...context,
+    auth: createAuth({
+      db: test.context.db,
+      baseUrl: 'https://householdr.example.org',
+      secret: test.secret,
+    }),
+  });
+  /** A person who turned two-factor on while there were keys. */
+  const turnedOn = async () => {
     const person = await signedIn();
-    const keyless = {
-      ...context,
-      auth: createAuth({
-        db: test.context.db,
-        baseUrl: 'https://householdr.example.org',
-        secret: test.secret,
-      }),
-    };
-    await expect(startTwoFactor(keyless, person.session)).rejects.toThrow();
-    expect(await twoFactorRow(person.session.accountId)).toBeUndefined();
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
+    return { ...person, ...on };
+  };
+  const sessionsOf = (accountId: string) =>
+    test.context.db
+      .select({ id: sessions.id })
+      .from(sessions)
+      .where(eq(sessions.userId, accountId));
+
+  it('isn’t offered, and is with them', async () => {
+    expect(await offersTwoFactor(context)).toBe(true);
+    expect(await offersTwoFactor(keyless())).toBe(false);
+  });
+
+  it('can’t be started, and writes nothing', async () => {
+    const { session } = await signedIn();
+    expect(await startTwoFactor(keyless(), session)).toEqual({ ok: false, error: 'not-offered' });
+    expect(await twoFactorRow(session.accountId)).toBeUndefined();
+  });
+
+  it('can’t be finished, for a setup started while there were keys', async () => {
+    const { session, cookie } = await signedIn();
+    const started = await startTwoFactor(context, session);
+    if (!started.ok) throw new Error(started.error);
+    const { key } = started.setup;
+    expect(
+      await finishTwoFactor(
+        keyless(),
+        session,
+        headersWith(cookie),
+        { key, code: totpCode(key) },
+        testPasswordFactor(password),
+      ),
+    ).toEqual({ ok: false, error: 'not-offered' });
+    expect(await accountTwoFactor(context, session)).toEqual({ on: false });
+    expect(await waiting(session.accountId)).toEqual([]);
+  });
+
+  it('makes no new recovery codes, and uses none up', async () => {
+    const { session, recoveryCodes, email } = await turnedOn();
+    const withCode = testPasswordFactor(password, recoveryCodes[0]);
+    expect(await replaceRecoveryCodes(keyless(), session, withCode)).toEqual({
+      ok: false,
+      error: 'not-offered',
+    });
+    expect(await signInWith(email, { recoveryCode: recoveryCodes[0] ?? '' })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it('never signs in with the password alone once it is on, nor with a code nobody can check', async () => {
+    const { session, email, key, recoveryCodes } = await turnedOn();
+    const before = await sessionsOf(session.accountId);
+    for (const code of [{ code: totpCode(key) }, { recoveryCode: recoveryCodes[0] ?? '' }]) {
+      const first = await signInWithPassword(keyless(), { email, password }, client);
+      if (first.ok || first.error !== 'needs-code') throw new Error('No code asked');
+      expect(
+        (await currentSession(test.context.auth, headersWith(...first.cookies))).session,
+      ).toBeNull();
+      await expect(
+        signInWithCode(keyless(), headersWith(...first.cookies), code),
+      ).rejects.toThrow();
+    }
+    expect(await sessionsOf(session.accountId)).toEqual(before);
+    expect(await accountTwoFactor(keyless(), session)).toEqual({ on: true });
+  });
+
+  /** A sign-in to `email` without keys, up to the code: the step's request headers. */
+  const keylessStep = async (email: string) => {
+    const first = await signInWithPassword(keyless(), { email, password }, client);
+    if (first.ok || first.error !== 'needs-code') throw new Error('No code asked');
+    return headersWith(...first.cookies);
+  };
+
+  it.each([
+    ['a code from the app', (key: string) => ({ code: totpCode(key) })],
+    ['a recovery code', (_: string, codes: string[]) => ({ recoveryCode: codes[0] ?? '' })],
+  ])('counts nothing and doesn’t use up %s that can’t be checked', async (_, input) => {
+    const { email, key, recoveryCodes } = await turnedOn();
+    const typed = input(key, recoveryCodes);
+    for (let i = 0; i < 6; i++) {
+      await expect(signInWithCode(keyless(), await keylessStep(email), typed)).rejects.toThrow(
+        'Secret',
+      );
+    }
+    // With the keys back it still works, once, and with no wait.
+    expect(await signInWith(email, typed)).toMatchObject({ ok: true });
+    expect(await signInWith(email, typed)).toEqual({ ok: false, error: 'incorrect' });
+  });
+
+  it('still counts a wrong code at the same moment as one that can’t be checked', async () => {
+    const { session, email, key } = await turnedOn();
+    const wrong = String((Number(totpCode(key)) + 1) % 1_000_000).padStart(6, '0');
+    // The clock stands still, so each pair is counted at one moment.
+    for (const counted of [1, 2]) {
+      const [, answer] = await Promise.all([
+        expect(
+          signInWithCode(keyless(), await keylessStep(email), { code: totpCode(key) }),
+        ).rejects.toThrow('Secret'),
+        signInWith(email, { code: wrong }),
+      ]);
+      expect(answer).toEqual({ ok: false, error: 'incorrect' });
+      const [row] = await test.context.db
+        .select()
+        .from(rateLimits)
+        .where(eq(rateLimits.key, context.counterKey('sign-in:account', session.accountId)));
+      expect(row?.count).toBe(counted);
+      expect(row?.expiresAt.getTime()).toBeGreaterThan(context.clock.now().epochMilliseconds);
+    }
+  });
+
+  it('can still be turned off with a passkey, which needs no key', async () => {
+    const { session, cookie, recoveryCodes } = await turnedOn();
+    const device = testAuthenticator();
+    const withCode = testPasswordFactor(password, recoveryCodes[0]);
+    await addTestPasskey(context, session, cookie, client, withCode, device);
+    const factor = await testPasskeyFactor(keyless(), session, cookie, 'two-factor-off', device);
+    expect(await turnOffTwoFactor(keyless(), session, factor)).toEqual({ ok: true });
+    expect(await accountTwoFactor(context, session)).toEqual({ on: false });
   });
 });
 

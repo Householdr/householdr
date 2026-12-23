@@ -64,8 +64,11 @@ Every setting is explained in the file itself. With Compose, set at least:
 - **`SESSION_SECRET`**: generate it with `openssl rand -base64 32`. With fewer than 32 characters,
   `web` and `worker` don't start.
 - **`TOTP_ENCRYPTION_KEYS`** and **`TOTP_ENCRYPTION_KEY_CURRENT`**, for two-factor authentication:
-  `1:` followed by a key from `openssl rand -base64 32`, and `1`. Leave both empty for an instance
-  without two-factor.
+  `1:` followed by a key from `openssl rand -base64 32`, and `1`. With a key of fewer than 43
+  characters, `web` doesn't start. Leave both empty for an instance without two-factor: it isn't
+  offered then, and heads secure their account with a passkey. Once someone has two-factor on, keep
+  the keys, and a copy of them: see [Backups](#backups). To change one later, see
+  [Changing a two-factor key](#changing-a-two-factor-key).
 - **`SMTP_HOST`**, **`SMTP_PORT`**, **`SMTP_USER`**, **`SMTP_PASSWORD`** and **`MAIL_FROM`**.
 - **`VAPID_PUBLIC_KEY`**, **`VAPID_PRIVATE_KEY`** and **`VAPID_SUBJECT`**, for push notifications: see
   below, or leave all three empty for an instance without push.
@@ -105,6 +108,9 @@ it didn't. Once `web` is up, it answers on this server:
 curl -fsS http://127.0.0.1:3000/health
 ```
 
+`web` and `worker` wait at most 10 seconds for a connection to the database. After that, a page shows
+an error, and the worker tries again by itself.
+
 ### Changing a database password
 
 `postgres` sets the three passwords on its first start only. To change one later, change it in the
@@ -118,6 +124,36 @@ docker compose up -d
 Use `householdr_app` for `APP_DATABASE_PASSWORD`, `householdr` for `MIGRATION_DATABASE_PASSWORD` and
 `postgres` for `POSTGRES_PASSWORD`. The superuser's password is for administration only: nothing
 connects with it.
+
+### Changing a two-factor key
+
+Add a new key from `openssl rand -base64 32` next to the old one, with the next version, and make that
+version current. In `.env`:
+
+```sh
+TOTP_ENCRYPTION_KEYS=1:<old key>,2:<new key>
+TOTP_ENCRYPTION_KEY_CURRENT=2
+```
+
+Then run `docker compose up -d`, and keep a copy of both: see [Backups](#backups).
+
+From then on, the new key encrypts what is saved. What the old key encrypted stays as it is, so keep
+the old key: without it, the codes of everyone who set two-factor up with it can't be checked. A
+member's authenticator app moves to the new key only when they turn two-factor off and on again. A head
+without a passkey adds one first, because they can't turn two-factor off without it.
+
+This counts the accounts that still need each version:
+
+```sh
+docker compose exec postgres psql --username postgres --command "
+  select version, count(distinct user_id) as accounts
+  from auth.two_factors,
+    unnest(array[split_part(secret, '\$', 3), split_part(backup_codes, '\$', 3)]) as version
+  where verified group by version order by version"
+```
+
+Remove the old key from `.env` only when its version isn't listed any more. Keep your copy of it for
+as long as you keep dumps from before that.
 
 ## 4. Put Caddy in front
 
@@ -134,9 +170,10 @@ Caddy passes on the visitor's address in `X-Forwarded-For`, which the app uses t
 sign-ins per address; `ADDRESS_HEADER` and `XFF_DEPTH` in `.env` are already set for one proxy in
 front. Another proxy works the same way, as long as it sets that header and terminates TLS.
 
-If your proxy keeps an access log, leave the query string and the `Referer` header out of it. Some
-pages take a head's answers in their address, such as whether the home has children, and tell them
-that the answers aren't kept.
+The app's logs name a page by its route, never by its address, and leave out the page someone came
+from. If your proxy keeps an access log, keep neither the full address nor the `Referer` header in
+it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §2). Some pages take a head's answers in
+their address, such as whether the home has children, and tell them that the answers aren't kept.
 
 ## Upgrading
 
@@ -171,6 +208,12 @@ docker compose exec -T postgres pg_dump --username postgres --format custom hous
 
 Keep dumps somewhere other than the server, and as private as the instance: they contain every
 household's data.
+
+A dump doesn't hold the settings in `.env`. Keep a copy of `TOTP_ENCRYPTION_KEYS` and
+`TOTP_ENCRYPTION_KEY_CURRENT` somewhere safe, apart from the dumps: together they give away the
+two-factor secrets. Without those keys, nobody's authenticator app or recovery codes can be checked.
+Accounts with two-factor on then can't sign in with their password, or choose a new one with a reset
+link, until the keys are back. A passkey still signs them in, and can turn two-factor off.
 
 Restoring replaces the whole database with the one in the dump, tables a newer release added
 included. These commands stop the app and the worker first, so nothing is connected to it, and

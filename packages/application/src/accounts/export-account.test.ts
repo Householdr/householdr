@@ -407,7 +407,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     const { householdId } = h;
     const own = { householdId, memberId: h.alex };
     const at = new Date('2026-10-08T07:00:00Z');
-    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.alex, h.robin] });
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.robin, h.alex] });
     await h.share(h.alex, 60);
     await h.temporaryShare(h.alex, '2026-11-02', '2026-11-08', 30);
     await h.absent(h.alex, '2026-12-24', '2026-12-26');
@@ -470,7 +470,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
           date: '2026-10-08',
           at: '2026-10-08T08:00:00.000Z',
           loggedBy: { me: true },
-          doneBy: expect.arrayContaining([{ me: true }, { name: 'Robin' }]) as unknown[],
+          doneBy: [{ me: true }, { name: 'Robin' }],
           points: 20,
         },
       ],
@@ -946,7 +946,7 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
   it('names nobody else in it, in any part, once the account has left (ADR-0012 §6, clarification)', async () => {
     const h = await published();
     const alex = await accountOf(h, h.alex);
-    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.alex, h.robin] });
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.robin, h.alex] });
     const at = new Date(h.clock.now().epochMilliseconds);
     await h.inIt(async (tx) => {
       const { rows } = await tx.execute<{ id: string }>(sql`
@@ -978,9 +978,7 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
     const shared = await exported(h, alex);
     expect(shared.households[0]?.memberships).toMatchObject([
       {
-        completions: [
-          { doneBy: expect.arrayContaining([{ me: true }, { name: 'Robin' }]) as unknown },
-        ],
+        completions: [{ doneBy: [{ me: true }, { name: 'Robin' }] }],
         swaps: [{ from: { me: true }, to: { name: 'Robin' } }],
       },
     ]);
@@ -997,7 +995,7 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
             completions: [
               {
                 loggedBy: { me: true },
-                doneBy: expect.arrayContaining([{ me: true }, { member: true }]) as unknown,
+                doneBy: [{ me: true }, { member: true }],
               },
             ],
             swaps: [{ from: { me: true }, to: { member: true } }],
@@ -1018,7 +1016,7 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
   it('holds both memberships of someone who came back, who shares it again', async () => {
     const h = await published();
     const alex = await accountOf(h, h.alex);
-    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.alex, h.robin] });
+    await completeOccurrence(h.adult, { occurrence: h.first, doers: [h.robin, h.alex] });
     await leaveHousehold(h.adult, { shownAs: 'name' });
     await inHousehold(db, h.householdId, (tx) =>
       tx.insert(members).values({
@@ -1036,7 +1034,7 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
             name: 'Alex',
             leftOn: '2026-10-08',
             shownAs: 'name',
-            completions: [{ doneBy: expect.arrayContaining([{ name: 'Robin' }]) as unknown }],
+            completions: [{ doneBy: [{ me: true }, { name: 'Robin' }] }],
           },
           { name: 'Lex', leftOn: null, joinedOn: '2026-10-20' },
         ],
@@ -1084,7 +1082,7 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     expect(JSON.stringify(file)).not.toMatch(/2016-03-01|2026-11-0/);
 
     // Leaving before there was any history deletes their profile, yet they still answer for Kim.
-    await leaveHousehold(h.head, { shownAs: 'former member' });
+    await leaveHousehold(h.head, { shownAs: 'former member', expected: h.alex });
     expect((await exported(h, robin)).households).toEqual([
       { name: 'Ash Lane', memberships: [], ...answersFor({ member: true }) },
     ]);

@@ -49,7 +49,6 @@ const founded = async () => {
 };
 
 type Membership = Awaited<ReturnType<typeof founded>>;
-const on = { flags: { leaving: true } };
 /** The same member as the permissions would see them in another role. */
 const as = (role: 'adult' | 'child', { householdId, member }: Membership) => ({
   householdId,
@@ -66,13 +65,14 @@ const opened = async (locals: object) => {
 };
 
 /**
- * Sends the leave form, choosing `shownAs` and `successor` if given; a redirect comes back as where
- * it goes.
+ * Sends the leave form, choosing `shownAs` and `successor` if given, from a page that said
+ * leaving does what is `expected`; a redirect comes back as where it goes.
  */
-const leave = async (locals: object, shownAs?: string, successor?: string) => {
+const leave = async (locals: object, shownAs?: string, successor?: string, expected?: string) => {
   const body = new FormData();
   if (shownAs !== undefined) body.set('shownAs', shownAs);
   if (successor !== undefined) body.set('successor', successor);
+  if (expected !== undefined) body.set('expected', expected);
   const request = new Request('https://householdr.example.org/', { method: 'POST', body });
   try {
     return await actions.default({ locals, request } as unknown as Parameters<
@@ -87,20 +87,25 @@ const leave = async (locals: object, shownAs?: string, successor?: string) => {
 
 describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
   it('shows the household, the member’s name to appear under and the support line', async () => {
-    const membership = as('adult', await founded());
-    expect(await opened({ ...on, membership })).toEqual({
+    const membership = await founded();
+    expect(await opened({ membership })).toEqual({
       household: 'Ash Lane',
       name: 'Robin',
-      successors: null,
+      // The only adult with an account.
+      successors: [],
+      expected: 'closes',
       support: { name: '1712', phone: '1712', website: 'https://www.1712.be' },
     });
   });
 
   it('leaves, then goes to the account’s households, which say so', async () => {
-    const membership = as('adult', await founded());
-    expect(await leave({ ...on, membership }, 'name')).toEqual({ status: 303, location: '/?left' });
+    const membership = await founded();
+    expect(await leave({ membership }, 'name', '', 'closes')).toEqual({
+      status: 303,
+      location: '/?left',
+    });
     // Gone: the member is a former one, who can't leave again.
-    expect(await opened({ ...on, membership })).toBe(403);
+    expect(await opened({ membership })).toBe(403);
   });
 
   it('asks the last head who becomes head, and passes the role as they leave', async () => {
@@ -118,16 +123,16 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
     expect(await acceptInvitation(test.context, alexAccount, link.token)).toMatchObject({
       ok: true,
     });
-    const loaded = await opened({ ...on, membership: head });
+    const loaded = await opened({ membership: head });
     expect(loaded).toMatchObject({ successors: [{ name: 'Alex' }] });
     const alex = typeof loaded === 'object' ? loaded.successors?.[0]?.id : undefined;
     if (!alex) throw new Error('No successor');
     // Someone who can't become head is refused, and the choices stay chosen (UI-10).
-    expect(await leave({ ...on, membership: head }, 'name', crypto.randomUUID())).toMatchObject({
+    expect(await leave({ membership: head }, 'name', crypto.randomUUID())).toMatchObject({
       status: 409,
       data: { problem: 'successor', shownAs: 'name' },
     });
-    expect(await leave({ ...on, membership: head }, 'name', alex)).toEqual({
+    expect(await leave({ membership: head }, 'name', alex)).toEqual({
       status: 303,
       location: '/?left',
     });
@@ -136,22 +141,30 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
   it('lets the last head without an adult to pass it to leave, which closes the household', async () => {
     const head = await founded();
     // No one to pass it to: the page warns that leaving closes it (ADR-0018 §2, clarification).
-    expect(await opened({ ...on, membership: head })).toMatchObject({ successors: [] });
-    expect(await leave({ ...on, membership: head }, 'name', '')).toEqual({
+    expect(await opened({ membership: head })).toMatchObject({
+      successors: [],
+      expected: 'closes',
+    });
+    // Sent from a page opened before that was so, it asks once more, with the choice kept (UI-10).
+    expect(await leave({ membership: head }, 'name', '')).toMatchObject({
+      status: 409,
+      data: { problem: 'changed', shownAs: 'name' },
+    });
+    expect(await leave({ membership: head }, 'name', '', 'closes')).toEqual({
       status: 303,
       location: '/?left',
     });
-    expect(await opened({ ...on, membership: head })).toBe(403);
+    expect(await opened({ membership: head })).toBe(403);
   });
 
   it('refuses what isn’t a way to be shown (CODE-12)', async () => {
     const head = await founded();
     const adult = as('adult', head);
-    expect(await leave({ ...on, membership: adult }, 'nickname')).toMatchObject({
+    expect(await leave({ membership: adult }, 'nickname')).toMatchObject({
       status: 400,
       data: { problem: 'invalid', shownAs: 'nickname' },
     });
-    expect(await leave({ ...on, membership: adult })).toMatchObject({
+    expect(await leave({ membership: adult })).toMatchObject({
       status: 400,
       data: { problem: 'invalid', shownAs: null },
     });
@@ -159,14 +172,12 @@ describe('the leave page (ADR-0005 §4, ADR-0018 §2, §8)', () => {
 
   it('is not for a child, who can’t leave on their own (ADR-0010 §10)', async () => {
     const membership = as('child', await founded());
-    expect(await opened({ ...on, membership })).toBe(403);
-    expect(await leave({ ...on, membership }, 'former member')).toBe(403);
+    expect(await opened({ membership })).toBe(403);
+    expect(await leave({ membership }, 'former member')).toBe(403);
   });
 
-  it('is not found while its flag is off, or for anyone outside the household (CODE-20)', async () => {
-    const membership = as('adult', await founded());
-    expect(await opened({ flags: { leaving: false }, membership })).toBe(404);
-    expect(await leave({ flags: { leaving: false }, membership }, 'name')).toBe(404);
-    expect(await opened({ ...on, membership: null })).toBe(404);
+  it('is not found for anyone outside the household', async () => {
+    expect(await opened({ membership: null })).toBe(404);
+    expect(await leave({ membership: null }, 'name')).toBe(404);
   });
 });

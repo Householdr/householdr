@@ -38,54 +38,24 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  leaving: {
-    kind: 'release',
-    description:
-      'Leaving a household at once, from its leave page, with the support line of its country; what the member had still to do goes to others (ADR-0005 §4, ADR-0018 §2, §8).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'security-txt': {
-    kind: 'release',
-    description:
-      'Serving /.well-known/security.txt with the instance’s security contact and policy, from SECURITY_CONTACT and SECURITY_POLICY_URL (ADR-0017 §11).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   swaps: {
     kind: 'release',
     description:
-      'Swaps on the plan page: offering an open task of this week’s published plan to another member, for one of theirs or nothing, which they accept or decline after seeing what it does to both balances (ADR-0002 §5).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  notifications: {
-    kind: 'release',
-    description:
-      'A member’s own notifications from a household, in a list linked from the household’s page, newest first (ADR-0014 §1, §7, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'notification-preferences': {
-    kind: 'release',
-    description:
-      'The account’s notification settings page: a channel for each category, quiet hours and the e-mail fallback (ADR-0014 §3, clarifications). Turn it on once push and e-mail delivery work, or its choices change nothing.',
+      'Swaps on the plan page: offering an open task of this week’s published plan to another member, for one of theirs or nothing, which they accept or decline after each sees what it does to their own balance (ADR-0002 §5).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
   'push-notifications': {
-    kind: 'release',
+    kind: 'kill-switch',
     description:
-      'Sending each notification as a push to the devices its member turned push on for, as they chose, after quiet hours and within the daily ceiling (ADR-0014 §4, §7, clarifications). Doubles as its kill switch. Turn it on with notification-preferences, where push is turned on.',
+      'Sending each notification as a push to the devices its member turned push on for, as they chose, after quiet hours and within the daily ceiling (ADR-0014 §4, §7, clarifications). While it is off, a push already queued is dropped for good. One not queued yet waits, and goes out once the switch is on again, if it is under a day old. Members with the e-mail fallback get the morning e-mail instead.',
     owner: 'Jens',
-    expires: '2027-03-31',
   },
   'morning-email': {
-    kind: 'release',
+    kind: 'kill-switch',
     description:
-      'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). Doubles as its kill switch. Turn it on with notification-preferences, where e-mail and the fallback are chosen.',
+      'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good. What isn’t queued yet waits, and is e-mailed once the switch is on again, if it is under a day old.',
     owner: 'Jens',
-    expires: '2027-03-31',
   },
   'profile-corrections': {
     kind: 'release',
@@ -115,6 +85,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'former-households': {
+    kind: 'release',
+    description:
+      'The households an account has left or was removed from, on the account’s own page, where the person changes how the history of each shows them, as “Former member” or under their name (ADR-0018 §2, clarifications).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'plan-change-notifications': {
     kind: 'release',
     description:
@@ -122,17 +99,10 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'membership-notifications': {
-    kind: 'release',
-    description:
-      'Notifications of changes to the household’s membership (ADR-0014 §2, ADR-0018 §8, clarifications): heads see in their list that a member is no longer in the household, as they left or were removed; and the adult the last head names head as they leave is told, by push with the e-mail fallback, with its category on the settings page. They are written all the same while it is off.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   reminders: {
     kind: 'release',
     description:
-      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. While it is off, none is written, and a push held or queued isn’t sent, so it doubles as their kill switch. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). Turn it on with push-notifications, notification-preferences and morning-email.',
+      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. While it is off, none is written, and a push held or queued isn’t sent, so it doubles as their kill switch. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

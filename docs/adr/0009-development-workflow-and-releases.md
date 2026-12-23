@@ -159,6 +159,12 @@ A ready PR's run takes roughly 10–12 minutes, which leaves room for about 150 
 releases and title checks (about 230 once on Pro). Not requiring branches to be up to date (§2) keeps
 `main` moving from triggering re-runs.
 
+> **Clarification (2026-12-23):** in the core, the E2E job runs as **two jobs side by side**, one with
+> the tests at phone size and one at desktop size, each with a database and mail server of its own.
+> Every test still runs once at each size, and both jobs have to pass. "Few jobs" saves minutes,
+> which a public repository doesn't pay for ([ADR-0024](0024-public-core-from-stage-0.md)); one job
+> had come close to its time limit.
+
 Private repositories also have limited artifact and package **storage** (500 MB on Free), so the build
 artifact is kept for **one day**, and old container image versions are pruned to the last few
 releases.
