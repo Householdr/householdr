@@ -56,7 +56,7 @@ export async function leaveHousehold(
   const { householdId } = context;
   const { shownAs, successor } = parsed.output;
   return inHousehold(context.db, householdId, (tx) =>
-    endOwnMembership(tx, { householdId, clock: context.clock }, self, {
+    endOwnMembership(tx, { householdId, clock: context.clock }, self.id, {
       showsName: shownAs === 'name',
       successor: successor === '' ? null : successor,
     }),

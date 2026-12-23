@@ -8,7 +8,11 @@ import type { HouseholdContext } from './context';
 
 // Who becomes head when the household's last head leaves (ADR-0018 §2, with its clarifications).
 
-/** Whether `member` is the household's last head, whose role passes as they leave. */
+/**
+ * Whether `member` is the household's last head, whose role passes as they leave. A caller that
+ * passes it on holds the planning lock and reads their role under it: until then, another head
+ * leaving can still pass theirs to them.
+ */
 export async function isLastHead(tx: Transaction, member: Pick<Member, 'id' | 'role'>) {
   if (member.role !== 'head') return false;
   const [otherHead] = await tx

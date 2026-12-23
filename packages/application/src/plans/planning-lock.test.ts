@@ -1,4 +1,5 @@
 import {
+  accounts,
   areas,
   assignments,
   awayPeriods,
@@ -13,7 +14,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq } from 'drizzle-orm';
+import { eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addAwayPeriod, removeAwayPeriod } from '../availability/absences';
 import { completeOccurrence } from '../completions/complete-occurrence';
@@ -224,6 +225,56 @@ describe('two changes to one member at the same moment never deadlock', () => {
       removeMember(h.recent, { member: h.kim }),
     );
     expect(both).toMatchObject([done, done]);
+  });
+});
+
+describe('the last head and another adult leaving at the same moment (ADR-0018 §2, clarification)', () => {
+  /** What is left once Robin, the last head, and then Alex have left, Alex's page being open. */
+  const bothLeft = async (h: PlannedHousehold) => {
+    const both = await overlapping(
+      h,
+      holdHousehold,
+      () => leaveHousehold(h.head, { shownAs: 'name' }),
+      () => leaveHousehold(h.adult, { shownAs: 'name' }),
+    );
+    const left = await h.inIt((tx) =>
+      tx
+        .select({ name: members.name, role: members.role })
+        .from(members)
+        .where(isNull(members.leftAt)),
+    );
+    const [household] = await h.inIt((tx) =>
+      tx.select({ closedAt: households.closedAt }).from(households),
+    );
+    return { both, left, closed: household?.closedAt instanceof Date };
+  };
+
+  it('passes the role on to the adult with an account who stays', async () => {
+    const h = await plannedHousehold(db);
+    const [sam] = await db
+      .insert(accounts)
+      .values({ name: 'Sam', email: 'sam-stays@example.org', culture: 'en-BE' })
+      .returning({ id: accounts.id });
+    if (!sam) throw new Error('No account');
+    await h.inIt((tx) =>
+      tx
+        .insert(members)
+        .values({ householdId: h.householdId, name: 'Sam', role: 'adult', accountId: sam.id }),
+    );
+    expect(await bothLeft(h)).toMatchObject({
+      both: [done, done],
+      left: [{ name: 'Sam', role: 'head' }],
+      closed: false,
+    });
+  });
+
+  it('closes the household when no adult with an account stays', async () => {
+    // Kim, who stays, has none.
+    expect(await bothLeft(await withKim())).toMatchObject({
+      both: [done, { status: 'fulfilled', value: { ok: true, closed: true } }],
+      left: [{ name: 'Kim', role: 'adult' }],
+      closed: true,
+    });
   });
 });
 
