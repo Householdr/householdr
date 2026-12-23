@@ -1811,5 +1811,17 @@
         "who=*": "{actor} unlinked {subject}’s account from their profile."
       }
     }
-  ]
+  ],
+  "activity.member-succeeded": "{subject} became head, as the adult who has been in the household longest.",
+  "activity.member-succeeded-you": "You became head, as the adult who has been in the household longest.",
+  "contact.ask": "Ask about this",
+  "contact.whoever-runs-it": "For questions, contact whoever runs this Householdr.",
+  "suspended.page-title": "Account suspended · Householdr",
+  "suspended.title": "This account is suspended",
+  "suspended.intro": "You can’t use it until the suspension is lifted. You can still ask to leave a household, delete the account or get a copy of its data.",
+  "suspended.sign-in": "Back to signing in",
+  "paused.page-title": "Household paused · Householdr",
+  "paused.title": "This household is paused",
+  "paused.intro": "It is kept for 6 months, or 9 at most while it’s still unclear who can run it, and is deleted after that.",
+  "paused.account": "Your account"
 }

@@ -49,9 +49,6 @@ const on = {
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
-  'account-unlinking': false,
-  'head-proposals': false,
-  'account-deletion': false,
 };
 let next = 0;
 

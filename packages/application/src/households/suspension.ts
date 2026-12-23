@@ -1,0 +1,203 @@
+import {
+  accountDataHouseholds,
+  accountHouseholds,
+  accountSuspended,
+  activityLog,
+  assignments,
+  awayPeriods,
+  householdPaused,
+  inHousehold,
+  invitations,
+  members,
+  occurrences,
+  plans,
+  profileGuardians,
+  suspensions,
+  type Transaction,
+} from '@householdr/db';
+import { householdDate, planWeek } from '@householdr/domain';
+import { and, eq, gt, isNull, lte, max, ne, sql } from 'drizzle-orm';
+import { planningOf } from '../plans/planning';
+import type { Clock } from '../ports';
+import { isCurrentMember } from './former-members';
+import { becomeAdult, becomeHead } from './head-proposals';
+import { successors } from './succession';
+
+// What suspending an account, and lifting that, does in its households (ADR-0018 §8,
+// clarifications). Nothing says that a household is paused: it is while no adult in it has an account
+// that isn't suspended (`householdPaused`), so it resumes by itself.
+
+/** What a suspension did, or would do, in one household: ids only, for the operator. */
+export interface SuspensionEffect {
+  household: string;
+  /** The member who became its head, if someone did. */
+  newHead: string | null;
+  /** Whether nobody is left who can run it. */
+  paused: boolean;
+  /** The profiles of children who have no other guardian. */
+  onlyGuardianOf: string[];
+}
+
+/**
+ * Passes the head role on from suspended accounts, as a last head's leaving does (ADR-0018 §2, §8,
+ * clarifications): while a head who isn't suspended remains, or an adult can take over, the
+ * suspended heads become adult members. In a paused household nothing changes. Its caller holds the
+ * planning lock.
+ */
+export async function passHeadRole(tx: Transaction, householdId: string, clock: Clock) {
+  if (await householdPaused(tx, householdId)) return null;
+  const heads = await tx
+    .select({ id: members.id, suspended: accountSuspended(members.accountId) })
+    .from(members)
+    .where(and(eq(members.role, 'head'), isCurrentMember));
+  let newHead: string | null = null;
+  if (heads.every(({ suspended }) => suspended)) {
+    const [next] = await successors(tx, { suspended: 'left out' });
+    if (!next) throw new Error('A household that isn’t paused has nobody to head it.');
+    await becomeHead(tx, next.id);
+    // By the rule, so by nobody, and without saying why (ADR-0018 §8, clarification).
+    await tx.insert(activityLog).values({
+      householdId,
+      at: new Date(clock.now().epochMilliseconds),
+      action: 'member.succeeded',
+      subjectId: next.id,
+    });
+    newHead = next.id;
+  }
+  for (const { id, suspended } of heads) if (suspended) await becomeAdult(tx, id);
+  return newHead;
+}
+
+/**
+ * What suspending `accountId`, which its caller did in `tx`, does in its households (ADR-0018 §8,
+ * clarifications): the head role passes on, and the open invitations of each household it headed or
+ * that is paused now stop working.
+ */
+export async function suspendInHouseholds(
+  tx: Transaction,
+  clock: Clock,
+  accountId: string,
+): Promise<SuspensionEffect[]> {
+  const effects: SuspensionEffect[] = [];
+  const itsOwn = new Set(await accountHouseholds(tx, accountId));
+  // Also those where it only guards a child. In one order, so two suspensions never wait in a circle.
+  for (const household of (await accountDataHouseholds(tx, accountId)).toSorted()) {
+    effects.push(
+      await inHousehold(tx, household, async (inIt) => {
+        const onlyGuardianOf = await onlyGuarded(inIt, accountId);
+        if (!itsOwn.has(household)) {
+          return { household, newHead: null, paused: false, onlyGuardianOf };
+        }
+        await planningOf(inIt, { lock: true });
+        const [self] = await inIt
+          .select({ role: members.role })
+          .from(members)
+          .where(eq(members.accountId, accountId));
+        const newHead = await passHeadRole(inIt, household, clock);
+        const paused = await householdPaused(inIt, household);
+        if (paused || self?.role === 'head') await inIt.delete(invitations);
+        return { household, newHead, paused, onlyGuardianOf };
+      }),
+    );
+  }
+  return effects.filter(
+    ({ household, onlyGuardianOf }) => itsOwn.has(household) || onlyGuardianOf.length > 0,
+  );
+}
+
+/** The children `accountId` is the only guardian of. */
+async function onlyGuarded(tx: Transaction, accountId: string) {
+  const rows = await tx
+    .select({ child: profileGuardians.memberId, guardian: profileGuardians.accountId })
+    .from(profileGuardians);
+  const others = new Set(
+    rows.filter(({ guardian }) => guardian !== accountId).map(({ child }) => child),
+  );
+  return rows
+    .filter(({ child, guardian }) => guardian === accountId && !others.has(child))
+    .map(({ child }) => child);
+}
+
+/**
+ * Lifts the suspension of `accountId` by `lift`, and lets its households go on (ADR-0018 §8,
+ * clarifications): one that was paused resumes, with this member as its head if its own is still
+ * suspended.
+ */
+export async function resumeInHouseholds(
+  tx: Transaction,
+  clock: Clock,
+  accountId: string,
+  lift: () => Promise<void>,
+) {
+  const households = (await accountHouseholds(tx, accountId)).toSorted();
+  for (const id of households) await inHousehold(tx, id, (inIt) => endPause(inIt, id, clock));
+  await lift();
+  for (const id of households) await inHousehold(tx, id, (inIt) => passHeadRole(inIt, id, clock));
+}
+
+/**
+ * Settles the time household `householdId` was paused, if it is, right before someone can run it
+ * again: its days count as the household being away, so no balance changes for them (ADR-0018 §8,
+ * clarifications; ADR-0005 §5). What was still open then and whose time passed is nobody's any more,
+ * so nobody owes it, and follows its on-miss policy. A week without a published plan isn't planned
+ * any more. It takes the planning lock, which its caller's change needs as well.
+ */
+export async function endPause(tx: Transaction, householdId: string, clock: Clock) {
+  const { calendar, firstWeek } = await planningOf(tx, { lock: true });
+  if (!firstWeek || !(await householdPaused(tx, householdId))) return;
+  const now = clock.now();
+  const since = await pausedSince(tx);
+  const from = householdDate(since, calendar.timeZone);
+  const today = householdDate(now, calendar.timeZone);
+  const week = planWeek(today, calendar);
+  const [published] = await tx
+    .select({ id: plans.id })
+    .from(plans)
+    .where(and(eq(plans.weekStart, week.start.toString()), eq(plans.status, 'published')));
+  const until = (published ? today : week.end).subtract({ days: 1 });
+  if (Temporal.PlainDate.compare(from, until) <= 0) {
+    await tx
+      .insert(awayPeriods)
+      .values({ householdId, firstDay: from.toString(), lastDay: until.toString() });
+  }
+  await tx
+    .update(assignments)
+    .set({
+      memberId: null,
+      cost: null,
+      reason: null,
+      unassignedCause: 'nobody eligible',
+      version: sql`${assignments.version} + 1`,
+    })
+    .from(occurrences)
+    .where(
+      and(
+        eq(occurrences.id, assignments.occurrenceId),
+        eq(occurrences.status, 'open'),
+        gt(assignments.windowEnd, asDate(since)),
+        lte(assignments.windowEnd, asDate(now)),
+      ),
+    );
+}
+
+const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
+
+/**
+ * Since when the household, which is paused, has nobody who can run it: when the last of its adults
+ * was suspended, or the last one who wasn't left.
+ */
+export async function pausedSince(tx: Transaction): Promise<Temporal.Instant> {
+  const [suspended] = await tx
+    .select({ at: max(suspensions.suspendedAt) })
+    .from(members)
+    .innerJoin(suspensions, eq(suspensions.accountId, members.accountId))
+    .where(and(isNull(suspensions.endedAt), ne(members.role, 'child')));
+  const [left] = await tx
+    .select({ at: max(members.leftAt) })
+    .from(members)
+    .where(ne(members.role, 'child'));
+  if (!suspended?.at) throw new Error('A paused household without a suspended adult.');
+  return Temporal.Instant.fromEpochMilliseconds(
+    Math.max(suspended.at.getTime(), left?.at?.getTime() ?? 0),
+  );
+}

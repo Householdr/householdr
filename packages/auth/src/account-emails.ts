@@ -3,6 +3,7 @@ import type { Clock } from '@householdr/application';
 import {
   accountEmails,
   accounts,
+  accountSuspended,
   queueJob,
   type AccountEmailKind,
   type Database,
@@ -153,6 +154,7 @@ export async function prepareAccountEmail(
       address: accountEmails.email,
       accountId: accounts.id,
       to: accounts.email,
+      suspended: accountSuspended(accounts.id),
     })
     .from(accountEmails)
     .leftJoin(accounts, eq(accounts.id, accountEmails.accountId))
@@ -160,7 +162,8 @@ export async function prepareAccountEmail(
   if (!row) return null;
   const { kind, address, accountId, to } = row;
   if (kind === 'sign-up') return address ? signUpEmail(context, id, address) : null;
-  if (!to || !accountId) return null;
+  // Nothing is sent to a suspended account (ADR-0014 §2, clarification).
+  if (!to || !accountId || row.suspended) return null;
   if (kind === 'email-change') {
     return address ? emailChangeEmail(context, { id, accountId, email: address }) : null;
   }

@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
   accounts,
+  householdPaused,
   households,
   inHousehold,
   invitationHousehold,
@@ -19,6 +20,7 @@ import { endAccountLink } from './account-link';
 import { isCurrentMember } from './former-members';
 import { isHeadNow } from './head-proposals';
 import type { HouseholdContext } from './membership';
+import { endPause, passHeadRole } from './suspension';
 
 /** How long an invitation link works (ADR-0010 §5). */
 const linkLifetime = { hours: 7 * 24 } as const;
@@ -79,6 +81,12 @@ export async function invite(context: HouseholdContext, input: unknown): Promise
   });
 }
 
+/** Who invites a person again whose profile has an account: a head, or the operator (ADR-0030 §3, §4). */
+interface InvitedAgain {
+  invitedAgainBy?: string | null;
+  byOperator?: boolean;
+}
+
 /**
  * Makes the link of member `memberId`, whose row the caller holds, replacing any it had. With
  * `invitedAgainBy`, the head who invites the person again, accepting it ends the link of the account
@@ -88,7 +96,7 @@ export async function makeInvitation(
   tx: Transaction,
   { householdId, clock }: Pick<HouseholdContext, 'householdId' | 'clock'>,
   memberId: string,
-  invitedAgainBy: string | null = null,
+  { invitedAgainBy = null, byOperator = false }: InvitedAgain = {},
 ) {
   const token = randomBytes(32).toString('base64url');
   const expiresAt = clock.now().add(linkLifetime);
@@ -96,6 +104,7 @@ export async function makeInvitation(
     tokenHash: hashOf(token),
     expiresAt: new Date(expiresAt.epochMilliseconds),
     invitedAgainBy,
+    byOperator,
   };
   await tx
     .insert(invitations)
@@ -144,7 +153,8 @@ async function findInvitation(context: InvitationContext, token: unknown) {
 
 /**
  * The invitation of a link's `token`, if it still works: not used, revoked, replaced or expired
- * (ADR-0010 §5). Anyone holding the link may see what it invites to.
+ * (ADR-0010 §5), nor held up by whether its household is paused (ADR-0030 §4). Anyone holding the
+ * link may see what it invites to.
  */
 export async function openInvitation(
   context: InvitationContext,
@@ -160,12 +170,14 @@ export async function openInvitation(
         profile: members.name,
         country: households.country,
         expiresAt: invitations.expiresAt,
+        byOperator: invitations.byOperator,
       })
       .from(invitations)
       .innerJoin(members, eq(members.id, invitations.memberId))
       .innerJoin(households, eq(households.id, invitations.householdId))
       .where(and(eq(invitations.tokenHash, found.tokenHash), isCurrentMember));
     if (!row || row.expiresAt <= now) return null;
+    if ((await householdPaused(tx, found.householdId)) !== row.byOperator) return null;
     return { household: row.household, profile: row.profile, country: row.country };
   });
 }
@@ -225,7 +237,11 @@ export async function acceptInvitation(
     // Read again once it is held, and locked, so that of two people accepting the same link at once
     // only one gets it.
     const [invitation] = await tx
-      .select({ expiresAt: invitations.expiresAt, invitedAgainBy: invitations.invitedAgainBy })
+      .select({
+        expiresAt: invitations.expiresAt,
+        invitedAgainBy: invitations.invitedAgainBy,
+        byOperator: invitations.byOperator,
+      })
       .from(invitations)
       .where(eq(invitations.tokenHash, found.tokenHash))
       .for('update');
@@ -235,15 +251,23 @@ export async function acceptInvitation(
       .from(members)
       .where(eq(members.accountId, accountId));
     if (already) return { ok: false, error: 'member' } as const;
-    // A head's account is never replaced (ADR-0018 §4), nor one nobody was invited again for.
-    if (profile?.role !== 'adult') return { ok: false, error: 'expired' } as const;
+    const { householdId } = found;
+    const { byOperator } = invitation;
+    // The operator's works only while the household is paused, and no other does then (ADR-0030 §4).
+    if ((await householdPaused(tx, householdId)) !== byOperator) {
+      return { ok: false, error: 'expired' } as const;
+    }
+    // A head's account is never replaced by a head (ADR-0018 §4), nor one nobody was invited again for.
+    if (profile?.role !== (byOperator ? 'head' : 'adult')) {
+      return { ok: false, error: 'expired' } as const;
+    }
+    if (byOperator) await endPause(tx, householdId, context.clock);
     if (profile.accountId !== null) {
       const by = invitation.invitedAgainBy;
-      // Only a head ends a link, so whoever invited them again still is one.
-      if (by === null || !(await isHeadNow(tx, by))) {
+      // Only a head ends a link, so whoever invited them again still is one; or the operator does.
+      if (!byOperator && (by === null || !(await isHeadNow(tx, by)))) {
         return { ok: false, error: 'expired' } as const;
       }
-      const { householdId } = found;
       const { clock, queue } = context;
       const link = { memberId: profile.id, accountId: profile.accountId, by };
       await endAccountLink(tx, { householdId, clock, queue }, link);
@@ -253,6 +277,8 @@ export async function acceptInvitation(
       .set({ accountId, hadAccount: true, version: sql`${members.version} + 1` })
       .where(eq(members.id, profile.id));
     await tx.delete(invitations).where(eq(invitations.memberId, profile.id));
-    return { ok: true, householdId: found.householdId } as const;
+    // They are its head from now on; another suspended one no longer is (ADR-0018 §8).
+    if (byOperator) await passHeadRole(tx, householdId, context.clock);
+    return { ok: true, householdId } as const;
   });
 }

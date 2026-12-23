@@ -70,7 +70,9 @@ export async function endOwnMembership(
   // The role passes as they leave (ADR-0018 §2, clarification).
   let next: { id: string; named: boolean } | null = null;
   let closes = false;
-  const candidates = (await isLastHead(tx, self)) ? await successors(tx) : null;
+  const candidates = (await isLastHead(tx, self))
+    ? await successors(tx, { suspended: 'if nobody else' })
+    : null;
   const named = successor === null ? undefined : candidates?.find(({ id }) => id === successor);
   if (named) next = { id: named.id, named: true };
   else {
@@ -86,10 +88,7 @@ export async function endOwnMembership(
     showsName: showsName && !closes,
   });
   if (closes) {
-    await tx.update(households).set({ closedAt: new Date(now.epochMilliseconds) });
-    // The clean-up of what the morning e-mails' lists keep visits it no more (ADR-0012 §1).
-    await tx.update(occurrences).set({ listedFor: null }).where(isNotNull(occurrences.listedFor));
-    await tx.update(assignments).set({ unlistedOn: null }).where(isNotNull(assignments.unlistedOn));
+    await closeHousehold(tx, now);
     return { ok: true, closed: true };
   }
   if (next) await becomeHead(tx, next.id, { named: next.named });
@@ -100,4 +99,12 @@ export async function endOwnMembership(
     await notifyHeadRole(tx, { householdId, at: now }, { kind: 'head.named', member: next.id });
   }
   return { ok: true };
+}
+
+/** Closes the household: nobody opens it any more, and it is deleted 14 days later (ADR-0018 §2). */
+export async function closeHousehold(tx: Transaction, now: Temporal.Instant) {
+  await tx.update(households).set({ closedAt: new Date(now.epochMilliseconds) });
+  // The clean-up of what the morning e-mails' lists keep visits it no more (ADR-0012 §1).
+  await tx.update(occurrences).set({ listedFor: null }).where(isNotNull(occurrences.listedFor));
+  await tx.update(assignments).set({ unlistedOn: null }).where(isNotNull(assignments.unlistedOn));
 }

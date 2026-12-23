@@ -80,9 +80,6 @@ const on = {
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
-  'account-unlinking': false,
-  'head-proposals': false,
-  'account-deletion': false,
 };
 type Locals = App.Locals;
 const loadFor = (locals: Partial<Locals>, address = 'https://householdr.example.org/security') =>

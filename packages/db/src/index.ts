@@ -14,6 +14,8 @@ export {
   accountHouseholds,
   closedHouseholds,
   deletedProfileHouseholds,
+  accountSuspended,
+  householdPaused,
   invitationHousehold,
   openHouseholds,
   startedHouseholds,

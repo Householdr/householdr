@@ -4,7 +4,7 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 // A head unlinks a member's account from their profile, or invites a member again who lost their
 // account, after a recent sign-in (ADR-0010 §5, §6, §8; ADR-0030 §3).
 
-const flags = { 'sign-in': true, onboarding: true, 'account-unlinking': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);

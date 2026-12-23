@@ -1,4 +1,5 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
+import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { Database, Transaction } from './connection';
 
 /**
@@ -67,8 +68,9 @@ export async function deletedProfileHouseholds(db: Database): Promise<string[]> 
 }
 
 /**
- * The ids of the households past setup, which have a first plan week (ADR-0007 §2), found before
- * one is set, for the scheduler (ADR-0008 §10). Read each one with `inHousehold`, as usual.
+ * The ids of the households past setup, which have a first plan week (ADR-0007 §2), and not paused
+ * (ADR-0018 §8, clarifications), found before one is set, for the scheduler (ADR-0008 §10). Read
+ * each one with `inHousehold`, as usual.
  */
 export async function startedHouseholds(db: Database | Transaction): Promise<string[]> {
   const { rows } = await db.execute<{ id: string }>(sql`select started_households() as id`);
@@ -83,4 +85,20 @@ export async function startedHouseholds(db: Database | Transaction): Promise<str
 export async function openHouseholds(db: Database | Transaction): Promise<string[]> {
   const { rows } = await db.execute<{ id: string }>(sql`select open_households() as id`);
   return rows.map((row) => row.id);
+}
+
+/** Whether the operator suspended the account in `column`, in a query (ADR-0018 §8, clarifications). */
+export const accountSuspended = (column: PgColumn): SQL<boolean> =>
+  sql<boolean>`account_suspended(${column})`;
+
+/**
+ * Whether household `id` is paused (ADR-0018 §8, clarifications): it has no adult left with an account
+ * that isn't suspended. Nothing stores it; this is the one place that says so, for pages and jobs.
+ * Read with `inHousehold`.
+ */
+export async function householdPaused(tx: Transaction, id: string): Promise<boolean> {
+  const { rows } = await tx.execute<{ paused: boolean }>(
+    sql`select household_paused(${id}::uuid) as paused`,
+  );
+  return rows[0]?.paused ?? false;
 }

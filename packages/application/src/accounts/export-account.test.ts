@@ -103,6 +103,10 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'hashes of what no longer works; the device is in its security records',
   },
   'auth.sent_pushes': { in: 'sent_at', out: 'id account_id', why: 'ids' },
+  'auth.suspensions': {
+    out: 'id account_id reason case_number suspended_at ended_at',
+    why: 'the operator’s log, given on request (ADR-0012 §2, clarification)',
+  },
   'auth.unsubscribe_tokens': {
     in: 'expires_at',
     out: 'token_hash account_id',
@@ -235,7 +239,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'the household’s: who did it is in the completions; and what the worker has still to do',
   },
   'public.invitations': {
-    out: 'member_id household_id token_hash expires_at invited_again_by',
+    out: 'member_id household_id token_hash expires_at invited_again_by by_operator',
     why: 'what a head made to invite someone, seen by heads only, and gone once it is accepted',
   },
   'public.schedules': {

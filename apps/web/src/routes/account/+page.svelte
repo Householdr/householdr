@@ -197,14 +197,12 @@
     {/if}
   </section>
 
-  {#if data.flags['account-deletion']}
-    <a
-      href={resolve('/account/delete')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['account.delete']()}
-    </a>
-  {/if}
+  <a
+    href={resolve('/account/delete')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['account.delete']()}
+  </a>
 
   <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
     {m['notification-settings.back']()}

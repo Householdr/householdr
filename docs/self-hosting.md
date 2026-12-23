@@ -175,6 +175,77 @@ from. If your proxy keeps an access log, keep neither the full address nor the `
 it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §2). Some pages take a head's answers in
 their address, such as whether the home has children, and tell them that the answers aren't kept.
 
+## Suspending an account
+
+When an account was taken over, its holder has lost every way in, or it is misused, you can suspend
+it ([ADR-0018](adr/0018-household-safety.md) §8). Do that on evidence, never on a report alone. It is
+signed out everywhere, can't sign in, and gets no e-mail or push until you lift the suspension. Its
+households go on: where it was the only head, another adult with an account becomes head.
+
+First set `ABUSE_CONTACT` in `.env`: the page of a suspended account says to contact you there.
+
+This only shows what it would do, in ids and counts:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js suspend --email person@example.org --reason taken-over --case 2026-1
+```
+
+Add `--confirm` to do it. The reason is `taken-over`, `lost-access` or `misuse`, and the case number is
+your own, of letters, digits and hyphens: your notes belong there, not in the app. The app keeps both
+until a year after the suspension ended.
+
+- **`new head`**: the member who becomes head. They can act as head once they have two factors.
+- **`paused`**: nobody is left who can run the household, so nothing is planned or sent for it until
+  you lift the suspension.
+- **`only guardian of`**: profiles of children without another guardian.
+
+`suspend`, `lift` and `invite-head` take the account by its address, with `--email`, or by its id, with
+`--account <id>`. `suspend` prints the id, and the list of suspensions below shows it. An address can
+change; the id doesn't. Neither is proof of who someone is.
+
+This lifts it again, always:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js lift --account <id>
+```
+
+The account signs in as before. If it was the head of a household that went on, it is an adult member
+there now, and a head can propose it as head again. Lifting doesn't reopen a household that was
+closed.
+
+These list the suspensions there are, to review them every month:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select account_id, reason, case_number, suspended_at from auth.suspensions
+  where ended_at is null order by suspended_at"
+```
+
+And these the households that are paused, by the id the next commands take:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select id from households where closed_at is null and household_paused(id)"
+```
+
+**A paused household** can come back in another way when its head can't recover the account
+([ADR-0030](adr/0030-recovery-codes-for-every-account.md) §4). Once you are certain who they are, this
+makes a link to give them, which works once, for 7 days. They accept it with another account, which
+takes over their profile and the head role, and the household goes on. It isn't for someone you
+suspended for misuse.
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js invite-head --household <id> --account <id>
+```
+
+Close a household that was paused for 6 months, or for 9 if someone came forward and it stays unclear
+who they are. Without `--confirm`, this only shows since when it was paused. It is deleted 14 days after
+you close it.
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js close --household <id>
+```
+
 ## Upgrading
 
 There are no update checks, so watch the repository's releases and security advisories on GitHub

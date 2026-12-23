@@ -70,6 +70,9 @@ an address after it was given up, with a job, a school, a provider or a domain.
   household is paused, as ADR-0018 §8, clarification, sets out. Where it wasn't paused, lifting the
   suspension gives the role back if it proved unfounded or the owner recovered the account.
 
+> **Clarification (2026-12-23):** lifting a suspension doesn't give the head role back; a head can
+> propose the person as head again ([ADR-0018](0018-household-safety.md) §8, clarification).
+
 §1 and §2 record what the accepted ADRs already imply: ADR-0010 §1 and §8 and ADR-0018 §2 give the
 previous address no power over the account.
 

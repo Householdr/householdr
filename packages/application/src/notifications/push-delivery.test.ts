@@ -9,6 +9,7 @@ import {
   pushSubscriptions,
   sentPushes,
   sessions,
+  suspensions,
   type Database,
   type JobQueue,
   type Jobs,
@@ -110,6 +111,15 @@ const choose = (account: string, fields: Partial<typeof notificationPreferences.
     emailFallback: true,
     version: 1,
     ...fields,
+  });
+
+/** Suspends `account`, as the operator does (ADR-0018 §8). */
+const suspend = (account: string) =>
+  db.insert(suspensions).values({
+    accountId: account,
+    reason: 'taken-over',
+    caseNumber: '1',
+    suspendedAt: new Date('2026-10-08T08:00:00Z'),
   });
 
 /** Alex's occurrences in the plan, soonest first, to offer Robin. */
@@ -339,6 +349,15 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     expect(
       await preparePush(context, { household: h.householdId, notification: changed.id }),
     ).toMatchObject({ about: { kind: 'plan.changed', count: left } });
+  });
+
+  it('sends nothing to a suspended account, also not after that is lifted (§2, clarification)', async () => {
+    const { h, account, context, job } = await household();
+    await suspend(account);
+    expect(await preparePush(context, job)).toBeNull();
+    await db.delete(suspensions).where(eq(suspensions.accountId, account));
+    expect(await preparePush(context, job)).toBeNull();
+    expect(await dueAt(h, job.notification)).toBeNull();
   });
 
   it('gives the push to send to each of the member’s devices, once', async () => {
