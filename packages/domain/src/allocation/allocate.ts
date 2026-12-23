@@ -1,6 +1,6 @@
 import { planWeek, type HouseholdCalendar } from '../schedules/week';
 import { isEligible, type Candidate, type TaskRules } from './eligibility';
-import { allocationUnits, type PlannedOccurrence } from './units';
+import { allocationUnits, type PairedOccurrence, type PlannedOccurrence } from './units';
 
 /** A task as the allocator sees it (ADR-0001 §1, §5). */
 export interface AllocationTask extends TaskRules {
@@ -36,7 +36,7 @@ export interface AllocationInput {
    * All the occurrences links are worked out over, when `occurrences` are only some of them: with
    * those of earlier weeks, and after publishing the rest of the plan (ADR-0006 §3).
    */
-  pairedAmong?: readonly PlannedOccurrence[];
+  pairedAmong?: readonly PairedOccurrence[];
   /** Member ids by occurrence id, as a head pre-assigned them in the draft (ADR-0006 §2). */
   preAssigned: ReadonlyMap<string, string>;
   /** Member ids by occurrence id, for links from an occurrence assigned last week. */

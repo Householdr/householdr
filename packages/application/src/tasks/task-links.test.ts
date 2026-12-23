@@ -212,6 +212,60 @@ describe('same-person links (ADR-0001 §7, clarification)', () => {
     },
   );
 
+  it('don’t carry over from one that rolled over and was done, past its own partner', async () => {
+    const h = await plannedHousehold(db);
+    const fridge = await h.task('Fridge', 30, 'monthly', '2026-10-18');
+    const floor = await h.task('Floor', 5, 'biweekly', '2026-10-18');
+    await h.inIt(async (tx) => {
+      await writeRules(tx, h.householdId, fridge, { constraints: [], linkedTo: floor });
+      await writeRules(tx, h.householdId, floor, {
+        constraints: [{ memberId: h.alex, constraint: 'excluded' }],
+      });
+    });
+    const done = (taskId: string) =>
+      h.inIt((tx) =>
+        tx.update(occurrences).set({ status: 'done' }).where(eq(occurrences.taskId, taskId)),
+      );
+    // The floor is done on its Sunday; the fridge rolls over, and Alex does it the week after.
+    expect(await draftPlan(h.scheduler, { week: week1 })).toMatchObject({ ok: true });
+    await done(floor);
+    expect(await draftPlan(h.scheduler, { week: week2 })).toMatchObject({ ok: true });
+    expect((await h.plan(week2))?.rows.map((row) => row.task)).toEqual(['Fridge']);
+    await h.inIt((tx) => tx.update(assignments).set({ memberId: h.alex }));
+    await done(fridge);
+    expect(await draftPlan(h.scheduler, { week: '2026-10-26' })).toMatchObject({ ok: true });
+    expect(await assignedOn(h, floor, '2026-11-01')).toEqual([
+      { memberId: h.robin, reason: 'only eligible member' },
+    ]);
+  });
+
+  it('join one that floated to a later week to an occurrence of that week', async () => {
+    const h = await plannedHousehold(db);
+    // The garden keeps the first week busy, so the fridge is planned the week after.
+    const garden = await h.task('Garden', 120, 'biweekly', '2026-10-12');
+    const fridge = await h.task('Fridge', 30, 'monthly', '2026-10-18');
+    const dishes = await h.task('Dishes', 5, 'daily', '2026-10-12');
+    await h.inIt((tx) =>
+      writeRules(tx, h.householdId, fridge, {
+        constraints: [{ memberId: h.robin, constraint: 'excluded' }],
+        linkedTo: dishes,
+      }),
+    );
+    // With so small a share, Alex gets no dishes otherwise.
+    await h.share(h.alex, 1);
+    expect(await draftPlan(h.scheduler, { week: week1 })).toMatchObject({ ok: true });
+    await h.inIt((tx) =>
+      tx.update(occurrences).set({ status: 'done' }).where(eq(occurrences.taskId, garden)),
+    );
+    expect(await draftPlan(h.scheduler, { week: week2 })).toMatchObject({ ok: true });
+    expect((await h.plan(week1))?.rows.some((row) => row.task === 'Fridge')).toBe(false);
+    const rows = (await h.plan(week2))?.rows.filter((row) => row.member === 'Alex') ?? [];
+    expect(rows.map((row) => `${row.task} ${row.date}`).toSorted()).toEqual([
+      'Dishes 2026-10-19',
+      'Fridge 2026-10-18',
+    ]);
+  });
+
   it('carry over from last week only, whatever else rolled over from before', async () => {
     const h = await plannedHousehold(db);
     const week3 = '2026-10-26';

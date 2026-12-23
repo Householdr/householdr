@@ -273,7 +273,8 @@ export async function draftWeek(tx: Transaction, draft: Draft): Promise<string |
           people.some((person) => person.id === member),
       ),
     ),
-    // A link from an occurrence assigned last week goes to the same member (ADR-0001 §7).
+    // The occurrences of earlier weeks that links are worked out over too, and who a link from one
+    // assigned last week goes to: the same member (ADR-0001 §7).
     ...(await earlierLinks(tx, week.start, calendar.timeZone, rules, weekResult.occurrences)),
   });
 

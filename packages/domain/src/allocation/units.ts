@@ -8,14 +8,24 @@ export interface PlannedOccurrence {
   window: Window;
 }
 
+/** An occurrence links are worked out over, which may be of an earlier week. */
+export interface PairedOccurrence extends PlannedOccurrence {
+  /**
+   * The starts of the first and the last plan week it was in, for one that may have been in others:
+   * it rolled over, or floated to a later week than its date's.
+   */
+  planned?: { first: Temporal.PlainDate; last: Temporal.PlainDate };
+}
+
 /**
  * The occurrences that go to the same member because of same-person links (ADR-0001 §7,
  * clarification): each occurrence of a task with a link, then the linked task's next occurrence on
  * or after its date. `links` maps a task to the task linked to it, as "put the bin out" to "bring it
- * in". To carry links over from last week, pass the occurrences of both weeks.
+ * in". To carry links over from last week, pass the occurrences of both weeks. One that floated to a
+ * later week isn't paired with one whose last plan week was over by then.
  */
 export function linkedPairs(
-  occurrences: readonly PlannedOccurrence[],
+  occurrences: readonly PairedOccurrence[],
   links: ReadonlyMap<string, string>,
 ): [PlannedOccurrence, PlannedOccurrence][] {
   const sorted = occurrences.toSorted(byTime);
@@ -24,7 +34,10 @@ export function linkedPairs(
     const linked = links.get(first.task);
     if (linked === undefined || linked === first.task) continue;
     const next = sorted.find(
-      (o) => o.task === linked && Temporal.PlainDate.compare(o.date, first.date) >= 0,
+      (o) =>
+        o.task === linked &&
+        Temporal.PlainDate.compare(o.date, first.date) >= 0 &&
+        !overBefore(o, first),
     );
     if (next) pairs.push([first, next]);
   }
@@ -40,7 +53,7 @@ export function linkedPairs(
 export function allocationUnits(
   occurrences: readonly PlannedOccurrence[],
   links: ReadonlyMap<string, string>,
-  among: readonly PlannedOccurrence[] = occurrences,
+  among: readonly PairedOccurrence[] = occurrences,
 ): PlannedOccurrence[][] {
   const root = new Map(occurrences.map((o) => [o.id, o.id]));
   const find = (id: string): string => {
@@ -60,6 +73,12 @@ export function allocationUnits(
     else units.set(key, [occurrence]);
   }
   return [...units.values()];
+}
+
+/** Whether the last plan week of `o` was before the first one of `other`. */
+function overBefore(o: PairedOccurrence, other: PairedOccurrence) {
+  if (!o.planned || !other.planned) return false;
+  return Temporal.PlainDate.compare(o.planned.last, other.planned.first) < 0;
 }
 
 // By date, then window start, then id, so the same occurrences always come out in the same order.
