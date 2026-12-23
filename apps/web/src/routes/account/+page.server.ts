@@ -2,7 +2,9 @@ import {
   accountDetailsOf,
   askDataExport,
   changeAccountName,
+  changeShownAs,
   dataExportOf,
+  formerHouseholdsOf,
 } from '@householdr/application';
 import { signedInRecently } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
@@ -27,18 +29,34 @@ async function exportContext(locals: App.Locals) {
   return { ...context, recentSignIn: await signedInRecently(context, locals.session) };
 }
 
-export const load = (async ({ locals }) => {
-  const context = await accountContext(locals);
-  const result = await accountDetailsOf(context);
-  if (!result.ok) error(403);
-  if (!locals.flags['data-export']) return { details: result.details, dataExport: null };
+/** Where the copy of the account's data stands, while its release flag is on (CODE-20). */
+async function dataExport(locals: App.Locals) {
+  if (!locals.flags['data-export']) return null;
   const found = await dataExportOf(await exportContext(locals));
   if (!found.ok) error(403);
+  return { state: found.state, confirm: found.confirm };
+}
+
+/** The households the account has left, none while their release flag is off (CODE-20). */
+async function formerHouseholds(locals: App.Locals) {
+  if (!locals.flags['former-households']) return [];
+  const found = await formerHouseholdsOf(await accountContext(locals));
+  if (!found.ok) error(403);
+  return found.households;
+}
+
+export const load = (async ({ locals }) => {
+  const result = await accountDetailsOf(await accountContext(locals));
+  if (!result.ok) error(403);
   return {
     details: result.details,
-    dataExport: { state: found.state, confirm: found.confirm },
+    dataExport: await dataExport(locals),
+    formerHouseholds: await formerHouseholds(locals),
   };
 }) satisfies PageServerLoad;
+
+/** A field as sent, if it was. */
+const sent = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : undefined);
 
 export const actions = {
   // Corrects the name from the version the form was loaded with (ADR-0019 §5).
@@ -72,5 +90,22 @@ export const actions = {
     if (!result.ok && result.error === 'later') return fail(429, { exportLater: true });
     // Asked for, now or on another device a moment ago: the page shows that one.
     return { exportLater: false };
+  },
+  // Changes how a household the account has left shows the person (ADR-0018 §2, clarifications).
+  shown: async ({ locals, request }) => {
+    const context = await accountContext(locals);
+    if (!locals.flags['former-households']) error(404);
+    const form = await request.formData();
+    const member = sent(form.get('member')) ?? null;
+    const shownAs = sent(form.get('shownAs')) ?? null;
+    const result = await changeShownAs(context, {
+      ...{ household: sent(form.get('household')), member, shownAs },
+      version: Number(form.get('version')),
+    });
+    if (result.ok) return { shown: { member, shownAs, problem: null } };
+    if (result.error === 'not-allowed') error(403);
+    // The choice stays chosen, at the version the page loads now (UI-10, ADR-0019 §5).
+    const status = { invalid: 400, 'not-found': 404, conflict: 409 }[result.error];
+    return fail(status, { shown: { member, shownAs, problem: result.error } });
   },
 } satisfies Actions;

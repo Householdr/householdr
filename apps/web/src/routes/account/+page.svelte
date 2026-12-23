@@ -7,6 +7,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
+  import { useFormerHouseholds } from '#lib/hooks/use-former-households.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
@@ -15,6 +16,11 @@
   const values = $derived(form?.values ?? data.details);
   /** Why the name wasn't accepted, next to its field (UI-10). */
   const problem = $derived(form?.invalid ? m['account.name-invalid']() : undefined);
+
+  const former = useFormerHouseholds(
+    () => data,
+    () => form?.shown,
+  );
 
   let dataHeading: HTMLHeadingElement | undefined = $state();
   // Once a copy is asked for, its button leaves, so the focus goes to the section's heading, above
@@ -86,6 +92,59 @@
     >
       {m['account.change-email']()}
     </a>
+  {/if}
+
+  {#if former.households.length > 0 || former.problem}
+    <section aria-labelledby="former-title" class="flex flex-col gap-4">
+      <h2 id="former-title" class="text-lg font-semibold">{m['account.former-title']()}</h2>
+      {#key form}
+        {#if former.problem}
+          <ErrorSummary heading={m['account.former-failed']()} message={former.problem} />
+        {/if}
+      {/key}
+      <p role="status" class="wrap-break-word empty:hidden">{former.saved}</p>
+      {#if former.households.length > 0}
+        <p>{m['account.former-intro']()}</p>
+      {/if}
+      {#each former.households as household (household.member)}
+        <form
+          method="POST"
+          action="?/shown"
+          use:enhance={former.save}
+          class="flex flex-col gap-4 rounded-lg border p-4"
+        >
+          <input type="hidden" name="household" value={household.householdId} />
+          <input type="hidden" name="member" value={household.member} />
+          <input type="hidden" name="version" value={household.version} />
+          <fieldset
+            aria-describedby="until-{household.member}"
+            class="flex min-w-0 flex-col gap-2 wrap-break-word"
+          >
+            <legend class="mb-2 font-semibold wrap-anywhere">{household.legend}</legend>
+            <p id="until-{household.member}" class="text-sm text-muted-foreground">
+              {household.until}
+            </p>
+            {#each household.options as option (option.value)}
+              <!-- The label around the radio makes the whole line its target (UI-8). -->
+              <label class="flex min-h-11 items-center gap-3">
+                <input
+                  type="radio"
+                  name="shownAs"
+                  value={option.value}
+                  required
+                  checked={option.checked}
+                  class="size-5 shrink-0 accent-primary"
+                />
+                <span class="min-w-0 wrap-break-word">{option.label}</span>
+              </label>
+            {/each}
+          </fieldset>
+          <Button type="submit" variant="outline" class="h-auto min-h-11 whitespace-normal">
+            <span class="min-w-0 wrap-break-word">{household.save}</span>
+          </Button>
+        </form>
+      {/each}
+    </section>
   {/if}
 
   {#if data.dataExport}

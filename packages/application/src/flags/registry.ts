@@ -115,6 +115,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'former-households': {
+    kind: 'release',
+    description:
+      'The households an account has left or was removed from, on the account’s own page, where the person changes how the history of each shows them, as “Former member” or under their name (ADR-0018 §2, clarifications). Turn it on with leaving.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'plan-change-notifications': {
     kind: 'release',
     description:
