@@ -146,9 +146,9 @@ export function dueReminders(household: HouseholdReminders, now: Temporal.Instan
 }
 
 /**
- * The reminders of open occurrences due by `now` only because of the quiet hours of whoever has the occurrence, their
- * own time still to come. Settled as work changes hands without notice, they don't come at that
- * moment (ADR-0014 §2, clarification).
+ * The reminders of open occurrences due by `now` only because of the quiet hours of whoever has
+ * the occurrence, their own time still to come. Settled as work changes hands without notice, they
+ * don't come at that moment (ADR-0014 §2, clarification).
  */
 export function earlyReminders(
   household: HouseholdReminders,

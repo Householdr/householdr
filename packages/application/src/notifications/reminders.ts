@@ -44,10 +44,11 @@ interface PlannedReminders extends HouseholdReminders {
 /**
  * What the household's reminders depend on at `now` (ADR-0014 §4, clarifications): the fixed
  * tasks' occurrences in its published plans whose window hasn't closed, each with whoever has it
- * now, and in which assignment. One carried over is in two plans: it is done from the later one
- * once that week has begun, and from the first until then (ADR-0002 §2, ADR-0006 §4); and, of those, the members with an account, with their quiet hours and the "I can't today"
- * they are in, if any (ADR-0005 §3). A task is fixed as it is now: one planned for any time that
- * week and given set times since is reminded of by its window in the plan, the week's.
+ * now, and in which assignment; and, of those, the members with an account, with their quiet hours
+ * and the "I can't today" they are in, if any (ADR-0005 §3). An occurrence carried over is in two
+ * plans: it is done from the later one once that week has begun, and from the first until then
+ * (ADR-0002 §2, ADR-0006 §4). A task is fixed as it is now: one planned for any time that week and
+ * given set times since is reminded of by its window in the plan, the week's.
  */
 export async function remindersOf(
   tx: Transaction,

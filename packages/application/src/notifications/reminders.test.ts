@@ -228,8 +228,7 @@ const cannot = (h: PlannedHousehold, until: Temporal.Instant) =>
 
 /**
  * Runs `first`, starts `second` before it commits, and commits once `second` waits for it, after
- * `meanwhile`. Returns
- * what comes of `second`, which goes on from there.
+ * `meanwhile`. Returns what comes of `second`, which goes on from there.
  */
 const whileWaiting = async <T>(
   first: (db: Database) => Promise<unknown>,
