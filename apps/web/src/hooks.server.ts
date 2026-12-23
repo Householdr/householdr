@@ -9,13 +9,14 @@ import {
   type ServerInit,
 } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
-import { authContext, checkSessionSecret } from './lib/server/auth';
+import { authContext, checkSessionSecret, checkTotpKeys } from './lib/server/auth';
 import { testFlagsCookie, withForcedFlags } from './lib/server/forced-flags';
 import { securityHeaders } from './security';
 
 /** Runs once, before the server takes requests: an error here stops it. */
 export const init: ServerInit = () => {
   checkSessionSecret();
+  checkTotpKeys();
 };
 
 /** The pages reached through a token link, from the link's own address to the page it leads to. */

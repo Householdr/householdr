@@ -304,10 +304,6 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
   });
 
   it('e-mails a naming as head to a member without push, unless they answered it since', async () => {
-    const released = (context: MorningEmailContext) => ({
-      ...context,
-      flags: settableFlags({ 'membership-notifications': true }),
-    });
     /** Monday 12 October, 10:00 in Brussels: Alex, the last head, leaves naming Robin head. */
     const named = async () => {
       const made = await household();
@@ -319,7 +315,7 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
     // Robin has no device with push, so it falls back to the next morning's e-mail (§5).
     const told = await named();
     told.h.clock.advance(told.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
-    expect(await prepareMorningEmail(released(told.context), told.job)).toMatchObject({
+    expect(await prepareMorningEmail(told.context, told.job)).toMatchObject({
       notifications: [{ kind: 'head.named' }],
     });
     // Taken on the same day, it asks nothing any more, so it isn't e-mailed.
@@ -328,7 +324,7 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
     answered.h.clock.advance(
       answered.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')),
     );
-    expect(await prepareMorningEmail(released(answered.context), answered.job)).toBeNull();
+    expect(await prepareMorningEmail(answered.context, answered.job)).toBeNull();
   });
 
   it('says what the member gets by e-mail, in the order it came, to the address they sign in with, once', async () => {

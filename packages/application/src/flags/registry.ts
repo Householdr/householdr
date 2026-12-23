@@ -38,20 +38,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  leaving: {
-    kind: 'release',
-    description:
-      'Leaving a household at once, from its leave page, with the support line of its country; what the member had still to do goes to others (ADR-0005 §4, ADR-0018 §2, §8).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'security-txt': {
-    kind: 'release',
-    description:
-      'Serving /.well-known/security.txt with the instance’s security contact and policy, from SECURITY_CONTACT and SECURITY_POLICY_URL (ADR-0017 §11).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   swaps: {
     kind: 'release',
     description:
@@ -110,13 +96,6 @@ export const flags = {
     kind: 'release',
     description:
       'Notifications of changes to a member’s own plan: a task given to them by re-allocation, or moved to or from them by a head, after publishing, and a swap proposed to them, or theirs accepted, declined or no longer applying (ADR-0014 §2, §4, ADR-0006 §5, ADR-0019 §6, clarifications), in the list, by push and by e-mail, and their categories on the settings page. They are written all the same while it is off. With morning-email, it also sends the same-day e-mails: a swap that needs an answer, or a plan published or changed that gives a fixed task, before the next morning e-mail (ADR-0014 §5, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'membership-notifications': {
-    kind: 'release',
-    description:
-      'Notifications of changes to the household’s membership (ADR-0014 §2, ADR-0018 §8, clarifications): heads see in their list that a member is no longer in the household, as they left or were removed; and the adult the last head names head as they leave is told, by push with the e-mail fallback, with its category on the settings page. They are written all the same while it is off.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

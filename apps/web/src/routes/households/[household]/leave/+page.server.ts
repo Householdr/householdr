@@ -5,10 +5,10 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * The household's context for the member leaving it; the guard has checked that they are one of
- * its members (ADR-0017 §2). The page exists only while leaving's release flag is on (CODE-20).
+ * its members (ADR-0017 §2).
  */
 async function householdContext(locals: App.Locals) {
-  if (!locals.flags.leaving || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock } = await authContext();
   return { db, clock, ...locals.membership };
 }

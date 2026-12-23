@@ -106,12 +106,9 @@ for (const javaScriptEnabled of [true, false]) {
 
 test('a member who left keeps their frozen balance, after the members’, as they chose', async ({
   page,
-  context,
-  baseURL,
   accounts,
   account,
 }, testInfo) => {
-  await forceFlags(context, baseURL, { ...flags, leaving: true });
   const { id, alex, week } = await household(accounts, account, testInfo);
   // Alex leaves, choosing to appear under their name (ADR-0018 §2, clarification).
   await signIn(page, alex, `/households/${id}`);

@@ -2591,7 +2591,7 @@
     "needsReview": ["nl"]
   },
   "leave.last-adult": {
-    "note": "Warning on the leave page for the last adult with an account: leaving closes the household at once, and it is deleted 14 days later (ADR-0018 §2, clarification).",
+    "note": "Warning on the leave page for the last adult with an account: leaving closes the household at once, nobody can restore it, and it is deleted 14 days later, which isn't time to change your mind (ADR-0018 §2, clarification).",
     "needsReview": ["nl"]
   },
   "leave.successor-gone": {
@@ -2603,11 +2603,19 @@
     "needsReview": ["nl"]
   },
   "leave.intro": {
-    "note": "What leaving does: it is immediate, no reason is asked, and nobody is notified (ADR-0018 §2, §8). Quiet and reassuring.",
+    "note": "What leaving does, for a member who leaves a head behind: it is immediate, no reason is asked, and nobody is pushed or e-mailed; heads only get a notice in their list in the app (ADR-0014 §2, ADR-0018 §2, §8). Quiet and reassuring, and exactly true: people who don't feel safe rely on it.",
+    "needsReview": ["nl"]
+  },
+  "leave.intro-last-head": {
+    "note": "The same for the household's last head, whose role passes as they leave: the new head gets the notice in the app, and one the leaving head chose also gets a push, or an e-mail instead (ADR-0014 §2, ADR-0018 §2, clarifications). Exactly true, as leave.intro.",
+    "needsReview": ["nl"]
+  },
+  "leave.intro-closes": {
+    "note": "The same for the last adult with an account, under the warning that leaving closes the household (leave.last-adult): nobody is sent or shown any message (ADR-0018 §2, clarification).",
     "needsReview": ["nl"]
   },
   "leave.history": {
-    "note": "What stays and what moves when a member leaves: their history and frozen balance stay, their open tasks go to the others (ADR-0005 §4).",
+    "note": "What stays and what moves when a member leaves: their history stays, their balance is settled for this week up to the moment they leave and then stays as it is, and their open tasks go to others who can do them; one nobody can do goes to nobody (ADR-0005 §4).",
     "needsReview": ["nl"]
   },
   "leave.rejoin": {
@@ -2623,7 +2631,11 @@
     "needsReview": ["nl"]
   },
   "leave.successor-decline": {
-    "note": "Under that choice: a member the leaving head names is asked later whether they take it on; if they decline, the role goes to the adult with an account longest in the household after them (ADR-0018 §2, clarification).",
+    "note": "Under that choice: a member the leaving head names is head at once, is told so by push, or an e-mail instead, as they chose in their settings and after their quiet hours, so it says no moment; they are asked whether they take it on, and if they decline, the role goes to the adult with an account longest in the household after them (ADR-0014 §2, ADR-0018 §2, clarifications).",
+    "needsReview": ["nl"]
+  },
+  "leave.successor-only": {
+    "note": "In place of leave.successor-decline when {name} is the only member who can become head, so both choices lead to them: named, they are told so by push or e-mail as they chose; by the first choice (leave.successor-rule), nothing is sent. They can't decline it (ADR-0018 §2, clarification).",
     "needsReview": ["nl"]
   },
   "leave.shown-as": {
@@ -2688,6 +2700,10 @@
   },
   "household.two-factors": {
     "note": "Head powers wait until the account signs in with two factors: a passkey, or a password with two-factor authentication (ADR-0010 §3, clarification). Use the security page's words for both.",
+    "needsReview": ["nl"]
+  },
+  "household.two-factors-passkey": {
+    "note": "Instead of household.two-factors where the operator of this instance set no keys for two-factor authentication, so only a passkey gives two factors (ADR-0010 §3).",
     "needsReview": ["nl"]
   },
   "household.two-factors-link": {

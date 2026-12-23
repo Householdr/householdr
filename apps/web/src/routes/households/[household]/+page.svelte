@@ -86,13 +86,11 @@
 
   <p role="status" class="wrap-break-word empty:hidden">{started}</p>
 
-  {#if data.flags.leaving}
-    <p role="status" class="wrap-break-word empty:hidden">{headStatus}</p>
-  {/if}
+  <p role="status" class="wrap-break-word empty:hidden">{headStatus}</p>
 
   <!-- The last head named them head as they left: they take it on or decline it (ADR-0018 §2,
        clarification). -->
-  {#if data.flags.leaving && data.namedHead}
+  {#if data.namedHead}
     <section aria-labelledby="named-head" class="flex flex-col gap-4 rounded-lg border p-4">
       <h2 id="named-head" class="text-lg font-semibold">{m['household.named-head-title']()}</h2>
       <p>
@@ -112,10 +110,14 @@
   {/if}
 
   <!-- Head powers wait for two factors (ADR-0010 §3, ADR-0018 §2). -->
-  {#if data.flags.leaving && data.needsTwoFactors}
+  {#if data.needsTwoFactors}
     <section aria-labelledby="two-factors" class="flex flex-col gap-2 rounded-lg border p-4">
       <h2 id="two-factors" class="text-lg font-semibold">{m['household.two-factors-title']()}</h2>
-      <p>{m['household.two-factors']()}</p>
+      <p>
+        {data.twoFactorOffered
+          ? m['household.two-factors']()
+          : m['household.two-factors-passkey']()}
+      </p>
       <a
         href={resolve('/security')}
         class="flex min-h-11 items-center self-start underline underline-offset-4"
@@ -434,7 +436,7 @@
     <a href={resolve('/notification-settings')} class="underline underline-offset-4">
       {m['household.notification-settings']()}
     </a>
-    {#if data.flags.leaving && data.mayLeave}
+    {#if data.mayLeave}
       <a
         href={resolve('/households/[household]/leave', params)}
         class="underline underline-offset-4"

@@ -7,7 +7,6 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 const flags = {
   'sign-in': true,
   onboarding: true,
-  leaving: true,
   'former-households': true,
 };
 
