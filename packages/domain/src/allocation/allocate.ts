@@ -1,6 +1,6 @@
 import { planWeek, type HouseholdCalendar } from '../schedules/week';
 import { isEligible, type Candidate, type TaskRules } from './eligibility';
-import { allocationUnits, type PlannedOccurrence } from './units';
+import { allocationUnits, type PairedOccurrence, type PlannedOccurrence } from './units';
 
 /** A task as the allocator sees it (ADR-0001 §1, §5). */
 export interface AllocationTask extends TaskRules {
@@ -32,6 +32,11 @@ export interface AllocationInput {
   members: readonly AllocationMember[];
   tasks: readonly AllocationTask[];
   occurrences: readonly PlannedOccurrence[];
+  /**
+   * All the occurrences links are worked out over, when `occurrences` are only some of them: with
+   * those of earlier weeks, and after publishing the rest of the plan (ADR-0006 §3).
+   */
+  pairedAmong?: readonly PairedOccurrence[];
   /** Member ids by occurrence id, as a head pre-assigned them in the draft (ADR-0006 §2). */
   preAssigned: ReadonlyMap<string, string>;
   /** Member ids by occurrence id, for links from an occurrence assigned last week. */
@@ -97,7 +102,7 @@ export function allocate(input: AllocationInput): Allocation {
     );
 
   const links = new Map(input.tasks.flatMap((t) => (t.linkedTo ? [[t.id, t.linkedTo]] : [])));
-  const units = allocationUnits(input.occurrences, links);
+  const units = allocationUnits(input.occurrences, links, input.pairedAmong);
   const order = new Map(units.flat().map((part, index) => [part.id, index]));
   const load = new Map(input.members.map((m) => [m.id, m.load]));
   const result: Allocation = { assignments: [], unassigned: [] };

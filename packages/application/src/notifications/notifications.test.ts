@@ -10,7 +10,7 @@ import {
   plans,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { and, asc, eq, gte } from 'drizzle-orm';
+import { and, asc, eq, gte, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
 import { leaveHousehold } from '../households/leave';
@@ -23,7 +23,7 @@ import { addOneOff } from '../tasks/add-one-off';
 import { answerSwap, proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import type { HouseholdContext } from '../households/context';
-import { settableFlags } from '../testing';
+import { recordingLogger, settableFlags } from '../testing';
 import { deleteExpiredNotifications } from './expired';
 import { householdNotifications } from './household-notifications';
 
@@ -31,9 +31,10 @@ import { householdNotifications } from './household-notifications';
 // (ADR-0014 §2, §7, clarifications), and deleted after 90 days, on a real database (TEST-11).
 
 let db: Database;
+let owner: Database;
 let close: () => Promise<void>;
 beforeAll(async () => {
-  ({ db, close } = await testDatabase());
+  ({ db, owner, close } = await testDatabase());
 });
 afterAll(() => close());
 
@@ -908,6 +909,7 @@ describe('deleteExpiredNotifications (ADR-0014 §7, ADR-0012 §5)', () => {
     const at = (days: number) => ({
       db,
       clock: { now: () => Temporal.Instant.from(now).add({ hours: days * 24 }) },
+      logger: recordingLogger(),
     });
 
     await deleteExpiredNotifications(at(90));
@@ -925,12 +927,45 @@ describe('deleteExpiredNotifications (ADR-0014 §7, ADR-0012 §5)', () => {
     expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
     const at = (days: number) => ({
       db,
+      logger: recordingLogger(),
       clock: { now: () => Temporal.Instant.from(now).add({ hours: days * 24 }) },
     });
     await deleteExpiredNotifications(at(89.5));
     expect((await kept(h)).map((n) => n.kind)).toEqual(['membership.ended']);
     await deleteExpiredNotifications(at(90.5));
     expect(await kept(h)).toEqual([]);
+  });
+
+  it('goes on to the others after an error in one household, logs it, and fails at the end (CODE-3)', async () => {
+    const [one, two, three] = [await household(), await household(), await household()];
+    for (const h of [one, two, three]) await draftPlan(h.scheduler, { week });
+    // Whichever comes first, one that fails comes before another.
+    const failing = [one.householdId, two.householdId];
+    await owner.execute(
+      sql.raw(`
+        create function refuse_deletion() returns trigger language plpgsql as $$ begin
+          if old.household_id in ('${failing.join("', '")}') then raise 'Not deleted.'; end if;
+          return old;
+        end $$;
+        create trigger refuse_deletion before delete on notifications
+          for each row execute function refuse_deletion();`),
+    );
+    const logger = recordingLogger();
+    const clock = { now: () => Temporal.Instant.from(now).add({ hours: 91 * 24 }) };
+    try {
+      await expect(deleteExpiredNotifications({ db, clock, logger })).rejects.toThrow(
+        /^expired-notifications\.failed: 2 of \d+ households$/,
+      );
+    } finally {
+      await owner.execute(sql`drop function refuse_deletion cascade`);
+    }
+    expect(await kept(three)).toEqual([]);
+    expect(await kept(one)).toHaveLength(1);
+    expect(logger.lines.map(({ level, event }) => [level, event])).toEqual([
+      ['error', 'expired-notifications.failed'],
+      ['error', 'expired-notifications.failed'],
+    ]);
+    expect(new Set(logger.lines.map(({ fields }) => fields.household))).toEqual(new Set(failing));
   });
 });
 

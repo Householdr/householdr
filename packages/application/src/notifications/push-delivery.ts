@@ -24,7 +24,8 @@ import {
   type ReminderPush,
 } from '@householdr/domain';
 import { and, eq, inArray, isNotNull, lt, lte } from 'drizzle-orm';
-import type { Clock, PushOutcome, PushTarget } from '../ports';
+import { eachHousehold } from '../households/each-household';
+import type { Clock, Logger, PushOutcome, PushTarget } from '../ports';
 import { aboutEach, closedQuestions, type NotificationAbout } from './about';
 import { giveBackPlace, takePlace, type Place } from './daily-ceiling';
 import { savedOf } from './preferences';
@@ -50,13 +51,17 @@ const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds
  * Queues a job for each notification whose push is due, household by household, while push is
  * offered and released (ADR-0014 §7, CODE-20). Each is keyed by its notification, so a tick that
  * runs twice queues it once (CODE-19). It visits every household not closed: one still in setup has
- * no plans, but its last head may leave naming the next (ADR-0010 §3).
+ * no plans, but its last head may leave naming the next (ADR-0010 §3). One household's
+ * error doesn't keep the others' pushes from being queued (`eachHousehold`).
  */
-export async function queueDuePushes(context: PushDeliveryContext & { queue: JobQueue }) {
+export async function queueDuePushes(
+  context: PushDeliveryContext & { queue: JobQueue; logger: Logger },
+) {
   if (!context.pushOffered || !context.flags.isOn('push-notifications')) return;
   const now = asDate(context.clock.now());
-  for (const household of await openHouseholds(context.db)) {
-    await inHousehold(context.db, household, async (tx) => {
+  const failure = { logger: context.logger, event: 'pushes.failed' };
+  await eachHousehold(await openHouseholds(context.db), failure, (household) =>
+    inHousehold(context.db, household, async (tx) => {
       const due = await tx
         .select({ id: notifications.id })
         .from(notifications)
@@ -64,8 +69,8 @@ export async function queueDuePushes(context: PushDeliveryContext & { queue: Job
       for (const { id } of due) {
         await queueJob(context.queue, tx, 'notification-push', { household, notification: id });
       }
-    });
-  }
+    }),
+  );
 }
 
 /** A push to send now: to whom, where, and what it says, for the worker to write. */
@@ -102,10 +107,10 @@ function pushOf(
 /**
  * Decides a notification's push, now that it is due (ADR-0014 §3–§5, §7, clarifications), and
  * returns it to send, or null. None while push or the notification's kind isn't offered or
- * released (CODE-20), for a kind the catalogue keeps in the app, for a member who chose no push or
- * has no device with it on, a day after the notification, for a question answered since,
- * or over the daily ceiling, with room left for the day's reminders: the notification stays in the
- * list. One due in quiet hours waits until they end, in the household's time zone. A reminder is
+ * released (CODE-20), for a kind the catalogue keeps in the app, for a member who
+ * has no account any more, chose no push or has no device with it on, a day after the notification,
+ * for a question answered since, or over the daily ceiling, with room left for the day's reminders:
+ * the notification stays in the list. One due in quiet hours waits until they end, in the household's time zone. A reminder is
  * checked again (`reminderPush`): it names only what is still to do, and also waits while its
  * member can't. A push to send is taken off the notification first, so a job that runs again never
  * sends it twice (ADR-0014 §7).
@@ -138,7 +143,7 @@ export async function preparePush(
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
-      .innerJoin(accounts, eq(accounts.id, members.accountId))
+      .leftJoin(accounts, eq(accounts.id, members.accountId))
       .innerJoin(households, eq(households.id, notifications.householdId))
       // One about a plan goes with it (`notifications_plan`); one about being named head has none.
       .leftJoin(
@@ -150,7 +155,12 @@ export async function preparePush(
       )
       .where(and(eq(notifications.id, job.notification), lte(notifications.pushAfter, asDate(now))))
       .for('update', { of: notifications });
-    if (!row?.account) return null;
+    if (!row) return null;
+    // Whom it is for left or lost their account while it was held: nobody to send it to.
+    if (row.account === null || row.culture === null) {
+      await noPush(tx, job.notification);
+      return null;
+    }
     const notifiedAt = Temporal.Instant.fromEpochMilliseconds(row.at.getTime());
     if (
       !context.pushOffered ||

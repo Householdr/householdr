@@ -116,18 +116,29 @@ export async function workQueues(context: WorkerContext) {
   // Unlike the features it serves, behind no flag: what was kept is deleted in time whatever is
   // switched off since (ADR-0012 §5).
   await queue.work<Jobs['expired-notifications']>('expired-notifications', async () => {
-    await deleteExpiredNotifications(context);
-    await forgetListedReminders(context);
+    const work = { ...context, logger: stdoutLogger() };
+    // Each part runs whatever fails in the other, here and in the ticks below, and the job fails.
+    try {
+      await deleteExpiredNotifications(work);
+    } finally {
+      await forgetListedReminders(work);
+    }
   });
   // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-pushes']>('expired-pushes', () => forgetSentPushes(context));
-  await queue.work<Jobs['push-tick']>('push-tick', () => tickPushes({ ...context, queue }));
+  await queue.work<Jobs['push-tick']>('push-tick', () =>
+    tickPushes({ ...context, queue, logger: stdoutLogger() }),
+  );
   await queue.work<Jobs['notification-push']>('notification-push', async (jobs) => {
     for (const job of jobs) await deliverPush(context, job.data);
   });
   await queue.work<Jobs['email-tick']>('email-tick', async () => {
-    await tickEmails({ ...context, queue });
-    await tickSameDayEmails({ ...context, queue });
+    const work = { ...context, queue, logger: stdoutLogger() };
+    try {
+      await tickEmails(work);
+    } finally {
+      await tickSameDayEmails(work);
+    }
   });
   await queue.work<Jobs['morning-email']>('morning-email', async (jobs) => {
     for (const job of jobs) await deliverMorningEmail(context, job.data);
@@ -136,11 +147,12 @@ export async function workQueues(context: WorkerContext) {
     for (const job of jobs) await deliverSameDayEmail(context, job.data);
   });
   await queue.work<Jobs['plan-tick']>('plan-tick', async () => {
+    const work = { ...context, queue, logger: stdoutLogger() };
     try {
-      await tickPlans({ ...context, queue });
+      await tickPlans(work);
     } finally {
       // Whatever came of the plans: a reminder missed can't always come later (ADR-0014 §4).
-      await tickReminders({ ...context, queue, logger: stdoutLogger() });
+      await tickReminders(work);
     }
   });
   await queue.work<Jobs['plan-draft']>('plan-draft', async (jobs) => {

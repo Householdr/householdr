@@ -17,7 +17,7 @@ import {
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import type { NotificationKind } from '@householdr/domain';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { endMembership } from '../households/end-membership';
 import { leaveHousehold } from '../households/leave';
@@ -28,7 +28,7 @@ import { publishPlan } from '../plans/publish-plan';
 import { answerSwap, proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
-import { settableFlags } from '../testing';
+import { lockWaits, recordingLogger, settableFlags } from '../testing';
 import type { Place } from './daily-ceiling';
 import { placeOf } from './testing';
 import { prepareMorningEmail, type MorningEmailContext } from './morning-email';
@@ -614,15 +614,7 @@ describe('a place in the daily ceiling (ADR-0014 §4–§5, clarifications)', ()
         .where(eq(accounts.id, alex.id))
         .for('no key update');
       const deciding = [preparePush(context, offered), prepareSameDayEmail(context, changed)];
-      const waiting = async () => {
-        const { rows } = await db.execute<{ count: number }>(
-          sql`select count(distinct pid)::int as count
-            from pg_locks join pg_stat_activity using (pid)
-            where not granted and datname = current_database()`,
-        );
-        return rows[0]?.count ?? 0;
-      };
-      while ((await waiting()) < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+      while ((await lockWaits(db)) < 2) await new Promise((resolve) => setTimeout(resolve, 5));
       return { deciding };
     });
     const sent = (await Promise.all(both.deciding)).filter((prepared) => prepared !== null);
@@ -674,17 +666,38 @@ describe('the jobs of same-day e-mails (ADR-0014 §7)', () => {
 
   it('are queued once a notification is ready, once, by its key, while released (CODE-20)', async () => {
     const { h, context, job } = await given();
+    const logger = recordingLogger();
     for (const off of ['morning-email', 'plan-change-notifications']) {
       const without = { ...context, flags: settableFlags({ ...flags, [off]: false }) };
-      await queueDueSameDayEmails({ ...without, queue });
+      await queueDueSameDayEmails({ ...without, queue, logger });
       expect(await waitingFor(h.householdId)).toEqual([]);
     }
-    await queueDueSameDayEmails({ ...context, queue });
-    await queueDueSameDayEmails({ ...context, queue });
+    await queueDueSameDayEmails({ ...context, queue, logger });
+    await queueDueSameDayEmails({ ...context, queue, logger });
     const theirs = (await waitingFor(h.householdId)).filter(
       (j) => j.notification === job.notification,
     );
     expect(theirs).toEqual([job]);
+  });
+
+  it('are queued for the others after an error in one household (CODE-3)', async () => {
+    const [one, two, three] = [await given(), await given(), await given()];
+    // Whichever comes first, one that fails comes before another.
+    const refused = [one.h.householdId, two.h.householdId];
+    const failing: Pick<JobQueue, 'send'> = {
+      send: (...args: unknown[]) => {
+        const { household: of } = args[1] as Jobs['same-day-email'];
+        if (refused.includes(of)) throw new Error('Not queued.');
+        return (queue.send as (...sent: unknown[]) => Promise<string | null>)(...args);
+      },
+    };
+    const logger = recordingLogger();
+    const context = { ...three.context, queue: failing as JobQueue, logger };
+    await expect(queueDueSameDayEmails(context)).rejects.toThrow(
+      /^same-day-emails\.failed: 2 of \d+ households$/,
+    );
+    expect(await waitingFor(three.h.householdId)).toContainEqual(three.job);
+    expect(new Set(logger.lines.map(({ fields }) => fields.household))).toEqual(new Set(refused));
   });
 
   it('send none while it isn’t released: it waits for the morning e-mail', async () => {

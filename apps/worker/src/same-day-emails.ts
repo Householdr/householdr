@@ -4,6 +4,7 @@ import {
   sameDayEmailFailed,
   type JobQueue,
   type Jobs,
+  type Logger,
   type Mail,
   type PreparedSameDayEmail,
 } from '@householdr/application';
@@ -15,8 +16,11 @@ import { cut, cutNames, nameLength, sentence, taskWindow } from './notification-
 import { delivery } from './pushes';
 
 /** Queues the same-day e-mails that may be due, every minute (ADR-0014 §5, clarification). */
-export async function tickSameDayEmails(context: MorningEmailsContext & { queue: JobQueue }) {
-  await queueDueSameDayEmails({ ...delivery(context), queue: context.queue });
+export async function tickSameDayEmails(
+  context: MorningEmailsContext & { queue: JobQueue; logger: Logger },
+) {
+  const { queue, logger } = context;
+  await queueDueSameDayEmails({ ...delivery(context), queue, logger });
 }
 
 /**

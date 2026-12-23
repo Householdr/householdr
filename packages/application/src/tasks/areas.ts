@@ -3,6 +3,7 @@ import { can } from '@householdr/domain';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
+import { planningOf } from '../plans/planning';
 
 /** An area of the household, as its pages show it (ADR-0001 §1). */
 export interface Area {
@@ -140,6 +141,9 @@ export async function removeArea(
   if (!target.success) return { ok: false, error: 'not-found' };
   const { areaId } = target.output;
   return inHousehold(context.db, context.householdId, async (tx): Promise<RemoveAreaResult> => {
+    // Locked, as changing a task locks it: this changes several tasks at once, as new dates for the
+    // tasks on a schedule do, and the two could wait for each other's in a circle.
+    await planningOf(tx, { lock: true });
     await tx.update(tasks).set({ areaId: null }).where(eq(tasks.areaId, areaId));
     const [removed] = await tx
       .delete(areas)

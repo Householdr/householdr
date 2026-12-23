@@ -35,7 +35,7 @@ import {
   type JobQueue,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
   accountEmailSent,
   prepareAccountEmail,
@@ -91,6 +91,14 @@ export async function startTestHousehold(db: Database, householdId: string, firs
     await tx.update(households).set({ firstPlanWeek: firstWeek });
     await tx.update(members).set({ joinedAt: new Date(0) });
   });
+}
+
+/**
+ * Sets household `householdId`'s time zone, unchecked: with one that doesn't exist, whatever reads
+ * its week fails, for tests of what an error in one household does to the others.
+ */
+export async function setTestTimeZone(db: Database, householdId: string, timeZone: string) {
+  await inHousehold(db, householdId, (tx) => tx.update(households).set({ timeZone }));
 }
 
 /**
@@ -692,4 +700,38 @@ export async function addTestPasskey(
   const origin = new URL(context.auth.options.baseURL).origin;
   const response = authenticator.register(options.options as TestCreationOptions, origin);
   return addPasskey(context, session, headers(cookie, ...options.cookies), { response }, client);
+}
+
+/**
+ * Has `first` and then `second`, two changes to one account that each queue an account e-mail, meet
+ * midway: `first` stops as it queues its e-mail, `second` starts and gets as far as it can, and then
+ * both go on. Returns what came of them. The database must have no other work.
+ */
+export async function meetingMidway<A, B>(
+  db: Database,
+  first: () => Promise<A>,
+  second: () => Promise<B>,
+) {
+  /** Waits, at most 4 seconds, until `count` connections to this database wait for a lock. */
+  const blocked = async (count: number) => {
+    for (const until = Date.now() + 4_000; Date.now() < until;) {
+      const { rows } = await db.execute(
+        sql`select pid from pg_stat_activity
+        where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
+      );
+      if (rows.length === count) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error(`Not ${String(count)} waiting for a lock.`);
+  };
+  let one!: Promise<PromiseSettledResult<A>[]>;
+  let other!: Promise<PromiseSettledResult<B>[]>;
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`lock table auth.account_emails in share mode`);
+    one = Promise.allSettled([first()]);
+    await blocked(1);
+    other = Promise.allSettled([second()]);
+    await blocked(2);
+  });
+  return [...(await one), ...(await other)];
 }

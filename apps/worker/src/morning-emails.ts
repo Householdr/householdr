@@ -4,6 +4,7 @@ import {
   queueDueEmails,
   type JobQueue,
   type Jobs,
+  type Logger,
   type Mail,
   type Mailer,
   type PreparedEmail,
@@ -24,8 +25,11 @@ export interface MorningEmailsContext extends PushesContext {
 }
 
 /** Queues the morning e-mails that are due, every minute (ADR-0014 §5, clarification). */
-export async function tickEmails(context: MorningEmailsContext & { queue: JobQueue }) {
-  await queueDueEmails({ ...delivery(context), queue: context.queue });
+export async function tickEmails(
+  context: MorningEmailsContext & { queue: JobQueue; logger: Logger },
+) {
+  const { queue, logger } = context;
+  await queueDueEmails({ ...delivery(context), queue, logger });
 }
 
 /**

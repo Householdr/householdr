@@ -8,6 +8,7 @@ import { addOneOff } from './add-one-off';
 import { editTask } from './edit-task';
 import { listTasks } from './list-tasks';
 import { removeTask } from './remove-task';
+import { writeRules } from './task-rules';
 import { taskToEdit } from './task-to-edit';
 
 // Same-person links (ADR-0001 §7 with its clarifications): set by heads on the task's page, shown
@@ -128,6 +129,168 @@ describe('same-person links (ADR-0001 §7, clarification)', () => {
     expect(backBy).toEqual([
       { date: '2026-10-19', memberId: outBy[0]?.memberId, reason: 'linked' },
     ]);
+  });
+
+  it('don’t carry over past the occurrence they belong with, when nobody has that one', async () => {
+    const h = await plannedHousehold(db);
+    const cook = await h.task('Cook', 30, 'daily', '2026-10-12');
+    const dishes = await h.task('Dishes', 20, 'daily', '2026-10-12');
+    await editTask(h.head, {
+      ...weekly(cook, 'Cook', '2026-10-12', dishes),
+      duration: 30,
+      frequency: 'daily',
+    });
+    expect(await draftPlan(h.scheduler, { week: week1 })).toMatchObject({ ok: true });
+    // Alex cooks on Sunday, nobody has that day's dishes, and Alex is away the week after.
+    await h.inIt((tx) => tx.update(assignments).set({ memberId: h.alex }));
+    const [sunday] = await h.inIt((tx) =>
+      tx
+        .select({ id: occurrences.id })
+        .from(occurrences)
+        .where(and(eq(occurrences.taskId, dishes), eq(occurrences.date, '2026-10-18'))),
+    );
+    if (!sunday) throw new Error('No dishes on Sunday');
+    await h.inIt((tx) =>
+      tx
+        .update(assignments)
+        .set({ memberId: null, cost: null, reason: null, unassignedCause: 'nobody eligible' })
+        .where(eq(assignments.occurrenceId, sunday.id)),
+    );
+    await h.absent(h.alex, week2, '2026-10-25');
+    expect(await draftPlan(h.scheduler, { week: week2 })).toMatchObject({ ok: true });
+    for (const task of [cook, dishes]) {
+      expect(await assignedOn(h, task, week2)).toEqual([
+        { memberId: h.robin, reason: 'only eligible member' },
+      ]);
+    }
+  });
+
+  it.each([
+    // Its own partner is in last week's plan, or in one before that.
+    { often: 'daily', drafted: [week2], again: '2026-10-19' },
+    { often: 'biweekly', drafted: [week2, '2026-10-26'], again: '2026-11-01' },
+  ])(
+    'don’t join one that rolled over to a later occurrence than its own ($often)',
+    async ({ often, drafted, again }) => {
+      const h = await plannedHousehold(db);
+      const fridge = await h.task('Fridge', 30, 'monthly', '2026-10-18');
+      const floor = await h.task('Floor', 5, often, often === 'daily' ? week1 : '2026-10-18');
+      // Nobody may do both.
+      const excluded = (memberId: string) => [{ memberId, constraint: 'excluded' as const }];
+      await h.inIt(async (tx) => {
+        await writeRules(tx, h.householdId, fridge, {
+          constraints: excluded(h.robin),
+          linkedTo: floor,
+        });
+        await writeRules(tx, h.householdId, floor, { constraints: excluded(h.alex) });
+      });
+      expect(await draftPlan(h.scheduler, { week: week1 })).toMatchObject({ ok: true });
+      const nobody = [{ memberId: null, reason: null }];
+      expect(await assignedOn(h, fridge, '2026-10-18')).toEqual(nobody);
+      expect(await assignedOn(h, floor, '2026-10-18')).toEqual(nobody);
+      // Robin does Sunday's floor after all, and the fridge rolls over.
+      await h.inIt(async (tx) => {
+        const [sunday] = await tx
+          .update(occurrences)
+          .set({ status: 'done' })
+          .where(and(eq(occurrences.taskId, floor), eq(occurrences.date, '2026-10-18')))
+          .returning({ id: occurrences.id });
+        await tx
+          .update(assignments)
+          .set({ memberId: h.robin, cost: 5, reason: 'assigned by head', unassignedCause: null })
+          .where(eq(assignments.occurrenceId, sunday?.id ?? ''));
+      });
+      for (const week of drafted) {
+        expect(await draftPlan(h.scheduler, { week })).toMatchObject({ ok: true });
+      }
+      const rows = (await h.plan(drafted.at(-1) ?? ''))?.rows ?? [];
+      expect(rows.find((row) => row.task === 'Fridge')).toMatchObject({
+        date: '2026-10-18',
+        member: 'Alex',
+      });
+      expect(rows.find((row) => row.date === again)?.member).toBe('Robin');
+    },
+  );
+
+  it('don’t carry over from one that rolled over and was done, past its own partner', async () => {
+    const h = await plannedHousehold(db);
+    const fridge = await h.task('Fridge', 30, 'monthly', '2026-10-18');
+    const floor = await h.task('Floor', 5, 'biweekly', '2026-10-18');
+    await h.inIt(async (tx) => {
+      await writeRules(tx, h.householdId, fridge, { constraints: [], linkedTo: floor });
+      await writeRules(tx, h.householdId, floor, {
+        constraints: [{ memberId: h.alex, constraint: 'excluded' }],
+      });
+    });
+    const done = (taskId: string) =>
+      h.inIt((tx) =>
+        tx.update(occurrences).set({ status: 'done' }).where(eq(occurrences.taskId, taskId)),
+      );
+    // The floor is done on its Sunday; the fridge rolls over, and Alex does it the week after.
+    expect(await draftPlan(h.scheduler, { week: week1 })).toMatchObject({ ok: true });
+    await done(floor);
+    expect(await draftPlan(h.scheduler, { week: week2 })).toMatchObject({ ok: true });
+    expect((await h.plan(week2))?.rows.map((row) => row.task)).toEqual(['Fridge']);
+    await h.inIt((tx) => tx.update(assignments).set({ memberId: h.alex }));
+    await done(fridge);
+    expect(await draftPlan(h.scheduler, { week: '2026-10-26' })).toMatchObject({ ok: true });
+    expect(await assignedOn(h, floor, '2026-11-01')).toEqual([
+      { memberId: h.robin, reason: 'only eligible member' },
+    ]);
+  });
+
+  it('join one that floated to a later week to an occurrence of that week, also once it rolls over', async () => {
+    const h = await plannedHousehold(db);
+    // The garden keeps the first week busy, so the fridge is planned the week after.
+    const garden = await h.task('Garden', 120, 'biweekly', '2026-10-12');
+    const fridge = await h.task('Fridge', 30, 'monthly', '2026-10-18');
+    const dishes = await h.task('Dishes', 5, 'daily', '2026-10-12');
+    await h.inIt((tx) =>
+      writeRules(tx, h.householdId, fridge, {
+        constraints: [{ memberId: h.robin, constraint: 'excluded' }],
+        linkedTo: dishes,
+      }),
+    );
+    // With so small a share, Alex gets no dishes otherwise.
+    await h.share(h.alex, 1);
+    expect(await draftPlan(h.scheduler, { week: week1 })).toMatchObject({ ok: true });
+    await h.inIt((tx) =>
+      tx.update(occurrences).set({ status: 'done' }).where(eq(occurrences.taskId, garden)),
+    );
+    expect(await draftPlan(h.scheduler, { week: week2 })).toMatchObject({ ok: true });
+    expect((await h.plan(week1))?.rows.some((row) => row.task === 'Fridge')).toBe(false);
+    const alexHas = async (week: string) =>
+      ((await h.plan(week))?.rows ?? [])
+        .filter((row) => row.member === 'Alex')
+        .map((row) => `${row.task} ${row.date}`)
+        .toSorted();
+    expect(await alexHas(week2)).toEqual(['Dishes 2026-10-19', 'Fridge 2026-10-18']);
+    // Rolled over, it keeps that week's dishes as its partner, and takes none of the next one's.
+    const week3 = '2026-10-26';
+    expect(await draftPlan(h.scheduler, { week: week3 })).toMatchObject({ ok: true });
+    expect(await alexHas(week3)).toEqual(['Fridge 2026-10-18']);
+  });
+
+  it('carry over from last week only, whatever else rolled over from before', async () => {
+    const h = await plannedHousehold(db);
+    const week3 = '2026-10-26';
+    const out = await h.task('Put the bins out', 5, 'biweekly', '2026-10-18');
+    const back = await h.task('Bring the bins in', 5, 'weekly', week3);
+    await h.task('Fridge', 60, 'monthly', '2026-10-12');
+    await h.inIt((tx) => writeRules(tx, h.householdId, out, { constraints: [], linkedTo: back }));
+    expect(await draftPlan(h.scheduler, { week: week1 })).toMatchObject({ ok: true });
+    await h.inIt((tx) =>
+      tx.update(occurrences).set({ status: 'done' }).where(eq(occurrences.taskId, out)),
+    );
+    for (const week of [week2, week3]) {
+      expect(await draftPlan(h.scheduler, { week })).toMatchObject({ ok: true });
+    }
+    // The fridge is still open from the week the bins went out, two weeks before they come in.
+    const rows = (await h.plan(week3))?.rows ?? [];
+    expect(rows.find((row) => row.task === 'Fridge')?.date).toBe('2026-10-12');
+    const [backBy] = await assignedOn(h, back, week3);
+    expect(backBy?.memberId).toBeTruthy();
+    expect(backBy?.reason).not.toBe('linked');
   });
 
   it('go when the task linked to is removed', async () => {

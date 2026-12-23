@@ -24,6 +24,7 @@ import { publishPlan } from '../plans/publish-plan';
 import { answerSwap, proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
+import type { Logger } from '../ports';
 import { recordingLogger, settableFlags } from '../testing';
 import {
   morningEmailFailed,
@@ -102,21 +103,24 @@ const household = async (given = [cook]) => {
   await h.share(h.alex, 0);
   await draftPlan(h.scheduler, { week });
   await publishPlan(h.scheduler, { week });
-  const context: MorningEmailContext = {
+  const context = {
     db,
     clock: h.clock,
     flags: settableFlags(released),
     pushOffered: true,
+    logger: recordingLogger(),
   };
   return { h, context };
 };
+
+type ListContext = MorningEmailContext & { logger: Logger };
 
 const goTo = (h: PlannedHousehold, time: string) => {
   h.clock.advance(h.clock.now().until(local(time)));
 };
 
 /** The e-mails that the tick's jobs make now, by member. */
-const emails = async (h: PlannedHousehold, context: MorningEmailContext) => {
+const emails = async (h: PlannedHousehold, context: ListContext) => {
   await queueDueEmails({ ...context, queue });
   const jobs = await queue.fetch<Jobs['morning-email']>('morning-email', { batchSize: 100 });
   const made = new Map<string, PreparedEmail>();
@@ -130,11 +134,11 @@ const emails = async (h: PlannedHousehold, context: MorningEmailContext) => {
 };
 
 /** The one to `member`, or null if there is none. */
-const emailTo = async (h: PlannedHousehold, context: MorningEmailContext, member = h.robin) =>
+const emailTo = async (h: PlannedHousehold, context: ListContext, member = h.robin) =>
   (await emails(h, context)).get(member) ?? null;
 
 /** Takes Friday's e-mail, with the plan published, and goes to Monday's, at 07:30. */
-const toMonday = async (h: PlannedHousehold, context: MorningEmailContext) => {
+const toMonday = async (h: PlannedHousehold, context: ListContext) => {
   goTo(h, '2026-10-09T07:30');
   await emailTo(h, context);
   goTo(h, '2026-10-12T07:30');
@@ -260,7 +264,7 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     await toMonday(h, context);
     expect(await emailTo(h, context)).not.toBeNull();
     goTo(h, '2026-10-12T18:00');
-    await queueDueReminders({ ...context, queue, logger: recordingLogger() });
+    await queueDueReminders({ ...context, queue });
     goTo(h, '2026-10-13T07:30');
     expect(await emailTo(h, context)).toBeNull();
   });

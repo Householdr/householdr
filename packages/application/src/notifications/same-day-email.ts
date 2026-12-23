@@ -27,7 +27,9 @@ import {
 } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { aboutEach, closedQuestions, type NotificationAbout } from './about';
+import { eachHousehold } from '../households/each-household';
 import { awayIn } from '../plans/planning';
+import type { Logger } from '../ports';
 import { giveBackPlace, takePlace, type Place } from './daily-ceiling';
 import type { MorningEmailContext } from './morning-email';
 import { savedOf } from './preferences';
@@ -58,13 +60,17 @@ const areReleased = ({ flags }: MorningEmailContext) =>
 /**
  * Queues a job for each notification that may need the same day, household by household, once it is
  * ready, while same-day e-mails are released (ADR-0014 §5, clarification). Each is keyed by its
- * notification, so a tick that runs twice queues it once (CODE-19).
+ * notification, so a tick that runs twice queues it once (CODE-19). One household's error doesn't
+ * keep the others' e-mails from being queued (`eachHousehold`).
  */
-export async function queueDueSameDayEmails(context: MorningEmailContext & { queue: JobQueue }) {
+export async function queueDueSameDayEmails(
+  context: MorningEmailContext & { queue: JobQueue; logger: Logger },
+) {
   if (!areReleased(context)) return;
   const now = asDate(context.clock.now());
-  for (const household of await openHouseholds(context.db)) {
-    await inHousehold(context.db, household, async (tx) => {
+  const failure = { logger: context.logger, event: 'same-day-emails.failed' };
+  await eachHousehold(await openHouseholds(context.db), failure, (household) =>
+    inHousehold(context.db, household, async (tx) => {
       const due = await tx
         .select({ id: notifications.id })
         .from(notifications)
@@ -72,8 +78,8 @@ export async function queueDueSameDayEmails(context: MorningEmailContext & { que
       for (const { id } of due) {
         await queueJob(context.queue, tx, 'same-day-email', { household, notification: id });
       }
-    });
-  }
+    }),
+  );
 }
 
 /** A same-day e-mail to send now: to whom, and what it says, for the worker to write. */

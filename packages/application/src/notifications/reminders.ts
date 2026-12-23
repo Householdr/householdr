@@ -25,6 +25,7 @@ import {
   type HouseholdReminders,
 } from '@householdr/domain';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { eachHousehold } from '../households/each-household';
 import { planningOf } from '../plans/planning';
 import type { Logger } from '../ports';
 import { quietHoursOf, savedOf } from './preferences';
@@ -172,18 +173,15 @@ export interface RemindersContext extends PushDeliveryContext {
 
 /**
  * Writes the notifications of the fixed-task reminders due now, household by household, while
- * reminders are released (ADR-0014 §4, §7, clarifications, CODE-20). One household's error is
- * logged, and doesn't keep the others' reminders from coming: the next tick tries it again.
+ * reminders are released (ADR-0014 §4, §7, clarifications, CODE-20). One household's error
+ * doesn't keep the others' reminders from coming (`eachHousehold`): the next tick tries it again.
  */
 export async function queueDueReminders(context: RemindersContext) {
   if (!context.flags.isOn('reminders')) return;
-  for (const household of await startedHouseholds(context.db)) {
-    try {
-      await remindHousehold(context, household);
-    } catch (error) {
-      context.logger.error('reminders.failed', { household }, error);
-    }
-  }
+  const failure = { logger: context.logger, event: 'reminders.failed' };
+  await eachHousehold(await startedHouseholds(context.db), failure, (household) =>
+    remindHousehold(context, household),
+  );
 }
 
 /**

@@ -31,7 +31,7 @@ import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { addTask } from '../tasks/add-task';
 import { removeTask } from '../tasks/remove-task';
-import { recordingLogger, settableFlags } from '../testing';
+import { lockWaits, recordingLogger, settableFlags } from '../testing';
 import { householdNotifications } from './household-notifications';
 import { preparePush } from './push-delivery';
 import { queueDueReminders } from './reminders';
@@ -254,15 +254,7 @@ const whileWaiting = async <T>(
   const { waiting } = await db.transaction(async (tx) => {
     await first(tx as unknown as Database);
     const waiting = second();
-    const blocked = async () => {
-      const { rows } = await db.execute<{ count: number }>(
-        sql`select count(distinct pid)::int as count
-            from pg_locks join pg_stat_activity using (pid)
-            where not granted and datname = current_database()`,
-      );
-      return rows[0]?.count ?? 0;
-    };
-    while ((await blocked()) < 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    while ((await lockWaits(db)) < 1) await new Promise((resolve) => setTimeout(resolve, 5));
     await meanwhile?.(tx as unknown as Database);
     return { waiting };
   });
@@ -356,14 +348,16 @@ describe('queueDueReminders (ADR-0014 §4, §7)', () => {
     expect(await dueAt(h)).toBe(written.toString({ fractionalSecondDigits: 3 }));
   });
 
-  it('goes on to the others after an error in one household, and logs it (CODE-3)', async () => {
+  it('goes on to the others after an error in one household, logs it, and fails at the end (CODE-3)', async () => {
     const [one, two, three] = [await household(), await household(), await household()];
     const zone = (h: PlannedHousehold, timeZone: string) =>
       h.inIt((tx) => tx.update(households).set({ timeZone }));
     // Whichever comes first, one that fails comes before another.
     for (const { h } of [one, two]) await zone(h, 'No/Such_Zone');
     goTo(three.h, opens);
-    await queueDueReminders(three.context);
+    await expect(queueDueReminders(three.context)).rejects.toThrow(
+      /^reminders\.failed: 2 of \d+ households$/,
+    );
     for (const { h } of [one, two]) await zone(h, 'Europe/Brussels');
     expect(await remindersIn(three.h)).toHaveLength(1);
     const { lines } = three.context.logger;
