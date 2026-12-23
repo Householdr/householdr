@@ -116,4 +116,8 @@
       {/if}
     </section>
   {/if}
+
+  <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
+    {m['notification-settings.back']()}
+  </a>
 </main>
