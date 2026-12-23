@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import pg from 'pg';
 import type { Transaction } from './connection';
 
 /** The PostgreSQL channel every change that open pages follow is announced on (ADR-0019 §2). */
@@ -25,4 +26,75 @@ export async function announceChange(tx: Transaction, type: ChangeType, by?: str
       'type', ${type}::text,
       'by', ${by ?? null}::text
     )::text)`);
+}
+
+/** A change as every web instance hears it. */
+export interface Change {
+  household: string;
+  type: ChangeType;
+  /** The member whose action it was; null for the worker's. */
+  by: string | null;
+}
+
+/** How long after losing its connection the listener tries again, in milliseconds. */
+const listenAgainAfter = 1000;
+
+/**
+ * Listens for the changes announced on the database at `url`, on one connection of its own, outside
+ * the pool (ADR-0019 §2). When that connection breaks, as when PostgreSQL restarts, it tells
+ * `onLost` and opens another until it listens again; `onLost` hears of every try that fails too.
+ * What was announced meanwhile is gone, so whoever follows changes has to start afresh.
+ */
+export function listenForChanges(
+  url: string,
+  { onChange, onLost }: { onChange: (change: Change) => void; onLost: (error: Error) => void },
+) {
+  let client: pg.Client | undefined;
+  let again: NodeJS.Timeout | undefined;
+  let closed = false;
+  let listening = false;
+  let ready = Promise.withResolvers<undefined>();
+  const open = async () => {
+    const opened = new pg.Client({
+      connectionString: url,
+      connectionTimeoutMillis: 10_000,
+      keepAlive: true,
+    });
+    client = opened;
+    let lost = false;
+    const lose = (error: Error) => {
+      if (lost || closed) return;
+      lost = true;
+      if (listening) ready = Promise.withResolvers();
+      listening = false;
+      onLost(error);
+      void opened.end();
+      again = setTimeout(() => void open(), listenAgainAfter);
+    };
+    opened.on('error', lose);
+    opened.on('end', () => {
+      lose(new Error('The connection that listens for changes ended.'));
+    });
+    opened.on('notification', ({ payload = '' }) => {
+      onChange(JSON.parse(payload) as Change);
+    });
+    try {
+      await opened.connect();
+      await opened.query(`listen ${changesChannel}`);
+      listening = true;
+      ready.resolve(undefined);
+    } catch (error) {
+      lose(error instanceof Error ? error : new Error(String(error)));
+    }
+  };
+  void open();
+  return {
+    /** Once it listens, or listens again. */
+    ready: () => ready.promise,
+    close: async () => {
+      closed = true;
+      clearTimeout(again);
+      await client?.end();
+    },
+  };
 }
