@@ -120,7 +120,7 @@ describe('sameDayEmail (ADR-0014 §5–§6, clarifications)', () => {
     expect(text).toContain(`- Alex offers you ${shown}, for nothing in return.`);
     expect(text).toContain(`- ${shown}: from Tuesday`);
     expect(html).toContain('&lt;b&gt;Bins&lt;/b&gt; &amp; bags');
-    expect(html).not.toMatch(/<b>|<img|<script|style=/);
+    expect(html).not.toMatch(/<b>|<img|<script|style=/i);
   });
 });
 
