@@ -23,7 +23,9 @@
     <!-- The consent record outlives the profile for a year (ADR-0012 §2, §5). -->
     <p>{m['delete-profile.consent']({ name: data.name })}</p>
   {/if}
-  <p>{m['remove.logged']()}</p>
+  {#if data.logged}
+    <p>{m['remove.logged']()}</p>
+  {/if}
 
   {#if data.confirm}
     <!-- Deleting a profile needs a recent sign-in (ADR-0010 §6). -->

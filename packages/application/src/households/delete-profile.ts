@@ -34,6 +34,8 @@ type ProfileToDeleteResult =
       consent: boolean;
       /** Whether the head has to confirm it is them first (ADR-0010 §6). */
       confirm: boolean;
+      /** Whether the activity log shows it: once the household has started (ADR-0018 §5). */
+      logged: boolean;
     }
   | NotDeletable;
 
@@ -53,7 +55,9 @@ export async function profileToDelete(
       if (!can(context.member, { action: 'profile.delete', member: seen(row) })) {
         return { ok: false, error: 'not-allowed' };
       }
-      const [household] = await tx.select({ name: households.name }).from(households);
+      const [household] = await tx
+        .select({ name: households.name, firstPlanWeek: households.firstPlanWeek })
+        .from(households);
       if (!household) throw new Error('The household of a member is gone.');
       const consents = await tx
         .select({ id: parentalConsents.id })
@@ -66,6 +70,7 @@ export async function profileToDelete(
         name: row.name,
         consent: consents.length > 0,
         confirm: !context.recentSignIn,
+        logged: household.firstPlanWeek !== null,
       };
     },
   );

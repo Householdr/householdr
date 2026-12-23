@@ -104,6 +104,7 @@ describe('deleting a profile (ADR-0012 §6)', () => {
       name: 'Sam',
       consent: false,
       confirm: false,
+      logged: false,
     });
     expect(await deleted(locals, householdId, sam)).toEqual({
       status: 303,

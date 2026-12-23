@@ -139,7 +139,9 @@ const settlement = (tx: Transaction) =>
 
 /**
  * Deletes the shares kept for deleted profiles (ADR-0012 §6), which can tell a child's age, once
- * every week begun before they went is settled, or over without a published plan.
+ * every week begun before they went is settled, or over without a published plan. A week that has
+ * no plan at all yet doesn't hold them back, which is accepted: one drafted late, for a household
+ * that missed its draft, counts the hours the profile was still there at an adult's share.
  */
 export async function dropDeletedShares(
   tx: Transaction,

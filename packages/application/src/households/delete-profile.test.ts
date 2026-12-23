@@ -471,6 +471,7 @@ describe('profileToDelete (ADR-0012 §6)', () => {
       name: 'Kim',
       consent: true,
       confirm: false,
+      logged: true,
     });
     expect(await profileToDelete(recently(h.head, false), { member: h.kim })).toMatchObject({
       confirm: true,

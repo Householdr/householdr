@@ -36,8 +36,8 @@ interface Ending {
  * one go to others, or are left unassigned, and a draft is drafted again without them. Every swap
  * waiting for an answer that they proposed, or that was proposed to them, is void: it can no
  * longer go through, and nobody is asked to answer for someone who left (ADR-0019 §6). Their fair
- * portion of this week counts up to now. Their comparison answers, invitation link and task
- * constraints go (ADR-0001 §3, clarification), and their
+ * portion of this week counts up to now. Their comparison answers, invitation
+ * link and task constraints go (ADR-0001 §3, clarification), and their
  * absences, times they couldn't and temporary shares that start after now; the others go once this
  * week is settled, which counts them. A profile with nothing to keep is deleted instead. Its caller
  * holds the household's planning lock, as drafting does, and decides who may end it.
@@ -71,13 +71,14 @@ export async function endMembership(
         or(eq(swaps.fromMember, memberId), eq(swaps.toMember, memberId)),
       ),
     );
+  // Before their work goes to others, which a task only they may do would otherwise not.
+  await tx.delete(taskConstraints).where(eq(taskConstraints.memberId, memberId));
   await reallocateLeaver(tx, { planning, now }, memberId);
   await redraftOpen(tx, { householdId, planning, now });
 
   // Burden evidence goes when the member leaves (ADR-0012 §5), as does an invitation link.
   await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));
   await tx.delete(invitations).where(eq(invitations.memberId, memberId));
-  await tx.delete(taskConstraints).where(eq(taskConstraints.memberId, memberId));
   const today = householdDate(now, planning.calendar.timeZone).toString();
   await tx
     .delete(absences)
