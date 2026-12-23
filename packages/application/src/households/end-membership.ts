@@ -81,9 +81,10 @@ interface Ending {
  * them. Their comparison answers, invitation link, proposals as head and task constraints go
  * (ADR-0001 §3, clarification), and their absences, times they couldn't and temporary shares that
  * start after now; the others go once this week is settled, which counts them. A profile with
- * nothing to keep is deleted instead, unless a head removed a child's guardian: their record stays,
- * so that the activity log, which shows it once the household has started, keeps naming them. Its
- * caller holds the household's planning lock, as drafting does, and decides who may end it.
+ * nothing to keep is deleted instead, unless a head removed a child's guardian once the household
+ * has started: their record stays, so that the activity log still shows that a head removed them
+ * (ADR-0029). Its caller holds the household's planning lock, as drafting does, and decides who may
+ * end it.
  */
 export async function endMembership(
   tx: Transaction,

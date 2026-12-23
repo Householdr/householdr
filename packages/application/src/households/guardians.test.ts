@@ -190,7 +190,7 @@ describe('another guardian’s say in a child’s profile (ADR-0029)', () => {
     const { member } = await back(h, new Date(h.clock.now().epochMilliseconds));
     h.clock.advance({ hours: 1 });
     expect(await removeMember(h.head, { member: member.id })).toEqual({ ok: true });
-    // Their record stays, so the log keeps naming them.
+    // Their record stays, so the log still shows that a head removed them.
     const activity = await householdActivity(h.head);
     expect(activity.ok && activity.entries[0]).toMatchObject({
       action: 'member.removed',
