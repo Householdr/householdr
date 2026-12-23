@@ -103,7 +103,7 @@ export async function workQueues(context: WorkerContext) {
   // Unlike the features it serves, behind no flag: what was kept is deleted in time whatever is
   // switched off since (ADR-0012 §5).
   await queue.work<Jobs['expired-notifications']>('expired-notifications', () =>
-    deleteExpiredNotifications(context),
+    deleteExpiredNotifications({ ...context, logger: stdoutLogger() }),
   );
   // Like the other deletions, behind no flag (ADR-0012 §5).
   await queue.work<Jobs['expired-pushes']>('expired-pushes', () => forgetSentPushes(context));

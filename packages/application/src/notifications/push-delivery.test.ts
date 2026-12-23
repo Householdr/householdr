@@ -204,7 +204,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     async (how) => {
       const { h, account, context, job } = await household();
       const queued = async () => {
-        await queueDuePushes({ ...context, queue });
+        await queueDuePushes({ ...context, queue, logger });
         const jobs = await queue.fetch<Jobs['notification-push']>('notification-push', {
           batchSize: 100,
         });
