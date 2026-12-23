@@ -1,5 +1,5 @@
 {
-  "id": "199d8b05-60b8-4a1e-84b4-9dc49695b62c",
+  "id": "6a4d2363-c179-4db5-bd27-b36f1d23b0e9",
   "prevId": "42197d13-8c72-4def-b008-5e6e918d5054",
   "version": "7",
   "dialect": "postgresql",
@@ -4725,8 +4725,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "signed_in_at": {
-          "name": "signed_in_at",
+        "occurred_at": {
+          "name": "occurred_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
@@ -4761,7 +4761,7 @@
               "nulls": "last"
             },
             {
-              "expression": "signed_in_at",
+              "expression": "occurred_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -4772,11 +4772,11 @@
           "method": "btree",
           "with": {}
         },
-        "security_records_signed_in_at": {
-          "name": "security_records_signed_in_at",
+        "security_records_occurred_at": {
+          "name": "security_records_occurred_at",
           "columns": [
             {
-              "expression": "signed_in_at",
+              "expression": "occurred_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

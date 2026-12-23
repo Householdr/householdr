@@ -66,14 +66,14 @@ const signedIn = async () => {
 const recordsOf = (accountId: string) =>
   test.context.db
     .select({
-      at: securityRecords.signedInAt,
+      at: securityRecords.occurredAt,
       ipAddress: securityRecords.ipAddress,
       browser: securityRecords.browser,
       system: securityRecords.system,
     })
     .from(securityRecords)
     .where(eq(securityRecords.accountId, accountId))
-    .orderBy(asc(securityRecords.signedInAt), asc(securityRecords.ipAddress));
+    .orderBy(asc(securityRecords.occurredAt), asc(securityRecords.ipAddress));
 
 const now = () => new Date(context.clock.now().epochMilliseconds);
 const fromHome = () => ({

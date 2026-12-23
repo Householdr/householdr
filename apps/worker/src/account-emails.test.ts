@@ -452,7 +452,7 @@ describe('deleting old security records (ADR-0012 §5)', () => {
     const newer = clock.now().subtract({ hours: 90 * 24 - 1 });
     for (const at of [newer.subtract({ hours: 1 }), newer]) {
       await db.$client.query(
-        'insert into auth.security_records (account_id, signed_in_at, ip_address) values ($1, $2, $3)',
+        'insert into auth.security_records (account_id, occurred_at, ip_address) values ($1, $2, $3)',
         [id, at.toString(), '192.0.2.1'],
       );
     }
@@ -464,7 +464,7 @@ describe('deleting old security records (ADR-0012 §5)', () => {
       await queue.stop({ graceful: false });
     }
     const { rows } = await db.$client.query<{ at: Date }>(
-      'select signed_in_at as at from auth.security_records where account_id = $1',
+      'select occurred_at as at from auth.security_records where account_id = $1',
       [id],
     );
     expect(rows).toEqual([{ at: new Date(newer.epochMilliseconds) }]);

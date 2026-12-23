@@ -142,7 +142,7 @@ export const securityRecords = auth.table(
     accountId: uuid()
       .notNull()
       .references(() => accounts.id, { onDelete: 'cascade' }),
-    signedInAt: timestamp({ withTimezone: true }).notNull(),
+    occurredAt: timestamp({ withTimezone: true }).notNull(),
     /** Kept here only: a session has none (ADR-0012 §2, clarification). */
     ipAddress: text().notNull(),
     /** The browser and operating system, by name, as a session has them. */
@@ -150,8 +150,8 @@ export const securityRecords = auth.table(
     system: text(),
   },
   (t) => [
-    index('security_records_account').on(t.accountId, t.signedInAt),
-    index('security_records_signed_in_at').on(t.signedInAt),
+    index('security_records_account').on(t.accountId, t.occurredAt),
+    index('security_records_occurred_at').on(t.occurredAt),
   ],
 );
 

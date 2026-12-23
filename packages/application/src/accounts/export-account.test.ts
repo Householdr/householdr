@@ -89,7 +89,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'an id, and how updates are made',
   },
   'auth.security_records': {
-    in: 'signed_in_at ip_address browser system',
+    in: 'occurred_at ip_address browser system',
     out: 'id account_id',
     why: 'ids',
   },
@@ -353,7 +353,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
     });
     await db.insert(securityRecords).values({
       accountId: id,
-      signedInAt: at,
+      occurredAt: at,
       ipAddress: '192.0.2.1',
       browser: 'Firefox',
       system: 'Android',

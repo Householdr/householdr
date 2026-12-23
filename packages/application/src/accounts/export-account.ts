@@ -126,14 +126,14 @@ async function aboutAccount(db: Database, account: string, now: Date) {
       .orderBy(asc(sessions.createdAt)),
     signIns: await db
       .select({
-        at: securityRecords.signedInAt,
+        at: securityRecords.occurredAt,
         ipAddress: securityRecords.ipAddress,
         browser: securityRecords.browser,
         system: securityRecords.system,
       })
       .from(securityRecords)
       .where(eq(securityRecords.accountId, account))
-      .orderBy(asc(securityRecords.signedInAt)),
+      .orderBy(asc(securityRecords.occurredAt)),
     notificationPreferences: {
       channels: preferences.channels,
       quietHours: preferences.quietHours,

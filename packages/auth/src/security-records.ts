@@ -20,7 +20,7 @@ export async function recordSignIn(
 ) {
   await db.insert(securityRecords).values({
     accountId,
-    signedInAt: asDate(clock.now()),
+    occurredAt: asDate(clock.now()),
     ipAddress: client.address,
     ...deviceOf(client.userAgent),
   });
@@ -30,5 +30,5 @@ export async function recordSignIn(
 export async function deleteExpiredSecurityRecords({ db, clock }: { db: Database; clock: Clock }) {
   await db
     .delete(securityRecords)
-    .where(lte(securityRecords.signedInAt, asDate(clock.now().subtract(kept))));
+    .where(lte(securityRecords.occurredAt, asDate(clock.now().subtract(kept))));
 }
