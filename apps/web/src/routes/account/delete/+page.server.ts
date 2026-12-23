@@ -25,7 +25,7 @@ async function deletionContext(session: Session) {
     clock,
     account: session.accountId,
     recentSignIn: await signedInRecently({ db, clock }, session),
-    holdAccount: holdForDeletion,
+    holdAccount: (tx: Parameters<typeof holdForDeletion>[0]) => holdForDeletion(tx, session),
   };
 }
 
@@ -70,6 +70,7 @@ export const actions = {
       redirect(303, '/sign-in?account=deleted');
     }
     if (result.error === 'not-allowed') error(403);
+    if (result.error === 'signed-out') redirect(303, '/sign-in');
     // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6).
     if (result.error === 'not-recent') redirect(303, '/account/delete');
     // The choice stays chosen (UI-10).

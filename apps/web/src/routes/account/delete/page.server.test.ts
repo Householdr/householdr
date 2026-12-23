@@ -1,6 +1,6 @@
 import { askDataExport, createHousehold, type JobQueue } from '@householdr/application';
 import { settableClock } from '@householdr/application/testing';
-import { currentSession, signInWithPassword, type Session } from '@householdr/auth';
+import { currentSession, signInWithPassword, signOut, type Session } from '@householdr/auth';
 import { createTestAccount, startTestQueue, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -157,6 +157,15 @@ describe('the page to delete the account (ADR-0010 §10, clarification)', () => 
     expect(await sent(locals, { shownAs: 'name', expected })).toBe('/account/delete');
     clock.advance({ minutes: -11 });
     expect(await opened(locals)).toMatchObject({ confirm: false });
+  });
+
+  it('deletes nothing once this device is signed out, and asks to sign in', async () => {
+    const { session } = await signedIn();
+    const locals = { flags: on, session };
+    const { expected } = (await opened(locals)) as { expected: string };
+    await signOut(test.context, session);
+    // Signed out, no sign-in of it is recent either: back to the page, which asks to sign in.
+    expect(await sent(locals, { shownAs: 'name', expected })).toBe('/account/delete');
   });
 
   it('sends whoever isn’t signed in to sign in', async () => {

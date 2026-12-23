@@ -109,7 +109,7 @@ export const flags = {
   'account-deletion': {
     kind: 'release',
     description:
-      'A page where someone deletes their own account, linked from the account page: it ends their memberships in all their households as leaving does, says first what that does to each, and asks once how their histories show them (ADR-0010 §10, ADR-0012 §6, clarifications). Turn it on with former-households, which it links to, and once closed households are deleted after their 14 days.',
+      'A page where someone deletes their own account, linked from the account page: it ends their memberships in all their households as leaving does, says first what that does to each, and asks once how their histories show them (ADR-0010 §10, ADR-0012 §6, clarifications). Turn it on with former-households, which it links to, once closed households are deleted after their 14 days, and once a former member’s record keeps that they had an account, which decides whether a head may delete their profile.',
     owner: 'Jens',
     expires: '2027-03-31',
   },
