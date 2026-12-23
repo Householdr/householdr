@@ -1,3 +1,5 @@
+import { subscribe } from 'node:diagnostics_channel';
+import type { ServerResponse } from 'node:http';
 import { flagSource, stdoutLogger } from '@householdr/adapters';
 import { flagValues, isPaused, membership, type Flags } from '@householdr/application';
 import { currentSession, isSuspended, sessionCookie } from '@householdr/auth';
@@ -14,8 +16,20 @@ import { testFlagsCookie, withForcedFlags } from './lib/server/forced-flags';
 import { reportContact } from './lib/server/report-contact';
 import { securityHeaders } from './security';
 
+/**
+ * Gives a response the browser hardening of ADR-0017 §4, before anything answers the request. What
+ * answers can still set a header of its own. That covers what no hook sees: an error or a redirect
+ * thrown in one, a form post from another site, and the files.
+ */
+const harden = (message: unknown) => {
+  const { response } = message as { response: ServerResponse };
+  for (const [name, value] of Object.entries(securityHeaders)) response.setHeader(name, value);
+};
+
 /** Runs once, before the server takes requests: an error here stops it. */
 export const init: ServerInit = () => {
+  // Node announces here every request its server takes.
+  subscribe('http.server.request.start', harden);
   checkSessionSecret();
   checkTotpKeys();
   reportContact();
@@ -44,13 +58,11 @@ const tokenLinkPages = new Set([
 ]);
 
 /**
- * Every response carries the browser hardening of ADR-0017 §4. Pages reached through a token link
- * send no referrer to other sites, so the token can't leak there, yet their forms keep their origin
- * (§4, clarification).
+ * Pages reached through a token link send no referrer to other sites, so the token can't leak there,
+ * yet their forms keep their origin (ADR-0017 §4, clarification).
  */
-export const harden: Handle = async ({ event, resolve }) => {
+export const keepReferrer: Handle = async ({ event, resolve }) => {
   const response = await resolve(event);
-  for (const [name, value] of Object.entries(securityHeaders)) response.headers.set(name, value);
   if (tokenLinkPages.has(event.route.id ?? '')) {
     response.headers.set('referrer-policy', 'same-origin');
   }
@@ -157,8 +169,7 @@ export const guard: Handle = async ({ event, resolve }) => {
   return resolve(event);
 };
 
-// Hardening comes first, so it also covers any response the localisation returns itself.
-export const handle = sequence(harden, localise, flag, authenticate, guard);
+export const handle = sequence(keepReferrer, localise, flag, authenticate, guard);
 
 /**
  * An unexpected error is logged as the worker logs one, so without a failed query's values (SEC-3,
