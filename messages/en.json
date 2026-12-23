@@ -1157,7 +1157,7 @@
   "unsubscribe.still": "E-mails about your account and its security keep coming. You can turn any of this back on in your notification settings.",
   "unsubscribe.submit": "Stop e-mails",
   "unsubscribe.done": "E-mails are off. You can turn them back on in your notification settings.",
-  "unsubscribe.expired": "This link no longer works: it was used already, or it is more than 30 days old. You can turn e-mails off in your notification settings.",
+  "unsubscribe.expired": "This link no longer works. Each link works once, for at most 30 days, and can stop working sooner. You can turn e-mails off in your notification settings.",
   "unsubscribe.settings": "Notification settings",
   "leave.submit-closes": "Leave and close the household",
   "plan.move": "Move to someone else",

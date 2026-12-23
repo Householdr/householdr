@@ -1157,7 +1157,7 @@
   "unsubscribe.still": "E-mails over je account en de beveiliging ervan blijven komen. Je kunt dit allemaal weer aanzetten in je meldingsinstellingen.",
   "unsubscribe.submit": "E-mails stoppen",
   "unsubscribe.done": "E-mails staan uit. Je kunt ze weer aanzetten in je meldingsinstellingen.",
-  "unsubscribe.expired": "Deze link werkt niet meer: hij is al gebruikt, of hij is ouder dan 30 dagen. Je kunt e-mails uitzetten in je meldingsinstellingen.",
+  "unsubscribe.expired": "Deze link werkt niet meer. Elke link werkt één keer, hoogstens 30 dagen lang, en kan eerder stoppen met werken. Je kunt e-mails uitzetten in je meldingsinstellingen.",
   "unsubscribe.settings": "Meldingsinstellingen",
   "leave.submit-closes": "Vertrekken en het huishouden sluiten",
   "plan.move": "Aan iemand anders geven",

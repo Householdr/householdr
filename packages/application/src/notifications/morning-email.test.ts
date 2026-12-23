@@ -312,6 +312,7 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
   it('waits for a change of the account that drops its links, before touching any', async () => {
     const { h, account, context, job } = await household();
     h.clock.advance(h.clock.now().until(friday));
+    const address = `new-${account}@example.org`;
     // An expired link of the account, which goes as the new one is made.
     await db
       .insert(unsubscribeTokens)
@@ -324,14 +325,44 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
       await changing.query('select from auth.accounts where id = $1 for update', [account]);
       preparing = prepareMorningEmail(context, job);
       await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+      await changing.query('update auth.accounts set email = $2 where id = $1', [account, address]);
       await changing.query('delete from auth.unsubscribe_tokens where account_id = $1', [account]);
       await changing.query('commit');
     } finally {
       // Never back into the pool, in case its transaction is still open.
       changing.release(true);
     }
-    const token = (await preparing)?.unsubscribe;
-    expect(await unsubscribeLinkWorks({ db, clock: h.clock }, token)).toBe(true);
+    const prepared = await preparing;
+    // The e-mail and its link are both for the address as it is now.
+    expect(prepared?.to).toBe(address);
+    expect(await unsubscribeLinkWorks({ db, clock: h.clock }, prepared?.unsubscribe)).toBe(true);
+  });
+
+  it('leaves expired links that another change holds for the next time', async () => {
+    const { h, account, context, job } = await household();
+    h.clock.advance(h.clock.now().until(friday));
+    const hashes = ['expired-held', 'expired-free'];
+    await db
+      .insert(unsubscribeTokens)
+      .values(
+        hashes.map((tokenHash) => ({ tokenHash, accountId: account, expiresAt: new Date(0) })),
+      );
+    const left = async () =>
+      (await db.select({ hash: unsubscribeTokens.tokenHash }).from(unsubscribeTokens))
+        .map(({ hash }) => hash)
+        .filter((hash) => hashes.includes(hash));
+    const holding = await db.$client.connect();
+    try {
+      await holding.query('begin');
+      await holding.query('select from auth.unsubscribe_tokens where token_hash = $1 for update', [
+        'expired-held',
+      ]);
+      expect((await prepareMorningEmail(context, job))?.unsubscribe).toBeDefined();
+      expect(await left()).toEqual(['expired-held']);
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      holding.release(true);
+    }
   });
 
   it('turns every e-mail choice off, once, with the token its e-mail came with', async () => {

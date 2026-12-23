@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { withoutEmail } from '@householdr/domain';
-import { and, eq, gt, lte } from 'drizzle-orm';
+import { and, eq, gt, inArray, lte } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { Clock } from '../ports';
 import { savedOf } from './preferences';
@@ -34,7 +34,8 @@ const holdAccount = (tx: Transaction, account: string) =>
 
 /**
  * A new unsubscribe link's token for `account`, for an e-mail sent at `now` (ADR-0014 §6, ADR-0017
- * §4, clarifications): random, stored only as its hash, for 30 days. Expired ones go as it is made.
+ * §4, clarifications): random, stored only as its hash, for 30 days. Expired ones go as it is made,
+ * but for those another change holds, which are left for the next time.
  */
 export async function newUnsubscribeToken(
   tx: Transaction,
@@ -43,7 +44,12 @@ export async function newUnsubscribeToken(
 ): Promise<string> {
   const at = new Date(now.epochMilliseconds);
   await holdAccount(tx, account);
-  await tx.delete(unsubscribeTokens).where(lte(unsubscribeTokens.expiresAt, at));
+  const expired = tx
+    .select({ tokenHash: unsubscribeTokens.tokenHash })
+    .from(unsubscribeTokens)
+    .where(lte(unsubscribeTokens.expiresAt, at))
+    .for('update', { skipLocked: true });
+  await tx.delete(unsubscribeTokens).where(inArray(unsubscribeTokens.tokenHash, expired));
   const token = randomBytes(32).toString('base64url');
   await tx.insert(unsubscribeTokens).values({
     tokenHash: hashOf(token),
