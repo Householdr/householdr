@@ -1074,6 +1074,10 @@
     "note": "Why no link was made: the profile has an account by now, or is gone.",
     "needsReview": ["nl"]
   },
+  "household.invite-later": {
+    "note": "When the household's heads made as many invitation links as they can in a day (ADR-0017 §5).",
+    "needsReview": ["nl"]
+  },
   "household.joined-as": {
     "note": "Shown to heads under a member who accepted an invitation: the name and e-mail address of the account that accepted it, so a head can tell if the wrong person did.",
     "needsReview": ["nl"]

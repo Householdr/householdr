@@ -20,7 +20,8 @@ import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { householdActivity } from './activity';
-import { acceptInvitation, invite, openInvitation } from './invitations';
+import { addAdult } from './add-adult';
+import { acceptInvitation, invite, openInvitation, type InvitingContext } from './invitations';
 import { membership, viewHousehold, type HouseholdContext } from './membership';
 import { accountToUnlink, inviteAgain, unlinkAccount } from './unlink-account';
 
@@ -41,7 +42,7 @@ afterAll(async () => {
 
 const thisWeek = '2026-10-05';
 
-const recently = (context: HouseholdContext, recentSignIn = true) => ({
+const recently = (context: HouseholdContext & InvitingContext, recentSignIn = true) => ({
   ...context,
   queue,
   recentSignIn,
@@ -216,7 +217,11 @@ describe('unlinkAccount (ADR-0010 §5)', () => {
 
   it('needs a recent sign-in, a head, and the account of someone who isn’t one', async () => {
     const h = await lived();
-    const both = async (context: HouseholdContext, member: string, recent = true) => [
+    const both = async (
+      context: HouseholdContext & InvitingContext,
+      member: string,
+      recent = true,
+    ) => [
       await unlinkAccount(recently(context, recent), { member }),
       await inviteAgain(recently(context, recent), { member }),
     ];
@@ -260,6 +265,20 @@ describe('inviteAgain (ADR-0010 §8, ADR-0030 §3)', () => {
     // As done by the head who invited them.
     expect(await logged(h)).toContainEqual(['account.unlinked', 'Robin', 'Alex']);
     expect(await acceptInvitation(context, await newAccount(), token)).toMatchObject({ ok: false });
+  });
+
+  it('counts with the household’s other links, 20 a day (ADR-0017 §5)', async () => {
+    const h = await lived();
+    const again = (recent = true) => inviteAgain(recently(h.head, recent), { member: h.alex });
+    expect(await again(false)).toEqual({ ok: false, error: 'not-recent' });
+    const sam = await addAdult(h.head, { name: 'Sam' });
+    if (!sam.ok) throw new Error('No Sam');
+    for (let link = 0; link < 19; link += 1) {
+      expect(await invite(h.head, { member: sam.memberId })).toMatchObject({ ok: true });
+    }
+    expect(await again()).toMatchObject({ ok: true });
+    expect(await again()).toEqual({ ok: false, error: 'later' });
+    expect(await invite(h.head, { member: sam.memberId })).toEqual({ ok: false, error: 'later' });
   });
 
   it('hides exact completion times from before, and shows those since', async () => {

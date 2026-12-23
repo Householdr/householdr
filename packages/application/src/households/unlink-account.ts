@@ -14,7 +14,7 @@ import { asMember, profile } from '../availability/whose';
 import { planningOf } from '../plans/planning';
 import { endAccountLink } from './account-link';
 import { isCurrentMember } from './former-members';
-import { makeInvitation } from './invitations';
+import { countInvitation, makeInvitation, type InvitingContext } from './invitations';
 import { whom, type RemovingContext } from './remove-member';
 
 // A head ends the link between an account and a member's profile (ADR-0010 §5, §8; ADR-0030 §3): at
@@ -135,7 +135,11 @@ export async function unlinkAccount(
 
 type InviteAgainResult =
   /** The link's token, shown to the head once: only its hash is kept. */
-  { ok: true; token: string; expiresAt: Temporal.Instant } | NotUnlinkable | NotRecent;
+  | { ok: true; token: string; expiresAt: Temporal.Instant }
+  | NotUnlinkable
+  | NotRecent
+  /** The household's heads made 20 links in a day: again tomorrow (ADR-0017 §5). */
+  | { ok: false; error: 'later' };
 
 /**
  * A head invites an adult again who can't get back into their account (ADR-0010 §8): a link as any
@@ -143,7 +147,7 @@ type InviteAgainResult =
  * (ADR-0030 §3).
  */
 export async function inviteAgain(
-  context: RemovingContext,
+  context: RemovingContext & InvitingContext,
   input: unknown,
 ): Promise<InviteAgainResult> {
   return inHousehold(context.db, context.householdId, async (tx): Promise<InviteAgainResult> => {
@@ -151,6 +155,7 @@ export async function inviteAgain(
     if (!found.ok) return found;
     if (found.member.role !== 'adult') return { ok: false, error: 'not-allowed' };
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
+    if (!(await countInvitation(tx, context))) return { ok: false, error: 'later' };
     return {
       ok: true,
       ...(await makeInvitation(tx, context, found.member.id, {

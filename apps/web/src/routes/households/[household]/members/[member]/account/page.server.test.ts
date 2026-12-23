@@ -83,7 +83,8 @@ const founded = async (minutesAgo = 1) => {
   const member = await membership(test.context, robin.id, householdId);
   if (!member) throw new Error('Not a member');
   const head = { ...member, twoFactor: true };
-  const context = { db, clock, householdId, member: head };
+  const { counterKey } = test.context;
+  const context = { db, clock, counterKey, householdId, member: head };
   const added = await addAdult(context, { name: 'Sam' });
   if (!added.ok) throw new Error('No Sam');
   const invited = await invite(context, { member: added.memberId });
@@ -147,6 +148,15 @@ describe('the page about a member’s account (ADR-0010 §5, §8)', () => {
     expect(await send('revoke', h)).toEqual({ revoked: true });
     expect(await page(h)).toMatchObject({ invited: false });
     expect(await membership(test.context, h.sam.id, h.params.household)).not.toBeNull();
+  });
+
+  it('says when the household made too many links today (ADR-0017 §5)', async () => {
+    const h = await founded();
+    // One made Sam a member.
+    for (let link = 1; link < 20; link += 1) {
+      expect(await send('invite', h)).toHaveProperty('link');
+    }
+    expect(await send('invite', h)).toMatchObject({ status: 429, data: { later: true } });
   });
 
   it('sends an old sign-in back to the page, which asks to confirm it (ADR-0010 §6)', async () => {

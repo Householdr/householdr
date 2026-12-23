@@ -341,7 +341,19 @@ describe('invitation links on a household’s page (ADR-0010 §5)', () => {
     const refused = await aboutMember('invite', locals, locals.membership.member.id);
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 404,
-      data: { notInvitable: true },
+      data: { notInvited: 'not-found' },
+    });
+  });
+
+  it('says when the household made too many links today (ADR-0017 §5)', async () => {
+    const { locals, kim } = await withKim();
+    for (let link = 0; link < 20; link += 1) {
+      expect(await aboutMember('invite', locals, kim)).toHaveProperty('link');
+    }
+    const refused = await aboutMember('invite', locals, kim);
+    expect(isActionFailure(refused) && refused).toMatchObject({
+      status: 429,
+      data: { notInvited: 'later' },
     });
   });
 });

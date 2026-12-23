@@ -15,6 +15,7 @@ import {
 } from '@householdr/db';
 import { eq, sql } from 'drizzle-orm';
 import { createHousehold } from '../households/create-household';
+import type { InvitingContext } from '../households/invitations';
 import { membership, type HouseholdContext } from '../households/membership';
 import { addTask } from '../tasks/add-task';
 import { settableClock } from '../testing';
@@ -85,10 +86,11 @@ export async function plannedHousehold(
     if (started) await tx.update(households).set({ firstPlanWeek: started, startedNow });
   });
   const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
-  const as = async (accountId: string): Promise<HouseholdContext> => {
+  const as = async (accountId: string): Promise<HouseholdContext & InvitingContext> => {
     const member = await membership({ db, clock }, accountId, householdId);
     if (!member) throw new Error('Not a member');
-    return { db, clock, householdId, member };
+    const counterKey = (kind: string, household: string) => `${kind} ${household}`;
+    return { db, clock, householdId, member, counterKey };
   };
   const head = await as(robin);
   const adult = await as(alex);
