@@ -68,13 +68,13 @@
       <p>{m['availability.cant-intro']()}</p>
       <input type="hidden" name="member" value={owner} />
       <div class="flex flex-col gap-2">
-        <Label for="last-day-{owner}">{m['availability.cant-last-day']()}</Label>
+        <Label for="cant-last-day-{owner}">{m['availability.cant-last-day']()}</Label>
         <NativeSelect
-          id="last-day-{owner}"
+          id="cant-last-day-{owner}"
           name="lastDay"
           bind:ref={field}
           aria-invalid={refused ? 'true' : undefined}
-          aria-describedby={refused ? `last-day-${owner}-problem` : undefined}
+          aria-describedby={refused ? `cant-last-day-${owner}-problem` : undefined}
         >
           {#each days as day (day)}
             <NativeSelectOption value={day}>
@@ -83,7 +83,7 @@
           {/each}
         </NativeSelect>
         <FieldProblem
-          id="last-day-{owner}-problem"
+          id="cant-last-day-{owner}-problem"
           problem={refused ? m['availability.cant-invalid-day']() : undefined}
         />
       </div>
