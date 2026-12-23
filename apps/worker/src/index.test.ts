@@ -1,9 +1,16 @@
+import { connect } from '@householdr/application';
 import { recordingMailer, settableFlags } from '@householdr/application/testing';
 import { breakConnections, serverDatabase, testSignInContext } from '@householdr/auth/testing';
 import { afterEach, expect, it, vi } from 'vitest';
 import { startWorker, workQueues } from './index';
 
 // The worker as its container starts it, on a real database (ADR-0008 §13, TEST-11).
+
+// As it is, but it tells what it returned: the connections of the worker, which keeps them to itself.
+vi.mock('@householdr/application', async (original) => {
+  const actual = await original<typeof import('@householdr/application')>();
+  return { ...actual, connect: vi.fn(actual.connect) };
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -27,10 +34,17 @@ it('logs a connection that breaks, and stops as usual (CODE-3)', async () => {
     SMTP_PORT: '25',
     MAIL_FROM: 'householdr@example.org',
   });
+  // One that nothing queries on. The error of a connection that breaks in a query goes to whoever
+  // asked, here the queue, which logs it as its own, and all the others may be in one just then.
+  const { db } = (await vi.mocked(connect).mock.results[0]?.value) as Awaited<
+    ReturnType<typeof connect>
+  >;
+  const unused = await db.$client.connect();
   try {
     await breakConnections(name);
     await lost;
   } finally {
+    unused.release(true);
     await stop();
     await close();
   }
