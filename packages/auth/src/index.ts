@@ -1,6 +1,7 @@
 // Sign-in, sessions and cookies, between the application and the web app (ADR-0023 §2, clarification).
 export {
-  accountEmailSent,
+  deleteOldAccountEmails,
+  forgetAccountEmail,
   prepareAccountEmail,
   type AccountEmail,
   type AccountEmailContext,
@@ -22,17 +23,22 @@ export {
   type InvitationSignUpContext,
   type InvitationSignUpField,
 } from './invitation-sign-up';
+export { factorChallenge, type Factor, type FactorChange, type FactorFailure } from './factor';
 export { confirmWithPasskey, passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
 export { type Terms } from './passkey-sign-up';
 export {
   accountPasskeys,
   addPasskey,
+  confirmAddingPasskey,
   confirmWithPassword,
   passkeyOptions,
+  type PasskeysContext,
   removePasskey,
   signedInRecently,
-  type PasskeysContext,
 } from './passkeys';
+export { accountAddress, accountHasPassword } from './account';
+export { confirmEmailChange, emailChangeAddress, requestEmailChange } from './email-change';
+export { changePassword } from './password-change';
 export {
   passwordResetRequest,
   requestPasswordReset,
@@ -49,7 +55,7 @@ export {
   type SignInResult,
 } from './sign-in';
 export {
-  deleteExpiredSignUpLinks,
+  deleteExpiredLinks,
   requestSignUp,
   signUpLinkAddress,
   signUpRequest,

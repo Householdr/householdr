@@ -9,12 +9,29 @@ import type { Database, Transaction } from './connection';
 export interface Jobs {
   /** An account e-mail to send: the ID of its row in `auth.account_emails`. */
   'account-email': { id: string };
-  /** Deletes the links to sign up that expired a week ago: carries nothing (ADR-0012 §5). */
+  /**
+   * Deletes the e-mailed links to sign up or to change an address that expired a week ago, every
+   * hour: carries nothing (ADR-0012 §5, clarification).
+   */
   'expired-sign-up-links': Record<string, never>;
   /** Deletes the in-app notifications older than 90 days: carries nothing (ADR-0014 §7). */
   'expired-notifications': Record<string, never>;
+  /**
+   * Deletes the consent records of profiles deleted a year ago, every night: carries nothing
+   * (ADR-0012 §5, clarifications).
+   */
+  'expired-consents': Record<string, never>;
   /** Forgets when pushes were sent, two days on: carries nothing (ADR-0014 §4, clarification). */
   'expired-pushes': Record<string, never>;
+  /**
+   * Deletes the account e-mails older than 3 days, every hour: carries nothing (ADR-0012 §5,
+   * clarification).
+   */
+  'expired-account-emails': Record<string, never>;
+  /** Builds an account's export: the ID of its row in `auth.data_exports` (ADR-0012 §6). */
+  'data-export': { id: string };
+  /** Deletes the exports kept for their 24 hours: carries nothing (ADR-0012 §5). */
+  'expired-data-exports': Record<string, never>;
   /** Queues the pushes that are due, household by household: carries nothing (ADR-0014 §7). */
   'push-tick': Record<string, never>;
   /** A notification's push: its household's id, and its own (ADR-0014 §7). */
@@ -52,13 +69,39 @@ interface PlanJob {
 
 export type QueueName = keyof Jobs;
 
+/**
+ * A failed build is tried again after at most 2, 4 and 8 minutes. A try that takes longer than
+ * `expireInSeconds` counts as failed.
+ */
+const dataExport = {
+  retryLimit: 3,
+  retryDelay: 60,
+  retryBackoff: true,
+  expireInSeconds: 15 * 60,
+};
+
+/**
+ * How long building a data export can take before nothing works on it any more: each try as long as
+ * it may run, the longest waits between them, which pg-boss doubles from twice the delay on, and
+ * the time of one more try, for the job to be picked up and a lost worker's to be noticed.
+ */
+export const dataExportBuildTime = Temporal.Duration.from({
+  seconds:
+    (dataExport.retryLimit + 2) * dataExport.expireInSeconds +
+    dataExport.retryDelay * (2 ** (dataExport.retryLimit + 1) - 2),
+});
+
 const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   // A failed send is tried again after 1, 2, 4… minutes, at most ten times (ADR-0014 §7).
   'account-email': { retryLimit: 10, retryDelay: 60, retryBackoff: true },
   // A failed run waits for the next one.
   'expired-sign-up-links': { retryLimit: 0 },
   'expired-notifications': { retryLimit: 0 },
+  'expired-consents': { retryLimit: 0 },
   'expired-pushes': { retryLimit: 0 },
+  'expired-account-emails': { retryLimit: 0 },
+  'data-export': dataExport,
+  'expired-data-exports': { retryLimit: 0 },
   // One tick at a time; a failed one waits for the next.
   'push-tick': { policy: 'exclusive', retryLimit: 0 },
   // One job for a notification's push at a time, by its key (ADR-0014 §7); one that fails is
@@ -103,8 +146,14 @@ const schedules: Partial<Record<QueueName, string>> = {
   'expired-sign-up-links': '23 * * * *',
   // Every night, when little else runs.
   'expired-notifications': '41 3 * * *',
+  // Every night, off the other deletions.
+  'expired-consents': '11 4 * * *',
   // Every hour, off the full hour and the other deletions.
   'expired-pushes': '53 * * * *',
+  // Every hour, off the full hour and the other deletions.
+  'expired-account-emails': '37 * * * *',
+  // Every 5 minutes, as an export is kept 24 hours, not a day and an hour.
+  'expired-data-exports': '*/5 * * * *',
   // Every minute, which is as late as a push may come.
   'push-tick': '* * * * *',
   // Every minute, which is as late as a morning e-mail may come.

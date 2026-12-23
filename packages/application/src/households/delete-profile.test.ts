@@ -1,0 +1,527 @@
+import {
+  absences,
+  accountDataHouseholds,
+  accounts,
+  activityLog,
+  inHousehold,
+  invitations,
+  ledgerEntries,
+  members,
+  notifications,
+  parentalConsents,
+  profileGuardians,
+  shareChanges,
+  taskConstraints,
+  type Database,
+} from '@householdr/db';
+import { testDatabase } from '@householdr/db/testing';
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { settlePlanWeek } from '../ledger/settle-plan-week';
+import { draftPlan } from '../plans/draft-plan';
+import { publishPlan } from '../plans/publish-plan';
+import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { viewPlan } from '../plans/view-plan';
+import { householdActivity } from './activity';
+import { correctProfile } from './correct-profile';
+import { deleteProfile, profileToDelete } from './delete-profile';
+import { acceptInvitation, invite, openInvitation } from './invitations';
+import { viewHousehold, type HouseholdContext } from './membership';
+import { removeMember } from './remove-member';
+
+// Heads deleting a profile without an account (ADR-0012 §2, §5, §6, with their clarifications), on
+// a real database (TEST-11) with a clock the tests set (TEST-2).
+
+let db: Database;
+let close: () => Promise<void>;
+beforeAll(async () => {
+  ({ db, close } = await testDatabase());
+});
+afterAll(() => close());
+
+// The household's clock reads Thursday 8 October 2026, 10:00 in Brussels; weeks start on Mondays.
+const thisWeek = '2026-10-05';
+
+const recently = (context: HouseholdContext, recentSignIn = true) => ({
+  ...context,
+  recentSignIn,
+});
+
+const row = async (h: PlannedHousehold, id: string) => {
+  const [found] = await h.inIt((tx) => tx.select().from(members).where(eq(members.id, id)));
+  return found;
+};
+
+/** Adds Kim, a child of ten without an account, with Robin as guardian and Robin's consent. */
+const addKim = async (h: PlannedHousehold) => {
+  const accountId = (await row(h, h.robin))?.accountId;
+  if (!accountId) throw new Error('No account');
+  return h.inIt(async (tx) => {
+    const { householdId } = h;
+    const [kim] = await tx
+      .insert(members)
+      .values({
+        householdId,
+        name: 'Kim',
+        role: 'child',
+        birthDate: '2016-03-01',
+        joinedAt: new Date('2026-09-01T00:00:00Z'),
+      })
+      .returning({ id: members.id });
+    if (!kim) throw new Error('No Kim');
+    await tx.insert(profileGuardians).values({ householdId, memberId: kim.id, accountId });
+    await tx.insert(parentalConsents).values({
+      householdId,
+      memberId: kim.id,
+      givenBy: accountId,
+      givenAt: new Date('2026-09-01T10:00:00Z'),
+      text: 'I consent.',
+      language: 'en',
+    });
+    return kim.id;
+  });
+};
+
+/** Adds Sam, an adult without an account, who joined before this week's plan. */
+const addSam = async (h: PlannedHousehold) => {
+  const [sam] = await h.inIt((tx) =>
+    tx
+      .insert(members)
+      .values({
+        householdId: h.householdId,
+        name: 'Sam',
+        role: 'adult',
+        joinedAt: new Date('2026-09-01T00:00:00Z'),
+      })
+      .returning({ id: members.id }),
+  );
+  if (!sam) throw new Error('No Sam');
+  return sam.id;
+};
+
+/** The invitation link of profile `member`. */
+const linkFor = async (h: PlannedHousehold, member: string) => {
+  const link = await invite(h.head, { member });
+  if (!link.ok) throw new Error(`No link: ${link.error}`);
+  return link;
+};
+
+/** Robin, Alex and Kim, with this week's plan published, dishes every day from Monday. */
+const started = async ({ share }: { share?: number } = {}) => {
+  const h = await plannedHousehold(db, { started: thisWeek, startedNow: true });
+  const kim = await addKim(h);
+  // As set during setup: on the member alone, without a change to a share kept.
+  if (share !== undefined) await h.share(kim, share);
+  h.clock.advance({ hours: -3 * 24 });
+  await h.task('Dishes', 100, 'daily', thisWeek);
+  await draftPlan(h.head, { week: thisWeek });
+  const plan = await h.plan(thisWeek);
+  await publishPlan(h.head, { week: thisWeek, version: plan?.version });
+  h.clock.advance({ hours: 3 * 24 });
+  return { ...h, kim };
+};
+
+/** Every value stored in the household that has `text` in it, by table and column. */
+const storedWith = (h: PlannedHousehold, text: string) =>
+  h.inIt(async (tx) => {
+    const found: string[] = [];
+    for (const [name, table] of Object.entries({
+      members,
+      activityLog,
+      parentalConsents,
+      shareChanges,
+      notifications,
+      profileGuardians,
+    })) {
+      for (const stored of await tx.select().from(table)) {
+        for (const [column, value] of Object.entries(stored)) {
+          if (JSON.stringify(value).includes(text)) found.push(`${name}.${column}`);
+        }
+      }
+    }
+    return found;
+  });
+
+describe('deleteProfile (ADR-0012 §6)', () => {
+  it('deletes all of a profile with no history, and detaches its consent for its year', async () => {
+    const h = await plannedHousehold(db, { started: null });
+    const kim = await addKim(h);
+    expect(await deleteProfile(recently(h.head), { member: kim })).toEqual({ ok: true });
+    expect(await row(h, kim)).toBeUndefined();
+    expect(await h.inIt((tx) => tx.select().from(profileGuardians))).toEqual([]);
+    expect(await h.inIt((tx) => tx.select().from(parentalConsents))).toMatchObject([
+      {
+        householdId: h.householdId,
+        memberId: null,
+        childName: 'Kim',
+        childBirthDate: '2016-03-01',
+        profileDeletedAt: new Date('2026-10-08T08:00:00Z'),
+        givenAt: new Date('2026-09-01T10:00:00Z'),
+        text: 'I consent.',
+        language: 'en',
+      },
+    ]);
+    // Not logged before the start (ADR-0018 §5).
+    expect(await h.inIt((tx) => tx.select().from(activityLog))).toEqual([]);
+  });
+
+  it('keeps only a nameless record of one the others’ balances depend on (ADR-0002 §7)', async () => {
+    const h = await started();
+    const task = await h.task('Bins', 10, 'weekly', '2026-10-12');
+    await h.inIt((tx) =>
+      tx.insert(taskConstraints).values({
+        householdId: h.householdId,
+        taskId: task,
+        memberId: h.kim,
+        constraint: 'excluded',
+      }),
+    );
+    expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+    expect(await row(h, h.kim)).toMatchObject({
+      name: '',
+      role: 'adult',
+      birthDate: null,
+      accountId: null,
+      sharePercent: null,
+      showsName: false,
+      leftAt: new Date('2026-10-08T08:00:00Z'),
+    });
+    expect(await h.inIt((tx) => tx.select().from(profileGuardians))).toEqual([]);
+    expect(await h.inIt((tx) => tx.select().from(taskConstraints))).toEqual([]);
+    // The name and birth date are left in the detached consent record alone.
+    expect(await storedWith(h, 'Kim')).toEqual(['parentalConsents.childName']);
+    expect(await storedWith(h, '2016-03-01')).toEqual(['parentalConsents.childBirthDate']);
+  });
+
+  it('shows them as a former member, whose open work goes to the others, and logs it', async () => {
+    const h = await started();
+    expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+    const plan = await viewPlan(h.head);
+    expect(JSON.stringify(plan)).not.toContain('Kim');
+    const household = await viewHousehold(h.head);
+    expect(JSON.stringify(household)).not.toContain('Kim');
+    const log = await householdActivity(h.adult);
+    expect(log.ok && log.entries.map((e) => [e.action, e.actor, e.subject])).toEqual([
+      ['member.removed', 'Robin', null],
+    ]);
+  });
+
+  it('links no account to the household through the profile any more (ADR-0018 §2, clarification)', async () => {
+    const h = await started();
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'Pat', email: 'pat@example.org', culture: 'en-BE' })
+      .returning({ id: accounts.id });
+    if (!account) throw new Error('No account');
+    // A guardian who isn't a member, so the profile alone ties them to the household.
+    await h.inIt((tx) =>
+      tx
+        .insert(profileGuardians)
+        .values({ householdId: h.householdId, memberId: h.kim, accountId: account.id }),
+    );
+    expect(await accountDataHouseholds(db, account.id)).toEqual([h.householdId]);
+    expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+    expect(await accountDataHouseholds(db, account.id)).toEqual([]);
+    expect(await row(h, h.kim)).toMatchObject({ accountId: null, formerAccountId: null });
+  });
+
+  it('is not for someone who left, whose record stays their account’s (ADR-0018 §2)', async () => {
+    const h = await started();
+    const alex = (await row(h, h.alex))?.accountId ?? '';
+    expect(await removeMember(recently(h.head), { member: h.alex })).toEqual({ ok: true });
+    expect(await deleteProfile(recently(h.head), { member: h.alex })).toEqual({
+      ok: false,
+      error: 'not-found',
+    });
+    expect(await row(h, h.alex)).toMatchObject({ name: 'Alex', formerAccountId: alex });
+    expect(await accountDataHouseholds(db, alex)).toEqual([h.householdId]);
+  });
+
+  it('settles the week with the share they had, one set before the start too (ADR-0002 §1)', async () => {
+    // A child of ten has 49% by default, kept in whole percent.
+    for (const [share, percent] of [
+      [undefined, 49],
+      [25, 25],
+    ] as const) {
+      const h = await started(share === undefined ? {} : { share });
+      expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+      h.clock.advance({ hours: 5 * 24 });
+      await settlePlanWeek(h.scheduler, { week: thisWeek });
+      const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
+      const change = new Map(entries.map((e) => [e.memberId, e.change]));
+      // Kim was there from Monday to Thursday 10:00, 82 of the week's 168 hours.
+      const hours = (82 * percent) / 100;
+      expect(change.get(h.kim)).toBeCloseTo((-700 * hours) / (168 + 168 + hours), 6);
+      expect(change.get(h.robin)).toBeCloseTo((-700 * 168) / (168 + 168 + hours), 6);
+    }
+  });
+
+  it('keeps their shares until the last week they were in is settled, never longer (ADR-0012 §1)', async () => {
+    const h = await started();
+    const shares = () => h.inIt((tx) => tx.select().from(shareChanges));
+    await draftPlan(h.scheduler, { week: '2026-10-12' });
+    await publishPlan(h.scheduler, { week: '2026-10-12' });
+    expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+    expect(await shares()).not.toEqual([]);
+    h.clock.advance({ hours: 5 * 24 });
+    // Next week's plan is still open, but they were never in that week.
+    await settlePlanWeek(h.scheduler, { week: thisWeek });
+    expect(await shares()).toEqual([]);
+
+    // Nothing left to settle: they go at once.
+    const settled = await started();
+    settled.clock.advance({ hours: 5 * 24 });
+    await settlePlanWeek(settled.scheduler, { week: thisWeek });
+    const ledger = () =>
+      settled.inIt((tx) => tx.select().from(ledgerEntries).orderBy(ledgerEntries.id));
+    const before = await ledger();
+    expect(before.map((e) => e.memberId)).toContain(settled.kim);
+    expect(await deleteProfile(recently(settled.head), { member: settled.kim })).toEqual({
+      ok: true,
+    });
+    // The entries, theirs too, stay as they are (ADR-0002 §7).
+    expect(await ledger()).toEqual(before);
+    expect(await row(settled, settled.kim)).toMatchObject({ name: '' });
+    expect(await settled.inIt((tx) => tx.select().from(shareChanges))).toEqual([]);
+  });
+
+  it('leaves the shares of members and of those who only left', async () => {
+    const h = await started({ share: 25 });
+    expect(await removeMember(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+    h.clock.advance({ hours: 5 * 24 });
+    await settlePlanWeek(h.scheduler, { week: thisWeek });
+    expect(await h.inIt((tx) => tx.select().from(shareChanges))).not.toEqual([]);
+  });
+
+  it('settles the week as if they had only been removed (ADR-0005 §4)', async () => {
+    const settledAfter = async (end: typeof deleteProfile) => {
+      const h = await started();
+      expect(await end(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+      h.clock.advance({ hours: 5 * 24 });
+      expect(await settlePlanWeek(h.scheduler, { week: thisWeek })).toMatchObject({
+        settled: true,
+      });
+      const entries = await h.inIt((tx) =>
+        tx
+          .select({ member: ledgerEntries.memberId, change: ledgerEntries.change })
+          .from(ledgerEntries)
+          .where(eq(ledgerEntries.kind, 'settlement')),
+      );
+      const change = (id: string) => entries.find(({ member }) => member === id)?.change ?? NaN;
+      return [change(h.robin), change(h.alex), change(h.kim)];
+    };
+    const removed = await settledAfter(removeMember);
+    const deleted = await settledAfter(deleteProfile);
+    expect(Math.abs(removed[2] ?? 0)).toBeGreaterThan(10);
+    // The share is kept in whole percent, so to a minute or two.
+    for (const [i, change] of removed.entries()) {
+      expect(Math.abs((deleted[i] ?? NaN) - change)).toBeLessThan(2);
+    }
+  });
+
+  it('takes the absences of the days to come along', async () => {
+    const h = await started();
+    await h.inIt((tx) =>
+      tx.insert(absences).values({
+        householdId: h.householdId,
+        memberId: h.kim,
+        firstDay: '2026-10-20',
+        lastDay: '2026-10-22',
+      }),
+    );
+    expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+    expect(await h.inIt((tx) => tx.select().from(absences))).toEqual([]);
+  });
+
+  it('takes their invitation link and notifications along', async () => {
+    const h = await started();
+    const sam = await addSam(h);
+    const { token } = await linkFor(h, sam);
+    await h.inIt((tx) =>
+      tx.insert(notifications).values({
+        householdId: h.householdId,
+        memberId: h.kim,
+        kind: 'plan.published',
+        at: new Date('2026-10-05T08:00:00Z'),
+        week: thisWeek,
+      }),
+    );
+    for (const member of [sam, h.kim]) {
+      expect(await deleteProfile(recently(h.head), { member })).toEqual({ ok: true });
+    }
+    expect(await openInvitation({ db, clock: h.clock }, token)).toBeNull();
+    expect(await h.inIt((tx) => tx.select().from(invitations))).toEqual([]);
+    const left = await h.inIt((tx) => tx.select().from(notifications));
+    expect(left.filter(({ memberId }) => memberId === h.kim)).toEqual([]);
+  });
+
+  it('needs a recent sign-in, and changes nothing without one (ADR-0010 §6)', async () => {
+    const h = await started();
+    expect(await deleteProfile(recently(h.head, false), { member: h.kim })).toEqual({
+      ok: false,
+      error: 'not-recent',
+    });
+    expect(await row(h, h.kim)).toMatchObject({ name: 'Kim', leftAt: null });
+    expect(await h.inIt((tx) => tx.select().from(parentalConsents))).toMatchObject([
+      { memberId: h.kim, childName: null },
+    ]);
+  });
+
+  it('is for heads with two factors, on a profile without an account (TEST-4)', async () => {
+    const h = await started();
+    const single = { ...h.head, member: { ...h.head.member, twoFactor: false } };
+    for (const [context, member] of [
+      [h.adult, h.kim],
+      [single, h.kim],
+      [h.head, h.alex],
+      [h.head, h.robin],
+    ] as const) {
+      expect(await deleteProfile(recently(context), { member })).toEqual({
+        ok: false,
+        error: 'not-allowed',
+      });
+      expect(await profileToDelete(recently(context), { member })).toEqual({
+        ok: false,
+        error: 'not-allowed',
+      });
+    }
+  });
+
+  it('finds no profile of another household, nor one deleted already (ADR-0017 §2, TEST-4)', async () => {
+    const h = await started();
+    const other = await started();
+    for (const member of [other.kim, 'Kim']) {
+      for (const use of [deleteProfile, profileToDelete]) {
+        expect(await use(recently(h.head), { member })).toEqual({ ok: false, error: 'not-found' });
+      }
+    }
+    expect(await row(other, other.kim)).toMatchObject({ name: 'Kim', leftAt: null });
+    expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({ ok: true });
+    expect(await deleteProfile(recently(h.head), { member: h.kim })).toEqual({
+      ok: false,
+      error: 'not-found',
+    });
+    // The detached consent stays inside its household (SEC-14).
+    expect(
+      await inHousehold(db, other.householdId, (tx) =>
+        tx.select({ child: parentalConsents.childName }).from(parentalConsents),
+      ),
+    ).toEqual([{ child: null }]);
+  });
+});
+
+describe('deleting a profile at the same moment as (TEST-10)', () => {
+  /** Waits until `count` connections to this database wait for another one's lock. */
+  const blocked = (count: number) =>
+    expect
+      .poll(
+        async () => {
+          const { rows } = await db.execute(
+            sql`select pid from pg_stat_activity
+            where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
+          );
+          return rows.length;
+        },
+        { timeout: 4_000 },
+      )
+      .toBe(count);
+  /** What `first` and `second` come to when both wait for profile `member`, in that order. */
+  const inTurn = async (
+    h: PlannedHousehold,
+    member: string,
+    first: () => Promise<unknown>,
+    second: () => Promise<unknown>,
+  ) => {
+    let both!: Promise<PromiseSettledResult<unknown>[]>;
+    await h.inIt(async (tx) => {
+      await tx.select().from(members).where(eq(members.id, member)).for('update');
+      const one = first();
+      both = Promise.allSettled([one]);
+      await blocked(1);
+      both = Promise.allSettled([one, second()]);
+      await blocked(2);
+    });
+    return both;
+  };
+  const fulfilled = (value: object) => ({ status: 'fulfilled', value });
+
+  it('its invitation is accepted: the profile linked first stays', async () => {
+    const h = await started();
+    const sam = await addSam(h);
+    const { token } = await linkFor(h, sam);
+    const [account] = await db
+      .insert(accounts)
+      .values({
+        name: 'Sam',
+        email: `${sam}@example.org`,
+        emailVerified: true,
+        culture: 'en-BE',
+      })
+      .returning({ id: accounts.id });
+    if (!account) throw new Error('No account');
+    const results = await inTurn(
+      h,
+      sam,
+      () => acceptInvitation({ db, clock: h.clock }, account.id, token),
+      () => deleteProfile(recently(h.head), { member: sam }),
+    );
+    expect(results).toMatchObject([
+      fulfilled({ ok: true }),
+      fulfilled({ ok: false, error: 'not-allowed' }),
+    ]);
+    expect(await row(h, sam)).toMatchObject({ name: 'Sam', leftAt: null });
+  });
+
+  it('it is corrected: a correction that comes second finds no profile', async () => {
+    const h = await started();
+    const consentText = { text: 'I consent.', language: 'en' };
+    const results = await inTurn(
+      h,
+      h.kim,
+      () => deleteProfile(recently(h.head), { member: h.kim }),
+      () =>
+        correctProfile(
+          { ...h.head, consentText },
+          {
+            member: h.kim,
+            name: 'Kimi',
+            role: 'child',
+            birthDate: '2015-03-01',
+            consent: false,
+            version: 1,
+          },
+        ),
+    );
+    expect(results).toMatchObject([
+      fulfilled({ ok: true }),
+      fulfilled({ ok: false, error: 'not-found' }),
+    ]);
+    expect(await row(h, h.kim)).toMatchObject({ name: '', birthDate: null });
+  });
+});
+
+describe('profileToDelete (ADR-0012 §6)', () => {
+  it('gives whose profile it is, whether a consent is kept, and whether to confirm first', async () => {
+    const h = await started();
+    expect(await profileToDelete(recently(h.head), { member: h.kim })).toEqual({
+      ok: true,
+      household: 'Ash Lane',
+      name: 'Kim',
+      consent: true,
+      birthDate: true,
+      confirm: false,
+      logged: true,
+    });
+    // Corrected to an adult, who has no birth date to keep (ADR-0012 §2, clarification).
+    await h.inIt((tx) =>
+      tx.update(members).set({ role: 'adult', birthDate: null }).where(eq(members.id, h.kim)),
+    );
+    expect(await profileToDelete(recently(h.head), { member: h.kim })).toMatchObject({
+      consent: true,
+      birthDate: false,
+    });
+    expect(await profileToDelete(recently(h.head, false), { member: h.kim })).toMatchObject({
+      confirm: true,
+    });
+  });
+});

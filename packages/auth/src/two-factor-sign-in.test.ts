@@ -12,6 +12,7 @@ import {
   addTestPasskey,
   createTestAccount,
   testAuthenticator,
+  testPasswordFactor,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
@@ -19,7 +20,7 @@ import {
 } from './testing';
 import type { TwoFactorContext } from './two-factor';
 import { codeAwaited, signInWithCode, useAppCode } from './two-factor-sign-in';
-import { accountEmailSent, prepareAccountEmail } from './account-emails';
+import { forgetAccountEmail, prepareAccountEmail } from './account-emails';
 
 // Signing in with a password and then a code (ADR-0010 §2), its waits (§2, clarification) and
 // confirming it is you with both (§6), on a real database (TEST-11).
@@ -71,7 +72,7 @@ const withTwoFactor = async () => {
   const [cookie] = result.cookies;
   const session = cookie && (await sessionOf([cookie]));
   if (!cookie || !session) throw new Error('No session');
-  const on = await turnOnTestTwoFactor(context, session, cookie);
+  const on = await turnOnTestTwoFactor(context, session, cookie, testPasswordFactor(password));
   return { email, accountId, ...on };
 };
 
@@ -248,7 +249,14 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     const person = await withTwoFactor();
     const authenticator = testAuthenticator();
     expect(
-      await addTestPasskey(context, person.session, person.cookie, client, authenticator),
+      await addTestPasskey(
+        context,
+        person.session,
+        person.cookie,
+        client,
+        testPasswordFactor(password, totpCode(person.key)),
+        authenticator,
+      ),
     ).toEqual({ ok: true });
     const { options, cookies } = await passkeyChallenge(test.context, headersWith());
     const response = authenticator.authenticate(
@@ -354,7 +362,7 @@ describe('the waits after wrong codes (ADR-0010 §2, clarification)', () => {
       .then(({ rows }) => rows);
     const prepared = await prepareAccountEmail(test.context, row?.id ?? '');
     if (prepared?.kind !== 'password-reset') throw new Error('No reset link');
-    await accountEmailSent(test.context, row?.id ?? '');
+    await forgetAccountEmail(test.context, row?.id ?? '');
     const token = prepared.link.split('/').at(-1) ?? '';
     // With two-factor on, a new password needs a code too (ADR-0010 §8).
     const code = person.recoveryCodes[0] ?? '';

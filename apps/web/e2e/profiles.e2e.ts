@@ -1,0 +1,246 @@
+import type { Page } from '@playwright/test';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+
+// A member corrects their own name in a household, and a head the profile of a member without an
+// account (ADR-0012 §6), saved from the version the form was loaded with (ADR-0019 §5). Behind its
+// release flag (CODE-20).
+
+const flags = {
+  'sign-in': true,
+  onboarding: true,
+  'activity-log': true,
+  'profile-corrections': true,
+};
+
+test.beforeEach(async ({ context, baseURL }) => {
+  await forceFlags(context, baseURL, flags);
+});
+
+type Accounts = Parameters<Parameters<typeof test>[2]>[0]['accounts'];
+
+/** Ash Lane, whose head is the account at `email`, with two factors, and Sam, without an account. */
+const household = async (accounts: Accounts, email: string) => {
+  await accounts.addSecondFactor(email);
+  const id = await accounts.addHousehold(email, 'Ash Lane');
+  await accounts.addProfile(id, 'Sam');
+  return id;
+};
+
+const saved = (page: Page) => expect(page.getByRole('status')).toHaveText('The changes are saved.');
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
+    test.use({ javaScriptEnabled });
+
+    test('a member corrects their own name in the household', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await page.getByRole('link', { name: 'Correct your name' }).click();
+      await expect(page).toHaveTitle('Your name in Ash Lane · Householdr');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your name in Ash Lane');
+      await expect(page.getByRole('radio')).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(page, 'your own name');
+
+      await page.getByLabel('Your name').fill('Rob');
+      await page.getByRole('button', { name: 'Save' }).click();
+      await saved(page);
+      await page.goto(`/households/${id}`);
+      await expect(page.getByRole('list', { name: 'Members' })).toContainText('Rob (you)');
+    });
+
+    test('a head makes an adult’s profile a child’s, with a birth date and consent', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await household(accounts, account.email);
+      // Started, so that it is logged.
+      await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+      await accounts.publishThisWeek(id);
+      await signIn(page, account, `/households/${id}`);
+      await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+      await expect(page).toHaveTitle('Correct Sam · Ash Lane · Householdr');
+      await expect(page.getByRole('radio', { name: 'Adult' })).toBeChecked();
+      // Only a child has these.
+      const birthDate = page.getByLabel('Birth date');
+      const consent = page.getByRole('checkbox', { name: 'I have parental responsibility' });
+      await expect(birthDate).toBeHidden();
+      await expect(consent).toBeHidden();
+      if (javaScriptEnabled) await expectAccessible(page, 'an adult’s profile');
+
+      await page.getByRole('radio', { name: 'Child' }).check();
+      await expect(birthDate).toBeVisible();
+      await expect(consent).not.toBeChecked();
+      await page.getByRole('textbox', { name: 'Name' }).fill('Sammy');
+      await page.getByRole('button', { name: 'Save' }).click();
+      const summary = page.getByRole('region', { name: 'Saving didn’t work' });
+      await expect(summary).toBeFocused();
+      await expect(summary.getByRole('link')).toHaveText([
+        'Enter their birth date, no later than today.',
+        'To make them a child, confirm that you have parental responsibility for them and agree to them using Householdr.',
+      ]);
+      // What was entered stays (UI-10).
+      await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Sammy');
+      await expect(page.getByRole('radio', { name: 'Child' })).toBeChecked();
+      if (javaScriptEnabled) await expectAccessible(page, 'a refused correction');
+
+      await birthDate.fill('2016-03-01');
+      await consent.check();
+      await page.getByRole('button', { name: 'Save' }).click();
+      await saved(page);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Correct Sammy’s profile');
+      await expect(page.getByRole('radio', { name: 'Child' })).toBeChecked();
+      await expect(birthDate).toHaveValue('2016-03-01');
+      // They consented: a child's own form doesn't ask again.
+      await expect(consent).toHaveCount(0);
+      if (javaScriptEnabled) await expectAccessible(page, 'a child’s profile');
+
+      await page.goto(`/households/${id}/activity`);
+      await expect(page.getByText('You corrected Sammy’s profile.')).toBeVisible();
+    });
+  });
+}
+
+test('a profile corrected on another device since is never overwritten (ADR-0019 §5, TEST-10)', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}) => {
+  const id = await household(accounts, account.email);
+  await signIn(page, account, `/households/${id}`);
+  await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+
+  const device = await deviceOf(browser, 'other', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, account, `/households/${id}`);
+    await other.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+    // The household's page has names to fill in too.
+    await expect(other).toHaveTitle('Correct Sam · Ash Lane · Householdr');
+    await other.getByRole('textbox', { name: 'Name' }).fill('Samuel');
+    await other.getByRole('button', { name: 'Save' }).click();
+    await saved(other);
+  } finally {
+    await device.close();
+  }
+
+  await page.getByRole('textbox', { name: 'Name' }).fill('Sammy');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('region', { name: 'Saving didn’t work' })).toBeFocused();
+  await expect(page.getByRole('region', { name: 'The profile now' })).toContainText('Samuel');
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Sammy');
+  await expectAccessible(page, 'a conflict');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await saved(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Correct Sammy’s profile');
+});
+
+test('a child’s form can still be saved after another device made them an adult', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}) => {
+  const id = await household(accounts, account.email);
+  await signIn(page, account, `/households/${id}`);
+  await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+  const consent = page.getByRole('checkbox', { name: 'I have parental responsibility' });
+  await page.getByRole('radio', { name: 'Child' }).check();
+  await expect(page.getByText('their invitation link stops working')).toBeVisible();
+  await page.getByLabel('Birth date').fill('2016-03-01');
+  await consent.check();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await saved(page);
+  await expect(consent).toHaveCount(0);
+
+  const device = await deviceOf(browser, 'other', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, account, `/households/${id}`);
+    await other.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+    await other.getByRole('radio', { name: 'Adult' }).check();
+    await other.getByRole('button', { name: 'Save' }).click();
+    await saved(other);
+  } finally {
+    await device.close();
+  }
+
+  await page.getByRole('textbox', { name: 'Name' }).fill('Sammy');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('region', { name: 'The profile now' })).toContainText('Adult');
+  // What was entered stays (UI-10), and the consent it now needs is asked, also once refused.
+  const entered = async () => {
+    await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Sammy');
+    await expect(page.getByRole('radio', { name: 'Child' })).toBeChecked();
+    await expect(page.getByLabel('Birth date')).toHaveValue('2016-03-01');
+    await expect(consent).not.toBeChecked();
+  };
+  await entered();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(
+    page.getByRole('region', { name: 'Saving didn’t work' }).getByRole('link'),
+  ).toHaveText([
+    'To make them a child, confirm that you have parental responsibility for them and agree to them using Householdr.',
+  ]);
+  await entered();
+  await consent.check();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await saved(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Correct Sammy’s profile');
+});
+
+test('a profile corrected before the start is listed when the household starts (ADR-0018 §5)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, plans: true });
+  const id = await household(accounts, account.email);
+  await signIn(page, account, `/households/${id}`);
+  await page.getByRole('link', { name: 'Correct Sam’s profile' }).click();
+  await expect(page).toHaveTitle('Correct Sam · Ash Lane · Householdr');
+  await page.getByRole('textbox', { name: 'Name' }).fill('Sammy');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await saved(page);
+  await page.goto(`/households/${id}/start`);
+  await page.getByRole('radio', { name: /^Start on / }).check();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByText('Your household has started.')).toBeVisible();
+  await page.goto(`/households/${id}/activity`);
+  await expect(page.getByRole('listitem')).toContainText([
+    'Before the start, profiles were corrected for Sammy.',
+  ]);
+});
+
+test('a member who isn’t a head corrects only their own name', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await household(accounts, account.email);
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await signIn(page, alex, `/households/${id}`);
+  await expect(page.getByRole('link', { name: /^Correct / })).toHaveText(['Correct your name']);
+});
+
+test('is not there while its flag is off (CODE-20)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, 'profile-corrections': false });
+  const id = await household(accounts, account.email);
+  await signIn(page, account, `/households/${id}`);
+  await expect(page.getByRole('link', { name: /^Correct / })).toHaveCount(0);
+});

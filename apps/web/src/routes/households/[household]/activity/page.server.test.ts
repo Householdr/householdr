@@ -100,7 +100,12 @@ describe('the activity page (ADR-0018 §5)', () => {
         {
           actor: 'Robin',
           action: 'household.started',
-          setBeforeStart: { shares: [], daysAway: [], reader: { shares: false, daysAway: false } },
+          setBeforeStart: {
+            shares: [],
+            daysAway: [],
+            profiles: [],
+            reader: { shares: false, daysAway: false, profiles: false },
+          },
         },
         { action: 'household.name', setBeforeStart: null },
       ],
@@ -182,7 +187,12 @@ describe('the activity page (ADR-0018 §5)', () => {
           action: 'household.started',
           subject: null,
           task: null,
-          setBeforeStart: { shares: [], daysAway: [], reader: { shares: false, daysAway: false } },
+          setBeforeStart: {
+            shares: [],
+            daysAway: [],
+            profiles: [],
+            reader: { shares: false, daysAway: false, profiles: false },
+          },
           byReader: true,
           toReader: false,
           toActor: false,

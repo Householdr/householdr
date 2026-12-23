@@ -37,8 +37,9 @@ export interface AuthSettings {
 const day = 24 * 60 * 60;
 
 /**
- * How recent a sign-in must be to change a way of signing in; an older one confirms it is still
- * the same person by signing in again (ADR-0010 §6).
+ * How recent a sign-in must be for what asks for one, such as removing a member. An older one
+ * confirms it is still the same person by signing in again (ADR-0010 §6). Changing how the account
+ * signs in asks for a factor instead (ADR-0028 §3).
  */
 export const recentSignIn = Temporal.Duration.from({ minutes: 10 });
 
@@ -182,8 +183,8 @@ export function createAuth({ db, baseUrl, secret, totpKeys }: AuthSettings) {
         rpName: 'Householdr',
         origin: new URL(baseUrl).origin,
         // Signing up makes the account's first passkey before the account exists (ADR-0010 §1, §3,
-        // clarification). Anywhere else a passkey needs the session of its account; how recent
-        // that sign-in must be, `passkeys.ts` checks (§6).
+        // clarification). Anywhere else a passkey needs the session of its account, which
+        // `passkeys.ts` checks has confirmed adding it with a factor (ADR-0028 §3).
         registration: {
           requireSession: false,
           resolveUser: () => {

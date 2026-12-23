@@ -99,6 +99,8 @@ describe('the security headers (ADR-0017 §4)', () => {
       '/invitation',
       '/invitation/passkey/options',
       '/invitation/passkey',
+      '/change-email/[token]',
+      '/change-email',
     ]) {
       const headers = (await respond(harden, {}, {}, {}, route)).headers;
       expect(headers.get('referrer-policy')).toBe('same-origin');
@@ -141,6 +143,12 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'plan-moves': false,
       'security-txt': false,
       swaps: false,
+      'account-page': false,
+      'profile-corrections': false,
+      'profile-deletion': false,
+      'password-change': false,
+      'email-change': false,
+      'data-export': false,
     });
   });
 
@@ -174,6 +182,12 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'plan-moves': false,
       'security-txt': false,
       swaps: false,
+      'account-page': false,
+      'profile-corrections': false,
+      'profile-deletion': false,
+      'password-change': false,
+      'email-change': false,
+      'data-export': false,
     });
   });
 });
@@ -232,7 +246,17 @@ describe('the guard (ADR-0017 §2)', () => {
   };
 
   it('sends a request without a session to the sign-in page, on every route but the open ones', async () => {
-    for (const route of ['/security', '/security/passkeys', '/security/passkeys/confirm']) {
+    for (const route of [
+      '/security',
+      '/security/passkeys',
+      '/security/passkeys/confirm',
+      // A new address is confirmed by its own account, signed in.
+      '/change-email/[token]',
+      '/change-email',
+      // Only the account itself downloads its data (ADR-0012 §6, clarification).
+      '/account',
+      '/account/export',
+    ]) {
       expect(await outcome(signedOut, route)).toBe('→ /sign-in');
     }
     for (const route of [

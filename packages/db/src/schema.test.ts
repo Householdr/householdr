@@ -6,6 +6,7 @@ import {
   accountEmails,
   accounts,
   credentials,
+  dataExports,
   notificationPreferences,
   pushSubscriptions,
   sessions,
@@ -193,6 +194,27 @@ describe('members', () => {
     );
   });
 
+  it('keeps which account a former member had, until the account goes (ADR-0018 §2, clarification)', async () => {
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'Sam', email: `sam-${String(++next)}@example.org`, culture: 'en-BE' })
+      .returning();
+    if (!account) throw new Error('No account');
+    const formerAccountId = account.id;
+    expect(await refusal(addMember({ name: 'Sam', role: 'adult', formerAccountId }))).toBe(
+      'members_former_account',
+    );
+    const leftAt = new Date('2026-10-08T08:00:00Z');
+    const former = { name: 'Sam', role: 'adult' as const, leftAt, showsName: true };
+    expect(await refusal(addMember({ ...former, formerAccountId }))).toBeUndefined();
+    const id = `00000000-0000-4000-8000-${String(next).padStart(12, '0')}`;
+    await db.delete(accounts).where(eq(accounts.id, formerAccountId));
+    // The name they chose to show stays as it was.
+    expect(await inHousehold(db, id, (tx) => tx.select().from(members))).toMatchObject([
+      { ...former, formerAccountId: null },
+    ]);
+  });
+
   it('names as head only a current head (ADR-0018 §2, clarification)', async () => {
     expect(
       await refusal(addMember({ name: 'Sam', role: 'head', namedHead: true })),
@@ -208,6 +230,11 @@ describe('members', () => {
 
   it('needs a name and a known role', async () => {
     expect(await refusal(addMember({ name: '', role: 'adult' }))).toBe('members_name');
+    // Only a deleted profile has no name: a former member who never shows under one (ADR-0012 §6).
+    const leftAt = new Date('2026-10-08T08:00:00Z');
+    const nameless = { name: '', role: 'adult', leftAt } as const;
+    expect(await refusal(addMember({ ...nameless, showsName: false }))).toBeUndefined();
+    expect(await refusal(addMember({ ...nameless, showsName: true }))).toBe('members_name');
     expect(await refusal(addMember({ name: 'Alex', role: 'owner' as 'adult' }))).toBe(
       'members_role',
     );
@@ -294,6 +321,27 @@ describe('guardians and consents of a child’s profile (ADR-0010 §9)', () => {
     inHousehold(db, householdId, (tx) =>
       tx.insert(profileGuardians).values({ householdId, memberId, accountId }),
     );
+
+  it('detach a consent from a deleted profile only with the child’s name (ADR-0012 §2)', async () => {
+    const child = await withChild();
+    const profileDeletedAt = new Date('2026-10-09T08:00:00Z');
+    const detached = { memberId: null, childName: 'Kim', profileDeletedAt };
+    expect(await refusal(consentOf(child, detached))).toBeUndefined();
+    expect(
+      await refusal(consentOf(child, { ...detached, childBirthDate: '2016-03-01' })),
+    ).toBeUndefined();
+    for (const fields of [
+      { memberId: null },
+      { memberId: null, childName: 'Kim' },
+      { memberId: null, profileDeletedAt },
+      { ...detached, childName: '' },
+      { childName: 'Kim' },
+      { childBirthDate: '2016-03-01' },
+      { profileDeletedAt },
+    ]) {
+      expect(await refusal(consentOf(child, fields))).toBe('parental_consents_child');
+    }
+  });
 
   it('keep the consent’s text, and its language as a language tag', async () => {
     const child = await withChild();
@@ -1039,6 +1087,25 @@ describe('accounts and sessions (ADR-0010)', () => {
     expect(await refusal(email({ email: 'kim@example.org' }, 'newsletter'))).toBe(
       'account_emails_kind',
     );
+  });
+});
+
+describe('data_exports (ADR-0012 §6, clarification)', () => {
+  it('holds one per account, downloaded only once it is built, and goes with the account', async () => {
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'Robin', email: 'export@example.org', culture: 'en-BE' })
+      .returning();
+    if (!account) throw new Error('No account');
+    const add = (fields: Partial<typeof dataExports.$inferInsert>) =>
+      db
+        .insert(dataExports)
+        .values({ accountId: account.id, expiresAt: new Date('2026-10-09T08:00:00Z'), ...fields });
+    expect(await refusal(add({ downloaded: true }))).toBe('data_exports_downloaded');
+    expect(await refusal(add({}))).toBeUndefined();
+    expect(await refusal(add({}))).toBe('data_exports_accountId_unique');
+    await db.delete(accounts).where(eq(accounts.id, account.id));
+    expect(await db.$count(dataExports, eq(dataExports.accountId, account.id))).toBe(0);
   });
 });
 

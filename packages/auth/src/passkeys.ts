@@ -1,16 +1,20 @@
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { mayRemoveAccountPasskey } from '@householdr/application';
-import { accounts, passkeys, sessions, type Transaction } from '@householdr/db';
+import { accounts, passkeys, sessions, verifications, type Transaction } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, like } from 'drizzle-orm';
 import * as v from 'valibot';
+import { accountAddress } from './account';
 import { queueAccountEmail } from './account-emails';
 import { recentSignIn } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { deviceOf } from './device';
+import { checkFactor, signInAgain, type Factor, type FactorFailure } from './factor';
+import { hashOf } from './links';
 import type { PasswordResetContext } from './password-reset';
 import type { Session } from './sessions';
-import { signInWithPassword, type Client } from './sign-in';
-import { appCode, signInWithCode, twoFactorOn } from './two-factor-sign-in';
+import type { Client } from './sign-in';
+import { appCode } from './two-factor-sign-in';
 
 /** What adding and removing passkeys needs from the app: signing in, and the job queue. */
 export type PasskeysContext = Omit<PasswordResetContext, 'checkBreach'>;
@@ -67,8 +71,8 @@ export async function accountPasskeys(
 }
 
 /**
- * Whether the session was signed in to recently enough to change a way of signing in; if not, the
- * person confirms it is them first (ADR-0010 §6).
+ * Whether the session was signed in to recently enough for what asks for that, such as removing a
+ * member; if not, the person confirms it is them first (ADR-0010 §6).
  */
 export async function signedInRecently(
   context: Pick<PasskeysContext, 'db' | 'clock'>,
@@ -81,16 +85,6 @@ export async function signedInRecently(
   if (!row) return false;
   const signedInAt = Temporal.Instant.fromEpochMilliseconds(row.createdAt.getTime());
   return Temporal.Duration.compare(context.clock.now().since(signedInAt), recentSignIn) < 0;
-}
-
-/** The e-mail address of the session's account. */
-async function emailOf(context: Pick<PasskeysContext, 'db'>, session: Session) {
-  const [account] = await context.db
-    .select({ email: accounts.email })
-    .from(accounts)
-    .where(eq(accounts.id, session.accountId));
-  if (!account) throw new Error('A session without an account.');
-  return account.email;
 }
 
 type ConfirmResult =
@@ -113,50 +107,130 @@ export async function confirmWithPassword(
   input: { password?: unknown; code?: unknown },
   client: Client,
 ): Promise<ConfirmResult> {
-  const withCode = await twoFactorOn(context, session.accountId);
-  // Nothing is checked without a code that could be one.
-  if (withCode && !v.is(appCode, input.code)) return { ok: false, error: 'incorrect-code' };
-  const email = await emailOf(context, session);
-  const result = await signInWithPassword(context, { email, password: input.password }, client);
-  let cookies: Cookie[];
-  if (result.ok) {
-    cookies = result.cookies;
-  } else if (result.error === 'needs-code') {
-    // The step the right password started goes no further than here.
-    const step = new Headers({
-      cookie: result.cookies
-        .map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
-        .join('; '),
-      ...(client.userAgent ? { 'user-agent': client.userAgent } : {}),
-    });
-    const coded = await signInWithCode(context, step, { code: input.code });
-    if (!coded.ok) return coded.error === 'wait' ? coded : { ok: false, error: 'incorrect-code' };
-    cookies = coded.cookies;
-  } else {
-    return result.error === 'wait' ? result : { ok: false, error: 'incorrect' };
-  }
+  const code = v.safeParse(appCode, input.code);
+  const fromApp = code.success ? { code: code.output } : null;
+  const signedIn = await signInAgain(context, session, input.password, fromApp, client);
+  if (!signedIn.ok) return signedIn;
   await context.db.delete(sessions).where(eq(sessions.id, session.id));
-  return { ok: true, cookies };
+  return { ok: true, cookies: signedIn.cookies };
 }
+
+/** How long after confirming it's you the browser can start making the passkey (ADR-0028 §3). */
+const startingLifetime = Temporal.Duration.from({ minutes: 5 });
+
+/**
+ * How long the browser then has to make it: as long as the library's challenge for it lasts. A
+ * passkey started in time is taken until then, as the device would otherwise keep one that the
+ * account doesn't know. Both count from the factor, so asking for another challenge extends nothing.
+ */
+const makingLifetime = Temporal.Duration.from({ minutes: 5 });
+
+/** How the library's table knows that a session confirmed adding a passkey: by it, hashed. */
+const addingId = (session: Session) => `add-passkey:${session.id}`;
+
+/** What every confirmation to add a passkey to the account holds first, to find them all by. */
+const addingValue = (accountId: string) => `add-passkey ${accountId} `;
+
+/** Whether `value`, of a stored confirmation, is of the session's account and of `token`. */
+function confirmedWith(value: string, session: Session, token: string | undefined) {
+  if (!token || token.length > 256) return false;
+  const expected = Buffer.from(addingValue(session.accountId) + hashOf(token));
+  const kept = Buffer.from(value);
+  return kept.length === expected.length && timingSafeEqual(kept, expected);
+}
+
+/**
+ * Confirms adding a passkey with one of the account's factors (ADR-0028 §3). The factor can't come
+ * with the new passkey: the browser makes it in a step of its own, and a passkey's answer and the
+ * new passkey's challenge share the library's cookie. So the factor gives a confirmation instead,
+ * which only this session can use, in the browser that gave the factor, only to add one passkey,
+ * started within five minutes; a newer one replaces it. The browser keeps its `token` in a cookie of
+ * its own, and sends it with both steps.
+ */
+export async function confirmAddingPasskey(
+  context: PasskeysContext,
+  session: Session,
+  factor: Factor,
+): Promise<{ ok: true; token: string } | FactorFailure> {
+  const checked = await checkFactor(context, session, 'add-passkey', factor);
+  if (!checked.ok) return checked;
+  const internal = await context.auth.$context;
+  await internal.internalAdapter.deleteVerificationByIdentifier(addingId(session));
+  // By the system's clock, which the library's clean-up and its use of the row go by.
+  const expiresAt = Temporal.Now.instant().add(startingLifetime).add(makingLifetime);
+  const token = randomBytes(32).toString('base64url');
+  await internal.internalAdapter.createVerificationValue({
+    identifier: addingId(session),
+    value: addingValue(session.accountId) + hashOf(token),
+    expiresAt: new Date(expiresAt.epochMilliseconds),
+  });
+  return { ok: true, token };
+}
+
+/** The session's confirmation to add a passkey, unused, if `token` is the one it was given with. */
+async function addingConfirmation(
+  context: Pick<PasskeysContext, 'auth'>,
+  session: Session,
+  token: string | undefined,
+) {
+  const internal = await context.auth.$context;
+  const found = await internal.internalAdapter.findVerificationValue(addingId(session));
+  return found && confirmedWith(found.value, session, token) ? found : null;
+}
+
+/** Whether the session confirmed adding a passkey with `token`, in time to start making it. */
+async function addingConfirmed(
+  context: Pick<PasskeysContext, 'auth'>,
+  session: Session,
+  token: string | undefined,
+) {
+  const found = await addingConfirmation(context, session, token);
+  if (!found) return false;
+  const expiresAt = Temporal.Instant.fromEpochMilliseconds(found.expiresAt.getTime());
+  return Temporal.Instant.compare(Temporal.Now.instant(), expiresAt.subtract(makingLifetime)) < 0;
+}
+
+/**
+ * Uses up the session's confirmation to add a passkey: whether there was one with `token`, in time.
+ * One with another token stays, for the browser that has it.
+ */
+async function useAddingConfirmation(
+  context: Pick<PasskeysContext, 'auth'>,
+  session: Session,
+  token: string | undefined,
+) {
+  if (!(await addingConfirmation(context, session, token))) return false;
+  const internal = await context.auth.$context;
+  const used = await internal.internalAdapter.consumeVerificationValue(addingId(session));
+  // Looked at again: a newer one may have replaced it.
+  return used !== null && confirmedWith(used.value, session, token);
+}
+
+/** Which rows of the library's table are confirmations to add a passkey to the account. */
+export const addingConfirmationsOf = (accountId: string) =>
+  like(verifications.value, `${addingValue(accountId)}%`);
 
 type PasskeyOptionsResult =
   /** What the browser needs to make a passkey, and the cookie that keeps its challenge. */
   | { ok: true; options: unknown; cookies: Cookie[] }
-  /** The sign-in isn't recent: the person confirms it is them first (ADR-0010 §6). */
-  | { ok: false; error: 'confirm' };
+  /** The session hasn't confirmed adding one, or not in the last five minutes (ADR-0028 §3). */
+  | { ok: false; error: 'factor' };
 
 /**
- * Starts adding a passkey to the account of the session the request `headers` carry: a
- * challenge for the browser to sign, which works once and for five minutes. The passkey is shown
- * under the account's e-mail address in the person's password manager.
+ * Starts adding a passkey to the account of the session the request `headers` carry, once the
+ * session confirmed it (`confirmAddingPasskey`): a challenge for the browser to sign, which works
+ * once and for five minutes. `token` is the confirmation's. The passkey is shown under the
+ * account's e-mail address in the person's password manager.
  */
 export async function passkeyOptions(
-  context: Pick<PasskeysContext, 'auth' | 'db' | 'clock'>,
+  context: Pick<PasskeysContext, 'auth' | 'db'>,
   session: Session,
+  token: string | undefined,
   headers: Headers,
 ): Promise<PasskeyOptionsResult> {
-  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
-  const email = await emailOf(context, session);
+  // Checked, not used up: a passkey the browser didn't make can be tried again.
+  if (!(await addingConfirmed(context, session, token))) return { ok: false, error: 'factor' };
+  const email = await accountAddress(context, session);
   const { headers: set, response } = await context.auth.api.generatePasskeyRegistrationOptions({
     headers,
     query: { name: email },
@@ -170,25 +244,29 @@ const newPasskey = v.object({ response: v.record(v.string(), v.unknown()) });
 
 type AddPasskeyResult =
   | { ok: true }
-  /** The sign-in isn't recent: the person confirms it is them first (ADR-0010 §6). */
-  | { ok: false; error: 'confirm' }
+  /** The session hasn't confirmed adding one, or used that up, or took too long (ADR-0028 §3). */
+  | { ok: false; error: 'factor' }
   /** Not a passkey made for the challenge this session was given, or the challenge expired. */
   | { ok: false; error: 'failed' };
 
 /**
  * Adds the passkey the browser made to the session's account, named after the device it was
- * added on, and e-mails the member that a passkey was added (ADR-0010 §2, ADR-0014 §2).
+ * added on, with the session's confirmation and its `token`, which it uses up (ADR-0028 §3), and
+ * e-mails the member that a passkey was added (ADR-0010 §2, ADR-0014 §2).
  */
 export async function addPasskey(
   context: PasskeysContext,
   session: Session,
+  token: string | undefined,
   headers: Headers,
   input: unknown,
   client: Client,
 ): Promise<AddPasskeyResult> {
   const parsed = v.safeParse(newPasskey, input);
   if (!parsed.success) return { ok: false, error: 'failed' };
-  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
+  // Used up whatever comes of it, as the passkey's challenge is.
+  if (!(await useAddingConfirmation(context, session, token)))
+    return { ok: false, error: 'factor' };
   let added: { id: string };
   try {
     added = await context.auth.api.verifyPasskeyRegistration({
@@ -215,8 +293,7 @@ const passkeyToRemove = v.object({ passkey: v.pipe(v.string(), v.uuid()) });
 
 type RemovePasskeyResult =
   | { ok: true }
-  /** The sign-in isn't recent: the person confirms it is them first (ADR-0010 §6). */
-  | { ok: false; error: 'confirm' }
+  | FactorFailure
   /** Not a passkey of this account, or one already removed. */
   | { ok: false; error: 'not-found' }
   /**
@@ -226,18 +303,20 @@ type RemovePasskeyResult =
   | { ok: false; error: 'head' };
 
 /**
- * Removes one of the account's passkeys, and e-mails the member that it was removed, in the same
- * transaction (ADR-0010 §2, ADR-0014 §7). A head is refused the passkey that is their last two
- * factors (§3).
+ * Removes one of the account's passkeys, with one of its factors (ADR-0028 §3), and e-mails the
+ * member that it was removed, in the same transaction (ADR-0010 §2, ADR-0014 §7). A head is refused
+ * the passkey that is their last two factors (§3).
  */
 export async function removePasskey(
   context: PasskeysContext,
   session: Session,
   input: unknown,
+  factor: Factor,
 ): Promise<RemovePasskeyResult> {
   const parsed = v.safeParse(passkeyToRemove, input);
   if (!parsed.success) return { ok: false, error: 'not-found' };
-  if (!(await signedInRecently(context, session))) return { ok: false, error: 'confirm' };
+  const checked = await checkFactor(context, session, 'remove-passkey', factor);
+  if (!checked.ok) return checked;
   return context.db.transaction(async (tx) => {
     await holdAccount(tx, session.accountId);
     if (!(await mayRemoveAccountPasskey(session.accountId, parsed.output.passkey, tx))) {

@@ -36,6 +36,10 @@ export { addAdult } from './households/add-adult';
 export { addChild, type NewChildProblem } from './households/add-child';
 export { leaveHousehold, leaveOptions } from './households/leave';
 export { answerHeadRole } from './households/succession';
+export { correctProfile, profileToCorrect } from './households/correct-profile';
+export { deleteProfile, profileToDelete } from './households/delete-profile';
+export { deleteExpiredConsents } from './households/expired-consents';
+export type { ProfileProblem } from './households/profile-fields';
 export { memberToRemove, removeMember } from './households/remove-member';
 export { name as nameField } from './households/name';
 export {
@@ -87,6 +91,15 @@ export {
   type PreferencesField,
   type SavedPreferences,
 } from './notifications/preferences';
+export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
+export {
+  askDataExport,
+  buildDataExport,
+  dataExportOf,
+  deleteExpiredExports,
+  downloadDataExport,
+} from './accounts/data-export';
+export type { TemplateName } from './accounts/export-household';
 export {
   morningEmailFailed,
   prepareMorningEmail,

@@ -182,6 +182,48 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'account-page': {
+    kind: 'release',
+    description:
+      'The account’s own page, where its holder corrects their name (ADR-0012 §6, ADR-0010 §1, clarification).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'profile-corrections': {
+    kind: 'release',
+    description:
+      'A page where a member corrects their own name in a household, and heads the name, role and birth date of a profile without an account (ADR-0012 §6).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'profile-deletion': {
+    kind: 'release',
+    description:
+      'A page where a head deletes the profile of a member without an account, linked from the page that corrects it (ADR-0012 §6). Turn it on with profile-corrections.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'password-change': {
+    kind: 'release',
+    description:
+      'Setting or changing the password on the security page, which a passkey-only account uses to add one (ADR-0010 §2, ADR-0018 §2).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'email-change': {
+    kind: 'release',
+    description:
+      'Changing the account’s e-mail address on the security page, with one of its factors, confirmed by a link to the new one; the change is one-way (ADR-0010 §1, §2, ADR-0028 §1, §3). Held back until the operator can suspend an account (ADR-0018 §8, clarification): the notice to the previous address tells a head that their way back is a suspension (ADR-0028 §2).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'data-export': {
+    kind: 'release',
+    description:
+      'Download my data, on the account’s own page: asking for a JSON file with everything about the account, which the worker builds and which is kept 24 hours (ADR-0012 §5–§6, clarification). Turn it on with account-page, and only once it is settled which names the file shows of a household the account has left.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
 } as const satisfies Record<string, Flag>;
 
 export type FlagKey = keyof typeof flags;

@@ -175,6 +175,20 @@
             {/if}
           </div>
 
+          {#if data.flags['profile-corrections'] && member.correctable}
+            <a
+              href={resolve('/households/[household]/members/[member]', {
+                household: params.household,
+                member: member.id,
+              })}
+              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+            >
+              {member.id === data.you
+                ? m['household.correct-own']()
+                : m['household.correct']({ name: member.name })}
+            </a>
+          {/if}
+
           {#if data.flags['removing-members'] && member.removable}
             <a
               href={resolve('/households/[household]/members/[member]/remove', {
@@ -435,6 +449,9 @@
       >
         {m['availability.title']()}
       </a>
+    {/if}
+    {#if data.flags['account-page']}
+      <a href={resolve('/account')} class="underline underline-offset-4">{m['account.title']()}</a>
     {/if}
     <a href={resolve('/security')} class="underline underline-offset-4">{m['security.title']()}</a>
     {#if data.flags['notification-preferences']}

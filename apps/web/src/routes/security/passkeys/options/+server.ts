@@ -1,4 +1,5 @@
 import { passkeyOptions } from '@householdr/auth';
+import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
 import { authContext } from '#lib/server/auth.js';
 import { passkeysSession } from '#lib/server/passkeys.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
@@ -12,8 +13,10 @@ import type { RequestHandler } from './$types';
 export const POST: RequestHandler = async ({ locals, request, url, cookies }) => {
   const session = passkeysSession(locals);
   requireSameOrigin(request, url);
-  const result = await passkeyOptions(await authContext(), session, request.headers);
-  // The sign-in isn't recent: the page asks to confirm it's you first (ADR-0010 §6).
+  const token = cookies.get(addingPasskeyCookie.name);
+  const result = await passkeyOptions(await authContext(), session, token, request.headers);
+  // Adding wasn't confirmed with a factor in this browser and session, or it was over five minutes
+  // ago: the page asks for one (ADR-0028 §3).
   if (!result.ok) return Response.json({ error: result.error }, { status: 403 });
   for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
   return Response.json(result.options);

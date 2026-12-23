@@ -12,14 +12,16 @@ const shown = 100;
 
 /**
  * The members a start entry lists, by name, or null for each former member (ADR-0012 §6): whose
- * share was set before the start, and for which profiles without an account days away were planned
- * (ADR-0007 §2, clarification). Never a value. The reader isn't among the names: whether they are
- * listed is said apart, since the log calls them "you" (ADR-0018 §5, clarification).
+ * share was set before the start, for which profiles without an account days away were planned, and
+ * whose profile a head corrected (ADR-0007 §2, ADR-0018 §5, clarifications). Never a value. The
+ * reader isn't among the names: whether they are listed is said apart, since the log calls them
+ * "you" (ADR-0018 §5, clarification).
  */
 export interface SetBeforeStartNames {
   shares: (string | null)[];
   daysAway: (string | null)[];
-  reader: { shares: boolean; daysAway: boolean };
+  profiles: (string | null)[];
+  reader: { shares: boolean; daysAway: boolean; profiles: boolean };
 }
 
 /** An entry of the activity log, as every member sees it (ADR-0018 §5). */
@@ -115,9 +117,11 @@ export async function householdActivity(
           setBeforeStart: setBeforeStart && {
             shares: named(setBeforeStart.shares),
             daysAway: named(setBeforeStart.daysAway),
+            profiles: named(setBeforeStart.profiles ?? []),
             reader: {
               shares: setBeforeStart.shares.includes(reader),
               daysAway: setBeforeStart.daysAway.includes(reader),
+              profiles: setBeforeStart.profiles?.includes(reader) ?? false,
             },
           },
           byReader: actorId === reader,

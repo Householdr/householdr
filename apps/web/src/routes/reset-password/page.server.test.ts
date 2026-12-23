@@ -8,6 +8,7 @@ import {
 } from '@householdr/auth';
 import {
   createTestAccount,
+  testPasswordFactor,
   testSignInContext,
   totpCode,
   turnOnTestTwoFactor,
@@ -76,7 +77,7 @@ async function turnOn(email: string) {
   const headers = new Headers({ cookie: `${name}=${encodeURIComponent(value)}` });
   const { session } = await currentSession(test.context.auth, headers);
   if (!session) throw new Error('No session');
-  return turnOnTestTwoFactor(context(), session, sessionCookie);
+  return turnOnTestTwoFactor(context(), session, sessionCookie, testPasswordFactor(password));
 }
 
 /**

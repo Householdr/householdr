@@ -136,6 +136,10 @@ export const members = pgTable(
     householdId: uuid()
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
+    /**
+     * As the household knows them; empty once a head deleted the profile, whose record then stays
+     * for the household's history alone (ADR-0012 §6).
+     */
     name: text().notNull(),
     role: text().$type<Role>().notNull(),
     birthDate: date(),
@@ -167,11 +171,22 @@ export const members = pgTable(
      */
     showsName: boolean().notNull().default(false),
     /**
+     * The account a former member had, for that account's own pages and export only: it gives it no
+     * access and no membership, and the household sees nothing of it (ADR-0018 §2, clarification).
+     * It goes with the account.
+     */
+    formerAccountId: uuid().references(() => accounts.id, { onDelete: 'set null' }),
+    /**
      * Whether the household's last head named them head as they left, and they haven't yet said
      * whether they take it on: they hold the role meanwhile, and declining passes it on (ADR-0018
      * §2, clarification).
      */
     namedHead: boolean().notNull().default(false),
+    /**
+     * Whether a head corrected someone else's profile, this one, before the household started: the
+     * start entry lists it, and starting clears this (ADR-0018 §5, clarification).
+     */
+    correctedBeforeStart: boolean().notNull().default(false),
     /** For versioned updates (CODE-14, ADR-0023 §1). */
     version: integer().notNull().default(1),
   },
@@ -180,9 +195,11 @@ export const members = pgTable(
     index('members_household').on(t.householdId),
     // One profile per household for an account (ADR-0010 §5).
     uniqueIndex('members_account').on(t.householdId, t.accountId),
+    index('members_former_account').on(t.formerAccountId),
     // What a row about a member refers to, so that it can only be about one of its own household.
     unique('members_household_member').on(t.householdId, t.id),
-    check('members_name', sql`${t.name} <> ''`),
+    // Only a deleted profile has none: a former member who can never show under a name.
+    check('members_name', sql`${t.name} <> '' or (${t.leftAt} is not null and not ${t.showsName})`),
     check('members_role', sql`${t.role} in ('head', 'adult', 'child')`),
     check('members_birth_date', sql`(${t.role} = 'child') = (${t.birthDate} is not null)`),
     check('members_share_percent', sql`${t.sharePercent} between 0 and 100`),
@@ -191,6 +208,8 @@ export const members = pgTable(
       'members_former',
       sql`${t.leftAt} is null or (${t.accountId} is null and ${t.sharePercent} is null)`,
     ),
+    // Only a former member has an account they had: a current one's is `account_id`.
+    check('members_former_account', sql`${t.formerAccountId} is null or ${t.leftAt} is not null`),
     // Only a current head can be one the last head named and who hasn't answered yet.
     check(
       'members_named_head',
@@ -255,16 +274,25 @@ export const profileGuardians = pgTable(
  * profile: who gave it, when, and the text they were shown, in its language (ADR-0010 §9, ADR-0012
  * §2). It is proof that is kept as long as the profile exists, plus one year (ADR-0012 §5,
  * clarification), so it is never deleted along with the profile, its household or the account
- * that gave it: deleting any of them is refused while the record is there, until the code that
- * deletes them keeps the record for its year.
+ * that gave it: the database refuses that while the record is of a profile. Deleting the profile
+ * detaches the record first, with the child's name and birth date in it (§2, clarification).
  */
 export const parentalConsents = pgTable(
   'parental_consents',
   {
     id: uuid().primaryKey().defaultRandom(),
     householdId: uuid().notNull(),
-    /** The child's profile. */
-    memberId: uuid().notNull(),
+    /** The child's profile; none once it is deleted. */
+    memberId: uuid(),
+    /**
+     * The child's name and birth date once their profile is deleted, so the record still proves who
+     * consented for which child (ADR-0012 §2, clarification). Shown to nobody. No birth date if
+     * they had none any more, as an adult.
+     */
+    childName: text(),
+    childBirthDate: date(),
+    /** When the profile was deleted, which starts the record's year (ADR-0012 §5, clarification). */
+    profileDeletedAt: timestamp({ withTimezone: true }),
     /** Who gave it: the account of an adult with parental responsibility for the child. */
     givenBy: uuid()
       .notNull()
@@ -284,6 +312,15 @@ export const parentalConsents = pgTable(
       foreignColumns: [members.householdId, members.id],
     }).onDelete('restrict'),
     index('parental_consents_household_member').on(t.householdId, t.memberId),
+    // Of a profile, or of a deleted one, by the child's name. Each side is true or false, never
+    // null, which a check would let through.
+    check(
+      'parental_consents_child',
+      sql`(${t.memberId} is not null and ${t.childName} is null and ${t.childBirthDate} is null
+          and ${t.profileDeletedAt} is null)
+        or (${t.memberId} is null and ${t.childName} is not null and ${t.childName} <> ''
+          and ${t.profileDeletedAt} is not null)`,
+    ),
     check('parental_consents_text', sql`${t.text} <> ''`),
     check('parental_consents_language', sql`${t.language} ~ '^[a-z]{2,3}(-[A-Z]{2})?$'`),
   ],
@@ -408,6 +445,11 @@ export type ActivityAction =
    */
   | 'member.removed'
   /**
+   * Once it has started, a head corrected the profile of its subject: a name, role or birth date,
+   * never which or to what (ADR-0012 §6, ADR-0018 §5).
+   */
+  | 'profile.corrected'
+  /**
    * A member added a one-off task, named by its name, which every member sees in the task list
    * anyway (ADR-0006 §3, ADR-0018 §5, clarifications).
    */
@@ -437,22 +479,24 @@ const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given
 const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.picked-up',
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
-  'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered'`);
+  'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected'`);
 
 /**
  * What was set before the household started, which its start entry lists
  * (ADR-0007 §2, ADR-0018 §5, clarifications): whose share a head set, as a share of their own or a
- * temporary one, and for which profiles without an account days away were planned, by a head
- * acting for them. Member ids only, never a value: no share, no day. After the start, each such
- * change is an entry of its own, naming its subject.
+ * temporary one, for which profiles without an account days away were planned, by a head acting for
+ * them, and whose profile a head corrected. Member ids only, never a value: no share, no day, not
+ * what was corrected. After the start, each such change is an entry of its own, naming its subject.
  */
 export interface SetBeforeStart {
   shares: string[];
   daysAway: string[];
+  /** Missing in the entries made before corrections were kept. */
+  profiles?: string[];
 }
 
-// An entry of the start entry's object that isn't one of its two lists of member ids (UUIDs).
-const notMemberIds = `$.keyvalue() ? ((@.key != "shares" && @.key != "daysAway")
+// An entry of the start entry's object that isn't one of its lists of member ids (UUIDs).
+const notMemberIds = `$.keyvalue() ? ((@.key != "shares" && @.key != "daysAway" && @.key != "profiles")
   || @.value.type() != "array"
   || exists(@.value[*] ? (@.type() != "string"
     || !(@ like_regex "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))))`;
@@ -506,7 +550,7 @@ export const activityLog = pgTable(
         'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
-        'swap.answered')`,
+        'swap.answered', 'profile.corrected')`,
     ),
     // The actions about a task name it, and only they.
     check(

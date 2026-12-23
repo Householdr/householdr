@@ -317,3 +317,56 @@ describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
     }
   });
 });
+
+describe('deleting expired consent records (ADR-0012 §5, clarifications)', () => {
+  it('is what the worker does with the scheduled job, whatever the flags', async () => {
+    const clock = settableClock(Temporal.Instant.from(draftTime));
+    const { db } = test.context;
+    const { householdId } = await started(db, clock);
+    const givenBy = await createTestAccount(test.context.auth, {
+      email: `pat-${crypto.randomUUID()}@example.org`,
+      password: 'correct horse battery staple',
+    });
+    /** Runs one statement under the household's row-level security. */
+    const inIt = async (statement: string, values: unknown[] = []) => {
+      const client = await db.$client.connect();
+      try {
+        await client.query('begin');
+        await client.query("select set_config('householdr.household_id', $1, true)", [householdId]);
+        const { rowCount } = await client.query(statement, values);
+        await client.query('commit');
+        return rowCount;
+      } finally {
+        client.release();
+      }
+    };
+    await inIt(
+      `insert into parental_consents
+        (household_id, child_name, profile_deleted_at, given_by, given_at, text, language)
+      values ($1, 'Kim', $2, $3, $2, 'I consent.', 'en')`,
+      [householdId, draftTime, givenBy],
+    );
+    const kept = () => inIt('select 1 from parental_consents');
+    const queue = await workQueues({
+      ...test.context,
+      clock,
+      flags: settableFlags(),
+      mailer: recordingMailer(),
+      push: null,
+      origin: 'https://householdr.example.org',
+    });
+    const run = async () => {
+      await queue.send('expired-consents', {});
+      expect(await queue.drain('expired-consents')).toMatchObject({ failed: 0 });
+    };
+    try {
+      await run();
+      expect(await kept()).toBe(1);
+      clock.advance({ hours: 366 * 24 });
+      await run();
+      expect(await kept()).toBe(0);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+});
