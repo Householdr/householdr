@@ -995,7 +995,8 @@ describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => 
       429,
       { email: 'later', typed: 'new-4@example.org' },
     ]);
-    expect(await waiting(session)).toHaveLength(3);
+    // Each request took the place of the one before; the refused one of none.
+    expect(await waiting(session)).toEqual([{ kind: 'email-change', email: 'new-3@example.org' }]);
   });
 
   it('asks for a factor, keeping what was typed, however recent the sign-in (ADR-0028 §3)', async () => {

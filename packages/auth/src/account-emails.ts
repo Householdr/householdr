@@ -98,9 +98,9 @@ export function queueEmailChangedEmail(
 }
 
 /**
- * Starts a change of `accountId`'s address to `email` inside `tx`: a link in place of the account's
- * older ones, and with `send` the e-mail to that address. Nobody holds this link's token, which is
- * random and dropped here; as the e-mail goes out, `emailChangeEmail` puts in the token it sends.
+ * Starts a change of `accountId`'s address to `email` inside `tx`, in place of any under way: a link,
+ * and with `send` the e-mail to that address. Nobody holds this link's token, which is random and
+ * dropped here; as the e-mail goes out, `emailChangeEmail` puts in the token it sends.
  * Without an e-mail the link is the same and works for nobody, so what the account holds never
  * shows whether an address has an account (ADR-0010 §2).
  */
@@ -109,8 +109,7 @@ export async function startEmailChange(
   { queue, clock }: Pick<SignInContext, 'clock'> & { queue: JobQueue },
   { accountId, email, send }: { accountId: string; email: string; send: boolean },
 ) {
-  // The links first: confirming one holds it, and then the account, whose key the e-mail's row holds.
-  await tx.delete(verifications).where(emailChangeLinksOf(accountId));
+  await forgetEmailChanges(tx, accountId);
   const [link] = await tx
     .insert(verifications)
     .values({
@@ -120,7 +119,7 @@ export async function startEmailChange(
     })
     .returning({ id: verifications.id });
   if (!link) throw new Error('No link was written.');
-  // The e-mail has its link's id, so it only ever touches that one.
+  // The e-mail has its link's id, so sending it only ever writes that one.
   if (send) await queueEmail(tx, queue, { id: link.id, kind: 'email-change', accountId, email });
 }
 
@@ -135,7 +134,7 @@ export function queueSignUpEmail(tx: Transaction, queue: JobQueue, email: string
 /**
  * The account e-mail of the row `id`, with a fresh link that replaces any older one for the same
  * purpose (ADR-0014 §7, clarification), or null if there is none to send: the row is gone, sent
- * already or with its account, the address has an account by now, or its link was replaced.
+ * already, dropped or with its account, or the address has an account by now.
  */
 export async function prepareAccountEmail(
   context: AccountEmailContext,
@@ -156,7 +155,7 @@ export async function prepareAccountEmail(
   if (kind === 'sign-up') return address ? signUpEmail(context, id, address) : null;
   if (!to || !accountId) return null;
   if (kind === 'email-change') {
-    return address ? emailChangeEmail(context, id, address) : null;
+    return address ? emailChangeEmail(context, { id, accountId, email: address }) : null;
   }
   // To the previous address, which the account no longer has (ADR-0014 §2).
   if (kind === 'email-changed') return address ? { kind, to: address } : null;
@@ -243,34 +242,45 @@ function freshEmailChangeLink(now: Temporal.Instant) {
 }
 
 /**
- * The e-mail `id` to `email` with a link that makes it an account's address: the link of the request
- * it is sent for, given its token now, from when it works (ADR-0014 §7, clarification). Nothing goes
- * out, and the row goes, if the address has an account by now (ADR-0010 §2), or that link is gone:
- * replaced by a newer request's, used or dropped. The link is changed in place, so whoever replaces
- * or drops it at the same moment finds it still.
+ * The e-mail `id` to `email` with a link that makes it the address of `accountId`: the link of the
+ * request it is sent for, with a token made now, from when it works (ADR-0014 §7, clarification).
+ * That link may be gone, since the library clears those that expired and an e-mail is tried for
+ * longer than one works (ADR-0012 §5, clarification), so it is the e-mail's row that says the request
+ * stands: it is held until the link is written, and without it nothing goes out. An address that has
+ * an account by now gets nothing, and the row goes (ADR-0010 §2).
  */
-async function emailChangeEmail(
+function emailChangeEmail(
   context: AccountEmailContext,
-  id: string,
-  email: string,
+  { id, accountId, email }: { id: string; accountId: string; email: string },
 ): Promise<AccountEmail | null> {
-  const [taken] = await context.db
-    .select({ id: accounts.id })
-    .from(accounts)
-    .where(eq(accounts.email, email));
-  const { token, stored } = freshEmailChangeLink(Temporal.Now.instant());
-  const [link] = taken
-    ? []
-    : await context.db
-        .update(verifications)
-        .set(stored)
-        .where(and(eq(verifications.id, id), eq(verifications.purpose, 'email-change')))
-        .returning({ id: verifications.id });
-  if (!link) {
-    await forgetAccountEmail(context, id);
-    return null;
-  }
-  return { kind: 'email-change', to: email, link: `${origin(context.auth)}/change-email/${token}` };
+  return context.db.transaction(async (tx) => {
+    const [held] = await tx
+      .select({ id: accountEmails.id })
+      .from(accountEmails)
+      .where(eq(accountEmails.id, id))
+      .for('update');
+    if (!held) return null;
+    const [taken] = await tx
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(eq(accounts.email, email));
+    if (taken) {
+      await tx.delete(accountEmails).where(eq(accountEmails.id, id));
+      return null;
+    }
+    const { token, stored } = freshEmailChangeLink(Temporal.Now.instant());
+    await tx
+      .insert(verifications)
+      .values({
+        id,
+        ...stored,
+        purpose: 'email-change',
+        value: emailChangeLinkValue(accountId, email),
+      })
+      .onConflictDoUpdate({ target: verifications.id, set: stored });
+    const link = `${origin(context.auth)}/change-email/${token}`;
+    return { kind: 'email-change', to: email, link } as const;
+  });
 }
 
 /** Which links to confirm a new address are the account's. */
@@ -278,8 +288,9 @@ const emailChangeLinksOf = (accountId: string) =>
   and(eq(verifications.purpose, 'email-change'), like(verifications.value, `${accountId} %`));
 
 /**
- * Drops the account's changes of address under way, inside `tx`: the e-mails not sent yet, and the
- * links. One being given its token at that moment is waited for, and goes too.
+ * Drops the account's changes of address under way, inside `tx`: the e-mails not sent yet, then the
+ * links. Whoever needs both takes them in this order, so one being sent is waited for, and its link
+ * goes too.
  */
 export async function forgetEmailChanges(tx: Transaction, accountId: string) {
   await tx

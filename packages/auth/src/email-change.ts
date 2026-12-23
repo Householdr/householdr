@@ -1,4 +1,5 @@
 import {
+  accountEmails,
   accounts,
   countAllowed,
   refusedBy,
@@ -7,7 +8,12 @@ import {
 } from '@householdr/db';
 import { and, eq, ne } from 'drizzle-orm';
 import * as v from 'valibot';
-import { emailAllowances, queueEmailChangedEmail, startEmailChange } from './account-emails';
+import {
+  emailAllowances,
+  forgetEmailChanges,
+  queueEmailChangedEmail,
+  startEmailChange,
+} from './account-emails';
 import type { CounterKey } from './counter-keys';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { emailChangeLinkId } from './links';
@@ -169,6 +175,12 @@ function confirmed(
   at: Date,
 ): Promise<EmailChangeResult> {
   return context.db.transaction(async (tx) => {
+    // Its e-mail first, if that waits to be sent again: whoever needs both takes them in this order.
+    await tx
+      .select({ id: accountEmails.id })
+      .from(accountEmails)
+      .where(eq(accountEmails.id, link.id))
+      .for('update');
     // Held from here on: a second confirmation of the link, which read it before this one used it
     // up, waits for this one and then finds it gone.
     const [held] = await tx
@@ -189,7 +201,7 @@ function confirmed(
       .where(eq(accounts.id, link.accountId));
     if (!account) return { ok: false, error: 'expired' } as const;
     // Used up here.
-    await tx.delete(verifications).where(eq(verifications.id, link.id));
+    await forgetEmailChanges(tx, link.accountId);
     await tx
       .update(accounts)
       .set({ email: link.email, emailVerified: true, updatedAt: at })
