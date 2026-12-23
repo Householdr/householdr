@@ -495,6 +495,11 @@ describe('leaveHousehold, as the last head (ADR-0018 §2, clarification)', () =>
       ok: true,
       closed: true,
     });
+    // Whatever was sent, as nobody can see it (ADR-0018 §2, clarification).
+    const [robin] = await h.inIt((tx) =>
+      tx.select({ showsName: members.showsName }).from(members).where(eq(members.id, h.robin)),
+    );
+    expect(robin).toEqual({ showsName: false });
     // Nobody opens it any more, it is in nobody's list, and the scheduler doesn't find it.
     const [household] = await h.inIt((tx) =>
       tx.select({ closedAt: households.closedAt }).from(households),

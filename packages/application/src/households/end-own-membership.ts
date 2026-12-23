@@ -9,7 +9,10 @@ import { isLastHead, successors } from './succession';
 
 /** How a member's own ending of their membership goes. */
 interface OwnEnding {
-  /** Whether the household's history shows them under their name (ADR-0018 §2, clarification). */
+  /**
+   * Whether the household's history shows them under their name; not when it closes, which leaves
+   * nobody to see it (ADR-0018 §2, clarifications).
+   */
   showsName: boolean;
   /** Who the household's last head names head; null leaves it to the rule. */
   successor: string | null;
@@ -78,7 +81,9 @@ export async function endOwnMembership(
     else closes = candidates !== null;
   }
   const now = clock.now();
-  await endMembership(tx, { householdId, planning, now }, self.id, { showsName });
+  await endMembership(tx, { householdId, planning, now }, self.id, {
+    showsName: showsName && !closes,
+  });
   if (closes) {
     await tx.update(households).set({ closedAt: new Date(now.epochMilliseconds) });
     // The clean-up of what the morning e-mails' lists keep visits it no more (ADR-0012 §1).
