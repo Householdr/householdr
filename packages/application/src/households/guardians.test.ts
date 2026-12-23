@@ -6,6 +6,7 @@ import { householdNotifications } from '../notifications/household-notifications
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { householdActivity } from './activity';
 import { correctProfile } from './correct-profile';
 import { deleteProfile, profileToDelete } from './delete-profile';
 import { leaveHousehold } from './leave';
@@ -118,8 +119,8 @@ const expectNoSay = async (h: Guarded) => {
   expect(await deleteProfile(h.head, { member: h.kim })).toEqual({ ok: true });
 };
 
-/** Alex joins again, with a new profile. */
-const back = async (h: Guarded) => {
+/** Alex joins again, with a new profile: at `joinedAt`, before this week's plan was drafted. */
+const back = async (h: Guarded, joinedAt = new Date('2026-10-01T00:00:00Z')) => {
   const [alex] = await h.inIt((tx) =>
     tx
       .insert(members)
@@ -128,7 +129,7 @@ const back = async (h: Guarded) => {
         name: 'Alex',
         role: 'adult',
         accountId: h.alexAccount,
-        joinedAt: new Date('2026-10-01T00:00:00Z'),
+        joinedAt,
       })
       .returning({ id: members.id }),
   );
@@ -180,6 +181,26 @@ describe('another guardian’s say in a child’s profile (ADR-0029)', () => {
     removed.clock.advance({ hours: 1 });
     expect(await leaveHousehold(await back(removed), { shownAs: 'name' })).toEqual({ ok: true });
     await expectNoSay(removed);
+  });
+
+  it('stays when they came back and a head removed them before a plan counted them', async () => {
+    const h = await guarded();
+    await leaveHousehold(h.adult, { shownAs: 'name' });
+    h.clock.advance({ hours: 1 });
+    const { member } = await back(h, new Date(h.clock.now().epochMilliseconds));
+    h.clock.advance({ hours: 1 });
+    expect(await removeMember(h.head, { member: member.id })).toEqual({ ok: true });
+    // Their record stays, so the log keeps naming them.
+    const activity = await householdActivity(h.head);
+    expect(activity.ok && activity.entries[0]).toMatchObject({
+      action: 'member.removed',
+      subject: null,
+    });
+    const records = await h.inIt((tx) =>
+      tx.select({ id: members.id }).from(members).where(eq(members.id, member.id)),
+    );
+    expect(records).toHaveLength(1);
+    await expectASay(h);
   });
 
   it('isn’t the acting head’s own', async () => {

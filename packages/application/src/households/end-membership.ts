@@ -11,6 +11,7 @@ import {
   occurrences,
   parentalConsents,
   plans,
+  profileGuardians,
   swaps,
   taskConstraints,
   tasks,
@@ -79,7 +80,8 @@ interface Ending {
  * them. Their comparison answers, invitation link and task constraints go (ADR-0001 §3,
  * clarification), and their absences, times they couldn't and temporary shares that start after
  * now; the others go once this week is settled, which counts them. A profile with nothing to keep
- * is deleted instead. Its caller holds the household's planning lock, as drafting does, and decides
+ * is deleted instead, unless a head removed a child's guardian: their record stays, so that the
+ * activity log, which shows it once the household has started, keeps naming them. Its caller holds the household's planning lock, as drafting does, and decides
  * who may end it.
  */
 export async function endMembership(
@@ -88,7 +90,11 @@ export async function endMembership(
   memberId: string,
   { showsName, removedBy }: { showsName: boolean; removedBy?: string },
 ) {
-  const keep = await hasHistory(tx, memberId, householdDate(now, planning.calendar.timeZone));
+  const keep =
+    (await hasHistory(tx, memberId, householdDate(now, planning.calendar.timeZone))) ||
+    (removedBy !== undefined &&
+      planning.firstWeek !== undefined &&
+      (await isGuardian(tx, memberId)));
   const leftAt = new Date(now.epochMilliseconds);
   await keepShare(tx, { householdId, planning, now }, memberId);
   await tx
@@ -183,6 +189,17 @@ async function keepShare(
   const { percent } = member;
   if (percent === null) return;
   await keepShareChange(tx, planning, now, { householdId, memberId, previous: percent, percent });
+}
+
+/** Whether member `memberId` is a guardian of a child's profile in the household (ADR-0018 §4). */
+async function isGuardian(tx: Transaction, memberId: string) {
+  const rows = await tx
+    .select({ child: profileGuardians.memberId })
+    .from(profileGuardians)
+    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
+    .where(eq(members.id, memberId))
+    .limit(1);
+  return rows.length > 0;
 }
 
 /**

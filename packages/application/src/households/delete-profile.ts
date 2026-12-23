@@ -94,14 +94,13 @@ type DeleteProfileResult =
 
 /**
  * A head deletes a profile without an account (ADR-0012 §6), unless another guardian of the child
- * has a say (ADR-0029). The membership ends as when they
- * remove the member, which needs a recent sign-in (ADR-0010 §6) and is in the activity log once the
- * household has started (ADR-0018 §5). What the profile says about the person goes: with nothing in
- * the household's history, all of it, and otherwise all but the record the others' balances depend
- * on (ADR-0002 §7): without a name, birth date, guardians or notifications, as an adult's whatever
- * their role was, and with their shares only until the weeks they were in are settled. A child's
- * consent records are detached from the profile, to be kept for their year (ADR-0012 §2, §5,
- * clarifications).
+ * has a say (ADR-0029). The membership ends as when they remove the member, which needs a recent
+ * sign-in (ADR-0010 §6) and is in the activity log once the household has started (ADR-0018 §5).
+ * What the profile says about the person goes: with nothing in the household's history, all of it,
+ * and otherwise all but the record the others' balances depend on (ADR-0002 §7): without a name,
+ * birth date, guardians or notifications, as an adult's whatever their role was, and with their
+ * shares only until the weeks they were in are settled. A child's consent records are detached from
+ * the profile, to be kept for their year (ADR-0012 §2, §5, clarifications).
  */
 export async function deleteProfile(
   context: RemovingContext,

@@ -57,6 +57,15 @@
     [data.own && 'name-hint', problemOf('name') && 'name-problem'].filter(Boolean).join(' ') ||
       undefined,
   );
+  /** The birth date's hint, which a child's has, and its problem, if it has one. */
+  const birthDateDescribedBy = $derived(
+    [
+      data.profile.role === 'child' && 'birth-date-hint',
+      problemOf('birth-date') && 'birth-date-problem',
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined,
+  );
 </script>
 
 <svelte:head>
@@ -185,9 +194,12 @@
           type="date"
           value={values.birthDate ?? ''}
           {...problemAttributes('birth-date')}
+          aria-describedby={birthDateDescribedBy}
         />
         {#if data.profile.role === 'child'}
-          <p class="text-sm text-muted-foreground">{m['profile.adult-hint']()}</p>
+          <p id="birth-date-hint" class="text-sm text-muted-foreground">
+            {m['profile.adult-hint']()}
+          </p>
         {/if}
         <FieldProblem id="birth-date-problem" problem={problemOf('birth-date')} />
       </div>

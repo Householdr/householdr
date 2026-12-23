@@ -94,6 +94,9 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Correct Sammy’s profile');
       await expect(page.getByRole('radio', { name: 'Child' })).toBeChecked();
       await expect(birthDate).toHaveValue('2016-03-01');
+      await expect(birthDate).toHaveAccessibleDescription(
+        'If the birth date says 18 or older, the profile becomes an adult’s.',
+      );
       // They consented: a child's own form doesn't ask again.
       await expect(consent).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'a child’s profile');
