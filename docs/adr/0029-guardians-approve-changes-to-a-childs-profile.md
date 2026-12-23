@@ -82,8 +82,8 @@ This is enough while a profile has at most one guardian, also with a second head
   can be asked change, or who asked is no longer a head.
 - **Logged and stored:** the activity log shows a change once it is made, as now. The request is kept
   while it stands: who asked and when, the new value, and the answers. After that, only the day it
-  lapsed or was withdrawn, for the 14 days. It is on the same basis as the profile (ADR-0012 §2), and *Download my data*
-  shows someone the requests they made or answered.
+  lapsed or was withdrawn, for the 14 days. It is on the same basis as the profile (ADR-0012 §2), and
+  *Download my data* shows someone the requests they made or answered.
 
 ## Alternatives considered
 
@@ -96,10 +96,10 @@ This is enough while a profile has at most one guardian, also with a second head
 
 ## Consequences
 
-- A profile whose guardian left the household, or is suspended, keeps its birth date, or gets a later one, and can't be
-  deleted, until they can be asked again or the operator changes the guardianship. Heads can still set the share or allow
-  a task below its minimum age ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §3, §4), so the
-  plan stays fair.
+- A profile whose guardian left the household, or is suspended, keeps its birth date, or gets a later
+  one, and can't be deleted, until they can be asked again or the operator changes the guardianship.
+  Heads can still set the share or allow a task below its minimum age
+  ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §3, §4), so the plan stays fair.
 - Deleting a whole **household** (ADR-0012 §6) still ends the guardianship of its profiles without
   asking a guardian who isn't a head.
 - §2 comes before the flags of correcting and deleting profiles are turned on.
