@@ -401,6 +401,29 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     expect(mail?.text).toMatch(/https:\/\/householdr\.example\.org\/sign-up\/[\w-]+/);
   });
 
+  it('makes the link and sends nothing for a job that says so (ADR-0017 §5)', async () => {
+    const account = await newAccount();
+    const { rows } = await test.context.db.$client.query<{ id: string }>(
+      `insert into auth.account_emails (kind, account_id, email)
+       values ('email-change', $1, 'new@example.org') returning id`,
+      [account.id],
+    );
+    const queue = await workQueues(context);
+    try {
+      await queue.send('account-email', { id: rows[0]?.id, send: false });
+      expect(await queue.drain('account-email')).toMatchObject({ processed: 1, failed: 0 });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+    expect(context.mailer.sent).toEqual([]);
+    expect(await waitingRows(account.id)).toBe(0);
+    const links = await test.context.db.$client.query(
+      "select 1 from auth.verifications where purpose = 'email-change' and value = $1",
+      [`${account.id} new@example.org`],
+    );
+    expect(links.rowCount).toBe(1);
+  });
+
   it('is what the worker does with a queued job', async () => {
     const account = await newAccount();
     const queue = await workQueues(context);

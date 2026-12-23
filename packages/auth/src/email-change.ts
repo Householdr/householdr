@@ -53,8 +53,9 @@ type EmailChangeRequestResult =
  * Asks to make `input.email` the address of the session's account (ADR-0010 §1, §2, ADR-0018 §2),
  * with one of its factors (ADR-0028 §3). The new address gets a link that makes the change, within the limit
  * on e-mails to it, and the account within its limit on requests (ADR-0017 §5, clarifications);
- * until the link is used the account keeps its address. An address that has an account gets
- * nothing, and the answer is the same, so it never shows whether an address has one (ADR-0010 §2).
+ * until the link is used the account keeps its address. An address that has an account, or is over
+ * its limit, gets nothing; the answer and what the account then holds are the same, so neither ever
+ * shows whether an address has one (ADR-0010 §2).
  * A managed account must be refused here once there are any: taking one over has rules of its own,
  * and its address is never mailed (ADR-0010 §7, clarification).
  */
@@ -80,10 +81,11 @@ export async function requestEmailChange(
     if (!(await countAllowed(tx, changeAllowances(context.counterKey, session.accountId), now))) {
       return { ok: false, error: 'later' } as const;
     }
-    if (owner) return { ok: true, email } as const;
-    if (await countAllowed(tx, emailAllowances(context.counterKey, email), now)) {
-      await queueAddressChangeEmail(tx, context.queue, session.accountId, 'email-change', email);
-    }
+    const allowances = emailAllowances(context.counterKey, email);
+    const send = !owner && (await countAllowed(tx, allowances, now));
+    await queueAddressChangeEmail(tx, context.queue, session.accountId, 'email-change', email, {
+      send,
+    });
     return { ok: true, email } as const;
   });
 }

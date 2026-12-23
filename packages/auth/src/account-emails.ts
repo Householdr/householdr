@@ -66,10 +66,11 @@ async function queueEmail(
   tx: Transaction,
   queue: JobQueue,
   row: typeof accountEmails.$inferInsert,
+  { send = true } = {},
 ) {
   const [written] = await tx.insert(accountEmails).values(row).returning({ id: accountEmails.id });
   if (!written) throw new Error('No account e-mail was written.');
-  await queueJob(queue, tx, 'account-email', { id: written.id });
+  await queueJob(queue, tx, 'account-email', { id: written.id, ...(!send && { send }) });
   return written.id;
 }
 
@@ -88,7 +89,8 @@ export function queueAccountEmail(
 
 /**
  * Queues an e-mail about `accountId`'s change of address to `email` inside `tx`: the link to the
- * new address, or the notice to the previous one (ADR-0010 §2, ADR-0014 §2).
+ * new address, or the notice to the previous one (ADR-0010 §2, ADR-0014 §2). With `send` off, the
+ * link is made as any other, and nothing is sent.
  */
 export function queueAddressChangeEmail(
   tx: Transaction,
@@ -96,8 +98,9 @@ export function queueAddressChangeEmail(
   accountId: string,
   kind: AddressChangeKind,
   email: string,
+  options: { send?: boolean } = {},
 ) {
-  return queueEmail(tx, queue, { kind, accountId, email });
+  return queueEmail(tx, queue, { kind, accountId, email }, options);
 }
 
 /**
@@ -111,11 +114,13 @@ export function queueSignUpEmail(tx: Transaction, queue: JobQueue, email: string
 /**
  * The account e-mail of the row `id`, with a fresh link that replaces any older one for the same
  * purpose (ADR-0014 §7, clarification), or null if there is none to send: the row is gone, sent
- * already or with its account, or the sign-up's address has an account by now.
+ * already or with its account, the address has an account by now, or `send` is off, which only a new
+ * address's can be.
  */
 export async function prepareAccountEmail(
   context: AccountEmailContext,
   id: string,
+  { send = true } = {},
 ): Promise<AccountEmail | null> {
   const [row] = await context.db
     .select({
@@ -132,19 +137,41 @@ export async function prepareAccountEmail(
   if (kind === 'sign-up') return address ? signUpEmail(context, id, address) : null;
   if (!to || !accountId) return null;
   if (kind === 'email-change') {
-    return address ? emailChangeEmail(context, id, accountId, address) : null;
+    return address ? emailChangeEmail(context, { id, accountId, email: address, send }) : null;
   }
   // To the previous address, which the account no longer has (ADR-0014 §2).
   if (kind === 'email-changed') return address ? { kind, to: address } : null;
   if (kind === 'data-export-ready') return { kind, to, link: `${origin(context.auth)}/account` };
-  if (kind !== 'password-reset') return { kind, to };
-  const link: Link = { purpose: kind };
-  // The reset link lasts 30 minutes and works once (ADR-0010 §8).
-  await linkInTheMaking.run(link, () =>
-    context.auth.api.requestPasswordReset({ body: { email: to } }),
-  );
-  if (!link.token) throw new Error('The library made no reset link.');
-  return { kind, to, link: `${origin(context.auth)}/reset-password/${link.token}` };
+  if (kind === 'password-reset') return resetEmail(context, accountId);
+  return { kind, to };
+}
+
+/**
+ * The e-mail with a link to choose a new password, made now, to the address the account has now. The
+ * account is held until the link is written, on the library's own connection: a change of address
+ * waits for it, and then stops the link with the others (ADR-0028 §1); a change that came first is
+ * waited for here, and the link goes to the new address.
+ */
+function resetEmail(context: AccountEmailContext, accountId: string) {
+  return context.db.transaction(async (tx): Promise<AccountEmail | null> => {
+    const [account] = await tx
+      .select({ email: accounts.email })
+      .from(accounts)
+      .where(eq(accounts.id, accountId))
+      .for('share');
+    if (!account) return null;
+    const link: Link = { purpose: 'password-reset' };
+    // It lasts 30 minutes and works once (ADR-0010 §8).
+    await linkInTheMaking.run(link, () =>
+      context.auth.api.requestPasswordReset({ body: { email: account.email } }),
+    );
+    if (!link.token) throw new Error('The library made no reset link.');
+    return {
+      kind: 'password-reset',
+      to: account.email,
+      link: `${origin(context.auth)}/reset-password/${link.token}`,
+    };
+  });
 }
 
 /** How long a link to sign up works, from when it is sent (ADR-0010 §1, clarification). */
@@ -185,28 +212,42 @@ const emailChangeLinkLifetime = Temporal.Duration.from({ minutes: 30 });
 
 /**
  * The e-mail to `email` with a link that makes it the address of `accountId`, made now, in place of
- * the account's older links for that (ADR-0014 §7, clarification). An address that has an account
- * by now gets none, so its row goes (ADR-0010 §2).
+ * the account's older links for that (ADR-0014 §7, clarification). For an address that has an account
+ * by now, or with `send` off, the link is made all the same and sent to nobody, and the row goes: what
+ * the account holds never shows whether an address has one (ADR-0010 §2). The row is held until the
+ * link is written, on other connections, so that `forgetEmailChanges` finds either of them.
  */
 async function emailChangeEmail(
   context: AccountEmailContext,
-  id: string,
-  accountId: string,
-  email: string,
+  { id, accountId, email, send }: { id: string; accountId: string; email: string; send: boolean },
 ): Promise<AccountEmail | null> {
+  const token = await context.db.transaction(async (tx) => {
+    const [held] = await tx
+      .select({ id: accountEmails.id })
+      .from(accountEmails)
+      .where(eq(accountEmails.id, id))
+      .for('update');
+    return held ? newEmailChangeLink(context, accountId, email) : null;
+  });
+  if (!token) return null;
   const [taken] = await context.db
     .select({ id: accounts.id })
     .from(accounts)
     .where(eq(accounts.email, email));
-  if (taken) {
+  if (taken || !send) {
     await forgetAccountEmail(context, id);
     return null;
   }
-  await context.db
-    .delete(verifications)
-    .where(
-      and(eq(verifications.purpose, 'email-change'), like(verifications.value, `${accountId} %`)),
-    );
+  return { kind: 'email-change', to: email, link: `${origin(context.auth)}/change-email/${token}` };
+}
+
+/** Which links to confirm a new address are the account's. */
+const emailChangeLinksOf = (accountId: string) =>
+  and(eq(verifications.purpose, 'email-change'), like(verifications.value, `${accountId} %`));
+
+/** Writes a link that makes `email` the address of `accountId`, in place of its older ones: its token. */
+async function newEmailChangeLink(context: AccountEmailContext, accountId: string, email: string) {
+  await context.db.delete(verifications).where(emailChangeLinksOf(accountId));
   const token = randomBytes(32).toString('base64url');
   const internal = await context.auth.$context;
   const expiresAt = Temporal.Now.instant().add(emailChangeLinkLifetime);
@@ -217,7 +258,18 @@ async function emailChangeEmail(
       expiresAt: new Date(expiresAt.epochMilliseconds),
     }),
   );
-  return { kind: 'email-change', to: email, link: `${origin(context.auth)}/change-email/${token}` };
+  return token;
+}
+
+/**
+ * Drops the account's changes of address under way, inside `tx`: the e-mails not sent yet, then the
+ * links. In this order, a link being made for such an e-mail is waited for, and goes too.
+ */
+export async function forgetEmailChanges(tx: Transaction, accountId: string) {
+  await tx
+    .delete(accountEmails)
+    .where(and(eq(accountEmails.accountId, accountId), eq(accountEmails.kind, 'email-change')));
+  await tx.delete(verifications).where(emailChangeLinksOf(accountId));
 }
 
 /**

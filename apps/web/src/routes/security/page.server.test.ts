@@ -480,6 +480,12 @@ describe('the security page’s passkeys (ADR-0010 §2, §6)', () => {
       withPasskeys,
     );
     expect(confirmed.returned).toEqual({ adding: true });
+    // Kept to this browser, by a cookie no other site's request carries (ADR-0017 §4).
+    expect(confirmed.set).toHaveBeenCalledExactlyOnceWith(
+      '__Host-householdr.adding-passkey',
+      expect.stringMatching(/^[\w-]{43}$/),
+      { path: '/', httpOnly: true, secure: true, sameSite: 'strict', maxAge: 600 },
+    );
     await addTestPasskey(context, session, cookie, client, testPasswordFactor(password));
     const loaded = await loadFor({ session, flags: withPasskeys });
     expect(loaded).toMatchObject({ changeable: false, confirming: false, confirmFor: null });

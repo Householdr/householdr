@@ -677,11 +677,12 @@ export async function addTestPasskey(
     });
   const confirmed = await confirmAddingPasskey(context, session, factor);
   if (!confirmed.ok) return confirmed;
-  const options = await passkeyOptions(context, session, headers(cookie));
+  const options = await passkeyOptions(context, session, confirmed.token, headers(cookie));
   if (!options.ok) return options;
   const origin = new URL(context.auth.options.baseURL).origin;
   const response = authenticator.register(options.options as TestCreationOptions, origin);
-  return addPasskey(context, session, headers(cookie, ...options.cookies), { response }, client);
+  const sent = headers(cookie, ...options.cookies);
+  return addPasskey(context, session, confirmed.token, sent, { response }, client);
 }
 
 /** The client of a test's change: an address for documentation (RFC 5737), and no browser. */

@@ -7,8 +7,11 @@ import type { Database, Transaction } from './connection';
  * keep in the queue's archive (ADR-0014 §7, clarification).
  */
 export interface Jobs {
-  /** An account e-mail to send: the ID of its row in `auth.account_emails`. */
-  'account-email': { id: string };
+  /**
+   * An account e-mail to send: the ID of its row in `auth.account_emails`. With `send` off, its link
+   * is made and nothing is sent, as over the limit on e-mails to an address (ADR-0017 §5).
+   */
+  'account-email': { id: string; send?: false };
   /**
    * Deletes the e-mailed links to sign up or to change an address that expired a week ago, every
    * hour: carries nothing (ADR-0012 §5, clarification).

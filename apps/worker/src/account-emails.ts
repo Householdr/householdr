@@ -20,7 +20,8 @@ export interface DeliveryContext extends AccountEmailContext {
 
 /**
  * Sends the account e-mail of the row `id`, with a fresh link, and deletes the row (ADR-0014 §7,
- * clarification). Nothing happens for a row that is gone. One whose preparing or sending fails is
+ * clarification). Nothing happens for a row that is gone, and with `send` off its link is made and
+ * nothing is sent. One whose preparing or sending fails is
  * kept for the job to try again, unless that was its `last` try: then it goes too, since what it
  * holds is kept only until it is sent (ADR-0012 §5, clarification). Either way it throws an error
  * without the address, which the job keeps for a week.
@@ -28,10 +29,10 @@ export interface DeliveryContext extends AccountEmailContext {
 export async function deliverAccountEmail(
   context: DeliveryContext,
   id: string,
-  { last = false } = {},
+  { last = false, send = true } = {},
 ) {
   try {
-    const email = await prepareAccountEmail(context, id);
+    const email = await prepareAccountEmail(context, id, { send });
     if (!email) return;
     await context.mailer.send(written(email, context.reportContact ?? null));
   } catch (error) {

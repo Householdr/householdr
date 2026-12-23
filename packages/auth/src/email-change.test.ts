@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { unsubscribeLinkWorks } from '@householdr/application';
-import { recordingLogger } from '@householdr/application/testing';
+import { lockWaits, recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   accounts,
@@ -10,6 +10,7 @@ import {
   unsubscribeTokens,
   verifications,
   type JobQueue,
+  type Jobs,
 } from '@householdr/db';
 import { and, eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -17,10 +18,15 @@ import { accountAddress } from './account';
 import { prepareAccountEmail } from './account-emails';
 import type { Cookie } from './cookies';
 import { confirmEmailChange, emailChangeAddress, requestEmailChange } from './email-change';
-import { requestPasswordReset, setNewPassword, type PasswordResetContext } from './password-reset';
+import {
+  requestPasswordReset,
+  resetLink,
+  setNewPassword,
+  type PasswordResetContext,
+} from './password-reset';
 import { currentSession } from './sessions';
 import { signInWithPassword } from './sign-in';
-import { deleteExpiredLinks } from './sign-up';
+import { deleteExpiredLinks, requestSignUp } from './sign-up';
 import {
   addTestPasskey,
   createTestAccount,
@@ -28,6 +34,7 @@ import {
   testPasskeyFactor,
   testPasswordFactor,
   testSignInContext,
+  waitingAccountEmail,
 } from './testing';
 
 // Changing the account's e-mail address (ADR-0010 §1, §2, §6, ADR-0014 §2, ADR-0018 §1), on a real
@@ -96,6 +103,20 @@ const linkFor = async (accountId: string) => {
   if (prepared?.kind !== 'email-change') throw new Error('No link');
   await test.context.db.delete(accountEmails).where(eq(accountEmails.id, row?.id ?? ''));
   return { to: prepared.to, token: prepared.link.split('/').at(-1) ?? '', link: prepared.link };
+};
+
+/**
+ * Prepares the waiting link e-mail of `accountId` as the worker would, with what its job carries:
+ * the e-mail to send, or null if it is sent to nobody.
+ */
+const prepared = async (accountId: string) => {
+  const [row] = await test.context.db
+    .select({ id: accountEmails.id })
+    .from(accountEmails)
+    .where(and(eq(accountEmails.accountId, accountId), eq(accountEmails.kind, 'email-change')));
+  const id = row?.id ?? '';
+  const jobs = await queue.findJobs<Jobs['account-email']>('account-email', { data: { id } });
+  return prepareAccountEmail(test.context, id, { send: jobs[0]?.data.send });
 };
 
 /** The change links of the account `accountId`, as stored. */
@@ -175,7 +196,43 @@ describe('requestEmailChange (ADR-0010 §1, §2, ADR-0028 §3)', () => {
       ok: true,
       email: other.email,
     });
+    expect(await prepared(session.accountId)).toBeNull();
     expect(await waiting(session.accountId)).toEqual([]);
+  });
+
+  // The answer, and what the account then holds, never show whether an address has one (ADR-0010 §2).
+  it.each([
+    ['without an account', () => Promise.resolve(newAddress())],
+    ['that has an account', async () => (await signedIn()).email],
+    [
+      'over its limit on e-mails (ADR-0017 §5)',
+      async () => {
+        const email = newAddress();
+        for (let i = 0; i < 3; i++) await requestSignUp(context, { email }, client);
+        return email;
+      },
+    ],
+  ])('replaces the older link with one to an address %s', async (_, addressAsked) => {
+    const email = await addressAsked();
+    const { session } = await signedIn();
+    const { accountId } = session;
+    await requestEmailChange(context, session, { email: newAddress() }, factor);
+    const older = await linkFor(accountId);
+    expect(await requestEmailChange(context, session, { email }, factor)).toEqual({
+      ok: true,
+      email,
+    });
+    expect(await waiting(accountId)).toEqual([{ kind: 'email-change', email }]);
+    await prepared(accountId);
+    const links = await linksOf(accountId);
+    expect(links.map(({ value }) => value)).toEqual([`${accountId} ${email}`]);
+    const minutes = ((links[0]?.expiresAt.getTime() ?? 0) - Date.now()) / 60_000;
+    expect(minutes).toBeGreaterThan(29);
+    expect(minutes).toBeLessThanOrEqual(30);
+    expect(await emailChangeAddress(context, session, older.token)).toEqual({
+      ok: false,
+      error: 'expired',
+    });
   });
 
   it('says when the address is the account’s already, and refuses one that isn’t an address', async () => {
@@ -218,7 +275,8 @@ describe('requestEmailChange (ADR-0010 §1, §2, ADR-0028 §3)', () => {
         ok: true,
         email: to,
       });
-      sent.push(...(await waiting(session.accountId)));
+      const email = await prepared(session.accountId);
+      if (email) sent.push(email);
     }
     expect(sent).toHaveLength(3);
   });
@@ -238,8 +296,8 @@ describe('requestEmailChange (ADR-0010 §1, §2, ADR-0028 §3)', () => {
         error: 'later',
       });
     }
-    // Each new link replaced the one before it, which went out all the same.
-    expect(await waiting(session.accountId)).toHaveLength(2);
+    // One for each request within the limit; the one to an account's address is sent to nobody.
+    expect(await waiting(session.accountId)).toHaveLength(3);
     const anHourOn = at(context.clock.now().add({ hours: 1, seconds: 1 }));
     const to = newAddress();
     expect(await requestEmailChange(anHourOn, session, { email: to }, factor)).toEqual({
@@ -416,19 +474,77 @@ describe('confirmEmailChange (ADR-0010 §1, §2, ADR-0014 §2)', () => {
           eq(accountEmails.kind, 'password-reset'),
         ),
       );
-    const prepared = await prepareAccountEmail(test.context, reset?.id ?? '');
-    if (prepared?.kind !== 'password-reset') throw new Error('No reset link');
+    const resetEmail = await prepareAccountEmail(test.context, reset?.id ?? '');
+    if (resetEmail?.kind !== 'password-reset') throw new Error('No reset link');
     await test.context.db.delete(accountEmails).where(eq(accountEmails.id, reset?.id ?? ''));
     await requestEmailChange(context, session, { email: newAddress() }, factor);
     const { token } = await linkFor(session.accountId);
     expect((await confirmEmailChange(context, session, token)).ok).toBe(true);
-    const resetToken = prepared.link.split('/').at(-1) ?? '';
+    const resetToken = resetEmail.link.split('/').at(-1) ?? '';
     expect(
       await setNewPassword(context, { token: resetToken, password: 'a whole new password' }),
     ).toEqual({
       ok: false,
       error: 'expired',
     });
+  });
+
+  it('waits for a reset link being made for the previous address, and stops it (ADR-0028 §1)', async () => {
+    const { session, email } = await signedIn();
+    const to = newAddress();
+    await requestEmailChange(context, session, { email: to }, factor);
+    const { token } = await linkFor(session.accountId);
+    const id = await waitingAccountEmail(context.db, session.accountId);
+    // The worker read the address, and is about to write the link.
+    let go = () => {};
+    const gate = new Promise<void>((resolve) => (go = resolve));
+    let reached = () => {};
+    const making = new Promise<void>((resolve) => (reached = resolve));
+    const { api } = context.auth;
+    const requestLink = (async (...args: Parameters<typeof api.requestPasswordReset>) => {
+      reached();
+      await gate;
+      return api.requestPasswordReset(...args);
+    }) as typeof api.requestPasswordReset;
+    const auth = { ...context.auth, api: { ...api, requestPasswordReset: requestLink } };
+    const preparing = prepareAccountEmail({ ...test.context, auth }, id);
+    await making;
+    const confirming = confirmEmailChange(context, session, token);
+    try {
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+    } finally {
+      go();
+    }
+    const reset = await preparing;
+    expect(await confirming).toEqual({ ok: true, email: to });
+    if (reset?.kind !== 'password-reset') throw new Error('No reset link');
+    expect(reset.to).toBe(email);
+    expect(await resetLink(context, reset.link.split('/').at(-1))).toBeNull();
+  });
+
+  it('sends a reset link that waited for the change to the new address (ADR-0028 §1)', async () => {
+    const { session } = await signedIn();
+    const to = newAddress();
+    const id = await waitingAccountEmail(context.db, session.accountId);
+    const changing = await test.context.db.$client.connect();
+    let preparing;
+    try {
+      await changing.query('begin');
+      await changing.query('update auth.accounts set email = $1 where id = $2', [
+        to,
+        session.accountId,
+      ]);
+      preparing = prepareAccountEmail(test.context, id);
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+      await changing.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      changing.release(true);
+    }
+    const reset = await preparing;
+    if (reset?.kind !== 'password-reset') throw new Error('No reset link');
+    expect(reset.to).toBe(to);
+    expect(await resetLink(context, reset.link.split('/').at(-1))).toEqual({ code: false });
   });
 
   it('stops an unsubscribe link sent to the previous address from working (ADR-0018 §2)', async () => {
