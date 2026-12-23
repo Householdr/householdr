@@ -84,6 +84,38 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(now(page)).toContainText('Here all the time.');
     });
 
+    test('a child with an account reads that heads can see and change it', async ({
+      page,
+      accounts,
+      account,
+    }, testInfo) => {
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const sam = { email: `${testInfo.testId}-sam@example.org`, password: account.password };
+      await accounts.add(sam);
+      await accounts.addMember(sam.email, id, 'Sam', 'child');
+      await signIn(page, sam, `/households/${id}`);
+      await page.goto(`/households/${id}/availability`);
+      await open(page, 'When you’re usually here');
+      await expect(page.getByText('Heads can see and change this.')).toBeVisible();
+      await expect(page.getByText('never this pattern or its times')).toHaveCount(0);
+    });
+
+    test('isn’t held up by a field of another shape, which doesn’t show', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/availability`);
+      await open(page, 'When you’re usually here');
+      await page.getByRole('radio', { name: kinds.fortnight }).check();
+      await page.getByLabel('A date it starts on').fill(nextOn(5).add({ years: 1 }).toString());
+      await page.getByRole('radio', { name: kinds.week }).check();
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(now(page)).toContainText('Every week, from Friday 18:00 to Sunday 18:00.');
+    });
+
     test('says what won’t do, and keeps it', async ({ page, accounts, account }) => {
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);
@@ -172,6 +204,13 @@ test('fits 320 pixels and text at 200%, and works with the keyboard (UI-7, UI-9)
   await expect(preview(page)).toContainText(
     'Every week on Monday, from 18:00 to 18:00 the next day.',
   );
+  await expect(page.getByRole('button', { name: 'Show what this means' })).toBeFocused();
+  // Enter in a field shows it too, and the focus stays there.
+  await page.getByLabel('Until time').fill('17:00');
+  await page.getByLabel('Until time').press('Enter');
+  await expect(preview(page)).toContainText('from 18:00 to 17:00 the next day.');
+  await expect(page.getByLabel('Until time')).toBeFocused();
+  await expect(page.getByRole('checkbox', { name: 'Monday' })).toBeChecked();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });

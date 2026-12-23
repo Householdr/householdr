@@ -2,7 +2,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Weekday } from '../schedules/advanced';
 import type { HouseholdCalendar } from '../schedules/week';
-import { availableWindows } from './availability';
+import { availabilityInWeek, availableWindows } from './availability';
 import {
   datedPattern,
   homePatternProblem,
@@ -93,6 +93,21 @@ describe('datedPattern (ADR-0005 §2)', () => {
     ]);
     const allDay = { ...mondaysAndThursdays, from: time('00:00'), to: time('00:00') };
     expect(next(allDay, 1)).toEqual([['2026-10-08T00:00', '2026-10-09T00:00']]);
+  });
+
+  it('has someone here for a short time in the hour that summer time skips (ADR-0004 §6)', () => {
+    const night = {
+      ...mondaysAndThursdays,
+      days: [6, 7],
+      from: time('02:30'),
+      to: time('03:15'),
+    } as const;
+    // Sunday 28 March 2027, when the clocks go from 02:00 to 03:00.
+    expect(next(night, 3, date('2027-03-27'))).toEqual([
+      ['2027-03-27T02:30', '2027-03-27T03:15'],
+      ['2027-03-28T03:30', '2027-03-28T04:15'],
+      ['2027-04-03T02:30', '2027-04-03T03:15'],
+    ]);
   });
 
   it('runs over the end of the week, and up to a week less some hours', () => {
@@ -205,6 +220,26 @@ describe('pattern invariants (ADR-0005 §2)', () => {
       to: clock,
     }),
   );
+
+  it('have someone here for some of the weeks summer time begins and ends in too', async () => {
+    const zones = fc.constantFrom('Europe/Brussels', 'America/Santiago', 'Australia/Lord_Howe');
+    await fc.assert(
+      fc.property(pattern, zones, day, (p, timeZone, first) => {
+        const calendar = { ...brussels, timeZone };
+        const patterns = [datedPattern(p, first)];
+        const parts = [1, 2].map((weeks) =>
+          availabilityInWeek(
+            { patterns, absences: [], unavailable: [] },
+            first.add({ weeks }),
+            calendar,
+          ),
+        );
+        expect(Math.min(...parts)).toBeGreaterThanOrEqual(0);
+        expect(Math.max(...parts)).toBeLessThanOrEqual(1);
+        expect(Math.max(...parts)).toBeGreaterThan(0);
+      }),
+    );
+  });
 
   it('have someone here some time in any two weeks, the same whichever day they count from', async () => {
     await fc.assert(

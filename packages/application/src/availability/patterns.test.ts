@@ -12,7 +12,9 @@ import type { Member, Role } from '@householdr/domain';
 import { asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { membership, type HouseholdContext } from '../households/membership';
+import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { draftPlan } from '../plans/draft-plan';
+import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { lockWaits } from '../testing';
 import { viewAvailability } from './absences';
@@ -382,6 +384,23 @@ describe('the week plan (ADR-0001 §2 and §6)', () => {
     const plan = await drafted(h);
     expect(plan.rows).toHaveLength(7);
     expect(new Set(plan.rows.map(({ member }) => member))).toEqual(new Set(['Robin']));
+  });
+
+  it('is drafted, shown and settled over a short time here that summer time moves', async () => {
+    const h = await plannedHousehold(db);
+    const night = { kind: 'days', days: [1, 7], from: '02:30', to: '03:15' };
+    // Thursday 18 March 2027; the clocks go from 02:00 to 03:00 on Sunday 28 March.
+    h.clock.advance({ hours: 161 * 24 });
+    const week = '2027-03-22';
+    await h.task('Dishes', 20, 'daily', week);
+    expect(await previewPattern(h.adult, { member: h.alex, ...night })).toMatchObject({ ok: true });
+    expect(await setPattern(h.adult, { member: h.alex, ...night })).toEqual({ ok: true });
+    expect(await viewPattern(h.adult, { member: h.alex })).toMatchObject({ ok: true });
+    expect(await viewAvailability(h.head)).toMatchObject({ ok: true });
+    expect(await draftPlan(h.head, { week })).toMatchObject({ ok: true });
+    expect(await publishPlan(h.scheduler, { week })).toMatchObject({ ok: true });
+    h.clock.advance({ hours: 12 * 24 });
+    expect(await settlePlanWeek(h.scheduler, { week })).toMatchObject({ ok: true, settled: true });
   });
 
   it('stays as it was made when a pattern changes; the next draft follows it', async () => {

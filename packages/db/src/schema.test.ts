@@ -989,7 +989,7 @@ describe('availability_patterns (ADR-0005 §2, clarification)', () => {
     }
     const broken: Row[] = [
       { ...days, days: [] },
-      { ...days, days: [0] },
+      { ...days, days: [0 as 7] },
       { ...days, toDay: 5 },
       { ...days, start: '2026-10-09' },
       { ...week, days: [5, 6] },

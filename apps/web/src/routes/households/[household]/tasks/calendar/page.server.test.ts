@@ -9,6 +9,7 @@ import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { catalogueAreaNames } from '#lib/template-names.js';
+import { newRule } from '#lib/task-schedule.js';
 import { inLanguage } from '#lib/testing.js';
 import { load } from './+page.server';
 import { actions, load as loadTask } from './[task]/+page.server';
@@ -143,7 +144,7 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
         sharedWith: [],
       },
       values: {
-        rules: [{ kind: 'weeks', every: '2', days: [], which: [], day: '1', start: '' }],
+        rules: [{ ...newRule(''), every: '2' }],
         extraDates: [],
         exceptionDates: [],
         ownDates: '',

@@ -67,6 +67,23 @@ const edgeDay = v.pipe(
   v.maxValue(fixedWindow.dayOffset),
 );
 
+/** A day of the year as `MM-DD`: one that some year has, so 29 February but not 30 February. */
+const dayOfYear = v.pipe(
+  v.string(),
+  v.regex(/^\d{2}-\d{2}$/),
+  v.rawTransform(({ dataset, addIssue, NEVER }) => {
+    try {
+      return Temporal.PlainMonthDay.from(dataset.value);
+    } catch {
+      addIssue();
+      return NEVER;
+    }
+  }),
+);
+
+/** The part of the year a rule keeps to, if any, which may wrap around new year (ADR-0004 §2). */
+const season = v.exactOptional(v.object({ from: dayOfYear, to: dayOfYear }));
+
 /** How many weeks or months apart a rule's dates are; its limits are the schedule's to check. */
 const every = v.pipe(v.number(), v.integer());
 
@@ -80,14 +97,16 @@ const advancedRuleInput = v.variant('kind', [
     every,
     days: v.array(v.picklist(weekdays)),
     start: day,
+    season,
   }),
-  v.object({ kind: v.literal('months'), every, start: day }),
+  v.object({ kind: v.literal('months'), every, start: day, season }),
   v.object({
     kind: v.literal('weekdays-of-month'),
     every,
     which: v.array(v.picklist(weekdaysOfMonth)),
     day: v.picklist(weekdays),
     start: day,
+    season,
   }),
   v.object({ kind: v.literal('year'), start: day }),
 ]);

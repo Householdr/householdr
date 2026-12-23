@@ -60,7 +60,7 @@ the week left available after these layers.
 > **the same days every week**, from one time to another; **every week from a day to a day**; and
 > **every other week from a day to a day**, placed by a date it starts on, two weeks around today at
 > most. An end that isn't later than its start is on the next day, or a week later for the last two. A
-> pattern that is never away isn't one. Before it is set, the page says it in words with the next times
+> pattern that is never away isn't one. Before setting it, the page can say it in words with the next times
 > it has the member here. A member has one pattern at a time.
 >
 > A pattern, and a change to it, counts **from today**, as a planned absence does: plans already made
