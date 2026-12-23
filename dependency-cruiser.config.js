@@ -17,7 +17,9 @@ export default {
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.base.json' },
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: ['(^|/)node_modules/', '(^|/)\\.svelte-kit/', '(^|/)build/'] },
+    exclude: {
+      path: ['(^|/)node_modules/', '(^|/)\\.svelte-kit/', '(^|/)build/', '(^|/)build-test/'],
+    },
     // Workspace packages resolve through their `exports` to their sources.
     enhancedResolveOptions: {
       exportsFields: ['exports'],

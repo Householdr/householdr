@@ -392,7 +392,7 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
     });
   });
 
-  it('can tell beforehand whether a link still works, and that it needs no code', async () => {
+  it('can tell beforehand whether a link still works, for which account, and that it needs no code', async () => {
     const account = await newAccount();
     const token = await linkFor(account.id, account.email);
     const [link] = await test.context.db
@@ -402,7 +402,10 @@ describe('choosing a new password (ADR-0010 §2, §8)', () => {
     if (!link) throw new Error('No link');
     const expiry = Temporal.Instant.fromEpochMilliseconds(link.expiresAt.getTime());
     const at = (now: Temporal.Instant) => ({ ...context, clock: { now: () => now } });
-    expect(await resetLink(at(expiry.subtract({ seconds: 1 })), token)).toEqual({ code: false });
+    expect(await resetLink(at(expiry.subtract({ seconds: 1 })), token)).toEqual({
+      email: account.email,
+      code: false,
+    });
     expect(await resetLink(at(expiry), token)).toBeNull();
     expect(await resetLink(context, 'made-up')).toBeNull();
     expect(await resetLink(context, undefined)).toBeNull();
@@ -504,7 +507,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
   it('says so beforehand, only for a link that works', async () => {
     const account = await withTwoFactor();
     const token = await linkFor(account.id, account.email);
-    expect(await resetLink(context, token)).toEqual({ code: true });
+    expect(await resetLink(context, token)).toMatchObject({ code: true });
     expect(await resetLink(context, 'made-up')).toBeNull();
   });
 
@@ -517,7 +520,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
         error: 'needs-code',
       });
     }
-    expect(await resetLink(context, token)).toEqual({ code: true });
+    expect(await resetLink(context, token)).toMatchObject({ code: true });
     expect(await passwordIs(account.email, password)).toBe(true);
     expect(await wrongCodes(account.id)).toBe(0);
     expect(await waiting(account.id)).toEqual([]);
@@ -548,7 +551,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
     ).toEqual({ ok: false, error: 'incorrect-code' });
     // Counted as at sign-in.
     expect(await wrongCodes(account.id)).toBe(2);
-    expect(await resetLink(context, token)).toEqual({ code: true });
+    expect(await resetLink(context, token)).toMatchObject({ code: true });
     expect(await passwordIs(account.email, password)).toBe(true);
     expect(await waiting(account.id)).toEqual([]);
     expect(
@@ -578,7 +581,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
       }
     }
     expect(await wrongCodes(account.id)).toBe(0);
-    expect(await resetLink(context, token)).toEqual({ code: true });
+    expect(await resetLink(context, token)).toMatchObject({ code: true });
     expect(await passwordIs(account.email, password)).toBe(true);
     expect(await waiting(account.id)).toEqual([]);
     // With the keys back, the same codes still work.
@@ -637,7 +640,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
     }
     expect(await wrongCodes(account.id)).toBe(1);
     expect(await passwordIs(account.email, password)).toBe(true);
-    expect(await resetLink(context, token)).toEqual({ code: true });
+    expect(await resetLink(context, token)).toMatchObject({ code: true });
   });
 
   it('takes a code from the period before or after, as sign-in does, and none older', async () => {
@@ -667,7 +670,7 @@ describe('choosing a new password with two-factor on (ADR-0010 §8)', () => {
       ok: false,
       error: 'incorrect-code',
     });
-    expect(await resetLink(context, second)).toEqual({ code: true });
+    expect(await resetLink(context, second)).toMatchObject({ code: true });
     // The library checks sign-in codes against the system's clock; on that clock, a code used to
     // sign in is refused here too.
     const system = { ...context, clock: { now: () => Temporal.Now.instant() } };

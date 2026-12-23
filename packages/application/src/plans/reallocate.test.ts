@@ -1,4 +1,11 @@
-import { assignments, comparisons, members, unavailabilities, type Database } from '@householdr/db';
+import {
+  assignments,
+  comparisons,
+  members,
+  tasks,
+  unavailabilities,
+  type Database,
+} from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -438,6 +445,113 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
     );
   });
 
+  describe('one of two linked tasks, on its own (ADR-0001 §7, clarification)', () => {
+    /**
+     * The plants, linked to the windows, both Alex's; Robin would get either of them, as Sam has
+     * so small a share.
+     */
+    const linked = async (before?: (h: PlannedHousehold, sam: string) => Promise<void>) => {
+      const ids = { sam: '' };
+      const h = await published(async (h, { windows }) => {
+        const plants = await h.task('Plants', 20, 'weekly', '2026-10-08');
+        await rules(h, plants, { constraints: [], linkedTo: windows });
+        ids.sam = await add(h, 'Sam');
+        await h.share(ids.sam, 10);
+        await before?.(h, ids.sam);
+      });
+      return { h, sam: ids.sam };
+    };
+    const taskNamed = async (h: PlannedHousehold, name: string) => {
+      const [row] = await h.inIt((tx) =>
+        tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.name, name)),
+      );
+      if (!row) throw new Error(`No ${name}`);
+      return row.id;
+    };
+    const occurrenceOf = async (h: PlannedHousehold, task: string) => {
+      const row = (await h.plan(week))?.rows.find((r) => r.task === task);
+      if (!row) throw new Error(`No ${task}`);
+      return row.occurrence;
+    };
+    const give = async (h: PlannedHousehold, task: string, memberId: string) => {
+      const occurrence = await occurrenceOf(h, task);
+      await h.inIt((tx) =>
+        tx.update(assignments).set({ memberId }).where(eq(assignments.occurrenceId, occurrence)),
+      );
+    };
+
+    it.each([
+      { theirs: 'Windows', moves: 'Plants' },
+      { theirs: 'Plants', moves: 'Windows' },
+    ])('goes to whoever has the $theirs', async ({ theirs, moves }) => {
+      const { h, sam } = await linked();
+      await give(h, theirs, sam);
+      expect(await cant(h, '2026-10-11')).toEqual({ ok: true });
+      expect(await have(h, moves)).toEqual(moved('Sam'));
+      expect(await have(h, theirs)).toEqual(stays.map((text) => text.replace('Alex', 'Sam')));
+    });
+
+    it('goes by the usual rule when they may not do it', async () => {
+      const { h, sam } = await linked();
+      await give(h, 'Windows', sam);
+      const plants = await taskNamed(h, 'Plants');
+      const windows = await taskNamed(h, 'Windows');
+      await rules(h, plants, {
+        constraints: [{ memberId: sam, constraint: 'excluded' }],
+        linkedTo: windows,
+      });
+      expect(await cant(h, '2026-10-11')).toEqual({ ok: true });
+      expect(await have(h, 'Plants')).toEqual(moved('Robin'));
+    });
+
+    it('stays with the member it is bound to', async () => {
+      const { h, sam } = await linked(async (h) => {
+        const windows = await taskNamed(h, 'Windows');
+        const constraints = [{ memberId: h.robin, constraint: 'bound' as const }];
+        await rules(h, await taskNamed(h, 'Plants'), { constraints, linkedTo: windows });
+      });
+      await give(h, 'Windows', sam);
+      await give(h, 'Plants', h.alex);
+      expect(await cant(h, '2026-10-11')).toEqual({ ok: true });
+      expect(await have(h, 'Plants')).toEqual(moved('Robin'));
+    });
+
+    it.each([
+      { first: 'sam', excluded: false, who: 'the first in the week of two others' },
+      { first: 'robin', excluded: true, who: 'the next of them when the first may not do it' },
+    ] as const)('goes to $who', async ({ first, excluded }) => {
+      const { h, sam } = await linked(async (h) => {
+        const herbs = await h.task('Herbs', 20, 'weekly', '2026-10-09');
+        await rules(h, await taskNamed(h, 'Windows'), {
+          constraints: excluded ? [{ memberId: h.robin, constraint: 'excluded' }] : [],
+          linkedTo: herbs,
+        });
+      });
+      await give(h, 'Plants', first === 'sam' ? sam : h.robin);
+      await give(h, 'Herbs', first === 'sam' ? h.robin : sam);
+      expect(await cant(h, '2026-10-11')).toEqual({ ok: true });
+      expect(await have(h, 'Windows')).toEqual(moved('Sam'));
+    });
+
+    it.each([
+      { by: 'someone else alone', assignee: 'alex', doers: ['sam'], goesTo: 'Sam' },
+      { by: 'its assignee and another', assignee: 'sam', doers: ['robin', 'sam'], goesTo: 'Sam' },
+      { by: 'two others', assignee: 'alex', doers: ['sam', 'robin'], goesTo: 'Robin' },
+    ] as const)('goes to $goesTo when the other was done by $by', async (given) => {
+      const { h, sam } = await linked();
+      const ids = { sam, robin: h.robin, alex: h.alex };
+      await give(h, 'Windows', ids[given.assignee]);
+      expect(
+        await completeOccurrence(h.head, {
+          occurrence: await occurrenceOf(h, 'Windows'),
+          doers: given.doers.map((doer) => ids[doer]),
+        }),
+      ).toMatchObject({ ok: true });
+      expect(await cant(h, '2026-10-11')).toEqual({ ok: true });
+      expect(await have(h, 'Plants')).toEqual(moved(given.goesTo));
+    });
+  });
+
   describe('a link into next week, when a member leaves', () => {
     const nextWeek = '2026-10-12';
     /** Publishes next week's plan too, everything in it Alex's. */
@@ -477,6 +591,31 @@ describe('who re-allocating gives a task to (ADR-0001 §3, §7, ADR-0005 §3–�
       const h = await bins(() => Promise.resolve());
       expect(await leaves(h)).toBe('Sam (re-allocated: member unavailable)');
       expect(await have(h, 'Bins out')).toEqual(moved('Sam'));
+    });
+
+    it('doesn’t count for one part when the other is in another plan and stays', async () => {
+      // The bins out go by the usual rule, so to Robin, with Sam's share.
+      const ids = { sam: '' };
+      const h = await published(async (h) => {
+        const out = await h.task('Bins out', 5, 'weekly', '2026-10-08');
+        const back = await h.task('Bins in', 5, 'weekly', '2026-10-12');
+        await rules(h, out, { constraints: [], linkedTo: back });
+        ids.sam = await add(h, 'Sam');
+        await h.share(ids.sam, 1);
+      });
+      await publishNext(h);
+      const rowIn = async (monday: string, task: string) =>
+        (await h.plan(monday))?.rows.find((row) => row.task === task);
+      const occurrence = (await rowIn(nextWeek, 'Bins in'))?.occurrence;
+      if (!occurrence) throw new Error('No bins');
+      await h.inIt((tx) =>
+        tx
+          .update(assignments)
+          .set({ memberId: ids.sam })
+          .where(eq(assignments.occurrenceId, occurrence)),
+      );
+      expect(await leaveHousehold(h.adult, { shownAs: 'former member' })).toEqual({ ok: true });
+      expect((await rowIn(week, 'Bins out'))?.member).toBe('Robin');
     });
 
     it('is left when they are away for the second (ADR-0001 §7, clarification)', async () => {
