@@ -30,6 +30,7 @@
 | [0026](0026-mcp-server.md) | An MCP server for AI assistants | Draft |
 | [0027](0027-feature-branches.md) | Feature branches, with end-to-end tests only on the way into `main` | Accepted |
 | [0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) | E-mail address changes are one-way, and sign-in changes ask for a factor | Accepted |
+| [0030](0030-recovery-codes-for-every-account.md) | Recovery codes for every account, and a new invitation ends one link | Draft |
 
 ## Planned
 
