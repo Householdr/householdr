@@ -524,9 +524,9 @@
       <a
         href={resolve('/whats-new')}
         data-sveltekit-preload-data="off"
-        class="flex min-h-11 items-center gap-2 self-start underline underline-offset-4"
+        class="flex min-h-11 items-center gap-2 self-start"
       >
-        {m['whats-new.title']()}
+        <span class="underline underline-offset-4">{m['whats-new.title']()}</span>
         {#if data.whatsNew === 'unread'}
           <span
             aria-hidden="true"
