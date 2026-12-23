@@ -179,7 +179,7 @@
   "email.two-factor-off.not-you": "Wasn’t it you? Then someone else is signed in to your account. On the security page, sign out all other devices, then choose a new password with “Forgot your password?” on the sign-in page and turn two-factor authentication on again.",
   "email.recovery-codes-changed.subject": "New recovery codes were made for your Householdr account",
   "email.recovery-codes-changed.done": "New recovery codes were just made for your Householdr account. The old ones no longer work.",
-  "email.recovery-codes-changed.not-you": "Wasn’t it you? Then someone else is signed in to your account. On the security page, sign out all other devices, then choose a new password with “Forgot your password?” on the sign-in page.",
+  "email.recovery-codes-changed.not-you": "Wasn’t it you? Then someone else is signed in to your account. Choose a new password with “Forgot your password?” on the sign-in page, which signs out every device. Then sign in and make new recovery codes on the security page: the ones just made keep working until you do.",
   "sign-in.forgot-password": "Forgot your password?",
   "sign-in.password-changed": "Your password is changed. Sign in with the new one.",
   "sign-in.passkey-added": "Your new passkey is added. Sign in with it. If you lost a device, remove its passkey on the security page: until then it still works.",

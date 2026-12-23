@@ -179,7 +179,7 @@
   "email.two-factor-off.not-you": "Was jij het niet? Dan is iemand anders aangemeld op je account. Meld alle andere apparaten af op de beveiligingspagina. Kies daarna een nieuw wachtwoord met “Wachtwoord vergeten?” op de inlogpagina en zet tweestapsverificatie weer aan.",
   "email.recovery-codes-changed.subject": "Er zijn nieuwe herstelcodes gemaakt voor je Householdr-account",
   "email.recovery-codes-changed.done": "Er zijn net nieuwe herstelcodes gemaakt voor je Householdr-account. De oude werken niet meer.",
-  "email.recovery-codes-changed.not-you": "Was jij het niet? Dan is iemand anders aangemeld op je account. Meld alle andere apparaten af op de beveiligingspagina. Kies daarna een nieuw wachtwoord met “Wachtwoord vergeten?” op de inlogpagina.",
+  "email.recovery-codes-changed.not-you": "Was jij het niet? Dan is iemand anders aangemeld op je account. Kies een nieuw wachtwoord met “Wachtwoord vergeten?” op de inlogpagina, waardoor elk apparaat wordt afgemeld. Meld je daarna aan en maak nieuwe herstelcodes op de beveiligingspagina: tot dan blijven de codes die net gemaakt zijn werken.",
   "sign-in.forgot-password": "Wachtwoord vergeten?",
   "sign-in.password-changed": "Je wachtwoord is gewijzigd. Log in met het nieuwe.",
   "sign-in.passkey-added": "Je nieuwe passkey is toegevoegd. Log ermee in. Ben je een apparaat kwijt, verwijder dan de passkey ervan op de beveiligingspagina: tot dan werkt die nog.",
