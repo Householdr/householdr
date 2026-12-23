@@ -1,0 +1,78 @@
+import type { SubmitFunction } from '$app/forms';
+import { m } from '#lib/paraglide/messages.js';
+
+/** Why the account wasn't deleted, from the form action's error code. */
+type DeletionProblem = 'invalid' | 'changed';
+
+const problems: Record<DeletionProblem, () => string> = {
+  invalid: m['account-deletion.invalid'],
+  changed: m['account-deletion.changed'],
+};
+
+/** What the page to delete the account needs from its data. */
+interface DeletionData {
+  households: { household: string; closes: boolean; nextHead: string | null }[];
+  children: { name: string | null }[];
+}
+
+/**
+ * What the page to delete the account needs besides its data (CODE-9): what happens to each of the
+ * account's households and to the children it guards, in words (ADR-0010 §10, clarification); the
+ * one choice of how all those households' histories show the person, "Former member" to begin with;
+ * and why it wasn't deleted (CODE-13).
+ */
+export function useAccountDeletion(data: () => DeletionData) {
+  const households = $derived(
+    data().households.map(({ household, closes, nextHead }) => {
+      if (closes) return m['account-deletion.closes']({ household });
+      if (nextHead !== null) return m['account-deletion.passes']({ household, name: nextHead });
+      return m['account-deletion.leaves']({ household });
+    }),
+  );
+  const children = $derived([
+    ...data().children.flatMap(({ name }) =>
+      name === null ? [] : [m['account-deletion.unguarded']({ name })],
+    ),
+    // Once, however many: nothing of a household they aren't in is theirs to see (ADR-0018 §6).
+    ...(data().children.some(({ name }) => name === null)
+      ? [m['account-deletion.unguarded-elsewhere']()]
+      : []),
+  ]);
+  const options = [
+    { value: 'former member', label: m['leave.as-former']() },
+    { value: 'name', label: m['account-deletion.as-name']() },
+  ];
+
+  return {
+    /** What happens to each household the account is in. */
+    get households() {
+      return households;
+    },
+    /** Whether the head role of one of them passes to someone. */
+    get passes() {
+      return data().households.some(({ nextHead }) => nextHead !== null);
+    },
+    /**
+     * Whether any household goes on without them: only then is there a history others see, which
+     * the page asks how it shows them.
+     */
+    get goesOn() {
+      return data().households.some(({ closes }) => !closes);
+    },
+    /** A warning for each child left without a guardian. */
+    get children() {
+      return children;
+    },
+    options,
+    /**
+     * Sends the form. A refusal shows with the page loaded again, as it does without JavaScript:
+     * what deleting does may have just changed.
+     */
+    send: (() =>
+      ({ update }) =>
+        update({ refreshAll: true })) satisfies SubmitFunction,
+    /** A refusal in words; `last` when deleting goes through next time, whatever changes. */
+    problem: (code: DeletionProblem, last: boolean) =>
+      code === 'changed' && last ? m['account-deletion.changed-last']() : problems[code](),
+  };
+}

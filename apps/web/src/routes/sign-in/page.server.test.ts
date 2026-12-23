@@ -79,8 +79,21 @@ describe('the sign-in page (ADR-0010 §2)', () => {
       } as unknown as Parameters<typeof load>[0]);
     expect(opened('https://householdr.example.org/sign-in?password=changed')).toEqual({
       passwordChanged: true,
+      accountDeleted: false,
     });
-    expect(opened('https://householdr.example.org/sign-in')).toEqual({ passwordChanged: false });
+    expect(opened('https://householdr.example.org/sign-in')).toEqual({
+      passwordChanged: false,
+      accountDeleted: false,
+    });
+  });
+
+  it('says the account is deleted when deleting it led here (ADR-0010 §10)', () => {
+    const url = new URL('https://householdr.example.org/sign-in?account=deleted');
+    const event = { locals: { flags: { 'sign-in': true } }, url };
+    expect(load(event as unknown as Parameters<typeof load>[0])).toEqual({
+      passwordChanged: false,
+      accountDeleted: true,
+    });
   });
 
   it('sets the session’s cookie and goes to the account’s households', async () => {
