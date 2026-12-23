@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  accounts,
   nextVersion,
   notificationPreferences,
   unsubscribeTokens,
@@ -26,6 +27,9 @@ interface UnsubscribeContext {
 /**
  * A new unsubscribe link's token for `account`, for an e-mail sent at `now` (ADR-0014 §6, ADR-0017
  * §4, clarifications): random, stored only as its hash, for 30 days. Expired ones go as it is made.
+ * The account is held before any token, as the new token's foreign key holds it: confirming a new
+ * address holds the account and then drops its tokens, so the other way round the two could wait for
+ * each other.
  */
 export async function newUnsubscribeToken(
   tx: Transaction,
@@ -33,6 +37,11 @@ export async function newUnsubscribeToken(
   now: Temporal.Instant,
 ): Promise<string> {
   const at = new Date(now.epochMilliseconds);
+  await tx
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(eq(accounts.id, account))
+    .for('key share');
   await tx.delete(unsubscribeTokens).where(lte(unsubscribeTokens.expiresAt, at));
   const token = randomBytes(32).toString('base64url');
   await tx.insert(unsubscribeTokens).values({

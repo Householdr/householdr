@@ -7,6 +7,7 @@ import {
   notifications,
   pushSubscriptions,
   sessions,
+  unsubscribeTokens,
   type Database,
   type JobQueue,
   type Jobs,
@@ -17,7 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { recordingLogger, settableFlags } from '../testing';
+import { lockWaits, recordingLogger, settableFlags } from '../testing';
 import {
   morningEmailFailed,
   prepareMorningEmail,
@@ -308,6 +309,31 @@ describe('morningEmailFailed (ADR-0014 §7)', () => {
 });
 
 describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)', () => {
+  it('waits for a change of the account that drops its links, before touching any', async () => {
+    const { h, account, context, job } = await household();
+    h.clock.advance(h.clock.now().until(friday));
+    // An expired link of the account, which goes as the new one is made.
+    await db
+      .insert(unsubscribeTokens)
+      .values({ tokenHash: 'expired', accountId: account, expiresAt: new Date(0) });
+    const changing = await db.$client.connect();
+    let preparing;
+    try {
+      // As confirming a new address does: the account, and then its links.
+      await changing.query('begin');
+      await changing.query('select from auth.accounts where id = $1 for update', [account]);
+      preparing = prepareMorningEmail(context, job);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+      await changing.query('delete from auth.unsubscribe_tokens where account_id = $1', [account]);
+      await changing.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      changing.release(true);
+    }
+    const token = (await preparing)?.unsubscribe;
+    expect(await unsubscribeLinkWorks({ db, clock: h.clock }, token)).toBe(true);
+  });
+
   it('turns every e-mail choice off, once, with the token its e-mail came with', async () => {
     const { h, account, context, job } = await household();
     await choose(account, { channels: { 'plan.drafted': 'email' } });
