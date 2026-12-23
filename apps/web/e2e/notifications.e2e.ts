@@ -11,7 +11,6 @@ import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './
 const flags = {
   'sign-in': true,
   onboarding: true,
-  swaps: true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {

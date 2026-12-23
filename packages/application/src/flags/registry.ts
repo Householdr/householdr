@@ -45,13 +45,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  swaps: {
-    kind: 'release',
-    description:
-      'Swaps on the plan page: offering an open task of this week’s published plan to another member, for one of theirs or nothing, which they accept or decline after each sees what it does to their own balance (ADR-0002 §5).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'push-notifications': {
     kind: 'kill-switch',
     description:

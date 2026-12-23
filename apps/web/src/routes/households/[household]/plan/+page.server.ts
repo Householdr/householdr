@@ -26,12 +26,6 @@ async function householdContext(locals: App.Locals) {
   return { db, clock, ...locals.membership };
 }
 
-/** The same, for swaps, while their release flag is on too (CODE-20). */
-async function swapContext(locals: App.Locals) {
-  if (!locals.flags.swaps) error(404);
-  return householdContext(locals);
-}
-
 /** A completion as page data: its day as `YYYY-MM-DD`, its moment as epoch milliseconds. */
 const completionData = ({ id, day, when, at, doers, loggedBy, mayUndo }: PlanCompletion) => ({
   id,
@@ -61,11 +55,8 @@ const inOrder = <T extends Omit<WeekPlan['unassigned'][number], 'cause'>>(
   );
 };
 
-/**
- * A week's plan as page data: days as `YYYY-MM-DD`, a moment as epoch milliseconds. Offering a task
- * in a swap only while swaps' flag is on (CODE-20).
- */
-const weekData = (plan: WeekPlan | null, swaps: boolean) => {
+/** A week's plan as page data: days as `YYYY-MM-DD`, a moment as epoch milliseconds. */
+const weekData = (plan: WeekPlan | null) => {
   if (!plan) return null;
   const item = (i: Omit<WeekPlan['unassigned'][number], 'cause'>) => ({
     id: i.id,
@@ -81,7 +72,7 @@ const weekData = (plan: WeekPlan | null, swaps: boolean) => {
     // What moving it sends, for a head who may (ADR-0006 §2–§3, ADR-0019 §5).
     move: i.movable ? { version: i.version } : null,
     // Whether the reader may offer it in a swap (ADR-0002 §5).
-    swappable: i.swappable && swaps,
+    swappable: i.swappable,
   });
   return {
     start: plan.start.toString(),
@@ -108,14 +99,13 @@ export const load = (async ({ locals }) => {
   const context = await householdContext(locals);
   const result = await viewPlan(context);
   if (!result.ok) error(403);
-  const { swaps } = locals.flags;
   return {
     household: result.household,
     timeZone: result.timeZone,
-    thisWeek: weekData(result.thisWeek, swaps),
-    nextWeek: weekData(result.nextWeek, swaps),
+    thisWeek: weekData(result.thisWeek),
+    nextWeek: weekData(result.nextWeek),
     mayPublish: result.mayPublish,
-    swaps: swaps ? result.swaps : [],
+    swaps: result.swaps,
     // From the plan, as from the tasks page.
     mayAddOneOffs: result.mayAddOneOffs,
     you: context.member.id,
@@ -212,7 +202,7 @@ export const actions = {
   // Offers a task to another member, for one of theirs or nothing (ADR-0002 §5). The choice is
   // `member:assignment`, the assignment empty for a hand-off.
   propose: async ({ locals, request }) => {
-    const context = await swapContext(locals);
+    const context = await householdContext(locals);
     const form = await request.formData();
     const occurrence = field(form, 'occurrence');
     const [to = '', take = ''] = field(form, 'choice').split(':');
@@ -241,7 +231,7 @@ export const actions = {
 
   // Accepts or declines a swap proposed to the member, or to a profile a head acts for.
   answer: async ({ locals, request }) => {
-    const context = await swapContext(locals);
+    const context = await householdContext(locals);
     const form = await request.formData();
     const accept = field(form, 'answer') === 'accept';
     const swap = field(form, 'swap');
