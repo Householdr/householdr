@@ -1866,6 +1866,10 @@
     "note": "Who sees what the reader sets here (ADR-0018 §3). “This pattern” is when they are usually at home.",
     "needsReview": ["nl"]
   },
+  "pattern.seen-child": {
+    "note": "As pattern.seen-you, for a child with an account of their own: heads manage when a child is usually at home (ADR-0018 §4).",
+    "needsReview": ["nl"]
+  },
   "pattern.seen": {
     "note": "Who sees what a head sets here for {name}, a child or a member without an account (ADR-0018 §3). Heads are the members who run the household.",
     "needsReview": ["nl"]

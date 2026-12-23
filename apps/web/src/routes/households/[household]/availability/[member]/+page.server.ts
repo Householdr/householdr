@@ -32,6 +32,7 @@ export const load = (async ({ locals, params }) => {
   return {
     name,
     self: params.member === context.member.id,
+    child: context.member.role === 'child',
     current: current && {
       id: current.id,
       pattern: patternData(current.pattern),

@@ -587,6 +587,7 @@
   "pattern.title": "When {name} is usually here",
   "pattern.intro": "For someone who isn’t at home all the time, such as a child with two homes or someone who is only here at weekends. Chores go to whoever is here. A change counts from today: a week already planned stays as it is.",
   "pattern.seen-you": "Others only see the days you’re away all day in the next four weeks, never this pattern or its times.",
+  "pattern.seen-child": "Heads can see and change this. Others only see the days you’re away all day in the next four weeks.",
   "pattern.seen": "Heads see this, and {name} if they have an account. Others only see the days {name} is away all day in the next four weeks.",
   "pattern.now": "Now",
   "pattern.always": "Here all the time.",

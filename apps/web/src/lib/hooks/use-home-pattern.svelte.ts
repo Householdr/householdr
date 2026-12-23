@@ -16,9 +16,17 @@ export function useHomePattern(answer: () => unknown) {
     change: () => {
       changedSince = answer();
     },
-    /** Sends a form, keeping its fields. */
-    send: (() =>
-      ({ update }) =>
-        update({ reset: false, refreshAll: true })) satisfies SubmitFunction,
+    /**
+     * Sends a form, keeping its fields. After a preview the focus goes back to where it was (UI-7),
+     * since SvelteKit moves it to the start of the page after every action that succeeds.
+     */
+    send: (({ action }) => {
+      const focused = document.activeElement;
+      return async ({ result, update }) => {
+        await update({ reset: false, refreshAll: true });
+        const previewed = action.search === '?/preview' && result.type === 'success';
+        if (previewed && focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+      };
+    }) satisfies SubmitFunction,
   };
 }

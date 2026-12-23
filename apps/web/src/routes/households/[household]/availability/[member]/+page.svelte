@@ -16,6 +16,11 @@
   const title = $derived(
     data.self ? m['pattern.title-you']() : m['pattern.title']({ name: data.name }),
   );
+  /** Who sees it: heads that of a child, and never that of another adult (ADR-0018 §3–§4). */
+  const seen = $derived.by(() => {
+    if (!data.self) return m['pattern.seen']({ name: data.name });
+    return data.child ? m['pattern.seen-child']() : m['pattern.seen-you']();
+  });
   /** What the form shows: what was sent when it wasn't set, the member's pattern otherwise. */
   const values = $derived(form?.values ?? data.values);
 
@@ -48,7 +53,7 @@
   <div class="flex flex-col gap-2">
     <h1 class="text-2xl font-semibold wrap-break-word">{title}</h1>
     <p>{m['pattern.intro']()}</p>
-    <p>{data.self ? m['pattern.seen-you']() : m['pattern.seen']({ name: data.name })}</p>
+    <p>{seen}</p>
   </div>
   <p role="status" class="empty:hidden">{status}</p>
 
@@ -78,16 +83,18 @@
     {/if}
   </section>
 
+  <!-- The server checks the fields: the browser would also check those that don't show. -->
   <form
     method="POST"
     action="?/set"
+    novalidate
     use:enhance={editor.send}
     oninput={editor.change}
     class="flex flex-col gap-4"
   >
     <input type="hidden" name="loaded" value={data.current?.id ?? ''} />
-    <!-- Made again with what the server sends back. -->
-    {#key values}
+    <!-- Made again once the pattern is another, not after a preview, which would lose the focus. -->
+    {#key data.current?.id}
       <PatternFields {values} {problems} starts={data.starts} locale={data.locale} />
     {/key}
     <!-- Sends the form without setting anything; leads to what it means. -->
