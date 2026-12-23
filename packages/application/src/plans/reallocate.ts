@@ -18,14 +18,17 @@ import {
   type Absence,
   type Availability,
   type AllocationMember,
-  type AllocationTask,
   type PlannedOccurrence,
   type PlanWeek,
+  type UnassignedCause,
   type Window,
 } from '@householdr/domain';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, asc, eq, gt } from 'drizzle-orm';
 import { householdBurdens } from '../burdens/household-burdens';
 import { balancesOf } from '../ledger/balances';
+import { rulesByTask } from '../tasks/task-rules';
+import { allocationTasks } from './allocation-tasks';
+import { carriedLinks } from './carried-links';
 import { fairPortions } from './fair-portions';
 import { awayIn, type Planning } from './planning';
 
@@ -89,11 +92,15 @@ export async function reallocateLeaver(tx: Transaction, moment: Moment, memberId
   const published = await tx
     .select(planColumns)
     .from(plans)
-    .where(and(eq(plans.status, 'published'), gt(plans.weekEnd, today.toString())));
+    .where(and(eq(plans.status, 'published'), gt(plans.weekEnd, today.toString())))
+    // This week's first: next week's follows who its linked occurrences went to.
+    .orderBy(asc(plans.weekStart));
+  let given: ReadonlySet<string> = new Set();
   for (const plan of published) {
-    await reallocateIn(tx, moment, plan, memberId, {
+    given = await reallocateIn(tx, moment, plan, memberId, {
       left: (window) => windowLeft(window, moment.now, moment.planning.calendar) ?? null,
       nobody: 'unassigned',
+      givenBefore: given,
     });
   }
 }
@@ -106,11 +113,15 @@ interface Rule {
    */
   left: (window: Window, availability: Availability | undefined) => Window | null | undefined;
   nobody: 'stays' | 'unassigned';
+  /** What it just gave to others in the plan of the week before: a link from one of these counts. */
+  givenBefore?: ReadonlySet<string>;
 }
 
 /**
  * Runs the allocator on member `memberId`'s open occurrences in published plan `plan` that `rule`
- * takes from them, among the others, with the members' loads in the plan as its starting point.
+ * takes from them, among the others, with the members' loads in the plan as its starting point. Two
+ * occurrences a same-person link pairs go to one member when both are taken, and otherwise each goes
+ * on its own (ADR-0001 §7). Gives the occurrences that went to someone.
  */
 async function reallocateIn(
   tx: Transaction,
@@ -118,7 +129,7 @@ async function reallocateIn(
   plan: Plan,
   memberId: string,
   rule: Rule,
-) {
+): Promise<ReadonlySet<string>> {
   const { calendar } = planning;
   const { timeZone } = calendar;
   const rows = await tx
@@ -154,23 +165,25 @@ async function reallocateIn(
 
   const zoned = (at: Date) =>
     Temporal.Instant.fromEpochMilliseconds(at.getTime()).toZonedDateTimeISO(timeZone);
-  const unassign: string[] = [];
-  const affected = rows.flatMap((row) => {
-    if (row.memberId !== memberId || row.status !== 'open') return [];
-    const window = { start: zoned(row.windowStart), end: zoned(row.windowEnd) };
-    const left = rule.left(window, availability);
-    if (left === null) unassign.push(row.id);
-    if (!left) return [];
+  const unassign: { id: string; cause: UnassignedCause }[] = [];
+  const planned = rows.map((row) => {
     const date = Temporal.PlainDate.from(row.date);
     const occurrence: PlannedOccurrence = {
       id: occurrenceId(row.taskId, date),
       task: row.taskId,
       date,
-      window: left,
+      window: { start: zoned(row.windowStart), end: zoned(row.windowEnd) },
     };
-    return [{ row, occurrence }];
+    return { row, occurrence };
   });
-  if (affected.length === 0 && unassign.length === 0) return;
+  const affected = planned.flatMap(({ row, occurrence }) => {
+    if (row.memberId !== memberId || row.status !== 'open') return [];
+    const left = rule.left(occurrence.window, availability);
+    if (left === null) unassign.push({ id: row.id, cause: 'nobody eligible' });
+    if (!left) return [];
+    return [{ row, occurrence: { ...occurrence, window: left } }];
+  });
+  if (affected.length === 0 && unassign.length === 0) return new Set();
 
   const loads = new Map<string, number>();
   for (const row of rows) {
@@ -183,22 +196,28 @@ async function reallocateIn(
     .map((member) => ({ ...member, load: loads.get(member.id) ?? 0 }));
   const durations = new Map(affected.map(({ row }) => [row.taskId, row.duration]));
   const burdenOf = await householdBurdens(tx, householdDate(now, timeZone));
+  const rules = await rulesByTask(tx);
+  const wholePlan = planned.map(({ occurrence }) => occurrence);
+  const { givenBefore } = rule;
   const allocation = allocate({
     week: week.start,
     calendar,
     rebalanceRate: rebalanceRates[planning.rebalance],
     members: others,
-    // As when drafting: each member's own burden, from their answers in the comparison game
-    // (ADR-0003 §1–§4).
-    tasks: Array.from(durations, ([id, duration]): AllocationTask => ({
-      id,
-      duration,
-      burden: new Map(others.map((member) => [member.id, burdenOf(id, member.id)])),
-      constraints: new Map(),
-    })),
+    // As when drafting, by the rules heads have set now: the plan doesn't keep those it was drafted
+    // by, and nobody is given a task that isn't for them any more.
+    tasks: allocationTasks(
+      Array.from(durations, ([id, duration]) => ({ id, duration })),
+      others,
+      rules,
+      burdenOf,
+    ),
     occurrences: affected.map(({ occurrence }) => occurrence),
+    plan: wholePlan,
     preAssigned: new Map(),
-    carried: new Map(),
+    carried: givenBefore?.size
+      ? await carriedLinks(tx, week.start, timeZone, rules, wholePlan, (id) => givenBefore.has(id))
+      : new Map(),
   });
   const rowOf = new Map(affected.map(({ row, occurrence }) => [occurrence.id, row.id]));
   const idOf = (occurrence: string) => {
@@ -218,20 +237,23 @@ async function reallocateIn(
       .where(eq(assignments.id, idOf(given.occurrence)));
   }
   if (rule.nobody === 'unassigned') {
-    unassign.push(...allocation.unassigned.map(({ occurrence }) => idOf(occurrence)));
+    for (const { occurrence, cause } of allocation.unassigned) {
+      unassign.push({ id: idOf(occurrence), cause });
+    }
   }
-  for (const id of unassign) {
+  for (const { id, cause } of unassign) {
     await tx
       .update(assignments)
       .set({
         memberId: null,
         cost: null,
         reason: null,
-        unassignedCause: 'nobody eligible',
+        unassignedCause: cause,
         version: nextVersion(assignments),
       })
       .where(eq(assignments.id, id));
   }
+  return new Set(allocation.assignments.map(({ occurrence }) => occurrence));
 }
 
 /**

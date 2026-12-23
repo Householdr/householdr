@@ -1,8 +1,9 @@
 import { accounts, inHousehold, members, parentalConsents, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { asc } from 'drizzle-orm';
+import { asc, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { recordingLogger } from '../testing';
 import { deleteProfile } from './delete-profile';
 import { deleteExpiredConsents } from './expired-consents';
 
@@ -10,10 +11,11 @@ import { deleteExpiredConsents } from './expired-consents';
 // real database (TEST-11) with fixed dates (TEST-2).
 
 let db: Database;
+let owner: Database;
 let close: () => Promise<void>;
 let givenBy: string;
 beforeAll(async () => {
-  ({ db, close } = await testDatabase());
+  ({ db, owner, close } = await testDatabase());
   const [account] = await db
     .insert(accounts)
     .values({ name: 'Pat', email: 'pat@example.org', culture: 'en-BE' })
@@ -55,7 +57,11 @@ const household = async (...names: string[]) => {
   return { h, children, remove };
 };
 
-const at = (moment: string) => ({ db, clock: { now: () => Temporal.Instant.from(moment) } });
+const at = (moment: string) => ({
+  db,
+  clock: { now: () => Temporal.Instant.from(moment) },
+  logger: recordingLogger(),
+});
 
 /** Whose consent records household `householdId` keeps: a deleted child's name, or null. */
 const kept = async (householdId: string) => {
@@ -125,5 +131,39 @@ describe('deleteExpiredConsents (ADR-0012 §5, clarifications)', () => {
     expect(await kept(householdId)).toEqual(['Kim']);
     await deleteExpiredConsents(at('2027-10-09T08:00:00Z'));
     expect(await kept(householdId)).toEqual([]);
+  });
+
+  it('goes on to the others after an error in one household, logs it, and fails at the end (CODE-3)', async () => {
+    const all = [await household('Kim'), await household('Kim'), await household('Kim')];
+    for (const { children, remove } of all) await remove(children[0]);
+    const [one = '', two = '', three = ''] = all.map(({ h }) => h.householdId);
+    // Whichever comes first, one that fails comes before another.
+    const failing = [one, two];
+    await owner.execute(
+      sql.raw(`
+        create function refuse_deletion() returns trigger language plpgsql as $$ begin
+          if old.household_id in ('${failing.join("', '")}') then raise 'Not deleted.'; end if;
+          return old;
+        end $$;
+        create trigger refuse_deletion before delete on parental_consents
+          for each row execute function refuse_deletion();`),
+    );
+    const context = at('2027-10-09T08:00:00Z');
+    try {
+      await expect(deleteExpiredConsents(context)).rejects.toThrow(
+        /^expired-consents\.failed: 2 of \d+ households$/,
+      );
+    } finally {
+      await owner.execute(sql`drop function refuse_deletion cascade`);
+    }
+    expect(await kept(three)).toEqual([]);
+    expect(await kept(one)).toEqual(['Kim']);
+    expect(context.logger.lines.map(({ level, event }) => [level, event])).toEqual([
+      ['error', 'expired-consents.failed'],
+      ['error', 'expired-consents.failed'],
+    ]);
+    expect(new Set(context.logger.lines.map(({ fields }) => fields.household))).toEqual(
+      new Set(failing),
+    );
   });
 });

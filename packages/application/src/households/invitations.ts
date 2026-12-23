@@ -177,7 +177,20 @@ export async function acceptInvitation(
   if (!found) return { ok: false, error: 'expired' };
   const now = new Date(context.clock.now().epochMilliseconds);
   return inHousehold(context.db, found.householdId, async (tx) => {
-    // Locked, so that of two people accepting the same link at once only one gets it.
+    // The profile first, as inviting it again does: the two would otherwise wait for each other in
+    // a circle.
+    const [invited] = await tx
+      .select({ memberId: invitations.memberId })
+      .from(invitations)
+      .where(eq(invitations.tokenHash, found.tokenHash));
+    if (!invited) return { ok: false, error: 'expired' } as const;
+    await tx
+      .select({ id: members.id })
+      .from(members)
+      .where(eq(members.id, invited.memberId))
+      .for('update');
+    // Read again once it is held, and locked, so that of two people accepting the same link at once
+    // only one gets it.
     const [invitation] = await tx
       .select({ memberId: invitations.memberId, expiresAt: invitations.expiresAt })
       .from(invitations)

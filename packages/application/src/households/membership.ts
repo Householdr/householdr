@@ -120,38 +120,43 @@ export async function accountHouseholdList(
   return list.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
-/** Whether the account is a head of any of its households ("head" as ADR-0010 §3 means it). */
-async function headAnywhere(context: HouseholdsContext, accountId: string) {
-  return (await accountHouseholdList(context, accountId)).some(({ role }) => role === 'head');
+/**
+ * Whether the account is a head of any of its households ("head" as ADR-0010 §3 means it). Read in
+ * `tx`, so it needs no second connection, and one household after another, as each is read under
+ * its own row-level security.
+ */
+async function headAnywhere(tx: Transaction, accountId: string) {
+  for (const id of await accountHouseholds(tx, accountId)) {
+    const [member] = await inHousehold(tx, id, (joined) =>
+      joined.select({ role: members.role }).from(members).where(eq(members.accountId, accountId)),
+    );
+    if (member?.role === 'head') return true;
+  }
+  return false;
 }
 
 /**
  * Whether the account may turn TOTP off: a head of any of its households must keep two factors,
- * so one without a passkey is refused (ADR-0010 §3). Its sign-in methods are read in `tx`, the
- * transaction that turns it off, once it holds the account's row.
+ * so one without a passkey is refused (ADR-0010 §3). It is all read in `tx`, the transaction that
+ * turns it off, once it holds the account's row.
  */
-export async function mayTurnOffTwoFactor(
-  context: HouseholdsContext,
-  accountId: string,
-  tx: Transaction,
-): Promise<boolean> {
-  const head = await headAnywhere(context, accountId);
+export async function mayTurnOffTwoFactor(accountId: string, tx: Transaction): Promise<boolean> {
+  const head = await headAnywhere(tx, accountId);
   return mayTurnOffTotp(await signInMethods(tx, accountId), head);
 }
 
 /**
  * Whether the account may remove its passkey `passkeyId`: a head of any of its households must keep
  * two factors, so one left with neither another passkey nor a password with TOTP is refused
- * (ADR-0010 §3, clarification). Its sign-in methods are read in `tx`, the transaction that removes
- * it, once it holds the account's row.
+ * (ADR-0010 §3, clarification). It is all read in `tx`, the transaction that removes it, once it
+ * holds the account's row.
  */
 export async function mayRemoveAccountPasskey(
-  context: HouseholdsContext,
   accountId: string,
   passkeyId: string,
   tx: Transaction,
 ): Promise<boolean> {
-  const head = await headAnywhere(context, accountId);
+  const head = await headAnywhere(tx, accountId);
   return mayRemovePasskey(await signInMethods(tx, accountId, passkeyId), head);
 }
 

@@ -70,6 +70,58 @@ describe('stdoutLogger (ADR-0008 §13)', () => {
     });
   });
 
+  /** As Drizzle reports a query that failed. */
+  const failedQuery = (cause: Error) =>
+    new Error(
+      'Failed query: select "id" from "members" where "name" = $1\nparams: Robin\nparams: x',
+      { cause },
+    );
+  /** As the PostgreSQL client reports the database's own error. */
+  const databaseError = (code: string) =>
+    Object.assign(new Error('duplicate key'), {
+      name: 'error',
+      code,
+      detail: 'Key (name)=(Robin) already exists.',
+    });
+  const query = 'Failed query: select "id" from "members" where "name" = $1';
+
+  it('logs a failed query without its parameters, with its cause’s name and PostgreSQL code only', () => {
+    const { lines, logger } = logged();
+    logger.error('job.failed', {}, failedQuery(databaseError('23505')));
+    expect(lines).toEqual([
+      {
+        time: '2026-10-08T07:40:00.000Z',
+        level: 'error',
+        event: 'job.failed',
+        error: 'Error',
+        message: query,
+        cause: 'error',
+        code: '23505',
+      },
+    ]);
+  });
+
+  it('logs the first cause of an error with nested causes', () => {
+    const { lines, logger } = logged();
+    const failed = failedQuery(databaseError('40P01'));
+    logger.error('job.failed', {}, new Error(`No plan: ${failed.message}`, { cause: failed }));
+    expect(lines[0]).toMatchObject({ message: `No plan: ${query}`, cause: 'error', code: '40P01' });
+  });
+
+  it('keeps the whole message of an error that isn’t from a query, and only its cause’s name', () => {
+    const { lines, logger } = logged();
+    const cause = Object.assign(new TypeError('for Robin'), { code: 'ERR_INVALID_URL' });
+    logger.error('job.failed', {}, new RangeError('Not sent\nparams: none', { cause }));
+    expect(lines[0]).toEqual({
+      time: '2026-10-08T07:40:00.000Z',
+      level: 'error',
+      event: 'job.failed',
+      error: 'RangeError',
+      message: 'Not sent\nparams: none',
+      cause: 'TypeError',
+    });
+  });
+
   it('does not let a field stand in for the time, level or event', () => {
     const { lines, logger } = logged();
     logger.info('real', { event: 'forged', level: 'error', time: 'never' });

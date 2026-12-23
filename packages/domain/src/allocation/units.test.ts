@@ -104,4 +104,18 @@ describe('allocationUnits (ADR-0001 §7)', () => {
     ]);
     expect(ids(allocationUnits(week, chain))).toEqual([['a', 'b', 'c']]);
   });
+
+  it('pairs some of a plan’s occurrences as the whole plan does', () => {
+    const plan = [
+      occurrence('cook-thu', 'cook', '2026-10-15T18:00'),
+      occurrence('dishes-thu', 'dishes', '2026-10-15T19:00'),
+      occurrence('cook-fri', 'cook', '2026-10-16T18:00'),
+      occurrence('dishes-fri', 'dishes', '2026-10-16T19:00'),
+    ];
+    const some = plan.filter((o) => o.id !== 'dishes-thu');
+    expect(ids(allocationUnits(some, new Map([['cook', 'dishes']]), plan))).toEqual([
+      ['cook-thu'],
+      ['cook-fri', 'dishes-fri'],
+    ]);
+  });
 });

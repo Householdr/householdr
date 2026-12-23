@@ -15,7 +15,7 @@ import { planningOf } from '../plans/planning';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
-import { settableClock, settableFlags } from '../testing';
+import { recordingLogger, settableClock, settableFlags } from '../testing';
 import { householdActivity } from './activity';
 import { correctProfile } from './correct-profile';
 import { viewHousehold } from './membership';
@@ -201,7 +201,13 @@ describe('startHousehold on the week start day (ADR-0007 §3)', () => {
     // whole week (ADR-0006 §2).
     const tick = async (at: string) => {
       const clock = settableClock(Temporal.Instant.from(at));
-      await queueDuePlanSteps({ db, clock, queue, flags: settableFlags() });
+      await queueDuePlanSteps({
+        db,
+        clock,
+        queue,
+        flags: settableFlags(),
+        logger: recordingLogger(),
+      });
       const jobs = await queue.fetch<{ household: string; week: string }>('plan-draft', {
         batchSize: 100,
       });

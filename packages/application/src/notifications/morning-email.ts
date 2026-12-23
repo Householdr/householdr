@@ -11,6 +11,8 @@ import {
 } from '@householdr/db';
 import { channelsFor, emailTime, isTooLate, type NotificationKind } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
+import { eachHousehold } from '../households/each-household';
+import type { Logger } from '../ports';
 import { savedOf, type SavedPreferences } from './preferences';
 import { workingPush, type PushDeliveryContext } from './push-delivery';
 import { newUnsubscribeToken } from './unsubscribe';
@@ -37,13 +39,17 @@ const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.ge
  * Queues a job for each member whose morning e-mail from a household is due, while it is released
  * (ADR-0014 §5, clarification, CODE-20): the member has a notification it may still take, and their
  * quiet hours ended since it came, in the household's time zone. Each is keyed by its member, so a
- * tick that runs twice queues it once (CODE-19).
+ * tick that runs twice queues it once (CODE-19). One household's error doesn't keep the others'
+ * e-mails from being queued (`eachHousehold`).
  */
-export async function queueDueEmails(context: MorningEmailContext & { queue: JobQueue }) {
+export async function queueDueEmails(
+  context: MorningEmailContext & { queue: JobQueue; logger: Logger },
+) {
   if (!context.flags.isOn('morning-email')) return;
   const now = context.clock.now();
-  for (const household of await startedHouseholds(context.db)) {
-    await inHousehold(context.db, household, async (tx) => {
+  const failure = { logger: context.logger, event: 'morning-emails.failed' };
+  await eachHousehold(await startedHouseholds(context.db), failure, (household) =>
+    inHousehold(context.db, household, async (tx) => {
       const [zone] = await tx.select({ timeZone: households.timeZone }).from(households);
       if (!zone) return;
       const waiting = await tx
@@ -69,8 +75,8 @@ export async function queueDueEmails(context: MorningEmailContext & { queue: Job
       for (const member of due) {
         await queueJob(context.queue, tx, 'morning-email', { household, member });
       }
-    });
-  }
+    }),
+  );
 }
 
 /** A morning e-mail to send now: to whom, and what it says, for the worker to write. */

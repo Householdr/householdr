@@ -9,8 +9,18 @@ import {
   type Database,
   type Jobs,
 } from '@householdr/application';
-import { recordingMailer, settableClock, settableFlags } from '@householdr/application/testing';
-import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
+import {
+  recordingLogger,
+  recordingMailer,
+  settableClock,
+  settableFlags,
+} from '@householdr/application/testing';
+import {
+  createTestAccount,
+  setTestTimeZone,
+  startTestHousehold,
+  testSignInContext,
+} from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { workQueues, type WorkerContext } from './index';
 import {
@@ -104,6 +114,45 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
     }
   }, 30_000);
 
+  it('come for the other households when one fails, and the tick’s job is marked as failed (CODE-3)', async () => {
+    const clock = settableClock(Temporal.Instant.from(draftTime));
+    const { db } = test.context;
+    const [one, two, three] = [
+      await started(db, clock),
+      await started(db, clock),
+      await started(db, clock),
+    ];
+    // Whichever comes first, one that fails comes before another.
+    const zone = async (timeZone: string) => {
+      for (const { householdId } of [one, two]) await setTestTimeZone(db, householdId, timeZone);
+    };
+    await zone('No/Such_Zone');
+    const queue = await workQueues({
+      ...test.context,
+      clock,
+      mailer: recordingMailer(),
+      push: null,
+      origin: 'https://householdr.example.org',
+      flags: settableFlags({ plans: true }),
+    });
+    try {
+      await queue.drain('plan-tick');
+      await queue.send('plan-tick', {});
+      await queue.drain('plan-tick');
+      await queue.drain('plan-draft');
+      expect(await nextWeek(three.head)).toBe('draft');
+      const failed = (await queue.findJobs('plan-tick')).filter(({ state }) => state === 'failed');
+      expect(failed.map(({ output }) => output)).toContainEqual(
+        expect.objectContaining({
+          message: expect.stringMatching(/^plan-steps\.failed: 2 of /) as unknown,
+        }),
+      );
+    } finally {
+      await zone('Europe/Brussels');
+      await queue.stop({ graceful: false });
+    }
+  }, 30_000);
+
   it('do nothing while the plans’ flag is off (CODE-20)', async () => {
     const clock = settableClock(Temporal.Instant.from(draftTime));
     const off = { ...test.context, clock, flags: settableFlags() };
@@ -115,7 +164,7 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       origin: 'https://householdr.example.org',
     });
     try {
-      await tickPlans({ ...off, queue });
+      await tickPlans({ ...off, queue, logger: recordingLogger() });
       const waiting = await queue.fetch<Jobs['plan-draft']>('plan-draft', { batchSize: 100 });
       expect(waiting.filter((job) => job.data.household === householdId)).toEqual([]);
       await draftScheduledPlan(off, { household: householdId, week: '2026-10-12' });

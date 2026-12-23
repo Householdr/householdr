@@ -1,6 +1,7 @@
-import { households, inHousehold, members } from '@householdr/db';
+import { inHousehold, members } from '@householdr/db';
 import { can, householdDate } from '@householdr/domain';
 import * as v from 'valibot';
+import { planningOf } from '../plans/planning';
 import { name } from './name';
 import { keepConsent, type ConsentingContext } from './parental-consent';
 import { childBirthDate, problemsOf, type ProfileProblem } from './profile-fields';
@@ -41,12 +42,12 @@ export async function addChild(
   if (!can(context.member, { action: 'household.invite' })) {
     return { ok: false, error: 'not-allowed' };
   }
-  const now = context.clock.now();
   const { householdId } = context;
   return inHousehold(context.db, householdId, async (tx) => {
-    const [household] = await tx.select({ timeZone: households.timeZone }).from(households);
-    if (!household) throw new Error('The household of a member is gone.');
-    const parsed = v.safeParse(newChild(householdDate(now, household.timeZone)), input);
+    // As drafting locks it: a plan drafted once they joined counts on them (ADR-0002 §1).
+    const { calendar } = await planningOf(tx, { lock: true });
+    const now = context.clock.now();
+    const parsed = v.safeParse(newChild(householdDate(now, calendar.timeZone)), input);
     if (!parsed.success) {
       return {
         ok: false as const,

@@ -1,9 +1,10 @@
-import { atVersion, households, inHousehold, nextVersion, schedules, tasks } from '@householdr/db';
+import { atVersion, inHousehold, nextVersion, schedules, tasks } from '@householdr/db';
 import { can, scheduleOfAdvanced, type WindowEdge } from '@householdr/domain';
-import { and, eq, notExists } from 'drizzle-orm';
+import { and, eq, ne, notExists } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
+import { planningOf } from '../plans/planning';
 import { storedSchedule } from './stored-schedule';
 import { written } from './stored-task';
 import { areasOf } from './areas';
@@ -68,12 +69,13 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
         ? { ok: false, error: 'conflict', current: now.task }
         : { ok: false, error: 'not-found' };
     };
-    const [household] = await tx.select({ timeZone: households.timeZone }).from(households);
-    if (!household) throw new Error('The household of a member is gone.');
+    // Locked before any task, as removing one locks it: new dates change every task on a schedule,
+    // so two changes that each held a task could wait for the other's in a circle.
+    const { calendar } = await planningOf(tx, { lock: true });
     const found = await readTask(tx, taskId);
     if (!found) return { ok: false, error: 'not-found' };
     const { task: current, schedule } = found;
-    const today = context.clock.now().toZonedDateTimeISO(household.timeZone).toPlainDate();
+    const today = context.clock.now().toZonedDateTimeISO(calendar.timeZone).toPlainDate();
     const kept = {
       start: current.start,
       ...(current.schedule && { schedule: scheduleOfAdvanced(current.schedule) }),
@@ -153,13 +155,19 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
     if (sharing) {
       scheduleId = sharing.id;
     } else if (dates && schedule && !sameRepeat && !ownDates) {
-      // The schedule has its own version (ADR-0019 §5); another task on it may just have changed it.
+      // The schedule has its own version (ADR-0019 §5).
       const [rewritten] = await tx
         .update(schedules)
         .set({ ...storedSchedule(dates), version: nextVersion(schedules) })
         .where(atVersion(schedules, schedule.id, schedule.version))
         .returning({ id: schedules.id });
       if (!rewritten) return conflict();
+      // The dates are part of every task on the schedule, so each is at a new version, and a form
+      // loaded before this change is told of it instead of putting its dates back (ADR-0019 §5).
+      await tx
+        .update(tasks)
+        .set({ version: nextVersion(tasks) })
+        .where(and(eq(tasks.scheduleId, schedule.id), ne(tasks.id, taskId)));
     } else if (dates && (!schedule || (!sameRepeat && ownDates))) {
       const [added] = await tx
         .insert(schedules)

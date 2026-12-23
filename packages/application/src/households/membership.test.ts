@@ -1,10 +1,12 @@
 import {
   accounts,
+  connect,
   credentials,
   inHousehold,
   members,
   passkeys,
   type Database,
+  type Transaction,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
@@ -23,9 +25,10 @@ import {
 // real database (TEST-11).
 
 let db: Database;
+let url: string;
 let close: () => Promise<void>;
 beforeAll(async () => {
-  ({ db, close } = await testDatabase());
+  ({ db, url, close } = await testDatabase());
 });
 afterAll(() => close());
 
@@ -139,10 +142,9 @@ describe('membership (ADR-0017 §2)', () => {
 });
 
 // Each check reads the sign-in methods in the transaction that makes the change (ADR-0010 §3).
-const turnOff = (account: string) =>
-  db.transaction((tx) => mayTurnOffTwoFactor({ db }, account, tx));
+const turnOff = (account: string) => db.transaction((tx) => mayTurnOffTwoFactor(account, tx));
 const removing = (account: string, passkey: string) =>
-  db.transaction((tx) => mayRemoveAccountPasskey({ db }, account, passkey, tx));
+  db.transaction((tx) => mayRemoveAccountPasskey(account, passkey, tx));
 
 describe('mayTurnOffTwoFactor (ADR-0010 §3)', () => {
   /** An account with a password and TOTP on, as anyone who can turn TOTP off has. */
@@ -261,5 +263,37 @@ describe('viewHousehold (ADR-0007 §1, ADR-0018 §3)', () => {
       ok: false,
       error: 'not-allowed',
     });
+  });
+});
+
+describe('the checks before a second factor is taken away', () => {
+  it('need no connection but their transaction’s', async () => {
+    const robin = await newAccount();
+    await household(robin);
+    await household(robin, 'Birch Court');
+    const passkey = await addPasskey(robin);
+    // A pool of their own, all of it in use by the transactions. One that needs another connection
+    // is refused it after a second, instead of waiting for ever.
+    const own = await connect(url);
+    Object.assign(own.db.$client.options, { max: 2, connectionTimeoutMillis: 1000 });
+    try {
+      let begun = 0;
+      let go = () => {};
+      const all = new Promise<void>((resolve) => (go = resolve));
+      const together = <T>(check: (tx: Transaction) => Promise<T>) =>
+        own.db.transaction(async (tx) => {
+          if (++begun === 2) go();
+          await all;
+          return check(tx);
+        });
+      expect(
+        await Promise.all([
+          together((tx) => mayTurnOffTwoFactor(robin, tx)),
+          together((tx) => mayRemoveAccountPasskey(robin, passkey, tx)),
+        ]),
+      ).toEqual([true, false]);
+    } finally {
+      await own.close();
+    }
   });
 });

@@ -282,7 +282,7 @@ export async function turnOffTwoFactor(
     const { totp } = await holdAccount(tx, session.accountId);
     // Already off: nothing changes, and nobody is e-mailed again.
     if (!totp) return { ok: true } as const;
-    if (!(await mayTurnOffTwoFactor(context, session.accountId, tx))) {
+    if (!(await mayTurnOffTwoFactor(session.accountId, tx))) {
       return { ok: false, error: 'head' } as const;
     }
     await tx.delete(twoFactors).where(eq(twoFactors.userId, session.accountId));

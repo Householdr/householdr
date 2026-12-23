@@ -23,7 +23,8 @@ import {
   type NotificationKind,
 } from '@householdr/domain';
 import { and, eq, gt, gte, inArray, isNotNull, lt, lte } from 'drizzle-orm';
-import type { Clock, Flags, PushOutcome, PushTarget } from '../ports';
+import { eachHousehold } from '../households/each-household';
+import type { Clock, Flags, Logger, PushOutcome, PushTarget } from '../ports';
 import { savedOf } from './preferences';
 
 /**
@@ -75,13 +76,17 @@ export async function workingPush(
  * Queues a job for each notification whose push is due, household by household, while push is
  * offered and released (ADR-0014 §7, CODE-20). Each is keyed by its notification, so a tick that
  * runs twice queues it once (CODE-19). Notifications so far are all about plans, which only
- * households past setup have.
+ * households past setup have. One household's error doesn't keep the others' pushes from being
+ * queued (`eachHousehold`).
  */
-export async function queueDuePushes(context: PushDeliveryContext & { queue: JobQueue }) {
+export async function queueDuePushes(
+  context: PushDeliveryContext & { queue: JobQueue; logger: Logger },
+) {
   if (!context.pushOffered || !context.flags.isOn('push-notifications')) return;
   const now = asDate(context.clock.now());
-  for (const household of await startedHouseholds(context.db)) {
-    await inHousehold(context.db, household, async (tx) => {
+  const failure = { logger: context.logger, event: 'pushes.failed' };
+  await eachHousehold(await startedHouseholds(context.db), failure, (household) =>
+    inHousehold(context.db, household, async (tx) => {
       const due = await tx
         .select({ id: notifications.id })
         .from(notifications)
@@ -89,8 +94,8 @@ export async function queueDuePushes(context: PushDeliveryContext & { queue: Job
       for (const { id } of due) {
         await queueJob(context.queue, tx, 'notification-push', { household, notification: id });
       }
-    });
-  }
+    }),
+  );
 }
 
 /** A push to send now: to whom, where, and what it says, for the worker to write. */
@@ -111,11 +116,11 @@ const noPush = (tx: Transaction, id: string) =>
 
 /**
  * Decides a notification's push, now that it is due (ADR-0014 §3–§5, §7, clarifications), and
- * returns it to send, or null. None while push isn't offered or released, for a member who chose
- * no push or has no device with it on, a day after the notification, or over the daily ceiling:
- * the notification stays in the list. One due in quiet hours waits until they end, in the
- * household's time zone. A push to send is taken off the notification first, so a job that runs
- * again never sends it twice (ADR-0014 §7).
+ * returns it to send, or null. None while push isn't offered or released, for a member who has no
+ * account any more, chose no push or has no device with it on, a day after the notification, or
+ * over the daily ceiling: the notification stays in the list. One due in quiet hours waits until
+ * they end, in the household's time zone. A push to send is taken off the notification first, so a
+ * job that runs again never sends it twice (ADR-0014 §7).
  */
 export async function preparePush(
   context: PushDeliveryContext,
@@ -137,7 +142,7 @@ export async function preparePush(
       })
       .from(notifications)
       .innerJoin(members, eq(members.id, notifications.memberId))
-      .innerJoin(accounts, eq(accounts.id, members.accountId))
+      .leftJoin(accounts, eq(accounts.id, members.accountId))
       .innerJoin(households, eq(households.id, notifications.householdId))
       .innerJoin(
         plans,
@@ -148,7 +153,12 @@ export async function preparePush(
       )
       .where(and(eq(notifications.id, job.notification), lte(notifications.pushAfter, asDate(now))))
       .for('update', { of: notifications });
-    if (!row?.account) return null;
+    if (!row) return null;
+    // Whom it is for left or lost their account while it was held: nobody to send it to.
+    if (row.account === null || row.culture === null) {
+      await noPush(tx, job.notification);
+      return null;
+    }
     const notifiedAt = Temporal.Instant.fromEpochMilliseconds(row.at.getTime());
     if (!context.pushOffered || !context.flags.isOn('push-notifications')) {
       await noPush(tx, job.notification);
