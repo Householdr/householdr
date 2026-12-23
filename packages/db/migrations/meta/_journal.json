@@ -558,15 +558,36 @@
     {
       "idx": 79,
       "version": "7",
-      "when": 1798038144774,
-      "tag": "0079_security-records",
+      "when": 1798039184424,
+      "tag": "0079_head-proposals",
       "breakpoints": true
     },
     {
       "idx": 80,
       "version": "7",
-      "when": 1798041497536,
-      "tag": "0080_device-sign-in",
+      "when": 1798041265242,
+      "tag": "0080_setup-step",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798042102578,
+      "tag": "0081_security-records",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798042705489,
+      "tag": "0082_guardianship-notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798043598276,
+      "tag": "0083_device-sign-in",
       "breakpoints": true
     }
   ]

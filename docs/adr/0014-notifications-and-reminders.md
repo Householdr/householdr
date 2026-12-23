@@ -133,11 +133,28 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > words as for any swap that no longer applies, and names nobody. A head who proposed it themselves
 > isn't told, as it was their own action.
 
+> **Clarification (2026-12-23):** *your swap answered* also goes to the proposer when the swap closes
+> as it is accepted because one of its tasks may no longer go to them
+> ([ADR-0002](0002-balance-ledger.md) §5, clarification). The notice of a swap that closes says only
+> that the offer no longer applies, and gives no reason, whatever closed it. This replaces "one of its
+> tasks changed" above, which isn't true of every swap that closes.
+
 > **Clarification (2026-12-23):** while the operator has **suspended** an account
 > ([ADR-0018](0018-household-safety.md) §8, clarification), nothing is sent to it, by push or by
 > e-mail, and what was waiting to be sent is dropped. That is an exception to the rows marked **No**,
 > including the notice that an account was unlinked from a profile
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §5).
+
+> **Clarification (2026-12-23):** *asked to become head* doesn't say who asks: the household's page
+> does. What is still waiting to be sent is dropped once the proposal is no longer open.
+
+> **Clarification (2026-12-23):** when a child's profile without an account becomes an adult's, its
+> other guardians in the household are told **in the app only**, without a choice
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)).
+
+> **Clarification (2026-12-23):** a **recovery with a code** and the end of an account's link to a
+> profile through a **new invitation** are each a security e-mail to that account's address
+> ([ADR-0030](0030-recovery-codes-for-every-account.md) §1, §3).
 
 ### 3. Preferences
 

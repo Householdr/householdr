@@ -65,32 +65,32 @@
         <p class="mt-2 text-sm text-muted-foreground">{leave.naming}</p>
       </fieldset>
     {/if}
-    <fieldset
-      class="flex min-w-0 flex-col gap-2"
-      aria-describedby={leave.closes ? undefined : 'shown-as-hint'}
-    >
-      <legend class="mb-2 font-semibold">{m['leave.shown-as']()}</legend>
-      {#each leave.options as option (option.value)}
-        <!-- The label around the radio makes the whole line its target (UI-8). -->
-        <label class="flex min-h-11 items-center gap-3">
-          <input
-            id={option.id}
-            type="radio"
-            name="shownAs"
-            value={option.value}
-            required
-            checked={chosen === option.value}
-            class="size-5 shrink-0 accent-primary"
-          />
-          <span class="wrap-break-word">{option.label}</span>
-        </label>
-      {/each}
-      {#if !leave.closes}
+    {#if leave.closes}
+      <!-- Nobody can open the household any more, so there is nothing to choose (ADR-0018 §2). -->
+      <input type="hidden" name="shownAs" value="former member" />
+    {:else}
+      <fieldset class="flex min-w-0 flex-col gap-2" aria-describedby="shown-as-hint">
+        <legend class="mb-2 font-semibold">{m['leave.shown-as']()}</legend>
+        {#each leave.options as option (option.value)}
+          <!-- The label around the radio makes the whole line its target (UI-8). -->
+          <label class="flex min-h-11 items-center gap-3">
+            <input
+              id={option.id}
+              type="radio"
+              name="shownAs"
+              value={option.value}
+              required
+              checked={chosen === option.value}
+              class="size-5 shrink-0 accent-primary"
+            />
+            <span class="wrap-break-word">{option.label}</span>
+          </label>
+        {/each}
         <p id="shown-as-hint" class="mt-2 text-sm text-muted-foreground">
           {m['leave.shown-as-hint']()}
         </p>
-      {/if}
-    </fieldset>
+      </fieldset>
+    {/if}
     <Button type="submit" variant="destructive" class="w-full">
       {leave.closes ? m['leave.submit-closes']() : m['leave.submit']()}
     </Button>

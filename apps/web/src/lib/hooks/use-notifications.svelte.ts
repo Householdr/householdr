@@ -76,8 +76,14 @@ export function useNotifications(
         return m['notifications.membership-ended']({
           member: about.member ?? m['activity.former-member'](),
         });
+      case 'guardianship.ended':
+        return m['notifications.guardianship-ended']({
+          member: about.member ?? m['activity.former-member'](),
+        });
       case 'head.named':
         return m['notifications.head-named']();
+      case 'head.proposed':
+        return m['notifications.head-proposed']();
       case 'reminder.due': {
         // Their tasks were removed since.
         if (about.tasks.length === 0) return m['notifications.reminder-gone']();

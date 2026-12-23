@@ -252,7 +252,7 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
     expect(await h.inIt((tx) => tx.select().from(invitations))).toEqual([]);
   });
 
-  it('makes a child an adult without a birth date, and never changes its guardians (ADR-0018 §6)', async () => {
+  it('makes a child an adult without a birth date or guardians, and the head who makes them a child again their guardian (ADR-0029)', async () => {
     const h = await plannedHousehold(db);
     // 18 today.
     const kim = await profile(h, 'Kim', { birthDate: '2008-10-08' });
@@ -265,17 +265,18 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
     );
     expect(await correct(h.head, kim, { name: 'Kim', role: 'adult' })).toEqual({ ok: true });
     expect(await stored(h, kim)).toMatchObject({ role: 'adult', birthDate: null });
+    expect(await guardiansOf(h, kim)).toEqual([]);
     const back = { name: 'Kim', role: 'child', birthDate: '2016-03-01', consent: true, version: 2 };
     expect(await correct(h.head, kim, back)).toEqual({ ok: true });
-    expect(await guardiansOf(h, kim)).toEqual([{ accountId: alex }]);
+    expect(await guardiansOf(h, kim)).toEqual([{ accountId: await accountOf(h, h.robin) }]);
   });
 
-  it('never makes a child under 18 an adult, by the birth date kept, not one sent (§6, clarification)', async () => {
+  it('never makes a child an adult while the birth date kept, and any sent, says under 18 (§6, clarification)', async () => {
     const h = await plannedHousehold(db);
     // 18 tomorrow.
     const kim = await profile(h, 'Kim', { birthDate: '2008-10-09' });
     const adult = { name: 'Kimi', role: 'adult' };
-    for (const sent of [adult, { ...adult, birthDate: '1990-03-01' }]) {
+    for (const sent of [adult, { ...adult, birthDate: '2010-03-01' }]) {
       expect(await correct(h.head, kim, sent)).toEqual({
         ok: false,
         error: 'invalid',
@@ -306,9 +307,11 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
     expect(await refused({ birthDate: '' })).toEqual(['birthDate']);
     expect(await refused({ birthDate: '2016-02-30' })).toEqual(['birthDate']);
     expect(await refused({ birthDate: '2026-10-09' })).toEqual(['birthDate']);
-    // 18 today.
-    expect(await refused({ birthDate: '2008-10-08' })).toEqual(['adult']);
     expect(await refused({ birthDate: '2008-10-09' })).toEqual({ ok: true });
+    // 18 today: an adult already isn't made a child with it.
+    const sam = await profile(h, 'Sam');
+    const sent = { name: 'Sam', role: 'child', birthDate: '2008-10-08', consent: true };
+    expect(await correct(h.head, sam, sent)).toMatchObject({ problems: ['adult'] });
   });
 
   it('changes nothing of a child with an account, until managed accounts are built', async () => {

@@ -31,7 +31,9 @@
     <p>{m['remove.logged']()}</p>
   {/if}
 
-  {#if data.confirm}
+  {#if data.guarded}
+    <p>{m['profile.guarded']({ name: data.name })}</p>
+  {:else if data.confirm}
     <!-- Deleting a profile needs a recent sign-in (ADR-0010 §6). -->
     <p>{m['remove.confirm']()}</p>
     <a

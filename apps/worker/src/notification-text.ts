@@ -86,8 +86,15 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       const member = about.member ?? m['activity.former-member']({}, say);
       return m['notifications.membership-ended']({ member }, say);
     }
+    case 'guardianship.ended': {
+      // Only in the guardians' lists (ADR-0029); said as the list says it.
+      const member = about.member ?? m['activity.former-member']({}, say);
+      return m['notifications.guardianship-ended']({ member }, say);
+    }
     case 'head.named':
       return m['notifications.head-named']({}, say);
+    case 'head.proposed':
+      return m['notifications.head-proposed']({}, say);
     case 'reminder.due': {
       if (about.tasks.length === 0) return m['notifications.reminder-gone']({}, say);
       const locale = localeOf(culture);
@@ -133,6 +140,7 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
     case 'plan.published':
     case 'plan.changed':
     case 'head.named':
+    case 'head.proposed':
       return about;
     case 'swap.closed':
       return { ...about, give: cutTask(about.give) };
@@ -153,6 +161,7 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
         tasks: about.tasks.map(({ until, ...task }) => ({ ...cutTask(task), until })),
       };
     case 'membership.ended':
+    case 'guardianship.ended':
       return { ...about, member: about.member === null ? null : cut(about.member, nameLength) };
   }
 }

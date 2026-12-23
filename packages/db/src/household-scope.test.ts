@@ -818,6 +818,7 @@ describe('every household-owned table (CODE-17)', () => {
       'comparisons',
       'completion_credits',
       'completions',
+      'head_proposals',
       'households',
       'invitations',
       'ledger_entries',

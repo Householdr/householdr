@@ -7,6 +7,7 @@ import {
   completionCredits,
   completions,
   credentials,
+  headProposals,
   households,
   inHousehold,
   ledgerEntries,
@@ -126,7 +127,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.households': {
     in: 'name',
-    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now closed_at draft_hours publish_hours rebalance version',
+    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at draft_hours publish_hours rebalance version',
     why: 'the household’s settings, not the person’s',
   },
   'public.members': {
@@ -182,6 +183,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.swaps': {
     in: 'from_member to_member give take status proposed_at answered_at',
+    out: 'id household_id',
+    why: 'ids',
+  },
+  'public.head_proposals': {
+    in: 'member_id proposed_by steps_down',
     out: 'id household_id',
     why: 'ids',
   },
@@ -458,6 +464,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         endsAt: new Date('2026-10-08T22:00:00Z'),
       });
       await tx.insert(taskConstraints).values({ ...own, taskId: windows, constraint: 'excluded' });
+      await tx.insert(headProposals).values({ ...own, proposedBy: h.robin, stepsDown: true });
       await tx
         .insert(comparisons)
         .values({ ...own, harderTaskId: windows, easierTaskId: h.dishes, answeredAt: at });
@@ -499,6 +506,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
       },
       absences: [{ firstDay: '2026-12-24', lastDay: '2026-12-26' }],
       unavailable: [{ firstDay: '2026-10-08', lastDay: '2026-10-08' }],
+      headProposals: [{ from: { name: 'Robin' }, to: { me: true }, stepsDown: true }],
       constraints: [{ task: 'Windows', constraint: 'excluded' }],
       oneOffTasksAdded: [{ task: 'Fix the shelf', date: '2026-10-20', deadline: '2026-10-22' }],
       completions: [

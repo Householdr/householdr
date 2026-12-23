@@ -39,11 +39,13 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
     expect(categoryOf('swap.declined')).toBe('swaps');
     expect(categoryOf('swap.closed')).toBe('swaps');
     expect(categoryOf('head.named')).toBe('head');
+    expect(categoryOf('head.proposed')).toBe('head');
     expect(categoryOf('reminder.due')).toBe('reminders');
   });
 
   it('leaves a member no longer in the household to the catalogue: in the app only (ADR-0018 §8)', () => {
     expect(isChosen('membership.ended')).toBe(false);
+    expect(isChosen('guardianship.ended')).toBe(false);
     expect(isChosen('plan.changed')).toBe(true);
   });
 

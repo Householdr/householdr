@@ -4,14 +4,18 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
   import QrCode from '#lib/components/QrCode.svelte';
+  import SetupContinue from '#lib/components/SetupContinue.svelte';
+  import SetupStep from '#lib/components/SetupStep.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { useCopy } from '#lib/hooks/use-copy.svelte.js';
+  import { useHeadProposals } from '#lib/hooks/use-head-proposals.svelte.js';
   import { useShare } from '#lib/hooks/use-share.svelte.js';
   import { dayAndTime, weekDay } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { NewChildProblem, Role } from '@householdr/application';
+  import { setupStepCount } from '@householdr/domain';
   import type { PageProps } from './$types';
 
   let { data, form, params }: PageProps = $props();
@@ -39,6 +43,11 @@
     if (form?.link && clipboard.copied === form.link) return m['household.copied']();
     return '';
   });
+
+  const proposals = useHeadProposals(
+    () => ({ ...data, form }),
+    (id) => nameOf(id),
+  );
 
   /** What answering the last head's naming did, or why it didn't (ADR-0018 §2, clarification). */
   const headStatus = $derived.by(() => {
@@ -109,6 +118,46 @@
     </section>
   {/if}
 
+  <p role="status" class="wrap-break-word empty:hidden">{proposals.status}</p>
+
+  <!-- A head asks them to become head too: they accept or decline (ADR-0010 §3, clarification). -->
+  {#if data.askedAsHead}
+    {@const asked = data.askedAsHead}
+    <section aria-labelledby="asked-as-head" class="flex flex-col gap-4 rounded-lg border p-4">
+      <h2 id="asked-as-head" class="text-lg font-semibold">{m['household.asked-title']()}</h2>
+      <p class="wrap-break-word">{m['household.asked']({ name: asked.by })}</p>
+      {#if asked.stepsDown}
+        <p class="wrap-break-word">{m['household.asked-steps-down']({ name: asked.by })}</p>
+      {/if}
+      {#if asked.needsTwoFactors}
+        <p>{m['household.asked-two-factors']()}</p>
+        <a
+          href={resolve('/security')}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['household.two-factors-link']()}
+        </a>
+      {/if}
+      <form
+        method="POST"
+        action="?/answerHeadProposal"
+        use:enhance={proposals.send}
+        class="flex flex-col gap-3"
+      >
+        <!-- Which question this page asks: another one since isn't answered by it. -->
+        <input type="hidden" name="proposal" value={asked.proposal} />
+        {#if !asked.needsTwoFactors}
+          <Button type="submit" name="answer" value="accept" class="w-full">
+            {m['household.accept-head']()}
+          </Button>
+        {/if}
+        <Button type="submit" name="answer" value="decline" variant="outline" class="w-full">
+          {m['household.decline-head']()}
+        </Button>
+      </form>
+    </section>
+  {/if}
+
   <!-- Head powers wait for two factors (ADR-0010 §3, ADR-0018 §2). -->
   {#if data.needsTwoFactors}
     <section aria-labelledby="two-factors" class="flex flex-col gap-2 rounded-lg border p-4">
@@ -124,6 +173,27 @@
       >
         {m['household.two-factors-link']()}
       </a>
+    </section>
+  {/if}
+
+  <!-- Step 2 of setting up is this page's members; from a later one, the way back to it. -->
+  {#if data.setup}
+    <section aria-labelledby="setup" class="flex flex-col gap-4 rounded-lg border p-4">
+      <h2 id="setup" class="text-lg font-semibold">{m['setup.title']()}</h2>
+      {#if data.setup.next === 2}
+        <SetupStep step={2} tasks={data.setup.tasks} household={params.household} />
+        <p>{m['setup.members']()}</p>
+        <SetupContinue step={2} household={params.household} />
+      {:else}
+        <p>{m['setup.reached']({ step: data.setup.next, count: setupStepCount })}</p>
+        <Button
+          href={resolve('/households/[household]/setup', params)}
+          data-sveltekit-reload
+          class="w-full"
+        >
+          {m['setup.resume']()}
+        </Button>
+      {/if}
     </section>
   {/if}
 
@@ -187,6 +257,32 @@
                 ? m['household.correct-own']()
                 : m['household.correct']({ name: member.name })}
             </a>
+          {/if}
+
+          {#if data.flags['head-proposals'] && member.proposable}
+            <a
+              href={resolve('/households/[household]/members/[member]/propose', {
+                household: params.household,
+                member: member.id,
+              })}
+              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+            >
+              {m['household.propose-head']({ name: member.name })}
+            </a>
+          {/if}
+
+          {#if data.flags['head-proposals'] && member.headProposal}
+            <p class="text-sm">{m['household.head-proposed']()}</p>
+            {#if member.headProposal.stepsDown}
+              <p class="text-sm">{m['household.head-proposed-steps-down']()}</p>
+            {/if}
+            <form method="POST" action="?/withdrawHeadProposal" use:enhance>
+              <input type="hidden" name="proposal" value={member.headProposal.id} />
+              <input type="hidden" name="member" value={member.id} />
+              <Button type="submit" variant="outline">
+                {m['household.withdraw-head']({ name: member.name })}
+              </Button>
+            </form>
           {/if}
 
           {#if member.removable}
@@ -436,6 +532,14 @@
     <a href={resolve('/notification-settings')} class="underline underline-offset-4">
       {m['household.notification-settings']()}
     </a>
+    {#if data.mayStepDown}
+      <a
+        href={resolve('/households/[household]/step-down', params)}
+        class="underline underline-offset-4"
+      >
+        {m['household.step-down']()}
+      </a>
+    {/if}
     {#if data.mayLeave}
       <a
         href={resolve('/households/[household]/leave', params)}
