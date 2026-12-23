@@ -77,7 +77,7 @@ const household = async () => {
   const context: MorningEmailContext = {
     db,
     clock: h.clock,
-    flags: settableFlags({ 'morning-email': true, 'push-notifications': true }),
+    flags: settableFlags(),
     pushOffered: true,
   };
   const job = { household: h.householdId, member: h.robin };
@@ -147,7 +147,7 @@ describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
 
   it('queues one for a naming as head in a household still in setup, which has no plans (ADR-0010 §3)', async () => {
     const h = await plannedHousehold(db, { started: null });
-    const context = { db, clock: h.clock, flags: settableFlags({ 'morning-email': true }) };
+    const context = { db, clock: h.clock, flags: settableFlags() };
     await namesRobin(h);
     // Robin has no device with push, so it waits for the end of their quiet hours on Friday.
     h.clock.advance(h.clock.now().until(friday));
@@ -180,8 +180,6 @@ describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
     const released = {
       ...context,
       flags: settableFlags({
-        'morning-email': true,
-        'push-notifications': true,
         'plan-change-notifications': true,
       }),
     };
@@ -209,10 +207,15 @@ describe('queueDueEmails (ADR-0014 §5, clarification)', () => {
     ]);
   });
 
-  it('queues none while the morning e-mail isn’t released (CODE-20)', async () => {
+  it('queues none while the morning e-mail is switched off (ADR-0015 §4)', async () => {
     const { h, context } = await household();
     h.clock.advance(h.clock.now().until(friday));
-    await queueDueEmails({ ...context, flags: settableFlags(), queue, logger });
+    await queueDueEmails({
+      ...context,
+      flags: settableFlags({ 'morning-email': false }),
+      queue,
+      logger,
+    });
     expect(await waitingFor(h.householdId)).toEqual([]);
   });
 
@@ -266,8 +269,6 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
     const released = {
       ...context,
       flags: settableFlags({
-        'morning-email': true,
-        'push-notifications': true,
         'plan-change-notifications': true,
       }),
     };
@@ -296,8 +297,6 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
     const released = {
       ...context,
       flags: settableFlags({
-        'morning-email': true,
-        'push-notifications': true,
         'plan-change-notifications': true,
       }),
     };
@@ -305,10 +304,6 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
   });
 
   it('e-mails a naming as head to a member without push, unless they answered it since', async () => {
-    const released = (context: MorningEmailContext) => ({
-      ...context,
-      flags: settableFlags({ 'morning-email': true, 'membership-notifications': true }),
-    });
     /** Monday 12 October, 10:00 in Brussels: Alex, the last head, leaves naming Robin head. */
     const named = async () => {
       const made = await household();
@@ -320,7 +315,7 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
     // Robin has no device with push, so it falls back to the next morning's e-mail (§5).
     const told = await named();
     told.h.clock.advance(told.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
-    expect(await prepareMorningEmail(released(told.context), told.job)).toMatchObject({
+    expect(await prepareMorningEmail(told.context, told.job)).toMatchObject({
       notifications: [{ kind: 'head.named' }],
     });
     // Taken on the same day, it asks nothing any more, so it isn't e-mailed.
@@ -329,7 +324,7 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
     answered.h.clock.advance(
       answered.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')),
     );
-    expect(await prepareMorningEmail(released(answered.context), answered.job)).toBeNull();
+    expect(await prepareMorningEmail(answered.context, answered.job)).toBeNull();
   });
 
   it('says what the member gets by e-mail, in the order it came, to the address they sign in with, once', async () => {
@@ -435,10 +430,15 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
     expect(await emailAfter(h, h.robin)).toEqual([null, null]);
   });
 
-  it('gives none while it isn’t released, and none comes once it is (CODE-20)', async () => {
+  it('gives none while it is switched off, and none comes once it is on again (ADR-0015 §4)', async () => {
     const { h, context, job } = await household();
     h.clock.advance(h.clock.now().until(friday));
-    expect(await prepareMorningEmail({ ...context, flags: settableFlags() }, job)).toBeNull();
+    expect(
+      await prepareMorningEmail(
+        { ...context, flags: settableFlags({ 'morning-email': false }) },
+        job,
+      ),
+    ).toBeNull();
     expect(await prepareMorningEmail(context, job)).toBeNull();
   });
 

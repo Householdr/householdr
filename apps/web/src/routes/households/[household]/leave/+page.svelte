@@ -36,9 +36,12 @@
   {#if leave.closes && form?.problem !== 'closes'}
     <p class="font-medium">{m['leave.last-adult']()}</p>
   {/if}
-  <p>{m['leave.intro']()}</p>
-  <p>{m['leave.history']()}</p>
-  <p>{m['leave.rejoin']()}</p>
+  <p>{leave.intro}</p>
+  <!-- Neither holds once the household is closed: no one is left to take work over or invite. -->
+  {#if !leave.closes}
+    <p>{m['leave.history']()}</p>
+    <p>{m['leave.rejoin']()}</p>
+  {/if}
   <form method="POST" use:enhance={leave.send} class="flex flex-col gap-6">
     {#if leave.closes || form?.problem === 'closes'}
       <input type="hidden" name="warned" value="closes" />
@@ -61,7 +64,7 @@
             <span class="wrap-break-word">{option.label}</span>
           </label>
         {/each}
-        <p class="mt-2 text-sm text-muted-foreground">{m['leave.successor-decline']()}</p>
+        <p class="mt-2 text-sm text-muted-foreground">{leave.naming}</p>
       </fieldset>
     {/if}
     <fieldset class="flex min-w-0 flex-col gap-2">

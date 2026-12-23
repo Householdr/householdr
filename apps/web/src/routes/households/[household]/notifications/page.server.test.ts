@@ -88,12 +88,10 @@ const withAlex = async (head: Awaited<ReturnType<typeof household>>) => {
   return alexAccount;
 };
 
-const released = { notifications: true, 'membership-notifications': true };
-
 describe('the notifications page (ADR-0014 §7, clarification)', () => {
   it('shows the member’s own notifications, with the day they came and the plan’s week', async () => {
     const head = await household();
-    expect(await opened({ flags: { notifications: true }, membership: head })).toEqual({
+    expect(await opened({ flags: {}, membership: head })).toEqual({
       household: 'Ash Lane',
       notifications: [],
     });
@@ -104,7 +102,7 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
       member: 'scheduler' as const,
     };
     expect(await draftPlan(scheduler, { week: '2026-10-12' })).toMatchObject({ ok: true });
-    expect(await opened({ flags: { notifications: true }, membership: head })).toEqual({
+    expect(await opened({ flags: {}, membership: head })).toEqual({
       household: 'Ash Lane',
       notifications: [
         {
@@ -152,7 +150,7 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
       logger: recordingLogger(),
     });
     const loaded = await opened({
-      flags: { notifications: true, reminders: true },
+      flags: { reminders: true },
       membership: head,
     });
     if (typeof loaded !== 'object') throw new Error('Not shown');
@@ -185,7 +183,7 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
       logger: recordingLogger(),
     });
     const loaded = await opened({
-      flags: { notifications: true, reminders: true },
+      flags: { reminders: true },
       membership: head,
     });
     if (typeof loaded !== 'object') throw new Error('Not shown');
@@ -202,7 +200,7 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
     const leaving = { ...test.context, householdId: head.householdId, member: alex };
     expect(await leaveHousehold(leaving, { shownAs: 'name' })).toEqual({ ok: true });
     // Alex had nothing to keep yet, so their profile went with them: "A former member".
-    expect(await opened({ flags: released, membership: head })).toEqual({
+    expect(await opened({ flags: {}, membership: head })).toEqual({
       household: 'Ash Lane',
       notifications: [
         {
@@ -227,7 +225,10 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
     });
     const alex = await membership(test.context, alexAccount, head.householdId);
     if (!alex) throw new Error('Not a member');
-    const loaded = await opened({ flags: released, membership: { ...head, member: alex } });
+    const loaded = await opened({
+      flags: {},
+      membership: { ...head, member: alex },
+    });
     if (typeof loaded !== 'object') throw new Error('Not shown');
     // Alex is told that Robin is no longer in the household too, at the same moment.
     const named = loaded.notifications.find(({ about }) => about.kind === 'head.named');
@@ -239,15 +240,13 @@ describe('the notifications page (ADR-0014 §7, clarification)', () => {
     });
   });
 
-  it('isn’t there while its flag is off, nor outside a household (CODE-20, ADR-0017 §2)', async () => {
-    const head = await household();
-    expect(await opened({ flags: { notifications: false }, membership: head })).toBe(404);
-    expect(await opened({ flags: { notifications: true }, membership: null })).toBe(404);
+  it('isn’t there outside a household (ADR-0017 §2)', async () => {
+    expect(await opened({ flags: {}, membership: null })).toBe(404);
   });
 
   it('is refused to a profile without an account (ADR-0017 §2)', async () => {
     const head = await household();
     const profile = { ...head, member: { ...head.member, hasAccount: false } };
-    expect(await opened({ flags: { notifications: true }, membership: profile })).toBe(403);
+    expect(await opened({ flags: {}, membership: profile })).toBe(403);
   });
 });

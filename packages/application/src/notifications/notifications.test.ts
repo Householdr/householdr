@@ -422,7 +422,12 @@ describe('a swap proposed or answered (ADR-0014 §2, ADR-0006 §5, clarification
     ]);
     // Robin's entry of Alex's offer says it no longer applies, when Robin opens it.
     expect(await listed(h.head, released)).toMatchObject({
-      notifications: [{ about: { kind: 'swap.proposed', applies: false } }, {}, {}],
+      notifications: [
+        { about: { kind: 'membership.ended' } },
+        { about: { kind: 'swap.proposed', applies: false } },
+        {},
+        {},
+      ],
     });
   });
 
@@ -765,8 +770,6 @@ describe('a changed plan (ADR-0014 §2, §4, ADR-0006 §5, clarifications)', () 
 });
 
 describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clarifications)', () => {
-  const released = settableFlags({ 'membership-notifications': true });
-
   /** The plan for `week` published, on its Wednesday, so that its members have history. */
   const underWay = async (h: PlannedHousehold) => {
     await draftPlan(h.scheduler, { week });
@@ -789,20 +792,13 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
         .orderBy(asc(members.name)),
     );
 
-  it('tells the heads, in their lists only, naming the member as they chose, once it is released', async () => {
+  it('tells the heads, in their lists only, naming the member as they chose', async () => {
     const h = await household();
     await underWay(h);
     expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
     // Never pushed or e-mailed, so that leaving stays quiet.
     expect(await ended(h)).toEqual([{ to: 'Robin', push: null, email: null }]);
-    const unreleased = await listed(h.head);
-    if (!unreleased.ok) throw new Error(unreleased.error);
-    // Drafted and published at the same moment, in either order.
-    expect(new Set(unreleased.notifications.map(({ about }) => about.kind))).toEqual(
-      new Set(['plan.drafted', 'plan.published']),
-    );
-    expect(unreleased.notifications).toHaveLength(2);
-    expect(await listed(h.head, released)).toMatchObject({
+    expect(await listed(h.head)).toMatchObject({
       notifications: [{ about: { kind: 'membership.ended', member: 'Alex' } }, {}, {}],
     });
   });
@@ -811,15 +807,27 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
     const shownAsFormer = await household();
     await underWay(shownAsFormer);
     await leaveHousehold(shownAsFormer.adult, { shownAs: 'former member' });
-    expect(await listed(shownAsFormer.head, released)).toMatchObject({
+    expect(await listed(shownAsFormer.head)).toMatchObject({
       notifications: [{ about: { kind: 'membership.ended', member: null } }, {}, {}],
     });
     // Before any plan, Alex has no history, so their profile goes as they leave.
     const gone = await household();
     await leaveHousehold(gone.adult, { shownAs: 'name' });
-    expect(await listed(gone.head, released)).toMatchObject({
+    expect(await listed(gone.head)).toMatchObject({
       notifications: [{ about: { kind: 'membership.ended', member: null } }],
     });
+  });
+
+  it('tells the other heads when a head leaves, in their lists only', async () => {
+    const h = await household();
+    await underWay(h);
+    await h.inIt((tx) => tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex)));
+    expect(await leaveHousehold(h.head, { shownAs: 'name' })).toEqual({ ok: true });
+    expect(await ended(h)).toEqual([{ to: 'Alex', push: null, email: null }]);
+    const named = await h.inIt((tx) =>
+      tx.select().from(notifications).where(eq(notifications.kind, 'head.named')),
+    );
+    expect(named).toEqual([]);
   });
 
   it('tells whoever takes the role as the last head leaves, named or by the rule', async () => {
@@ -832,7 +840,7 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
     }
   });
 
-  it('tells the adult the last head named head, by push with the fallback, once released', async () => {
+  it('tells the adult the last head named head, by push with the fallback', async () => {
     const h = await household();
     await underWay(h);
     expect(await leaveHousehold(h.head, { shownAs: 'name', successor: h.alex })).toEqual({
@@ -851,13 +859,9 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
     const due = new Date('2026-10-14T08:00:00Z');
     expect(named).toEqual([{ to: h.alex, push: due, email: due }]);
     const alexs = { ...h.adult, member: { ...h.adult.member, role: 'head' as const } };
-    const kinds = async (flags?: ReturnType<typeof settableFlags>) => {
-      const result = await listed(alexs, flags);
-      if (!result.ok) throw new Error(result.error);
-      return new Set(result.notifications.map(({ about }) => about.kind));
-    };
-    expect(await kinds(released)).toContain('head.named');
-    expect(await kinds()).not.toContain('head.named');
+    const result = await listed(alexs);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.notifications.map(({ about }) => about.kind)).toContain('head.named');
   });
 
   it('tells nobody that they are head when the role passes by the rule, who isn’t asked', async () => {
@@ -899,11 +903,11 @@ describe('a member no longer in the household (ADR-0014 §2, ADR-0018 §8, clari
     expect(await ended(h)).toEqual([{ to: 'Alex', push: null, email: null }]);
     const alexs = { ...h.adult, member: { ...h.adult.member, role: 'head' as const } };
     // Shown as "Former member" until Kim chooses otherwise, which applies to what was said.
-    expect(await listed(alexs, released)).toMatchObject({
+    expect(await listed(alexs)).toMatchObject({
       notifications: [{ about: { kind: 'membership.ended', member: null } }, {}, {}],
     });
     await h.inIt((tx) => tx.update(members).set({ showsName: true }).where(eq(members.id, kim)));
-    expect(await listed(alexs, released)).toMatchObject({
+    expect(await listed(alexs)).toMatchObject({
       notifications: [{ about: { kind: 'membership.ended', member: 'Kim' } }, {}, {}],
     });
   });

@@ -2603,7 +2603,15 @@
     "needsReview": ["nl"]
   },
   "leave.intro": {
-    "note": "What leaving does: it is immediate, no reason is asked, and nobody is notified (ADR-0018 §2, §8). Quiet and reassuring.",
+    "note": "What leaving does, for a member who leaves a head behind: it is immediate, no reason is asked, and nobody is pushed or e-mailed; heads only get a notice in their list in the app (ADR-0014 §2, ADR-0018 §2, §8). Quiet and reassuring, and exactly true: people who don't feel safe rely on it.",
+    "needsReview": ["nl"]
+  },
+  "leave.intro-last-head": {
+    "note": "The same for the household's last head, whose role passes as they leave: the new head gets the notice in the app, and one the leaving head chose also gets a push, or an e-mail instead (ADR-0014 §2, ADR-0018 §2, clarifications). Exactly true, as leave.intro.",
+    "needsReview": ["nl"]
+  },
+  "leave.intro-closes": {
+    "note": "The same for the last adult with an account, under the warning that leaving closes the household (leave.last-adult): nobody is sent or shown any message (ADR-0018 §2, clarification).",
     "needsReview": ["nl"]
   },
   "leave.history": {
@@ -2623,7 +2631,11 @@
     "needsReview": ["nl"]
   },
   "leave.successor-decline": {
-    "note": "Under that choice: a member the leaving head names is asked later whether they take it on; if they decline, the role goes to the adult with an account longest in the household after them (ADR-0018 §2, clarification).",
+    "note": "Under that choice: a member the leaving head names is head at once, is told so by push, or an e-mail instead, and is asked whether they take it on; if they decline, the role goes to the adult with an account longest in the household after them (ADR-0014 §2, ADR-0018 §2, clarifications).",
+    "needsReview": ["nl"]
+  },
+  "leave.successor-only": {
+    "note": "In place of leave.successor-decline when {name} is the only member who can become head: they are told so as well, but can't decline it (ADR-0018 §2, clarification).",
     "needsReview": ["nl"]
   },
   "leave.shown-as": {
