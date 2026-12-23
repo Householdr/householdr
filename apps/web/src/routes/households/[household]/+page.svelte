@@ -382,14 +382,12 @@
     >
       {m['plan.title']()}
     </a>
-    {#if data.flags.notifications}
-      <a
-        href={resolve('/households/[household]/notifications', params)}
-        class="underline underline-offset-4"
-      >
-        {m['household.notifications']()}
-      </a>
-    {/if}
+    <a
+      href={resolve('/households/[household]/notifications', params)}
+      class="underline underline-offset-4"
+    >
+      {m['household.notifications']()}
+    </a>
     {#if data.mayChangeSettings}
       <a
         href={resolve('/households/[household]/settings', params)}
@@ -433,11 +431,9 @@
     </a>
     <a href={resolve('/account')} class="underline underline-offset-4">{m['account.title']()}</a>
     <a href={resolve('/security')} class="underline underline-offset-4">{m['security.title']()}</a>
-    {#if data.flags['notification-preferences']}
-      <a href={resolve('/notification-settings')} class="underline underline-offset-4">
-        {m['household.notification-settings']()}
-      </a>
-    {/if}
+    <a href={resolve('/notification-settings')} class="underline underline-offset-4">
+      {m['household.notification-settings']()}
+    </a>
     {#if data.flags.leaving && data.mayLeave}
       <a
         href={resolve('/households/[household]/leave', params)}

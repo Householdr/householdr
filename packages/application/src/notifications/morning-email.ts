@@ -116,13 +116,13 @@ async function membersToList(tx: Transaction, now: Temporal.Instant, timeZone: s
 }
 
 /**
- * Queues a job for each member whose morning e-mail from a household is due, while it is released
- * (ADR-0014 §5, clarification, CODE-20): the member has a notification it may still take, and their
- * quiet hours ended since it came, in the household's time zone; or, once reminders are released,
- * the day's are due to be listed for them (`membersToList`). Each is keyed by its member, so a
- * tick that runs twice queues it once (CODE-19). It visits every household not closed: one still in
- * setup has no plans, but its last head may leave naming the next (ADR-0010 §3). One household's
- * error doesn't keep the others' e-mails from being queued (`eachHousehold`).
+ * Queues a job for each member whose morning e-mail from a household is due, while it is switched
+ * on (ADR-0014 §5, clarification, ADR-0015 §4): the member has a notification it may still take,
+ * and their quiet hours ended since it came, in the household's time zone; or, once reminders are
+ * released, the day's are due to be listed for them (`membersToList`). Each is keyed by its member,
+ * so a tick that runs twice queues it once (CODE-19). It visits every household not closed: one
+ * still in setup has no plans, but its last head may leave naming the next (ADR-0010 §3). One
+ * household's error doesn't keep the others' e-mails from being queued (`eachHousehold`).
  */
 export async function queueDueEmails(
   context: MorningEmailContext & { queue: JobQueue; logger: Logger },
@@ -282,7 +282,7 @@ async function takeReminders(
  * With them, it lists the day's reminders for a member who gets those by e-mail, once they are
  * released: every fixed task of theirs whose first reminder is due before the next one, once each
  * (§5, clarification). What it takes is taken off the notifications first, so a job that runs again
- * never sends it twice (ADR-0014 §7); there is none while it isn't released.
+ * never sends it twice (ADR-0014 §7); there is none while it is switched off (ADR-0015 §4).
  */
 export async function prepareMorningEmail(
   context: MorningEmailContext,

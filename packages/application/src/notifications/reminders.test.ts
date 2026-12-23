@@ -56,7 +56,7 @@ const week = '2026-10-12';
 const monday = '2026-10-12';
 /** Monday 12 October 2026, 17:00 in Brussels, as cooking's window opens. */
 const opens = at('2026-10-12T15:00:00Z');
-const released = { notifications: true, 'push-notifications': true, reminders: true };
+const released = { reminders: true };
 
 /** A task at set times every day, on the day itself (ADR-0004 §4). */
 const daily = (name: string, fromTime: string, toTime: string) => ({
