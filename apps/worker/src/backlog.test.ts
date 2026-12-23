@@ -4,7 +4,12 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { deliverAccountEmail } from './account-emails';
 import { workQueues } from './index';
 import { deliverMorningEmail } from './morning-emails';
-import { draftScheduledPlan, publishScheduledPlan } from './plans';
+import {
+  closeScheduledOccurrences,
+  draftScheduledPlan,
+  publishScheduledPlan,
+  settleScheduledWeek,
+} from './plans';
 import { deliverPush } from './pushes';
 import { deliverSameDayEmail } from './same-day-emails';
 
@@ -23,6 +28,8 @@ vi.mock(import('./plans'), async (original) => ({
   ...(await original()),
   draftScheduledPlan: vi.fn(),
   publishScheduledPlan: vi.fn(),
+  closeScheduledOccurrences: vi.fn(),
+  settleScheduledWeek: vi.fn(),
 }));
 vi.mock(import('./pushes'), async (original) => ({ ...(await original()), deliverPush: vi.fn() }));
 vi.mock(import('./same-day-emails'), async (original) => ({
@@ -44,6 +51,8 @@ it.each([
   ['same-day-email', deliverSameDayEmail],
   ['plan-draft', draftScheduledPlan],
   ['plan-publish', publishScheduledPlan],
+  ['plan-close', closeScheduledOccurrences],
+  ['plan-settle', settleScheduledWeek],
 ] as const)('%s jobs that wait come one after the other, once each', async (name, deliver) => {
   const ids = Array.from({ length: 10 }, () => crypto.randomUUID());
   const sender = await startTestQueue(test.context.db);
