@@ -2702,6 +2702,10 @@
     "note": "Head powers wait until the account signs in with two factors: a passkey, or a password with two-factor authentication (ADR-0010 §3, clarification). Use the security page's words for both.",
     "needsReview": ["nl"]
   },
+  "household.two-factors-passkey": {
+    "note": "Instead of household.two-factors where the operator of this instance set no keys for two-factor authentication, so only a passkey gives two factors (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
   "household.two-factors-link": {
     "note": "Link to the account's security page, where passkeys and two-factor authentication are set up.",
     "needsReview": ["nl"]

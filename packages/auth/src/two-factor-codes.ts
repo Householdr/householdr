@@ -81,7 +81,8 @@ async function appCodeIsRight(
  * Checks a code of the account's own where no password came first, so the library's step after
  * one isn't there to check it, such as with a reset link (ADR-0010 §8). It is checked as at
  * sign-in, and works once in the same way: a code from the app is marked used, and a recovery code
- * is used up. Whether to check one at all, after wrong codes, is the caller's to count.
+ * is used up. One that couldn't be checked, such as without the key, stays unused. Whether to check
+ * one at all, after wrong codes, is the caller's to count.
  */
 export async function checkOwnCode(
   context: Pick<SignInContext, 'auth' | 'db' | 'clock' | 'counterKey'>,
@@ -91,7 +92,14 @@ export async function checkOwnCode(
   if ('recoveryCode' in typed) return useRecoveryCode(context, accountId, typed.recoveryCode);
   const used = await useAppCode(context, accountId, typed.code);
   if (!used) return false;
-  const right = await appCodeIsRight(context, accountId, typed.code);
+  let right;
+  try {
+    right = await appCodeIsRight(context, accountId, typed.code);
+  } catch (error) {
+    // The error that came first is the one to report.
+    await Promise.allSettled([forgetCount(context.db, used)]);
+    throw error;
+  }
   if (!right) await forgetCount(context.db, used);
   return right;
 }

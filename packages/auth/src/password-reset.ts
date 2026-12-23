@@ -145,9 +145,15 @@ export async function setNewPassword(
   if (code) {
     const { key, attempt } = await countCodeAttempt(context, accountId);
     if ('waitUntil' in attempt) return { ok: false, error: 'wait', until: attempt.waitUntil };
-    if (!(await checkOwnCode(context, accountId, code))) {
-      return { ok: false, error: 'incorrect-code' };
+    let right;
+    try {
+      right = await checkOwnCode(context, accountId, code);
+    } catch (error) {
+      // It wasn't checked, so that was no failure. The error that came first is the one to report.
+      await Promise.allSettled([withdrawAttempt(context.db, attempt.counted, key)]);
+      throw error;
     }
+    if (!right) return { ok: false, error: 'incorrect-code' };
     counted = { key, attempt: attempt.counted };
   }
   const reset: { account?: { id: string; email: string } } = {};
