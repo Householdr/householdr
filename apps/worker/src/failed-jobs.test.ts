@@ -1,4 +1,5 @@
-import { stdoutLogger } from '@householdr/adapters';
+import { createServer, type AddressInfo } from 'node:net';
+import { smtpMailer, stdoutLogger } from '@householdr/adapters';
 import { jobQueue, logQueueErrors, membership, type Jobs } from '@householdr/application';
 import { testSignInContext } from '@householdr/auth/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -63,6 +64,36 @@ describe('a failed job (SEC-3, SEC-10)', () => {
       message: expect.stringContaining('all recipients were rejected') as string,
     });
     expect(lines[0]).not.toContain(address);
+  });
+
+  it('keeps nothing of what a mail server says of a mailbox, nor does the log', async () => {
+    // Just enough of SMTP (RFC 5321) to refuse a recipient, one command at a time.
+    const server = createServer((socket) => {
+      socket.write('220 test.example.org ESMTP\r\n');
+      socket.on('error', () => undefined);
+      socket.on('data', (command: Buffer) => {
+        const refused = command.toString().startsWith('RCPT');
+        socket.write(refused ? '550 No such user robin here\r\n' : '250 OK\r\n');
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const mailer = smtpMailer({
+      host: '127.0.0.1',
+      port: (server.address() as AddressInfo).port,
+      from: 'householdr@example.org',
+      requireTls: false,
+    });
+    const mail = { to: 'robin@example.org', subject: 'Your plan', text: 'Ready.', html: 'Ready.' };
+    try {
+      const { row, lines } = await run(() => mailer.send(mail));
+      expect(row?.output).toEqual({ name: 'JobFailed', code: 'EENVELOPE' });
+      expect(row?.whole).not.toMatch(/robin/i);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain('The e-mail could not be sent. The server answered 550.');
+      expect(lines[0]).not.toMatch(/robin/i);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 
   it('keeps only the code of a failed query, whose values stay out of the log too', async () => {

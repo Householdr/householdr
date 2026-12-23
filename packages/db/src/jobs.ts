@@ -4,7 +4,8 @@ import type { Database, Transaction } from './connection';
 
 /**
  * Every queue, with what its jobs carry: an ID, never personal data, which a job would otherwise
- * keep in the queue's archive (ADR-0014 §7, clarification). A failed job keeps only why, as a code.
+ * keep in the queue's archive (ADR-0014 §7, clarification). Of our own errors, a failed job
+ * keeps only a code.
  */
 export interface Jobs {
   /** An account e-mail to send: the ID of its row in `auth.account_emails`. */
@@ -197,7 +198,9 @@ function codeOf(error: unknown): string | undefined {
 }
 
 /**
- * What a failed job keeps for about a week: only why it failed, as a code (SEC-10).
+ * What a failed job keeps, for about a week, of an error of ours: only a code (SEC-10). pg-boss's
+ * own messages stay as they are: of a job that ran out of time, of one still active as the worker
+ * stops, and of one it couldn't mark as done.
  */
 class JobFailed extends Error {
   constructor(readonly code: string | undefined) {
@@ -237,8 +240,9 @@ function keepOnlyCodes(boss: PgBoss, onError: (error: Error, job: FailedJob) => 
 /**
  * The job queue over `db`, for the web app to queue jobs and for the worker to work them and send
  * the scheduled ones; `start` it before use. It never changes the schema: the migration step does
- * (ADR-0008 §10, clarification). Every error goes to `onError`: a job's with that job, and one
- * outside any job, as when the database is away, without. Unheard, the latter would end the process.
+ * (ADR-0008 §10, clarification). Every error a handler throws goes to `onError` with its job, and
+ * so does one outside any job, as when the database is away, without: unheard, it would end the
+ * process. A job that runs out of time isn't reported; only the job itself says so.
  */
 export function jobQueue(
   db: Database,
