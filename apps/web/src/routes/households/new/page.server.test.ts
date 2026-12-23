@@ -4,7 +4,7 @@ import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
 
-// Where someone with an account and no household starts one, mapped to the page, a redirect or a
+// Where someone with an account starts a household, mapped to the page, a redirect or a
 // refusal (TEST-4), against a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
@@ -41,8 +41,13 @@ const outcome = async (work: () => unknown) => {
 };
 const opened = (locals: object) =>
   outcome(() => load({ locals } as unknown as Parameters<typeof load>[0]));
-const sent = (locals: object, fields: Record<string, string>) => {
+const sent = (
+  locals: object,
+  fields: Record<string, string>,
+  key: string = crypto.randomUUID(),
+) => {
   const body = new FormData();
+  body.set('key', key);
   for (const [key, value] of Object.entries(fields)) body.set(key, value);
   const request = new Request('https://householdr.example.org/', { method: 'POST', body });
   return outcome(() =>
@@ -61,15 +66,23 @@ const unticked = {
 const fields = { ...unticked, adult: 'on' };
 
 describe('starting a household with an account (ADR-0018 §4)', () => {
-  it('creates it from the form, then goes to the start page, as someone in a household does', async () => {
+  it('creates it from the form, then goes on to its setup, also next to another (ADR-0005 §1)', async () => {
     const locals = await signedIn();
-    expect(await opened(locals)).toMatchObject({ form: { terms: null }, waitDays: null });
-    expect(await sent(locals, fields)).toBe('→ /');
-    expect(await accountHouseholdList(test.context, locals.session.accountId)).toMatchObject([
-      { name: 'Birch Court', role: 'head', settingUp: true },
-    ]);
-    expect(await opened(locals)).toBe('→ /');
-    expect(await sent(locals, fields)).toBe('→ /households/new');
+    const mine = () => accountHouseholdList(test.context, locals.session.accountId);
+    const page = (await opened(locals)) as { form: { key: string } };
+    expect(page).toMatchObject({ form: { terms: null }, waitDays: null });
+    const landed = await sent(locals, fields, page.form.key);
+    const [first] = await mine();
+    expect(first).toMatchObject({ name: 'Birch Court', role: 'head', settingUp: true });
+    expect(landed).toBe(`→ /households/${first?.id ?? ''}/setup`);
+    // The same form again leads to the same household (ADR-0019 §6).
+    expect(await sent(locals, fields, page.form.key)).toBe(landed);
+    expect(await mine()).toHaveLength(1);
+
+    const again = (await opened(locals)) as typeof page;
+    expect(again.form.key).not.toBe(page.form.key);
+    expect(await sent(locals, { ...fields, name: 'Ash Lane' }, again.form.key)).not.toBe(landed);
+    expect((await mine()).map(({ name }) => name).sort()).toEqual(['Ash Lane', 'Birch Court']);
   });
 
   it('keeps what was entered when it is refused (UI-10)', async () => {
