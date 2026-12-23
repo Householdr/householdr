@@ -37,15 +37,27 @@ export function isEligible(
   date: Temporal.PlainDate,
   calendar: HouseholdCalendar,
 ): boolean {
-  const constraint = task.constraints.get(member.id);
-  if (constraint === 'excluded' || member.fairFraction <= 0) return false;
-  if (!constraint && !oldEnough(member, task, planWeek(date, calendar).start)) {
-    return false;
-  }
+  if (member.fairFraction <= 0) return false;
+  if (ruleAgainst(member, task, planWeek(date, calendar).start)) return false;
   return isAvailableDuring(member.availability, window, calendar);
 }
 
-function oldEnough(member: Candidate, task: TaskRules, weekStart: Temporal.PlainDate) {
-  if (task.minimumAge === undefined || !member.birthDate) return true;
-  return member.birthDate.until(weekStart, { largestUnit: 'years' }).years >= task.minimumAge;
+/** Which of a task's rules keeps it from a member: a head excluded them, or they are too young. */
+export type RuleAgainst = 'excluded' | 'too-young';
+
+/**
+ * Which rule of a task, if any, keeps it from a member in the plan week from `weekStart` (ADR-0001
+ * §3): `excluded`, or a minimum age they haven't reached on that day, unless a head allowed or bound
+ * them. It counts after the plan is made too (§7, clarification), unlike being away or a share of 0.
+ */
+export function ruleAgainst(
+  member: Pick<Candidate, 'id' | 'birthDate'>,
+  task: TaskRules,
+  weekStart: Temporal.PlainDate,
+): RuleAgainst | null {
+  const constraint = task.constraints.get(member.id);
+  if (constraint) return constraint === 'excluded' ? 'excluded' : null;
+  if (task.minimumAge === undefined || !member.birthDate) return null;
+  const age = member.birthDate.until(weekStart, { largestUnit: 'years' }).years;
+  return age < task.minimumAge ? 'too-young' : null;
 }

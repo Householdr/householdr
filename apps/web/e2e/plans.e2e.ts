@@ -21,6 +21,15 @@ const openPlan = async (page: Page, id: string) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Plan');
 };
 
+/** Sets the task `task` to never go to `name`, on its page. */
+const neverTheirs = async (page: Page, id: string, task: string, name: string) => {
+  await page.goto(`/households/${id}/tasks`);
+  await page.getByRole('link', { name: `Edit ${task}` }).click();
+  await page.getByLabel(name, { exact: true }).selectOption('Never theirs');
+  await page.getByRole('button', { name: 'Save the task' }).click();
+  await expect(page.getByRole('status')).toHaveText('The task is saved.');
+};
+
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
@@ -185,6 +194,79 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(alexs.getByRole('group', { name: 'Who does it?' })).toBeHidden();
         await expectAccessible(page, 'moved');
       }
+    });
+
+    test('a head is warned that a task is never someone’s, and can move it anyway (ADR-0001 §7)', async ({
+      page,
+      accounts,
+      account,
+    }, testInfo) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+      await accounts.add(alex);
+      await accounts.addMember(alex.email, id, 'Alex');
+      await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+      await signIn(page, account, `/households/${id}`);
+      await neverTheirs(page, id, 'Vacuum', 'Alex');
+      await accounts.draftNextWeek(id);
+      await page.goto(`/households/${id}/plan`);
+      const week = page.getByRole('region', { name: /^Next week: / });
+      const robins = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem');
+      await robins.getByText('Move to someone else').click();
+      await robins.getByRole('radio', { name: 'Alex' }).check();
+      await robins.getByRole('button', { name: /^Move: Vacuum, / }).click();
+
+      const warning = page.getByRole('region', { name: 'Check who does it first' });
+      await expect(warning).toContainText('Vacuum is set to never go to Alex.');
+      await expect(warning).toBeFocused();
+      const anyway = robins.getByRole('button', { name: /^Move it to Alex anyway: Vacuum, / });
+      await expect(anyway).toBeVisible();
+      if (javaScriptEnabled) await expectAccessible(page, 'warned about moving a task');
+      await anyway.click();
+      await expect(week.getByRole('status')).toHaveText('Vacuum is moved.');
+      const alexs = week.getByRole('region', { name: 'Alex' }).getByRole('listitem');
+      await expect(alexs).toContainText('Vacuum');
+    });
+
+    test('a task in both weeks’ plans is warned about and moved in the week it was moved in (ADR-0001 §7)', async ({
+      page,
+      accounts,
+      account,
+    }, testInfo) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+      await accounts.add(alex);
+      await accounts.addMember(alex.email, id, 'Alex');
+      await accounts.addTask(id, { name: 'Windows', duration: 15, frequency: 'biweekly' });
+      await signIn(page, account, `/households/${id}`);
+      await neverTheirs(page, id, 'Windows', 'Alex');
+      await accounts.publishThisWeek(id);
+      // Every two weeks from today, so next week's draft carries this week's over.
+      await accounts.draftNextWeek(id);
+      await page.goto(`/households/${id}/plan`);
+      const [thisWeek, nextWeek] = [/^This week: /, /^Next week: /].map((name) =>
+        page.getByRole('region', { name }),
+      );
+      if (!thisWeek || !nextWeek) throw new Error('Not both weeks');
+      const robins = nextWeek.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem');
+      await robins.getByText('Move to someone else').click();
+      await robins.getByRole('radio', { name: 'Alex' }).check();
+      await robins.getByRole('button', { name: /^Move: Windows, / }).click();
+
+      const anyway = { name: /^Move it to Alex anyway: Windows, / };
+      await expect(nextWeek.getByRole('button', anyway)).toBeVisible();
+      await expect(thisWeek.getByRole('button', anyway)).toHaveCount(0);
+      const summary = page.getByRole('region', { name: 'Check who does it first' });
+      await summary.getByRole('link', { name: 'Move it to Alex anyway' }).click();
+      await expect(nextWeek.getByRole('button', anyway)).toBeFocused();
+      await nextWeek.getByRole('button', anyway).click();
+      await expect(nextWeek.getByRole('status')).toHaveText('Windows is moved.');
+      const listed = (week: typeof thisWeek, name: string) =>
+        week.getByRole('region', { name }).getByRole('listitem');
+      await expect(listed(nextWeek, 'Alex')).toContainText('Windows');
+      await expect(listed(thisWeek, 'Robin (you)')).toContainText('Windows');
     });
   });
 }
