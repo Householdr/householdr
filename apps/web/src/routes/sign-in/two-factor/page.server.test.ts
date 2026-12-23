@@ -11,6 +11,7 @@ import {
 } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { browserCookie } from '#lib/server/client.js';
 import { actions, load } from './+page.server';
 
 // The step that asks for a code after a right password maps the results of `auth` to a redirect
@@ -96,7 +97,7 @@ const submit = async (
       body,
       headers: { cookie },
     }),
-    cookies: { set },
+    cookies: { get: () => undefined, set },
     getClientAddress: () => '192.0.2.1',
   } as unknown as Parameters<(typeof actions)[typeof action]>[0];
   try {
@@ -128,6 +129,8 @@ describe('the code step (ADR-0010 §2)', () => {
       code: totpCode(person.key),
     });
     expect(isRedirect(thrown) && thrown).toMatchObject({ status: 303, location: '/' });
+    // The one its browser is recognised by too (ADR-0010 §2, clarification).
+    expect(set).toHaveBeenCalledWith(browserCookie.name, expect.any(String), browserCookie.options);
     expect(set).toHaveBeenCalledWith(
       '__Host-householdr.session_token',
       expect.stringMatching(/.+/),

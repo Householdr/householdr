@@ -6,12 +6,14 @@ import {
   withdrawAttempt,
   type Database,
   type Transaction,
+  type JobQueue,
 } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { cookiesFrom, type Cookie } from './cookies';
-import type { SignInContext } from './sign-in';
+import { finishSignIn } from './known-browsers';
+import type { Client, SignInContext, StartedSession } from './sign-in';
 import { stepCookie, stepIn, stepOf } from './two-factor-step';
 import { forgetFailuresAfter, signInWaits, waitAfter } from './waits';
 
@@ -141,13 +143,30 @@ export async function codeAwaited(context: Pick<SignInContext, 'auth' | 'db'>, h
  * account, under the same waits as passwords but with 15 minutes as the longest; an attempt during
  * a wait is turned away unchecked (§2, clarification). Of the request, only the step's cookie and
  * the user agent are passed on, so a session already on this device can't stand in for the step. A
- * sign-in under way as the password changes needs the new one, so its step is over (§8).
+ * sign-in under way as the password changes needs the new one, so its step is over (§8). A finished
+ * one is recorded, as from `client` (ADR-0012 §2).
  */
 export async function signInWithCode(
+  context: SignInContext & { queue: JobQueue },
+  headers: Headers,
+  input: unknown,
+  client: Client,
+): Promise<CodeResult> {
+  const result = await codeSession(context, headers, input);
+  if (!result.ok) return result;
+  await finishSignIn(context, result.accountId, client);
+  return { ok: true, cookies: result.cookies };
+}
+
+/**
+ * The session a right code starts, for `signInWithCode`, or to check it is still the same person
+ * (`signInAgain`), which isn't recorded as a sign-in.
+ */
+export async function codeSession(
   context: SignInContext,
   headers: Headers,
   input: unknown,
-): Promise<CodeResult> {
+): Promise<StartedSession | Extract<CodeResult, { ok: false }>> {
   const parsed = v.safeParse(codeInput, input);
   // Nothing was checked, so there is nothing to count.
   if (!parsed.success) return { ok: false, error: 'incorrect' };
@@ -193,7 +212,7 @@ export async function signInWithCode(
     // Signing in clears the counts of the account and of its e-mail address (§2, clarification).
     await forgetCount(context.db, accountKey);
     await forgetCount(context.db, context.counterKey('sign-in:email', response.user.email));
-    return { ok: true, cookies: cookiesFrom(set) };
+    return { ok: true, accountId, cookies: cookiesFrom(set) };
   } catch (error) {
     if (!isAPIError(error)) {
       // It couldn't be checked, such as without the key: that was no failure, and the code can be

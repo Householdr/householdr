@@ -55,6 +55,12 @@ touches it, and how people exercise their rights.
   > **Clarification (2026-12-23):** signing in with another device
   > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4) needs one more, only on the
   > device that asks (§2, clarification).
+
+  > **Clarification (2026-12-23):** one more recognises a **browser** that signed in before, only to
+  > e-mail an account's holder about a sign-in from a new one
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification). It protects
+  > the account, so it is strictly necessary. It holds a random value and lasts **a year** from the
+  > last sign-in.
 - **Data stays in the EU/EEA.** The hosting ADR picks a provider within that constraint.
 
 ### 2. What is stored, why, and on what basis
@@ -193,6 +199,12 @@ touches it, and how people exercise their rights.
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4) gets a **cookie** with a random
 > value, for an hour. It ties the request to that browser and counts its requests
 > ([ADR-0017](0017-security-baseline.md) §5, clarification). We keep only a keyed hash of it.
+
+> **Clarification (2026-12-23):** for each **browser that signed in** to an account
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification) we keep a keyed
+> hash of its cookie and the account together, and when it last signed in, on the basis of legitimate
+> interest (f). The same browser has another hash for each account, so nothing shows that people
+> share one. It is deleted a year after the last sign-in, or with the account.
 
 > **Clarification (2026-12-23):** the **operator's log** of suspended accounts
 > ([ADR-0018](0018-household-safety.md) §8, clarification) keeps the account's id, when it was

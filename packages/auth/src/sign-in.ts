@@ -1,10 +1,17 @@
 import type { Clock } from '@householdr/application';
-import { countAttempt, forgetCount, withdrawAttempt, type Database } from '@householdr/db';
+import {
+  countAttempt,
+  forgetCount,
+  withdrawAttempt,
+  type Database,
+  type JobQueue,
+} from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import * as v from 'valibot';
 import type { Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { addressPrefix, type CounterKey } from './counter-keys';
+import { finishSignIn } from './known-browsers';
 import { passwordHashAt, settledPasswordHashAt } from './stored-password';
 import { bindStep } from './two-factor-step';
 import { forgetFailuresAfter, signInWaits, waitAfter } from './waits';
@@ -38,10 +45,20 @@ export type SignInResult =
   /** Turned away unchecked, after repeated failures (ADR-0010 §2, clarification). */
   | { ok: false; error: 'wait'; until: Temporal.Instant };
 
-/** Where an attempt comes from: its IP address, and its browser's user agent if it sent one. */
+/** A session a sign-in started, for the account it is of. */
+export type StartedSession = { ok: true; accountId: string; cookies: Cookie[] };
+
+/** Where an attempt comes from. */
 export interface Client {
+  /** Its IP address. */
   address: string;
+  /** Its browser's user agent, if it sent one. */
   userAgent: string | null;
+  /**
+   * The random value of its browser's own cookie, which the app gives every browser that signs in:
+   * without one, nobody is told that it is new (ADR-0010 §2, clarification).
+   */
+  browser?: string;
 }
 
 /**
@@ -50,13 +67,29 @@ export interface Client {
  * turns out not to be one; after repeated failures the next attempt waits, and one made during the
  * wait is turned away without its password being checked (§2, clarification). The session keeps
  * the names of the client's browser and system (§6). An account with two-factor on gets no session
- * yet: a code comes first. A sign-in under way as the password changes needs the new one (§8).
+ * yet: a code comes first. A finished one is recorded (ADR-0012 §2), with an e-mail if the browser
+ * is new to the account (§2). A sign-in under way as the password changes needs the new one (§8).
  */
 export async function signInWithPassword(
-  context: SignInContext,
+  context: SignInContext & { queue: JobQueue },
   input: unknown,
   client: Client,
 ): Promise<SignInResult> {
+  const result = await passwordSession(context, input, client);
+  if (!result.ok) return result;
+  await finishSignIn(context, result.accountId, client);
+  return { ok: true, cookies: result.cookies };
+}
+
+/**
+ * The session a right password starts, for `signInWithPassword`, or to check it is still the same
+ * person (`signInAgain`), which isn't recorded as a sign-in.
+ */
+export async function passwordSession(
+  context: SignInContext,
+  input: unknown,
+  client: Client,
+): Promise<StartedSession | Extract<SignInResult, { ok: false }>> {
   const parsed = v.safeParse(passwordSignIn, input);
   // Nothing was checked, so there is nothing to count.
   if (!parsed.success) return { ok: false, error: 'incorrect' };
@@ -100,7 +133,7 @@ export async function signInWithPassword(
     // Signing in clears the e-mail address's count, never the IP address's.
     await forgetCount(context.db, emailKey);
     await withdrawAttempt(context.db, attempt.counted, addressKey);
-    return { ok: true, cookies: cookiesFrom(headers) };
+    return { ok: true, accountId: response.user.id, cookies: cookiesFrom(headers) };
   } catch (error) {
     if (!isAPIError(error)) throw error;
     if (error.body?.code === 'EMAIL_NOT_VERIFIED') {

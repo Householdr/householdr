@@ -1,10 +1,11 @@
-import { sessions } from '@householdr/db';
+import { sessions, type JobQueue } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { cookiesFrom, type Cookie } from './cookies';
 import type { Session } from './sessions';
-import type { SignInContext } from './sign-in';
+import { finishSignIn } from './known-browsers';
+import type { Client, SignInContext } from './sign-in';
 
 /** What signing in with a passkey needs from the app. */
 type PasskeySignInContext = Pick<SignInContext, 'auth' | 'db'>;
@@ -72,15 +73,19 @@ export async function passkeyVerified(
 /**
  * Signs in with the passkey that signed the challenge from `passkeyChallenge`. Unlike a password,
  * it is never slowed down, so the person whose account it is always has a way in (ADR-0010 §2,
- * clarification); and it never asks for a second factor, since a passkey is already two (§2).
+ * clarification); and it never asks for a second factor, since a passkey is already two (§2). It is
+ * recorded, as from `client` (ADR-0012 §2).
  */
 export async function signInWithPasskey(
-  context: PasskeySignInContext,
+  context: SignInContext & { queue: JobQueue },
   headers: Headers,
   input: unknown,
+  client: Client,
 ): Promise<PasskeySignInResult> {
   const result = await passkeyVerified(context, headers, input);
-  return result ? { ok: true, cookies: result.cookies } : { ok: false, error: 'failed' };
+  if (!result) return { ok: false, error: 'failed' };
+  await finishSignIn(context, result.session.userId, client);
+  return { ok: true, cookies: result.cookies };
 }
 
 /**

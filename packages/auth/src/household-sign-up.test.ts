@@ -6,6 +6,7 @@ import {
   inHousehold,
   members,
   passkeys,
+  securityRecords,
   sessions,
   verifications,
 } from '@householdr/db';
@@ -40,7 +41,7 @@ vi.mock('@householdr/application', async (original) => {
 });
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
-let context: HouseholdSignUpContext;
+let context: HouseholdSignUpContext & Pick<typeof test.context, 'queue'>;
 const terms = { url: 'https://householdr.example.org/terms', version: '2026-10-01' };
 
 beforeAll(async () => {
@@ -51,7 +52,7 @@ afterAll(() => test.close());
 
 const site = 'https://householdr.example.org';
 const firefoxOnLinux = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
-const client = { userAgent: firefoxOnLinux };
+const client = { address: '192.0.2.1', userAgent: firefoxOnLinux };
 let next = 0;
 const newAddress = () => `person-${String(++next)}@example.org`;
 
@@ -99,6 +100,10 @@ const storedFor = async (email: string) => {
     account,
     passkeys: await db.select().from(passkeys).where(eq(passkeys.userId, account.id)),
     sessions: await db.select().from(sessions).where(eq(sessions.userId, account.id)),
+    signIns: await db
+      .select()
+      .from(securityRecords)
+      .where(eq(securityRecords.accountId, account.id)),
     emails: await db
       .select({ kind: accountEmails.kind })
       .from(accountEmails)
@@ -163,6 +168,7 @@ describe('creating a household with a passkey (ADR-0007 §2)', () => {
     expect(stored?.passkeys).toMatchObject([{ name: null, browser: 'Firefox', system: 'Linux' }]);
     expect(stored?.sessions).toMatchObject([{ browser: 'Firefox', system: 'Linux' }]);
     expect(stored?.emails).toEqual([]);
+    expect(stored?.signIns).toMatchObject([{ ipAddress: '192.0.2.1', browser: 'Firefox' }]);
     const accountId = stored?.account.id;
     expect(await lastHousehold()).toMatchObject({
       households: [
@@ -187,7 +193,12 @@ describe('creating a household with a passkey (ADR-0007 §2)', () => {
     const challenge = await passkeyChallenge(context, new Headers());
     const signed = authenticator.authenticate(challenge.options as never, site);
     expect(
-      await signInWithPasskey(context, headersWith(...challenge.cookies), { response: signed }),
+      await signInWithPasskey(
+        context,
+        headersWith(...challenge.cookies),
+        { response: signed },
+        client,
+      ),
     ).toMatchObject({ ok: true });
   });
 
@@ -404,11 +415,7 @@ describe('creating a household with a passkey (ADR-0007 §2)', () => {
     const other = newAddress();
     const password = 'correct horse battery staple';
     await createTestAccount(context.auth, { email: other, password });
-    const signedIn = await signInWithPassword(
-      test.context,
-      { email: other, password },
-      { address: '192.0.2.1', ...client },
-    );
+    const signedIn = await signInWithPassword(test.context, { email: other, password }, client);
     if (!signedIn.ok) throw new Error('Not signed in');
     const email = newAddress();
     const token = await signUpLinkTo(context, email);

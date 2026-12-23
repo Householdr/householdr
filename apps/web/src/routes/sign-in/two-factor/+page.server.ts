@@ -1,6 +1,7 @@
 import { codeAwaited, signInWithCode } from '@householdr/auth';
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
+import { clientOf, keepBrowser } from '#lib/server/client.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -25,13 +26,23 @@ type Field = 'code' | 'recoveryCode';
  * Signs in with the code in `field`, and goes where a password sign-in goes. Codes never come back
  * into the page (ADR-0011 §6, clarification).
  */
-async function signInWith(field: Field, { locals, request, cookies }: RequestEvent) {
+async function signInWith(
+  field: Field,
+  { locals, request, cookies, getClientAddress }: RequestEvent,
+) {
   needsFlag(locals);
   const form = await request.formData();
   const context = await authContext();
-  const result = await signInWithCode(context, request.headers, { [field]: form.get(field) });
+  const client = clientOf({ request, cookies, getClientAddress });
+  const result = await signInWithCode(
+    context,
+    request.headers,
+    { [field]: form.get(field) },
+    client,
+  );
   if (result.ok) {
     for (const cookie of result.cookies) cookies.set(cookie.name, cookie.value, cookie.options);
+    keepBrowser(cookies, client);
     // The account's household, or the list of them (ADR-0005 §1).
     redirect(303, '/');
   }

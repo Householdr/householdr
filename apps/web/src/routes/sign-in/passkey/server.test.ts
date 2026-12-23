@@ -17,6 +17,7 @@ import {
 } from '@householdr/auth/testing';
 import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { browserCookie } from '#lib/server/client.js';
 import { POST as verify } from './+server';
 import { POST as start } from './options/+server';
 
@@ -93,7 +94,8 @@ const call = async (
     locals: { flags, session: null },
     request: new Request(`${site}${path}`, { method: 'POST', headers, body: JSON.stringify(body) }),
     url: new URL(`${site}${path}`),
-    cookies: { set },
+    cookies: { get: () => undefined, set },
+    getClientAddress: () => '198.51.100.7',
   };
   try {
     // A stand-in for SvelteKit's event, with what the endpoints read.
@@ -135,6 +137,14 @@ describe('signing in with a passkey through the endpoints', () => {
     });
     expect(finished?.status).toBe(200);
     expect(await finished?.json()).toEqual({ ok: true });
+    // Recorded as from where the request came (ADR-0012 §2).
+    const { rows: records } = await test.context.db.$client.query(
+      'select ip_address, browser from auth.security_records where account_id = $1',
+      [person.session.accountId],
+    );
+    expect(records).toContainEqual({ ip_address: '198.51.100.7', browser: 'Firefox' });
+    // The one its browser is recognised by too (ADR-0010 §2, clarification).
+    expect(set).toHaveBeenCalledWith(browserCookie.name, expect.any(String), browserCookie.options);
     expect(set).toHaveBeenCalledWith(
       sessionCookie,
       expect.any(String),

@@ -135,7 +135,7 @@ const signsIn = async (device: TestAuthenticator, accountId: string) => {
     options as Parameters<TestAuthenticator['authenticate']>[0],
     site,
   );
-  const result = await signInWithPasskey(context, headersWith(...cookies), { response });
+  const result = await signInWithPasskey(context, headersWith(...cookies), { response }, client);
   if (!result.ok) return false;
   const { session } = await currentSession(context.auth, headersWith(...result.cookies));
   return session?.accountId === accountId;

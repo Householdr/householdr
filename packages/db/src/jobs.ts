@@ -37,6 +37,13 @@ export interface Jobs {
    * clarification).
    */
   'expired-account-emails': Record<string, never>;
+  /**
+   * Deletes the security records older than 90 days, and the browsers that last signed in a year ago,
+   * every night: carries nothing (ADR-0012 §5).
+   */
+  'expired-security-records': Record<string, never>;
+  /** Deletes requests to sign in from another device, 7 days on: carries nothing (ADR-0012 §5). */
+  'expired-device-requests': Record<string, never>;
   /** Builds an account's export: the ID of its row in `auth.data_exports` (ADR-0012 §6). */
   'data-export': { id: string };
   /** Deletes the exports kept for their 24 hours: carries nothing (ADR-0012 §5). */
@@ -128,6 +135,8 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   'closed-households': { retryLimit: 0 },
   'expired-pushes': { retryLimit: 0 },
   'expired-account-emails': { retryLimit: 0 },
+  'expired-security-records': { retryLimit: 0 },
+  'expired-device-requests': { retryLimit: 0 },
   'data-export': dataExport,
   'expired-data-exports': { retryLimit: 0 },
   // One tick at a time; a failed one waits for the next.
@@ -182,6 +191,10 @@ const schedules: Partial<Record<QueueName, string>> = {
   'expired-consents': '11 4 * * *',
   // Every night, off the other deletions.
   'closed-households': '29 4 * * *',
+  // Every night, off the other deletions.
+  'expired-security-records': '47 4 * * *',
+  // Every night, off the other deletions.
+  'expired-device-requests': '51 4 * * *',
   // Every hour, off the full hour and the other deletions.
   'expired-pushes': '53 * * * *',
   // Every hour, off the full hour and the other deletions.

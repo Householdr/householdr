@@ -21,7 +21,8 @@ import { createAuth } from './auth';
 import { AccountGone, holdAccount } from './holds';
 import { passwordResetInTheMaking, resetLinkId } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
-import type { SignInContext } from './sign-in';
+import type { Client, SignInContext } from './sign-in';
+import { rememberBrowser } from './known-browsers';
 import { checkOwnCode } from './two-factor-codes';
 import { countCodeAttempt, eitherCode, twoFactorOn } from './two-factor-sign-in';
 
@@ -173,6 +174,7 @@ export type NewPasswordResult =
 export async function setNewPassword(
   context: PasswordResetContext,
   input: { token?: unknown; password?: unknown; code?: unknown },
+  client: Pick<Client, 'browser'> = {},
 ): Promise<NewPasswordResult> {
   const token = typeof input.token === 'string' ? input.token : '';
   const password = typeof input.password === 'string' ? input.password : '';
@@ -203,6 +205,8 @@ export async function setNewPassword(
         auth.api.resetPassword({ body: { token, newPassword: password } }),
       );
       await queueAccountEmail(tx, context.queue, accountId, 'password-changed');
+      // Signing in here next brings no second e-mail (ADR-0010 §2, clarification).
+      await rememberBrowser({ ...context, db: tx }, accountId, client);
     });
   } catch (error) {
     // Whatever went wrong, the code was right: that was no failure.

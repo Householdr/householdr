@@ -132,6 +132,16 @@ const notices = {
     m['email.recovery-codes-changed.done'],
     m['email.recovery-codes-changed.not-you'],
   ],
+  'new-browser': [
+    m['email.new-browser.subject'],
+    m['email.new-browser.done'],
+    m['email.new-browser.not-you'],
+  ],
+  'device-approved': [
+    m['email.device-approved.subject'],
+    m['email.device-approved.done'],
+    m['email.device-approved.not-you'],
+  ],
 } as const;
 
 /**

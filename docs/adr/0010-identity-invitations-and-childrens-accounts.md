@@ -132,6 +132,13 @@ set no lower age. Below that age, a person with parental responsibility has to c
 - The member is e-mailed when a new device signs in, and when their password, e-mail address,
   passkeys or two-factor settings change.
 
+  > **Clarification (2026-12-23):** a **new device**, for signing in with a password or a passkey, is
+  > a browser that hasn't signed in to that account before. It is recognised by a cookie of its own
+  > ([ADR-0012](0012-privacy-and-data-protection.md) §1 and §2, clarifications), used for nothing
+  > else, so clearing cookies or a private window makes it new again. Creating the account sends no
+  > such e-mail, nor does a sign-in another security e-mail already told about: an approved device
+  > (§4), or the browser that just recovered the account (§8). The e-mail names no location.
+
 ### 3. Heads and guardians must use two factors
 
 Heads manage children's data and remove members, and guardians approve children's devices (§7, §9),
@@ -211,6 +218,11 @@ Rules:
 >   passkey or a link we e-mail stays as it is.
 > - An approval the new device hasn't collected **lapses** when the session that gave it ends, and at a
 >   password reset or a recovery (§8).
+
+> **Clarification (2026-12-23):** the approver isn't told whether both devices are on the same
+> network. Comparing the code does the work. This replaces that part of the clarification above, and
+> what [ADR-0017](0017-security-baseline.md) §5 says of it. An approval the new device hasn't collected
+> also lapses when the approver signs out all other devices (§6).
 
 ### 5. Invitations
 

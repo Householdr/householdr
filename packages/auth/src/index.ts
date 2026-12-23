@@ -23,6 +23,17 @@ export {
   type InvitationSignUpContext,
   type InvitationSignUpField,
 } from './invitation-sign-up';
+export {
+  approveDevice,
+  askedToSignIn,
+  askToSignIn,
+  collectSession,
+  deleteOldDeviceRequests,
+  deviceCookie,
+  findAskingDevice,
+  type AskingDevice,
+} from './device-sign-in';
+export { forgetOldBrowsers } from './known-browsers';
 export { factorChallenge, type Factor, type FactorChange, type FactorFailure } from './factor';
 export { confirmWithPasskey, passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
 export { type Terms } from './passkey-sign-up';
@@ -72,6 +83,7 @@ export {
   type TwoFactorContext,
   type TwoFactorSetup,
 } from './two-factor';
+export { deleteExpiredSecurityRecords } from './security-records';
 export { codeAwaited, signInWithCode, type CodeResult } from './two-factor-sign-in';
 export {
   currentSession,
