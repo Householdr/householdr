@@ -78,7 +78,7 @@ class Device {
 const outcome = async (answer: () => unknown) => {
   try {
     const result = await answer();
-    if (isActionFailure(result)) return Object.assign({ status: result.status }, result.data);
+    if (isActionFailure(result)) return { status: result.status, ...result.data };
     return result;
   } catch (thrown) {
     if (isRedirect(thrown)) return thrown.location;
@@ -144,7 +144,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     expect(await outcome(() => ask.collect(asking.device.event('/sign-in/device', {})))).toBe(
       '/signed-in',
     );
-    const cookie = [...asking.device.jar].map(([name, value]) => `${name}=${value}`).join('; ');
+    const cookie = Array.from(asking.device.jar, ([name, value]) => `${name}=${value}`).join('; ');
     const { session } = await currentSession(context.auth, new Headers({ cookie }));
     expect(session?.accountId).toBe(approver.session?.accountId);
     asking.device.session = session;
