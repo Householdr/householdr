@@ -27,7 +27,8 @@ interface LeaveData {
  * What the leave page needs besides its data (CODE-9): the two ways the household's history can
  * show the member, "Former member" to begin with (ADR-0018 §2, clarification); for the last head,
  * who becomes head, no one in particular to begin with, which gives it to whoever has been in the
- * household longest (ADR-0018 §2, clarification); the support line of the household's country as
+ * household longest (ADR-0018 §2, clarification); what leaving tells whom, which depends on who
+ * leaves (ADR-0014 §2, ADR-0018 §8); the support line of the household's country as
  * one plain sentence around its website's link (ADR-0018 §8, clarification); and why leaving
  * didn't go through (CODE-13).
  */
@@ -52,6 +53,18 @@ export function useLeave(data: () => LeaveData) {
       },
       ...list.map(({ id, name }) => ({ value: id, id: `successor-${id}`, label: name })),
     ];
+  });
+  const intro = $derived.by(() => {
+    const list = data().successors;
+    if (!list) return m['leave.intro']();
+    return list.length === 0 ? m['leave.intro-closes']() : m['leave.intro-last-head']();
+  });
+  const naming = $derived.by(() => {
+    const [only, ...others] = data().successors ?? [];
+    // The only adult with an account left can't decline it (ADR-0018 §2, clarification).
+    return only && others.length === 0
+      ? m['leave.successor-only']({ name: only.name })
+      : m['leave.successor-decline']();
   });
   const support = $derived.by(() => {
     const service = data().support;
@@ -79,6 +92,14 @@ export function useLeave(data: () => LeaveData) {
      */
     get closes() {
       return data().successors?.length === 0;
+    },
+    /** What leaving does, and who gets to know of it. */
+    get intro() {
+      return intro;
+    },
+    /** For the last head, what naming someone does: they are told, and may decline. */
+    get naming() {
+      return naming;
     },
     get support() {
       return support;

@@ -89,7 +89,7 @@ export {
   householdNotifications,
   type HouseholdNotification,
 } from './notifications/household-notifications';
-export { isCategoryReleased, isReleased } from './notifications/released';
+export { isCategoryReleased } from './notifications/released';
 export {
   changeNotificationPreferences,
   notificationPreferencesOf,

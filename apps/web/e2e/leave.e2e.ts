@@ -3,9 +3,9 @@ import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Leaving a household at once, from its leave page, which asks only how its history shows the
 // member, and names its country's support service in one plain line (ADR-0005 §4, ADR-0018 §2,
-// §8). Behind its release flag (CODE-20).
+// §8).
 
-const flags = { 'sign-in': true, onboarding: true, leaving: true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -23,6 +23,10 @@ const household = async (
   await accounts.addMember(alex.email, id, 'Alex');
   return { id, alex };
 };
+
+/** Who gets to know, as a member leaves a head behind (ADR-0014 §2, ADR-0018 §8). */
+const told =
+  'Nobody gets an e-mail or push about it. The household only sees that you’re no longer in it, and heads also get a notice in the app.';
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
@@ -46,6 +50,11 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(shownAs.getByRole('radio', { name: 'As “Former member”' })).toBeChecked();
       await expect(shownAs.getByRole('radio', { name: 'Under your name, Alex' })).not.toBeChecked();
       await expect(page.getByRole('textbox')).toHaveCount(0);
+      await expect(page.getByText(told)).toBeVisible();
+      await expect(
+        page.getByText('What you still had to do goes to others who can do it'),
+      ).toBeVisible();
+      await expect(page.getByText('To come back, you need a new invitation')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page);
 
       await page.getByRole('button', { name: 'Leave the household' }).click();
@@ -81,6 +90,14 @@ for (const javaScriptEnabled of [true, false]) {
         }),
       ).toBeChecked();
       await expect(successor.getByRole('radio')).toHaveCount(3);
+      // Someone they name is told by push or e-mail, so nothing here says that nobody is.
+      await expect(page.getByText(told)).toHaveCount(0);
+      await expect(
+        page.getByText('The one exception is someone you choose as head: they’re told that'),
+      ).toBeVisible();
+      await expect(successor).toContainText(
+        'Someone you choose is told that they’re head now, by push or e-mail unless they turned that off, and can still say no.',
+      );
       if (javaScriptEnabled) await expectAccessible(page, 'last head');
       await successor.getByRole('radio', { name: 'Sam', exact: true }).check();
       await page.getByRole('button', { name: 'Leave the household' }).click();
@@ -122,10 +139,13 @@ for (const javaScriptEnabled of [true, false]) {
       const { id, alex } = await household(accounts, account, testInfo);
       await signIn(page, account, `/households/${id}`);
       await page.goto(`/households/${id}/leave`);
-      await page
-        .getByRole('group', { name: 'Who becomes head?' })
-        .getByRole('radio', { name: 'Alex', exact: true })
-        .check();
+      const successor = page.getByRole('group', { name: 'Who becomes head?' });
+      // The only one who can become head can't decline it, so nothing says they can.
+      await expect(successor).toContainText(
+        'If you pick Alex by name, they’re told that they’re head now, by push or e-mail unless they turned that off. With the first choice, they only see it in the app.',
+      );
+      await expect(successor).not.toContainText('can still say no');
+      await successor.getByRole('radio', { name: 'Alex', exact: true }).check();
       await page.getByRole('button', { name: 'Leave the household' }).click();
       await expect(page).toHaveURL('/?left');
 
@@ -165,7 +185,22 @@ test('names the support service of the household’s country in one plain line',
   await expect(page.getByRole('heading')).toHaveCount(1);
 });
 
-test('the last head with no other adult with an account can’t leave yet, and is told why', async ({
+test('a head beside another head is told what any member is, and isn’t asked who becomes head', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex', 'head');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/leave`);
+  await expect(page.getByText(told)).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Who becomes head?' })).toHaveCount(0);
+});
+
+test('the last adult with an account is told that leaving closes the household, and tells nobody', async ({
   page,
   accounts,
   account,
@@ -176,21 +211,14 @@ test('the last head with no other adult with an account can’t leave yet, and i
   await expect(
     page.getByText('You’re the only adult with an account in the household'),
   ).toBeVisible();
+  await expect(
+    page.getByText('without giving a reason. Nobody gets a message about it.'),
+  ).toBeVisible();
+  await expect(page.getByText('You can’t undo this.')).toBeVisible();
+  await expect(page.getByText('notice in the app')).toHaveCount(0);
+  // No one is left to take work over, or to invite them again.
+  await expect(page.getByText('goes to others')).toHaveCount(0);
+  await expect(page.getByText('you need a new invitation')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Leave the household' })).toHaveCount(0);
   await expectAccessible(page, 'last adult');
-});
-
-test('is not there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}, testInfo) => {
-  await forceFlags(context, baseURL, { ...flags, leaving: false });
-  const { id, alex } = await household(accounts, account, testInfo);
-  await signIn(page, alex, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Leave the household' })).toHaveCount(0);
-  const response = await page.goto(`/households/${id}/leave`);
-  expect(response?.status()).toBe(404);
 });
