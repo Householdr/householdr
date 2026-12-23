@@ -166,6 +166,15 @@ describe('withdrawAttempt', () => {
     await withdrawAttempt(db, first.counted, key);
     expect(await row(key)).toEqual({ count: 1, changedAt: date(10), expiresAt: date(86_410) });
   });
+
+  it('keeps an attempt counted since at the same moment, and its times', async () => {
+    const key = newKey();
+    const first = await attempt([limit(key)], 0);
+    await attempt([limit(key)], 0);
+    if (!('counted' in first)) throw new Error('Not counted.');
+    await withdrawAttempt(db, first.counted, key);
+    expect(await row(key)).toEqual({ count: 1, changedAt: date(0), expiresAt: date(86_400) });
+  });
 });
 
 describe('forgetCount', () => {

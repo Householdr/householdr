@@ -1,6 +1,7 @@
 import { type JobQueue } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import {
+  createAuth,
   currentSession,
   sessionCookie,
   signInWithPassword,
@@ -79,7 +80,6 @@ const on = {
   'morning-email': true,
   'plan-change-notifications': false,
   reminders: false,
-  'security-txt': false,
   swaps: false,
   'profile-corrections': false,
   'profile-deletion': false,
@@ -604,6 +604,50 @@ describe('the security page’s two-factor (ADR-0010 §2, §3, §6)', () => {
       const { thrown } = await send(action, person, { code: '123456' }, on);
       expect([action, isHttpError(thrown, 404)]).toEqual([action, true]);
     }
+  });
+
+  /** What came of `run` on an instance whose operator set no TOTP keys (ADR-0017 §7). */
+  const withoutKeys = async <T>(run: () => Promise<T>) => {
+    const { auth } = context;
+    context.auth = createAuth({
+      db: test.context.db,
+      baseUrl: 'https://householdr.example.org',
+      secret: test.secret,
+    });
+    try {
+      return await run();
+    } finally {
+      context.auth = auth;
+    }
+  };
+
+  it('isn’t there without TOTP keys, for an account that has it off', async () => {
+    const person = await signedInHere();
+    const locals = { session: person.session, flags: withTwoFactor };
+    const loaded = await withoutKeys(() => loadFor(locals));
+    expect(loaded).toMatchObject({ twoFactor: null, factor: { password: true, code: false } });
+    for (const action of ['startTwoFactor', 'finishTwoFactor', 'newRecoveryCodes'] as const) {
+      const { thrown } = await withoutKeys(() => send(action, person, factor));
+      expect([action, isHttpError(thrown, 404)]).toEqual([action, true]);
+    }
+  });
+
+  it('still shows without TOTP keys that it is on, without new recovery codes', async () => {
+    const person = await signedInHere();
+    const on = await turnOnTestTwoFactor(
+      context,
+      person.session,
+      person.cookie,
+      testPasswordFactor(password),
+    );
+    const locals = { session: on.session, flags: withTwoFactor };
+    expect(await loadFor(locals)).toMatchObject({ twoFactor: { on: true }, recoveryCodes: true });
+    expect(await withoutKeys(() => loadFor(locals))).toMatchObject({
+      twoFactor: { on: true },
+      recoveryCodes: false,
+      factor: { code: true },
+      confirmWithCode: true,
+    });
   });
 
   it('turns it on with the app’s first code, and shows the recovery codes once', async () => {
