@@ -8,6 +8,7 @@ import { addOneOff } from './add-one-off';
 import { editTask } from './edit-task';
 import { listTasks } from './list-tasks';
 import { removeTask } from './remove-task';
+import { writeRules } from './task-rules';
 import { taskToEdit } from './task-to-edit';
 
 // Same-person links (ADR-0001 §7 with its clarifications): set by heads on the task's page, shown
@@ -162,6 +163,75 @@ describe('same-person links (ADR-0001 §7, clarification)', () => {
         { memberId: h.robin, reason: 'only eligible member' },
       ]);
     }
+  });
+
+  it.each([
+    // Its own partner is in last week's plan, or in one before that.
+    { often: 'daily', drafted: [week2], again: '2026-10-19' },
+    { often: 'biweekly', drafted: [week2, '2026-10-26'], again: '2026-11-01' },
+  ])(
+    'don’t join one that rolled over to a later occurrence than its own ($often)',
+    async ({ often, drafted, again }) => {
+      const h = await plannedHousehold(db);
+      const fridge = await h.task('Fridge', 30, 'monthly', '2026-10-18');
+      const floor = await h.task('Floor', 5, often, often === 'daily' ? week1 : '2026-10-18');
+      // Nobody may do both.
+      const excluded = (memberId: string) => [{ memberId, constraint: 'excluded' as const }];
+      await h.inIt(async (tx) => {
+        await writeRules(tx, h.householdId, fridge, {
+          constraints: excluded(h.robin),
+          linkedTo: floor,
+        });
+        await writeRules(tx, h.householdId, floor, { constraints: excluded(h.alex) });
+      });
+      expect(await draftPlan(h.scheduler, { week: week1 })).toMatchObject({ ok: true });
+      const nobody = [{ memberId: null, reason: null }];
+      expect(await assignedOn(h, fridge, '2026-10-18')).toEqual(nobody);
+      expect(await assignedOn(h, floor, '2026-10-18')).toEqual(nobody);
+      // Robin does Sunday's floor after all, and the fridge rolls over.
+      await h.inIt(async (tx) => {
+        const [sunday] = await tx
+          .update(occurrences)
+          .set({ status: 'done' })
+          .where(and(eq(occurrences.taskId, floor), eq(occurrences.date, '2026-10-18')))
+          .returning({ id: occurrences.id });
+        await tx
+          .update(assignments)
+          .set({ memberId: h.robin, cost: 5, reason: 'assigned by head', unassignedCause: null })
+          .where(eq(assignments.occurrenceId, sunday?.id ?? ''));
+      });
+      for (const week of drafted) {
+        expect(await draftPlan(h.scheduler, { week })).toMatchObject({ ok: true });
+      }
+      const rows = (await h.plan(drafted.at(-1) ?? ''))?.rows ?? [];
+      expect(rows.find((row) => row.task === 'Fridge')).toMatchObject({
+        date: '2026-10-18',
+        member: 'Alex',
+      });
+      expect(rows.find((row) => row.date === again)?.member).toBe('Robin');
+    },
+  );
+
+  it('carry over from last week only, whatever else rolled over from before', async () => {
+    const h = await plannedHousehold(db);
+    const week3 = '2026-10-26';
+    const out = await h.task('Put the bins out', 5, 'biweekly', '2026-10-18');
+    const back = await h.task('Bring the bins in', 5, 'weekly', week3);
+    await h.task('Fridge', 60, 'monthly', '2026-10-12');
+    await h.inIt((tx) => writeRules(tx, h.householdId, out, { constraints: [], linkedTo: back }));
+    expect(await draftPlan(h.scheduler, { week: week1 })).toMatchObject({ ok: true });
+    await h.inIt((tx) =>
+      tx.update(occurrences).set({ status: 'done' }).where(eq(occurrences.taskId, out)),
+    );
+    for (const week of [week2, week3]) {
+      expect(await draftPlan(h.scheduler, { week })).toMatchObject({ ok: true });
+    }
+    // The fridge is still open from the week the bins went out, two weeks before they come in.
+    const rows = (await h.plan(week3))?.rows ?? [];
+    expect(rows.find((row) => row.task === 'Fridge')?.date).toBe('2026-10-12');
+    const [backBy] = await assignedOn(h, back, week3);
+    expect(backBy?.memberId).toBeTruthy();
+    expect(backBy?.reason).not.toBe('linked');
   });
 
   it('go when the task linked to is removed', async () => {

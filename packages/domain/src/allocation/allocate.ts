@@ -33,10 +33,10 @@ export interface AllocationInput {
   tasks: readonly AllocationTask[];
   occurrences: readonly PlannedOccurrence[];
   /**
-   * All of the plan's occurrences, which links are worked out over, when `occurrences` are only some
-   * of them: after publishing (ADR-0006 §3).
+   * All the occurrences links are worked out over, when `occurrences` are only some of them: with
+   * those of earlier weeks, and after publishing the rest of the plan (ADR-0006 §3).
    */
-  plan?: readonly PlannedOccurrence[];
+  pairedAmong?: readonly PlannedOccurrence[];
   /** Member ids by occurrence id, as a head pre-assigned them in the draft (ADR-0006 §2). */
   preAssigned: ReadonlyMap<string, string>;
   /** Member ids by occurrence id, for links from an occurrence assigned last week. */
@@ -102,7 +102,7 @@ export function allocate(input: AllocationInput): Allocation {
     );
 
   const links = new Map(input.tasks.flatMap((t) => (t.linkedTo ? [[t.id, t.linkedTo]] : [])));
-  const units = allocationUnits(input.occurrences, links, input.plan);
+  const units = allocationUnits(input.occurrences, links, input.pairedAmong);
   const order = new Map(units.flat().map((part, index) => [part.id, index]));
   const load = new Map(input.members.map((m) => [m.id, m.load]));
   const result: Allocation = { assignments: [], unassigned: [] };
