@@ -115,7 +115,7 @@ export async function withdrawAttempt(
 }
 
 /** Forgets the count under `key` at once. */
-export async function forgetCount(db: Database, key: string): Promise<void> {
+export async function forgetCount(db: Database | Transaction, key: string): Promise<void> {
   await db.delete(rateLimits).where(eq(rateLimits.key, key));
 }
 
