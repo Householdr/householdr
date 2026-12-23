@@ -8,10 +8,16 @@ export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /**
  * A pool of connections to `url`, and a way to close it. Refuses a role that row-level security
- * doesn't bind (ADR-0008 §9).
+ * doesn't bind (ADR-0008 §9). A connection that breaks outside a query, as when PostgreSQL restarts,
+ * goes to `onError`: without a listener, it would end the process. The pool drops that connection by
+ * itself, and the next query gets a new one.
  */
-export async function connect(url: string) {
+export async function connect(url: string, onError: (error: Error) => void) {
   const pool = new pg.Pool({ connectionString: url });
+  // The pool reports only the connections nobody uses; a transaction's can break between its queries.
+  pool.on('error', onError);
+  pool.on('acquire', (client) => client.on('error', onError));
+  pool.on('release', (_, client) => client.off('error', onError));
   try {
     await refuseBypass(pool);
   } catch (error) {

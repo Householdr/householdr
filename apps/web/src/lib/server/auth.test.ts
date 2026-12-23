@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { breakConnections, serverDatabase } from '@householdr/auth/testing';
+import { describe, expect, it, vi } from 'vitest';
 import { authContext } from './auth';
 
 describe('authContext (ADR-0008 §13)', () => {
@@ -42,5 +43,36 @@ describe('authContext (ADR-0008 §13)', () => {
         TOTP_ENCRYPTION_KEY_CURRENT: '2',
       }),
     ).rejects.toThrow('Set TOTP_ENCRYPTION_KEY_CURRENT to a version in TOTP_ENCRYPTION_KEYS');
+  });
+
+  it('logs a connection that breaks and an error of the queue, and goes on (CODE-3)', async () => {
+    const { url, close } = await serverDatabase();
+    const name = crypto.randomUUID();
+    const context = await authContext({
+      DATABASE_URL: `${url}&application_name=${name}`,
+      ORIGIN: 'https://householdr.example.org',
+      SESSION_SECRET: 'a-secret-of-at-least-32-characters',
+    });
+    const lines: string[] = [];
+    let found = () => {};
+    const lost = new Promise<void>((resolve) => (found = resolve));
+    const written = vi.spyOn(process.stdout, 'write').mockImplementation((line) => {
+      lines.push(String(line));
+      if (String(line).includes('"event":"database.connection-lost"')) found();
+      return true;
+    });
+    try {
+      await breakConnections(name);
+      await lost;
+      // As pg-boss reports a worker's error: an object, whatever its types say.
+      context.queue.emit('error', { message: 'unexpected', queue: 'a-queue' } as never);
+      expect(lines.join('')).toMatch(/"message":"unexpected",.*"event":"queue.failed"/);
+      expect((await context.db.execute('select 1 as one')).rows).toEqual([{ one: 1 }]);
+    } finally {
+      written.mockRestore();
+      await context.queue.stop();
+      await context.db.$client.end();
+      await close();
+    }
   });
 });
