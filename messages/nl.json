@@ -1908,7 +1908,7 @@
   "household-deletion.page-title": "{household} verwijderen · Householdr",
   "household-deletion.title": "{household} verwijderen",
   "household-deletion.intro": "Het huishouden wordt voor elk lid gesloten: niemand kan het nog openen, en er wordt niets meer voor gepland. Ieders eigen account blijft bestaan.",
-  "household-deletion.after": "Daarna kunnen de hoofden het nog 14 dagen herstellen zoals het was. Dan wordt het verwijderd met alles erin: de taken, de planningen, de saldo’s en de geschiedenis. Alleen het bewijs van een toestemming voor een kind wordt nog een jaar bewaard.",
+  "household-deletion.after": "Daarna kunnen de hoofden het nog 14 dagen herstellen zoals het was. Dan wordt het verwijderd met alles erin: de taken, de planningen, de saldo’s en de geschiedenis. Alleen een akkoord dat iemand voor een kind gaf, bewaren we nog een jaar als bewijs.",
   "household-deletion.only-head": "Je bent het enige hoofd, dus het huishouden wordt meteen gesloten.",
   "household-deletion.last-to-agree": "Alle andere hoofden gaan akkoord, dus het huishouden wordt gesloten zodra jij ook akkoord gaat.",
   "household-deletion.others": "Het wordt pas gesloten als alle andere hoofden ook akkoord gaan. Dat zijn: {heads}. Tot dan werkt het huishouden zoals voorheen, en elk hoofd kan dit annuleren.",
