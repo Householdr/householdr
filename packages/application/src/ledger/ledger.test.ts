@@ -243,6 +243,14 @@ describe('settlePlanWeek (ADR-0002 §1, §7)', () => {
     });
   });
 
+  it('leaves every balance as it was when a task’s minutes changed after publishing', async () => {
+    const h = await household();
+    await h.inIt((tx) => tx.update(tasks).set({ duration: 35 }).where(eq(tasks.name, 'Dishes')));
+    await everyoneDoesTheirs(h);
+    await settle(h);
+    for (const change of Object.values(await changes(h))) expect(change).toBeCloseTo(0, 9);
+  });
+
   it('puts whoever skips a task in deficit by its cost, and nothing more', async () => {
     const h = await household();
     await everyoneDoesTheirs(h, { Alex: 1 });
