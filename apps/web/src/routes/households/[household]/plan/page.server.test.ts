@@ -3,8 +3,10 @@ import {
   addTask,
   createHousehold,
   draftPlan,
+  editTask,
   membership,
   publishPlan,
+  taskToEdit,
 } from '@householdr/application';
 import { followTemplate } from '@householdr/application/testing';
 import { createTestAccount, startTestHousehold, testSignInContext } from '@householdr/auth/testing';
@@ -89,7 +91,7 @@ const opened = async (locals: object) => {
 
 /** Sends the form of `action`, publishing a draft early or drafting it again, with `fields`. */
 const sent =
-  (action: 'publish' | 'redraft' | 'move') =>
+  (action: 'publish' | 'redraft' | 'move' | 'propose' | 'answer') =>
   async (locals: object, fields: Record<string, string>) => {
     const body = new FormData();
     for (const [name, value] of Object.entries(fields)) body.set(name, value);
@@ -106,6 +108,8 @@ const sent =
 const publish = sent('publish');
 const redraft = sent('redraft');
 const move = sent('move');
+const propose = sent('propose');
+const answer = sent('answer');
 
 describe('a household’s plan page (ADR-0006 §2)', () => {
   it('shows a head next week’s draft, with when it is published and why each task went where', async () => {
@@ -293,7 +297,7 @@ const published = async () => {
   const scheduler = { db, clock, householdId, member: 'scheduler' as const };
   await draftPlan(scheduler, { week: '2026-10-05' });
   await publishPlan(scheduler, { week: '2026-10-05' });
-  return { head, kim: kim.memberId };
+  return { head, kim: kim.memberId, task: task.taskId };
 };
 
 /** Sends the plan's form `action` with `fields`; a field given a list is sent once per value. */
@@ -367,6 +371,74 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
     });
     expect(await move({ ...on, membership }, { ...fields, member: 'Alex' })).toBe(400);
     expect(await move({ ...on, membership: asAdult(membership) }, fields)).toBe(403);
+  });
+});
+
+describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', () => {
+  /** The published dishes, which Robin excludes Kim from, and one each of theirs still to do. */
+  const excluding = async () => {
+    const { head: membership, kim, task } = await published();
+    const { db, clock } = test.context;
+    const context = { db, clock, ...membership };
+    const found = await taskToEdit(context, { taskId: task });
+    if (!found.ok) throw new Error(found.error);
+    const saved = await editTask(context, {
+      taskId: task,
+      version: found.task.version,
+      name: 'Dishes',
+      duration: 20,
+      frequency: 'daily',
+      start: '2026-10-08',
+      onMiss: 'roll over',
+      constraints: [{ memberId: kim, constraint: 'excluded' }],
+    });
+    if (!saved.ok) throw new Error(saved.error);
+    const swaps = { flags: { swaps: true }, membership };
+    const [robins] = await itemsOf(swaps, 'Robin');
+    const [kims] = await itemsOf(swaps, 'Kim');
+    if (!robins?.move || !kims) throw new Error('Not both have one');
+    return { membership, kim, swaps, robins, kims, version: robins.move.version };
+  };
+
+  it('warns a head who moves one to them, and moves it once they go ahead', async () => {
+    const { membership, kim, robins, version } = await excluding();
+    const { occurrence } = robins;
+    const fields = { occurrence, assignment: robins.id, version: String(version), member: kim };
+    const warned = await move({ ...on, membership }, fields);
+    expect(isActionFailure(warned) && warned).toMatchObject({
+      status: 409,
+      data: { occurrence, problem: 'against-rule', rule: 'excluded', member: kim },
+    });
+    expect(await move({ ...on, membership }, { ...fields, despiteRule: 'true' })).toEqual({
+      occurrence,
+      moved: true,
+    });
+  });
+
+  it('refuses it to them in a swap, whether they ask for it or are offered it (ADR-0002 §5)', async () => {
+    const { membership, kim, swaps, robins, kims } = await excluding();
+    // Robin acts for Kim, a profile without an account.
+    const asked = await propose(swaps, {
+      occurrence: kims.occurrence,
+      from: kim,
+      give: kims.id,
+      choice: `${membership.member.id}:${robins.id}`,
+    });
+    expect(isActionFailure(asked) && asked).toMatchObject({
+      status: 409,
+      data: { occurrence: kims.occurrence, problem: 'swap-not-for-them', take: robins.id },
+    });
+    const { occurrence } = robins;
+    const fields = { occurrence, from: membership.member.id, give: robins.id, choice: `${kim}:` };
+    expect(await propose(swaps, fields)).toEqual({ occurrence, proposed: true });
+    const page = await opened(swaps);
+    if (typeof page === 'number') throw new Error(`Status ${String(page)}`);
+    const swap = page.swaps[0]?.id ?? '';
+    const refused = await answer(swaps, { swap, answer: 'accept' });
+    expect(isActionFailure(refused) && refused).toMatchObject({
+      status: 409,
+      data: { swapProblem: 'not-for-them', swap },
+    });
   });
 });
 

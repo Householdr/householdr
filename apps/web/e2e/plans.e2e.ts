@@ -186,6 +186,42 @@ for (const javaScriptEnabled of [true, false]) {
         await expectAccessible(page, 'moved');
       }
     });
+
+    test('a head is warned that a task is never someone’s, and can move it anyway (ADR-0001 §7)', async ({
+      page,
+      accounts,
+      account,
+    }, testInfo) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+      await accounts.add(alex);
+      await accounts.addMember(alex.email, id, 'Alex');
+      await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+      await signIn(page, account, `/households/${id}/tasks`);
+      await page.getByRole('link', { name: 'Edit Vacuum' }).click();
+      await page.getByLabel('Alex', { exact: true }).selectOption('Never theirs');
+      await page.getByRole('button', { name: 'Save the task' }).click();
+      await expect(page.getByRole('status')).toHaveText('The task is saved.');
+      await accounts.draftNextWeek(id);
+      await page.goto(`/households/${id}/plan`);
+      const week = page.getByRole('region', { name: /^Next week: / });
+      const robins = week.getByRole('region', { name: 'Robin (you)' }).getByRole('listitem');
+      await robins.getByText('Move to someone else').click();
+      await robins.getByRole('radio', { name: 'Alex' }).check();
+      await robins.getByRole('button', { name: /^Move: Vacuum, / }).click();
+
+      const warning = page.getByRole('region', { name: 'Check who does it first' });
+      await expect(warning).toContainText('Vacuum is set to never go to Alex.');
+      await expect(warning).toBeFocused();
+      const anyway = robins.getByRole('button', { name: /^Move it to Alex anyway: Vacuum, / });
+      await expect(anyway).toBeVisible();
+      if (javaScriptEnabled) await expectAccessible(page, 'warned about moving a task');
+      await anyway.click();
+      await expect(week.getByRole('status')).toHaveText('Vacuum is moved.');
+      const alexs = week.getByRole('region', { name: 'Alex' }).getByRole('listitem');
+      await expect(alexs).toContainText('Vacuum');
+    });
   });
 }
 

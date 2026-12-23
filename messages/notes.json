@@ -3382,6 +3382,26 @@
     "note": "When a task can no longer be moved: it is done, or its plan week is over.",
     "needsReview": ["nl"]
   },
+  "plan.move-check": {
+    "note": "Heading of the warning a head gets when they move a task to someone its rules keep it from. They can go ahead.",
+    "needsReview": ["nl"]
+  },
+  "plan.move-excluded": {
+    "note": "The warning's reason: a head set the task as 'Never theirs' for {name} (task.constraint-excluded). {name} is a name, the reader as 'Name (you)'.",
+    "needsReview": ["nl"]
+  },
+  "plan.move-too-young": {
+    "note": "The warning's reason: the task has a minimum age (task.minimum-age) that the child {name} hasn't reached.",
+    "needsReview": ["nl"]
+  },
+  "plan.move-anyway": {
+    "note": "Button that moves the task despite the warning.",
+    "needsReview": ["nl"]
+  },
+  "plan.move-anyway-label": {
+    "note": "What a screen reader calls the button plan.move-anyway; it starts with the button's text.",
+    "needsReview": ["nl"]
+  },
   "activity.assignment-given": {
     "note": "Activity log entry: a head gave a member a task of the published plan (ADR-0006 §3, ADR-0018 §5). {actor} and {subject} are names, or “A former member”; {task} is the task's name as typed. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was given to the reader, '*' otherwise.",
     "needsReview": ["nl"]
@@ -3463,7 +3483,7 @@
     "needsReview": ["nl"]
   },
   "plan.swap-gone": {
-    "note": "When a task in the swap was done or moved since it was proposed: it is void now.",
+    "note": "When a swap can't go through any more, for any reason: it is void now. Never says why, as that could tell something about the other member.",
     "needsReview": ["nl"]
   },
   "plan.swap-answered-already": {
@@ -3476,6 +3496,14 @@
   },
   "plan.swap-not-swappable": {
     "note": "When the task can't be offered any more: done, or its week is over.",
+    "needsReview": ["nl"]
+  },
+  "plan.swap-not-for-you": {
+    "note": "Why a member can't get a task in a swap: they are excluded from it, or under its minimum age. Only they see this; it doesn't say which.",
+    "needsReview": ["nl"]
+  },
+  "plan.swap-not-for": {
+    "note": "The same, for a head acting for {name}, a profile without an account.",
     "needsReview": ["nl"]
   },
   "plan.reason.swapped": {

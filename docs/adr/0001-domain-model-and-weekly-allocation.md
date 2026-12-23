@@ -102,6 +102,12 @@ the week by default, which makes balancing easier.
 > constraints, on the task's page; the plan shows their effect through its reasons (§7). A change
 > counts from the next draft, as a share's does (§4), and a member's constraints go with them.
 
+> **Clarification (2026-12-23):** `excluded` and the minimum age, as they are set at that moment, also
+> count when a task goes to someone else after its plan is made: a swap is refused
+> ([ADR-0002](0002-balance-ledger.md) §5, clarification), and a head who moves a task is warned (§7,
+> clarification). Constraints stay for heads to see: a refusal tells a member only that the task isn't
+> for them, and tells nobody else anything.
+
 ### 4. Shares
 
 A member's **share** sets their portion of the household's work relative to the others. Only heads can
@@ -218,6 +224,11 @@ Deterministic greedy allocation, run when the week's draft plan is generated, an
 > link. A link to a task that is removed no longer counts, and a change counts from the next draft.
 > - The reason is **"catching up"** when someone else would have been picked without the catch-up
 >   terms, and "lowest relative load" otherwise.
+
+> **Clarification (2026-12-23):** a head who moves an occurrence, in a draft or after publishing, to a
+> member who is `excluded` or younger than the task's minimum age on the first day of the plan week,
+> unless allowed or bound (§3), gets a **warning** that says which, and can go ahead. Being away or
+> having a share of 0 gives no warning.
 
 ## Alternatives considered
 

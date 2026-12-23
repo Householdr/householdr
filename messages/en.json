@@ -1209,6 +1209,11 @@
   "plan.move-failed": "Moving it didn’t work",
   "plan.move-changed": "{task} changed since you opened the plan. The plan shows it as it is now.",
   "plan.not-movable": "{task} can’t be moved any more: it’s done, or its week is over.",
+  "plan.move-check": "Check who does it first",
+  "plan.move-excluded": "{task} is set to never go to {name}.",
+  "plan.move-too-young": "{name} is younger than the minimum age of {task}.",
+  "plan.move-anyway": "Move it to {name} anyway",
+  "plan.move-anyway-label": "Move it to {name} anyway: {task}, {day}",
   "activity.assignment-given": [
     {
       "declarations": ["input who", "input actor", "input subject", "input task"],
@@ -1249,10 +1254,12 @@
   "plan.swap-accepted": "The swap is done.",
   "plan.swap-declined": "The swap is declined.",
   "plan.swap-failed": "The swap didn’t work",
-  "plan.swap-gone": "Something in the swap was done or moved since, so it can’t go through any more.",
+  "plan.swap-gone": "The swap can’t go through any more.",
   "plan.swap-answered-already": "That swap was answered already.",
   "plan.swap-already": "{task} is already offered in a swap that waits for an answer.",
   "plan.swap-not-swappable": "{task} can’t be swapped any more.",
+  "plan.swap-not-for-you": "{task} isn’t for you, by the task’s settings, so you can’t take it on in a swap.",
+  "plan.swap-not-for": "{task} isn’t for {name}, by the task’s settings, so they can’t take it on in a swap.",
   "plan.reason.swapped": "{name} took it over in a swap.",
   "plan.reason.swapped-you": "You took it over in a swap.",
   "activity.swap-proposed": [

@@ -156,6 +156,17 @@ The UI shows the effect on both balances before the other member accepts.
 > credited for waits for it: their own tasks, pick-ups, extra work and "done together"
 > ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4, clarification).
 
+> **Clarification (2026-12-23):** a swap can't give a member a task that is `excluded` for them or
+> whose minimum age they are under ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §3, §7).
+> Only heads see constraints, so each member learns only of their own:
+>
+> - The one who proposes a trade is refused when they ask for a task that isn't for them.
+> - The one it is proposed to is refused when they accept a task that isn't for them. The swap keeps
+>   waiting, so they can decline it. Its proposer isn't told, and sees a swap not answered yet.
+> - When the proposer may no longer have the task they asked for, accepting closes the swap in the same
+>   words as when it can't go through for any other reason.
+> - A head acting for a profile without an account is told in that profile's place.
+
 ### 6. Balances are visible to the whole household
 
 Every member sees every member's balance and its history (detailed history as far back as the

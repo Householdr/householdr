@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import type { HouseholdCalendar } from '../schedules/week';
-import { isEligible, type Candidate, type Constraint } from './eligibility';
+import { planWeek, type HouseholdCalendar } from '../schedules/week';
+import { isEligible, ruleAgainst, type Candidate, type Constraint } from './eligibility';
 
 // Invariants of eligibility over generated members, tasks and windows (TEST-1).
 
@@ -67,6 +67,25 @@ describe('eligibility invariants (ADR-0001 §7)', () => {
           expect(eligible(m, age, 'bound', w)).toBe(true);
         }
         expect(eligible(m, age, 'allowed', w)).toBe(eligible(m, undefined, undefined, w));
+      }),
+    );
+  });
+
+  it('never gives a task to someone a rule of it is against', async () => {
+    const constraint = fc.constantFrom<(Constraint | undefined)[]>(
+      undefined,
+      'allowed',
+      'bound',
+      'excluded',
+    );
+    await fc.assert(
+      fc.property(candidate, minimumAge, constraint, window, (m, age, c, w) => {
+        const rules = {
+          ...(age === undefined ? {} : { minimumAge: age }),
+          constraints: new Map(c ? [['m', c]] : []),
+        };
+        const { start } = planWeek(w.start.toPlainDate(), calendar);
+        if (ruleAgainst(m, rules, start)) expect(eligible(m, age, c, w)).toBe(false);
       }),
     );
   });

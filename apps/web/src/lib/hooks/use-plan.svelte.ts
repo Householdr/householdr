@@ -12,7 +12,7 @@ import {
 } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { PastDayWords } from '#lib/past-day.js';
-import type { PastDay, Reason, UnassignedCause } from '@householdr/application';
+import type { PastDay, Reason, RuleAgainst, UnassignedCause } from '@householdr/application';
 
 /** A member a completion names: no name for a former member (ADR-0012 §6). */
 interface Named {
@@ -146,9 +146,15 @@ export interface ShownItem {
   } | null;
   /**
    * For a head, while it can be moved: the choice of whom to give it to instead, starting with
-   * whoever has it, and the version it is moved from (ADR-0006 §2–§3, ADR-0019 §5).
+   * whoever has it, and the version it is moved from (ADR-0006 §2–§3, ADR-0019 §5). Once a rule of
+   * the task was against the member chosen: why, and going ahead anyway (ADR-0001 §7).
    */
-  move: { label: string; version: number; choices: Choice[] } | null;
+  move: {
+    label: string;
+    version: number;
+    choices: Choice[];
+    warning: { member: string; said: string; button: string; label: string } | null;
+  } | null;
   /**
    * While the reader may offer it in a swap: whose it is, and the choice of to whom and for what,
    * one of their open tasks in the same plan or nothing (ADR-0002 §5).
@@ -186,7 +192,14 @@ export interface ItemOutcome {
   proposed?: boolean;
   answered?: 'accepted' | 'declined';
   swapProblem?: string;
+  /** The swap `swapProblem` is about. */
+  swap?: string;
   problem?: string;
+  /** Which rule of the task is against giving it to `member`. */
+  rule?: RuleAgainst;
+  member?: string;
+  /** The assignment asked for in return. */
+  take?: string;
   doers?: Named[];
 }
 
@@ -215,6 +228,12 @@ const reasons: Record<Reason, { other: (name: string) => string; you: () => stri
     other: (name) => m['plan.reason.swapped']({ name }),
     you: m['plan.reason.swapped-you'],
   },
+};
+
+/** Why a task's rules keep it from someone, for heads, who see them (ADR-0001 §3). */
+const rulesSaid: Record<RuleAgainst, (inputs: { task: string; name: string }) => string> = {
+  excluded: m['plan.move-excluded'],
+  'too-young': m['plan.move-too-young'],
 };
 
 /** Stands for the day in a sentence, to split it there: a character no message has. */
@@ -310,6 +329,11 @@ export function usePlan(
       const earlier = row.date < week.start;
       const day = earlier ? anyDay() : weekDay(row.date, locale);
       const own = assignee === you;
+      const last = outcome();
+      const warned =
+        last?.occurrence === row.occurrence && last.rule
+          ? people.find((person) => person.id === last.member)
+          : undefined;
       const label = m['plan.done-label']({ task: row.task, day });
       const check: ShownItem['check'] = !own
         ? null
@@ -352,6 +376,15 @@ export function usePlan(
           label: m['plan.move-label']({ task: row.task, day }),
           version: row.move.version,
           choices: people.map((person) => ({ ...person, checked: person.id === assignee })),
+          warning:
+            warned && last?.rule
+              ? {
+                  member: warned.id,
+                  said: rulesSaid[last.rule]({ task: row.task, name: warned.name }),
+                  button: m['plan.move-anyway']({ name: warned.name }),
+                  label: m['plan.move-anyway-label']({ name: warned.name, task: row.task, day }),
+                }
+              : null,
         },
         swap:
           row.swappable && assignee !== null
@@ -498,6 +531,17 @@ export function usePlan(
     }));
   });
 
+  /** That a task isn't for `member`, by its rules: the reader, or a profile they act for. */
+  const notForThem = (assignment: string | undefined, member: string | undefined) => {
+    const { you } = data();
+    const lists = weeks.flatMap((week) => week.members);
+    const task = lists.flatMap(({ items }) => items).find((item) => item.id === assignment)?.task;
+    if (task === undefined) return m['plan.swap-gone']();
+    if (member === you) return m['plan.swap-not-for-you']({ task });
+    const name = lists.find(({ id }) => id === member)?.heading ?? '';
+    return m['plan.swap-not-for']({ task, name });
+  };
+
   /** The task the last form sent was about, with the week it is in. */
   const lastItem = $derived.by(() => {
     const occurrence = outcome()?.occurrence;
@@ -527,6 +571,10 @@ export function usePlan(
       const problem = outcome()?.swapProblem;
       if (problem === 'gone') return m['plan.swap-gone']();
       if (problem === 'not-found') return m['plan.swap-answered-already']();
+      if (problem === 'not-for-them') {
+        const swap = data().swaps.find(({ id }) => id === outcome()?.swap);
+        return notForThem(swap?.give, swap?.to.id);
+      }
       return '';
     },
     /** What marking a task of `week` done, or undoing it, did, in words (UI-12). */
@@ -574,6 +622,20 @@ export function usePlan(
           return {
             heading: m['plan.move-failed'](),
             message: m['plan.move-changed']({ task }),
+            fields: [],
+          };
+        case 'against-rule': {
+          const warning = lastItem.item.move?.warning;
+          return {
+            heading: m['plan.move-check'](),
+            message: warning?.said ?? m['plan.not-movable']({ task }),
+            fields: warning ? [{ id: `${key}-move-anyway`, problem: warning.button }] : [],
+          };
+        }
+        case 'swap-not-for-them':
+          return {
+            heading: m['plan.swap-failed'](),
+            message: notForThem(last.take, lastItem.item.swap?.from),
             fields: [],
           };
         case 'swap-already':

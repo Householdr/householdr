@@ -1209,6 +1209,11 @@
   "plan.move-failed": "Verplaatsen is niet gelukt",
   "plan.move-changed": "{task} is veranderd sinds je het plan opende. Het plan toont het zoals het nu is.",
   "plan.not-movable": "{task} kan niet meer verplaatst worden: het is gedaan, of de week is voorbij.",
+  "plan.move-check": "Kijk eerst na wie het doet",
+  "plan.move-excluded": "{task} is zo ingesteld dat het nooit naar {name} gaat.",
+  "plan.move-too-young": "{name} is jonger dan de minimumleeftijd van {task}.",
+  "plan.move-anyway": "Toch aan {name} geven",
+  "plan.move-anyway-label": "Toch aan {name} geven: {task}, {day}",
   "activity.assignment-given": [
     {
       "declarations": ["input who", "input actor", "input subject", "input task"],
@@ -1249,10 +1254,12 @@
   "plan.swap-accepted": "De ruil is gebeurd.",
   "plan.swap-declined": "De ruil is geweigerd.",
   "plan.swap-failed": "De ruil is niet gelukt",
-  "plan.swap-gone": "Iets in de ruil is intussen gedaan of verplaatst, dus hij kan niet meer doorgaan.",
+  "plan.swap-gone": "De ruil kan niet meer doorgaan.",
   "plan.swap-answered-already": "Op die ruil is al geantwoord.",
   "plan.swap-already": "{task} is al aangeboden in een ruil die op een antwoord wacht.",
   "plan.swap-not-swappable": "{task} kan niet meer geruild worden.",
+  "plan.swap-not-for-you": "{task} is niet voor jou, volgens de instellingen van de taak, dus je kunt het niet overnemen in een ruil.",
+  "plan.swap-not-for": "{task} is niet voor {name}, volgens de instellingen van de taak, dus {name} kan het niet overnemen in een ruil.",
   "plan.reason.swapped": "{name} nam het over in een ruil.",
   "plan.reason.swapped-you": "Je nam het over in een ruil.",
   "activity.swap-proposed": [

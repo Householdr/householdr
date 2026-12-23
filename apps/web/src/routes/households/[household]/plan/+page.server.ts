@@ -175,14 +175,20 @@ export const actions = {
     const context = await householdContext(locals);
     const form = await request.formData();
     const occurrence = field(form, 'occurrence');
+    const member = field(form, 'member');
     const result = await moveAssignment(context, {
       assignment: field(form, 'assignment'),
       version: Number(form.get('version')),
-      member: field(form, 'member'),
+      member,
+      despiteRule: form.has('despiteRule'),
     });
     if (result.ok) return { occurrence, moved: true };
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'invalid') error(400);
+    // Not theirs by the task's rules: the head is warned, and can go ahead (ADR-0001 §7).
+    if (result.error === 'against-rule') {
+      return fail(409, { occurrence, problem: result.error, rule: result.rule, member });
+    }
     // Changed or gone in the meantime: the page then shows what there is.
     return fail(409, {
       occurrence,
@@ -206,6 +212,10 @@ export const actions = {
     if (result.ok) return { occurrence, proposed: true };
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'invalid') error(400);
+    // The task asked for isn't for whoever would get it, by its rules (ADR-0002 §5).
+    if (result.error === 'not-for-them') {
+      return fail(409, { occurrence, problem: 'swap-not-for-them' as const, take });
+    }
     // Done, moved or offered already in the meantime: the page then shows what there is.
     return fail(409, {
       occurrence,
@@ -221,12 +231,13 @@ export const actions = {
     const context = await swapContext(locals);
     const form = await request.formData();
     const accept = field(form, 'answer') === 'accept';
-    const result = await answerSwap(context, { swap: field(form, 'swap'), accept });
+    const swap = field(form, 'swap');
+    const result = await answerSwap(context, { swap, accept });
     if (result.ok) return { answered: accept ? ('accepted' as const) : ('declined' as const) };
     if (result.error === 'not-allowed') error(403);
     if (result.error === 'invalid') error(400);
-    // Answered already, or something in it was done or moved since.
-    return fail(409, { swapProblem: result.error });
+    // Answered already, it can't go through any more, or its task isn't for them by its rules.
+    return fail(409, { swapProblem: result.error, swap });
   },
 
   // One tap: the member marks a task done that they did themselves (ADR-0006 §4).
