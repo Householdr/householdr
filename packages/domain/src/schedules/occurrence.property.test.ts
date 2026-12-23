@@ -64,16 +64,54 @@ const fixed: fc.Arbitrary<Timing> = fc
     from: { dayOffset: fromDay, time: from },
     to: { dayOffset: fromDay + extraDays, time: to },
   }));
+/** From one time to a later one on the night of a date: the shortest windows, at any hour. */
+const short: fc.Arbitrary<Timing> = fc
+  .tuple(plainTime, plainTime)
+  .filter(([a, b]) => !a.equals(b))
+  .map(([a, b]) => {
+    const [from, to] = Temporal.PlainTime.compare(a, b) < 0 ? [a, b] : [b, a];
+    return {
+      kind: 'fixed',
+      from: { dayOffset: 0, time: from },
+      to: { dayOffset: 0, time: to },
+    };
+  });
 const timing: fc.Arbitrary<Timing> = fc.oneof(
   fc.constant<Timing>({ kind: 'flexible' }),
   fc.constant<Timing>({ kind: 'floating' }),
   fixed,
+  short,
 );
 const range = fc
   .tuple(day, fc.integer({ min: 0, max: 120 }))
   .map(([from, days]): [Temporal.PlainDate, Temporal.PlainDate] => [from, from.add({ days })]);
 
+/** Around the nights summer time begins, in zones where it does so at different hours. */
+const spring = fc
+  .constantFrom(
+    ['Europe/Brussels', '2027-03-28'],
+    ['America/New_York', '2027-03-14'],
+    ['America/Santiago', '2026-09-06'],
+    ['Australia/Sydney', '2026-10-04'],
+    ['Australia/Lord_Howe', '2026-10-04'],
+  )
+  .map(([timeZone = '', night = '']) => ({ timeZone, night: Temporal.PlainDate.from(night) }));
+
 describe('occurrence window invariants (ADR-0004 §4, §6)', () => {
+  it('leaves something of every window on the night summer time begins, never more than its length', async () => {
+    await fc.assert(
+      fc.property(spring, short, ({ timeZone, night }, t) => {
+        if (t.kind !== 'fixed') return;
+        const dates = { rules: [], extraDates: [night], exceptionDates: [] };
+        const [only] = occurrences(dates, t, night, night, { timeZone, weekStartDay: 1 });
+        const lasts = only?.window.start.until(only.window.end).total('minutes') ?? 0;
+        expect(lasts).toBeGreaterThan(0);
+        expect(lasts).toBeLessThanOrEqual(t.from.time.until(t.to.time).total('minutes'));
+      }),
+      { numRuns: 1000 },
+    );
+  });
+
   it('gives every occurrence a window that ends after it starts', async () => {
     await fc.assert(
       fc.property(schedule, timing, range, calendar, (s, t, [from, to], c) => {
