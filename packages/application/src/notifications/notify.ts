@@ -183,9 +183,9 @@ export async function notifyHeadRole(
 }
 
 /**
- * Writes inside `tx` that head `actor` started deleting the household at `at`, or restored it, to its other heads
- * (ADR-0012 §6, ADR-0014 §2). Its push is due at once and it is in their next morning e-mail,
- * whatever they chose.
+ * Writes inside `tx` that head `actor` started deleting the household at `at`, or restored it, to
+ * its other heads (ADR-0012 §6, ADR-0014 §2). Its push is due at once and it is in their next
+ * morning e-mail, whatever they chose.
  */
 export async function notifyDeletion(
   tx: Transaction,

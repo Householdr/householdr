@@ -11,8 +11,9 @@ import { detachConsents } from './parental-consent';
  * consent records, which are detached from the children's profiles and kept for their year (ADR-0012
  * §5, §6, ADR-0018 §2, clarifications). The accounts of its members aren't the household's, so they
  * stay. While those days stand still, it only notes since when, and once they go on, it adds that
- * time (`standsStillSince`). Running twice deletes nothing more (CODE-19). One household's error undoes that household's
- * deletion alone, and doesn't keep the others from being deleted (`eachHousehold`).
+ * time (`standsStillSince`). Running twice deletes nothing more (CODE-19). One household's error
+ * undoes that household's deletion alone, and doesn't keep the others from being deleted
+ * (`eachHousehold`).
  */
 export async function deleteClosedHouseholds(
   context: HouseholdsContext & { clock: Clock; logger: Logger },
