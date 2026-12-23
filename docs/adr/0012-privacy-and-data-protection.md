@@ -199,7 +199,10 @@ touches it, and how people exercise their rights.
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2, clarification) we keep a keyed
 > hash of its cookie and the account together, and when it last signed in, on the basis of legitimate
 > interest (f). The same browser has another hash for each account, so nothing shows that people
-> share one. It is deleted a year after the last sign-in, or with the account.
+> share one. As an exception to §6, neither these nor the requests to sign in a **new device**
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §4) are in *Download my data*:
+> their hashes say nothing without the browser's own cookie, and an approved device is in the
+> security records, which are.
 
 > **Clarification (2026-12-23):** the **operator's log** of suspended accounts
 > ([ADR-0018](0018-household-safety.md) §8, clarification) keeps the account's id, when it was
@@ -330,6 +333,9 @@ by the fewest people possible, and every such access is logged with its reason.
 > **Clarification (2026-12-23):** the **operator's log** of suspended accounts (§2, clarification) is
 > kept until **1 year after the suspension ended**: when it was lifted, or when the account was
 > deleted. The account's id leaves the log with the account; the case number stays.
+
+> **Clarification (2026-12-23):** a **browser that signed in** (§2, clarification) is kept for **1 year**
+> after its last sign-in to the account, or until the account is deleted.
 
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 

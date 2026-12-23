@@ -12,6 +12,7 @@ import {
 } from './device-sign-in';
 import { createHouseholdWithPasskey, householdPasskeyOptions } from './household-sign-up';
 import { forgetOldBrowsers } from './known-browsers';
+import { recoverWithPasskey, recoveryPasskeyOptions } from './passkey-recovery';
 import { passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
 import { requestPasswordReset, setNewPassword } from './password-reset';
 import { prepareAccountEmail } from './account-emails';
@@ -91,6 +92,17 @@ const notices = async (id: string) =>
       .from(accountEmails)
       .where(and(eq(accountEmails.accountId, id), eq(accountEmails.kind, 'new-browser')))
   ).length;
+
+/** The token of the reset link the account asks for. */
+const resetLinkFor = async (id: string, email: string) => {
+  await requestPasswordReset(context, { email });
+  const [row] = await context.db
+    .select()
+    .from(accountEmails)
+    .where(and(eq(accountEmails.accountId, id), eq(accountEmails.kind, 'password-reset')));
+  const mail = await prepareAccountEmail(context, row?.id ?? '');
+  return mail?.kind === 'password-reset' ? mail.link.split('/').at(-1) : undefined;
+};
 
 describe('signing in from a browser that is new to the account (ADR-0010 §2)', () => {
   it('e-mails the holder once for each browser, with a password', async () => {
@@ -226,15 +238,9 @@ describe('a sign-in another e-mail told about (ADR-0010 §2, clarification)', ()
     expect(await notices(id)).toBe(0);
   });
 
-  it('sends nothing for the browser that just chose a new password with a link', async () => {
-    const { id, email } = await signedIn();
-    await requestPasswordReset(context, { email });
-    const [row] = await context.db
-      .select()
-      .from(accountEmails)
-      .where(eq(accountEmails.accountId, id));
-    const mail = await prepareAccountEmail(context, row?.id ?? '');
-    const token = mail?.kind === 'password-reset' ? mail.link.split('/').at(-1) : undefined;
+  it('sends nothing for the browser that just chose a new password with a link, and knows no other', async () => {
+    const { id, email, client: before } = await signedIn();
+    const token = await resetLinkFor(id, email);
     const client = browser();
     const renewed = `${password} 2`;
     expect(await setNewPassword(context, { token, password: renewed }, client)).toEqual({
@@ -244,6 +250,35 @@ describe('a sign-in another e-mail told about (ADR-0010 §2, clarification)', ()
     expect(await notices(id)).toBe(0);
     await signIn(email, browser(), renewed);
     expect(await notices(id)).toBe(1);
+    // The one it knew from before is new again.
+    await signIn(email, before, renewed);
+    expect(await notices(id)).toBe(2);
+  });
+
+  it('sends nothing for the browser that just registered a new passkey with a link, and knows no other', async () => {
+    const { id, client: before, session, cookie } = await signedIn();
+    const factor = testPasswordFactor(password);
+    await addTestPasskey(context, session, cookie, before, factor, testAuthenticator());
+    const [account] = await context.db.select().from(accounts).where(eq(accounts.id, id));
+    const token = await resetLinkFor(id, account?.email ?? '');
+    const started = await recoveryPasskeyOptions(context, token, {});
+    if (!started.ok) throw new Error(`Not started: ${started.error}`);
+    const device = testAuthenticator();
+    const response = device.register(started.options as never, site);
+    const client = browser();
+    const headers = headersWith(...started.cookies);
+    expect(await recoverWithPasskey(context, token, headers, { response }, client)).toEqual({
+      ok: true,
+    });
+    for (const [at, count] of [
+      [client, 0],
+      [before, 1],
+    ] as const) {
+      const { options, cookies } = await passkeyChallenge(context, new Headers());
+      const signed = { response: device.authenticate(options as never, site) };
+      expect((await signInWithPasskey(context, headersWith(...cookies), signed, at)).ok).toBe(true);
+      expect(await notices(id)).toBe(count);
+    }
   });
 });
 

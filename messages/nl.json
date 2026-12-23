@@ -163,7 +163,7 @@
   "email.device-approved.done": "Er is net een nieuw apparaat goedgekeurd om in te loggen op je Householdr-account, op een apparaat dat al ingelogd was.",
   "email.device-approved.not-you": "Was jij het niet? Dan is iemand anders ingelogd op je account. Kies op de beveiligingspagina “Uitloggen op alle andere apparaten”, wijzig je wachtwoord als je er een hebt en verwijder passkeys die je niet herkent.",
   "email.new-browser.subject": "Nieuwe login op je Householdr-account",
-  "email.new-browser.done": "Er is net ingelogd op je Householdr-account in een browser die daar nog niet voor gebruikt was. Een privévenster of een browser waarvan de cookies gewist zijn, telt ook als nieuw.",
+  "email.new-browser.done": "Er is net ingelogd op je Householdr-account in een browser die we niet herkennen. Een privévenster of een browser waarvan de cookies gewist zijn, telt ook als nieuw.",
   "email.new-browser.not-you": "Was jij het niet? Dan kan iemand anders in je account. Kies een nieuw wachtwoord met “Wachtwoord vergeten?” op de inlogpagina: daarmee worden alle apparaten uitgelogd. Verwijder daarna op de beveiligingspagina de passkeys die je niet herkent.",
   "sign-in.forgot-password": "Wachtwoord vergeten?",
   "sign-in.password-changed": "Je wachtwoord is gewijzigd. Log in met het nieuwe.",

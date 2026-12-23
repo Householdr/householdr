@@ -38,6 +38,19 @@ export async function rememberBrowser(
 }
 
 /**
+ * Forgets every browser the account knows but `client`'s, which signing in next then finds known: for
+ * whatever gets someone back into their account (ADR-0010 §2, clarification).
+ */
+export async function knowOnlyThisBrowser(
+  context: Parameters<typeof rememberBrowser>[0],
+  accountId: string,
+  client: { browser?: string },
+) {
+  await context.db.delete(knownBrowsers).where(eq(knownBrowsers.accountId, accountId));
+  await rememberBrowser(context, accountId, client);
+}
+
+/**
  * Records a finished sign-in with a password or a passkey (ADR-0012 §2), and e-mails the account's
  * holder if the browser is new to the account (ADR-0010 §2).
  */
