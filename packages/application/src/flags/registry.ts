@@ -46,6 +46,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'live-updates': {
+    kind: 'release',
+    description:
+      'The plan, the household’s page and its settings follow what others change while they are open, over one connection per page (ADR-0019 §1–§4). It becomes a kill switch once the pages do.',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'push-notifications': {
     kind: 'kill-switch',
     description:

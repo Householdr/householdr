@@ -249,11 +249,18 @@ async function membershipExport(tx: Transaction, context: Household, member: Mem
           week: ledgerEntries.week,
           points: ledgerEntries.change,
           postedAt: ledgerEntries.at,
+          correctedBy: ledgerEntries.correctedBy,
+          reason: ledgerEntries.reason,
         })
         .from(ledgerEntries)
         .where(eq(ledgerEntries.memberId, id))
         .orderBy(asc(ledgerEntries.at))
-    ).map((entry) => ({ ...entry, postedAt: context.when(entry.postedAt, false) })),
+    ).map(({ kind, week, points, postedAt, correctedBy, reason }) => ({
+      kind,
+      points,
+      postedAt: context.when(postedAt, false),
+      ...(kind === 'correction' ? { by: context.person(correctedBy), reason } : { week }),
+    })),
     burdens: await burdensOf(tx, context, member),
     notifications: (
       await tx

@@ -99,6 +99,7 @@ const event = (locals: object, fields: Record<string, string> = {}) => {
     params: { household: 'h-1' },
     request: new Request('https://householdr.example.org/', { method: 'POST', body }),
     url: new URL('https://householdr.example.org/households/h-1'),
+    cookies: { get: () => undefined },
   };
 };
 
