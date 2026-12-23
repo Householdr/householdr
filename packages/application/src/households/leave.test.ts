@@ -1,5 +1,6 @@
 import {
   absences,
+  availabilityPatterns,
   accounts,
   activityLog,
   assignments,
@@ -259,6 +260,13 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     await h.absent(h.alex, '2026-10-05', '2026-10-05');
     await h.absent(h.alex, '2026-10-08', '2026-10-09');
     await h.absent(h.alex, '2026-10-13', '2026-10-14');
+    const evening = Temporal.PlainTime.from('18:00');
+    await h.usually(
+      h.alex,
+      { kind: 'week', fromDay: 5, from: evening, toDay: 4, to: evening },
+      '2026-10-01',
+    );
+    const patterns = () => h.inIt((tx) => tx.select().from(availabilityPatterns));
     expect(await reportUnavailable(h.adult, { member: h.alex, lastDay: '2026-10-08' })).toEqual({
       ok: true,
     });
@@ -271,10 +279,12 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     expect(await h.inIt((tx) => tx.select().from(comparisons))).toEqual([]);
     expect(await days()).toEqual([{ first: '2026-10-05' }, { first: '2026-10-08' }]);
     expect(await h.inIt((tx) => tx.select().from(unavailabilities))).toHaveLength(1);
+    expect(await patterns()).toHaveLength(1);
     h.clock.advance({ hours: 96 });
     await settlePlanWeek(h.scheduler, { week: thisWeek });
     expect(await days()).toEqual([]);
     expect(await h.inIt((tx) => tx.select().from(unavailabilities))).toEqual([]);
+    expect(await patterns()).toEqual([]);
   });
 
   it('deletes a profile with nothing to keep, as of a household that hasn’t started', async () => {

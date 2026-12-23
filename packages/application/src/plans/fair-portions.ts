@@ -1,5 +1,6 @@
 import {
   absences,
+  availabilityPatterns,
   members,
   temporaryShares,
   unavailabilities,
@@ -17,6 +18,7 @@ import {
 } from '@householdr/domain';
 import { and, gt, gte, isNull, lt, or } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { storedPattern } from '../availability/stored-pattern';
 import { basisOf } from '../shares/member-share';
 import { sharesInWeek } from '../shares/share-changes';
 
@@ -28,7 +30,7 @@ export interface FairPortion {
   /** A child's; none for an adult (ADR-0012 §2). */
   birthDate: Temporal.PlainDate | undefined;
   /**
-   * Their absences and times they couldn't in the week, and the days the household is away, which
+   * When they are normally here, their absences and times they couldn't in the week, and the days the household is away, which
    * are nobody's.
    */
   availability: Availability;
@@ -90,6 +92,18 @@ export async function fairPortions(
         lt(unavailabilities.startsAt, midnight(week.end)),
       ),
     );
+  const patterns = await tx
+    .select()
+    .from(availabilityPatterns)
+    .where(
+      and(
+        lt(availabilityPatterns.firstDay, week.end.toString()),
+        or(
+          isNull(availabilityPatterns.lastDay),
+          gte(availabilityPatterns.lastDay, week.start.toString()),
+        ),
+      ),
+    );
   const temporary = await tx
     .select({
       memberId: temporaryShares.memberId,
@@ -121,6 +135,10 @@ export async function fairPortions(
           away,
         );
     const availability = {
+      // As they stood on each day of the week (ADR-0005 §2, clarification).
+      patterns: patterns
+        .filter((pattern) => pattern.memberId === row.id)
+        .map((pattern) => storedPattern(pattern, week.start)),
       absences: [
         ...absent
           .filter((a) => a.memberId === row.id)

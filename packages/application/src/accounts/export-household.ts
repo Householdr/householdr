@@ -1,5 +1,6 @@
 import {
   absences,
+  availabilityPatterns,
   activityLog,
   assignments,
   comparisons,
@@ -282,14 +283,30 @@ async function shareOf(tx: Transaction, { id, sharePercent }: MemberRow) {
   };
 }
 
-/** The member's days away, and the days they couldn't, which a head may have reported for them. */
+/** When the member is normally here, their days away, and the days they couldn't, which a head may have reported for them. */
 async function availabilityOf(tx: Transaction, context: Household, id: string) {
   const reported = await tx
     .select({ from: unavailabilities.startsAt, until: unavailabilities.endsAt })
     .from(unavailabilities)
     .where(eq(unavailabilities.memberId, id))
     .orderBy(asc(unavailabilities.startsAt));
+  const patterns = await tx
+    .select()
+    .from(availabilityPatterns)
+    .where(eq(availabilityPatterns.memberId, id))
+    .orderBy(asc(availabilityPatterns.firstDay));
   return {
+    // When they were normally here, on the days each counted.
+    patterns: patterns.map(({ kind, days, start, toDay, fromTime, toTime, firstDay, lastDay }) => ({
+      kind,
+      days,
+      start,
+      toDay,
+      fromTime,
+      toTime,
+      firstDay,
+      lastDay,
+    })),
     absences: await tx
       .select({ firstDay: absences.firstDay, lastDay: absences.lastDay })
       .from(absences)

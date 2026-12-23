@@ -167,6 +167,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'id household_id member_id',
     why: 'ids',
   },
+  'public.availability_patterns': {
+    in: 'kind days start to_day from_time to_time first_day last_day',
+    out: 'id household_id member_id',
+    why: 'ids',
+  },
   'public.absences': { in: 'first_day last_day', out: 'id household_id member_id', why: 'ids' },
   'public.unavailabilities': {
     in: 'starts_at ends_at',
@@ -477,6 +482,12 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     await h.share(h.alex, 60);
     await h.temporaryShare(h.alex, '2026-11-02', '2026-11-08', 30);
     await h.absent(h.alex, '2026-12-24', '2026-12-26');
+    const evening = Temporal.PlainTime.from('18:00');
+    await h.usually(
+      h.alex,
+      { kind: 'week', fromDay: 5, from: evening, toDay: 7, to: evening },
+      '2026-10-08',
+    );
     const windows = await h.sinceLastDone('Windows', 45, { count: 3, unit: 'weeks' }, '2026-10-12');
     await h.oneOff('Fix the shelf', 30, '2026-10-20', { deadline: '2026-10-22' });
     await h.inIt(async (tx) => {
@@ -527,6 +538,18 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         changes: [{ fromWeek: '2026-10-12', percent: 60 }],
         temporary: [{ firstDay: '2026-11-02', lastDay: '2026-11-08', percent: 30 }],
       },
+      patterns: [
+        {
+          kind: 'week',
+          days: [5],
+          start: null,
+          toDay: 7,
+          fromTime: '18:00:00',
+          toTime: '18:00:00',
+          firstDay: '2026-10-08',
+          lastDay: null,
+        },
+      ],
       absences: [{ firstDay: '2026-12-24', lastDay: '2026-12-26' }],
       unavailable: [{ firstDay: '2026-10-08', lastDay: '2026-10-08' }],
       headProposals: [{ from: { name: 'Robin' }, to: { me: true }, stepsDown: true }],

@@ -143,6 +143,12 @@ const full = async () => {
   const own = { householdId, memberId: kim.id };
   const then = new Date('2026-10-08T08:00:00Z');
   await h.absent(kim.id, '2026-10-20', '2026-10-21');
+  const evening = Temporal.PlainTime.from('18:00');
+  await h.usually(
+    kim.id,
+    { kind: 'week', fromDay: 5, from: evening, toDay: 7, to: evening },
+    '2026-10-08',
+  );
   await h.temporaryShare(kim.id, '2026-10-12', '2026-10-18', 50);
   await h.inIt(async (tx) => {
     const [give] = await tx.select({ id: assignments.id }).from(assignments);

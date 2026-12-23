@@ -12,6 +12,7 @@ type SetForMember = Extract<
   | 'absence.removed'
   | 'unavailable.reported'
   | 'unavailable.ended'
+  | 'pattern.changed'
   | 'member.removed'
   | 'profile.deleted'
   | 'account.unlinked'

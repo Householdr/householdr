@@ -308,7 +308,13 @@ describe('the start entry of the activity log (ADR-0007 §2, ADR-0018 §5, clari
     await h.share(h.alex, 60);
     await h.temporaryShare(sam, '2026-10-12', '2026-10-18', 50);
     await h.absent(sam, '2026-10-20', '2026-10-21');
-    await h.absent(kim, '2026-10-15', '2026-10-15');
+    // Not here on weekends, rather than on days of their own (ADR-0005 §2).
+    const midnight = Temporal.PlainTime.from('00:00');
+    await h.usually(
+      kim,
+      { kind: 'week', fromDay: 1, from: midnight, toDay: 6, to: midnight },
+      '2026-10-08',
+    );
     await h.absent(h.alex, '2026-10-22', '2026-10-23');
     await started(h, 'week start');
     expect(await entries(h)).toEqual([

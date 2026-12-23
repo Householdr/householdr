@@ -833,6 +833,16 @@
       }
     }
   ],
+  "activity.pattern-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed when {subject} is usually here.",
+        "who=*": "{actor} changed when {subject} is usually here."
+      }
+    }
+  ],
   "activity.unavailable-reported": [
     {
       "declarations": ["input who", "input actor", "input subject"],

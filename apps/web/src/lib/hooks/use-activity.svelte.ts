@@ -80,6 +80,8 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return m['activity.unavailable-reported'](toWhom);
       case 'unavailable.ended':
         return m['activity.unavailable-ended'](toWhom);
+      case 'pattern.changed':
+        return m['activity.pattern-changed'](toWhom);
       // That it happened, never the days (ADR-0018 §5, clarification).
       case 'away.added':
         return m['activity.away-added']({ who, actor });

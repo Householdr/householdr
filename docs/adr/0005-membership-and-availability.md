@@ -56,6 +56,23 @@ the week left available after these layers.
 > are available during **any part** of its window: home from 18:00 is enough to bring the bin in by
 > 22:00 ([ADR-0004](0004-recurrence-schedules.md) §4).
 
+> **Clarification (2026-12-23):** the app offers a pattern in three shapes rather than a rule editor:
+> **the same days every week**, from one time to another; **every week from a day to a day**; and
+> **every other week from a day to a day**, placed by a date it starts on, two weeks around today at
+> most. An end that isn't later than its start is on the next day, or a week later for the last two. A
+> pattern that is never away isn't one. Before it is set, the page says it in words with the next times
+> it has the member here. A member has one pattern at a time.
+>
+> A pattern, and a change to it, counts **from today**, as a planned absence does: plans already made
+> stay as they are, the next draft follows it, and "I can't today" gives nothing to someone who isn't
+> here. The member's fair portion of the week it changes in counts each day as it was.
+>
+> Only the member, and heads for children and profiles without an account, see the pattern. Others see
+> the whole days it has them away in the next four weeks, never its times
+> ([ADR-0018](0018-household-safety.md) §3). A head changing it for a profile without an account is
+> logged, as for an absence (ADR-0018 §5). It is kept, exported and deleted as absences are
+> ([ADR-0012](0012-privacy-and-data-protection.md) §5, §6).
+
 ### 3. Sudden unavailability mid-week
 
 Reporting sudden unavailability (illness, an emergency) after the plan is published:

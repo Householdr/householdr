@@ -53,7 +53,7 @@ const units: readonly Interval['unit'][] = ['days', 'weeks', 'months'];
 const whens = ['week', 'set'] as const;
 
 /** A local time as `HH:MM`. */
-const clockTime = v.pipe(
+export const clockTime = v.pipe(
   v.string(),
   v.isoTime(),
   v.transform((time) => Temporal.PlainTime.from(time)),
