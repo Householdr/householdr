@@ -1,4 +1,4 @@
-import { accountEmails, jobQueue, rateLimits, verifications, type JobQueue } from '@householdr/db';
+import { accountEmails, rateLimits, verifications, type JobQueue } from '@householdr/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { prepareAccountEmail } from './account-emails';
@@ -8,7 +8,7 @@ import {
   signUpLinkAddress,
   type SignUpContext,
 } from './sign-up';
-import { createTestAccount, testSignInContext } from './testing';
+import { createTestAccount, testSignInContext, startTestQueue } from './testing';
 
 // Asking for a link to sign up, and the link it sends (ADR-0010 §1, clarifications), on a real
 // database (TEST-11).
@@ -19,7 +19,7 @@ let context: SignUpContext & typeof test.context;
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = { ...test.context, queue };
 });
 afterAll(async () => {

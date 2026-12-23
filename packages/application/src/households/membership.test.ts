@@ -274,7 +274,9 @@ describe('the checks before a second factor is taken away', () => {
     const passkey = await addPasskey(robin);
     // A pool of their own, all of it in use by the transactions. One that needs another connection
     // is refused it after a second, instead of waiting for ever.
-    const own = await connect(url);
+    const own = await connect(url, (error) => {
+      throw error;
+    });
     Object.assign(own.db.$client.options, { max: 2, connectionTimeoutMillis: 1000 });
     try {
       let begun = 0;

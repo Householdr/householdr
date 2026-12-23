@@ -1,5 +1,5 @@
 import { lockWaits, recordingLogger } from '@householdr/application/testing';
-import { accountEmails, jobQueue, type JobQueue } from '@householdr/db';
+import { accountEmails, type JobQueue } from '@householdr/db';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prepareAccountEmail } from './account-emails';
@@ -13,6 +13,7 @@ import { signInWithPassword } from './sign-in';
 import {
   addTestPasskey,
   createTestAccount,
+  startTestQueue,
   testPasswordFactor,
   testSignInContext,
   totpCode,
@@ -34,7 +35,7 @@ let context: PasswordResetContext;
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = { ...test.context, queue, logger: recordingLogger() };
 });
 afterAll(async () => {

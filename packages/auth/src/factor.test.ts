@@ -1,5 +1,5 @@
 import { recordingLogger } from '@householdr/application/testing';
-import { jobQueue, rateLimits, sessions, type JobQueue } from '@householdr/db';
+import { rateLimits, sessions, type JobQueue } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
@@ -17,6 +17,7 @@ import {
   totpCode,
   turnOnTestTwoFactor,
   type TestAuthenticator,
+  startTestQueue,
 } from './testing';
 
 // A factor with each change to how an account signs in (ADR-0028 §3), on a real database
@@ -28,7 +29,7 @@ let context: PasskeysContext;
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = { ...test.context, queue, logger: recordingLogger() };
 });
 afterAll(async () => {

@@ -3,7 +3,6 @@ import {
   accountEmails,
   accounts,
   credentials,
-  jobQueue,
   passkeys,
   rateLimits,
   twoFactors,
@@ -29,6 +28,7 @@ import {
   totpCode,
   turnOnTestTwoFactor,
   type TestAuthenticator,
+  startTestQueue,
 } from './testing';
 import { replaceRecoveryCodes, turnOffTwoFactor } from './two-factor';
 
@@ -42,7 +42,7 @@ let context: PasswordResetContext;
 
 beforeAll(async () => {
   test = await testSignInContext();
-  queue = await jobQueue(test.context.db).start();
+  queue = await startTestQueue(test.context.db);
   context = {
     ...test.context,
     queue,

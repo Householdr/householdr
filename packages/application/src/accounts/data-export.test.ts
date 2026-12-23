@@ -3,12 +3,11 @@ import {
   accounts,
   dataExports,
   inHousehold,
-  jobQueue,
   members,
   type Database,
   type JobQueue,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { settableClock } from '../testing';
@@ -29,7 +28,7 @@ let close: () => Promise<void>;
 let queue: JobQueue;
 beforeAll(async () => {
   ({ db, owner, close } = await testDatabase());
-  queue = await jobQueue(db).start();
+  queue = await startTestQueue(db);
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });

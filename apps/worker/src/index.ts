@@ -14,10 +14,16 @@ import {
   deleteExpiredExports,
   deleteExpiredNotifications,
   jobQueue,
+  logQueueErrors,
   type Jobs,
   type Logger,
 } from '@householdr/application';
-import { createAuth, deleteExpiredLinks, deleteOldAccountEmails } from '@householdr/auth';
+import {
+  createAuth,
+  deleteExpiredLinks,
+  deleteOldAccountEmails,
+  sessionSecret,
+} from '@householdr/auth';
 import { deliverAccountEmail, type DeliveryContext } from './account-emails';
 import { serveHealth } from './health';
 import { deliverMorningEmail, tickEmails, type MorningEmailsContext } from './morning-emails';
@@ -110,7 +116,7 @@ export async function startWorker(env: Environment = process.env) {
     database: setting('DATABASE_URL'),
     healthPort: Number(setting('WORKER_HEALTH_PORT')),
     origin: setting('ORIGIN'),
-    secret: setting('SESSION_SECRET'),
+    secret: sessionSecret(setting('SESSION_SECRET')),
     smtp: {
       host: setting('SMTP_HOST'),
       port: Number(setting('SMTP_PORT')),
@@ -122,7 +128,9 @@ export async function startWorker(env: Environment = process.env) {
   const vapid = vapidOf(env);
   const logger = stdoutLogger();
   const reportContact = reportContactOf(env, logger);
-  const { db, close } = await connect(settings.database);
+  const { db, close } = await connect(settings.database, (error) => {
+    logger.error('database.connection-lost', {}, error);
+  });
   const queue = await workQueues({
     auth: createAuth({ db, baseUrl: settings.origin, secret: settings.secret }),
     db,
@@ -144,15 +152,25 @@ export async function startWorker(env: Environment = process.env) {
 }
 
 /**
+ * For the queues of what should come on time: while jobs wait, the next one starts as soon as one is
+ * done, still one at a time, rather than at the next look two seconds later. An empty queue is
+ * looked at every two seconds, as the others are.
+ */
+const promptly = { burstWhenBatchFull: true };
+
+/**
  * Works every queue's jobs with `context`, and sends the scheduled ones, until the returned queue is
  * stopped.
  */
 export async function workQueues(context: WorkerContext) {
-  const queue = await jobQueue(context.db, { worker: true }).start();
+  const queue = await jobQueue(context.db, {
+    worker: true,
+    onError: logQueueErrors({ logger: stdoutLogger(), clock: context.clock }),
+  }).start();
   // With each job's tries, so the last one can give up (ADR-0012 §5, clarification).
   await queue.work<Jobs['account-email'], unknown, { includeMetadata: true }>(
     'account-email',
-    { includeMetadata: true },
+    { ...promptly, includeMetadata: true },
     async (jobs) => {
       for (const job of jobs) {
         const last = job.retryCount >= job.retryLimit;
@@ -196,22 +214,22 @@ export async function workQueues(context: WorkerContext) {
   await queue.work<Jobs['push-tick']>('push-tick', () =>
     tickPushes({ ...context, queue, logger: stdoutLogger() }),
   );
-  await queue.work<Jobs['notification-push']>('notification-push', async (jobs) => {
+  await queue.work<Jobs['notification-push']>('notification-push', promptly, async (jobs) => {
     for (const job of jobs) await deliverPush(context, job.data);
   });
   await queue.work<Jobs['email-tick']>('email-tick', () =>
     tickEmails({ ...context, queue, logger: stdoutLogger() }),
   );
-  await queue.work<Jobs['morning-email']>('morning-email', async (jobs) => {
+  await queue.work<Jobs['morning-email']>('morning-email', promptly, async (jobs) => {
     for (const job of jobs) await deliverMorningEmail(context, job.data);
   });
   await queue.work<Jobs['plan-tick']>('plan-tick', () =>
     tickPlans({ ...context, queue, logger: stdoutLogger() }),
   );
-  await queue.work<Jobs['plan-draft']>('plan-draft', async (jobs) => {
+  await queue.work<Jobs['plan-draft']>('plan-draft', promptly, async (jobs) => {
     for (const job of jobs) await draftScheduledPlan(context, job.data);
   });
-  await queue.work<Jobs['plan-publish']>('plan-publish', async (jobs) => {
+  await queue.work<Jobs['plan-publish']>('plan-publish', promptly, async (jobs) => {
     for (const job of jobs) await publishScheduledPlan(context, job.data);
   });
   await queue.work<Jobs['plan-close']>('plan-close', async (jobs) => {

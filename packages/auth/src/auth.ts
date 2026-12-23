@@ -15,6 +15,7 @@ import { APIError, getSessionFromCtx } from 'better-auth/api';
 import { twoFactor } from 'better-auth/plugins/two-factor';
 import { and, eq } from 'drizzle-orm';
 import { deviceOf } from './device';
+import { libraryLog } from './library-log';
 import { accountInTheMaking, linkInTheMaking, passwordResetInTheMaking } from './links';
 import type { TotpKeys } from './totp-keys';
 
@@ -221,8 +222,7 @@ export function createAuth({ db, baseUrl, secret, totpKeys }: AuthSettings) {
     ],
     // Nothing leaves the server, on our hosting or a self-hosted one (SEC-13).
     telemetry: { enabled: false },
-    // At `info`, the library logs e-mail addresses (SEC-3).
-    logger: { level: 'warn' },
+    logger: libraryLog,
   });
 }
 

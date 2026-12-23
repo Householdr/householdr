@@ -100,6 +100,8 @@ export async function setTestTimeZone(db: Database, householdId: string, timeZon
   await inHousehold(db, householdId, (tx) => tx.update(households).set({ timeZone }));
 }
 
+export { breakConnections, startTestQueue } from '@householdr/db/testing';
+
 /**
  * A fresh database for a test server of its own (TEST-11): where to connect, and how to drop it
  * afterwards.
@@ -114,7 +116,9 @@ export async function serverDatabase() {
  * end-to-end test's. Until sign-up exists, this is how an account comes to be.
  */
 export async function testAccounts(url: string) {
-  const { db, close } = await connect(url);
+  const { db, close } = await connect(url, (error) => {
+    throw error;
+  });
   const secret = randomBytes(32).toString('base64');
   const auth = createAuth({ db, baseUrl: 'http://localhost', secret });
   return {
