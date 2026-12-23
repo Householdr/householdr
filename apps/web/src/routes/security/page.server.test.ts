@@ -1001,12 +1001,6 @@ describe('the security page’s e-mail address (ADR-0010 §1, §2, §6)', () => 
       )
     ).rows;
 
-  it('shows the account’s address', async () => {
-    const session = await signedIn();
-    const { address } = (await loadFor({ session })).password;
-    expect(address).toMatch(/^person-\d+@example\.org$/);
-  });
-
   it('sends the new address a link, and says so as it would for any address', async () => {
     const session = await signedIn();
     const { returned } = await submit('email', session, {

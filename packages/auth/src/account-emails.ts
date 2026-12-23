@@ -43,10 +43,17 @@ export type AccountEmail =
     }
   /**
    * A notice that a way of signing in changed: the password, which every recovery sends
-   * (ADR-0010 §8), the e-mail address, to the previous one, a passkey, two-factor or its recovery
-   * codes (§2).
+   * (ADR-0010 §8), a passkey, two-factor or its recovery codes (§2).
    */
-  | { kind: Exclude<AccountEmailKind, LinkKind | 'data-export-ready'>; to: string }
+  | {
+      kind: Exclude<AccountEmailKind, LinkKind | 'email-changed' | 'data-export-ready'>;
+      to: string;
+    }
+  /**
+   * The same of the e-mail address, to the previous one, with the account's id as the reference to
+   * report it with (ADR-0028 §2, clarification).
+   */
+  | { kind: 'email-changed'; to: string; account: string }
   /**
    * That the account's export can be downloaded, with a link to its own page, which carries no
    * token (ADR-0012 §6, clarification).
@@ -158,7 +165,7 @@ export async function prepareAccountEmail(
     return address ? emailChangeEmail(context, { id, accountId, email: address }) : null;
   }
   // To the previous address, which the account no longer has (ADR-0014 §2).
-  if (kind === 'email-changed') return address ? { kind, to: address } : null;
+  if (kind === 'email-changed') return address ? { kind, to: address, account: accountId } : null;
   if (kind === 'data-export-ready') return { kind, to, link: `${origin(context.auth)}/account` };
   if (kind === 'password-reset') return resetEmail(context, accountId);
   return { kind, to };

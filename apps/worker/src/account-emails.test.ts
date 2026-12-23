@@ -106,6 +106,12 @@ describe('the password-set e-mail (ADR-0010 §2, ADR-0014 §2)', () => {
 });
 
 describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', () => {
+  const changed = {
+    kind: 'email-changed',
+    to: 'robin@example.org',
+    account: '0b6f3a52-7c1d-4e8a-9f24-5d3c2b1a0e97',
+  } as const;
+
   it('send the new address a link, naming no account or person (ADR-0017 §5)', () => {
     const link = 'https://householdr.example.org/change-email/a-token';
     const { subject, text, html } = written({ kind: 'email-change', to: 'sam@example.org', link });
@@ -117,7 +123,7 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
   });
 
   it('tell the previous address, without the new one and with no link (ADR-0018 §1)', () => {
-    const { subject, text, html } = written({ kind: 'email-changed', to: 'robin@example.org' });
+    const { subject, text, html } = written(changed);
     expect(subject).toBe('The e-mail address of your Householdr account was changed');
     expect(text).toContain('This address no longer signs in to it');
     // What to do, in ADR-0028 §2's order: get in, secure the account, then change the address back.
@@ -127,6 +133,7 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
       'change your password',
       'remove any passkeys you don’t recognise',
       'turn two-factor off if you didn’t turn it on',
+      'make new recovery codes',
       'Last, change the address back there',
     ].map((step) => text.indexOf(step));
     expect(steps).not.toContain(-1);
@@ -136,7 +143,9 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
     expect(text).toContain('a head of your household can invite you to your profile again');
     // A head reports it to whoever runs the instance, who suspends only what they can confirm
     // (ADR-0028 §2, ADR-0018 §8).
-    expect(text).toContain('report it to whoever runs this Householdr');
+    expect(text).toContain(
+      `report it to whoever runs this Householdr, with this reference: ${changed.account}.`,
+    );
     expect(text).toContain('If they can confirm it, they suspend the account.');
     expect(text).not.toContain('@');
     expect(html).not.toContain('<a ');
@@ -144,7 +153,7 @@ describe('the e-mails about a new address (ADR-0010 §1, §2, ADR-0014 §2)', ()
 
   it('link where the instance takes reports, for a head, when it says (ADR-0028 §2)', () => {
     const contact = 'mailto:abuse@example.org?subject=<account>';
-    const { text, html } = written({ kind: 'email-changed', to: 'robin@example.org' }, contact);
+    const { text, html } = written(changed, contact);
     expect(text).toContain(`report it to whoever runs this Householdr`);
     expect(text).toContain(`Report it:\n${contact}`);
     expect(html).toContain(
@@ -314,6 +323,7 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     const [mail] = context.mailer.sent.splice(0);
     expect(mail?.to).toBe('previous@example.org');
     expect(mail?.text).toContain(`Report it:\n${contact}`);
+    expect(mail?.text).toContain(`with this reference: ${account.id}.`);
   });
 
   it('keeps the row when sending fails, for the job to try again', async () => {
