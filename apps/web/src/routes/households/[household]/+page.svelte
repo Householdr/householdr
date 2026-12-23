@@ -180,6 +180,24 @@
     </section>
   {/if}
 
+  <!-- Their first round of the comparison game, until they finish or skip it (ADR-0007 §4). -->
+  {#if data.firstRound}
+    <section aria-labelledby="first-round" class="flex flex-col gap-4 rounded-lg border p-4">
+      <h2 id="first-round" class="text-lg font-semibold">{m['comparisons.title']()}</h2>
+      <p>{m['first-round.offer']()}</p>
+      <Button href={resolve('/households/[household]/comparisons/first', params)} class="w-full">
+        {m['first-round.start']()}
+      </Button>
+      <form
+        method="POST"
+        action="{resolve('/households/[household]/comparisons/first', params)}?/skip"
+        use:enhance
+      >
+        <Button type="submit" variant="outline" class="w-full">{m['first-round.skip']()}</Button>
+      </form>
+    </section>
+  {/if}
+
   <!-- Step 2 of setting up is this page's members; from a later one, the way back to it. -->
   {#if data.setup}
     <section aria-labelledby="setup" class="flex flex-col gap-4 rounded-lg border p-4">

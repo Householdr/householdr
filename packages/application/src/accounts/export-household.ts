@@ -217,6 +217,7 @@ async function membershipExport(tx: Transaction, context: Household, member: Mem
     headProposals: await headProposalsOf(tx, context, id),
     // Until the household starts, when the start entry lists it (ADR-0018 §5, clarification).
     correctedBeforeStart: member.correctedBeforeStart,
+    firstRoundOver: member.firstRoundOver,
     share: await shareOf(tx, member),
     ...(await availabilityOf(tx, context, id)),
     constraints: (

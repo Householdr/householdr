@@ -4,6 +4,7 @@ import {
   answerHeadProposal,
   answerHeadRole,
   invite,
+  isFirstRoundOffered,
   revokeInvitation,
   viewHousehold,
   withdrawHeadProposal,
@@ -79,6 +80,8 @@ export const load = (async ({ locals, url }) => {
     proposed: url.searchParams.has('proposed'),
     steppedDown: url.searchParams.has('stepped-down'),
     you: context.member.id,
+    // Their first round of the comparison game, until they finish or skip it (ADR-0007 §4).
+    firstRound: locals.flags['first-comparisons'] && (await isFirstRoundOffered(context)),
   };
 }) satisfies PageServerLoad;
 

@@ -23,7 +23,8 @@ export function useComparisons() {
     question: ((element) => {
       question = element;
       return () => {
-        question = null;
+        // The end of a first round marks its heading before the last question goes.
+        if (question === element) question = null;
       };
     }) satisfies Attachment<HTMLElement>,
     /** Sends an answer, then moves on to the next question, or to why it wasn't saved. */

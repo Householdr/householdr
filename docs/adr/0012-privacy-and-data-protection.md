@@ -243,6 +243,12 @@ touches it, and how people exercise their rights.
 > replaced or revoked. As an exception to §6, neither is in *Download my data*: they are about how the
 > profile is linked, not about the person.
 
+> **Clarification (2026-12-23):** a **member's** record also keeps **that their first round of the
+> comparison game is over**, finished or skipped, so that it isn't offered again
+> ([ADR-0007](0007-onboarding.md) §4, clarification). It is membership data, on the same basis, says
+> nothing of the answers, and is forgotten when the membership ends or the account is unlinked, as the
+> answers are. It is in *Download my data*.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't

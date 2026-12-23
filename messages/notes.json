@@ -1766,6 +1766,42 @@
     "note": "Link from the comparison game back to the household's page. {household} is the household's name.",
     "needsReview": ["nl"]
   },
+  "first-round.offer": {
+    "note": "On the household's page, under the heading comparisons.title: offers a new member a first round of about ten questions about which of two tasks is harder. Children read it too, so keep it simple. Later means through the link comparisons.title, as this isn't offered again.",
+    "needsReview": ["nl"]
+  },
+  "first-round.start": {
+    "note": "Button that starts the first round of questions about which of two tasks is harder.",
+    "needsReview": ["nl"]
+  },
+  "first-round.skip": {
+    "note": "Button beside 'Answer the questions'. The questions aren't offered again after it.",
+    "needsReview": ["nl"]
+  },
+  "first-round.intro": {
+    "note": "Above the first round's question and its two buttons with tasks. Children read it too, so keep it simple.",
+    "needsReview": ["nl"]
+  },
+  "first-round.progress": {
+    "note": "How far someone is in the first round: {question} is a number from 1, {questions} how many there are, at most 10.",
+    "needsReview": ["nl"]
+  },
+  "first-round.skip-rest": {
+    "note": "Button that ends the first round early. What was answered stays. The button above it, 'Skip this one', skips only this question.",
+    "needsReview": ["nl"]
+  },
+  "first-round.done-title": {
+    "note": "Heading once someone answered the last question of their first round. Children read it too.",
+    "needsReview": ["nl"]
+  },
+  "first-round.done": {
+    "note": "Below 'That's it, thank you!'. Never say what was answered.",
+    "needsReview": ["nl"]
+  },
+  "first-round.more": {
+    "note": "Link from the end of the first round to the page comparisons.title, where someone can go on for as long as they like.",
+    "needsReview": ["nl"]
+  },
   "availability.page-title": {
     "note": "Browser tab title of the page that shows who in the household is away when. Householdr is the product name, not translated.",
     "needsReview": ["nl"]

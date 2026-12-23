@@ -112,6 +112,7 @@ export async function endMembership(
       showsName,
       namedHead: false,
       remindersEmailAfter: null,
+      firstRoundOver: false,
       version: sql`${members.version} + 1`,
     })
     .where(eq(members.id, memberId));
