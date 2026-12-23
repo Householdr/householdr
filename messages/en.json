@@ -1624,5 +1624,16 @@
         "who=*": "{actor} made {subject} head."
       }
     }
-  ]
+  ],
+  "setup.title": "Setting up",
+  "setup.step": "Step {step} of {count}",
+  "setup.back": "Back to the previous step",
+  "setup.members": "Add everyone in the household below, then continue.",
+  "setup.reached": "The members below are step 2. You’re at step {step} of {count}.",
+  "setup.resume": "Continue setting up",
+  "setup.continue": "Continue",
+  "setup.skip-questions": "Skip these questions",
+  "setup.constraints": "On a task’s own page, you can also set who always does it, or never does.",
+  "setup.tasks": "Go to the tasks",
+  "setup.optional": "You can leave this step as it is, and change it later."
 }

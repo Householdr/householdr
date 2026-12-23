@@ -9,7 +9,7 @@ import type { RequestHandler } from './$types';
  * Creates the household, its head's account and the passkey the browser made for the challenge
  * it was given, and signs in with the new session (ADR-0007 §2, ADR-0010 §1, §3).
  */
-export const POST: RequestHandler = async ({ locals, request, url, cookies }) => {
+export const POST: RequestHandler = async ({ locals, request, url, cookies, getClientAddress }) => {
   // There while its release flag is on (CODE-20).
   if (!locals.flags.onboarding) error(404);
   requireSameOrigin(request, url);
@@ -19,7 +19,7 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies }) =>
     cookies.get(signUpCookie.name),
     request.headers,
     body,
-    { userAgent: request.headers.get('user-agent') },
+    { address: getClientAddress(), userAgent: request.headers.get('user-agent') },
   );
   if (!result.ok) {
     const fields = result.error === 'invalid' ? { fields: result.fields } : {};
