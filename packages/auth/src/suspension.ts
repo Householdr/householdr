@@ -1,4 +1,6 @@
 import {
+  accountNamed,
+  isAccountNamed,
   resumeInHouseholds,
   suspendInHouseholds,
   type Clock,
@@ -28,11 +30,8 @@ const kept = Temporal.Duration.from({ hours: 365 * 24 });
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 
-const address = v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email());
-
 /** What the operator's command to suspend an account takes (CODE-12). */
 const suspending = v.object({
-  email: address,
   reason: v.picklist(suspensionReasons),
   caseNumber: v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{1,40}$/)),
 });
@@ -44,9 +43,9 @@ interface SuspensionContext {
 
 export type SuspendResult =
   | { ok: true; accountId: string; effects: SuspensionEffect[] }
-  /** Not an address, a reason from the list and a case number. */
+  /** Not one account named, a reason from the list and a case number. */
   | { ok: false; error: 'invalid' }
-  /** No account has that address. */
+  /** No account has that id or address. */
   | { ok: false; error: 'not-found' }
   | { ok: false; error: 'suspended-already' };
 
@@ -58,22 +57,23 @@ class OnlyPreview extends Error {
 }
 
 /**
- * Suspends the account at an address (ADR-0018 §8, clarifications): it can't sign in or be used, and
- * nothing is sent to it, until that is lifted. Its sessions end, and with them what it approved; the
- * links it asked for stop working; and its households go on without it. It changes nothing with
- * `preview`, and says what it would do.
+ * Suspends the account the operator named (ADR-0018 §8, clarifications): it can't sign in or be
+ * used, and nothing is sent to it, until that is lifted. Its sessions end, and with them what it
+ * approved; the links it asked for stop working; and its households go on without it. It changes
+ * nothing with `preview`, and says what it would do.
  */
 export async function suspendAccount(
   { db, clock }: SuspensionContext,
   input: unknown,
   { preview }: { preview: boolean },
 ): Promise<SuspendResult> {
+  const named = v.safeParse(accountNamed, input);
   const parsed = v.safeParse(suspending, input);
-  if (!parsed.success) return { ok: false, error: 'invalid' };
-  const { email, reason, caseNumber } = parsed.output;
+  if (!named.success || !parsed.success) return { ok: false, error: 'invalid' };
+  const { reason, caseNumber } = parsed.output;
   try {
     return await db.transaction(async (tx): Promise<SuspendResult> => {
-      const found = await accountAt(tx, email);
+      const found = await theAccount(tx, named.output);
       if (!found) return { ok: false, error: 'not-found' };
       if (found.suspended) return { ok: false, error: 'suspended-already' };
       const accountId = found.id;
@@ -106,12 +106,12 @@ export async function suspendAccount(
   }
 }
 
-/** The account at address `email`, and whether it is suspended. */
-async function accountAt(tx: Transaction, email: string) {
+/** The account the operator named, and whether it is suspended. */
+async function theAccount(tx: Transaction, named: Parameters<typeof isAccountNamed>[0]) {
   const [account] = await tx
     .select({ id: accounts.id, suspended: accountSuspended(accounts.id) })
     .from(accounts)
-    .where(eq(accounts.email, email));
+    .where(isAccountNamed(named));
   return account;
 }
 
@@ -121,18 +121,18 @@ export type LiftResult =
   | { ok: false; error: 'not-suspended' };
 
 /**
- * Lifts the suspension of the account at an address (ADR-0018 §8, clarifications). It signs in again as
- * before, and a household that was paused because of it resumes. A head role that passed on stays
- * where it is: the heads can propose the member again (ADR-0010 §3).
+ * Lifts the suspension of the account the operator named (ADR-0018 §8, clarifications). It signs in
+ * again as before, and a household that was paused because of it resumes. A head role that passed
+ * on stays where it is: the heads can propose the member again (ADR-0010 §3).
  */
 export async function liftSuspension(
   { db, clock }: SuspensionContext,
   input: unknown,
 ): Promise<LiftResult> {
-  const parsed = v.safeParse(v.object({ email: address }), input);
+  const parsed = v.safeParse(accountNamed, input);
   if (!parsed.success) return { ok: false, error: 'not-found' };
   return db.transaction(async (tx): Promise<LiftResult> => {
-    const found = await accountAt(tx, parsed.output.email);
+    const found = await theAccount(tx, parsed.output);
     if (!found) return { ok: false, error: 'not-found' };
     if (!found.suspended) return { ok: false, error: 'not-suspended' };
     await resumeInHouseholds(tx, clock, found.id, async () => {

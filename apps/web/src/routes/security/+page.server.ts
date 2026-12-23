@@ -48,18 +48,11 @@ function twoFactorSession(locals: App.Locals): Session {
   return locals.session;
 }
 
-/** Changing the address exists while signing in and changing it here are released (CODE-20). */
-function emailSession(locals: App.Locals): Session {
-  if (!locals.flags['sign-in'] || !locals.flags['email-change']) error(404);
-  if (!locals.session) error(401);
-  return locals.session;
-}
-
 /**
- * The session that sets a password (ADR-0010 §2), makes new recovery codes (ADR-0030 §1), or
- * confirms it's you, for what still asks for a sign-in in the last 10 minutes (ADR-0010 §6):
- * removing a member, deleting a profile or the account, approving a device, or a copy of the
- * account's data.
+ * The session that sets a password or changes the address (ADR-0010 §2), makes new recovery codes
+ * (ADR-0030 §1), or confirms it's you, for what still asks for a sign-in in the last 10 minutes
+ * (ADR-0010 §6): removing a member, deleting a profile or the account, approving a device, or a copy
+ * of the account's data.
  */
 function formSession(locals: App.Locals): Session {
   if (!locals.flags['sign-in']) error(404);
@@ -114,7 +107,6 @@ export const load = (async ({ locals, url }) => {
       daysSinceUse: daysSince(now, lastUsed),
     })),
     passkeys,
-    email: locals.flags['email-change'] ? { address } : null,
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14).
     password: { set: await accountHasPassword(context, session), address },
@@ -197,7 +189,7 @@ export const actions = {
   // is confirmed there (ADR-0010 §1, §2). The answer is the same whether or not the address has an
   // account, and so is the limit (ADR-0017 §5, clarification).
   email: async ({ locals, request, getClientAddress }) => {
-    const session = emailSession(locals);
+    const session = formSession(locals);
     const context = await authContext();
     const form = await request.formData();
     const typed = form.get('email');

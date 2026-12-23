@@ -85,14 +85,12 @@
     <dt class="text-sm font-medium">{m['account.email']()}</dt>
     <dd class="wrap-break-word">{data.details.email}</dd>
   </dl>
-  {#if data.flags['email-change']}
-    <a
-      href={resolve('/security#email')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['account.change-email']()}
-    </a>
-  {/if}
+  <a
+    href={resolve('/security#email')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['account.change-email']()}
+  </a>
 
   {#if former.households.length > 0 || former.problem}
     <section aria-labelledby="former-title" class="flex flex-col gap-4">
@@ -202,14 +200,12 @@
     {/if}
   </section>
 
-  {#if data.flags['account-deletion']}
-    <a
-      href={resolve('/account/delete')}
-      class="flex min-h-11 items-center self-start underline underline-offset-4"
-    >
-      {m['account.delete']()}
-    </a>
-  {/if}
+  <a
+    href={resolve('/account/delete')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['account.delete']()}
+  </a>
 
   <a href={resolve('/')} class="flex min-h-11 items-center self-start underline underline-offset-4">
     {m['notification-settings.back']()}

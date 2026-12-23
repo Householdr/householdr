@@ -3815,11 +3815,11 @@
     "needsReview": ["nl"]
   },
   "email.email-changed.not-you": {
-    "note": "What to do if the person didn't change it, in the e-mail to the previous address, in ADR-0028 §2's order: get in with a passkey or a device still signed in; sign out the other devices, change the password, remove passkeys and two-factor they don't recognise (ADR-0018 §8); last, change the address back. Without any way in, a head invites them to their profile again (ADR-0010 §8). The change is one-way, so there is no link to undo it (ADR-0028). A password alone no longer helps, since it signs in with the new address.",
+    "note": "What to do if the person didn't change it, in the e-mail to the previous address, in ADR-0028 §2's order: get in with a passkey or a device still signed in; sign out the other devices, change the password, remove passkeys and two-factor they don't recognise (ADR-0018 §8), make new recovery codes (ADR-0030 §1); last, change the address back. Without any way in, a head invites them to their profile again (ADR-0010 §8). The change is one-way, so there is no link to undo it (ADR-0028). A password alone no longer helps, since it signs in with the new address.",
     "needsReview": ["nl"]
   },
   "email.email-changed.head": {
-    "note": "For a head who lost their account through the change, in the e-mail to the previous address: their way back is a report to whoever runs the instance, who suspends the account only on evidence, never on a report alone, so the copy promises no suspension; the role then passes to another adult, who can invite them again, or the household pauses while there is none (ADR-0028 §2, ADR-0018 §8, clarification). The instance's contact for reports is linked after it when it has one (ADR-0018 §8, clarification). Dutch says \"aanmelden\", as the rest of this e-mail does.",
+    "note": "For a head who lost their account through the change, in the e-mail to the previous address: their way back is a report to whoever runs the instance, who suspends the account only on evidence, never on a report alone, so the copy promises no suspension; the role then passes to another adult, who can invite them again, or the household pauses while there is none (ADR-0028 §2, ADR-0018 §8, clarification). {reference} is the account's id, a UUID. The instance's contact for reports is linked after it when it has one (ADR-0018 §8, clarification). Dutch says \"aanmelden\", as the rest of this e-mail does.",
     "needsReview": ["nl"]
   },
   "email.email-changed.report": {

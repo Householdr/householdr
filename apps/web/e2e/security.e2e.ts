@@ -110,7 +110,7 @@ test.describe('an account with only a passkey', () => {
     browser,
     baseURL,
   }) => {
-    const withPasskeys = { ...flags, passkeys: true, 'email-change': true };
+    const withPasskeys = { ...flags, passkeys: true };
     await forceFlags(context, baseURL, { ...withPasskeys, onboarding: true });
     await withAuthenticator(page);
     await openSignUpLink(page);

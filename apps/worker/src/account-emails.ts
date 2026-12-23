@@ -156,11 +156,11 @@ const notices = {
 
 /**
  * For a head who can't sign in after the address changed: they report it to whoever runs the
- * instance (ADR-0028 §2), at the `contact` it takes reports at, when it has one (ADR-0018 §8,
- * clarification).
+ * instance, with the account's id as `reference` (ADR-0028 §2, clarification), at the `contact` it
+ * takes reports at, when it has one (ADR-0018 §8, clarification).
  */
-function headsWayBack(contact: string | null, say: { locale: Locale }) {
-  const report = m['email.email-changed.head']({}, say);
+function headsWayBack(reference: string, contact: string | null, say: { locale: Locale }) {
+  const report = m['email.email-changed.head']({ reference }, say);
   return contact
     ? [report, { text: m['email.email-changed.report']({}, say), link: contact }]
     : [report];
@@ -196,7 +196,7 @@ function content(email: AccountEmail, locale: Locale, contact: string | null): C
     paragraphs: [
       done({}, say),
       notYou({}, say),
-      ...(email.kind === 'email-changed' ? headsWayBack(contact, say) : []),
+      ...(email.kind === 'email-changed' ? headsWayBack(email.account, contact, say) : []),
       ...(email.kind === 'account-unlinked' ? wayToOwnData(contact, say) : []),
     ],
   };

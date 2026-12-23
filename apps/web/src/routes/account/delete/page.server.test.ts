@@ -24,7 +24,7 @@ afterAll(async () => {
   await test.close();
 });
 
-const on = { 'sign-in': true, 'account-deletion': true };
+const on = { 'sign-in': true };
 const password = 'correct horse battery staple';
 
 /** A new account, signed in, and the headers of its requests. */
@@ -170,12 +170,10 @@ describe('the page to delete the account (ADR-0010 §10, clarification)', () => 
     expect(await sent({ flags: on, session: null }, {})).toBe('/sign-in');
   });
 
-  it('doesn’t exist without its flag, or without sign-in (CODE-20)', async () => {
+  it('doesn’t exist without sign-in (CODE-20)', async () => {
     const { session } = await signedIn();
-    for (const off of ['sign-in', 'account-deletion']) {
-      const locals = { flags: { ...on, [off]: false }, session };
-      expect(await opened(locals)).toBe(404);
-      expect(await sent(locals, { shownAs: 'name', expected: '' })).toBe(404);
-    }
+    const locals = { flags: { 'sign-in': false }, session };
+    expect(await opened(locals)).toBe(404);
+    expect(await sent(locals, { shownAs: 'name', expected: '' })).toBe(404);
   });
 });
