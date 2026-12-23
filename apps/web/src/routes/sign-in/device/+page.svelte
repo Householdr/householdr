@@ -1,0 +1,65 @@
+<script lang="ts">
+  import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
+  import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import QrCode from '#lib/components/QrCode.svelte';
+  import { Button } from '#lib/components/ui/button/index.js';
+  import { useDeviceWait } from '#lib/hooks/use-device-wait.svelte.js';
+  import { m } from '#lib/paraglide/messages.js';
+  import type { PageProps } from './$types';
+
+  let { data, form }: PageProps = $props();
+  const wait = useDeviceWait(() => data.asked?.code);
+
+  /** The error code of what was asked, in words (CODE-13). */
+  const problem = $derived.by(() => {
+    if (form?.error === 'limit') return m['device.limit']();
+    if (form?.error === 'waiting') return m['device.waiting']();
+    if (form?.error === 'expired') return m['device.expired']();
+    return undefined;
+  });
+</script>
+
+<svelte:head>
+  <title>{m['device.page-title']()}</title>
+</svelte:head>
+
+<main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
+  <h1 class="text-2xl font-semibold">{m['device.title']()}</h1>
+
+  <!-- A new summary for every attempt, so it takes the focus again. -->
+  {#key form}
+    {#if problem}
+      <ErrorSummary heading={m['device.failed']()} message={problem} />
+    {/if}
+  {/key}
+  <p role="status" class="empty:-mb-6">
+    {wait.expired && !problem ? m['device.expired']() : ''}
+  </p>
+
+  {#if data.asked}
+    <ol class="flex list-decimal flex-col gap-2 pl-5">
+      <li>{m['device.step-scan']()}</li>
+      <li>{m['device.step-approve']()}</li>
+    </ol>
+    <QrCode size={data.asked.qr.size} path={data.asked.qr.path} label={m['device.qr']()} />
+    <dl class="flex flex-col gap-1">
+      <dt class="text-sm font-medium">{m['device.code']()}</dt>
+      <dd><code class="text-2xl font-semibold tracking-wider">{data.asked.code}</code></dd>
+    </dl>
+    <p>{m['device.valid']()}</p>
+    <form method="POST" action="?/collect" use:enhance>
+      <Button type="submit" class="w-full">{m['device.continue']()}</Button>
+    </form>
+    <form method="POST" action="?/ask" use:enhance>
+      <Button type="submit" variant="outline" class="w-full">{m['device.new-code']()}</Button>
+    </form>
+  {:else}
+    <p>{m['device.intro']()}</p>
+    <form method="POST" action="?/ask" use:enhance>
+      <Button type="submit" class="w-full">{m['device.show-code']()}</Button>
+    </form>
+  {/if}
+
+  <p><a href={resolve('/sign-in')} class="underline">{m['device.other-way']()}</a></p>
+</main>

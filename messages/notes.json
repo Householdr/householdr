@@ -2819,7 +2819,7 @@
     "needsReview": ["nl"]
   },
   "remove.confirm": {
-    "note": "Shown instead of the button when the person signed in more than 10 minutes ago, for removing a member, deleting a profile or a copy of the account's data: they confirm their identity on the security page first (ADR-0010 §6).",
+    "note": "Shown instead of the button when the person didn't sign in themselves in the last 10 minutes, for removing a member, deleting a profile, approving a device or a copy of the account's data: they confirm their identity on the security page first (ADR-0010 §6).",
     "needsReview": ["nl"]
   },
   "remove.confirm-link": {
@@ -4532,6 +4532,175 @@
   },
   "calendar.back": {
     "note": "Link from one task’s collection days to the list of tasks that follow an outside calendar.",
+    "needsReview": ["nl"]
+  },
+  "sign-in.device": {
+    "note": "Link on the sign-in page: another device that is signed in already approves this one (ADR-0010 §4).",
+    "needsReview": ["nl"]
+  },
+  "device.page-title": {
+    "note": "Page title on the device that wants to sign in.",
+    "needsReview": ["nl"]
+  },
+  "device.title": {
+    "note": "Heading of the page on the device that wants to sign in.",
+    "needsReview": ["nl"]
+  },
+  "device.intro": { "note": "Above the button that shows the code.", "needsReview": ["nl"] },
+  "device.show-code": {
+    "note": "Button that shows the QR code and the short code.",
+    "needsReview": ["nl"]
+  },
+  "device.step-scan": {
+    "note": "First step. The quoted text is security.approve-device, and must match it.",
+    "needsReview": ["nl"]
+  },
+  "device.step-approve": { "note": "Second step, on the signed-in device.", "needsReview": ["nl"] },
+  "device.qr": {
+    "note": "Name of the QR code for screen readers; the short code below does the same.",
+    "needsReview": ["nl"]
+  },
+  "device.code": {
+    "note": "Label above the short code, on both devices, so the two can be compared.",
+    "needsReview": ["nl"]
+  },
+  "device.valid": {
+    "note": "Below the code. Where scripts don't run, the button below goes on.",
+    "needsReview": ["nl"]
+  },
+  "device.continue": {
+    "note": "Button for going on once the other device approved, if the page didn't by itself.",
+    "needsReview": ["nl"]
+  },
+  "device.new-code": {
+    "note": "Button that replaces the code by a new one.",
+    "needsReview": ["nl"]
+  },
+  "device.other-way": { "note": "Link back to the sign-in page.", "needsReview": ["nl"] },
+  "device.failed": {
+    "note": "Heading of the error summary on the device that wants to sign in.",
+    "needsReview": ["nl"]
+  },
+  "device.limit": {
+    "note": "When this device or its network asked for too many codes in an hour (ADR-0017 §5).",
+    "needsReview": ["nl"]
+  },
+  "device.waiting": {
+    "note": "When someone goes on before the other device approved.",
+    "needsReview": ["nl"]
+  },
+  "device.expired": {
+    "note": "When the code is older than 10 minutes, was used, or its approval ended.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.page-title": {
+    "note": "Page title on the signed-in device, while it asks for the code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.title": {
+    "note": "Heading on the signed-in device, while it asks for the code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.intro": { "note": "Above the field for the code.", "needsReview": ["nl"] },
+  "approve-device.code": {
+    "note": "Label of the field for the short code, such as ABCD-EFGH.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.find": {
+    "note": "Button that looks up the device with the typed code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.failed": {
+    "note": "Heading of the error summary on the signed-in device.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.not-found": {
+    "note": "For a mistyped code, and one that expired or was approved already.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.limit": {
+    "note": "When the account looked up too many codes in an hour (ADR-0017 §5).",
+    "needsReview": ["nl"]
+  },
+  "approve-device.found-page-title": {
+    "note": "Page title once a device was found by its code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.found-title": {
+    "note": "Heading once a device was found by its code.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.compare": {
+    "note": "Above the details of the device that asks.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.device": {
+    "note": "Label of the device that asks, such as “Firefox on Android”.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.asked": { "note": "Label of when the device asked.", "needsReview": ["nl"] },
+  "approve-device.now": { "note": "When the device asked.", "needsReview": ["nl"] },
+  "approve-device.minutes-ago": { "note": "When the device asked.", "needsReview": ["nl"] },
+  "approve-device.account": {
+    "note": "Label of the account's e-mail address.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.warning": {
+    "note": "Right above the button that approves.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.approve": {
+    "note": "Button that signs the new device in.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.approved-page-title": {
+    "note": "Page title after approving.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.approved-title": { "note": "Heading after approving.", "needsReview": ["nl"] },
+  "approve-device.approved": { "note": "After approving.", "needsReview": ["nl"] },
+  "approve-device.devices": {
+    "note": "Link to the security page, where any device can be signed out.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.page-title": {
+    "note": "Page title on a device right after another one approved it.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.title": {
+    "note": "Heading on a device right after another one approved it.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.account": {
+    "note": "Which account it is, by its e-mail address (ADR-0010 §4, clarification).",
+    "needsReview": ["nl"]
+  },
+  "signed-in.continue": { "note": "Button to the account's households.", "needsReview": ["nl"] },
+  "signed-in.not-you": { "note": "Heading above signing out.", "needsReview": ["nl"] },
+  "signed-in.not-you-intro": { "note": "Above the button that signs out.", "needsReview": ["nl"] },
+  "signed-in.passkey": { "note": "Heading above the offer of a passkey.", "needsReview": ["nl"] },
+  "signed-in.passkey-intro": {
+    "note": "The offer to create a passkey (ADR-0010 §4).",
+    "needsReview": ["nl"]
+  },
+  "signed-in.passkey-add": {
+    "note": "Link to the passkeys on the security page.",
+    "needsReview": ["nl"]
+  },
+  "security.approve-device": {
+    "note": "Link under the signed-in devices. device.step-scan quotes it.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-device": {
+    "note": "Why it asks to confirm it's you, for whoever came from approving a device.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-device": {
+    "note": "After confirming it's you for approving a device.",
+    "needsReview": ["nl"]
+  },
+  "security.back-to-device": {
+    "note": "Button back to approving the device.",
     "needsReview": ["nl"]
   }
 }

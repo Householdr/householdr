@@ -1,0 +1,119 @@
+<script lang="ts">
+  import { enhance } from '$app/forms';
+  import { resolve } from '$app/paths';
+  import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import FieldProblem from '#lib/components/FieldProblem.svelte';
+  import { Button } from '#lib/components/ui/button/index.js';
+  import { Input } from '#lib/components/ui/input/index.js';
+  import { Label } from '#lib/components/ui/label/index.js';
+  import { deviceName } from '#lib/device-name.js';
+  import { m } from '#lib/paraglide/messages.js';
+  import type { PageProps } from './$types';
+
+  let { data, form }: PageProps = $props();
+
+  /** Why there is no device to approve, in words (CODE-13). */
+  const problem = $derived.by(() => {
+    const error = form?.error ?? data.problem;
+    if (error === 'limit') return m['approve-device.limit']();
+    if (error === 'not-found') return m['approve-device.not-found']();
+    return undefined;
+  });
+
+  /** Each step's own, so a screen reader hears that the page moved on. */
+  const title = $derived.by(() => {
+    if (data.approved && !form) return m['approve-device.approved-page-title']();
+    if (data.device) return m['approve-device.found-page-title']();
+    return m['approve-device.page-title']();
+  });
+
+  const asked = (minutes: number) =>
+    minutes < 1 ? m['approve-device.now']() : m['approve-device.minutes-ago']({ count: minutes });
+</script>
+
+<svelte:head>
+  <title>{title}</title>
+</svelte:head>
+
+<main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
+  {#if data.approved && !form}
+    <h1 class="text-2xl font-semibold">{m['approve-device.approved-title']()}</h1>
+    <p>{m['approve-device.approved']()}</p>
+  {:else if data.device}
+    <h1 class="text-2xl font-semibold">{m['approve-device.found-title']()}</h1>
+    <p>{m['approve-device.compare']()}</p>
+    <dl class="flex flex-col gap-4 rounded-lg border p-4">
+      <div>
+        <dt class="text-sm font-medium">{m['device.code']()}</dt>
+        <dd><code class="text-2xl font-semibold tracking-wider">{data.device.code}</code></dd>
+      </div>
+      <div>
+        <dt class="text-sm font-medium">{m['approve-device.device']()}</dt>
+        <dd class="wrap-break-word">{deviceName(data.device)}</dd>
+      </div>
+      <div>
+        <dt class="text-sm font-medium">{m['approve-device.asked']()}</dt>
+        <dd>{asked(data.device.minutesAgo)}</dd>
+      </div>
+      <div>
+        <dt class="text-sm font-medium">{m['approve-device.account']()}</dt>
+        <dd class="wrap-anywhere">{data.email}</dd>
+      </div>
+    </dl>
+    <p class="font-medium">{m['approve-device.warning']()}</p>
+    {#if data.confirm}
+      <!-- Approving needs a recent sign-in (ADR-0010 §4, §6); the security page confirms it. -->
+      <p>{m['remove.confirm']()}</p>
+      <a
+        href={resolve('/security?confirm=approve-device')}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['remove.confirm-link']()}
+      </a>
+    {:else}
+      <form method="POST" action="?/approve" use:enhance>
+        <input type="hidden" name="device" value={data.device.id} />
+        <Button type="submit" class="w-full">{m['approve-device.approve']()}</Button>
+      </form>
+    {/if}
+  {:else}
+    <h1 class="text-2xl font-semibold">{m['approve-device.title']()}</h1>
+    <!-- A new summary for every attempt, so it takes the focus again. -->
+    {#key form}
+      {#if problem}
+        <ErrorSummary
+          heading={m['approve-device.failed']()}
+          message={problem}
+          fields={[{ id: 'code', problem }]}
+        />
+      {/if}
+    {/key}
+    <p id="code-hint">{m['approve-device.intro']()}</p>
+    <form method="POST" action="?/find" use:enhance class="flex flex-col gap-4">
+      <div class="flex flex-col gap-2">
+        <Label for="code">{m['approve-device.code']()}</Label>
+        <Input
+          id="code"
+          name="code"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          required
+          maxlength={30}
+          value={form?.typed ?? ''}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? 'code-hint code-problem' : 'code-hint'}
+        />
+        <FieldProblem id="code-problem" {problem} />
+      </div>
+      <Button type="submit" class="w-full">{m['approve-device.find']()}</Button>
+    </form>
+  {/if}
+
+  <a
+    href={resolve('/security')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['approve-device.devices']()}
+  </a>
+</main>
