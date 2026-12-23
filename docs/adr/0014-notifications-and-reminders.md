@@ -127,6 +127,24 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > 07:30 until the member picks another time, read in the household's time zone (§4); chosen by
 > e-mail, it is part of that day's morning e-mail (§5).
 
+> **Clarification (2026-12-23):** *your swap answered* also goes to the member who proposed a swap
+> when a **head removes** the member it was proposed to, or deletes their profile
+> ([ADR-0012](0012-privacy-and-data-protection.md) §6), which closes it. It has the same neutral
+> words as for any swap that no longer applies, and names nobody. A head who proposed it themselves
+> isn't told, as it was their own action.
+
+> **Clarification (2026-12-23):** *your swap answered* also goes to the proposer when the swap closes
+> as it is accepted because one of its tasks may no longer go to them
+> ([ADR-0002](0002-balance-ledger.md) §5, clarification). The notice of a swap that closes says only
+> that the offer no longer applies, and gives no reason, whatever closed it. This replaces "one of its
+> tasks changed" above, which isn't true of every swap that closes.
+
+> **Clarification (2026-12-23):** while the operator has **suspended** an account
+> ([ADR-0018](0018-household-safety.md) §8, clarification), nothing is sent to it, by push or by
+> e-mail, and what was waiting to be sent is dropped. That is an exception to the rows marked **No**,
+> including the notice that an account was unlinked from a profile
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §5).
+
 ### 3. Preferences
 
 - Each member chooses, for each category, **how they receive it**: by push, by e-mail, both, or only
@@ -245,6 +263,11 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > can still come too late. And a fixed task given to someone in the first minute of quiet hours can
 > still bring its push then.
 
+> **Clarification (2026-12-23):** a fixed task's window can run into the **next plan week** and close
+> early on its first day, so that quiet hours move its last reminder to the evening before. That
+> reminder goes to whoever has the task then. If the new week's plan gives it to someone else, that
+> member gets no reminder of it; it is in their plan.
+
 ### 5. Members without push
 
 An adult member with no working push subscription (never allowed, not installed on iOS, or the
@@ -299,6 +322,15 @@ home screen) at the moments it would have helped, at most once a week.
 > 5, so a reminder after it may find none left, and is then in the list only. Pushes keep their
 > priority (§4, clarification): one that isn't a fixed-task reminder still leaves the reminders
 > room.
+
+> **Clarification (2026-12-23):** a swap's occurrence that closes **exactly when** the next morning
+> e-mail would come counts as closing before it, so the swap needs the same day.
+
+> **Clarification (2026-12-23):** the **morning e-mail** leaves out the fixed tasks whose first
+> reminder is due while the member **can't** ("I can't today",
+> [ADR-0005](0005-membership-and-availability.md) §3), as the push of a reminder waits then (§4,
+> clarification). The first one after they can again lists those that are still theirs, open, and
+> not past their window.
 
 ### 6. Content
 

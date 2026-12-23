@@ -102,6 +102,22 @@ the week by default, which makes balancing easier.
 > constraints, on the task's page; the plan shows their effect through its reasons (§7). A change
 > counts from the next draft, as a share's does (§4), and a member's constraints go with them.
 
+> **Clarification (2026-12-23):** "counts from the next draft" means that a change of a task's
+> **minimum age** or **constraints** by itself moves nothing in a plan already made. The rules count as
+> they are **at that moment** when a task of such a plan goes to someone else; a plan doesn't keep
+> those it was drafted by:
+>
+> - **allocated again** after publishing ([ADR-0006](0006-plan-lifecycle-and-completion.md) §3),
+>   because someone can't or is no longer in the household: all of them count, so nobody is given a
+>   task a head has excluded them from since;
+> - **swapped** or **picked up**: `excluded` and the minimum age count, and it is refused
+>   ([ADR-0002](0002-balance-ledger.md) §4–§5, clarifications);
+> - **moved** by a head: `excluded` and the minimum age count, and the head is warned (§7,
+>   clarification).
+>
+> Constraints stay for heads to see: a refusal tells a member only that the task isn't for them, and
+> tells nobody else anything.
+
 ### 4. Shares
 
 A member's **share** sets their portion of the household's work relative to the others. Only heads can
@@ -218,6 +234,29 @@ Deterministic greedy allocation, run when the week's draft plan is generated, an
 > link. A link to a task that is removed no longer counts, and a change counts from the next draft.
 > - The reason is **"catching up"** when someone else would have been picked without the catch-up
 >   terms, and "lowest relative load" otherwise.
+
+> **Clarification (2026-12-23):** three more rules for **same-person links**:
+>
+> - **After publishing**, when only one of two paired occurrences **in the same plan** is
+>   re-allocated, as the other is done or stays with someone, it goes to the member who has or did
+>   the other one, if they are eligible for it, and otherwise by the usual rule. When several
+>   members did the other one, that is its assignee if they are among them, and otherwise the usual
+>   rule applies. One that is **bound** to someone else stays theirs. Two in different plans stay as
+>   in the clarification of 2026-10-07.
+> - **From one plan to the next**, only the second part follows the first. A first part that rolls
+>   over when its second was already done, or had by someone, in an earlier week goes on its own.
+> - A **floating** occurrence placed in a later week than its date's pairs in the week it is placed
+>   in: an occurrence of the linked task whose last plan week was over by then is passed over,
+>   though its date is on or after the floating one's.
+>
+> A change of a **link** counts as a change of a task's constraints does (§3, clarification): it changes
+> nothing in a plan already made, and work allocated again after publishing goes by the links as they
+> are at that moment.
+
+> **Clarification (2026-12-23):** a head who moves an occurrence, in a draft or after publishing, to a
+> member who is `excluded` or younger than the task's minimum age on the first day of the plan week,
+> unless allowed or bound (§3), gets a **warning** that says which, and can go ahead. Being away or
+> having a share of 0 gives no warning.
 
 ## Alternatives considered
 

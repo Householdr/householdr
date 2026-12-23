@@ -175,11 +175,39 @@
   {/if}
 
   {#if item.move && submit}
-    <details>
+    {@const { warning } = item.move}
+    <!-- Open with the warning, so going ahead is next to it (UI-10). -->
+    <details open={warning !== null}>
       <!-- Its own marker shows it opens, not leaves, and the padding makes it 44 px high (UI-8). -->
       <summary id="{key}-move-summary" class="min-h-11 cursor-pointer py-2.5 wrap-break-word">
         {m['plan.move']()}
       </summary>
+      {#if warning}
+        <!-- A form of its own, so another choice below is checked again (ADR-0001 §7). -->
+        <form
+          method="POST"
+          action="?/move"
+          use:enhance={submit(...afterMove)}
+          class="flex flex-col gap-3 pt-2 pb-4"
+        >
+          <p id="{key}-move-warning" class="wrap-break-word">{warning.said}</p>
+          <input type="hidden" name="occurrence" value={item.occurrence} />
+          <input type="hidden" name="assignment" value={item.id} />
+          <input type="hidden" name="version" value={item.move.version} />
+          <input type="hidden" name="member" value={warning.member} />
+          <input type="hidden" name="despiteRule" value="true" />
+          <Button
+            id="{key}-move-anyway"
+            type="submit"
+            variant="outline"
+            class="h-auto min-h-11 w-full wrap-anywhere whitespace-normal"
+            aria-label={warning.label}
+            aria-describedby="{key}-move-warning"
+          >
+            {warning.button}
+          </Button>
+        </form>
+      {/if}
       <form
         method="POST"
         action="?/move"

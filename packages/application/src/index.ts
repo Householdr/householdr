@@ -106,6 +106,11 @@ export {
 } from './accounts/data-export';
 export type { TemplateName } from './accounts/export-household';
 export {
+  changeShownAs,
+  formerHouseholdsOf,
+  type FormerHousehold,
+} from './accounts/former-households';
+export {
   morningEmailFailed,
   prepareMorningEmail,
   queueDueEmails,
@@ -186,6 +191,7 @@ export type {
   Reason,
   RebalancePreset,
   Role,
+  RuleAgainst,
   StartChoice,
   UnassignedCause,
 } from '@householdr/domain';

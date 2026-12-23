@@ -16,7 +16,12 @@ import { twoFactor } from 'better-auth/plugins/two-factor';
 import { and, eq } from 'drizzle-orm';
 import { deviceOf } from './device';
 import { libraryLog } from './library-log';
-import { accountInTheMaking, linkInTheMaking, passwordResetInTheMaking } from './links';
+import {
+  accountInTheMaking,
+  accountRecovering,
+  linkInTheMaking,
+  passwordResetInTheMaking,
+} from './links';
 import type { TotpKeys } from './totp-keys';
 
 export interface AuthSettings {
@@ -194,17 +199,27 @@ export function createAuth({ db, baseUrl, secret, totpKeys, clearExpired = true 
         // for that, and refuses every new passkey and every answer that says it wasn't done.
         authenticatorSelection: { userVerification: 'required' },
         // Signing up makes the account's first passkey before the account exists (ADR-0010 §1, §3,
-        // clarification). Anywhere else a passkey needs the session of its account, which
-        // `passkeys.ts` checks has confirmed adding it with a factor (ADR-0028 §3).
+        // clarification), and a reset link registers one without a session (§8). Anywhere else a
+        // passkey needs the session of its account, which `passkeys.ts` checks has confirmed adding
+        // it with a factor (ADR-0028 §3).
         registration: {
           requireSession: false,
           resolveUser: () => {
+            const recovering = accountRecovering.getStore();
+            if (recovering?.email) {
+              return { id: recovering.id, name: recovering.email, displayName: recovering.email };
+            }
             const account = accountInTheMaking.getStore();
             if (!account) throw new APIError('UNAUTHORIZED');
             // The account's id, chosen now, and its address, which password managers show.
             return { id: crypto.randomUUID(), name: account.email, displayName: account.email };
           },
           afterVerification: async ({ ctx, user }) => {
+            const recovering = accountRecovering.getStore();
+            if (recovering) {
+              if (user.id !== recovering.id) throw new APIError('BAD_REQUEST');
+              return;
+            }
             const account = accountInTheMaking.getStore();
             if (!account) {
               const session = await getSessionFromCtx(ctx);

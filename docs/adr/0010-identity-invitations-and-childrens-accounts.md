@@ -178,6 +178,29 @@ Rules:
   typing a password. Used by **children**: the only way a managed account (§7) signs in for the first
   time.
 
+> **Clarification (2026-12-23):** device sign-in starts for adults, and for children once managed
+> accounts exist (§7).
+>
+> - **What the approver sees** is the kind of device, the browser, the time, the short code to compare
+>   with the one on the new device, and whether both devices are on the same network
+>   ([ADR-0017](0017-security-baseline.md) §5, clarification), in words that don't call it proof: a
+>   phone on mobile data differs too. The **approximate location** isn't shown yet: it needs a source
+>   of its own.
+> - **Scanning** is done with any camera app, or the short code is typed. The app has no scanner of its
+>   own yet. The code is 8 characters, without ones that look alike.
+> - Opening the link approves nothing: the approver always confirms on the page.
+> - The **new device** names the account it is signed in to, with a direct way to sign out if it isn't
+>   the person's own.
+> - Its session **doesn't count as a recent sign-in** (§6): a sensitive action on it asks to confirm
+>   identity first.
+> - The account's holder is **e-mailed after every approval** (§2). Who is told for a managed account,
+>   which has no mailbox, comes with managed accounts (§7).
+> - Requests and typed codes have **limits** ([ADR-0017](0017-security-baseline.md) §5,
+>   clarification), an exception to §2, which never slows device sign-in down. Signing in with a
+>   passkey or a link we e-mail stays as it is.
+> - An approval the new device hasn't collected **lapses** when the session that gave it ends, and at a
+>   password reset or a recovery (§8).
+
 ### 5. Invitations
 
 An invitation links a **member profile** to an account:
@@ -297,6 +320,13 @@ A child can take part in three ways, in increasing independence:
   account and keep their household history. The old account is closed. This unlinks the old account
   as in §5, with the same fresh sign-in, log entry and e-mail.
 - Every recovery ends all other sessions and e-mails the member.
+
+> **Clarification (2026-12-23):** the e-mail link registers a new passkey for an account that **has a
+> passkey**, since it is for someone who lost theirs. It signs nobody in: every session ends, and the
+> member then signs in with the new passkey. The account's **other passkeys and its password stay**,
+> since the app can't tell which passkey was on the lost device. The e-mail about the recovery says
+> that they still work. The e-mail and the sign-in page both say how to remove a lost device's
+> passkey on the security page.
 
 ### 9. Guardians and parental consent
 

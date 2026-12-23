@@ -41,7 +41,7 @@ export const flags = {
   swaps: {
     kind: 'release',
     description:
-      'Swaps on the plan page: offering an open task of this week’s published plan to another member, for one of theirs or nothing, which they accept or decline after seeing what it does to both balances (ADR-0002 §5).',
+      'Swaps on the plan page: offering an open task of this week’s published plan to another member, for one of theirs or nothing, which they accept or decline after each sees what it does to their own balance (ADR-0002 §5).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
@@ -78,10 +78,10 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'data-export': {
+  'former-households': {
     kind: 'release',
     description:
-      'Download my data, on the account’s own page: asking for a JSON file with everything about the account, which the worker builds and which is kept 24 hours (ADR-0012 §5–§6, clarification). Turn it on only once it is settled which names the file shows of a household the account has left.',
+      'The households an account has left or was removed from, on the account’s own page, where the person changes how the history of each shows them, as “Former member” or under their name (ADR-0018 §2, clarifications).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

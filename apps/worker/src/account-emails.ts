@@ -107,6 +107,11 @@ const notices = {
     m['email.passkey-added.done'],
     m['email.passkey-added.not-you'],
   ],
+  'passkey-recovered': [
+    m['email.passkey-recovered.subject'],
+    m['email.passkey-recovered.done'],
+    m['email.passkey-recovered.not-you'],
+  ],
   'passkey-removed': [
     m['email.passkey-removed.subject'],
     m['email.passkey-removed.done'],
