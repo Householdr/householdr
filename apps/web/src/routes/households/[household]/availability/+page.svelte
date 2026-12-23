@@ -80,18 +80,16 @@
         attempt={form}
         locale={data.locale}
       >
-        {#if data.flags.unavailability}
-          <CantToday
-            owner={member.id}
-            name={member.name}
-            self={member.id === data.you}
-            until={member.unavailableUntil}
-            mayManage={member.mayManage}
-            days={data.unavailableDays}
-            refused={form?.member === member.id && 'unavailableDay' in form}
-            locale={data.locale}
-          />
-        {/if}
+        <CantToday
+          owner={member.id}
+          name={member.name}
+          self={member.id === data.you}
+          until={member.unavailableUntil}
+          mayManage={member.mayManage}
+          days={data.unavailableDays}
+          refused={form?.member === member.id && 'unavailableDay' in form}
+          locale={data.locale}
+        />
       </DaysAway>
     </section>
   {/each}

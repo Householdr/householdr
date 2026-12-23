@@ -71,7 +71,8 @@ const drafted = async () => {
 };
 
 type Membership = Awaited<ReturnType<typeof drafted>>;
-const on = { flags: { plans: true, completions: false } };
+// Not until swaps' flag is on (CODE-20).
+const on = { flags: { swaps: false } };
 const asAdult = ({ householdId, member }: Membership) => ({
   householdId,
   member: { ...member, role: 'adult' as const },
@@ -133,8 +134,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
                 // A draft is never done from (ADR-0006 §4).
                 completable: false,
                 completion: null,
-                // Not until moves' and swaps' flags are on (CODE-20).
-                move: null,
+                move: { version: 1 },
                 swappable: false,
                 cost: 30,
                 reason: 'only eligible member',
@@ -266,12 +266,8 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
     ).toBe(403);
   });
 
-  it('is not found until the plans’ flag is on (CODE-20), or outside a household', async () => {
-    const membership = await drafted();
-    const off = { flags: { plans: false } };
+  it('is not found outside a household', async () => {
     const fields = { week: '2026-10-12', version: '1' };
-    expect(await opened({ ...off, membership })).toBe(404);
-    expect(await publish({ ...off, membership }, fields)).toBe(404);
     expect(await opened({ ...on, membership: null })).toBe(404);
     expect(await publish({ ...on, membership: null }, fields)).toBe(404);
   });
@@ -299,8 +295,6 @@ const published = async () => {
   await publishPlan(scheduler, { week: '2026-10-05' });
   return { head, kim: kim.memberId };
 };
-
-const withCompletions = { flags: { plans: true, completions: true } };
 
 /** Sends the plan's form `action` with `fields`; a field given a list is sent once per value. */
 const send = async (
@@ -331,14 +325,12 @@ const itemsOf = async (locals: object, name: string) => {
 };
 
 describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
-  const moves = { flags: { ...on.flags, 'plan-moves': true } };
-
   it('lets a head move a task of the draft, which then says a head assigned it', async () => {
     const membership = await drafted();
     const { db, clock } = test.context;
     const added = await addAdult({ db, clock, ...membership }, { name: 'Alex' });
     if (!added.ok) throw new Error('No adult');
-    const page = (await opened({ ...moves, membership })) as {
+    const page = (await opened({ ...on, membership })) as {
       nextWeek: {
         members: {
           id: string;
@@ -355,11 +347,11 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
       version: String(item.move.version),
       member: alex.id,
     };
-    expect(await move({ ...moves, membership }, fields)).toEqual({
+    expect(await move({ ...on, membership }, fields)).toEqual({
       occurrence: item.occurrence,
       moved: true,
     });
-    expect(await opened({ ...moves, membership })).toMatchObject({
+    expect(await opened({ ...on, membership })).toMatchObject({
       nextWeek: {
         members: [
           { assignments: [] },
@@ -368,21 +360,20 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
       },
     });
     // The same form again comes too late: the task moved on since.
-    const again = await move({ ...moves, membership }, fields);
+    const again = await move({ ...on, membership }, fields);
     expect(isActionFailure(again) && again).toMatchObject({
       status: 409,
       data: { occurrence: item.occurrence, problem: 'move-conflict' },
     });
-    expect(await move({ ...moves, membership }, { ...fields, member: 'Alex' })).toBe(400);
-    expect(await move({ ...moves, membership: asAdult(membership) }, fields)).toBe(403);
-    expect(await move({ ...on, membership }, fields)).toBe(404);
+    expect(await move({ ...on, membership }, { ...fields, member: 'Alex' })).toBe(400);
+    expect(await move({ ...on, membership: asAdult(membership) }, fields)).toBe(403);
   });
 });
 
 describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
   it('lets a member mark their own done with one tap, and undo it', async () => {
     const { head } = await published();
-    const locals = { ...withCompletions, membership: head };
+    const locals = { ...on, membership: head };
     const [item] = await itemsOf(locals, 'Robin');
     if (!item) throw new Error('Nothing for Robin');
     expect(item).toMatchObject({ completable: true, completion: null });
@@ -418,7 +409,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
 
   it('lets a member mark done whom they choose, and shows others the day only', async () => {
     const { head, kim } = await published();
-    const locals = { ...withCompletions, membership: head };
+    const locals = { ...on, membership: head };
     const [item] = await itemsOf(locals, 'Kim');
     if (!item) throw new Error('Nothing for Kim');
     const { occurrence } = item;
@@ -434,7 +425,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
     });
     // Another member, Kim as if with an account, sees when it was done to the day only, here;
     // Kim's own completion shows the time to Kim.
-    const other = { ...withCompletions, membership: asAdult(head) };
+    const other = { ...on, membership: asAdult(head) };
     expect(await itemsOf(other, 'Kim')).toContainEqual(
       expect.objectContaining({
         occurrence,
@@ -442,7 +433,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
       }),
     );
     const asKim = {
-      ...withCompletions,
+      ...on,
       membership: {
         householdId: head.householdId,
         member: { id: kim, role: 'adult' as const, hasAccount: true, twoFactor: false },
@@ -461,7 +452,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
 
   it('says who did it already, when someone else marked it done first (ADR-0019 §6)', async () => {
     const { head } = await published();
-    const locals = { ...withCompletions, membership: head };
+    const locals = { ...on, membership: head };
     const [item] = await itemsOf(locals, 'Robin');
     if (!item) throw new Error('Nothing for Robin');
     const { occurrence } = item;
@@ -476,9 +467,9 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
     // The same member, the same completion: changing nothing.
     expect(refused).toEqual({ occurrence, completed: true });
     const kimFirst = await published();
-    const [kims] = await itemsOf({ ...withCompletions, membership: kimFirst.head }, 'Kim');
+    const [kims] = await itemsOf({ ...on, membership: kimFirst.head }, 'Kim');
     if (!kims) throw new Error('Nothing for Kim');
-    const kimsLocals = { ...withCompletions, membership: kimFirst.head };
+    const kimsLocals = { ...on, membership: kimFirst.head };
     await send('completeBy', kimsLocals, { occurrence: kims.occurrence, doer: [kimFirst.kim] });
     const taken = await send('complete', kimsLocals, { occurrence: kims.occurrence });
     expect(isActionFailure(taken) && taken).toMatchObject({
@@ -493,7 +484,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
 
   it('refuses what can’t be marked done, and a profile without an account (ADR-0018 §4)', async () => {
     const membership = await drafted();
-    const locals = { ...withCompletions, membership };
+    const locals = { ...on, membership };
     const draft = await opened(locals);
     if (typeof draft === 'number') throw new Error(`Status ${String(draft)}`);
     const occurrence = draft.nextWeek?.members[0]?.assignments[0]?.occurrence ?? '';
@@ -505,22 +496,16 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
     expect(await send('complete', locals, { occurrence: 'the dishes' })).toBe(400);
     expect(await send('undo', locals, { occurrence, completion: 'the dishes' })).toBe(400);
     const profile = {
-      ...withCompletions,
+      ...on,
       membership: { ...membership, member: { ...membership.member, hasAccount: false } },
     };
     expect(await send('complete', profile, { occurrence })).toBe(403);
   });
 
-  it('is not there until completions’ flag is on (CODE-20)', async () => {
-    const { head } = await published();
-    const [item] = await itemsOf({ ...on, membership: head }, 'Robin');
-    expect(item).toMatchObject({ completable: false, completion: null });
-    const occurrence = item?.occurrence ?? '';
+  it('is not found outside a household', async () => {
+    const occurrence = crypto.randomUUID();
     for (const action of ['complete', 'completeBy', 'undo'] as const) {
-      expect(await send(action, { ...on, membership: head }, { occurrence })).toBe(404);
-      expect(await send(action, { ...withCompletions, membership: null }, { occurrence })).toBe(
-        404,
-      );
+      expect(await send(action, { ...on, membership: null }, { occurrence })).toBe(404);
     }
   });
 });

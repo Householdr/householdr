@@ -10,19 +10,18 @@ import {
 import { duePlanStep, householdDate, nextPlanWeek, planWeek } from '@householdr/domain';
 import { and, eq, lte, notExists } from 'drizzle-orm';
 import { eachHousehold } from '../households/each-household';
-import type { Clock, Flags, Logger } from '../ports';
+import type { Clock, Logger } from '../ports';
 import { dueToClose } from './closing';
 import { awayIn, planningOf } from './planning';
 
 /**
- * What the scheduler needs: the database, the time, the queue it puts the steps on, the flags that
- * hold a step back until its feature is released (CODE-20), and where errors are logged.
+ * What the scheduler needs: the database, the time, the queue it puts the steps on, and where
+ * errors are logged.
  */
 export interface ScheduleContext {
   db: Database;
   clock: Clock;
   queue: JobQueue;
-  flags: Flags;
   logger: Logger;
 }
 
@@ -31,14 +30,14 @@ export interface ScheduleContext {
  * setup, drafting its next plan week once the draft time has come, and publishing that draft once
  * the publish time has come; once a plan week has begun, closing as missed what its plan doesn't
  * carry over (ADR-0002 §2, clarifications); and once a plan week is over, settling it into the
- * ledger while it has a published plan not settled yet (ADR-0002 §1, §7), while the balances'
- * release flag is on: every such week, also those missed while the scheduler was down (§1,
- * clarification). Settling doesn't wait for closing: both come as the next week begins. It
- * catches up on the week that has begun too (ADR-0006 §2, clarification): if the scheduler missed
- * its times, as when it was down, that week is drafted, and its draft published, as soon as it runs
- * again. All in the household's own time zone and week. Each step is queued by its household and
- * week, so a tick that runs twice queues it once. Returns how many it queued. One household's error
- * doesn't keep the others' steps from being queued (`eachHousehold`).
+ * ledger while it has a published plan not settled yet (ADR-0002 §1, §7): every such week, also
+ * those missed while the scheduler was down (§1, clarification). Settling doesn't wait for closing:
+ * both come as the next week begins. It catches up on the week that has begun too (ADR-0006 §2,
+ * clarification): if the scheduler missed its times, as when it was down, that week is drafted, and
+ * its draft published, as soon as it runs again. All in the household's own time zone and week.
+ * Each step is queued by its household and week, so a tick that runs twice queues it once. Returns
+ * how many it queued. One household's error doesn't keep the others' steps from being queued
+ * (`eachHousehold`).
  */
 export async function queueDuePlanSteps(context: ScheduleContext): Promise<number> {
   const now = context.clock.now();
@@ -69,33 +68,31 @@ export async function queueDuePlanSteps(context: ScheduleContext): Promise<numbe
         await queueJob(context.queue, tx, 'plan-close', job);
         queued++;
       }
-      if (context.flags.isOn('balances')) {
-        // Every week over, up to the one that ended as this one began, with a published plan that
-        // isn't settled yet.
-        const over = await tx
-          .select({ week: plans.weekStart })
-          .from(plans)
-          .where(
-            and(
-              lte(plans.weekEnd, thisWeek.start.toString()),
-              eq(plans.status, 'published'),
-              notExists(
-                tx
-                  .select({ id: ledgerEntries.id })
-                  .from(ledgerEntries)
-                  .where(
-                    and(
-                      eq(ledgerEntries.kind, 'settlement'),
-                      eq(ledgerEntries.week, plans.weekStart),
-                    ),
+      // Every week over, up to the one that ended as this one began, with a published plan that
+      // isn't settled yet.
+      const over = await tx
+        .select({ week: plans.weekStart })
+        .from(plans)
+        .where(
+          and(
+            lte(plans.weekEnd, thisWeek.start.toString()),
+            eq(plans.status, 'published'),
+            notExists(
+              tx
+                .select({ id: ledgerEntries.id })
+                .from(ledgerEntries)
+                .where(
+                  and(
+                    eq(ledgerEntries.kind, 'settlement'),
+                    eq(ledgerEntries.week, plans.weekStart),
                   ),
-              ),
+                ),
             ),
-          );
-        for (const { week } of over) {
-          await queueJob(context.queue, tx, 'plan-settle', { household: householdId, week });
-          queued++;
-        }
+          ),
+        );
+      for (const { week } of over) {
+        await queueJob(context.queue, tx, 'plan-settle', { household: householdId, week });
+        queued++;
       }
     }),
   );

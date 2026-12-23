@@ -3,10 +3,9 @@ import { calendarDay } from '../src/lib/intl';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Who is away when: members plan their days away, heads plan them for profiles without an
-// account, and everyone else sees only the dates (ADR-0005 §2, ADR-0018 §3–§4). Behind its
-// release flag (CODE-20), in a household of onboarding's.
+// account, and everyone else sees only the dates (ADR-0005 §2, ADR-0018 §3–§4).
 
-const flags = { 'sign-in': true, onboarding: true, availability: true };
+const flags = { 'sign-in': true, onboarding: true };
 
 test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
@@ -201,17 +200,3 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
-
-test('is not found while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}) => {
-  await forceFlags(context, baseURL, { ...flags, availability: false });
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: 'Who’s away' })).toHaveCount(0);
-  expect((await page.goto(`/households/${id}/availability`))?.status()).toBe(404);
-});
