@@ -4511,11 +4511,15 @@
     "needsReview": ["nl"]
   },
   "account-deletion.unguarded": {
-    "note": "Warning, which doesn’t stop the deletion: a child, by name, left without a guardian (ADR-0010 §10, clarification).",
+    "note": "Warning, which doesn’t stop the deletion: a child, by name, in a household by name, left without a guardian (ADR-0010 §10, clarification).",
     "needsReview": ["nl"]
   },
   "account-deletion.unguarded-elsewhere": {
     "note": "The same warning for one or more children in a household the person isn’t in, whose names they don’t see (ADR-0018 §6).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.agreement": {
+    "note": "Shown when the person agreed to a child’s profile as a parent: what is kept of that after their account is deleted (ADR-0012 §2, clarification). As delete-profile.consent.",
     "needsReview": ["nl"]
   },
   "account-deletion.left-before": {

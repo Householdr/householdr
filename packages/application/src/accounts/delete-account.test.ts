@@ -246,7 +246,12 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
     await guards(ash, jo, await accountOf(ash, ash.robin));
     await guards(birch, sam, alex, true);
     // Jo keeps a guardian; Sam's name isn't Alex's to see (ADR-0018 §6).
-    expect((await pageOf(alex)).children).toEqual([{ name: 'Kim' }, { name: null }]);
+    expect((await pageOf(alex)).children).toEqual([
+      { name: 'Kim', household: 'Ash Lane' },
+      { name: null, household: null },
+    ]);
+    expect((await pageOf(alex)).agreed).toBe(true);
+    expect((await pageOf(await accountOf(ash, ash.robin))).agreed).toBe(false);
     expect(await erase(alex)).toEqual({ ok: true });
     const guardians = await ash.inIt((tx) => tx.select().from(profileGuardians));
     expect(guardians).toMatchObject([{ memberId: jo }]);
@@ -319,8 +324,8 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
     expect(await current(ash)).toEqual([{ name: 'Robin', role: 'head' }]);
     expect((await current(birch)).map(({ name }) => name)).toContain('Rob');
     expect(await closedAt(ash)).toBeNull();
-    // On one line, or a form sends it otherwise than it was given.
-    expect((await pageOf(robin)).expected).not.toMatch(/[\r\n]/);
+    // On one line, or a form sends it otherwise than it was given, and without anyone's id.
+    expect((await pageOf(robin)).expected).toMatch(/^[\w-]{43}$/);
     // From the page as it is shown again, it goes through.
     expect(await erase(robin)).toEqual({ ok: true });
     expect(await closedAt(ash)).toBeInstanceOf(Date);
@@ -553,7 +558,7 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
       token: crypto.randomUUID(),
       expiresAt: new Date('2026-11-09T08:00:00Z'),
     });
-    expect(await pageOf(row.id)).toMatchObject({ households: [], children: [], expected: '' });
+    expect(await pageOf(row.id)).toMatchObject({ households: [], children: [], agreed: false });
     expect(await erase(row.id)).toEqual({ ok: true });
     expect(await db.select().from(sessions).where(eq(sessions.userId, row.id))).toEqual([]);
   });

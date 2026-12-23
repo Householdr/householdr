@@ -12,7 +12,7 @@ const problems: Record<DeletionProblem, () => string> = {
 /** What the page to delete the account needs from its data. */
 interface DeletionData {
   households: { household: string; closes: boolean; nextHead: string | null }[];
-  children: { name: string | null }[];
+  children: { name: string | null; household: string | null }[];
 }
 
 /**
@@ -30,8 +30,10 @@ export function useAccountDeletion(data: () => DeletionData) {
     }),
   );
   const children = $derived([
-    ...data().children.flatMap(({ name }) =>
-      name === null ? [] : [m['account-deletion.unguarded']({ name })],
+    ...data().children.flatMap(({ name, household }) =>
+      name === null || household === null
+        ? []
+        : [m['account-deletion.unguarded']({ name, household })],
     ),
     // Once, however many: nothing of a household they aren't in is theirs to see (ADR-0018 §6).
     ...(data().children.some(({ name }) => name === null)
@@ -42,6 +44,8 @@ export function useAccountDeletion(data: () => DeletionData) {
     { value: 'former member', label: m['leave.as-former']() },
     { value: 'name', label: m['account-deletion.as-name']() },
   ];
+
+  let sending = false;
 
   return {
     /** What happens to each household the account is in. */
@@ -66,11 +70,22 @@ export function useAccountDeletion(data: () => DeletionData) {
     options,
     /**
      * Sends the form. A refusal shows with the page loaded again, as it does without JavaScript:
-     * what deleting does may have just changed.
+     * what deleting does may have just changed. Pressed again meanwhile, it sends nothing.
      */
-    send: (() =>
-      ({ update }) =>
-        update({ refreshAll: true })) satisfies SubmitFunction,
+    send: (({ cancel }) => {
+      if (sending) {
+        cancel();
+        return;
+      }
+      sending = true;
+      return async ({ update }) => {
+        try {
+          await update({ refreshAll: true });
+        } finally {
+          sending = false;
+        }
+      };
+    }) satisfies SubmitFunction,
     /** A refusal in words; `last` when deleting goes through next time, whatever changes. */
     problem: (code: DeletionProblem, last: boolean) =>
       code === 'changed' && last ? m['account-deletion.changed-last']() : problems[code](),

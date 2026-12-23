@@ -54,9 +54,13 @@
   {/if}
 
   <!-- A warning, which stops nothing (ADR-0010 §10, clarification). -->
-  {#each deletion.children as warning (warning)}
+  {#each deletion.children as warning, index (index)}
     <p class="font-medium wrap-anywhere">{warning}</p>
   {/each}
+
+  {#if data.agreed}
+    <p>{m['account-deletion.agreement']()}</p>
+  {/if}
 
   {#if data.leftBefore}
     <div class="flex flex-col">

@@ -34,13 +34,14 @@ export const load = (async ({ locals }) => {
   const context = await deletionContext(signedIn(locals));
   const result = await accountDeletionOf(context);
   if (!result.ok) error(403);
-  const { households, children, confirm, expected } = result;
+  const { households, children, agreed, confirm, expected } = result;
   // The choice made for each household left before is changed on the account page (ADR-0018 §2).
   const former = locals.flags['former-households'] ? await formerHouseholdsOf(context) : null;
   const dataExport = locals.flags['data-export'] ? await dataExportOf(context) : null;
   return {
     households,
     children,
+    agreed,
     confirm,
     expected,
     leftBefore: former?.ok === true && former.households.length > 0,
@@ -60,7 +61,7 @@ export const actions = {
     const form = await request.formData();
     const [shownAs, expected] = [sent(form.get('shownAs')), sent(form.get('expected'))];
     // How often the page was shown again because something had changed.
-    const before = Math.trunc(Number(sent(form.get('shownAgain'))));
+    const before = Math.trunc(Number(sent(form.get('shownAgain')) ?? 0));
     const shownAgain = before > 0 ? before : 0;
     const input = { shownAs, expected, shownAgain };
     const result = await deleteAccount(await deletionContext(session), input);

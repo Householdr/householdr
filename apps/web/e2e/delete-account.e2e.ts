@@ -100,6 +100,41 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
+test('names the household of each child left without a guardian, also of the same name', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  for (const name of ['Ash Lane', 'Birch Row']) {
+    const id = await accounts.addHousehold(account.email, name);
+    await accounts.addChild(id, 'Kim', '2016-03-01', account.email);
+  }
+  await signIn(page, account, '/');
+  // From the account page, so that the browser makes the page itself.
+  await page.goto('/account');
+  await page.getByRole('link', { name: 'Delete your account' }).click();
+  for (const name of ['Ash Lane', 'Birch Row']) {
+    const warning = `Kim in ${name} will have no guardian any more: you’re the only one.`;
+    await expect(page.getByText(warning)).toBeVisible();
+  }
+  await expectAccessible(page, 'children without a guardian');
+  await submit(page).click();
+  await expect(page).toHaveURL('/sign-in?account=deleted');
+});
+
+test('pressed twice, deletes it once and says so', async ({ page, accounts, account }) => {
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto('/account/delete');
+  let sent = 0;
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/account/delete')) sent += 1;
+  });
+  await submit(page).dblclick();
+  await expect(page.getByRole('status')).toHaveText('Your account is deleted.');
+  expect(sent).toBe(1);
+});
+
 test('a household they left before is changed on the account page first', async ({
   page,
   accounts,
