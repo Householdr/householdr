@@ -101,6 +101,9 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
       // Whose, never what was wrong or right (ADR-0018 §5).
       case 'profile.corrected':
         return m['activity.profile-corrected'](toWhom);
+      // Whose, never by how much or why (ADR-0018 §5).
+      case 'balance.corrected':
+        return m['activity.balance-corrected'](toWhom);
       // The task by its name, which every member sees in the task list (ADR-0018 §5, clarification).
       case 'one-off.added':
         return m['activity.one-off-added']({ who, actor, task: entry.task ?? '' });

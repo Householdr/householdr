@@ -533,7 +533,11 @@ describe('adding a passkey (ADR-0010 §2)', () => {
       weekStartDay: 1,
       adult: true,
     };
-    const forSignUp = await householdPasskeyOptions({ ...context, terms: null }, token, fields);
+    const forSignUp = await householdPasskeyOptions(
+      { ...context, terms: null, whatsNew: 0 },
+      token,
+      fields,
+    );
     if (!forSignUp.ok) throw new Error('No options');
     const options = forSignUp.options as Parameters<
       ReturnType<typeof testAuthenticator>['register']
