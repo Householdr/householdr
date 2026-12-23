@@ -29,11 +29,17 @@ This is about a child's profile **without an account**. It is still a head who m
 | Change | Approval |
 |---|---|
 | Correcting the **name** | Yes |
-| Correcting the **birth date** | Yes |
+| Correcting the **birth date**, also to one that makes them 18 or older (below) | Yes |
 | **Deleting** the profile, also once the child was removed from the household | Yes |
 | Making it an **adult's** | No: it is possible only once the birth date kept says 18, when it also happens by itself (ADR-0010 §7) |
 | **Removing** the child from the household | No, as in ADR-0010 §10: guardianship and consent stay |
 | Share, availability, constraints, and acting for the child | No: they are the plan's, not the profile's |
+
+**When the date kept was wrong and they are 18 or older**, a head corrects the birth date to the right
+one. That is one change: the page says that the profile becomes an adult's with it, and that the date
+is then no longer kept, as adults have none (ADR-0012 §2). It is asked and made as any other
+correction of the birth date, so with no one to ask (§2) the head makes it at once. Choosing *Adult*
+without correcting the date stays refused while the date kept says they are under 18.
 
 Deleting a whole household stays as in ADR-0012 §6. What may be changed about a child who has an
 account is decided with managed accounts.
@@ -109,6 +115,9 @@ name as the file shows it (ADR-0012 §6), without the new values.
   down (ADR-0018 §6) or the operator helps. Stepping down as the guardian of a profile isn't built yet.
 - Inviting a co-guardian (ADR-0010 §9) isn't built yet either, so a profile has at most one guardian
   now. The rule already matters where another head corrects or deletes that profile.
+- It replaces, in ADR-0012 §6's clarification of 2026-12-23 on making a child an adult, that this is
+  refused whatever date is sent with it: a corrected date counts once it is approved, or at once when
+  there is no one to ask.
 - It comes before the flags of correcting and deleting profiles are turned on.
 - Once accepted, ADR-0012's status says that §6 is superseded in part, and ADR-0014 §2 gets the
   request, its answer and the notices of §4 as rows of its catalogue.
@@ -118,7 +127,9 @@ name as the file shows it (ADR-0012 §6), without the new values.
 Each has the recommended answer in the decision above:
 
 1. Does a corrected **name** need approval too? (Yes, §1)
-2. Is **removing** a child from the household left to one head? (Yes, §1)
-3. Is it right that the birth date and the profile are **fixed** while a guardian isn't in the
+2. When the date kept was wrong and they are **18 or older**, is correcting it enough to make the
+   profile an adult's, with the same approval, and at once when there is no one to ask? (Yes, §1)
+3. Is **removing** a child from the household left to one head? (Yes, §1)
+4. Is it right that the birth date and the profile are **fixed** while a guardian isn't in the
    household? (Yes, §2)
-4. Does a request stand for **14 days**, and does no answer mean no? (Yes, §3)
+5. Does a request stand for **14 days**, and does no answer mean no? (Yes, §3)
