@@ -389,7 +389,7 @@ export async function testAccounts(url: string) {
         await queueDueReminders({
           db,
           clock: { now: () => Temporal.Now.instant() },
-          flags: settableFlags({ reminders: true }),
+          flags: settableFlags(),
           pushOffered: false,
           queue,
           logger: recordingLogger(),

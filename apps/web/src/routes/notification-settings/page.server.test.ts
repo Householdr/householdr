@@ -80,7 +80,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         emailFallback: true,
         version: 0,
       },
-      // Reminders wait for their release (CODE-20).
+      // No reminders, as `on` leaves their switch out.
       offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head'],
       // No push on an instance without a VAPID key (ADR-0014 §7, clarification).
       push: null,
@@ -107,7 +107,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     });
   });
 
-  it('offers reminders once they are released (CODE-20)', async () => {
+  it('offers reminders while they are switched on (ADR-0015 §4)', async () => {
     const locals = { flags: { ...on, reminders: true }, session: await signedIn() };
     expect(await opened(locals)).toMatchObject({
       offered: ['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head'],

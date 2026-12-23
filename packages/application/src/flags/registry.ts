@@ -57,6 +57,12 @@ export const flags = {
       'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good. What isn’t queued yet waits, and is e-mailed once the switch is on again, if it is under a day old.',
     owner: 'Jens',
   },
+  reminders: {
+    kind: 'kill-switch',
+    description:
+      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). While it is off, none is written, those written before and the category aren’t shown, and a push queued or held until then is dropped for good. A reminder due meanwhile comes once the switch is on again, if its task’s window is still open.',
+    owner: 'Jens',
+  },
   'profile-corrections': {
     kind: 'release',
     description:
@@ -89,13 +95,6 @@ export const flags = {
     kind: 'release',
     description:
       'The households an account has left or was removed from, on the account’s own page, where the person changes how the history of each shows them, as “Former member” or under their name (ADR-0018 §2, clarifications).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  reminders: {
-    kind: 'release',
-    description:
-      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. While it is off, none is written, and a push held or queued isn’t sent, so it doubles as their kill switch. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

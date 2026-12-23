@@ -58,7 +58,7 @@ const retryAfter = Temporal.Duration.from({ minutes: 5 });
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
-/** Whether morning e-mails list the day's reminders (CODE-20). */
+/** Whether morning e-mails list the day's reminders: while neither is switched off (ADR-0015 §4). */
 export const listsReminders = ({ flags }: Pick<MorningEmailContext, 'flags'>) =>
   flags.isOn('morning-email') && flags.isOn('reminders');
 
@@ -279,8 +279,8 @@ async function takeReminders(
  * has come, in the order they came, and says those the member gets by e-mail, or by the fallback
  * for push: none for a child, none a day after the notification, and none of a kind not yet
  * released (CODE-20). One whose same-day e-mail went already isn't among them (§5, clarification).
- * With them, it lists the day's reminders for a member who gets those by e-mail, once they are
- * released: every fixed task of theirs whose first reminder is due before the next one, once each,
+ * With them, it lists the day's reminders for a member who gets those by e-mail, while they
+ * are switched on: every fixed task of theirs whose first reminder is due before the next one, once each,
  * but none due while they can't (§5, clarifications). What it takes is taken off the notifications
  * first, so a job that runs again never sends it twice (ADR-0014 §7); there is none while it is
  * switched off (ADR-0015 §4).

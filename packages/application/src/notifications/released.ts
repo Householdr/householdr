@@ -7,7 +7,7 @@ import {
 import type { FlagKey } from '../flags/registry';
 import type { Flags } from '../ports';
 
-/** The release flag each kind of notification waits for, if any (CODE-20). */
+/** The flag each kind of notification is behind, if any: a release flag or a kill switch (CODE-20). */
 const releasedBy: Readonly<Record<NotificationKind, FlagKey | null>> = {
   'plan.drafted': null,
   'plan.published': null,
@@ -24,8 +24,8 @@ const releasedBy: Readonly<Record<NotificationKind, FlagKey | null>> = {
 };
 
 /**
- * Whether notifications of `kind` are released: shown in the list, pushed and e-mailed. They are
- * written with their change all the same, and those written before stay unseen until it is.
+ * Whether notifications of `kind` are released, or not switched off: shown in the list, pushed and
+ * e-mailed. Those written with a change all the same stay unseen until they are.
  */
 export const isReleased = (kind: NotificationKind, flags: Flags) => {
   const flag = releasedBy[kind];

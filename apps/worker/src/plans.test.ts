@@ -124,7 +124,8 @@ describe('the plans’ jobs (ADR-0006 §2, ADR-0008 §10)', () => {
       mailer: recordingMailer(),
       push: null,
       origin: 'https://householdr.example.org',
-      flags: settableFlags(),
+      // The reminders of the same tick would fail for the same households, and say so instead.
+      flags: settableFlags({ reminders: false }),
     });
     try {
       await queue.drain('plan-tick');

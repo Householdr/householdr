@@ -30,7 +30,7 @@
     failed: m['notification-settings.push-failed'],
   };
 
-  /** The categories offered so far; the others keep their choice in the form (CODE-20). */
+  /** The categories offered now; the others keep their choice in the form (CODE-20). */
   const offered = $derived(settings.categories.filter((c) => data.offered.includes(c.field)));
   const kept = $derived(settings.categories.filter((c) => !data.offered.includes(c.field)));
 

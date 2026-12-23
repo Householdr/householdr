@@ -236,23 +236,21 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
 
   it('waits for the morning with a task that morning’s e-mail listed for them', async () => {
     const { h, context } = await household();
-    const listing = { ...context, flags: settableFlags({ reminders: true }) };
     await give(h, h.alex, 'Cook', monday);
     await h.inIt((tx) => tx.update(members).set({ remindersEmailAfter: new Date(0) }));
     const job = { household: h.householdId, member: h.alex };
-    expect((await prepareMorningEmail(listing, job))?.reminders).toEqual([cookOn(monday)]);
+    expect((await prepareMorningEmail(context, job))?.reminders).toEqual([cookOn(monday)]);
     // Taken from them and, once those changes are gathered, given back.
     h.clock.advance({ minutes: 5 });
     await give(h, h.robin, 'Cook', monday);
     h.clock.advance({ minutes: 5 });
     await give(h, h.alex, 'Cook', monday);
     h.clock.advance({ minutes: 5 });
-    expect(await prepareSameDayEmail(listing, await jobOf(h, h.alex, 'plan.changed'))).toBeNull();
+    expect(await prepareSameDayEmail(context, await jobOf(h, h.alex, 'plan.changed'))).toBeNull();
   });
 
   it('waits for the next morning e-mail while they can’t (ADR-0005 §3)', async () => {
     const { h, context } = await household();
-    const listing = { ...context, flags: settableFlags({ reminders: true }) };
     await h.inIt((tx) => tx.update(members).set({ remindersEmailAfter: new Date(0) }));
     // Until the end of Tuesday, so also as Tuesday's e-mail comes.
     expect(await reportUnavailable(h.adult, { member: h.alex, lastDay: tuesday })).toEqual({
@@ -261,12 +259,12 @@ describe('a plan change that gives a fixed task (ADR-0014 §5, clarification)', 
     await give(h, h.alex, 'Cook', monday);
     await give(h, h.alex, 'Cook', '2026-10-14');
     h.clock.advance({ minutes: 5 });
-    expect(await prepareSameDayEmail(listing, await jobOf(h, h.alex, 'plan.changed'))).toBeNull();
+    expect(await prepareSameDayEmail(context, await jobOf(h, h.alex, 'plan.changed'))).toBeNull();
     // It says that their plan changed; what they can do again is listed once they can.
-    expect(await nextMorning(h, listing, h.alex)).toEqual(['plan.changed']);
+    expect(await nextMorning(h, context, h.alex)).toEqual(['plan.changed']);
     h.clock.advance({ hours: 24 });
     const job = { household: h.householdId, member: h.alex };
-    expect((await prepareMorningEmail(listing, job))?.reminders).toEqual([cookOn('2026-10-14')]);
+    expect((await prepareMorningEmail(context, job))?.reminders).toEqual([cookOn('2026-10-14')]);
   });
 
   it('waits for the morning with a task for later, or one at no set times', async () => {
@@ -604,10 +602,9 @@ describe('the daily ceiling (ADR-0014 §4–§5, clarifications)', () => {
       await withPush(alex.id);
       await choose(alex.id, { channels: { 'plan.changed': 'push-and-email' } });
       await sendBefore(alex.id, sent);
-      const released = { ...context, flags: settableFlags({ reminders: true }) };
       // Its push still leaves them room, so it is dropped; the e-mail then goes on its own.
-      const pushed = await preparePush(released, job);
-      return [pushed !== null, (await prepareSameDayEmail(released, job)) !== null];
+      const pushed = await preparePush(context, job);
+      return [pushed !== null, (await prepareSameDayEmail(context, job)) !== null];
     };
     expect(await sends(2)).toEqual([true, true]);
     expect(await sends(3)).toEqual([false, true]);

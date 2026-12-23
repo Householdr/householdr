@@ -10,7 +10,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'two-factor': false,
     'push-notifications': true,
     'morning-email': true,
-    reminders: false,
+    reminders: true,
     'profile-corrections': false,
     'profile-deletion': false,
     'head-proposals': false,

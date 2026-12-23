@@ -48,7 +48,7 @@ const on = {
   'two-factor': false,
   'push-notifications': true,
   'morning-email': true,
-  reminders: false,
+  reminders: true,
   'profile-corrections': false,
   'profile-deletion': false,
   'head-proposals': false,

@@ -55,8 +55,6 @@ afterAll(async () => {
 const local = (text: string) =>
   Temporal.PlainDateTime.from(text).toZonedDateTime('Europe/Brussels').toInstant();
 const week = '2026-10-12';
-const released = { reminders: true };
-
 /** A task at set times from Monday 12 October 2026 on, `toDay` days after it opens. */
 const fixed = (
   name: string,
@@ -106,7 +104,7 @@ const household = async (given = [cook]) => {
   const context = {
     db,
     clock: h.clock,
-    flags: settableFlags(released),
+    flags: settableFlags(),
     pushOffered: true,
     logger: recordingLogger(),
   };
@@ -263,8 +261,8 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
   it('starts with the next morning, never in the middle of a day', async () => {
     const { h, context } = await household();
     goTo(h, '2026-10-09T07:30');
-    await emails(h, { ...context, flags: settableFlags() });
-    // Reminders are turned on on Monday at noon.
+    await emails(h, { ...context, flags: settableFlags({ reminders: false }) });
+    // Reminders are switched on on Monday at noon.
     goTo(h, '2026-10-12T12:00');
     expect(await emails(h, context)).toEqual(new Map());
     goTo(h, '2026-10-12T16:00');
@@ -568,10 +566,7 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
   });
 
   it('starts again with the next morning when reminders were off meanwhile', async () => {
-    for (const off of [
-      { ...released, reminders: false },
-      { ...released, 'morning-email': false },
-    ]) {
+    for (const off of [{ reminders: false }, { 'morning-email': false }]) {
       const { h, context } = await household();
       await toMonday(h, context);
       await emails(h, context);
@@ -640,11 +635,8 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     expect((await emailTo(h, context))?.reminders).toEqual([cookOn(week)]);
   });
 
-  it('lists nothing while reminders aren’t released (CODE-20) or the e-mail is switched off, or once closed', async () => {
-    for (const flags of [
-      { ...released, reminders: false },
-      { ...released, 'morning-email': false },
-    ]) {
+  it('lists nothing while reminders or the e-mail are switched off, or once closed', async () => {
+    for (const flags of [{ reminders: false }, { 'morning-email': false }]) {
       const { h, context } = await household();
       await toMonday(h, context);
       const off = { ...context, flags: settableFlags(flags) };
