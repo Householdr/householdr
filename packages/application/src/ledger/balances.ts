@@ -1,5 +1,5 @@
 import { inHousehold, ledgerEntries, members, plans, type Transaction } from '@householdr/db';
-import { can, type RebalancePreset, type Role } from '@householdr/domain';
+import { can, wholePoints, type RebalancePreset, type Role } from '@householdr/domain';
 import { asc, desc, eq, isNotNull, lt, sql } from 'drizzle-orm';
 import type { HouseholdContext } from '../households/context';
 import { isCurrentMember, isDeletableFormer, shownName } from '../households/former-members';
@@ -31,7 +31,7 @@ export interface SettledWeek {
   /** Its first day, and the day after its last. */
   start: Temporal.PlainDate;
   end: Temporal.PlainDate;
-  /** In points: what they did that week less what they owed. */
+  /** In whole points: what they did that week less what they owed. */
   change: number;
 }
 
@@ -39,7 +39,7 @@ export interface SettledWeek {
 export interface MemberBalance {
   id: string;
   name: string;
-  /** In points: positive is ahead of their fair portion, negative behind. */
+  /** In whole points: positive is ahead of their fair portion, negative behind. */
   balance: number;
   /** What each settled week changed it by, newest first. */
   history: SettledWeek[];
@@ -71,11 +71,13 @@ const roleOrder: Record<Role, number> = { head: 0, adult: 1, child: 2 };
 
 /**
  * Every member's balance and its history, which every member of the household sees (ADR-0002 §6),
- * children included, and after them the former members' frozen ones (ADR-0005 §4, clarification). The history is what each settled week changed the balance by, and nothing
- * else: what a member owed and did would tell their share and how hard they find their tasks, which
- * stay private (ADR-0018 §4, ADR-0003 §5), so neither is kept. It goes back to the household's first
- * settled week: the 3-month limit on detailed history is our hosted service's free plan's
- * (ADR-0013 §3), which the core doesn't know about.
+ * children included, and after them the former members' frozen ones (ADR-0005 §4, clarification),
+ * all in whole points (ADR-0002 §6, clarification). The balance and each week's change are rounded
+ * separately, so the weeks may not add up to it exactly. The history is what each settled week
+ * changed the balance by, and nothing else: what a member owed and did would tell their share and
+ * how hard they find their tasks, which stay private (ADR-0018 §4, ADR-0003 §5), so neither is
+ * kept. It goes back to the household's first settled week: the 3-month limit on detailed history
+ * is our hosted service's free plan's (ADR-0013 §3), which the core doesn't know about.
  */
 export async function householdBalances(
   context: HouseholdContext,
@@ -113,13 +115,13 @@ export async function householdBalances(
       .where(eq(ledgerEntries.kind, 'settlement'))
       .orderBy(desc(ledgerEntries.week));
     const balanceOf = (id: string) => ({
-      balance: balances.get(id) ?? 0,
+      balance: wholePoints(balances.get(id) ?? 0),
       history: settled
         .filter((entry) => entry.member === id)
         .map((entry) => ({
           start: Temporal.PlainDate.from(entry.start),
           end: Temporal.PlainDate.from(entry.end),
-          change: entry.change,
+          change: wholePoints(entry.change),
         })),
     });
     return {

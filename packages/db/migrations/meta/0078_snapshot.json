@@ -1,5 +1,5 @@
 {
-  "id": "4bb2f5e4-7d90-431e-bb99-03e0a2861256",
+  "id": "42197d13-8c72-4def-b008-5e6e918d5054",
   "prevId": "5cdc9f2c-2734-49f6-8c01-9571f995bb88",
   "version": "7",
   "dialect": "postgresql",
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'profile.deleted')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -1662,13 +1662,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "had_account": {
-          "name": "had_account",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "named_head": {
           "name": "named_head",
@@ -3962,7 +3955,7 @@
       "checkConstraints": {
         "account_emails_kind": {
           "name": "account_emails_kind",
-          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')"
+          "value": "\"auth\".\"account_emails\".\"kind\" in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'data-export-ready')"
         },
         "account_emails_recipient": {
           "name": "account_emails_recipient",

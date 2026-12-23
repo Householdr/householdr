@@ -13,7 +13,7 @@ import { editableDays, readTask, type EditableTask } from './task-to-edit';
 const calendarTemplates = templateKeys.filter((key) => templates[key].outsideCalendar);
 
 /** The household's copies of `calendarTemplates`, renamed or not, by id. */
-async function calendarTaskIds(tx: Transaction): Promise<string[]> {
+export async function calendarTaskIds(tx: Transaction): Promise<string[]> {
   const rows = await tx
     .select({ id: tasks.id })
     .from(tasks)

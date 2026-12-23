@@ -12,7 +12,9 @@ export {
 export {
   isEligible,
   type Candidate,
+  ruleAgainst,
   type Constraint,
+  type RuleAgainst,
   type TaskRules,
 } from './allocation/eligibility';
 export {
@@ -208,6 +210,16 @@ export {
 export { pastDay, type PastDay } from './schedules/past-day';
 export { changeStartDay, planWeek, type HouseholdCalendar, type PlanWeek } from './schedules/week';
 export { intervalTimesPerYear, timesPerYear } from './schedules/yearly';
+export {
+  finishableSteps,
+  reachedAfter,
+  resumeAt,
+  setupStepCount,
+  stepBefore,
+  type FinishableStep,
+  type SetupStep,
+  type SetupTasks,
+} from './setup/steps';
 export { fairFractions, type PortionBasis } from './shares/fair-portion';
 export {
   overlap,

@@ -551,8 +551,22 @@
     {
       "idx": 78,
       "version": "7",
-      "when": 1798035488893,
-      "tag": "0078_had-account",
+      "when": 1798030121504,
+      "tag": "0078_passkey-recovered-email",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798038532701,
+      "tag": "0079_setup-step",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798038763788,
+      "tag": "0080_had-account",
       "breakpoints": true
     }
   ]

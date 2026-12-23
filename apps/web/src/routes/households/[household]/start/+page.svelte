@@ -2,6 +2,7 @@
   import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
+  import SetupStep from '#lib/components/SetupStep.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { useStart } from '#lib/hooks/use-start.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
@@ -22,6 +23,9 @@
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
+  {#if data.setup}
+    <SetupStep step={7} tasks={data.setup.tasks} household={params.household} />
+  {/if}
   <h1 class="text-2xl font-semibold">{m['start.title']()}</h1>
 
   <!-- A new summary for every attempt, so it takes the focus again. -->

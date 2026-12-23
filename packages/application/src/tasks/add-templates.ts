@@ -13,6 +13,7 @@ import {
 import { and, eq, isNotNull, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/membership';
+import { reachSetupStep } from '../households/setup-steps';
 import { catalogueAreaNames, namesIn } from './areas';
 import { storedSchedule } from './stored-schedule';
 import { written } from './stored-task';
@@ -175,9 +176,11 @@ export async function addTemplates(
       if (!task) throw new Error('No task was written.');
       taskIds.push(task.id);
     }
+    const inSetup = household.firstPlanWeek === null;
     const calendarNext =
-      household.firstPlanWeek === null &&
-      choices.some(({ template }) => templates[template].outsideCalendar);
+      inSetup && choices.some(({ template }) => templates[template].outsideCalendar);
+    // Choosing the tasks finishes step 4 (ADR-0007 §2, clarification).
+    if (inSetup) await reachSetupStep(tx, householdId, 5);
     return { ok: true, taskIds, calendarNext };
   });
 }
