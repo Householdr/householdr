@@ -656,15 +656,29 @@
     {
       "idx": 93,
       "version": "7",
-      "when": 1798061588425,
-      "tag": "0093_household-deletion",
+      "when": 1798061746590,
+      "tag": "0093_whats-new-seen",
       "breakpoints": true
     },
     {
       "idx": 94,
       "version": "7",
-      "when": 1798062919391,
-      "tag": "0094_household-restoring",
+      "when": 1798066744279,
+      "tag": "0094_correct-balance",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798068262473,
+      "tag": "0095_household-deletion",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798068846124,
+      "tag": "0096_household-restoring",
       "breakpoints": true
     }
   ]

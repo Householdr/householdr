@@ -139,7 +139,9 @@ const stepDown = (locals: object, household: string, fields: Record<string, stri
   );
 const householdPage = async (locals: object) => {
   const url = new URL('https://householdr.example.org/households/x');
-  return householdLoad({ locals, url } as unknown as Parameters<typeof householdLoad>[0]);
+  return householdLoad({ locals, url, cookies: { get: () => undefined } } as unknown as Parameters<
+    typeof householdLoad
+  >[0]);
 };
 const send = (
   name: 'answerHeadProposal' | 'withdrawHeadProposal',

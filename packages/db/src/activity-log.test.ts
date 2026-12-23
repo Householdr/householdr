@@ -197,6 +197,7 @@ describe('the activity log (ADR-0018 §5)', () => {
       'unavailable.reported',
       'unavailable.ended',
       'profile.corrected',
+      'balance.corrected',
     ] as const) {
       expect(await refusal(entry(action))).toBeUndefined();
       // Only the start entry lists anything besides whom (ADR-0018 §5, clarification).

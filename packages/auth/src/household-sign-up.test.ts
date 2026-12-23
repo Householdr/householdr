@@ -46,7 +46,7 @@ const terms = { url: 'https://householdr.example.org/terms', version: '2026-10-0
 
 beforeAll(async () => {
   test = await testSignInContext();
-  context = { ...test.context, terms };
+  context = { ...test.context, terms, whatsNew: 3 };
 });
 afterAll(() => test.close());
 
@@ -162,6 +162,8 @@ describe('creating a household with a passkey (ADR-0007 §2)', () => {
       culture: 'en-BE',
       termsVersion: '2026-10-01',
       termsAcceptedAt: new Date('2026-10-08T08:00:00Z'),
+      // The entries of What's new so far aren't new to them (ADR-0032).
+      whatsNewSeen: 3,
     });
     // Named after its device, like any passkey; the first is part of creating the account, so no
     // e-mail says it was added (ADR-0010 §2).
