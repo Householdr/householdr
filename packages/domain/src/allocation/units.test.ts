@@ -118,4 +118,22 @@ describe('allocationUnits (ADR-0001 §7)', () => {
       ['cook-fri', 'dishes-fri'],
     ]);
   });
+
+  it('keeps one that rolled over with its own partner in an earlier week', () => {
+    const sunday = occurrence('dishes-sun', 'dishes', '2026-10-11T19:00');
+    const thisWeek = [
+      occurrence('fridge-sun', 'fridge', '2026-10-11T10:00'),
+      occurrence('dishes-mon', 'dishes', '2026-10-12T19:00'),
+    ];
+    const links = new Map([['fridge', 'dishes']]);
+    expect(ids(allocationUnits(thisWeek, links, [sunday, ...thisWeek]))).toEqual([
+      ['fridge-sun'],
+      ['dishes-mon'],
+    ]);
+    // With both parts rolled over, they stay together.
+    expect(ids(allocationUnits([sunday, ...thisWeek], links))).toEqual([
+      ['fridge-sun', 'dishes-sun'],
+      ['dishes-mon'],
+    ]);
+  });
 });
