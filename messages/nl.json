@@ -1246,7 +1246,7 @@
   "plan.swap-task": "{task} ({day})",
   "plan.swap-offer-hand-off": "{from} biedt {to} aan: {give}, zonder iets terug.",
   "plan.swap-offer-trade": "{from} biedt {to} aan: {give}, voor {take}.",
-  "plan.swap-balance": "{name}: nu {now}, {after} als het gedaan is",
+  "plan.swap-balance": "Je saldo: nu {now}, {after} als het gedaan is",
   "plan.swap-accept": "Aanvaarden",
   "plan.swap-decline": "Weigeren",
   "plan.swap-waiting": "Wacht op een antwoord van {name}.",

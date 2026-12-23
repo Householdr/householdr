@@ -149,6 +149,12 @@ swap arithmetic.
 
 The UI shows the effect on both balances before the other member accepts.
 
+> **Clarification (2026-12-23):** each member sees the effect on **their own** balance only, at their
+> own cost and in whole points: what it is now, and what it becomes once they do what they then have.
+> The other's effect isn't shown: next to the task's minutes, it would tell how hard they find it
+> ([ADR-0003](0003-burden-estimation.md) §5). A head who acts for a profile without an account sees no
+> effect for that profile, for the same reason.
+
 > **Clarification (2026-10-07):** children with an account propose, accept and pick up work like any
 > member. For a profile without an account, a head does it on their behalf, and the activity log
 > shows it ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §7,

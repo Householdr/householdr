@@ -1,7 +1,17 @@
-import { activityLog, assignments, members, type Database } from '@householdr/db';
+import {
+  activityLog,
+  assignments,
+  comparisons,
+  members,
+  occurrences,
+  tasks,
+  type Database,
+} from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
+import { wholePoints } from '@householdr/domain';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { householdBurdens } from '../burdens/household-burdens';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { endMembership } from '../households/end-membership';
 import { draftPlan } from './draft-plan';
@@ -58,7 +68,7 @@ const waitsFor = async (pid: number) => {
 };
 
 describe('swaps (ADR-0002 §5)', () => {
-  it('hands an occurrence off once the other accepts, showing both balances first', async () => {
+  it('hands an occurrence off once the other accepts, showing each their own balance first', async () => {
     const h = await published();
     const { alex } = await assigned(h);
     const [give] = alex;
@@ -69,9 +79,11 @@ describe('swaps (ADR-0002 §5)', () => {
     if (!view.ok) throw new Error('Not viewed');
     const [swap] = view.swaps;
     expect(swap).toMatchObject({ mayAnswer: true, take: null, from: { id: h.alex } });
-    // Alex goes behind by what it costs them, Robin ahead by what it costs Robin.
-    expect((swap?.balances.from.after ?? 0) - (swap?.balances.from.now ?? 0)).toBeLessThan(0);
-    expect((swap?.balances.to.after ?? 0) - (swap?.balances.to.now ?? 0)).toBeGreaterThan(0);
+    // Robin goes ahead, Alex behind, each by what it costs them.
+    expect((swap?.balance?.after ?? 0) - (swap?.balance?.now ?? 0)).toBeGreaterThan(0);
+    const own = await viewPlan(h.adult);
+    const [offered] = own.ok ? own.swaps : [];
+    expect((offered?.balance?.after ?? 0) - (offered?.balance?.now ?? 0)).toBeLessThan(0);
     expect(await answerSwap(h.head, { swap: proposed.swapId, accept: true })).toEqual({ ok: true });
     const after = await assigned(h);
     expect(after.robin).toContainEqual({ id: give.id, member: h.robin, reason: 'swapped' });
@@ -80,6 +92,72 @@ describe('swaps (ADR-0002 §5)', () => {
       ok: false,
       error: 'not-found',
     });
+  });
+
+  it('shows an effect at the member’s own burden, whole, and nothing of the other’s (ADR-0003 §5)', async () => {
+    const h = await published();
+    const { alex, robin } = await assigned(h);
+    const [give] = alex;
+    const [take] = robin;
+    if (!give || !take) throw new Error('Not both have one');
+    const taskOf = async (assignment: string) => {
+      const row = await h.inIt((tx) =>
+        tx
+          .select({ id: tasks.id, duration: tasks.duration })
+          .from(assignments)
+          .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+          .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+          .where(eq(assignments.id, assignment)),
+      );
+      if (!row[0]) throw new Error('No task');
+      return row[0];
+    };
+    const [given, taken] = [await taskOf(give.id), await taskOf(take.id)];
+    const proposed = await proposeSwap(h.adult, {
+      from: h.alex,
+      give: give.id,
+      to: h.robin,
+      take: take.id,
+    });
+    if (!proposed.ok) throw new Error(proposed.error);
+    /** The swaps as the plan shows them to `context`. */
+    const seen = async (context: typeof h.head) => {
+      const view = await viewPlan(context);
+      if (!view.ok) throw new Error('Not viewed');
+      return view.swaps;
+    };
+    const [alexs, robins] = [await seen(h.adult), await seen(h.head)];
+    // Robin finds the task offered harder than their own, every time they are asked.
+    await h.inIt((tx) =>
+      tx.insert(comparisons).values(
+        Array.from({ length: 5 }, () => ({
+          householdId: h.householdId,
+          memberId: h.robin,
+          harderTaskId: given.id,
+          easierTaskId: taken.id,
+          answeredAt: new Date('2026-10-14T08:00:00Z'),
+        })),
+      ),
+    );
+    // That changes what Robin sees, and nothing that Alex does.
+    expect(await seen(h.adult)).toEqual(alexs);
+    const after = await seen(h.head);
+    expect(after).not.toEqual(robins);
+    const burdenOf = await h.inIt((tx) =>
+      householdBurdens(tx, Temporal.PlainDate.from('2026-10-14')),
+    );
+    const cost = (task: typeof given) => task.duration * burdenOf(task.id, h.robin);
+    expect(after).toEqual([
+      {
+        id: proposed.swapId,
+        from: { id: h.alex, name: 'Alex' },
+        to: { id: h.robin, name: 'Robin' },
+        give: give.id,
+        take: take.id,
+        balance: { now: 0, after: wholePoints(cost(given) - cost(taken)) },
+        mayAnswer: true,
+      },
+    ]);
   });
 
   it('trades one occurrence for another, or changes nothing when declined', async () => {
@@ -164,6 +242,25 @@ describe('swaps (ADR-0002 §5)', () => {
       tx.select({ action: activityLog.action, subject: activityLog.subjectId }).from(activityLog),
     );
     expect(logged).toEqual([{ action: 'swap.answered', subject: h.alex }]);
+  });
+
+  it('shows no balance to a head who only acts for the profiles in it (ADR-0003 §5)', async () => {
+    const h = await published();
+    const [give] = (await assigned(h)).alex;
+    if (!give) throw new Error('Alex has nothing');
+    // Alex is a profile without an account now, and so is Sam.
+    const [sam] = await h.inIt(async (tx) => {
+      await tx.update(members).set({ accountId: null }).where(eq(members.id, h.alex));
+      return tx
+        .insert(members)
+        .values({ householdId: h.householdId, name: 'Sam', role: 'adult' })
+        .returning({ id: members.id });
+    });
+    if (!sam) throw new Error('No Sam');
+    const proposed = await proposeSwap(h.head, { from: h.alex, give: give.id, to: sam.id });
+    expect(proposed.ok).toBe(true);
+    const view = await viewPlan(h.head);
+    expect(view.ok && view.swaps).toMatchObject([{ mayAnswer: true, balance: null }]);
   });
 
   it('refuses what isn’t theirs, or another household’s (TEST-4)', async () => {
