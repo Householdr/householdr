@@ -133,18 +133,16 @@
         </div>
       {/each}
       <!-- The fixed rows, shown as on and locked, with the reason (ADR-0014 §3). -->
-      {#if data.membershipEnded}
-        <div class="flex flex-col gap-1">
-          <p class="text-sm font-medium">{m['notification-settings.membership-ended']()}</p>
-          <p class="text-sm text-muted-foreground">
-            {m['notification-settings.membership-ended-who']()}
-          </p>
-          <p>{m['notification-settings.app']()}</p>
-          <p class="text-sm text-muted-foreground">
-            {m['notification-settings.membership-ended-why']()}
-          </p>
-        </div>
-      {/if}
+      <div class="flex flex-col gap-1">
+        <p class="text-sm font-medium">{m['notification-settings.membership-ended']()}</p>
+        <p class="text-sm text-muted-foreground">
+          {m['notification-settings.membership-ended-who']()}
+        </p>
+        <p>{m['notification-settings.app']()}</p>
+        <p class="text-sm text-muted-foreground">
+          {m['notification-settings.membership-ended-why']()}
+        </p>
+      </div>
       <div class="flex flex-col gap-1">
         <p class="text-sm font-medium">{m['notification-settings.security']()}</p>
         <p>{m['notification-settings.security-channel']()}</p>
