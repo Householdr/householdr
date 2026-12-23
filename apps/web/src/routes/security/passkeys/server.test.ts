@@ -62,7 +62,6 @@ const on = {
   'membership-notifications': false,
   reminders: false,
   'plan-moves': false,
-  'security-txt': false,
   swaps: false,
   'profile-corrections': false,
   'profile-deletion': false,

@@ -24,7 +24,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'membership-notifications': false,
     reminders: false,
     'plan-moves': false,
-    'security-txt': false,
     swaps: false,
     'profile-corrections': false,
     'profile-deletion': false,
