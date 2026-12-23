@@ -147,22 +147,22 @@ describe('the operator’s commands', () => {
     const data = await run(`data ${named}`);
     expect(JSON.parse(data.lines.join('\n'))).toMatchObject({ account: { email } });
     const nothing = 'Nothing has changed. Add --confirm to do it.';
-    const effects = ['Households: 1', `- ${household}: closes`];
+    const closes = `- ${household}: closes`;
     expect(await run(`delete ${named}`)).toEqual({
       ok: true,
-      lines: [`Would delete: account ${id}`, ...effects, nothing],
+      lines: [`Would delete: account ${id}`, closes, nothing],
     });
     expect(await run(leave)).toEqual({
       ok: true,
-      lines: [`Would leave: account ${id}`, ...effects, nothing],
+      lines: [`Would leave: account ${id}`, closes, nothing],
     });
     expect(await run(`${leave} --show-name --confirm`)).toEqual({
       ok: true,
-      lines: [`Left: account ${id}`, ...effects],
+      lines: [`Left: account ${id}`, closes],
     });
     expect(await run(`delete ${named} --confirm`)).toEqual({
       ok: true,
-      lines: [`Deleted: account ${id}`, 'Households: 0'],
+      lines: [`Deleted: account ${id}`],
     });
   });
 

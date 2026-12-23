@@ -84,7 +84,7 @@ const ashLane = async () => {
 };
 type Household = Awaited<ReturnType<typeof ashLane>>;
 
-const now = { showsName: false, preview: false };
+const now = { shownAs: 'former member', preview: false } as const;
 const isThere = async (account: string) =>
   (await context.db.$count(accounts, eq(accounts.id, account))) === 1;
 
@@ -108,8 +108,11 @@ const asLifted = async <T>(account: string, work: () => Promise<T>) => {
 };
 
 describe('leaving a household for a suspended account', () => {
-  const leave = ({ householdId: household }: Household, account: string, how = now) =>
-    leaveForSuspended(context, { account, household }, how);
+  const leave = (
+    { householdId: household }: Household,
+    account: string,
+    how: Parameters<typeof leaveForSuspended>[2] = now,
+  ) => leaveForSuspended(context, { account, household }, how);
 
   it('leaves as the app does, once it isn’t a preview, and tells only the heads', async () => {
     const h = await ashLane();
@@ -118,7 +121,6 @@ describe('leaving a household for a suspended account', () => {
       ok: true,
       accountId: h.robin.id,
       households: [{ household: h.householdId, closes: false, newHead: null }],
-      unguarded: 0,
     };
     expect(await leave(h, h.robin.id, { ...now, preview: true })).toEqual(result);
     expect(await h.people()).toMatchObject([{ leftAt: null }, { role: 'head' }]);
@@ -140,7 +142,7 @@ describe('leaving a household for a suspended account', () => {
   it('shows their name if they chose that', async () => {
     const h = await ashLane();
     await suspend(h.robin.id);
-    await leave(h, h.robin.id, { ...now, showsName: true });
+    await leave(h, h.robin.id, { ...now, shownAs: 'name' });
     expect(await h.people()).toMatchObject([{ showsName: true }, { role: 'head' }]);
   });
 

@@ -160,20 +160,16 @@ async function end(
     confirm: boolean;
   },
 ): Promise<Answer> {
-  const { confirm, 'show-name': showsName } = values;
-  const how = { showsName, preview: !confirm };
-  const result = await (command === 'leave' ? leaveForSuspended : deleteForSuspended)(
-    context,
-    values,
-    how,
-  );
+  const { confirm } = values;
+  const shownAs = values['show-name'] ? 'name' : 'former member';
+  const does = command === 'leave' ? leaveForSuspended : deleteForSuspended;
+  const result = await does(context, values, { shownAs, preview: !confirm });
   if (!result.ok) return refused(`Refused: ${result.error}`);
   const [done, would] = command === 'leave' ? ['Left', 'Would leave'] : ['Deleted', 'Would delete'];
   return {
     ok: true,
     lines: [
       `${confirm ? done : would}: account ${result.accountId}`,
-      `Households: ${String(result.households.length)}`,
       ...result.households.map(({ household, closes, newHead }) =>
         [
           `- ${household}: ${closes ? 'closes' : 'goes on'}`,

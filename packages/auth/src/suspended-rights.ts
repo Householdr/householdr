@@ -24,9 +24,10 @@ interface RightsContext {
   clock: Clock;
 }
 
-/** How the history shows them, as the person chose (ADR-0012 §6), and whether to change nothing yet. */
 interface Ending {
-  showsName: boolean;
+  /** How the history shows them, as the person chose (ADR-0012 §6). */
+  shownAs: 'name' | 'former member';
+  /** Changes nothing, and says what it would do. */
   preview: boolean;
 }
 
@@ -53,8 +54,8 @@ type EndingResult =
       ok: true;
       accountId: string;
       households: EndedHousehold[];
-      /** How many children's profiles it leaves without a guardian. */
-      unguarded: number;
+      /** How many children’s profiles deleting it leaves without a guardian. */
+      unguarded?: number;
     }
   | { ok: false; error: Refusal };
 
@@ -87,13 +88,11 @@ async function leaving({ db, clock }: RightsContext, account: string, household:
 /** The suspension was lifted meanwhile, which undoes the leaving. */
 class Lifted extends Error {}
 
-const shownAs = (showsName: boolean) => (showsName ? 'name' : 'former member');
-
 /** Leaves the household in `input` for the suspended account it names. */
 export async function leaveForSuspended(
   context: RightsContext,
   input: { account?: string; email?: string; household?: string },
-  { showsName, preview }: Ending,
+  { shownAs, preview }: Ending,
 ): Promise<EndingResult> {
   const account = await suspendedAccount(context.db, input);
   if (!account.ok) return account;
@@ -106,7 +105,7 @@ export async function leaveForSuspended(
       const result = await context.db.transaction(async (tx) => {
         const done = await leaveHousehold(
           { db: tx, clock: context.clock, householdId: household, member },
-          { shownAs: shownAs(showsName), expected },
+          { shownAs, expected },
         );
         // The household before the account, as everything that needs both takes them.
         await holdAccount(tx, account.id);
@@ -121,14 +120,14 @@ export async function leaveForSuspended(
       throw error;
     }
   }
-  return { ok: true, accountId: account.id, households: [ended], unguarded: 0 };
+  return { ok: true, accountId: account.id, households: [ended] };
 }
 
 /** Deletes the suspended account that `input` names. */
 export async function deleteForSuspended(
   context: RightsContext,
   input: unknown,
-  { showsName, preview }: Ending,
+  { shownAs, preview }: Ending,
 ): Promise<EndingResult> {
   const account = await suspendedAccount(context.db, input);
   if (!account.ok) return account;
@@ -149,7 +148,7 @@ export async function deleteForSuspended(
   }
   if (!preview) {
     const { expected } = page;
-    const result = await deleteAccount(deleting, { shownAs: shownAs(showsName), expected });
+    const result = await deleteAccount(deleting, { shownAs, expected });
     if (!result.ok) {
       // Without a session, that is what it says of a suspension lifted meanwhile.
       const lifted = result.error === 'signed-out';
