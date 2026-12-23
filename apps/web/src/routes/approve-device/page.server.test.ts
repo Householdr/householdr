@@ -75,10 +75,10 @@ class Device {
 }
 
 /** What a route answered: its data, a redirect's address, or an error's status. */
-const outcome = async (answer: () => unknown) => {
+const outcome = async (answer: () => unknown): Promise<unknown> => {
   try {
     const result = await answer();
-    if (isActionFailure(result)) return { status: result.status, ...result.data };
+    if (isActionFailure(result)) return { status: result.status, ...(result.data as object) };
     return result;
   } catch (thrown) {
     if (isRedirect(thrown)) return thrown.location;

@@ -2,10 +2,9 @@ import { balancePoints } from '#lib/balance-points.js';
 import { calendarDays } from '#lib/intl.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { RebalancePreset } from '@householdr/application';
-import { wholePoints } from '@householdr/domain';
 
 /**
- * A member's balance and its history, as page data: weeks as `YYYY-MM-DD`, points as numbers. A
+ * A member's balance and its history, as page data: weeks as `YYYY-MM-DD`, whole points as numbers. A
  * former member who didn't choose their name has none (ADR-0018 §2, clarification).
  */
 export interface BalanceData {
@@ -49,9 +48,6 @@ export function useBalances(
     former: BalanceData[];
   },
 ) {
-  /** Points in words, whole, a half rounded away from 0 so a change and its opposite look alike. */
-  const points = (value: number, locale: string) => balancePoints(wholePoints(value), locale);
-
   const shown = (list: BalanceData[]): ShownBalance[] => {
     const { you, locale } = data();
     return list.map(({ id, name, balance, history }) => ({
@@ -62,11 +58,11 @@ export function useBalances(
           : id === you
             ? m['household.you']({ name })
             : name,
-      balance: points(balance, locale),
+      balance: balancePoints(balance, locale),
       history: history.map((week) => ({
         start: week.start,
         week: calendarDays(week.start, week.last, locale),
-        change: points(week.change, locale),
+        change: balancePoints(week.change, locale),
       })),
     }));
   };
