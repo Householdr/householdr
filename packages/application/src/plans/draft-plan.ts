@@ -1,4 +1,5 @@
 import {
+  announceChange,
   assignments,
   inHousehold,
   nextVersion,
@@ -107,10 +108,12 @@ export async function draftPlan(context: PlanContext, input: unknown): Promise<D
       replacing: existing?.id,
       preAssigned,
     });
+    const actor = context.member === 'scheduler' ? undefined : context.member.id;
+    // Without a plan, one there was before is gone.
+    if (planId !== undefined || existing) await announceChange(tx, 'draft', actor);
     if (planId === undefined) return { ok: true, planned: false };
     // The heads hear of a week's draft once, when it is first made (ADR-0014 §2, clarification).
     if (!existing) {
-      const actor = context.member === 'scheduler' ? undefined : context.member.id;
       await notify(tx, householdId, now, actor, {
         event: { kind: 'plan.drafted' },
         week: week.start,

@@ -28,7 +28,6 @@
     today,
     starts,
     dates,
-    seasons,
     action,
     locale,
   }: {
@@ -40,8 +39,6 @@
     today: string;
     starts: { earliest: string; latest: string };
     dates: { earliest: string; latest: string };
-    /** Whether a rule can keep to part of the year (ADR-0004 §2), while its flag is on. */
-    seasons: boolean;
     action: string;
     locale: string;
   } = $props();
@@ -221,7 +218,7 @@
           {m['schedule.start-hint']()}
         </p>
       </div>
-      {#if seasons && editor.applies(i, 'weeks', 'months', 'weekdays-of-month')}
+      {#if editor.applies(i, 'weeks', 'months', 'weekdays-of-month')}
         <fieldset class="flex min-w-0 flex-col gap-3">
           <legend class="mb-1 text-sm font-medium">{m['schedule.season-legend']()}</legend>
           <label class="flex min-h-11 items-center gap-3">
