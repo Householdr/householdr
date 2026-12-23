@@ -7,11 +7,12 @@ import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { accountHasPassword } from './account';
 import { queueAccountEmail } from './account-emails';
-import { createAuth, type Auth } from './auth';
+import { authWithin, type Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { checkFactor, type Factor, type FactorFailure } from './factor';
 import { holdAccount, whileSignedIn } from './holds';
 import type { PasskeysContext } from './passkeys';
+import { giveRecoveryCodes } from './recovery-codes';
 import { currentSession, type Session } from './sessions';
 import { appCode, useAppCode } from './two-factor-sign-in';
 
@@ -62,13 +63,6 @@ function setupFor(secret: string, email: string): TwoFactorSetup {
   return { uri: `otpauth://totp/${label}?${query.toString()}`, key };
 }
 
-/** Ten recovery codes such as `k3x9a-p2m7q`: lower-case letters and digits, easy to type. */
-const newRecoveryCodes = () =>
-  Array.from({ length: 10 }, () => {
-    const code = generateRandomString(10, 'a-z', '0-9');
-    return `${code.slice(0, 5)}-${code.slice(5)}`;
-  });
-
 /**
  * Encrypts `data` as the library's two-factor plugin does, with the current TOTP key (ADR-0017
  * §7), so the plugin can read it back.
@@ -76,17 +70,6 @@ const newRecoveryCodes = () =>
 async function encrypt(auth: Auth, data: string) {
   const { secretConfig } = await auth.$context;
   return symmetricEncrypt({ key: secretConfig, data });
-}
-
-/** The library as `auth` is set up, with everything it reads and writes inside `tx`. */
-async function authWithin(auth: Auth, tx: Transaction) {
-  const { baseURL, secret } = auth.options;
-  const { secretConfig } = await auth.$context;
-  if (typeof baseURL !== 'string' || !secret || typeof secretConfig === 'string') {
-    throw new Error('The library has no base URL, secret or TOTP keys.');
-  }
-  const totpKeys = { current: secretConfig.currentVersion, keys: secretConfig.keys };
-  return createAuth({ db: tx, baseUrl: baseURL, secret, totpKeys });
 }
 
 /** The account's e-mail address and whether it has a password: two-factor is for those only. */
@@ -151,7 +134,7 @@ export async function startTwoFactor(
   const secret = generateRandomString(32);
   const row = {
     secret: await encrypt(context.auth, secret),
-    // The recovery codes come once the setup is finished.
+    // The library's own list stays empty: every account has its codes elsewhere (ADR-0030 §1).
     backupCodes: await encrypt(context.auth, '[]'),
     verified: false,
   };
@@ -165,7 +148,7 @@ export async function startTwoFactor(
       .onConflictDoUpdate({
         target: twoFactors.userId,
         set: { ...row, updatedAt: new Date() },
-        // Two-factor finished all the same: its secret and codes stay as they are.
+        // Two-factor finished all the same: its secret stays as it is.
         setWhere: eq(twoFactors.verified, false),
       })
       .returning({ userId: twoFactors.userId });
@@ -201,8 +184,8 @@ function shows(setup: TwoFactorSetup, key: unknown) {
 }
 
 type FinishResult =
-  /** On: the recovery codes, shown this once, and the session that replaced this one, with its cookie. */
-  | { ok: true; recoveryCodes: string[]; session: Session; cookies: Cookie[] }
+  /** On: the session that replaced this one, with its cookie. */
+  | { ok: true; session: Session; cookies: Cookie[] }
   /**
    * The code isn't the app's: the setup, to try again. Not `incorrect`, which is the factor's
    * password.
@@ -222,9 +205,8 @@ type FinishResult =
  * Finishes turning two-factor on, with one of the account's factors (ADR-0028 §3), the key of the
  * setup the page showed, and a code from the app that was set up with it, which the library checks:
  * from then on, a password sign-in asks for a code too, and the library starts a new session in
- * place of this one. The code works once, as one at sign-in does. It makes ten recovery codes, shown
- * this once, and e-mails the member that two-factor was turned on, in one change (ADR-0010 §2,
- * ADR-0014 §2, §7).
+ * place of this one. The code works once, as one at sign-in does. It e-mails the member that
+ * two-factor was turned on, in the same change (ADR-0010 §2, ADR-0014 §2, §7).
  */
 export async function finishTwoFactor(
   context: TwoFactorContext,
@@ -277,14 +259,8 @@ export async function finishTwoFactor(
       }),
     );
     if (!replaced.session) throw new Error('The library started no session in place of this one.');
-    const recoveryCodes = newRecoveryCodes();
-    const backupCodes = await encrypt(auth, JSON.stringify(recoveryCodes));
-    await tx
-      .update(twoFactors)
-      .set({ backupCodes, updatedAt: new Date() })
-      .where(eq(twoFactors.userId, session.accountId));
     await queueAccountEmail(tx, context.queue, session.accountId, 'two-factor-on');
-    return { ok: true, recoveryCodes, session: replaced.session, cookies } as const;
+    return { ok: true, session: replaced.session, cookies } as const;
   });
   if (!finished.ok && finished.error === 'factor') return { ok: false, error: 'setup-gone' };
   return finished;
@@ -298,7 +274,7 @@ type TurnOffResult =
 
 /**
  * Turns two-factor off, with one of the account's factors (ADR-0028 §3): a password signs in on its
- * own again, the secret and recovery codes are deleted, and the member is e-mailed, in one change
+ * own again, the secret is deleted, and the member is e-mailed, in one change
  * (ADR-0010 §2, ADR-0014 §2, §7). A head without a passkey is refused, since their account must keep
  * two factors (§3).
  */
@@ -329,37 +305,24 @@ export async function turnOffTwoFactor(
 
 type RecoveryCodesResult =
   /** The new codes, shown this once; the old ones no longer work. */
-  | { ok: true; recoveryCodes: string[] }
-  | FactorFailure
-  /** Two-factor is off, so there are no recovery codes to replace. */
-  | { ok: false; error: 'off' }
-  | NotOffered;
+  { ok: true; recoveryCodes: string[] } | FactorFailure;
 
 /**
- * Replaces the recovery codes with ten new ones, with one of the account's factors (ADR-0028 §3),
- * shown this once, and e-mails the member that they changed, in one change (ADR-0010 §2, ADR-0014
- * §2, §7). A recovery code given as the factor is used up, and the new ones replace the rest.
+ * Replaces the account's recovery codes with ten new ones, with one of its factors (ADR-0028 §3,
+ * ADR-0030 §1), and e-mails the member that they changed, in one change (ADR-0014 §2, §7).
  */
 export async function replaceRecoveryCodes(
   context: TwoFactorContext,
   session: Session,
   factor: Factor,
 ): Promise<RecoveryCodesResult> {
-  if (!(await offersTwoFactor(context))) return { ok: false, error: 'not-offered' };
   const checked = await checkFactor(context, session, 'recovery-codes', factor);
   if (!checked.ok) return checked;
-  const recoveryCodes = newRecoveryCodes();
-  const backupCodes = await encrypt(context.auth, JSON.stringify(recoveryCodes));
   return whileSignedIn(context, session, async (tx, hold) => {
     await holdAccount(tx, session.accountId);
     await hold();
-    const replaced = await tx
-      .update(twoFactors)
-      .set({ backupCodes, updatedAt: new Date() })
-      .where(and(eq(twoFactors.userId, session.accountId), eq(twoFactors.verified, true)))
-      .returning({ id: twoFactors.id });
-    if (replaced.length === 0) return { ok: false, error: 'off' } as const;
+    const codes = await giveRecoveryCodes(tx, session.accountId);
     await queueAccountEmail(tx, context.queue, session.accountId, 'recovery-codes-changed');
-    return { ok: true, recoveryCodes } as const;
+    return { ok: true, recoveryCodes: codes } as const;
   });
 }

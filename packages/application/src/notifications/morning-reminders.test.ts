@@ -55,8 +55,6 @@ afterAll(async () => {
 const local = (text: string) =>
   Temporal.PlainDateTime.from(text).toZonedDateTime('Europe/Brussels').toInstant();
 const week = '2026-10-12';
-const released = { reminders: true };
-
 /** A task at set times from Monday 12 October 2026 on, `toDay` days after it opens. */
 const fixed = (
   name: string,
@@ -106,7 +104,7 @@ const household = async (given = [cook]) => {
   const context = {
     db,
     clock: h.clock,
-    flags: settableFlags(released),
+    flags: settableFlags(),
     pushOffered: true,
     logger: recordingLogger(),
   };
@@ -263,8 +261,8 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
   it('starts with the next morning, never in the middle of a day', async () => {
     const { h, context } = await household();
     goTo(h, '2026-10-09T07:30');
-    await emails(h, { ...context, flags: settableFlags() });
-    // Reminders are turned on on Monday at noon.
+    await emails(h, { ...context, flags: settableFlags({ reminders: false }) });
+    // Reminders are switched on on Monday at noon.
     goTo(h, '2026-10-12T12:00');
     expect(await emails(h, context)).toEqual(new Map());
     goTo(h, '2026-10-12T16:00');
@@ -454,22 +452,18 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
   it('counts one taken away as new once a later e-mail came without it', async () => {
     const lost = async () => {
       const { h, context } = await household([paint]);
-      const all = {
-        ...context,
-        flags: settableFlags({ ...released, 'plan-change-notifications': true }),
-      };
       // Robin gets reminders in the app alone, so no e-mail lists it for them meanwhile.
       await choose(h, 'app');
       await giveTo(h, 'Paint', week, h.alex);
-      await toMonday(h, all);
-      expect((await emailTo(h, all, h.alex))?.reminders).toEqual([painting]);
+      await toMonday(h, context);
+      expect((await emailTo(h, context, h.alex))?.reminders).toEqual([painting]);
       goTo(h, '2026-10-12T10:00');
       await move(h, 'Paint', h.robin);
       goTo(h, '2026-10-13T07:30');
-      expect((await emailTo(h, all, h.alex))?.reminders).toEqual([]);
+      expect((await emailTo(h, context, h.alex))?.reminders).toEqual([]);
       goTo(h, '2026-10-13T10:00');
       await move(h, 'Paint', h.alex);
-      return { h, all };
+      return { h, context };
     };
     // At once, as the plan change's own e-mail.
     const now = await lost();
@@ -484,11 +478,11 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     );
     if (!change) throw new Error('No notification');
     const job = { household: now.h.householdId, notification: change.id };
-    expect((await prepareSameDayEmail(now.all, job))?.tasks).toEqual([painting]);
+    expect((await prepareSameDayEmail(now.context, job))?.tasks).toEqual([painting]);
     // And in the next list.
     const next = await lost();
     goTo(next.h, '2026-10-14T07:30');
-    expect((await emailTo(next.h, next.all, next.h.alex))?.reminders).toEqual([painting]);
+    expect((await emailTo(next.h, next.context, next.h.alex))?.reminders).toEqual([painting]);
   });
 
   it('forgets who had one listed once its window closed or they left (ADR-0012 §1)', async () => {
@@ -572,10 +566,7 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
   });
 
   it('starts again with the next morning when reminders were off meanwhile', async () => {
-    for (const off of [
-      { ...released, reminders: false },
-      { ...released, 'morning-email': false },
-    ]) {
+    for (const off of [{ reminders: false }, { 'morning-email': false }]) {
       const { h, context } = await household();
       await toMonday(h, context);
       await emails(h, context);
@@ -612,10 +603,8 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
 
   it('comes in one e-mail with the notifications since the last one', async () => {
     const { h, context } = await household();
-    const flags = settableFlags({ ...released, 'plan-change-notifications': true });
-    const all = { ...context, flags };
     goTo(h, '2026-10-11T20:00');
-    await emails(h, all);
+    await emails(h, context);
     const [dishes] = await h.inIt((tx) =>
       tx
         .select({ assignment: assignments.id, version: assignments.version })
@@ -627,7 +616,7 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     expect(await moveAssignment(h.head, { ...dishes, member: h.alex })).toEqual({ ok: true });
     await giveTo(h, 'Cook', week, h.alex);
     goTo(h, '2026-10-12T07:30');
-    expect(await emailTo(h, all, h.alex)).toMatchObject({
+    expect(await emailTo(h, context, h.alex)).toMatchObject({
       reminders: [cookOn(week)],
       notifications: [{ kind: 'plan.changed' }],
     });
@@ -646,11 +635,8 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     expect((await emailTo(h, context))?.reminders).toEqual([cookOn(week)]);
   });
 
-  it('lists nothing while reminders aren’t released (CODE-20) or the e-mail is switched off, or once closed', async () => {
-    for (const flags of [
-      { ...released, reminders: false },
-      { ...released, 'morning-email': false },
-    ]) {
+  it('lists nothing while reminders or the e-mail are switched off, or once closed', async () => {
+    for (const flags of [{ reminders: false }, { 'morning-email': false }]) {
       const { h, context } = await household();
       await toMonday(h, context);
       const off = { ...context, flags: settableFlags(flags) };

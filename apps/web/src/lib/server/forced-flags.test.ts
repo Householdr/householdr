@@ -10,13 +10,9 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'two-factor': false,
     'push-notifications': true,
     'morning-email': true,
-    'plan-change-notifications': false,
-    reminders: false,
-    swaps: false,
-    'profile-corrections': false,
-    'profile-deletion': false,
+    reminders: true,
     'email-change': false,
-    'former-households': false,
+    'account-deletion': false,
   };
 
   it('turns the flags a test names on or off, and leaves the rest', () => {

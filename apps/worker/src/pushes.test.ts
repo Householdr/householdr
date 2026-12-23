@@ -341,7 +341,7 @@ describe('the pushes’ jobs (ADR-0014 §7)', () => {
       mailer: recordingMailer(),
       push,
       origin: 'https://householdr.example.org',
-      flags: settableFlags({ reminders: true }),
+      flags: settableFlags(),
     };
     const { householdId, endpoint } = await household(context.db, clock, async (head) => {
       const cook = await addTask(head, {

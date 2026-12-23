@@ -358,16 +358,44 @@
     "note": "Why turning it off is refused: heads must keep two factors (ADR-0010 §3). A passkey counts as two factors.",
     "needsReview": ["nl"]
   },
-  "security.two-factor-already-off": {
-    "note": "When new recovery codes are asked for while two-factor is off, for instance from another tab.",
+  "recovery-codes.title": {
+    "note": "Heading above an account’s ten recovery codes, shown once: after signing up, after making new ones, and after using the last one (ADR-0030 §1).",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.intro": {
+    "note": "What recovery codes are for, and that they’re shown only now. Calm, no urgency beyond the fact; the page can be passed.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.copy": {
+    "note": "Button that copies all ten codes.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.copied": {
+    "note": "Status message after copying them.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.download": {
+    "note": "Link that downloads all ten codes as a text file.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.print": {
+    "note": "Button that prints the page with the codes.",
+    "needsReview": ["nl"]
+  },
+  "recovery-codes.continue": {
+    "note": "Link below the recovery codes that goes on, whether or not they are saved.",
     "needsReview": ["nl"]
   },
   "security.recovery-codes": {
-    "note": "Heading above the ten recovery codes, shown once after turning two-factor on or making new codes (ADR-0010 §2).",
+    "note": "Heading of the security page’s section about recovery codes (ADR-0030 §1).",
     "needsReview": ["nl"]
   },
   "security.recovery-codes-intro": {
-    "note": "What recovery codes are for, and that they're shown only now. Calm, no urgency beyond the fact.",
+    "note": "What recovery codes are for, and what making new ones does.",
+    "needsReview": ["nl"]
+  },
+  "security.recovery-codes-left": {
+    "note": "Status in the security page’s section about recovery codes: how many weren’t used yet.",
     "needsReview": ["nl"]
   },
   "security.recovery-codes-done": {
@@ -380,6 +408,14 @@
   },
   "security.recovery-codes-made": {
     "note": "Status message after making new recovery codes.",
+    "needsReview": ["nl"]
+  },
+  "security.recovery-codes-failed": {
+    "note": "Heading of the error summary when making new recovery codes was refused.",
+    "needsReview": ["nl"]
+  },
+  "security.factor-last-code": {
+    "note": "Problem next to the code field of a change on the security page: using the last recovery code there would leave the person without any (ADR-0030 §1).",
     "needsReview": ["nl"]
   },
   "security.turn-off": {
@@ -4602,6 +4638,118 @@
     "note": "Link from one task’s collection days to the list of tasks that follow an outside calendar.",
     "needsReview": ["nl"]
   },
+  "account-deletion.page-title": {
+    "note": "Page title of the page where someone deletes their own account (ADR-0010 §10).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.failed": {
+    "note": "Heading of the error summary: nothing was done, the account is still there.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.invalid": {
+    "note": "Deleting was sent without a choice of how the histories show the person.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.changed": {
+    "note": "Nothing was deleted because deleting would now do something else than the page said, such as close a household. The page below shows how it is now. Like leave.changed.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.intro": {
+    "note": "What deleting does, first on the page (ADR-0012 §6, ADR-0010 §10).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.changed-last": {
+    "note": "As account-deletion.changed, the second time: the next time the account is deleted whatever changed, so nobody can keep someone from deleting it (ADR-0018 §2).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.households": {
+    "note": "Heading above what happens to each household the person is in.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.leaves": {
+    "note": "One household the person is in, in a list: nothing else happens to it.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.passes": {
+    "note": "One household, in a list, whose last head the person is: the role passes to the adult longest in it (ADR-0018 §2).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.closes": {
+    "note": "One household, in a list: the warning that deleting the account closes it (ADR-0018 §2). As leave.last-adult.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.successor": {
+    "note": "Under the list, when someone else becomes head of one of them (ADR-0010 §10, clarification).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.history": {
+    "note": "What stays with the households (ADR-0012 §6). As leave.history.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.told": {
+    "note": "Who gets to know of it: only that a member left, not that an account was deleted (ADR-0014 §2, ADR-0018 §8). As leave.intro.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.unguarded": {
+    "note": "Warning, which doesn’t stop the deletion: a child, by name, in a household by name, left without a guardian (ADR-0010 §10, clarification).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.unguarded-elsewhere": {
+    "note": "The same warning for one or more children in a household the person isn’t in, whose names they don’t see (ADR-0018 §6).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.agreement": {
+    "note": "Shown when the person agreed to a child’s profile as a parent: what is kept of that after their account is deleted (ADR-0012 §2, clarification). As delete-profile.consent.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.left-before": {
+    "note": "Shown when there are households the person left before; the link below goes to those choices (ADR-0018 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.left-before-link": {
+    "note": "Link to the list of households left on the account page.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.export": {
+    "note": "Shown when a copy of the person’s data is being made or isn’t downloaded yet.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.shown-as": {
+    "note": "Question above the two choices, one answer for all the households the person is in (ADR-0010 §10, clarification).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.as-name": {
+    "note": "The other choice than “Former member”: a name can differ from household to household.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.submit": {
+    "note": "The button that deletes the account at once.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.keep": {
+    "note": "Link back to the account page, without deleting anything.",
+    "needsReview": ["nl"]
+  },
+  "account.delete": {
+    "note": "Link on the account page to the page where the person deletes it.",
+    "needsReview": ["nl"]
+  },
+  "sign-in.account-deleted": {
+    "note": "Status on the sign-in page right after someone deleted their account.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-deletion": {
+    "note": "Status message after confirming it's you to delete the account (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-deletion": {
+    "note": "Above the form that confirms it's you, when the page to delete the account sent the person here (ADR-0010 §6).",
+    "needsReview": ["nl"]
+  },
   "sign-in.device": {
     "note": "Link on the sign-in page: another device that is signed in already approves this one (ADR-0010 §4).",
     "needsReview": ["nl"]
@@ -4618,7 +4766,10 @@
     "note": "Heading of the page on the device that wants to sign in.",
     "needsReview": ["nl"]
   },
-  "device.intro": { "note": "Above the button that shows the code.", "needsReview": ["nl"] },
+  "device.intro": {
+    "note": "Above the button that shows the code.",
+    "needsReview": ["nl"]
+  },
   "device.show-code": {
     "note": "Button that shows the QR code and the short code.",
     "needsReview": ["nl"]
@@ -4627,7 +4778,10 @@
     "note": "First step. The quoted text is security.approve-device, and must match it.",
     "needsReview": ["nl"]
   },
-  "device.step-approve": { "note": "Second step, on the signed-in device.", "needsReview": ["nl"] },
+  "device.step-approve": {
+    "note": "Second step, on the signed-in device.",
+    "needsReview": ["nl"]
+  },
   "device.qr": {
     "note": "Name of the QR code for screen readers; the short code below does the same.",
     "needsReview": ["nl"]
@@ -4648,7 +4802,10 @@
     "note": "Button that replaces the code by a new one.",
     "needsReview": ["nl"]
   },
-  "device.other-way": { "note": "Link back to the sign-in page.", "needsReview": ["nl"] },
+  "device.other-way": {
+    "note": "Link back to the sign-in page.",
+    "needsReview": ["nl"]
+  },
   "device.failed": {
     "note": "Heading of the error summary on the device that wants to sign in.",
     "needsReview": ["nl"]
@@ -4673,7 +4830,10 @@
     "note": "Heading on the signed-in device, while it asks for the code.",
     "needsReview": ["nl"]
   },
-  "approve-device.intro": { "note": "Above the field for the code.", "needsReview": ["nl"] },
+  "approve-device.intro": {
+    "note": "Above the field for the code.",
+    "needsReview": ["nl"]
+  },
   "approve-device.code": {
     "note": "Label of the field for the short code, such as ABCD-EFGH.",
     "needsReview": ["nl"]
@@ -4710,9 +4870,18 @@
     "note": "Label of the device that asks, such as “Firefox on Android”.",
     "needsReview": ["nl"]
   },
-  "approve-device.asked": { "note": "Label of when the device asked.", "needsReview": ["nl"] },
-  "approve-device.now": { "note": "When the device asked.", "needsReview": ["nl"] },
-  "approve-device.minutes-ago": { "note": "When the device asked.", "needsReview": ["nl"] },
+  "approve-device.asked": {
+    "note": "Label of when the device asked.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.now": {
+    "note": "When the device asked.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.minutes-ago": {
+    "note": "When the device asked.",
+    "needsReview": ["nl"]
+  },
   "approve-device.account": {
     "note": "Label of the account's e-mail address.",
     "needsReview": ["nl"]
@@ -4729,8 +4898,14 @@
     "note": "Page title after approving.",
     "needsReview": ["nl"]
   },
-  "approve-device.approved-title": { "note": "Heading after approving.", "needsReview": ["nl"] },
-  "approve-device.approved": { "note": "After approving.", "needsReview": ["nl"] },
+  "approve-device.approved-title": {
+    "note": "Heading after approving.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.approved": {
+    "note": "After approving.",
+    "needsReview": ["nl"]
+  },
   "approve-device.devices": {
     "note": "Link to the security page, where any device can be signed out.",
     "needsReview": ["nl"]
@@ -4747,10 +4922,22 @@
     "note": "Which account it is, by its e-mail address (ADR-0010 §4, clarification).",
     "needsReview": ["nl"]
   },
-  "signed-in.continue": { "note": "Button to the account's households.", "needsReview": ["nl"] },
-  "signed-in.not-you": { "note": "Heading above signing out.", "needsReview": ["nl"] },
-  "signed-in.not-you-intro": { "note": "Above the button that signs out.", "needsReview": ["nl"] },
-  "signed-in.passkey": { "note": "Heading above the offer of a passkey.", "needsReview": ["nl"] },
+  "signed-in.continue": {
+    "note": "Button to the account's households.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.not-you": {
+    "note": "Heading above signing out.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.not-you-intro": {
+    "note": "Above the button that signs out.",
+    "needsReview": ["nl"]
+  },
+  "signed-in.passkey": {
+    "note": "Heading above the offer of a passkey.",
+    "needsReview": ["nl"]
+  },
   "signed-in.passkey-intro": {
     "note": "The offer to create a passkey (ADR-0010 §4).",
     "needsReview": ["nl"]

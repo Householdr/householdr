@@ -7,10 +7,10 @@ import type { Actions, PageServerLoad } from './$types';
 /**
  * The household's context for a head deleting a profile; the guard has checked that they are one of
  * its members (ADR-0017 §2), and this whether their sign-in is recent, which it needs as removing a
- * member does (ADR-0010 §6). The page exists only while its release flag is on (CODE-20).
+ * member does (ADR-0010 §6).
  */
 async function deletingContext(locals: App.Locals) {
-  if (!locals.flags['profile-deletion'] || !locals.membership || !locals.session) error(404);
+  if (!locals.membership || !locals.session) error(404);
   const context = await authContext();
   const recentSignIn = await signedInRecently(context, locals.session);
   return { db: context.db, clock: context.clock, ...locals.membership, recentSignIn };

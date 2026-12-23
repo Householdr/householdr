@@ -27,12 +27,13 @@ import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { onlyGuardian } from '../testing';
 import { householdActivity } from './activity';
-import { correctProfile } from './correct-profile';
+import { correctProfile, profileToCorrect } from './correct-profile';
 import { deleteProfile, profileToDelete } from './delete-profile';
 import { acceptInvitation, invite, openInvitation } from './invitations';
 import { leaveHousehold } from './leave';
 import { viewHousehold, type HouseholdContext } from './membership';
 import { removeMember } from './remove-member';
+import { unlinkAccount } from './unlink-account';
 
 // Heads deleting a profile without an account (ADR-0012 §2, §5, §6, with their clarifications), on
 // a real database (TEST-11) with a clock the tests set (TEST-2).
@@ -352,6 +353,30 @@ describe('deleteProfile (ADR-0012 §6)', () => {
       error: 'not-found',
     });
     expect(await row(h, h.alex)).toMatchObject({ name: 'Alex' });
+  });
+
+  it('never deletes that of a current member who had an account, a child’s included (§6, clarification)', async () => {
+    const h = await started();
+    const sam = await addSam(h);
+    expect(await unlinkAccount({ ...recently(h.head), queue }, { member: h.alex })).toEqual({
+      ok: true,
+    });
+    await h.inIt((tx) => tx.update(members).set({ hadAccount: true }).where(eq(members.id, h.kim)));
+    for (const member of [h.alex, h.kim]) {
+      expect(await profileToCorrect(h.head, { member })).toMatchObject({ deletable: false });
+      for (const use of [profileToDelete, deleteProfile]) {
+        expect(await use(recently(h.head), { member })).toEqual({
+          ok: false,
+          error: 'not-allowed',
+        });
+      }
+    }
+    expect(await row(h, h.alex)).toMatchObject({ name: 'Alex', leftAt: null });
+    expect(await row(h, h.kim)).toMatchObject({ name: 'Kim', leftAt: null });
+    // They can be removed, and one who never had an account can still be deleted.
+    expect(await removeMember(recently(h.head), { member: h.alex })).toEqual({ ok: true });
+    expect(await profileToCorrect(h.head, { member: sam })).toMatchObject({ deletable: true });
+    expect(await deleteProfile(recently(h.head), { member: sam })).toEqual({ ok: true });
   });
 
   it('is offered with a former member’s balance, to heads only', async () => {

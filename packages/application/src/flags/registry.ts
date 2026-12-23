@@ -8,7 +8,7 @@ export const flags = {
   'sign-in': {
     kind: 'release',
     description:
-      'Signing in with a password, and the signed-in devices on the security page (ADR-0010 §2, §6).',
+      'Signing in with a password, signing in a new device by approving it on another one, and the signed-in devices and the recovery codes on the security page (ADR-0010 §2, §4, §6, ADR-0030 §1).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
@@ -34,14 +34,7 @@ export const flags = {
   'two-factor': {
     kind: 'release',
     description:
-      'Two-factor codes from an authenticator app, with recovery codes, for accounts with a password: turning them on and off on the security page, and asking for a code after the password and with a new password from a reset link (ADR-0010 §2, §3, §8).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  swaps: {
-    kind: 'release',
-    description:
-      'Swaps on the plan page: offering an open task of this week’s published plan to another member, for one of theirs or nothing, which they accept or decline after each sees what it does to their own balance (ADR-0002 §5).',
+      'Two-factor codes from an authenticator app, for accounts with a password: turning them on and off on the security page, and asking for a code after the password and with a new password from a reset link (ADR-0010 §2, §3, §8).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
@@ -57,20 +50,6 @@ export const flags = {
       'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good. What isn’t queued yet waits, and is e-mailed once the switch is on again, if it is under a day old.',
     owner: 'Jens',
   },
-  'profile-corrections': {
-    kind: 'release',
-    description:
-      'A page where a member corrects their own name in a household, and heads the name, role and birth date of a profile without an account (ADR-0012 §6).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'profile-deletion': {
-    kind: 'release',
-    description:
-      'A page where a head deletes the profile of a member without an account, linked from the page that corrects it (ADR-0012 §6). Turn it on with profile-corrections.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'email-change': {
     kind: 'release',
     description:
@@ -78,24 +57,16 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'former-households': {
-    kind: 'release',
-    description:
-      'The households an account has left or was removed from, on the account’s own page, where the person changes how the history of each shows them, as “Former member” or under their name (ADR-0018 §2, clarifications).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'plan-change-notifications': {
-    kind: 'release',
-    description:
-      'Notifications of changes to a member’s own plan: a task given to them by re-allocation, or moved to or from them by a head, after publishing, and a swap proposed to them, or theirs accepted, declined or no longer applying (ADR-0014 §2, §4, ADR-0006 §5, ADR-0019 §6, clarifications), in the list, by push and by e-mail, and their categories on the settings page. They are written all the same while it is off. With morning-email, it also sends the same-day e-mails: a swap that needs an answer, or a plan published or changed that gives a fixed task, before the next morning e-mail (ADR-0014 §5, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   reminders: {
+    kind: 'kill-switch',
+    description:
+      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). While it is off, none is written, those written before and the category aren’t shown, and a push queued or held until then is dropped for good. A reminder due meanwhile comes once the switch is on again, if its task’s window is still open.',
+    owner: 'Jens',
+  },
+  'account-deletion': {
     kind: 'release',
     description:
-      'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. While it is off, none is written, and a push held or queued isn’t sent, so it doubles as their kill switch. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5).',
+      'A page where someone deletes their own account, linked from the account page: it ends their memberships in all their households as leaving does, says first what that does to each, and asks once how their histories show them (ADR-0010 §10, ADR-0012 §6, clarifications).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

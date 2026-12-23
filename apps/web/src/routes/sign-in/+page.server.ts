@@ -17,6 +17,8 @@ export const load: PageServerLoad = ({ locals, url }) => {
     passwordChanged: url.searchParams.get('password') === 'changed',
     // Or after a new passkey was registered through one.
     passkeyAdded: url.searchParams.get('passkey') === 'added',
+    // Or after someone deleted their account (ADR-0010 §10).
+    accountDeleted: url.searchParams.get('account') === 'deleted',
   };
 };
 

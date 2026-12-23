@@ -2,12 +2,11 @@ import type { Page, TestInfo } from '@playwright/test';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // The households an account has left, on its own page, where the person changes how the history of
-// each shows them (ADR-0018 §2, clarifications). Behind its release flag (CODE-20).
+// each shows them (ADR-0018 §2, clarifications).
 
 const flags = {
   'sign-in': true,
   onboarding: true,
-  'former-households': true,
 };
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -190,18 +189,4 @@ test('a long name fits 320 px, also with text at 200% (UI-16)', async ({
     }, size);
     expect(scrollWidth, `text at ${size}`).toBe(clientWidth);
   }
-});
-
-test('is not there while its flag is off (CODE-20)', async ({
-  page,
-  context,
-  baseURL,
-  accounts,
-  account,
-}, testInfo) => {
-  await left(page, accounts, account, testInfo);
-  await forceFlags(context, baseURL, { ...flags, 'former-households': false });
-  await page.goto('/account');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your account');
-  await expect(sectionOf(page)).toHaveCount(0);
 });

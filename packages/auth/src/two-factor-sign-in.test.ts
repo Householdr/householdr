@@ -11,6 +11,8 @@ import { signInWithPassword } from './sign-in';
 import {
   addTestPasskey,
   createTestAccount,
+  giveTestRecoveryCodes,
+  lastTestRecoveryCode,
   testAuthenticator,
   testPasswordFactor,
   testSignInContext,
@@ -264,6 +266,35 @@ describe('signing in with a password and a code (ADR-0010 §2)', () => {
     ).toMatchObject({ ok: true });
   });
 
+  it('uses a recovery code up only as it signs in, so none is lost (ADR-0030 §1)', async () => {
+    const person = await withTwoFactor();
+    const code = await lastTestRecoveryCode(
+      test.context,
+      person.accountId,
+      await giveTestRecoveryCodes(test.context, person.accountId),
+    );
+    const over = headersWith(...(await passwordStep(person.email)));
+    for (let i = 0; i < 5; i++) {
+      const wrong = await signInWithCode(
+        test.context,
+        over,
+        { code: wrongCode(person.key, i) },
+        client,
+      );
+      expect(wrong).toEqual({ ok: false, error: 'incorrect' });
+      // Their wait isn't what this is about.
+      await test.context.db.delete(rateLimits);
+    }
+    expect(await signInWithCode(test.context, over, { recoveryCode: code }, client)).toEqual({
+      ok: false,
+      error: 'expired',
+    });
+    const step = headersWith(...(await passwordStep(person.email)));
+    const result = await signInWithCode(test.context, step, { recoveryCode: code }, client);
+    expect(result).toMatchObject({ ok: true });
+    expect(result.ok && result.recoveryCodes).toHaveLength(10);
+  });
+
   it('says the step is over without one, or once it is used', async () => {
     const person = await withTwoFactor();
     expect(
@@ -447,7 +478,12 @@ describe('the waits after wrong codes (ADR-0010 §2, clarification)', () => {
       const headers = headersWith(...(await passwordStep(person.email)));
       for (let i = 0; i < 3; i++) {
         expect(
-          await signInWithCode(test.context, headers, { recoveryCode: 'aaaaa-aaaaa' }, client),
+          await signInWithCode(
+            test.context,
+            headers,
+            { recoveryCode: 'AAAA-AAAA-AAAA-AAAA' },
+            client,
+          ),
         ).toMatchObject({ error: 'incorrect' });
       }
     }

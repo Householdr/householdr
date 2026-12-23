@@ -1,13 +1,17 @@
 import {
+  acceptInvitation,
   addAdult,
   addChild,
   createHousehold,
+  invite,
   membership,
   removeMember,
+  unlinkAccount,
+  viewHousehold,
 } from '@householdr/application';
 import { onlyGuardian } from '@householdr/application/testing';
 import { currentSession, signInWithPassword } from '@householdr/auth';
-import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import { createTestAccount, startTestQueue, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
@@ -17,11 +21,16 @@ import { actions, load } from './+page.server';
 // database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
 beforeAll(async () => {
   test = await testSignInContext();
+  queue = await startTestQueue(test.context.db);
 });
-afterAll(() => test.close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await test.close();
+});
 
 const password = 'correct horse battery staple';
 
@@ -74,7 +83,6 @@ const founded = async (minutesAgo = 1) => {
   const sam = await addAdult({ db, clock, householdId, member: head }, { name: 'Sam' });
   if (!sam.ok) throw new Error('No Sam');
   const locals = {
-    flags: { 'profile-deletion': true },
     session,
     membership: { householdId, member: head },
   };
@@ -160,7 +168,7 @@ describe('deleting a profile (ADR-0012 §6)', () => {
     expect(await opened(locals, sam)).toMatchObject({ name: 'Sam' });
   });
 
-  it('is only for heads, never on a member with an account, and not found while its flag is off', async () => {
+  it('is only for heads, never on a member with an account, and not found outside a household', async () => {
     const { locals, householdId, sam } = await founded();
     const head = locals.membership.member;
     const adult = { ...locals, membership: { householdId, member: { ...head, role: 'adult' } } };
@@ -168,9 +176,32 @@ describe('deleting a profile (ADR-0012 §6)', () => {
     expect(await deleted(adult, householdId, sam)).toBe(403);
     expect(await opened(locals, head.id)).toBe(403);
     expect(await opened(locals, crypto.randomUUID())).toBe(404);
-    const off = { ...locals, flags: { 'profile-deletion': false } };
-    expect(await opened(off, sam)).toBe(404);
-    expect(await deleted(off, householdId, sam)).toBe(404);
+    const outside = { ...locals, membership: null };
+    expect(await opened(outside, sam)).toBe(404);
+    expect(await deleted(outside, householdId, sam)).toBe(404);
+  });
+
+  it('refuses one that ever had an account, also when the form is sent directly (§6, clarification)', async () => {
+    const { locals, householdId, sam } = await founded();
+    const { db, clock } = test.context;
+    const context = { db, clock, ...locals.membership, recentSignIn: true };
+    const link = await invite(context, { member: sam });
+    if (!link.ok) throw new Error('Not invited');
+    const account = await createTestAccount(test.context.auth, {
+      email: `sam-${crypto.randomUUID()}@example.org`,
+      password,
+    });
+    await db.$client.query('update auth.accounts set email_verified = true where id = $1', [
+      account,
+    ]);
+    expect(await acceptInvitation({ db, clock, queue }, account, link.token)).toMatchObject({
+      ok: true,
+    });
+    expect(await unlinkAccount({ ...context, queue }, { member: sam })).toEqual({ ok: true });
+    expect(await opened(locals, sam)).toBe(403);
+    expect(await deleted(locals, householdId, sam)).toBe(403);
+    const household = await viewHousehold(context);
+    expect(household.ok && household.members.map(({ name }) => name)).toEqual(['Robin', 'Sam']);
   });
 
   it('says that another guardian has a say, and deletes nothing (ADR-0029)', async () => {

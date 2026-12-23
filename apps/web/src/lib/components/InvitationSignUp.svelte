@@ -6,7 +6,11 @@
   import { Input } from '#lib/components/ui/input/index.js';
   import { Label } from '#lib/components/ui/label/index.js';
   import { NativeSelect, NativeSelectOption } from '#lib/components/ui/native-select/index.js';
-  import { useInvitationSignUp, type JoinField } from '#lib/hooks/use-invitation-sign-up.svelte.js';
+  import {
+    useInvitationSignUp,
+    type JoinField,
+    type Joined,
+  } from '#lib/hooks/use-invitation-sign-up.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
 
   /**
@@ -19,11 +23,19 @@
     profile,
     languages,
     terms,
-  }: { email: string; profile: string; languages: readonly string[]; terms: string | null } =
-    $props();
+    onjoined,
+  }: {
+    email: string;
+    profile: string;
+    languages: readonly string[];
+    terms: string | null;
+    onjoined: (as: Joined) => void;
+  } = $props();
   // The profile and the offered languages don't change while the page is open.
   // svelte-ignore state_referenced_locally
-  const join = useInvitationSignUp(profile, languages);
+  const join = useInvitationSignUp(profile, languages, (as) => {
+    onjoined(as);
+  });
   const fields = join.fields;
 
   /** Why the server refused a field, in words (CODE-13). */
