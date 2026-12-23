@@ -13,7 +13,7 @@ import { recoveryWaitTime } from '../accounts/recovery-wait';
 import { settableClock } from '../testing';
 import { createOwnHousehold, ownHouseholdToCreate } from './create-own-household';
 
-// Someone with an account and no household starts one (ADR-0018 §4, ADR-0007 §2, ADR-0010 §1, §3),
+// Someone with an account starts a household (ADR-0005 §1, ADR-0018 §4, ADR-0007 §2, ADR-0010 §1, §3),
 // on a real database (TEST-11).
 
 let db: Database;
@@ -71,6 +71,13 @@ const input = {
   adult: true,
 };
 
+/** Sends a form of its own, unless `key` says which. */
+const create = (
+  context: Parameters<typeof createOwnHousehold>[0],
+  fields: unknown,
+  key: string = crypto.randomUUID(),
+) => createOwnHousehold(context, key, fields);
+
 const households = (account: string) => accountHouseholds(db, account);
 
 describe('starting a household with an account (ADR-0018 §4)', () => {
@@ -81,16 +88,14 @@ describe('starting a household with an account (ADR-0018 §4)', () => {
       name: 'Alex',
       asksTerms: false,
     });
-    // Sent twice at the same moment.
-    const results = await Promise.all([
-      createOwnHousehold(context, input),
-      createOwnHousehold(context, input),
-    ]);
-    expect(results).toContainEqual({ ok: false, error: 'in-household' });
+    // The same form, sent twice at the same moment, and once more later (ADR-0019 §6).
+    const key = crypto.randomUUID();
+    const results = await Promise.all([create(context, input, key), create(context, input, key)]);
+    results.push(await create(context, input, key));
     const [id, ...others] = await households(context.account);
     if (!id) throw new Error('No household');
     expect(others).toEqual([]);
-    expect(results).toContainEqual({ ok: true, householdId: id });
+    expect(results).toEqual(results.map(() => ({ ok: true, householdId: id })));
     expect(
       await inHousehold(db, id, (tx) =>
         tx
@@ -98,7 +103,40 @@ describe('starting a household with an account (ADR-0018 §4)', () => {
           .from(members),
       ),
     ).toEqual([{ name: 'Alex', role: 'head', accountId: context.account }]);
-    expect(await ownHouseholdToCreate(context)).toEqual({ ok: false, error: 'in-household' });
+  });
+
+  it('starts another next to those the account is in, whatever its role there (ADR-0005 §1)', async () => {
+    const context = await alex();
+    const parents = await create(await alex(), { ...input, headName: 'Robin' });
+    if (!parents.ok) throw new Error('No household');
+    await inHousehold(db, parents.householdId, (tx) =>
+      tx.insert(members).values({
+        householdId: parents.householdId,
+        name: 'Alex',
+        role: 'adult',
+        accountId: context.account,
+        hadAccount: true,
+      }),
+    );
+    expect(await ownHouseholdToCreate(context)).toMatchObject({ ok: true });
+    // Two forms are two households, also at the same moment.
+    const made = await Promise.all([create(context, input), create(context, input)]);
+    const ids = made.map((result) => (result.ok ? result.householdId : result.error));
+    expect((await households(context.account)).sort()).toEqual(
+      [parents.householdId, ...ids].sort(),
+    );
+    expect(new Set(ids).size).toBe(2);
+  });
+
+  it('keeps one account’s form apart from another’s, and needs its key', async () => {
+    const [one, other] = [await alex(), await alex()];
+    const key = crypto.randomUUID();
+    const made = [await create(one, input, key), await create(other, input, key)];
+    const ids = made.map((result) => (result.ok ? result.householdId : result.error));
+    expect(await households(one.account)).toEqual([ids[0]]);
+    expect(await households(other.account)).toEqual([ids[1]]);
+    expect(await create(one, input, 'no-key')).toEqual({ ok: false, error: 'not-allowed' });
+    expect(await households(one.account)).toHaveLength(1);
   });
 
   it('needs two factors, and waits after a recovery with a code (ADR-0010 §3, ADR-0030 §2)', async () => {
@@ -109,25 +147,25 @@ describe('starting a household with an account (ADR-0018 §4)', () => {
       [await alex({ recoveredAt, waitsUntil }), 'recovery-wait'],
     ] as const) {
       expect(await ownHouseholdToCreate(context)).toEqual({ ok: false, error });
-      expect(await createOwnHousehold(context, input)).toEqual({ ok: false, error });
+      expect(await create(context, input)).toEqual({ ok: false, error });
       expect(await households(context.account)).toEqual([]);
     }
     const waited = await alex({ recoveredAt, waitsUntil });
     const later = { ...waited, clock: settableClock(now.add(recoveryWaitTime)) };
-    expect(await createOwnHousehold(later, input)).toMatchObject({ ok: true });
+    expect(await create(later, input)).toMatchObject({ ok: true });
   });
 
   it('needs a confirmed e-mail address (ADR-0010 §1)', async () => {
     const context = await alex({ emailVerified: false });
     const refused = { ok: false, error: 'not-allowed' };
     expect(await ownHouseholdToCreate(context)).toEqual(refused);
-    expect(await createOwnHousehold(context, input)).toEqual(refused);
+    expect(await create(context, input)).toEqual(refused);
     expect(await households(context.account)).toEqual([]);
   });
 
   it('is for someone 18 or older, with every field valid (ADR-0010 §1)', async () => {
     const context = await alex({ terms: { version: '2' } });
-    expect(await createOwnHousehold(context, { ...input, name: ' ', adult: false })).toEqual({
+    expect(await create(context, { ...input, name: ' ', adult: false })).toEqual({
       ok: false,
       error: 'invalid',
       fields: ['name', 'adult', 'terms'],
@@ -147,15 +185,15 @@ describe('starting a household with an account (ADR-0018 §4)', () => {
     const before = new Date('2026-01-01T00:00:00Z');
     const older = await alex({ terms, termsVersion: '1', termsAcceptedAt: before });
     expect(await ownHouseholdToCreate(older)).toMatchObject({ asksTerms: true });
-    expect(await createOwnHousehold(older, input)).toMatchObject({ fields: ['terms'] });
-    expect(await createOwnHousehold(older, { ...input, terms: true })).toMatchObject({ ok: true });
+    expect(await create(older, input)).toMatchObject({ fields: ['terms'] });
+    expect(await create(older, { ...input, terms: true })).toMatchObject({ ok: true });
     expect(await kept(older.account)).toEqual({
       version: '2',
       at: new Date(now.epochMilliseconds),
     });
     const same = await alex({ terms, termsVersion: '2', termsAcceptedAt: before });
     expect(await ownHouseholdToCreate(same)).toMatchObject({ asksTerms: false });
-    expect(await createOwnHousehold(same, input)).toMatchObject({ ok: true });
+    expect(await create(same, input)).toMatchObject({ ok: true });
     expect(await kept(same.account)).toEqual({ version: '2', at: before });
   });
 });
