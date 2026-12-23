@@ -73,8 +73,6 @@ const drafted = async () => {
 };
 
 type Membership = Awaited<ReturnType<typeof drafted>>;
-// Not until swaps' flag is on (CODE-20).
-const on = { flags: { swaps: false } };
 const asAdult = ({ householdId, member }: Membership) => ({
   householdId,
   member: { ...member, role: 'adult' as const },
@@ -114,7 +112,7 @@ const answer = sent('answer');
 describe('a household’s plan page (ADR-0006 §2)', () => {
   it('shows a head next week’s draft, with when it is published and why each task went where', async () => {
     const membership = await drafted();
-    expect(await opened({ ...on, membership })).toEqual({
+    expect(await opened({ membership })).toEqual({
       household: 'Ash Lane',
       timeZone: 'Europe/Brussels',
       thisWeek: null,
@@ -164,28 +162,28 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
     const later = { now: () => Temporal.Instant.from('2026-10-08T09:00:00Z') };
     const added = await addAdult({ db: test.context.db, clock: later, ...head }, { name: 'Sam' });
     if (!added.ok) throw new Error('Not added');
-    expect(await opened({ ...on, membership: head })).toMatchObject({
+    expect(await opened({ membership: head })).toMatchObject({
       nextWeek: { joinedSince: [{ id: added.memberId, name: 'Sam' }] },
     });
     const week = { week: '2026-10-12' };
-    expect(await redraft({ ...on, membership: asAdult(head) }, week)).toBe(403);
-    expect(await redraft({ ...on, membership: head }, { week: 'next week' })).toBe(400);
+    expect(await redraft({ membership: asAdult(head) }, week)).toBe(403);
+    expect(await redraft({ membership: head }, { week: 'next week' })).toBe(400);
     // Drafted again two hours later, after Sam joined.
     test.context.clock.advance({ hours: 2 });
     try {
-      expect(await redraft({ ...on, membership: head }, week)).toEqual({
+      expect(await redraft({ membership: head }, week)).toEqual({
         week: '2026-10-12',
         redrafted: true,
       });
     } finally {
       test.context.clock.advance({ hours: -2 });
     }
-    expect(await opened({ ...on, membership: head })).toMatchObject({
+    expect(await opened({ membership: head })).toMatchObject({
       nextWeek: { status: 'draft', joinedSince: [] },
     });
     // Published meanwhile: it can't be drafted again, and the page says which week.
-    await publish({ ...on, membership: head }, { week: '2026-10-12', version: '2' });
-    const refused = await redraft({ ...on, membership: head }, week);
+    await publish({ membership: head }, { week: '2026-10-12', version: '2' });
+    const refused = await redraft({ membership: head }, week);
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 409,
       data: { week: '2026-10-12', problem: 'redraft-gone' },
@@ -209,7 +207,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
     await startTestHousehold(db, householdId, '2026-10-12');
     await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
     const tasks = async (locale: 'en' | 'nl') => {
-      const page = await inLanguage(locale, () => opened({ ...on, membership: head }));
+      const page = await inLanguage(locale, () => opened({ membership: head }));
       if (typeof page === 'number') return page;
       return page.nextWeek?.members.flatMap(({ assignments }) =>
         assignments.map(({ task }) => task),
@@ -223,17 +221,16 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
   it('shows other members no draft, then the plan once a head publishes it', async () => {
     const head = await drafted();
     const adult = asAdult(head);
-    expect(await opened({ ...on, membership: adult })).toMatchObject({
+    expect(await opened({ membership: adult })).toMatchObject({
       nextWeek: null,
       mayPublish: false,
     });
-    expect(await publish({ ...on, membership: adult }, { week: '2026-10-12', version: '1' })).toBe(
-      403,
-    );
-    expect(
-      await publish({ ...on, membership: head }, { week: '2026-10-12', version: '1' }),
-    ).toEqual({ week: '2026-10-12', published: true });
-    expect(await opened({ ...on, membership: adult })).toMatchObject({
+    expect(await publish({ membership: adult }, { week: '2026-10-12', version: '1' })).toBe(403);
+    expect(await publish({ membership: head }, { week: '2026-10-12', version: '1' })).toEqual({
+      week: '2026-10-12',
+      published: true,
+    });
+    expect(await opened({ membership: adult })).toMatchObject({
       nextWeek: { status: 'published', publishAt: null, members: [{ name: 'Robin' }] },
     });
   });
@@ -241,39 +238,37 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
   it('leads every member to add a one-off task for this week (ADR-0006 §3)', async () => {
     const head = await drafted();
     for (const membership of [head, asAdult(head)]) {
-      expect(await opened({ ...on, membership })).toMatchObject({ mayAddOneOffs: true });
+      expect(await opened({ membership })).toMatchObject({ mayAddOneOffs: true });
     }
   });
 
   it('publishes nothing a head hasn’t seen, and says which week (ADR-0019 §5)', async () => {
     const membership = await drafted();
-    const refused = await publish({ ...on, membership }, { week: '2026-10-12', version: '2' });
+    const refused = await publish({ membership }, { week: '2026-10-12', version: '2' });
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 409,
       data: { week: '2026-10-12', problem: 'conflict' },
     });
-    const gone = await publish({ ...on, membership }, { week: '2026-10-19', version: '1' });
+    const gone = await publish({ membership }, { week: '2026-10-19', version: '1' });
     expect(isActionFailure(gone) && gone).toMatchObject({
       status: 409,
       data: { week: '2026-10-19', problem: 'not-found' },
     });
-    expect(await publish({ ...on, membership }, { week: 'next week', version: '1' })).toBe(400);
-    expect(await opened({ ...on, membership })).toMatchObject({ nextWeek: { status: 'draft' } });
+    expect(await publish({ membership }, { week: 'next week', version: '1' })).toBe(400);
+    expect(await opened({ membership })).toMatchObject({ nextWeek: { status: 'draft' } });
   });
 
   it('is forbidden to a member who can’t view it', async () => {
     const { householdId, member } = await drafted();
     const profile = { householdId, member: { ...member, hasAccount: false } };
-    expect(await opened({ ...on, membership: profile })).toBe(403);
-    expect(
-      await publish({ ...on, membership: profile }, { week: '2026-10-12', version: '1' }),
-    ).toBe(403);
+    expect(await opened({ membership: profile })).toBe(403);
+    expect(await publish({ membership: profile }, { week: '2026-10-12', version: '1' })).toBe(403);
   });
 
   it('is not found outside a household', async () => {
     const fields = { week: '2026-10-12', version: '1' };
-    expect(await opened({ ...on, membership: null })).toBe(404);
-    expect(await publish({ ...on, membership: null }, fields)).toBe(404);
+    expect(await opened({ membership: null })).toBe(404);
+    expect(await publish({ membership: null }, fields)).toBe(404);
   });
 });
 
@@ -334,7 +329,7 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
     const { db, clock } = test.context;
     const added = await addAdult({ db, clock, ...membership }, { name: 'Alex' });
     if (!added.ok) throw new Error('No adult');
-    const page = (await opened({ ...on, membership })) as {
+    const page = (await opened({ membership })) as {
       nextWeek: {
         members: {
           id: string;
@@ -351,12 +346,12 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
       version: String(item.move.version),
       member: alex.id,
     };
-    expect(await move({ ...on, membership }, fields)).toEqual({
+    expect(await move({ membership }, fields)).toEqual({
       occurrence: item.occurrence,
       assignment: item.id,
       moved: true,
     });
-    expect(await opened({ ...on, membership })).toMatchObject({
+    expect(await opened({ membership })).toMatchObject({
       nextWeek: {
         members: [
           { assignments: [] },
@@ -365,13 +360,13 @@ describe('moving a task to someone else (ADR-0006 §2–§3)', () => {
       },
     });
     // The same form again comes too late: the task moved on since.
-    const again = await move({ ...on, membership }, fields);
+    const again = await move({ membership }, fields);
     expect(isActionFailure(again) && again).toMatchObject({
       status: 409,
       data: { occurrence: item.occurrence, assignment: item.id, problem: 'move-conflict' },
     });
-    expect(await move({ ...on, membership }, { ...fields, member: 'Alex' })).toBe(400);
-    expect(await move({ ...on, membership: asAdult(membership) }, fields)).toBe(403);
+    expect(await move({ membership }, { ...fields, member: 'Alex' })).toBe(400);
+    expect(await move({ membership: asAdult(membership) }, fields)).toBe(403);
   });
 });
 
@@ -394,18 +389,18 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
       constraints: [{ memberId: kim, constraint: 'excluded' }],
     });
     if (!saved.ok) throw new Error(saved.error);
-    const swaps = { flags: { swaps: true }, membership };
-    const [robins] = await itemsOf(swaps, 'Robin');
-    const [kims] = await itemsOf(swaps, 'Kim');
+    const locals = { membership };
+    const [robins] = await itemsOf(locals, 'Robin');
+    const [kims] = await itemsOf(locals, 'Kim');
     if (!robins?.move || !kims) throw new Error('Not both have one');
-    return { membership, kim, swaps, robins, kims, version: robins.move.version };
+    return { membership, kim, locals, robins, kims, version: robins.move.version };
   };
 
   it('warns a head who moves one to them, and moves it once they go ahead', async () => {
     const { membership, kim, robins, version } = await excluding();
     const { occurrence } = robins;
     const fields = { occurrence, assignment: robins.id, version: String(version), member: kim };
-    const warned = await move({ ...on, membership }, fields);
+    const warned = await move({ membership }, fields);
     expect(isActionFailure(warned) && warned).toMatchObject({
       status: 409,
       data: {
@@ -416,7 +411,7 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
         member: kim,
       },
     });
-    expect(await move({ ...on, membership }, { ...fields, despiteRule: 'true' })).toEqual({
+    expect(await move({ membership }, { ...fields, despiteRule: 'true' })).toEqual({
       occurrence,
       assignment: robins.id,
       moved: true,
@@ -424,9 +419,9 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
   });
 
   it('refuses a head who logs that they picked it up (ADR-0002 §4)', async () => {
-    const { kim, swaps, robins } = await excluding();
+    const { kim, locals, robins } = await excluding();
     const { occurrence } = robins;
-    const refused = await send('completeBy', swaps, { occurrence, doer: kim });
+    const refused = await send('completeBy', locals, { occurrence, doer: kim });
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 409,
       data: { occurrence, problem: 'not-for-them', members: [kim] },
@@ -434,9 +429,9 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
   });
 
   it('refuses it to them in a swap, whether they ask for it or are offered it (ADR-0002 §5)', async () => {
-    const { membership, kim, swaps, robins, kims } = await excluding();
+    const { membership, kim, locals, robins, kims } = await excluding();
     // Robin acts for Kim, a profile without an account.
-    const asked = await propose(swaps, {
+    const asked = await propose(locals, {
       occurrence: kims.occurrence,
       from: kim,
       give: kims.id,
@@ -448,11 +443,11 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
     });
     const { occurrence } = robins;
     const fields = { occurrence, from: membership.member.id, give: robins.id, choice: `${kim}:` };
-    expect(await propose(swaps, fields)).toEqual({ occurrence, proposed: true });
-    const page = await opened(swaps);
+    expect(await propose(locals, fields)).toEqual({ occurrence, proposed: true });
+    const page = await opened(locals);
     if (typeof page === 'number') throw new Error(`Status ${String(page)}`);
     const swap = page.swaps[0]?.id ?? '';
-    const refused = await answer(swaps, { swap, answer: 'accept' });
+    const refused = await answer(locals, { swap, answer: 'accept' });
     expect(isActionFailure(refused) && refused).toMatchObject({
       status: 409,
       data: { swapProblem: 'not-for-them', swap },
@@ -463,7 +458,7 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
 describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
   it('lets a member mark their own done with one tap, and undo it', async () => {
     const { head } = await published();
-    const locals = { ...on, membership: head };
+    const locals = { membership: head };
     const [item] = await itemsOf(locals, 'Robin');
     if (!item) throw new Error('Nothing for Robin');
     expect(item).toMatchObject({ completable: true, completion: null });
@@ -500,7 +495,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
 
   it('lets a member mark done whom they choose, and shows others the day only', async () => {
     const { head, kim } = await published();
-    const locals = { ...on, membership: head };
+    const locals = { membership: head };
     const [item] = await itemsOf(locals, 'Kim');
     if (!item) throw new Error('Nothing for Kim');
     const { occurrence } = item;
@@ -516,7 +511,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
     });
     // Another member, Kim as if with an account, sees when it was done to the day only, here;
     // Kim's own completion shows the time to Kim.
-    const other = { ...on, membership: asAdult(head) };
+    const other = { membership: asAdult(head) };
     expect(await itemsOf(other, 'Kim')).toContainEqual(
       expect.objectContaining({
         occurrence,
@@ -524,7 +519,6 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
       }),
     );
     const asKim = {
-      ...on,
       membership: {
         householdId: head.householdId,
         member: { id: kim, role: 'adult' as const, hasAccount: true, twoFactor: false },
@@ -543,7 +537,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
 
   it('says who did it already, when someone else marked it done first (ADR-0019 §6)', async () => {
     const { head } = await published();
-    const locals = { ...on, membership: head };
+    const locals = { membership: head };
     const [item] = await itemsOf(locals, 'Robin');
     if (!item) throw new Error('Nothing for Robin');
     const { occurrence } = item;
@@ -558,9 +552,9 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
     // The same member, the same completion: changing nothing.
     expect(refused).toEqual({ occurrence, completed: true });
     const kimFirst = await published();
-    const [kims] = await itemsOf({ ...on, membership: kimFirst.head }, 'Kim');
+    const [kims] = await itemsOf({ membership: kimFirst.head }, 'Kim');
     if (!kims) throw new Error('Nothing for Kim');
-    const kimsLocals = { ...on, membership: kimFirst.head };
+    const kimsLocals = { membership: kimFirst.head };
     await send('completeBy', kimsLocals, { occurrence: kims.occurrence, doer: [kimFirst.kim] });
     const taken = await send('complete', kimsLocals, { occurrence: kims.occurrence });
     expect(isActionFailure(taken) && taken).toMatchObject({
@@ -575,7 +569,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
 
   it('refuses what can’t be marked done, and a profile without an account (ADR-0018 §4)', async () => {
     const membership = await drafted();
-    const locals = { ...on, membership };
+    const locals = { membership };
     const draft = await opened(locals);
     if (typeof draft === 'number') throw new Error(`Status ${String(draft)}`);
     const occurrence = draft.nextWeek?.members[0]?.assignments[0]?.occurrence ?? '';
@@ -587,7 +581,6 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
     expect(await send('complete', locals, { occurrence: 'the dishes' })).toBe(400);
     expect(await send('undo', locals, { occurrence, completion: 'the dishes' })).toBe(400);
     const profile = {
-      ...on,
       membership: { ...membership, member: { ...membership.member, hasAccount: false } },
     };
     expect(await send('complete', profile, { occurrence })).toBe(403);
@@ -596,7 +589,8 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
   it('is not found outside a household', async () => {
     const occurrence = crypto.randomUUID();
     for (const action of ['complete', 'completeBy', 'undo'] as const) {
-      expect(await send(action, { ...on, membership: null }, { occurrence })).toBe(404);
+      expect(await send(action, { membership: null }, { occurrence })).toBe(404);
     }
+    for (const swap of [propose, answer]) expect(await swap({ membership: null }, {})).toBe(404);
   });
 });

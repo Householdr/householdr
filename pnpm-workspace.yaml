@@ -63,3 +63,8 @@ allowBuilds:
   esbuild: false
 
 engineStrict: true
+
+overrides:
+  # drizzle-kit 0.31 asks for this deprecated package but never uses it, and it pins an esbuild with
+  # a known alert (GHSA-67mh-4wv8-2f99). Remove this rule with drizzle-kit 1.0.
+  'drizzle-kit>@esbuild-kit/esm-loader': '-'

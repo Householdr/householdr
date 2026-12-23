@@ -52,13 +52,8 @@ const retryAfter = Temporal.Duration.from({ minutes: 5 });
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 const asInstant = (date: Date) => Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
-/**
- * Whether same-day e-mails go: once the plan changes they are for are released (CODE-20), a plan
- * published included, and while the morning e-mail, whose switch is theirs too, is switched on
- * (ADR-0015 §4).
- */
-const areOn = ({ flags }: MorningEmailContext) =>
-  flags.isOn('morning-email') && flags.isOn('plan-change-notifications');
+/** Whether same-day e-mails go: while the morning e-mail, whose switch is theirs too, is on (ADR-0015 §4). */
+const areOn = ({ flags }: MorningEmailContext) => flags.isOn('morning-email');
 
 /**
  * Queues a job for each notification that may need the same day, household by household, once it is
