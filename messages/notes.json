@@ -4774,5 +4774,49 @@
   "setup.optional": {
     "note": "Next to the button that goes on to the next step of setting up a household (setup.continue).",
     "needsReview": ["nl"]
+  },
+  "delete-former.page-title": {
+    "note": "Page title of the page where a head deletes the profile of a former member who never had an account. Never a name: the household sees them as 'Former member'.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.title": {
+    "note": "Link at a former member's balance, and the heading and button of the page it leads to. Never a name.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.intro": {
+    "note": "What deleting a former member's profile does.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.history": {
+    "note": "What stays after deleting a former member's profile.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.consent": {
+    "note": "Like delete-profile.consent, for a former member, who isn't named.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.consent-name": {
+    "note": "Like delete-former.consent, when no birth date is kept.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.logged": {
+    "note": "On the page to delete a former member's profile.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.guarded": {
+    "note": "Like profile.guarded, for a former member, who isn't named. Shown instead of the button.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.back": {
+    "note": "Link back from the page to delete a former member's profile, without deleting it.",
+    "needsReview": ["nl"]
+  },
+  "delete-former.deleted": {
+    "note": "On the balances page, right after a head deleted a former member's profile.",
+    "needsReview": ["nl"]
+  },
+  "activity.profile-deleted": {
+    "note": "Activity log entry: a head deleted the profile of a former member who never had an account. {actor} is a name, or “A former member”. Never whose. {who} picks the wording: 'you' when the reader did it, '*' otherwise.",
+    "needsReview": ["nl"]
   }
 }

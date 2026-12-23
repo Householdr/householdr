@@ -1,12 +1,17 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { ShownBalance } from '#lib/hooks/use-balances.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
 
   /**
    * A member's balance and its history, in words (ADR-0002 §6), under a heading of the level the
-   * page needs.
+   * page needs, and below it what can be done there, if anything.
    */
-  let { balance, heading }: { balance: ShownBalance; heading: 'h2' | 'h3' } = $props();
+  let {
+    balance,
+    heading,
+    children,
+  }: { balance: ShownBalance; heading: 'h2' | 'h3'; children?: Snippet } = $props();
 </script>
 
 <section aria-labelledby="balance-{balance.id}" class="flex flex-col gap-3 rounded-lg border p-4">
@@ -41,4 +46,5 @@
   {:else}
     <p class="text-muted-foreground">{m['balances.no-history']()}</p>
   {/if}
+  {@render children?.()}
 </section>

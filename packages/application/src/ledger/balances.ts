@@ -2,7 +2,13 @@ import { inHousehold, ledgerEntries, members, plans, type Transaction } from '@h
 import { can, wholePoints, type RebalancePreset, type Role } from '@householdr/domain';
 import { asc, desc, eq, isNotNull, lt, sql } from 'drizzle-orm';
 import type { HouseholdContext } from '../households/context';
-import { isCurrentMember, named, shownName, type Named } from '../households/former-members';
+import {
+  isCurrentMember,
+  isDeletableFormer,
+  named,
+  shownName,
+  type Named,
+} from '../households/former-members';
 import { planningOf } from '../plans/planning';
 
 /**
@@ -49,7 +55,14 @@ export interface MemberBalance {
  * A former member's frozen balance and its history (ADR-0005 §4, clarification): by name if they
  * chose it, or none, for "Former member" (ADR-0018 §2, clarification).
  */
-type FormerMemberBalance = Named & Omit<MemberBalance, 'id' | 'name'>;
+type FormerMemberBalance = Named &
+  Omit<MemberBalance, 'id' | 'name'> & {
+    /**
+     * The profile the viewer may delete: for a head, that of someone who never had an account; null
+     * for everyone else, as a member without a name has no id here (ADR-0012 §6, clarification).
+     */
+    deletes: string | null;
+  };
 
 type HouseholdBalancesResult =
   | {
@@ -89,7 +102,12 @@ export async function householdBalances(
       .where(isCurrentMember);
     people.sort((a, b) => roleOrder[a.role] - roleOrder[b.role] || a.name.localeCompare(b.name));
     const former = await tx
-      .select({ id: members.id, name: shownName() })
+      .select({
+        id: members.id,
+        name: shownName(),
+        role: members.role,
+        neverHadAccount: sql<boolean>`${isDeletableFormer}`,
+      })
       .from(members)
       .where(isNotNull(members.leftAt))
       .orderBy(desc(members.leftAt), asc(members.id));
@@ -120,7 +138,15 @@ export async function householdBalances(
       rebalance,
       members: people.map(({ id, name }) => ({ id, name, ...balanceOf(id) })),
       // After the current members, frozen, each theirs alone (ADR-0005 §4, clarifications).
-      former: former.map((member) => ({ ...named(member), ...balanceOf(member.id) })),
+      former: former.map(({ neverHadAccount, role, ...member }) => {
+        const profile = { id: member.id, role, hasAccount: false, twoFactor: false };
+        const mayDelete = can(context.member, { action: 'profile.delete', member: profile });
+        return {
+          ...named(member),
+          deletes: neverHadAccount && mayDelete ? member.id : null,
+          ...balanceOf(member.id),
+        };
+      }),
     };
   });
 }

@@ -1,5 +1,5 @@
 import { members } from '@householdr/db';
-import { asc, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 
 // Former members: those who left or were removed keep their record for the household's history,
@@ -32,3 +32,14 @@ export const named = ({ id, name }: { id: string; name: string | null }): Named 
  * are in the fixed order of their ids.
  */
 export const byShownName = () => [asc(shownName()), asc(members.id)];
+
+/**
+ * Whether a member is a former one whose profile a head may delete: they never had an account, and
+ * nobody deleted it yet, which leaves it without a name (ADR-0012 §6, clarification).
+ */
+export const isDeletableFormer = and(
+  isNotNull(members.leftAt),
+  eq(members.hadAccount, false),
+  isNull(members.formerAccountId),
+  ne(members.name, ''),
+);

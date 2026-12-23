@@ -1,4 +1,10 @@
-import { addAdult, addChild, createHousehold, membership } from '@householdr/application';
+import {
+  addAdult,
+  addChild,
+  createHousehold,
+  membership,
+  removeMember,
+} from '@householdr/application';
 import { onlyGuardian } from '@householdr/application/testing';
 import { currentSession, signInWithPassword } from '@householdr/auth';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
@@ -123,6 +129,25 @@ describe('deleting a profile (ADR-0012 §6)', () => {
       location: `/households/${householdId}?removed`,
     });
     expect(await opened(locals, sam)).toBe(404);
+  });
+
+  it('goes back to the balances after a former member’s, who isn’t named (§6, clarification)', async () => {
+    const { locals, householdId } = await founded();
+    const { db, clock } = test.context;
+    const context = { db, clock, ...locals.membership, recentSignIn: true };
+    const kim = await addChild(
+      { ...context, consentText: { text: 'I agree.', language: 'en' } },
+      { name: 'Kim', birthDate: '2016-03-01', consent: true },
+    );
+    if (!kim.ok) throw new Error('No Kim');
+    // The consent record keeps them as a former member (ADR-0005 §4, clarification).
+    expect(await removeMember(context, { member: kim.memberId })).toEqual({ ok: true });
+    expect(await opened(locals, kim.memberId)).toMatchObject({ name: null, consent: true });
+    expect(await deleted(locals, householdId, kim.memberId)).toEqual({
+      status: 303,
+      location: `/households/${householdId}/balances?deleted`,
+    });
+    expect(await opened(locals, kim.memberId)).toBe(404);
   });
 
   it('asks to confirm it’s them first after an old sign-in, and deletes nothing (ADR-0010 §6)', async () => {
