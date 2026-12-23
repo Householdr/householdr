@@ -285,6 +285,7 @@ test('what next week’s draft takes over is still this week’s to do, and done
   const next = page.getByRole('region', { name: /^Next week: / });
   // Every task left this week can still be marked done.
   const tasks = week.getByRole('listitem');
+  await expect(tasks).not.toHaveCount(0);
   await expect(week.getByRole('checkbox', { name: /^Done: / })).toHaveCount(await tasks.count());
   const carried = next.getByRole('listitem').filter({ hasText: 'Windows' });
   await expect(carried).toContainText('Points');
