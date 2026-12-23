@@ -51,13 +51,6 @@ export const flags = {
       'Sending each member, once a day for each household as their quiet hours end, an e-mail with the notifications they get by e-mail, or by e-mail because push doesn’t reach them (ADR-0014 §5, clarification). The same-day e-mails go off with it. While it is off, what a morning e-mail already queued was to tell is dropped for good. What isn’t queued yet waits, and is e-mailed once the switch is on again, if it is under a day old.',
     owner: 'Jens',
   },
-  'email-change': {
-    kind: 'release',
-    description:
-      'Changing the account’s e-mail address on the security page, with one of its factors, confirmed by a link to the new one; the change is one-way (ADR-0010 §1, §2, ADR-0028 §1, §3). Held back until the operator can suspend an account (ADR-0018 §8, clarification): the notice to the previous address tells a head that their way back is a suspension (ADR-0028 §2).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   reminders: {
     kind: 'kill-switch',
     description:

@@ -76,6 +76,11 @@ an address after it was given up, with a job, a school, a provider or a domain.
 §1 and §2 record what the accepted ADRs already imply: ADR-0010 §1 and §8 and ADR-0018 §2 give the
 previous address no power over the account.
 
+> **Clarification (2026-12-23):** the notice's steps also say to make new recovery codes
+> ([ADR-0030](0030-recovery-codes-for-every-account.md) §1), after the passkeys and two-factor and
+> before changing the address back. Where it sends a head to the operator, it gives the account's id
+> as the reference to report it with. The id names nobody and gives no access.
+
 ### 3. Changing how an account signs in always asks for a factor
 
 - **Every change to an account's e-mail address, password, passkeys or two-factor settings asks for

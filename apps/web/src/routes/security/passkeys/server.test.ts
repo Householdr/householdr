@@ -49,7 +49,6 @@ const on = {
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
-  'email-change': false,
 };
 let next = 0;
 

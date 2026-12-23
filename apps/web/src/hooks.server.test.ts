@@ -153,7 +153,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
-      'email-change': false,
     });
   });
 
@@ -169,7 +168,6 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
-      'email-change': false,
     });
   });
 });
