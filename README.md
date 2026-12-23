@@ -22,9 +22,8 @@ service, and everything you need to host it yourself
 reviewed, and only accepted ADRs are built
 ([ADR-0022](docs/adr/0022-development-standards-and-adr-first.md)). Most of what a household would see
 is built: signing up, households and invitations, tasks and how heavy each is for whom, the weekly
-plan, balances, absences and notifications. A feature sits behind a release flag until it is released
-([ADR-0015](docs/adr/0015-feature-flags-and-experiments.md)), and some flags are still off: a feature
-reaches a release once its flag is removed or defaults to on.
+plan, balances, absences and notifications. A new feature sits behind a release flag until it is
+released ([ADR-0015](docs/adr/0015-feature-flags-and-experiments.md)).
 
 | Package | Holds |
 |---|---|
@@ -105,7 +104,8 @@ adds the accounts it signs in to, and drops it at the end. The worker sends its 
 [Mailpit](https://mailpit.axllent.org) on its default ports (SMTP on 1025, the web interface and API
 on 8025), where the tests read them: run it with
 `docker run -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.31.4`, the version CI uses, or its binary. The dev server
-(`pnpm --filter @householdr/web dev`) and the test build also have a pseudo-locale: with the cookie
+(`pnpm --filter @householdr/web dev`), which starts only with `DATABASE_URL`, `ORIGIN` and
+`SESSION_SECRET` set, and the test build also have a pseudo-locale: with the cookie
 `PARAGLIDE_LOCALE=en-XA`, all text from the message catalogue shows accented, longer and in
 brackets, so a hard-coded string or a layout too tight for longer languages stands out
 (ADR-0016 §5).

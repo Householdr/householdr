@@ -39,20 +39,23 @@ export function authContext(env: Environment = process.env): Promise<AuthContext
   return started;
 }
 
-/**
- * Refuses a session secret that is too short as the server starts, not at the first request that
- * needs it. One that isn't set yet is no reason not to start: see `authContext`.
- */
-export function checkSessionSecret(env: Environment = process.env) {
-  if (env.SESSION_SECRET) sessionSecret(env.SESSION_SECRET);
+/** The settings the server needs, and the optional ones that go together, as the instance sets them. */
+function settingsOf(env: Environment) {
+  const [url, baseUrl, secret] = ['DATABASE_URL', 'ORIGIN', 'SESSION_SECRET'].map((name) => {
+    const value = env[name];
+    if (!value) throw new Error(`Set ${name} (.env.example).`);
+    return value;
+  }) as [string, string, string];
+  sessionSecret(secret);
+  return { url, baseUrl, secret, terms: termsOf(env), totpKeys: totpKeysOf(env) };
 }
 
 /**
- * Refuses a mistake in the settings of the TOTP keys as the server starts too, and never repeats a
- * key. Neither set is no mistake: the instance then offers no two-factor (ADR-0017 §7).
+ * Refuses a setting that is missing or wrong as the server starts, not at the first request that
+ * needs it. It names the setting, never its value, and doesn't connect to the database.
  */
-export function checkTotpKeys(env: Environment = process.env) {
-  totpKeysOf(env);
+export function checkSettings(env: Environment = process.env) {
+  settingsOf(env);
 }
 
 /**
@@ -70,7 +73,7 @@ function termsOf(env: Environment): Terms | null {
 
 /**
  * The versioned keys that encrypt two-factor secrets (ADR-0017 §7; .env.example): both settings, or
- * neither. Without them nothing can encrypt or read those secrets, so two-factor can't be turned on.
+ * neither. Without them nothing can encrypt or read those secrets, so the instance then offers no two-factor.
  */
 function totpKeysOf(env: Environment): TotpKeys | undefined {
   const { TOTP_ENCRYPTION_KEYS: keys, TOTP_ENCRYPTION_KEY_CURRENT: current } = env;
@@ -84,14 +87,7 @@ function totpKeysOf(env: Environment): TotpKeys | undefined {
 }
 
 async function start(env: Environment): Promise<AuthContext> {
-  const [url, baseUrl, secret] = ['DATABASE_URL', 'ORIGIN', 'SESSION_SECRET'].map((name) => {
-    const value = env[name];
-    if (!value) throw new Error(`Set ${name} (.env.example).`);
-    return value;
-  }) as [string, string, string];
-  sessionSecret(secret);
-  const terms = termsOf(env);
-  const keys = totpKeysOf(env);
+  const { url, baseUrl, secret, terms, totpKeys: keys } = settingsOf(env);
   const logger = stdoutLogger();
   const { db, close } = await connect(url, (error) => {
     logger.error('database.connection-lost', {}, error);

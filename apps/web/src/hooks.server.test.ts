@@ -9,7 +9,7 @@ import {
 import { addTestChild, createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isHttpError, isRedirect, type RequestEvent } from '@sveltejs/kit';
 import type { CaughtError, Handle, ResolveOptions } from '@sveltejs/kit/hooks';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authenticate, flag, guard, handleError, harden, init, localise } from './hooks.server';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
@@ -53,8 +53,18 @@ const respond = (
 };
 
 describe('the start of the server', () => {
+  beforeEach(() => {
+    vi.stubEnv('DATABASE_URL', 'postgres://localhost/householdr');
+    vi.stubEnv('ORIGIN', 'https://householdr.example.org');
+    vi.stubEnv('SESSION_SECRET', 'a-secret-of-at-least-32-characters');
+  });
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it('stops on a setting it needs that is missing', () => {
+    vi.stubEnv('DATABASE_URL', '');
+    expect(() => init()).toThrow('Set DATABASE_URL (.env.example).');
   });
 
   it('stops on a session secret that is too short (SEC-1)', () => {

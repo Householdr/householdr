@@ -1,6 +1,6 @@
 import { breakConnections, serverDatabase } from '@householdr/auth/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { authContext, checkSessionSecret } from './auth';
+import { authContext, checkSettings } from './auth';
 
 describe('authContext (ADR-0008 §13)', () => {
   it('names a missing setting, and tries again on the next request', async () => {
@@ -10,19 +10,15 @@ describe('authContext (ADR-0008 §13)', () => {
     );
   });
 
-  it('refuses a session secret that is too short, at the start too (SEC-1)', async () => {
+  it('refuses a session secret that is too short (SEC-1)', async () => {
     const settings = {
       DATABASE_URL: 'postgres://localhost/householdr',
       ORIGIN: 'https://householdr.example.org',
       SESSION_SECRET: 'too short',
     };
-    const refused = 'Set SESSION_SECRET to at least 32 characters';
-    await expect(authContext(settings)).rejects.toThrow(refused);
-    expect(() => {
-      checkSessionSecret(settings);
-    }).toThrow(refused);
-    // Without one, the app starts: what needs it says so (CODE-20).
-    checkSessionSecret({});
+    await expect(authContext(settings)).rejects.toThrow(
+      'Set SESSION_SECRET to at least 32 characters',
+    );
   });
 
   it('takes the terms’ link and version together, or neither (ADR-0021 §5, clarification)', async () => {
@@ -89,5 +85,38 @@ describe('authContext (ADR-0008 §13)', () => {
       await context.db.$client.end();
       await close();
     }
+  });
+});
+
+describe('checkSettings (ADR-0008 §13)', () => {
+  // Nothing listens there, and it is never asked.
+  const settings = {
+    DATABASE_URL: 'postgres://localhost:9/householdr',
+    ORIGIN: 'https://householdr.example.org',
+    SESSION_SECRET: 'a-secret-of-at-least-32-characters',
+  };
+  const check = (env: Record<string, string | undefined>) => () => {
+    checkSettings(env);
+  };
+
+  it('takes the settings the server needs, without the optional ones', () => {
+    expect(check(settings)).not.toThrow();
+  });
+
+  it.each(['DATABASE_URL', 'ORIGIN', 'SESSION_SECRET'])('names %s when it is missing', (name) => {
+    for (const missing of [undefined, '']) {
+      expect(check({ ...settings, [name]: missing })).toThrow(
+        new Error(`Set ${name} (.env.example).`),
+      );
+    }
+  });
+
+  it.each([
+    ['TERMS_URL', 'https://householdr.example.org/terms'],
+    ['TERMS_VERSION', '2026-10-01'],
+  ])('refuses %s without the other, and doesn’t repeat it (ADR-0021 §5)', (name, value) => {
+    expect(check({ ...settings, [name]: value })).toThrow(
+      new Error('Set both TERMS_URL and TERMS_VERSION, or neither (.env.example).'),
+    );
   });
 });

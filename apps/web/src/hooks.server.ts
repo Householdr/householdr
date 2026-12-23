@@ -9,15 +9,14 @@ import {
   type ServerInit,
 } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
-import { authContext, checkSessionSecret, checkTotpKeys } from './lib/server/auth';
+import { authContext, checkSettings } from './lib/server/auth';
 import { testFlagsCookie, withForcedFlags } from './lib/server/forced-flags';
 import { reportContact } from './lib/server/report-contact';
 import { securityHeaders } from './security';
 
 /** Runs once, before the server takes requests: an error here stops it. */
 export const init: ServerInit = () => {
-  checkSessionSecret();
-  checkTotpKeys();
+  checkSettings();
   reportContact();
 };
 
