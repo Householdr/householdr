@@ -25,11 +25,16 @@ interface UnsubscribeContext {
 }
 
 /**
+ * Holds `account` before any of its links, as their foreign key holds it. Confirming a new address
+ * holds the account and then drops its links, so the other way round the two could wait for each
+ * other.
+ */
+const holdAccount = (tx: Transaction, account: string) =>
+  tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, account)).for('key share');
+
+/**
  * A new unsubscribe link's token for `account`, for an e-mail sent at `now` (ADR-0014 §6, ADR-0017
  * §4, clarifications): random, stored only as its hash, for 30 days. Expired ones go as it is made.
- * The account is held before any token, as the new token's foreign key holds it: confirming a new
- * address holds the account and then drops its tokens, so the other way round the two could wait for
- * each other.
  */
 export async function newUnsubscribeToken(
   tx: Transaction,
@@ -37,11 +42,7 @@ export async function newUnsubscribeToken(
   now: Temporal.Instant,
 ): Promise<string> {
   const at = new Date(now.epochMilliseconds);
-  await tx
-    .select({ id: accounts.id })
-    .from(accounts)
-    .where(eq(accounts.id, account))
-    .for('key share');
+  await holdAccount(tx, account);
   await tx.delete(unsubscribeTokens).where(lte(unsubscribeTokens.expiresAt, at));
   const token = randomBytes(32).toString('base64url');
   await tx.insert(unsubscribeTokens).values({
@@ -83,7 +84,7 @@ export async function unsubscribeLinkWorks(
 
 type UnsubscribeResult =
   | { ok: true }
-  /** Not a link that works: used already, older than 30 days, or never made. */
+  /** Not a link that works: used, older than 30 days, sent to an old address, or never made. */
   | { ok: false; error: 'expired' };
 
 /**
@@ -98,9 +99,13 @@ export async function unsubscribe(
   return context.db.transaction(async (tx): Promise<UnsubscribeResult> => {
     const account = await accountOf(tx, token, context.clock.now());
     if (account === null) return { ok: false, error: 'expired' };
-    await tx
+    await holdAccount(tx, account);
+    const used = await tx
       .delete(unsubscribeTokens)
-      .where(eq(unsubscribeTokens.tokenHash, hashOf(String(token))));
+      .where(eq(unsubscribeTokens.tokenHash, hashOf(String(token))))
+      .returning({ account: unsubscribeTokens.accountId });
+    // Used in the meantime, or dropped with the address it was sent to (ADR-0010 §1, ADR-0018 §2).
+    if (used.length === 0) return { ok: false, error: 'expired' };
     const saved = await savedOf(tx, account);
     const { channels, emailFallback } = withoutEmail(saved);
     const values = {

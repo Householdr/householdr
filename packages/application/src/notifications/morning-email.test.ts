@@ -353,6 +353,57 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
     expect(await unsubscribe(links, token)).toEqual({ ok: false, error: 'expired' });
   });
 
+  it('stops working with the address it was sent to, also while it is being used', async () => {
+    // Without choices of its own yet, the account's first ones are written here.
+    for (const saved of [false, true]) {
+      const { h, account, context, job } = await household();
+      if (saved) await choose(account, { channels: { 'plan.drafted': 'email' } });
+      h.clock.advance(h.clock.now().until(friday));
+      const token = (await prepareMorningEmail(context, job))?.unsubscribe;
+      const before = await savedOf(db, account);
+      const drop = 'delete from auth.unsubscribe_tokens where account_id = $1';
+      const changing = await db.$client.connect();
+      let using;
+      try {
+        // As confirming a new address does: the account, and then its links.
+        await changing.query('begin');
+        await changing.query('select from auth.accounts where id = $1 for update', [account]);
+        if (saved) await changing.query(drop, [account]);
+        using = unsubscribe({ db, clock: h.clock }, token);
+        await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+        if (!saved) await changing.query(drop, [account]);
+        await changing.query('commit');
+      } finally {
+        // Never back into the pool, in case its transaction is still open.
+        changing.release(true);
+      }
+      expect(await using).toEqual({ ok: false, error: 'expired' });
+      expect(await savedOf(db, account)).toEqual(before);
+    }
+  });
+
+  it('works for one of two presses at once', async () => {
+    const { h, account, context, job } = await household();
+    h.clock.advance(h.clock.now().until(friday));
+    const token = (await prepareMorningEmail(context, job))?.unsubscribe;
+    const holding = await db.$client.connect();
+    let both;
+    try {
+      await holding.query('begin');
+      await holding.query('select from auth.accounts where id = $1 for update', [account]);
+      both = Promise.all([1, 2].map(() => unsubscribe({ db, clock: h.clock }, token)));
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(2);
+      await holding.query('commit');
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      holding.release(true);
+    }
+    const results = await both;
+    expect(results).toContainEqual({ ok: true });
+    expect(results).toContainEqual({ ok: false, error: 'expired' });
+    expect((await savedOf(db, account)).emailFallback).toBe(false);
+  });
+
   it('works for 30 days from its e-mail, and never with a made-up token', async () => {
     const { h, account, context, job } = await household();
     await choose(account, { channels: { 'plan.drafted': 'email' } });
