@@ -46,6 +46,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'first-comparisons': {
+    kind: 'release',
+    description:
+      'The first round of the comparison game, offered to each member once their household has started (ADR-0007 §4).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'household-deletion': {
     kind: 'release',
     description:

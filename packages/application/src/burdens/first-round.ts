@@ -1,0 +1,186 @@
+import { comparisons, households, inHousehold, members, type Transaction } from '@householdr/db';
+import { can, firstRound, householdDate, inRandomOrder } from '@householdr/domain';
+import { eq } from 'drizzle-orm';
+import * as v from 'valibot';
+import type { HouseholdContext } from '../households/context';
+import type { Random } from '../ports';
+import { justTheName } from '../tasks/task-name';
+import { comparisonAnswer } from './answer-comparison';
+import type { ComparedTask } from './comparison-game';
+import { burdenTasks, memberBurdens } from './household-burdens';
+
+/**
+ * Where member `memberId`'s first round of the comparison game stands (ADR-0007 §4, clarification):
+ * what it asks next after the pairs `skipped` in a row, or null while there is nothing to ask. That
+ * is so once it is over, once they gave as many answers in the game itself, with fewer than two
+ * tasks, and until the household has started, as its tasks are still being chosen then.
+ */
+async function roundOf(tx: Transaction, context: HouseholdContext, memberId: string, skipped = 0) {
+  const [household] = await tx
+    .select({
+      name: households.name,
+      timeZone: households.timeZone,
+      firstPlanWeek: households.firstPlanWeek,
+    })
+    .from(households);
+  if (!household) throw new Error('The household of a member is gone.');
+  const [member] = await tx
+    .select({ over: members.firstRoundOver })
+    .from(members)
+    .where(eq(members.id, memberId));
+  const over = member?.over ?? true;
+  if (over || household.firstPlanWeek === null) {
+    return {
+      household: household.name,
+      over,
+      tasks: [],
+      estimates: new Map(),
+      answers: [],
+      next: null,
+    };
+  }
+  const tasks = await burdenTasks(tx, householdDate(context.clock.now(), household.timeZone));
+  const { estimates, answers } = await memberBurdens(tx, memberId, tasks);
+  const next = firstRound(estimates, answers, skipped);
+  return { household: household.name, over, tasks, estimates, answers, next };
+}
+
+/** Whether the member is offered their first round now (ADR-0007 §4, clarification). */
+export async function isFirstRoundOffered(context: HouseholdContext): Promise<boolean> {
+  const self = context.member;
+  if (!can(self, { action: 'comparison.play', member: self })) return false;
+  return inHousehold(context.db, context.householdId, async (tx) => {
+    const { next } = await roundOf(tx, context, self.id);
+    return next !== null;
+  });
+}
+
+/** How many pairs were skipped in a row, none unless said (CODE-12). */
+const fields = v.object({
+  skipped: v.optional(v.pipe(v.number(), v.safeInteger(), v.minValue(0)), 0),
+});
+
+type FirstRoundResult =
+  | {
+      ok: true;
+      /** The household's name. */
+      household: string;
+      skipped: number;
+      /** The two tasks to ask about, in the order to show them, or null once the round is over. */
+      next: {
+        pair: readonly [ComparedTask, ComparedTask];
+        /** Which question it is, from 1, and of how many. */
+        question: number;
+        questions: number;
+      } | null;
+    }
+  /** Only a member with an account plays (ADR-0018 §4). */
+  | { ok: false; error: 'not-allowed' }
+  | { ok: false; error: 'invalid' }
+  /** It isn't over, but there is nothing to ask now, so it isn't offered either. */
+  | { ok: false; error: 'nothing-to-ask' };
+
+/**
+ * What the member's first round of the comparison game asks next (ADR-0007 §4), in a random order as
+ * in the game (ADR-0003 §3a, clarification). It never gives back what they answered.
+ */
+export async function viewFirstRound(
+  context: HouseholdContext & { random: Random },
+  input: unknown,
+): Promise<FirstRoundResult> {
+  const self = context.member;
+  if (!can(self, { action: 'comparison.play', member: self })) {
+    return { ok: false, error: 'not-allowed' };
+  }
+  const parsed = v.safeParse(fields, input);
+  if (!parsed.success) return { ok: false, error: 'invalid' };
+  const { skipped } = parsed.output;
+  return inHousehold(context.db, context.householdId, async (tx): Promise<FirstRoundResult> => {
+    const { household, over, tasks, next } = await roundOf(tx, context, self.id, skipped);
+    if (over) return { ok: true, household, skipped, next: null };
+    if (!next) return { ok: false, error: 'nothing-to-ask' };
+    const [first, second] = inRandomOrder(next.pair, context.random.next()).map((id) => {
+      const task = tasks.find((one) => one.id === id);
+      if (!task) throw new Error('The round asks about a task it was not given.');
+      return { id, ...justTheName(task) };
+    });
+    if (!first || !second) throw new Error('A pair is two tasks.');
+    const { question, questions } = next;
+    return { ok: true, household, skipped, next: { pair: [first, second], question, questions } };
+  });
+}
+
+type AnswerFirstRoundResult =
+  | { ok: true }
+  /** Only a member with an account plays (ADR-0018 §4). */
+  | { ok: false; error: 'not-allowed' }
+  /** Not two different tasks of the household that the game compares, one of them chosen. */
+  | { ok: false; error: 'invalid' };
+
+/**
+ * Records an answer in the member's first round, as evidence of their own like any in the game
+ * (ADR-0003 §3a), and ends the round with the last one (ADR-0007 §4, clarification). An answer sent
+ * twice, or once the round is over, changes nothing. No event, notification or log entry tells of it
+ * (ADR-0003 §5).
+ */
+export async function answerFirstRound(
+  context: HouseholdContext,
+  input: unknown,
+): Promise<AnswerFirstRoundResult> {
+  const self = context.member;
+  if (!can(self, { action: 'comparison.play', member: self })) {
+    return { ok: false, error: 'not-allowed' };
+  }
+  const parsed = v.safeParse(comparisonAnswer, input);
+  if (!parsed.success) return { ok: false, error: 'invalid' };
+  const {
+    tasks: [first, second],
+    harder,
+  } = parsed.output;
+  const easier = harder === first ? second : first;
+  const { householdId } = context;
+  return inHousehold(context.db, householdId, async (tx): Promise<AnswerFirstRoundResult> => {
+    // One answer at a time, so that one sent twice counts once.
+    await tx
+      .select({ id: members.id })
+      .from(members)
+      .where(eq(members.id, self.id))
+      .for('no key update');
+    const { tasks, estimates, answers, next } = await roundOf(tx, context, self.id);
+    if (!next) return { ok: true };
+    if (![harder, easier].every((id) => tasks.some((task) => task.id === id))) {
+      return { ok: false, error: 'invalid' };
+    }
+    const pair = [harder, easier];
+    if (answers.some((one) => pair.includes(one.harder) && pair.includes(one.easier))) {
+      return { ok: true };
+    }
+    await tx.insert(comparisons).values({
+      householdId,
+      memberId: self.id,
+      harderTaskId: harder,
+      easierTaskId: easier,
+      answeredAt: new Date(context.clock.now().epochMilliseconds),
+    });
+    if (!firstRound(estimates, [...answers, { harder, easier }])) await endRound(tx, self.id);
+    return { ok: true };
+  });
+}
+
+/**
+ * Skips the member's first round, or what is left of it: it isn't offered again (ADR-0007 §4,
+ * clarification). What they answered stays, and so does the game.
+ */
+export async function skipFirstRound(
+  context: HouseholdContext,
+): Promise<{ ok: true } | { ok: false; error: 'not-allowed' }> {
+  const self = context.member;
+  if (!can(self, { action: 'comparison.play', member: self })) {
+    return { ok: false, error: 'not-allowed' };
+  }
+  await inHousehold(context.db, context.householdId, (tx) => endRound(tx, self.id));
+  return { ok: true };
+}
+
+const endRound = (tx: Transaction, memberId: string) =>
+  tx.update(members).set({ firstRoundOver: true }).where(eq(members.id, memberId));
