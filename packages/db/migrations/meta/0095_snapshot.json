@@ -1,5 +1,5 @@
 {
-  "id": "1a2c9ae4-05e5-42fd-8c4d-d43358b7be68",
+  "id": "e919bd4a-8d38-4121-9a3b-56ef08f39b7c",
   "prevId": "646f7fb2-0b9c-44f0-86c0-f7cbcc645e3d",
   "version": "7",
   "dialect": "postgresql",
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'approval.changed')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -285,7 +285,7 @@
         },
         "activity_log_subject": {
           "name": "activity_log_subject",
-          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked', 'balance.corrected', 'approval.changed')"
+          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked', 'balance.corrected')"
         },
         "activity_log_set_before_start": {
           "name": "activity_log_set_before_start",
@@ -947,12 +947,6 @@
           "type": "double precision",
           "primaryKey": false,
           "notNull": true
-        },
-        "approval": {
-          "name": "approval",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -1028,10 +1022,6 @@
         "completion_credits_points": {
           "name": "completion_credits_points",
           "value": "\"completion_credits\".\"points\" >= 0"
-        },
-        "completion_credits_approval": {
-          "name": "completion_credits_approval",
-          "value": "\"completion_credits\".\"approval\" in ('pending', 'late')"
         }
       },
       "isRLSEnabled": false
@@ -1893,13 +1883,6 @@
           "notNull": true,
           "default": false
         },
-        "needs_approval": {
-          "name": "needs_approval",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "version": {
           "name": "version",
           "type": "integer",
@@ -2047,10 +2030,6 @@
         "members_former": {
           "name": "members_former",
           "value": "\"members\".\"left_at\" is null or (\"members\".\"account_id\" is null and \"members\".\"share_percent\" is null)"
-        },
-        "members_needs_approval": {
-          "name": "members_needs_approval",
-          "value": "not \"members\".\"needs_approval\" or (\"members\".\"role\" = 'child' and \"members\".\"left_at\" is null)"
         },
         "members_former_account": {
           "name": "members_former_account",
@@ -2352,7 +2331,7 @@
       "checkConstraints": {
         "notifications_kind": {
           "name": "notifications_kind",
-          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'reminder.due')"
+          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'reminder.due')"
         },
         "notifications_week": {
           "name": "notifications_week",
@@ -2376,7 +2355,7 @@
         },
         "notifications_subject_id": {
           "name": "notifications_subject_id",
-          "value": "\"notifications\".\"kind\" in ('membership.ended', 'guardianship.ended') or \"notifications\".\"subject_id\" is null"
+          "value": "\"notifications\".\"kind\" in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or \"notifications\".\"subject_id\" is null"
         },
         "notifications_in_app_only": {
           "name": "notifications_in_app_only",
@@ -4902,7 +4881,7 @@
       "checkConstraints": {
         "notification_preferences_channels": {
           "name": "notification_preferences_channels",
-          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
+          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
         },
         "notification_preferences_quiet_hours": {
           "name": "notification_preferences_quiet_hours",

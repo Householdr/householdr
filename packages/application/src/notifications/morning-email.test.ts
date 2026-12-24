@@ -543,6 +543,7 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
       'plan.drafted': 'app',
       approvals: 'push',
       head: 'push',
+      'came-of-age': 'push',
       'plan.published': 'push',
       reminders: 'push',
       'plan.changed': 'push',

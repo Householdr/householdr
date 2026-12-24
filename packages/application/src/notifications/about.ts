@@ -39,10 +39,10 @@ export type TaskWindow = TaskName & { start: Temporal.Instant; end: Temporal.Ins
  * only the task they offered: never who was on the other side, so never that they left, nor why
  * (ADR-0018 §8). That a member is no longer in the household names them as the household's history
  * does, none for a former member who didn't choose their name (ADR-0014 §2, clarification), and so
- * does the end of a guardianship the member whose profile became an adult's (ADR-0029). Being
- * named or proposed as head needs nothing more: the reader is who was. Nor does what waits for
- * approval, which the page it leads to shows. A reminder names the reader's tasks to do, soonest
- * due first, and by when: none if they were removed since.
+ * does the end of a guardianship the member whose profile became an adult's (ADR-0029), and turning
+ * 18 who did (ADR-0010 §7). Being named or proposed as head needs nothing more: the reader is who
+ * was. Nor does what waits for approval, which the page it leads to shows. A reminder names the
+ * reader's tasks to do, soonest due first, and by when: none if they were removed since.
  */
 export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDateTime> =
   | { kind: 'plan.drafted' | 'plan.published'; week: PlanDays<Day> }
@@ -50,7 +50,10 @@ export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDat
   | (SwapAbout<Day> & { kind: 'swap.proposed'; applies: boolean })
   | (SwapAbout<Day> & { kind: 'swap.accepted' | 'swap.declined' })
   | { kind: 'swap.closed'; week: PlanDays<Day>; give: TaskName }
-  | { kind: 'membership.ended' | 'guardianship.ended'; member: string | null }
+  | {
+      kind: 'membership.ended' | 'guardianship.ended' | 'member.came-of-age';
+      member: string | null;
+    }
   | { kind: 'head.named' | 'head.proposed' | 'completion.waiting' }
   | { kind: 'reminder.due'; tasks: RemindedTask<Time>[] };
 
@@ -266,7 +269,8 @@ export async function aboutEach<Row extends Stored>(
       case 'plan.changed':
         return { ...row, about: { kind, week: daysOf(row), count: row.changed?.length ?? 0 } };
       case 'membership.ended':
-      case 'guardianship.ended': {
+      case 'guardianship.ended':
+      case 'member.came-of-age': {
         // Their profile is gone if they had nothing to keep, as the history has it (ADR-0012 §6).
         const member = row.subjectId === null ? null : (nameOf.get(row.subjectId) ?? null);
         return { ...row, about: { kind, member } };

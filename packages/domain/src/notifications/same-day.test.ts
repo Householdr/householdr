@@ -37,6 +37,7 @@ describe('mayNeedSameDay (ADR-0014 §5, clarification)', () => {
       'head.proposed',
       'membership.ended',
       'guardianship.ended',
+      'member.came-of-age',
       'completion.waiting',
       'reminder.due',
     ] as const) {

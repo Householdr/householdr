@@ -45,6 +45,7 @@ const fields = v.object({
   'plan.drafted': channel,
   approvals: channel,
   head: channel,
+  'came-of-age': channel,
   quietStart: timeOfDay,
   quietEnd: timeOfDay,
   emailFallback: v.boolean(),

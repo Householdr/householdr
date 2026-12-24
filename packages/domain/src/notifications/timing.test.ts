@@ -328,6 +328,8 @@ describe('channelsFor (ADR-0014 §3, §5)', () => {
     expect(channelsFor('plan.published', without)).toEqual({ push: false, email: true });
     // A draft ready for review has no e-mail in the catalogue (§2).
     expect(channelsFor('plan.drafted', without)).toEqual({ push: false, email: false });
+    // Nor has a member who turned 18.
+    expect(channelsFor('member.came-of-age', without)).toEqual({ push: false, email: false });
     expect(channelsFor('completion.waiting', without)).toEqual({ push: false, email: false });
     // Being named head falls back, as the catalogue says.
     expect(channelsFor('head.named', without)).toEqual({ push: false, email: true });

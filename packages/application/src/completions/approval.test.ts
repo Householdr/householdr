@@ -9,10 +9,11 @@ import {
   tasks,
   type Database,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { announcements, testDatabase } from '@householdr/db/testing';
 import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdExport } from '../accounts/export-household';
+import { makeGrownAdultsIn } from '../households/coming-of-age';
 import type { HouseholdContext } from '../households/context';
 import { correctProfile } from '../households/correct-profile';
 import { membership } from '../households/membership';
@@ -35,9 +36,10 @@ import { viewApprovals } from './view-approvals';
 // data (TEST-8).
 
 let db: Database;
+let url: string;
 let close: () => Promise<void>;
 beforeAll(async () => {
-  ({ db, close } = await testDatabase());
+  ({ db, url, close } = await testDatabase());
 });
 afterAll(() => close());
 
@@ -334,6 +336,48 @@ describe('when approval ends otherwise (ADR-0006 §4, clarification)', () => {
     ).toEqual(ok);
     expect(await credits(h, completion)).toEqual({ Lou: null });
     expect(await credits(h, await done(h, h.adult, { doers: [h.lou] }))).toEqual({ Lou: null });
+  });
+
+  it('credits a child who turns 18 for what waits, and tells nobody of that (ADR-0010 §7)', async () => {
+    /** What both weeks change Kim's balance by, who turns 18 in the second, after a task in each. */
+    const turning18 = async (on: boolean) => {
+      const h = await household({ on });
+      const first = await done(h, h.child);
+      await h.publish(week2);
+      at(h, begins2);
+      const before = (await settled(h, week1)) ?? 0;
+      const second = await done(h, h.child, { week: week2 });
+      await h.inIt((tx) =>
+        tx.update(members).set({ birthDate: '2008-10-19' }).where(eq(members.id, h.kim)),
+      );
+      const waiting = on ? { Kim: 'pending' } : { Kim: null };
+      expect([await credits(h, first), await credits(h, second)]).toEqual([waiting, waiting]);
+      const log = () => h.inIt((tx) => tx.select().from(activityLog));
+      const written = await log();
+      const told = () =>
+        h.inIt((tx) =>
+          tx.select({ id: notifications.id, kind: notifications.kind }).from(notifications),
+        );
+      const before18 = (await told()).map(({ id }) => id);
+      const listening = await announcements(url);
+      try {
+        const work = () => makeGrownAdultsIn({ db, clock: h.clock }, h.householdId);
+        expect(await listening.during(work)).toEqual([]);
+      } finally {
+        await listening.close();
+      }
+      const [kim] = await h.inIt((tx) => tx.select().from(members).where(eq(members.id, h.kim)));
+      expect(kim).toMatchObject({ role: 'adult', needsApproval: false });
+      expect(await credits(h, first)).toEqual({ Kim: on ? 'late' : null });
+      expect(await credits(h, second)).toEqual({ Kim: null });
+      expect(await log()).toEqual(written);
+      const news = (await told()).filter(({ id }) => !before18.includes(id));
+      // That they turned 18, and nothing of what was approved.
+      expect(news.map(({ kind }) => kind)).toEqual(['member.came-of-age']);
+      at(h, begins3);
+      return before + ((await settled(h, week2)) ?? 0);
+    };
+    expect(await turning18(true)).toBe(await turning18(false));
   });
 
   it('counts what a removed child did last week, also when they owe nothing any more', async () => {

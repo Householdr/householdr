@@ -23,6 +23,7 @@ describe('defaultPreferences (ADR-0014 §2–§5)', () => {
       'plan.drafted': 'push',
       approvals: 'push',
       head: 'push',
+      'came-of-age': 'push',
     });
     expect(defaultPreferences.quietHours.start.toString()).toBe('21:30:00');
     expect(defaultPreferences.quietHours.end.toString()).toBe('07:30:00');
@@ -41,6 +42,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
     expect(categoryOf('swap.closed')).toBe('swaps');
     expect(categoryOf('head.named')).toBe('head');
     expect(categoryOf('head.proposed')).toBe('head');
+    expect(categoryOf('member.came-of-age')).toBe('came-of-age');
     expect(categoryOf('completion.waiting')).toBe('approvals');
     expect(categoryOf('reminder.due')).toBe('reminders');
   });
@@ -60,6 +62,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
       'plan.drafted',
       'approvals',
       'head',
+      'came-of-age',
     ]);
     expect(Object.keys(defaultPreferences.channels).sort()).toEqual(
       notificationCategories.toSorted(),
@@ -77,6 +80,7 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
       'plan.drafted': 'app',
       approvals: 'app',
       head: 'email',
+      'came-of-age': 'app',
     } as const;
     expect(channelsWith(chosen)).toEqual(chosen);
   });
@@ -90,6 +94,7 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
       'plan.drafted': 'push',
       approvals: 'push',
       head: 'push',
+      'came-of-age': 'push',
     });
     expect(channelsWith({})).toEqual(defaultPreferences.channels);
   });
@@ -119,6 +124,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
         'plan.drafted': 'email',
         approvals: 'email',
         head: 'push-and-email',
+        'came-of-age': 'email',
       } as const,
       emailFallback: true,
     };
@@ -132,6 +138,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
         'plan.drafted': 'app',
         approvals: 'app',
         head: 'push',
+        'came-of-age': 'app',
       },
       emailFallback: false,
     });

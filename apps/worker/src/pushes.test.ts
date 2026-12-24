@@ -215,6 +215,22 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     );
   });
 
+  it('says of a member who turned 18 only that their profile changed, not their age', () => {
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
+    const about = { kind: 'member.came-of-age' as const, member: 'Kim' };
+    expect(pushContent({ ...push, about }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'Kim’s profile changed.',
+      path: '/households/h-1',
+    });
+  });
+
   it('tells an adult named head so, leading to the household’s page, where they are asked', () => {
     const push = {
       account: 'a',
