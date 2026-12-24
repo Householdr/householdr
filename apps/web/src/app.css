@@ -68,6 +68,19 @@
   }
 }
 
+/*
+ * A window with room for a bar beside what someone is doing: not a phone on its side or a window
+ * zoomed in far. In `rem`, so it also counts a larger text size set in the browser (UI-7).
+ */
+@custom-variant roomy (@media (min-width: 20rem) and (min-height: 30rem));
+
+/* What gets the focus stays clear of the bar at the bottom while it is there (UI-7). */
+html:has([data-live-waiting]) {
+  @variant roomy {
+    scroll-padding-bottom: 10rem;
+  }
+}
+
 @theme inline {
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -100,8 +113,21 @@
   * {
     @apply border-border outline-ring;
   }
+  /*
+   * A word longer than its line breaks rather than making the page scroll sideways, as long Dutch
+   * words would at 320 px with text at 200% (UI-16). Not `anywhere`, which also squeezes columns
+   * until words that fit break, nor `hyphens: auto`, which splits words that fit on the next line.
+   */
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background wrap-break-word text-foreground;
+  }
+  /*
+   * Links and labels are often a row of their own (UI-8), whose text shrinks below its longest word
+   * only with `anywhere`. They stand in no column that it could squeeze.
+   */
+  a,
+  label {
+    @apply wrap-anywhere;
   }
   /* The system's own fonts: nothing to download, and familiar on every device. */
   html {

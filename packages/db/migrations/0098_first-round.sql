@@ -1,0 +1,1 @@
+ALTER TABLE "members" ADD COLUMN "first_round_over" boolean DEFAULT false NOT NULL;

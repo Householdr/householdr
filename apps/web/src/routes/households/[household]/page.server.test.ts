@@ -135,6 +135,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
     const membership = await founded();
     const flags = { onboarding: true, 'two-factor': false };
     expect(await opened({ flags, membership })).toEqual({
+      live: ['household'],
       name: 'Ash Lane',
       members: [
         {
@@ -149,6 +150,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
           proposable: false,
           headProposal: null,
           unlinkable: false,
+          firstRound: null,
         },
       ],
       mayAddMembers: false,
@@ -170,6 +172,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       steppedDown: false,
       restored: false,
       you: membership.member.id,
+      firstRound: false,
     });
   });
 

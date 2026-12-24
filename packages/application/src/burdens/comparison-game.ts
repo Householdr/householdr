@@ -74,7 +74,7 @@ export async function comparisonGame(
     const today = context.clock.now().toZonedDateTimeISO(household.timeZone).toPlainDate();
     const rows = await burdenTasks(tx, today);
     // The member's own answers only, never another's (ADR-0003 §5, ADR-0018 §4).
-    const { estimates, answered } = await memberBurdens(tx, self.id, rows);
+    const { estimates, answers } = await memberBurdens(tx, self.id, rows);
     const named = new Map(rows.map((row) => [row.id, namedTask(row)]));
     const ids = nextPair(estimates, skipped);
     const shown = ids && inRandomOrder(ids, context.random.next());
@@ -90,7 +90,7 @@ export async function comparisonGame(
       household: household.name,
       pair: first && second ? ([first, second] as const) : null,
       skipped,
-      answered: answered > 0,
+      answered: answers.length > 0,
       hardestFirst,
     };
   });

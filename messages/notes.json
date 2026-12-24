@@ -1766,6 +1766,86 @@
     "note": "Link from the comparison game back to the household's page. {household} is the household's name.",
     "needsReview": ["nl"]
   },
+  "first-round.offer": {
+    "note": "On the household's page, under the heading comparisons.title: offers a new member a first round of about ten questions about which of two tasks is harder. Children read it too, so keep it simple. Later means through the link comparisons.title, as this isn't offered again.",
+    "needsReview": ["nl"]
+  },
+  "first-round.start": {
+    "note": "Button that starts the first round of questions about which of two tasks is harder.",
+    "needsReview": ["nl"]
+  },
+  "first-round.skip": {
+    "note": "Button beside 'Answer the questions'. The questions aren't offered again after it.",
+    "needsReview": ["nl"]
+  },
+  "first-round.intro": {
+    "note": "Above the first round's question and its two buttons with tasks. Children read it too, so keep it simple.",
+    "needsReview": ["nl"]
+  },
+  "first-round.progress": {
+    "note": "How far someone is in the first round: {question} is a number from 1, {questions} how many there are, at most 10.",
+    "needsReview": ["nl"]
+  },
+  "first-round.skip-rest": {
+    "note": "Button that ends the first round early. What was answered stays. The button above it, 'Skip this one', skips only this question.",
+    "needsReview": ["nl"]
+  },
+  "first-round.done-title": {
+    "note": "Heading once someone answered the last question of their first round. Children read it too.",
+    "needsReview": ["nl"]
+  },
+  "first-round.done": {
+    "note": "Below 'That's it, thank you!'. Never say what was answered.",
+    "needsReview": ["nl"]
+  },
+  "first-round.more": {
+    "note": "Link from the end of the first round to the page comparisons.title, where someone can go on for as long as they like.",
+    "needsReview": ["nl"]
+  },
+  "first-round.child-start": {
+    "note": "Link for a head, below a child without an account, to the page first-round.hand-over-title. {name} is the child's name.",
+    "needsReview": ["nl"]
+  },
+  "first-round.child-done": {
+    "note": "Below a child's name, for heads: the child did the first round of questions about which task is harder. Heads never see the answers.",
+    "needsReview": ["nl"]
+  },
+  "first-round.hand-over-page-title": {
+    "note": "Browser tab title. {name} is a child's name. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "first-round.hand-over-title": {
+    "note": "Heading of the page where a head gives their phone or tablet to a child without an account, for a few questions.",
+    "needsReview": ["nl"]
+  },
+  "first-round.hand-over": {
+    "note": "Explains to a head what happens when they hand the device to the child {name}. No pronoun for the child.",
+    "needsReview": ["nl"]
+  },
+  "first-round.hand-over-start": {
+    "note": "Button for the head: the next page is for the child.",
+    "needsReview": ["nl"]
+  },
+  "first-round.child-page-title": {
+    "note": "Browser tab title of the questions a child answers on a head's device. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "first-round.child-title": {
+    "note": "Heading of the questions a child answers on a head's device. Children read it, so keep it simple.",
+    "needsReview": ["nl"]
+  },
+  "first-round.stop": {
+    "note": "Button with which a child stops answering the questions early.",
+    "needsReview": ["nl"]
+  },
+  "first-round.give-back": {
+    "note": "Below 'That's it, thank you!', for a child who answered the questions on a head's device.",
+    "needsReview": ["nl"]
+  },
+  "first-round.have-back": {
+    "note": "Button for the head, once the child gave the device back. It leads to the household's page.",
+    "needsReview": ["nl"]
+  },
   "availability.page-title": {
     "note": "Browser tab title of the page that shows who in the household is away when. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
@@ -5614,6 +5694,26 @@
     "note": "For children, under a heading that says it is about iPhones and iPads.",
     "needsReview": ["nl"]
   },
+  "live.done": {
+    "note": "Announced to screen readers only, on the open plan, when someone else marks a task done. {task} is its name, {doers} one or more names, or “you” when someone marked it done for the reader.",
+    "needsReview": ["nl"]
+  },
+  "live.done-several": {
+    "note": "As live.done, for several tasks at once, so {count} is always 2 or more.",
+    "needsReview": ["nl"]
+  },
+  "live.plan-changed": {
+    "note": "Announced to screen readers only, on the open plan, when a plan was published, or tasks changed hands, were added or went. Never what, why or whose doing it was (ADR-0019 §1).",
+    "needsReview": ["nl"]
+  },
+  "live.waiting": {
+    "note": "In a bar at the bottom of an open page, while someone fills in a form on it, has a choice open or has the pointer on a list, when something on it changed or may have (ADR-0019 §4).",
+    "needsReview": ["nl"]
+  },
+  "live.load": {
+    "note": "Button in that bar, which loads the page anew without what was filled in.",
+    "needsReview": ["nl"]
+  },
   "correct-balance.page-title": {
     "note": "Browser tab title of the page where a head corrects a member's balance (ADR-0002 §7). Householdr is the product name, not translated.",
     "needsReview": ["nl"]
@@ -5908,6 +6008,18 @@
   },
   "security.confirmed-household": {
     "note": "Status message after that.",
+    "needsReview": ["nl"]
+  },
+  "tasks.burden": {
+    "note": "Label of a number field on the page where a head changes a task (ADR-0003 §3c): a factor, 1 for an average task. Hard as in tiring or unpleasant, apart from how long it takes. Also its label in the task's details.",
+    "needsReview": ["nl"]
+  },
+  "tasks.burden-hint": {
+    "note": "Hint under the field tasks.burden. A task's length is counted separately, so the number leaves it out (ADR-0001 §5).",
+    "needsReview": ["nl"]
+  },
+  "tasks.invalid-burden": {
+    "note": "Why the field tasks.burden was refused. Write 0.2 with the decimal mark of the language.",
     "needsReview": ["nl"]
   },
   "home.closed-title": {
