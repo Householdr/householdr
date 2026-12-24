@@ -279,7 +279,8 @@ any more then, and it is deleted 14 days later.
 **Someone who is suspended** can't leave a household, delete their account or download their data in the
 app, but can ask you to ([ADR-0018](adr/0018-household-safety.md) §2). Do it once you are certain who
 asks, within a month ([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). These refuse an account
-that isn't suspended, as its holder does this in the app:
+that isn't suspended, as its holder does this in the app, except `data` for
+[a child's account](#the-data-of-a-childs-account):
 
 ```sh
 docker compose exec worker /nodejs/bin/node build/operator.js leave --account <id> --household <id>
@@ -297,6 +298,25 @@ when it is done.
 
 The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
 to the account's address, and then delete it.
+
+### The data of a child's account
+
+A child whose parents or guardians run their account can't download its data, and neither can they, so
+a guardian can ask you for it ([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). Once you are
+certain that it is a guardian who asks, this lists the children whose accounts they guard:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select c.id as account, c.name from auth.account_guardians g
+  join auth.accounts c on c.id = g.child_id join auth.accounts a on a.id = g.guardian_id
+  where a.email = 'person@example.org'"
+```
+
+`data --account <id>`, as above, then works without a suspension, and the child stays signed in. Look
+through the file before you hand it over, in the same way. If it has a household this guardian isn't
+in, take that one out: they see nothing of it in the app either
+([ADR-0018](adr/0018-household-safety.md) §6). Note the date, the account, who asked and why, as the
+app keeps no record of it.
 
 ## Signing everyone out
 
@@ -389,8 +409,36 @@ It must say `UPDATE 1`. An error about a duplicate means that the new guardian i
 delete that one row instead, with `delete from profile_guardians` and the same `where`. The child's
 profile in another household and other children have rows of their own.
 
-Note the date, the three ids and which evidence you saw. The new guardian then makes the change in the
-app, as a head.
+### When the child has an account
+
+A child with a device of their own can have an account, which their guardians run. Move the guardianship
+of **both**: each profile, as above, and the account. This lists the accounts someone guards:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select c.id as account, c.name, g.guardian_id as guardian from auth.account_guardians g
+  join auth.accounts c on c.id = g.child_id join auth.accounts a on a.id = g.guardian_id
+  where a.email = 'person@example.org'"
+```
+
+And this moves the guardianship of one:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  update auth.account_guardians set guardian_id = '<account of the new guardian>'
+  where child_id = '<account of the child>' and guardian_id = '<account of the old guardian>'"
+```
+
+Here too it must say `UPDATE 1`. After an error about a duplicate, delete that one row instead, with
+`delete from auth.account_guardians` and the same `where`. The child stays signed in on their devices.
+The new guardian needs a passkey or two-factor authentication to see those and sign them out, on the
+page **Your children's devices**. A child who has made the account their own has no guardians on it, only
+on their profile.
+
+### Afterwards
+
+Note the date, the ids and which evidence you saw. The new guardian then makes the change in the app: to
+a profile as a head.
 
 ## Upgrading
 

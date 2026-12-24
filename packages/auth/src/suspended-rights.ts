@@ -16,7 +16,8 @@ import { theAccount } from './suspension';
 
 // What the operator does for someone whose account is suspended, once it is certain who asks: leave a
 // household, delete the account, or get its data (ADR-0018 §2, clarification), by the use cases the
-// app itself has for them. Anyone else does these in the app.
+// app itself has for them. Anyone else does these in the app, but for the data of a child's managed
+// account (ADR-0012 §6, clarification).
 
 interface RightsContext {
   db: Database;
@@ -144,13 +145,20 @@ export async function deleteForSuspended(
   return { ok: true, accountId: account.id, households, unguarded: page.children.length };
 }
 
-/** The data of the suspended account that `input` names, as *Download my data* holds it (ADR-0012 §6). */
-export async function exportForSuspended(
+/**
+ * The data of the account that `input` names, as *Download my data* holds it (ADR-0012 §6): of one
+ * that is suspended, or managed, whose data nobody downloads in the app (§6, clarification).
+ */
+export async function exportByOperator(
   context: RightsContext & { templateName: TemplateName },
   input: unknown,
 ) {
-  const account = await suspendedAccount(context.db, input);
-  if (!account.ok) return account;
+  const named = v.safeParse(accountNamed, input);
+  const account = named.success ? await theAccount(context.db, named.output) : undefined;
+  if (!account) return { ok: false as const, error: 'not-found' as const };
+  if (!account.suspended && !account.managed) {
+    return { ok: false as const, error: 'not-suspended' as const };
+  }
   const data = await accountExport(context, account.id);
   return data ? { ok: true as const, data } : { ok: false as const, error: 'not-found' as const };
 }

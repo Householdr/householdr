@@ -12,7 +12,7 @@ import {
 } from '@householdr/application';
 import {
   deleteForSuspended,
-  exportForSuspended,
+  exportByOperator,
   leaveForSuspended,
   liftSuspension,
   signOutEveryone,
@@ -27,7 +27,7 @@ const usage = `Usage:
   close --household <id> [--confirm]
   leave <suspended account> --household <id> [--show-name] [--confirm]
   delete <suspended account> [--show-name] [--confirm]
-  data <suspended account>
+  data <suspended or child's managed account>
   sign-out-everyone [--confirm]
 <account> is --account <id> or --email <address>, one of the two.
 Without --confirm, suspend, close, leave, delete and sign-out-everyone only show what they would do.`;
@@ -93,7 +93,7 @@ export async function operate(context: OperatorContext, args: string[]): Promise
   if (command === 'leave' || command === 'delete') return end(context, command, values);
   if (command === 'sign-out-everyone') return signOutAll(context, values);
   if (command === 'data') {
-    const result = await exportForSuspended({ ...context, templateName }, values);
+    const result = await exportByOperator({ ...context, templateName }, values);
     return result.ok
       ? { ok: true, lines: [JSON.stringify(result.data, null, 2)] }
       : refused(`Refused: ${result.error}`);

@@ -123,5 +123,5 @@ export {
   type SignOutDeviceResult,
 } from './sessions';
 export { signOutEveryone } from './sign-out-everyone';
-export { deleteForSuspended, exportForSuspended, leaveForSuspended } from './suspended-rights';
+export { deleteForSuspended, exportByOperator, leaveForSuspended } from './suspended-rights';
 export { deleteOldSuspensions, liftSuspension, suspendAccount, useAccount } from './suspension';

@@ -365,6 +365,10 @@ A child can take part in three ways, in increasing independence:
 - A **family device** (a shared tablet) can hold the sessions of several children; switching between
   them is a tap. By approving a shared device, the guardian accepts that the children on it can open
   each other's view; completions still record who logged them.
+
+  > **Not built yet (2026-12-24):** one device holds one session. To change to another child, the one
+  > who is signed in signs out, and the other signs in with their passkey or is approved again.
+
 - Guardians see the child's devices and can sign any of them out. Two-factor is not offered: guardians
   are the recovery path.
 - Guardians set the account's notification preferences
@@ -483,6 +487,10 @@ A child can take part in three ways, in increasing independence:
   each can only step down ([ADR-0018](0018-household-safety.md) §6). A guardian can invite another
   adult as co-guardian (the other parent, possibly in another household) with the same kind of link
   as §5.
+
+  > **Not built yet (2026-12-24):** inviting a co-guardian, and stepping down as a guardian. An
+  > account has the guardians its profile had when it was made.
+
 - **Consent**: when creating a child's profile, and again when setting up a managed account, the head
   confirms that they hold parental responsibility and consent to the child's use of the service. The
   confirmation is stored with who, when and the text shown. A managed account cannot be created

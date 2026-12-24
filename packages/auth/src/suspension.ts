@@ -123,13 +123,17 @@ export async function holdSuspension(tx: Transaction, accountId: string) {
   return open.length > 0;
 }
 
-/** The account the operator named, and whether it is suspended. */
+/** The account the operator named, and whether it is suspended or managed. */
 export async function theAccount(
   tx: Database | Transaction,
   named: Parameters<typeof isAccountNamed>[0],
 ) {
   const [account] = await tx
-    .select({ id: accounts.id, suspended: accountSuspended(accounts.id) })
+    .select({
+      id: accounts.id,
+      suspended: accountSuspended(accounts.id),
+      managed: accounts.managed,
+    })
     .from(accounts)
     .where(isAccountNamed(named));
   return account;

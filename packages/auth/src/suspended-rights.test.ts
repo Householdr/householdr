@@ -2,6 +2,7 @@ import { closePausedHousehold, createHousehold } from '@householdr/application';
 import { lockWaits, managedTestAccount } from '@householdr/application/testing';
 import {
   accountEmails,
+  accountGuardians,
   accounts,
   dataExports,
   households,
@@ -14,9 +15,9 @@ import {
 } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { deleteForSuspended, exportForSuspended, leaveForSuspended } from './suspended-rights';
+import { deleteForSuspended, exportByOperator, leaveForSuspended } from './suspended-rights';
 import { liftSuspension, suspendAccount } from './suspension';
-import { createTestAccount, testSignInContext } from './testing';
+import { addTestChild, createTestAccount, testSignInContext } from './testing';
 
 // What the operator does for someone whose account is suspended (ADR-0018 §2, clarification), on a
 // real database (TEST-11).
@@ -268,18 +269,60 @@ describe('the data of a suspended account', () => {
     const h = await ashLane();
     const { id: account, email } = h.robin;
     const using = { ...context, templateName: () => 'Bins' };
-    expect(await exportForSuspended(using, { account })).toEqual({
+    expect(await exportByOperator(using, { account })).toEqual({
       ok: false,
       error: 'not-suspended',
     });
     await suspend(account);
-    expect(await exportForSuspended(using, { account })).toMatchObject({
+    expect(await exportByOperator(using, { account })).toMatchObject({
       ok: true,
       data: { account: { email }, households: [{ name: 'Ash Lane' }] },
     });
     expect(await context.db.$count(dataExports, eq(dataExports.accountId, account))).toBe(0);
     expect(await context.db.$count(accountEmails, eq(accountEmails.accountId, account))).toBe(0);
     await liftSuspension(context, { account });
-    expect(await exportForSuspended(using, { account })).toMatchObject({ ok: false });
+    expect(await exportByOperator(using, { account })).toMatchObject({ ok: false });
+  });
+});
+
+describe('the data of a managed account (ADR-0012 §6, clarification)', () => {
+  it('is given without a suspension, and without an address, the child’s or a guardian’s', async () => {
+    const h = await ashLane();
+    const account = await addTestChild(context.db, h.householdId, [h.robin.id]);
+    const using = { ...context, templateName: () => 'Bins' };
+    const result = await exportByOperator(using, { account });
+    expect(result).toMatchObject({
+      ok: true,
+      data: { account: { name: 'Mia', managed: true }, households: [{ name: 'Ash Lane' }] },
+    });
+    expect(JSON.stringify(result)).not.toContain('@');
+    expect(await context.db.$count(dataExports, eq(dataExports.accountId, account))).toBe(0);
+    expect(await context.db.$count(accountEmails, eq(accountEmails.accountId, account))).toBe(0);
+  });
+
+  it('isn’t given once the child has taken the account over, nor that of a guardian', async () => {
+    const h = await ashLane();
+    const account = await addTestChild(context.db, h.householdId, [h.robin.id]);
+    await context.db.delete(accountGuardians).where(eq(accountGuardians.childId, account));
+    await context.db
+      .update(accounts)
+      .set({ managed: false, email: 'mia@example.org' })
+      .where(eq(accounts.id, account));
+    const using = { ...context, templateName: () => 'Bins' };
+    for (const id of [account, h.robin.id]) {
+      expect(await exportByOperator(using, { account: id })).toEqual({
+        ok: false,
+        error: 'not-suspended',
+      });
+    }
+  });
+
+  it('is all there is: leaving and deleting still need a suspension', async () => {
+    const h = await ashLane();
+    const account = await addTestChild(context.db, h.householdId, [h.robin.id]);
+    const { householdId: household } = h;
+    const refusal = { ok: false, error: 'not-suspended' };
+    expect(await leaveForSuspended(context, { account, household }, now)).toEqual(refusal);
+    expect(await deleteForSuspended(context, { account }, now)).toEqual(refusal);
   });
 });
