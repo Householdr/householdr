@@ -9,7 +9,10 @@
   managed account in use, that an account without a sign-in for 24 months is deleted, and in §6
   (clarification of 2026-10-08) and §7, that a guardian alone can change a managed account's birth
   date or delete it, are superseded by [ADR-0033](0033-ending-a-childs-managed-account.md); in Context
-  and §3, that heads see a household average is superseded by [ADR-0034](0034-no-household-average.md)
+  and §3, that heads see a household average is superseded by [ADR-0034](0034-no-household-average.md);
+  for a household that closes, that other members aren't told and nothing is sent (§6, clarification of
+  2026-12-22), and which e-mails a child gets (§7, clarification of 2026-10-08), are superseded by
+  [ADR-0035](0035-members-are-told-when-their-household-closes.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §4 (no reasons for shares),
