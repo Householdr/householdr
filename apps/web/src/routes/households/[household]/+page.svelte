@@ -310,7 +310,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['first-round.child-start']({ name: member.name })}
             </a>
