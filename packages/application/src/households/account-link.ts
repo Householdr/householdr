@@ -10,7 +10,6 @@ import { eq, sql } from 'drizzle-orm';
 import { queueAccountEmail } from '../accounts/account-email';
 import type { Clock } from '../ports';
 import { changeLog } from './change-log';
-import { returnGuardians } from './guardians';
 import { dropHeadProposals } from './head-proposals';
 
 /** What ending an account's link to a profile needs. */
@@ -23,13 +22,12 @@ interface Unlinking {
 /**
  * Ends the link of `accountId` to member `memberId`, as head `by` decided (ADR-0010 §5, ADR-0030
  * §3), or the operator, which the activity log doesn't show (§4). The profile keeps its role,
- * history and balance, and the account its other households and its guardianships; a child's profile
- * gets its guardians back (`returnGuardians`). What was only the account holder's goes, so whoever is
- * linked next starts fresh: the comparison answers, and the burdens learned from them, the
- * notifications, and the exact completion times and the points of each task, which are hidden from
- * then on. The activity log shows it, once the household has started, and the account gets a security
- * e-mail (ADR-0014 §2). Its caller has decided that it may end, and holds the household's lock, then
- * the member's row.
+ * history and balance, and the account its other households and its guardianships. What was only the
+ * account holder's goes, so whoever is linked next starts fresh: the comparison answers, and the
+ * burdens learned from them, the notifications, and the exact completion times and the points of
+ * each task, which are hidden from then on. The activity log shows it, once the household has
+ * started, and the account gets a security e-mail (ADR-0014 §2). Its caller has decided that it may
+ * end, and holds the member's row; this locks the household's, so its caller does that before.
  */
 export async function endAccountLink(
   tx: Transaction,
@@ -40,7 +38,6 @@ export async function endAccountLink(
     const log = await changeLog(tx, { householdId, clock, member: { id: by } });
     await log('account.unlinked', memberId);
   }
-  await returnGuardians(tx, { householdId, child: memberId });
   await tx
     .update(members)
     .set({

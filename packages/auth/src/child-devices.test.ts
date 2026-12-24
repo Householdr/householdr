@@ -206,7 +206,8 @@ describe('setting up a child’s first device (ADR-0010 §7, §9)', () => {
       consents: await tx.select().from(parentalConsents).orderBy(parentalConsents.text),
     }));
     expect(kept.member).toMatchObject([{ accountId: child, hadAccount: true, role: 'child' }]);
-    expect(kept.guardians).toEqual([]);
+    // The profile keeps its own, for changes to it (ADR-0029).
+    expect(kept.guardians).toMatchObject([{ memberId, accountId: robin.id }]);
     const both = { memberId, childAccountId: child, givenBy: robin.id };
     expect(kept.consents).toMatchObject([
       { ...both, text: 'I agree to a profile.' },

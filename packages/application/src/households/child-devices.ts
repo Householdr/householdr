@@ -145,8 +145,8 @@ export interface ManagedAccountContext extends Pick<ConsentingContext, 'clock' |
 /**
  * Makes the managed account of a child who has only a profile, as part of `tx`, which approves the
  * child's first device (ADR-0010 §7): by a guardian of the profile who is a head of its household and
- * consents, for a child below the consent age (§9). The profile's guardians and consent records move
- * to the account, with this new consent. The household is locked first, then the profile, then the
+ * consents, for a child below the consent age (§9). The profile's guardians guard the account too, and
+ * its consent records move to it, with this new consent. The household is locked first, then the profile, then the
  * guardians' accounts by id, so of two guardians at once only one makes it.
  */
 export async function setUpManagedAccount(
@@ -198,7 +198,6 @@ export async function setUpManagedAccount(
     await own
       .insert(accountGuardians)
       .values(guardians.map(({ id }) => ({ childId: accountId, guardianId: id })));
-    await own.delete(profileGuardians).where(eq(profileGuardians.memberId, member));
     await own.insert(parentalConsents).values({
       householdId: household,
       memberId: member,
@@ -207,7 +206,8 @@ export async function setUpManagedAccount(
       text: consentText.text,
       language: consentText.language,
     });
-    // Not those of an account that was unlinked from the profile, which keeps them (§10).
+    // Not those of an account that was unlinked from the profile, which keeps them (§10). Those of an
+    // account that was deleted are the profile's again, so they do go to the new one.
     await own
       .update(parentalConsents)
       .set({ childAccountId: accountId })
