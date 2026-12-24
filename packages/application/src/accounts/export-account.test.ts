@@ -105,7 +105,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'a hash that says nothing without the browser’s own cookie',
   },
   'auth.device_requests': {
-    out: 'id device_hash code_hash browser system created_at expires_at account_id approved_by_session used_at',
+    out: 'id device_hash code_hash for_child browser system created_at expires_at account_id approved_by_session used_at',
     why: 'hashes of what no longer works; the device is in its security records',
   },
   'auth.sent_pushes': { in: 'sent_at', out: 'id account_id', why: 'ids' },
