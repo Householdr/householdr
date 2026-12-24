@@ -108,6 +108,14 @@
   body {
     @apply bg-background wrap-break-word text-foreground;
   }
+  /*
+   * Links and labels are often a row of their own (UI-8), whose text shrinks below its longest word
+   * only with `anywhere`. They stand in no column that it could squeeze.
+   */
+  a,
+  label {
+    @apply wrap-anywhere;
+  }
   /* The system's own fonts: nothing to download, and familiar on every device. */
   html {
     @apply font-sans;

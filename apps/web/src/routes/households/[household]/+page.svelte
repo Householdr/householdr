@@ -255,7 +255,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {member.id === data.you
                 ? m['household.correct-own']()
@@ -269,7 +269,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['household.propose-head']({ name: member.name })}
             </a>
@@ -295,7 +295,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['household.account']({ name: member.name })}
             </a>
@@ -307,7 +307,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['household.remove']({ name: member.name })}
             </a>

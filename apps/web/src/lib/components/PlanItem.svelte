@@ -94,7 +94,7 @@
       </form>
     {/if}
   </div>
-  <dl class="grid gap-x-3 gap-y-1 text-sm @min-[14rem]:grid-cols-[auto_1fr]">
+  <dl class="grid grid-cols-1 gap-x-3 gap-y-1 text-sm @min-[14rem]:grid-cols-[auto_minmax(0,1fr)]">
     <dt class="text-muted-foreground">{m['plan.day']()}</dt>
     <dd>
       {#if item.anyDay}
