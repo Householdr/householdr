@@ -4,6 +4,7 @@ import {
   createHousehold,
   draftPlan,
   editTask,
+  feedbackAsked,
   membership,
   publishPlan,
   taskToEdit,
@@ -20,6 +21,11 @@ import { actions, load } from './+page.server';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
+// Which completions are asked about is drawn (ADR-0003 §3b): here none is, unless a test says so.
+vi.mock('@householdr/application', async (original) => ({
+  ...(await original<typeof import('@householdr/application')>()),
+  feedbackAsked: vi.fn(() => Promise.resolve(false)),
+}));
 beforeAll(async () => {
   test = await testSignInContext();
 });
@@ -597,20 +603,6 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
 
 describe('how a task was, after doing it (ADR-0003 §3b)', () => {
   const on = { 'completion-feedback': true };
-  /**
-   * Marks Robin's dishes done, and undoes and does it again until the question comes, as about half
-   * are drawn, `times` at most. Returns the completion asked about, if any.
-   */
-  const askedWithin = async (times: number, locals: object, occurrence: string) => {
-    for (let i = 0; i < times; i++) {
-      const result = await send('complete', locals, { occurrence });
-      const ask = typeof result === 'object' && 'ask' in result ? result.ask : undefined;
-      if (ask) return ask;
-      const done = (await itemsOf(locals, 'Robin')).find((item) => item.occurrence === occurrence);
-      await send('undo', locals, { occurrence, completion: done?.completion?.id ?? '' });
-    }
-    return null;
-  };
   const robins = async (flags: object) => {
     const { head } = await published();
     const locals = { membership: head, flags };
@@ -621,8 +613,15 @@ describe('how a task was, after doing it (ADR-0003 §3b)', () => {
 
   it('asks whoever just did it, in the answer to their form only, and saves what they say', async () => {
     const { locals, occurrence } = await robins(on);
-    const completion = await askedWithin(40, locals, occurrence);
-    if (!completion) throw new Error('Never asked');
+    vi.mocked(feedbackAsked).mockResolvedValueOnce(true);
+    const done = await send('complete', locals, { occurrence });
+    const [item] = await itemsOf(locals, 'Robin');
+    const completion = item?.completion?.id ?? '';
+    expect(done).toEqual({ occurrence, completed: true, ask: completion });
+    expect(feedbackAsked).toHaveBeenLastCalledWith(
+      expect.objectContaining({ member: locals.membership.member }),
+      completion,
+    );
     // The page itself says nothing of it, to them or to anyone.
     expect(JSON.stringify(await opened(locals))).not.toMatch(/"ask"|feedback/i);
     const fields = { occurrence, completion, answer: 'harder' };
@@ -637,9 +636,16 @@ describe('how a task was, after doing it (ADR-0003 §3b)', () => {
     });
   });
 
+  it('asks nothing about a completion that isn’t drawn', async () => {
+    const { locals, occurrence } = await robins(on);
+    expect(await send('complete', locals, { occurrence })).toEqual({ occurrence, completed: true });
+  });
+
   it('is not there while the flag is off (CODE-20)', async () => {
     const { locals, occurrence } = await robins({});
-    expect(await askedWithin(8, locals, occurrence)).toBeNull();
+    vi.mocked(feedbackAsked).mockClear();
+    expect(await send('complete', locals, { occurrence })).toEqual({ occurrence, completed: true });
+    expect(feedbackAsked).not.toHaveBeenCalled();
     expect(await send('feedback', locals, { occurrence })).toBe(404);
   });
 
