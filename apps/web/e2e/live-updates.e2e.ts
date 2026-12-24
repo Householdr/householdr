@@ -475,6 +475,29 @@ test('the bar stays under a mouse that goes from the list to it', async ({
   await expect(page.getByRole('checkbox', { name: /^Done: Dishes, / })).not.toBeChecked();
 });
 
+test('a page follows what changes again once something dragged on it is let go', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await signInAndSettle(page, account, id);
+  await openLive(page, `/households/${id}/plan`);
+  // Sent by the test, as Safari's engine sends no `pointercancel` or `pointerup` around a drag.
+  const link = page.getByRole('link', { name: 'Back to Ash Lane' });
+  await link.dispatchEvent('pointerdown');
+  await link.dispatchEvent('dragstart');
+  await accounts.publishThisWeek(id);
+  await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
+  const thisWeek = page.getByRole('region', { name: /^This week: / });
+  await expect(thisWeek).toHaveCount(0);
+  await link.dispatchEvent('dragend');
+  await expect(thisWeek).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Load again' })).toHaveCount(0);
+});
+
 test('a page opened from data that was loaded before a change shows that change', async ({
   page,
   accounts,
