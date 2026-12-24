@@ -32,16 +32,19 @@ import {
   households,
   inHousehold,
   members,
+  notificationPreferences,
+  notifications,
   passkeys,
   plans,
   profileGuardians,
+  queueJob,
   recoveryCodes,
   sessions,
   type Database,
   type JobQueue,
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
-import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import {
   forgetAccountEmail,
   prepareAccountEmail,
@@ -457,6 +460,45 @@ export async function testAccounts(url: string) {
           pushOffered: false,
           queue,
           logger: recordingLogger(),
+        });
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    },
+    /**
+     * Has the worker send the account at `email` its morning e-mail from household `householdId`,
+     * as if what waits for it came an hour ago and the quiet hours it saved ended since (ADR-0014
+     * §5).
+     */
+    sendMorningEmail: async (householdId: string, email: string) => {
+      const now = Temporal.Now.zonedDateTimeISO('Europe/Brussels');
+      const timeAt = (minutesAgo: number) =>
+        now.subtract({ minutes: minutesAgo }).toPlainTime().toString({ smallestUnit: 'minute' });
+      const [account] = await db
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(eq(accounts.email, email));
+      if (!account) throw new Error('No such account');
+      const saved = await db
+        .update(notificationPreferences)
+        .set({ quietStart: timeAt(120), quietEnd: timeAt(30) })
+        .where(eq(notificationPreferences.accountId, account.id))
+        .returning();
+      if (saved.length === 0) throw new Error('No saved settings');
+      const queue = await startTestQueue(db);
+      try {
+        await inHousehold(db, householdId, async (tx) => {
+          const [member] = await tx
+            .select({ id: members.id })
+            .from(members)
+            .where(eq(members.accountId, account.id));
+          if (!member) throw new Error('Not a member');
+          const at = new Date(now.subtract({ hours: 1 }).epochMilliseconds);
+          await tx
+            .update(notifications)
+            .set({ at, emailAfter: at })
+            .where(and(eq(notifications.memberId, member.id), isNotNull(notifications.emailAfter)));
+          await queueJob(queue, tx, 'morning-email', { household: householdId, member: member.id });
         });
       } finally {
         await queue.stop({ graceful: false });
