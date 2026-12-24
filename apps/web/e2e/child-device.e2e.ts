@@ -140,7 +140,7 @@ test('a guardian reads why there is no account to make for a child of the consen
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   const birthDate = Temporal.Now.plainDateISO().subtract({ years: 16 }).toString();
   await accounts.addChild(id, 'Noa', birthDate, account.email);
-  const why = page.getByText('Noa is old enough to decide about an account themselves');
+  const why = page.getByText('Noa is old enough to agree to an account themselves');
 
   await page.setViewportSize({ width: 320, height: 800 });
   await signIn(page, account, `/households/${id}`);
@@ -159,6 +159,7 @@ test('a guardian reads why there is no account to make for a child of the consen
   await page.getByLabel('Code on the new device').fill(code);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(why).toBeVisible();
+  await expect(page.getByText('Only a parent or guardian of that child')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Approve this device' })).toHaveCount(0);
   await expectAccessible(page, 'approving for a child of the consent age');
   await fits(page, 'approving for a child of the consent age');

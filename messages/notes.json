@@ -5667,7 +5667,7 @@
     "needsReview": ["nl"]
   },
   "child.consent-age": {
-    "note": "On a child's profile, and where a guardian approves a child's device, for a child who has reached the age from which their country lets them consent themselves (ADR-0010 §9). {name} is the child's name.",
+    "note": "On a child's profile, and where a guardian approves a child's device, for a child who has reached the age from which their country lets them consent themselves (ADR-0010 §9). To change once a child can take over an account or be invited. {name} is the child's name.",
     "needsReview": ["nl"]
   },
   "approve-device.childs": {

@@ -77,7 +77,7 @@ function hasConsentAge(
 ) {
   if (child.birthDate === null) throw new Error('A child has a birth date.');
   const today = householdDate(clock.now(), child.timeZone);
-  return hasConsentAgeOn(Temporal.PlainDate.from(child.birthDate), today, [child.country]);
+  return hasConsentAgeOn(Temporal.PlainDate.from(child.birthDate), today, child.country);
 }
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
