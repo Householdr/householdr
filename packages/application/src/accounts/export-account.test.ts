@@ -555,13 +555,19 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     expect(household?.memberships).toHaveLength(1);
     const [membership] = household?.memberships ?? [];
     const then = at.toISOString();
-    expect(membership).toMatchObject({
+    // All there is, and nothing else (SEC-12).
+    expect(membership).toEqual({
       name: 'Alex',
       role: 'adult',
       birthDate: null,
       joinedOn: '2026-10-01',
       leftOn: null,
       shownAs: 'name',
+      namedHeadByLastHead: false,
+      agreedToDeleteHousehold: false,
+      correctedBeforeStart: false,
+      firstRoundOver: false,
+      completionsNeedApproval: false,
       share: {
         percent: 60,
         changes: [{ fromWeek: '2026-10-12', percent: 60 }],
@@ -592,6 +598,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
           loggedBy: { me: true },
           doneBy: [{ me: true }, { name: 'Robin' }],
           points: 20,
+          waitsForApproval: false,
         },
       ],
       swaps: [
@@ -619,21 +626,61 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
       burdens: {
         answers: [{ harder: 'Windows', easier: 'Dishes', answeredAt: then }],
         feedback: [{ task: 'Dishes', answer: 'harder', answeredAt: then }],
+        estimates: ['Dishes', 'Windows'].map((task) => ({
+          task,
+          burden: expect.any(Number) as number,
+        })),
       },
       notifications: [{ kind: 'plan.published', week: thisWeek, at: '2026-10-08' }],
+      assignments: expect.any(Array) as unknown[],
+      activity: [
+        {
+          action: 'completion.logged',
+          at: '2026-10-08',
+          by: { me: true },
+          member: { name: 'Robin' },
+        },
+      ],
     });
     // The dishes from Thursday to Sunday, in this week's plan.
     expect(membership?.assignments).toHaveLength(4);
-    expect(membership?.assignments[0]).toMatchObject({
+    expect(membership?.assignments[0]).toEqual({
       week: thisWeek,
       plan: 'published',
       task: 'Dishes',
       date: '2026-10-08',
       points: 20,
+      from: '2026-10-04T22:00:00.000Z',
+      until: '2026-10-11T22:00:00.000Z',
+      reason: 'only eligible member',
     });
     const burden = (task: string) =>
       membership?.burdens.estimates.find((estimate) => estimate.task === task)?.burden;
     expect(burden('Windows')).toBeGreaterThan(burden('Dishes') ?? Infinity);
+  });
+
+  it('says whether they were named head, agreed to delete it, were corrected and had their first round', async () => {
+    const h = await plannedHousehold(db);
+    const account = await accountOf(h, h.robin);
+    // Each in turn, so that none can stand for another.
+    for (const yes of ['namedHead', 'agreedToDelete', 'correctedBeforeStart', 'firstRoundOver']) {
+      const [namedHead, agreedToDelete] = [yes === 'namedHead', yes === 'agreedToDelete'];
+      const own = {
+        correctedBeforeStart: yes === 'correctedBeforeStart',
+        firstRoundOver: yes === 'firstRoundOver',
+      };
+      await h.inIt((tx) =>
+        tx
+          .update(members)
+          .set({ namedHead, agreedToDelete, ...own })
+          .where(eq(members.id, h.robin)),
+      );
+      expect((await exported(h, account)).households[0]?.memberships[0]).toMatchObject({
+        namedHeadByLastHead: namedHead,
+        agreedToDeleteHousehold: agreedToDelete,
+        ...own,
+      });
+    }
   });
 
   it('holds what a draft gives only for a current head, who sees it (ADR-0006 §2, clarification)', async () => {
