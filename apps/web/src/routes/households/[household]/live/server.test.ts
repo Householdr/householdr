@@ -1,4 +1,5 @@
 import {
+  agreeToDeletion,
   changeHouseholdSettings,
   createHousehold,
   householdSettings,
@@ -232,6 +233,19 @@ describe('when a stream ends (ADR-0019 §1, §3)', () => {
     nextCheck();
     await mia.end();
     await robin.until('\n\n:\n\n');
+  });
+
+  it('ends for everyone once the household closes (ADR-0012 §6)', async () => {
+    const h = await household();
+    const [robin, mia] = [await opened(h.robin), await opened(h.mia)];
+    const closed = { ok: true, closed: true };
+    expect(await agreeToDeletion(h.context, { step: 'start-closes' })).toEqual(closed);
+    nextCheck();
+    await robin.end();
+    await mia.end();
+    // The guard finds no membership any more, so the page's next stream is refused.
+    const { accountId } = h.robin.session;
+    expect(await membership(test.context, accountId, h.context.householdId)).toBeNull();
   });
 
   it('ends for a suspended account, and for a child of a household paused by it (ADR-0018 §8)', async () => {
