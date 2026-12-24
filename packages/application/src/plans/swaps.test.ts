@@ -70,7 +70,8 @@ const alexs = async (h: PlannedHousehold, weekStart: string) => {
       .select({ id: assignments.id, occurrence: assignments.occurrenceId })
       .from(assignments)
       .innerJoin(plans, eq(plans.id, assignments.planId))
-      .where(and(eq(plans.weekStart, weekStart), eq(assignments.memberId, h.alex))),
+      .where(and(eq(plans.weekStart, weekStart), eq(assignments.memberId, h.alex)))
+      .orderBy(assignments.id),
   );
   if (!row) throw new Error('Alex has nothing');
   return row;
