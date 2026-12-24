@@ -241,9 +241,11 @@ export {
   isFixedWindow,
   isOneOffDeadline,
   isStartDay,
+  isTaskBaseline,
   isTaskDuration,
   isTaskInterval,
   startRange,
+  taskBaseline,
   taskDuration,
   taskInterval,
 } from './tasks/task';

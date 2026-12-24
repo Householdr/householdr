@@ -889,7 +889,7 @@ export const tasks = pgTable(
     /**
      * The burden every member's estimate of it starts from (ADR-0003 §2): a template's copy its
      * seed burden as it was when the copy was added, which later catalogue changes leave alone
-     * (ADR-0007 §4, §6); any other task the neutral 1.0.
+     * (ADR-0007 §4, §6); any other task the neutral 1.0; or else what a head made of it (§3c).
      */
     prior: doublePrecision().notNull().default(1),
     /**
