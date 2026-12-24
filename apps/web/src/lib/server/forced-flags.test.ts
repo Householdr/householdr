@@ -11,7 +11,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     walkthrough: false,
     'availability-patterns': false,
     'household-deletion': false,
-    'household-baseline': false,
     'live-updates': true,
     'push-notifications': true,
     'morning-email': true,
