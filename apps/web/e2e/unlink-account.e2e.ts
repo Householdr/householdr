@@ -67,6 +67,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Invite Alex again' }).click();
       const link = page.getByLabel('Invitation link for Alex', { exact: true });
       await expect(link).toHaveAccessibleDescription(/It works once, for 7 days\./);
+      await expect(link).toBeFocused();
       if (javaScriptEnabled) await expectAccessible(page, 'link made');
       const address = await link.inputValue();
 
