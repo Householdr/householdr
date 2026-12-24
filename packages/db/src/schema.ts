@@ -162,8 +162,9 @@ export const members = pgTable(
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
     /**
-     * As the household knows them; empty once a head deleted the profile, whose record then stays
-     * for the household's history alone (ADR-0012 §6).
+     * As the household knows them; empty once a head deleted the profile, or once a former member
+     * who shows as "Former member" has no account left that could change that. The record then stays
+     * for the household's history alone (ADR-0012 §5, §6).
      */
     name: text().notNull(),
     role: text().$type<Role>().notNull(),
@@ -255,7 +256,7 @@ export const members = pgTable(
     index('members_former_account').on(t.formerAccountId),
     // What a row about a member refers to, so that it can only be about one of its own household.
     unique('members_household_member').on(t.householdId, t.id),
-    // Only a deleted profile has none: a former member who can never show under a name.
+    // Only a former member who can never show under a name has none.
     check('members_name', sql`${t.name} <> '' or (${t.leftAt} is not null and not ${t.showsName})`),
     check('members_role', sql`${t.role} in ('head', 'adult', 'child')`),
     check('members_birth_date', sql`(${t.role} = 'child') = (${t.birthDate} is not null)`),

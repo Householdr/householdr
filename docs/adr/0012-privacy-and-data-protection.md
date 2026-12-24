@@ -408,6 +408,18 @@ by the fewest people possible, and every such access is logged with its reason.
 > months never count a day on which nobody could sign in or open the household. **Restoring** a
 > household counts as opening it.
 
+> **Clarification (2026-12-24):** a **session** is deleted once it has expired, as nobody can use it any
+> more.
+
+> **Clarification (2026-12-24):** the **name of a former member** who shows as "Former member" is deleted
+> once no account can change that any more: at once when their account is deleted (§6), and otherwise
+> within a day. Until then it stays, as the choice stays theirs
+> ([ADR-0018](0018-household-safety.md) §2, clarification). A profile that never had an account keeps
+> its name until a head deletes it (§6, clarification). With the name goes what deleting a profile
+> takes: a child's **birth date** and guardians, their notifications, and the shares kept for them once
+> the weeks they were in are settled. A **consent record** about them then keeps the name and birth
+> date, and its year starts.
+
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
 ### 6. People's rights, built into the product
@@ -592,6 +604,9 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 | **Browser push services** (Apple, Google, Mozilla) | A push endpoint and the timing of messages; the content is end-to-end encrypted (RFC 8291) | Payloads kept short; no push for children's managed accounts unless a guardian turns it on |
 | **Have I Been Pwned** | The first 5 characters of a password hash, nothing else | Not personal data ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2) |
 | **GitHub** | Source code and container images | No personal data in either ([ADR-0009](0009-development-workflow-and-releases.md) §11) |
+
+> **Clarification (2026-12-24):** the **browser push services** are those of
+> [ADR-0017](0017-security-baseline.md) §6, so Microsoft's too.
 
 No other third party receives personal data. Error reporting and monitoring, when added, are
 self-hosted or EU-hosted, and scrub personal data before anything leaves the application.
