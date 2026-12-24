@@ -71,6 +71,7 @@ const founded = async (minutesAgo = 1) => {
     client.release();
   }
   const localsOf = (id: string) => ({
+    flags: {},
     session,
     membership: { householdId, member: { ...robin, id, twoFactor: true } },
   });

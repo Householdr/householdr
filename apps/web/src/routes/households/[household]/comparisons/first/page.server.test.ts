@@ -64,7 +64,7 @@ const founded = async (...names: string[]) => {
     tasks.push(added.taskId);
   }
   await startTestHousehold(db, householdId, '2026-10-05');
-  return { locals: { membership: { householdId, member } }, tasks };
+  return { locals: { flags: {}, membership: { householdId, member } }, tasks };
 };
 type Locals = Awaited<ReturnType<typeof founded>>['locals'];
 

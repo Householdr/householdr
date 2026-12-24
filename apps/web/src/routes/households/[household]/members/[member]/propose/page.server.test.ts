@@ -93,13 +93,13 @@ const founded = async (minutesAgo = 1) => {
   if (!joined.ok) throw new Error(`Not joined: ${joined.error}`);
   const samNow = await membership(test.context, samsAccount, householdId);
   if (!samNow) throw new Error('Not a member');
-  const locals = { session, membership: { householdId, member: head } };
+  const locals = { flags: {}, session, membership: { householdId, member: head } };
   return {
     locals,
     householdId,
     sam: sam.memberId,
     samsAccount,
-    samsLocals: { session, membership: { householdId, member: samNow } },
+    samsLocals: { flags: {}, session, membership: { householdId, member: samNow } },
   };
 };
 

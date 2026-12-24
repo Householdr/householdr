@@ -66,8 +66,7 @@ const founded = async () => {
 const opened = async (locals: object, address = 'https://householdr.example.org/households/x') => {
   try {
     const url = new URL(address);
-    const flags = { 'child-approval': false };
-    return await load({ locals: { flags, ...locals }, url } as unknown as Parameters<
+    return await load({ locals: { flags: {}, ...locals }, url } as unknown as Parameters<
       typeof load
     >[0]);
   } catch (thrown) {
