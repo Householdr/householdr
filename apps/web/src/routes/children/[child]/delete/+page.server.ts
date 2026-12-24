@@ -24,7 +24,8 @@ export const load = (async ({ locals, params }) => {
     // The page doesn't say why only the operator can, and neither does its data.
     if (result.error === 'suspended') return { name, refused: 'by-operator' as const };
     return {
-      ...{ name, refused: 'all-agree' as const, asked: await isAsked(context, child.id) },
+      ...{ name, refused: 'all-agree' as const, unguardedElsewhere: result.unguardedElsewhere },
+      asked: await isAsked(context, child.id),
       confirm: !(await signedInRecently(context, session)),
     };
   }

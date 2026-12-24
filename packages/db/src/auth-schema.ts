@@ -146,7 +146,7 @@ export type GuardianRequestKind = 'account.delete' | 'account.birth-date';
 
 /**
  * What a guardian asks the others to agree to, one at a time for a child (ADR-0033). It goes as soon
- * as it is over: carried out, refused, withdrawn or lapsed, or 7 days on (ADR-0012 §5).
+ * as it is over: carried out, refused, withdrawn or lapsed, or 7 days on (ADR-0012 §2).
  */
 export const guardianRequests = auth.table(
   'guardian_requests',

@@ -1,8 +1,9 @@
 import {
-  accountHouseholds,
+  accountDataHouseholds,
   accounts,
   accountSuspended,
   guardianRequests,
+  households,
   inHousehold,
   members,
   nextVersion,
@@ -100,10 +101,16 @@ async function correct(
   child: string,
   birthDate: string,
 ): Promise<CorrectBirthDateResult> {
-  // The households before the account, by id, as everything that needs both does.
-  const households = (await accountHouseholds(tx, child)).toSorted();
-  for (const id of households) {
-    await inHousehold(tx, id, (own) => planningOf(own, { lock: true }));
+  // The households before the account, by id, as everything that needs both does; closed ones too,
+  // which a head can still restore (ADR-0012 §6).
+  const ids = (await accountDataHouseholds(tx, child)).toSorted();
+  const there: string[] = [];
+  for (const id of ids) {
+    const [held] = await inHousehold(tx, id, (own) =>
+      own.select({ id: households.id }).from(households).for('no key update'),
+    );
+    // Not one that was deleted since it was listed.
+    if (held) there.push(id);
   }
   const [account] = await tx
     .select({ birthDate: accounts.birthDate, suspended: accountSuspended(accounts.id) })
@@ -123,14 +130,14 @@ async function correct(
     if (stands === 'waiting') return { ok: false, error: 'guarded' };
     if (stands === 'lapsed') return { ok: false, error: 'not-allowed' };
   }
-  if ((await accountHouseholds(tx, child)).some((id) => !households.includes(id))) {
+  if ((await accountDataHouseholds(tx, child)).some((id) => !ids.includes(id))) {
     throw new Joined('It joined a household meanwhile.');
   }
   // Whatever was asked of this child was asked about the date it had.
   await tx.delete(guardianRequests).where(eq(guardianRequests.childId, child));
   if (account.birthDate === birthDate) return { ok: true };
   await tx.update(accounts).set({ birthDate }).where(eq(accounts.id, child));
-  for (const id of households) {
+  for (const id of there) {
     await inHousehold(tx, id, (own) => correctProfileOf(own, clock.now(), id, child, birthDate));
   }
   return { ok: true };

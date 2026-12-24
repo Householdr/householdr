@@ -603,8 +603,11 @@ A child can take part in three ways, in increasing independence:
 > - The others have **7 days**. One who doesn't agree ends the request, also after agreeing first, and
 >   whoever asked can withdraw it. There is **one request at a time** for a child.
 > - The page says that another guardian asks, and what, never who (ADR-0018 §6). The "yes" of someone
->   whose account is suspended doesn't count. When an account is deleted, so are the requests it made
+>   who couldn't do it themself by then doesn't count. When an account is deleted, so are the requests it made
 >   and its answers; that carries no request out by itself.
+>
+> - Whoever asks for the deletion reads the same warning about households no guardian of the profile is
+>   in as a sole guardian does. The request itself doesn't say it.
 >
 > Changing the account's **birth date** goes the same way, and changes it in every household the child
 > is in, with the default share it gives. A date that makes the child 18 or older is refused: it would

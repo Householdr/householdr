@@ -89,7 +89,7 @@ export type AskGuardiansResult =
  * Guardian `account` asks the others to agree to delete a child's managed account, or to change its
  * birth date (ADR-0033). Each of them gets an e-mail that names nobody (ADR-0014 §2, clarification).
  * There is one request at a time for a child, so of two at once only one goes through. As each sends
- * e-mails, also after withdrawing one, an account asks at most 10 a day (SEC-9, ADR-0017 §5).
+ * e-mails, also after withdrawing one, an account asks at most 3 a day (SEC-9, ADR-0017 §5).
  */
 export async function askGuardians(
   {
@@ -128,7 +128,7 @@ export async function askGuardians(
         and(eq(guardianRequests.childId, child), lte(guardianRequests.expiresAt, asDate(now))),
       );
     const day = Temporal.Duration.from({ hours: 24 });
-    const allowance = { key: counterKey('guardian-requests:day', account), max: 10, window: day };
+    const allowance = { key: counterKey('guardian-requests:day', account), max: 3, window: day };
     if (!(await countAllowed(tx, [allowance], now))) return { ok: false, error: 'later' };
     const { birthDate } = { birthDate: null, ...parsed.output };
     const [asked] = await tx
@@ -183,7 +183,7 @@ export async function guardianRequestsFor(
   return Promise.all(
     open.map(async ({ request, child }) => {
       const own = request.askedBy === account;
-      const missing = await missingFor(db, request);
+      const missing = await missingFor({ db, clock }, request);
       return {
         ...{ id: request.id, child, kind: request.kind, birthDate: request.birthDate, own },
         // When the last guardian to answer is gone, any of those who agreed carries it out.
@@ -196,18 +196,19 @@ export async function guardianRequestsFor(
 
 /** The guardians there are now who still have to agree to `request`, besides who asked it. */
 async function missingFor(
-  db: Database | Transaction,
-  { id, childId, askedBy }: { id: string; childId: string; askedBy: string },
+  context: { db: Database | Transaction; clock: Clock },
+  { id, childId, askedBy, kind }: typeof guardianRequests.$inferSelect,
 ) {
+  const { db } = context;
   const others = (await guardiansOf(db, childId)).filter((guardian) => guardian !== askedBy);
-  // What someone answered counts no more while their account is suspended (ADR-0018 §8).
   const agreed = await db
     .select({ guardian: guardianAnswers.guardianId })
     .from(guardianAnswers)
     .where(eq(guardianAnswers.requestId, id));
   const missing = new Set(others);
   for (const { guardian } of agreed) {
-    if (!(await isSuspended(db, guardian))) missing.delete(guardian);
+    // As whoever asked: an answer counts while they could do it themself (ADR-0030 §2).
+    if (await couldThemself(context, guardian, kind, childId)) missing.delete(guardian);
   }
   return missing;
 }
@@ -236,7 +237,7 @@ export async function requestStands(
   if (!(await couldThemself({ db: tx, clock }, request.askedBy, request.kind, child))) {
     return 'lapsed';
   }
-  return (await missingFor(tx, request)).size > 0 ? 'waiting' : 'agreed';
+  return (await missingFor({ db: tx, clock }, request)).size > 0 ? 'waiting' : 'agreed';
 }
 
 const which = v.object({ request: v.pipe(v.string(), v.uuid()) });
@@ -336,7 +337,7 @@ export async function isAsked({ db, clock }: RequestsContext, child: string): Pr
   return request !== undefined && request.until.getTime() > clock.now().epochMilliseconds;
 }
 
-/** Deletes the requests nobody answered in time (ADR-0012 §5, clarification), and says how many. */
+/** Deletes the requests nobody answered in time (ADR-0012 §2, clarification), and says how many. */
 export async function deleteExpiredGuardianRequests({ db, clock }: RequestsContext) {
   const expired = await db
     .delete(guardianRequests)

@@ -155,6 +155,14 @@ describe('deleting a child’s account', () => {
       ...{ name: 'Mia', refused: null, households: [], unguardedElsewhere: true },
       ...{ confirm: false, expected: expect.any(String) as string },
     });
+    // Whoever asks the other guardians reads the same warning.
+    await context.db.$client.query(
+      'insert into auth.account_guardians (child_id, guardian_id) values ($1, $2)',
+      [child, (await adult()).accountId],
+    );
+    expect(await given(load, robin, child)).toMatchObject({
+      ...{ refused: 'all-agree', unguardedElsewhere: true },
+    });
   });
 
   it('is refused while the child’s account is suspended, as its page says (ADR-0018 §2)', async () => {
@@ -175,7 +183,10 @@ describe('deleting a child’s account', () => {
     const [robin, sam] = [await adult(), await adult()];
     const child = await mia(robin, sam);
     const own = `/children/${child}/delete`;
-    const page = { name: 'Mia', refused: 'all-agree', asked: false, confirm: false };
+    const page = {
+      ...{ name: 'Mia', refused: 'all-agree', unguardedElsewhere: false },
+      ...{ asked: false, confirm: false },
+    };
     expect(await given(load, robin, child)).toEqual(page);
     expect(await given(erase, robin, child, { expected: '', shownAgain: '2' })).toBe(own);
     later = 11;

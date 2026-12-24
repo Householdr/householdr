@@ -251,7 +251,10 @@ type AccountDeletionResult =
       /** What this says deleting does, which the page sends back. */
       expected: string;
     }
-  | { ok: false; error: NotTheirs };
+  | { ok: false; error: 'not-allowed' }
+  | { ok: false; error: 'suspended' }
+  /** The guardians decide together (ADR-0033); with what warns a sole guardian, for whoever asks. */
+  | { ok: false; error: 'guarded'; unguardedElsewhere: boolean };
 
 /**
  * What deleting the account does, for its page to say first (ADR-0010 §10, clarification):
@@ -261,15 +264,17 @@ type AccountDeletionResult =
 export async function accountDeletionOf(context: DeletionContext): Promise<AccountDeletionResult> {
   const { db, account, guardian } = context;
   const refusal = await refusalOf(context, db);
-  if (refusal) return { ok: false, error: refusal };
+  if (refusal && refusal !== 'guarded') return { ok: false, error: refusal };
   const effects: Effect[] = [];
   for (const id of await householdsOf(db, account)) {
     effects.push(await inHousehold(db, id, (tx) => effectIn(tx, id, account)));
   }
-  const guarded = await guardedIn(db, account, effects);
   // A guardian sees nothing of a household they aren't in (ADR-0018 §6).
   const theirs = guardian === undefined ? null : await accountHouseholds(db, guardian);
   const sees = ({ id }: Effect) => theirs?.includes(id) ?? true;
+  const unguardedElsewhere = effects.some((effect) => !sees(effect) && effect.staying?.unguarded);
+  if (refusal) return { ok: false, error: refusal, unguardedElsewhere };
+  const guarded = await guardedIn(db, account, effects);
   const byName = (a: string | null, b: string | null) =>
     a === null || b === null ? Number(a === null) - Number(b === null) : a.localeCompare(b);
   return {
@@ -281,7 +286,7 @@ export async function accountDeletionOf(context: DeletionContext): Promise<Accou
       .filter(sees)
       .flatMap(({ staying }) => staying ?? [])
       .sort((a, b) => byName(a.household, b.household)),
-    unguardedElsewhere: effects.some((effect) => !sees(effect) && effect.staying?.unguarded),
+    unguardedElsewhere,
     children: [
       ...effects.flatMap(({ ending, children }) =>
         children.map(({ name }) =>

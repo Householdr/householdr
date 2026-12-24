@@ -15,6 +15,7 @@ import {
   accounts,
   guardianAnswers,
   guardianRequests,
+  households as allHouseholds,
   inHousehold,
   members,
   passkeys,
@@ -298,9 +299,9 @@ describe('askGuardians', () => {
     expect(await answer(alex, request, 'no')).toEqual({ ok: true, done: 'refused' });
   });
 
-  it('asks one thing at a time, and at most 10 a day, whatever is withdrawn (SEC-9)', async () => {
+  it('asks one thing at a time, and at most 3 a day, whatever is withdrawn (SEC-9)', async () => {
     const { child, robin, alex } = await family(2);
-    for (let time = 1; time <= 10; time += 1) {
+    for (let time = 1; time <= 3; time += 1) {
       const request = await asked(robin, child);
       expect(await withdrawRequest(test.context, robin.id, { request })).toBe(true);
     }
@@ -386,11 +387,14 @@ describe('answerRequest', () => {
     expect(await requestOf(child)).toBeNull();
   });
 
-  it('doesn’t count the “yes” of someone suspended since', async () => {
+  it.each([
+    ['is suspended', suspend],
+    ['got back in with a recovery code', recover],
+  ])('doesn’t count the “yes” of someone who %s since', async (_, happens) => {
     const { child, robin, alex, sam } = await family(3);
     const request = await asked(robin, child);
     await answer(alex, request);
-    await suspend(alex.id);
+    await happens(alex.id);
     expect(await answer(sam, request)).toEqual(waits);
     expect(await exists(child)).toBe(true);
   });
@@ -441,13 +445,20 @@ describe('correctBirthDate', () => {
 
   it('changes the account and every profile linked to it, once every guardian agreed', async () => {
     const { child, robin, alex } = await family(2);
+    const { db } = test.context;
     const households = [await householdWith(robin.id, child), await householdWith(alex.id, child)];
+    // A closed one too, as a head can still restore it (ADR-0012 §6).
+    const closed = households[1] ?? '';
+    const setClosed = (closedAt: Date | null) =>
+      inHousehold(db, closed, (tx) => tx.update(allHouseholds).set({ closedAt }));
+    await setClosed(new Date('2026-10-07T08:00:00Z'));
     expect(await correct(robin.id, child, '2013-03-02')).toEqual({ ok: false, error: 'guarded' });
     const request = await asked(robin, child, { kind, birthDate: '2013-03-02' });
     expect(await answer(alex, request)).toEqual({ ok: true, done: kind });
     expect(await birthDateOf(child)).toBe('2013-03-02');
+    await setClosed(null);
     for (const id of households) {
-      const kept = await inHousehold(test.context.db, id, (tx) =>
+      const kept = await inHousehold(db, id, (tx) =>
         tx
           .select({ birthDate: members.birthDate, version: members.version })
           .from(members)

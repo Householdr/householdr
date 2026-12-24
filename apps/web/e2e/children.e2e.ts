@@ -273,7 +273,9 @@ for (const javaScriptEnabled of [true, false]) {
       await date.fill('2013-03-02');
       await ask.focus();
       await page.keyboard.press('Enter');
-      await expect(status).toHaveText('The other parents or guardians are asked to agree.');
+      await expect(status).toHaveText(
+        'The other parents or guardians get an e-mail asking if they agree.',
+      );
       await expect(
         page.getByText('You asked to change Mia’s birth date to 2 March 2013.'),
       ).toBeVisible();
@@ -286,6 +288,10 @@ for (const javaScriptEnabled of [true, false]) {
       const agree = theirs.getByRole('button', { name: 'I agree' });
       await expect(agree).toHaveAccessibleDescription(/change Mia’s birth date to 2 March 2013/);
       if (javaScriptEnabled) await expectAccessible(theirs, 'a request to answer');
+      await expect(
+        theirs.getByText('As soon as the last one does, it happens at once.'),
+      ).toBeVisible();
+      await expect(theirs.getByText('counts in every household Mia is in')).toBeVisible();
       await agree.click();
       await expect(theirStatus).toHaveText('The birth date is changed.');
       if (javaScriptEnabled) {

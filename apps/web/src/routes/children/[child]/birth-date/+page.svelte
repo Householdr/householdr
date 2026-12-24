@@ -55,6 +55,11 @@
         heading={m['settings.failed']()}
         message={m['child-birth-date.by-operator']()}
       />
+    {:else if form?.problem === 'later'}
+      <ErrorSummary
+        heading={m['guardian-requests.not-asked']()}
+        message={m['guardian-requests.later']()}
+      />
     {:else if problem}
       <ErrorSummary
         heading={m['settings.failed']()}
@@ -67,7 +72,7 @@
   <p class="wrap-anywhere">{m['child-birth-date.intro']({ name })}</p>
 
   {#if data.others}
-    <AskGuardians asked={data.asked} confirm={data.confirm} later={form?.problem === 'later'}>
+    <AskGuardians asked={data.asked} confirm={data.confirm}>
       {@render field(m['guardian-requests.ask']())}
     </AskGuardians>
   {:else if data.confirm}

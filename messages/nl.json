@@ -2052,7 +2052,7 @@
   "children.no-devices": "Op geen enkel apparaat ingelogd.",
   "children.passkeys-intro": "Een apparaat met een passkey kan zelf opnieuw inloggen. Is het kwijt? Log het dan uit en verwijder ook de passkey ervan.",
   "children.none": "Nog geen van je kinderen heeft een eigen apparaat in Householdr. Keur je het eerste goed, dan staat het hier.",
-  "children.two-factors": "Voeg eerst een passkey toe of zet tweestapsverificatie aan. Dan kun je de apparaten van je kinderen zien en uitloggen.",
+  "children.two-factors": "Voeg eerst een passkey toe of zet tweestapsverificatie aan. Dan kun je de apparaten van je kinderen zien en over hun account beslissen.",
   "security.children-intro": "De apparaten van je kinderen blijven ingelogd als je je eigen apparaten uitlogt. Heeft iemand anders je account gebruikt? Controleer ze dan ook.",
   "children.notifications-page-title": "Meldingen voor {name} · Householdr",
   "children.notifications-title": "Meldingen voor {name}",
@@ -2311,10 +2311,10 @@
   "security.confirm-intro-child-account": "Het account van een kind verwijderen kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug.",
   "security.confirmed-child-account": "Bevestigd. De komende 10 minuten kun je het account verwijderen zonder opnieuw te bevestigen. Ga daarvoor terug naar die pagina.",
   "email.guardians-asked.subject": "Je antwoord is nodig over het Householdr-account van je kind",
-  "email.guardians-asked.done": "Een andere ouder of voogd van een kind van wie je het account beheert, vraagt iets over dat account waarover jullie samen beslissen.",
+  "email.guardians-asked.done": "Een andere ouder of voogd vraagt iets over het account van je kind. Jullie beslissen daar samen over.",
   "email.guardians-asked.answer": "Log in om te zien wat het is en antwoord binnen 7 dagen. Zonder je antwoord verandert er niets.",
-  "guardian-requests.title": "Samen te beslissen",
-  "guardian-requests.how": "Elke ouder of voogd van het account moet akkoord gaan. De anderen krijgen een e-mail en antwoorden in Householdr. Gaat iemand niet akkoord, of antwoordt iemand niet binnen 7 dagen, dan verandert er niets.",
+  "guardian-requests.title": "Samen beslissen",
+  "guardian-requests.how": "Elke ouder of voogd van het account moet akkoord gaan. Zodra de laatste akkoord gaat, gebeurt het meteen. Gaat iemand niet akkoord, of antwoordt iemand niet binnen 7 dagen, dan verandert er niets.",
   "guardian-requests.deletes": "Als iedereen akkoord gaat, wordt {name} overal uitgelogd en kan {name} niet meer inloggen. De passkeys, instellingen en meldingen worden verwijderd, en ook wat {name} zei over hoe zwaar taken zijn. Het profiel blijft in elk huishouden. Dit kun je niet ongedaan maken.",
   "guardian-requests.deletion": "Een andere ouder of voogd vraagt om het account van {name} te verwijderen.",
   "guardian-requests.birth-date": "Een andere ouder of voogd vraagt om de geboortedatum van {name} te veranderen in {date}.",
@@ -2345,8 +2345,8 @@
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "De anderen kunnen nog {count} dag antwoorden.",
-        "countPlural=other": "De anderen kunnen nog {count} dagen antwoorden."
+        "countPlural=one": "De anderen kunnen nog {count} dag antwoorden. Gaat iemand niet akkoord, of is de tijd om, dan verdwijnt je vraag hier.",
+        "countPlural=other": "De anderen kunnen nog {count} dagen antwoorden. Gaat iemand niet akkoord, of is de tijd om, dan verdwijnt je vraag hier."
       }
     }
   ],
@@ -2357,7 +2357,7 @@
   "guardian-requests.one-at-a-time": "Er wacht al een vraag over dit account op antwoord. Je vindt die op de pagina met de apparaten van je kinderen. Daarna kun je iets nieuws vragen.",
   "guardian-requests.not-asked": "Het is niet aan de anderen gevraagd",
   "guardian-requests.later": "Je hebt vandaag al vaak iets gevraagd. Probeer het morgen opnieuw.",
-  "guardian-requests.asked": "De andere ouders of voogden krijgen de vraag of ze akkoord gaan.",
+  "guardian-requests.asked": "De andere ouders of voogden krijgen een e-mail met de vraag of ze akkoord gaan.",
   "guardian-requests.waiting": "Je bent akkoord gegaan. Het gebeurt zodra iedereen dat heeft gedaan.",
   "guardian-requests.refused": "Je bent niet akkoord gegaan, dus er verandert niets.",
   "guardian-requests.withdrawn": "Ingetrokken. Er verandert niets.",

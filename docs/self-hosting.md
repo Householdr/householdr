@@ -348,6 +348,28 @@ history. Someone who is 18 and whose account is still run this way asks for it t
 memberships end as an adult's do, so their profile doesn't stay, and `--show-name` counts. Note the
 date, the id, who asked and what you saw.
 
+### Changing the birth date of a child's account
+
+Guardians change it in the app, on the same page and in the same way, but not to a date that makes the
+child 18 or older, nor while the child's account is suspended. Then they come to you. Be as certain as
+above, and look at a document that shows the date. This changes the account and its profile in every
+household together, and drops what the guardians were still deciding:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  update auth.accounts set birth_date = '<YYYY-MM-DD>'
+    where id = '<account of the child>' and managed and birth_date is not null;
+  update members set birth_date = '<YYYY-MM-DD>', version = version + 1
+    where role = 'child' and account_id in
+      (select id from auth.accounts where id = '<account of the child>' and managed);
+  delete from auth.guardian_requests where child_id = '<account of the child>'"
+```
+
+The first line must say `UPDATE 1`; the second counts the households. The default share the new age
+gives counts at once, for the week that runs too. Someone who is 18 or older becomes an adult by
+themselves within about an hour, and then has no guardians any more. Note the date, the id, who asked and what
+you saw.
+
 ## Signing everyone out
 
 When you can't tell whose session someone else may have, you can end every session of everyone

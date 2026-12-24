@@ -72,6 +72,8 @@
               <p class="font-medium">{children.asked(request, data.locale)}</p>
               {#if request.kind === 'account.delete'}
                 <p>{m['guardian-requests.deletes']({ name: request.child })}</p>
+              {:else}
+                <p>{m['child-birth-date.intro']({ name: request.child })}</p>
               {/if}
               <p class="text-sm text-muted-foreground">
                 {#if request.own}
@@ -100,6 +102,7 @@
                     type="submit"
                     name="answer"
                     value="yes"
+                    variant={request.kind === 'account.delete' ? 'destructive' : 'default'}
                     aria-describedby="request-{request.id}"
                   >
                     {m['guardian-requests.agree']()}
