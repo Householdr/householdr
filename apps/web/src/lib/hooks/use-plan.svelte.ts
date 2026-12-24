@@ -1,4 +1,4 @@
-import { applyAction, type SubmitFunction } from '$app/forms';
+import { applyAction, type ActionResult, type SubmitFunction } from '$app/forms';
 import { tick } from 'svelte';
 import { balancePoints } from '#lib/balance-points.js';
 import {
@@ -11,6 +11,7 @@ import {
   weekDay,
   weekdayName,
 } from '#lib/intl.js';
+import type { ItemOutcome } from '#lib/item-outcome.js';
 import { memberName, memberNames, type Named } from '#lib/member-names.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { OfflineCompletions } from '#lib/hooks/use-offline-completions.svelte.js';
@@ -132,10 +133,10 @@ export interface ShownItem {
     completion: string | null;
   } | null;
   /**
-   * Marked done here without a connection, so not sent yet (ADR-0019 §7): how to take that back,
-   * when no box does.
+   * Marked done here without a connection (ADR-0019 §7), until the plan shows it: whether it was
+   * sent since, and how to take it back, when no box does.
    */
-  waiting: { undo: string | null } | null;
+  waiting: { sent: boolean; undo: string | null } | null;
   /**
    * While it can be marked done: the choice of who did it, starting with its assignee, or the
    * reader for a task nobody has.
@@ -184,32 +185,6 @@ export interface ShownWeek {
   redraft: { said: string; week: string } | null;
   members: { id: string; heading: string; items: ShownItem[] }[];
   unassigned: ShownItem[];
-}
-
-/** What the last form sent about a task came to, as the plan's action answers. */
-export interface ItemOutcome {
-  occurrence?: string;
-  /** The assignment moved, as a task carried over has one in each week's plan. */
-  assignment?: string;
-  completed?: boolean;
-  /** Whether it was marked done without a connection, to be sent later. */
-  waiting?: boolean;
-  undone?: boolean;
-  moved?: boolean;
-  proposed?: boolean;
-  answered?: 'accepted' | 'declined';
-  swapProblem?: string;
-  /** The swap `swapProblem` is about. */
-  swap?: string;
-  problem?: string;
-  /** Which rule of the task is against giving it to `member`. */
-  rule?: RuleAgainst;
-  member?: string;
-  /** Whom the task's rules keep a pick-up from. */
-  members?: string[];
-  /** The assignment asked for in return. */
-  take?: string;
-  doers?: Named[];
 }
 
 /** Why an occurrence went to someone else, and to the reader (ADR-0001 §7, ADR-0007 §5). */
@@ -343,7 +318,7 @@ export function usePlan(
           ? people.find((person) => person.id === last.member)
           : undefined;
       const label = m['plan.done-label']({ task: row.task, day });
-      const waits = !row.completion && offline.has(row.occurrence);
+      const kept = !row.completion && offline.has(row.occurrence);
       const check: ShownItem['check'] = !own
         ? null
         : row.completion
@@ -354,7 +329,7 @@ export function usePlan(
               completion: row.completion.id,
             }
           : row.completable
-            ? { checked: waits, label, action: 'complete', completion: null }
+            ? { checked: kept, label, action: 'complete', completion: null }
             : null;
       return {
         id: row.id,
@@ -370,11 +345,14 @@ export function usePlan(
         },
         done: row.completion && doneOf(row.completion, row.task, day),
         check,
-        waiting: waits
-          ? { undo: check ? null : m['plan.undo-label']({ task: row.task, day }) }
+        waiting: kept
+          ? {
+              sent: !offline.waits(row.occurrence),
+              undo: check ? null : m['plan.undo-label']({ task: row.task, day }),
+            }
           : null,
         complete:
-          row.completable && !waits
+          row.completable && !kept
             ? {
                 summary: own ? m['plan.done-with-others']() : m['plan.mark-done'](),
                 label: m['plan.mark-done-label']({ task: row.task, day }),
@@ -592,6 +570,21 @@ export function usePlan(
         });
   };
 
+  /**
+   * Leaves the plan open when a form ends in an error while tasks marked done still wait: the error
+   * page in its place would lose them. The page then says so (`unsure`).
+   */
+  const leftOpen = async (result: ActionResult) => {
+    if (result.type !== 'error' || !offline.waiting) return false;
+    await applyAction({
+      type: 'failure',
+      status: result.error.status,
+      location: location.href,
+      data: { problem: 'unsure' },
+    });
+    return true;
+  };
+
   /** Moves the focus to the first of `targets`, by id, that is there. */
   const focusFirst = async (targets: string[]) => {
     await tick();
@@ -599,6 +592,12 @@ export function usePlan(
       .map((id) => document.getElementById(id))
       .find((found) => found)
       ?.focus();
+  };
+
+  /** Takes back a task marked done without a connection, then moves the focus. */
+  const takeBack = async (occurrence: string, ...targets: string[]) => {
+    await offline.takeBack(occurrence);
+    await focusFirst(targets);
   };
 
   return {
@@ -610,10 +609,14 @@ export function usePlan(
         ...refused.map(({ task, outcome: last }) => notDone(last, task)),
       ];
     },
-    /** Takes back a task marked done without a connection, then moves the focus. */
-    takeBack: async (occurrence: string, ...targets: string[]) => {
-      await offline.takeBack(occurrence);
-      await focusFirst(targets);
+    takeBack,
+    /** Whether a task marked done without a connection still waits to be sent. */
+    get unsent() {
+      return offline.waiting;
+    },
+    /** Whether the last form may not have gone through, and the plan stayed open for what waits. */
+    get unsure() {
+      return outcome()?.problem === 'unsure';
     },
     get weeks() {
       return weeks;
@@ -644,7 +647,7 @@ export function usePlan(
       if (lastItem?.week !== week || !last || last.problem) return '';
       const { task } = lastItem.item;
       if (last.waiting) {
-        return offline.has(lastItem.item.occurrence) ? m['plan.waiting-status']({ task }) : '';
+        return offline.waits(lastItem.item.occurrence) ? m['plan.waiting-status']({ task }) : '';
       }
       if (last.completed) return m['plan.completed']({ task });
       if (last.undone) return m['plan.reopened']({ task });
@@ -752,7 +755,7 @@ export function usePlan(
         };
         if (marksDone && offline.has(occurrence)) {
           cancel();
-          void offline.takeBack(occurrence).then(() => focusFirst(targets));
+          void takeBack(occurrence, ...targets);
           return;
         }
         if (marksDone && offline.keeps() && !navigator.onLine) {
@@ -771,6 +774,7 @@ export function usePlan(
             await keep();
             return;
           }
+          if (await leftOpen(result)) return;
           await update({ refreshAll: true });
           if (result.type === 'success') await focusFirst(targets);
         };
@@ -783,8 +787,14 @@ export function usePlan(
       (target: () => HTMLElement | undefined): SubmitFunction =>
       () =>
       async ({ result, update }) => {
+        if (await leftOpen(result)) return;
         await update();
         if (result.type === 'success') target()?.focus();
       },
+    /** Answers a swap. */
+    answer: (() =>
+      async ({ result, update }) => {
+        if (!(await leftOpen(result))) await update();
+      }) satisfies SubmitFunction,
   };
 }

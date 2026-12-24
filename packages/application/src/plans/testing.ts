@@ -2,6 +2,7 @@ import {
   absences,
   accounts,
   assignments,
+  availabilityPatterns,
   awayPeriods,
   households,
   inHousehold,
@@ -13,7 +14,9 @@ import {
   temporaryShares,
   type Database,
 } from '@householdr/db';
+import type { HomePattern } from '@householdr/domain';
 import { eq, sql } from 'drizzle-orm';
+import { patternColumns } from '../availability/stored-pattern';
 import { createHousehold } from '../households/create-household';
 import type { InvitingContext } from '../households/invitations';
 import { membership, type HouseholdContext } from '../households/membership';
@@ -178,6 +181,13 @@ export async function plannedHousehold(
     /** Plans an absence for a member, both days included. */
     absent: (memberId: string, firstDay: string, lastDay: string) =>
       inIt((tx) => tx.insert(absences).values({ householdId, memberId, firstDay, lastDay })),
+    /** Sets when a member is normally here, from `firstDay` to `lastDay` if given. */
+    usually: (memberId: string, pattern: HomePattern, firstDay: string, lastDay?: string) =>
+      inIt((tx) =>
+        tx
+          .insert(availabilityPatterns)
+          .values({ householdId, memberId, ...patternColumns(pattern), firstDay, lastDay }),
+      ),
     /** Marks the household away, both days included. */
     away: (firstDay: string, lastDay: string) =>
       inIt((tx) => tx.insert(awayPeriods).values({ householdId, firstDay, lastDay })),

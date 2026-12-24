@@ -602,6 +602,48 @@
   "availability.household-intro": "For when everyone is away together, such as a family holiday. Weeks spent entirely away get no plan, chores that fall while you’re all away are skipped, balances don’t change and nobody gets reminders. Only heads plan this.",
   "availability.household-none": "No time away together planned.",
   "availability.household-plan": "Plan time away together",
+  "pattern.page-title": "{title} · Householdr",
+  "pattern.title-you": "When you’re usually here",
+  "pattern.title": "When {name} is usually here",
+  "pattern.intro": "For someone who isn’t at home all the time, such as a child with two homes or someone who is only here at weekends. Chores go to whoever is here. A change counts from today: a week already planned stays as it is.",
+  "pattern.seen-you": "Others only see the days you’re away all day in the next four weeks, never this pattern or its times.",
+  "pattern.seen-child": "Heads can see and change this. Others only see the days you’re away all day in the next four weeks.",
+  "pattern.seen": "Heads see this, and {name} if they have an account. Others only see the days {name} is away all day in the next four weeks.",
+  "pattern.now": "Now",
+  "pattern.always": "Here all the time.",
+  "pattern.next": "The next times:",
+  "pattern.remove": "Here all the time from now on",
+  "pattern.kind": "Usually here",
+  "pattern.kind-days": "On the same days every week",
+  "pattern.kind-week": "Every week, from one day to another",
+  "pattern.kind-fortnight": "Every other week, from one day to another",
+  "pattern.on": "On",
+  "pattern.from-day": "From",
+  "pattern.start": "A date it starts on",
+  "pattern.start-hint": "Choose a date from two weeks ago to two weeks from now. It then starts again every other week.",
+  "pattern.from": "From time",
+  "pattern.to-day": "Until",
+  "pattern.to": "Until time",
+  "pattern.to-hint": "A time that isn’t later is on the next day. For the whole day, use midnight for both.",
+  "pattern.preview": "Show what this means",
+  "pattern.set": "Save",
+  "pattern.set-done": "Saved. It counts from today.",
+  "pattern.removed": "Saved. From today, that’s all the time again.",
+  "pattern.failed": "That didn’t work",
+  "pattern.conflict": "Someone else changed this a moment ago, so nothing was saved. Compare what’s in the form with how it is now, then save again.",
+  "pattern.invalid-kind": "Choose one of the three.",
+  "pattern.invalid-days": "Choose at least one day.",
+  "pattern.invalid-day": "Choose a day.",
+  "pattern.invalid-start": "Choose a date from two weeks ago to two weeks from now.",
+  "pattern.invalid-time": "Enter a time.",
+  "pattern.invalid-to": "Enter a time that leaves some time away.",
+  "pattern.back": "Who’s away",
+  "pattern.days": "Every week on {days}, from {from} to {to}.",
+  "pattern.nights": "Every week on {days}, from {from} to {to} the next day.",
+  "pattern.whole-days": "Every week on {days}, all day.",
+  "pattern.week": "Every week, from {fromDay} {from} to {toDay} {to}.",
+  "pattern.fortnight": "Every other week, from {fromDay} {from} to {toDay} {to}.",
+  "availability.usually-away": "Usually away in the next four weeks: {days}.",
   "availability.cant-legend": "Can’t today?",
   "availability.cant-intro": "If something comes up, say so here, until the end of today or a later day this week. You won’t fall behind for the time you can’t. Others see only until which day, never why.",
   "availability.cant-last-day": "Until the end of",
@@ -746,6 +788,9 @@
   "plan.week-over": "{task} can’t be undone any more: its week is over.",
   "plan.waiting": "Not sent yet. Keep this page open until it’s sent.",
   "plan.waiting-status": "{task} isn’t marked done yet, as there’s no connection. It will be once there is one, if this page stays open.",
+  "plan.leave": "What you marked done isn’t all sent yet. If you leave this page, the rest is lost. Leave it anyway?",
+  "plan.unsure-title": "That may not have gone through",
+  "plan.unsure": "This page stays open, as tasks you marked done still have to be sent. Once they are, check the plan, and try again if needed.",
   "plan.sent": "Sent and marked done: {tasks}.",
   "plan.undone-already": "{task} isn’t done any more: it was undone already.",
   "plan.completed": "{task} is marked done.",
@@ -853,6 +898,16 @@
       "match": {
         "who=you": "You removed days away of {subject}’s.",
         "who=*": "{actor} removed days away of {subject}’s."
+      }
+    }
+  ],
+  "activity.pattern-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed when {subject} is usually here.",
+        "who=*": "{actor} changed when {subject} is usually here."
       }
     }
   ],
@@ -2060,5 +2115,38 @@
   "security.confirmed-household": "Confirmed. For the next 10 minutes, you can agree to delete a household without confirming again. Go back to your household to do that.",
   "tasks.burden": "How hard it is for your household",
   "tasks.burden-hint": "Apart from how long it takes: 1 is an average task, 2 is twice as hard and 0.5 half as hard. Members’ own answers still count for themselves. A change counts from the next plan.",
-  "tasks.invalid-burden": "Enter how hard it is, from 0.2 to 5, with one decimal at most."
+  "tasks.invalid-burden": "Enter how hard it is, from 0.2 to 5, with one decimal at most.",
+  "activity.approval-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed whether {subject}’s completed tasks need approval.",
+        "who=yourself": "You changed whether your completed tasks need approval.",
+        "who=to-you": "{actor} changed whether your completed tasks need approval.",
+        "who=themselves": "{actor} changed whether their completed tasks need approval.",
+        "who=*": "{actor} changed whether {subject}’s completed tasks need approval."
+      }
+    }
+  ],
+  "home.closed-title": "Closed households",
+  "home.deleted-on": "Deleted on {day}",
+  "restore-household.page-title": "{household} is closed · Householdr",
+  "restore-household.title": "{household} is closed",
+  "restore-household.intro": "Its heads agreed to delete it. It is deleted with everything in it on {day}. Until then, you can restore it.",
+  "restore-household.after": "Restored, it is open to its members again, as it was. The days it was closed count as the household being away, so nobody owes anything for them. If you restore it on a later day than it closed, a week without a published plan isn't planned any more. The other heads are told, by push and e-mail, and the activity log shows that you restored it.",
+  "restore-household.submit": "Restore the household",
+  "restore-household.two-factors": "Restoring a household needs an account that signs in with two factors. Set that up on the security page first, then come back here.",
+  "household.restored": "The household is restored.",
+  "notifications.deletion-restored": "The household was restored. It is open again, as it was.",
+  "activity.deletion-restored": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You restored the household after it closed.",
+        "who=*": "{actor} restored the household after it closed."
+      }
+    }
+  ]
 }

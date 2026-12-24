@@ -602,6 +602,48 @@
   "availability.household-intro": "Voor als iedereen samen weg is, zoals op gezinsvakantie. Weken waarin jullie helemaal weg zijn, krijgen geen planning, taken die vallen terwijl jullie allemaal weg zijn, vervallen, saldo’s veranderen niet en niemand krijgt herinneringen. Alleen hoofden plannen dit.",
   "availability.household-none": "Geen tijd samen weg gepland.",
   "availability.household-plan": "Tijd samen weg plannen",
+  "pattern.page-title": "{title} · Householdr",
+  "pattern.title-you": "Wanneer je er meestal bent",
+  "pattern.title": "Wanneer {name} er meestal is",
+  "pattern.intro": "Voor wie niet altijd thuis is, zoals een kind met twee huizen of iemand die er alleen in het weekend is. De taken gaan naar wie er is. Een wijziging telt vanaf vandaag: een week die al gepland is, blijft zoals die is.",
+  "pattern.seen-you": "Anderen zien alleen welke dagen je er de komende vier weken helemaal niet bent, nooit dit patroon of de tijden.",
+  "pattern.seen-child": "Hoofden kunnen dit zien en wijzigen. Anderen zien alleen welke dagen je er de komende vier weken helemaal niet bent.",
+  "pattern.seen": "Hoofden zien dit, en {name} ook met een eigen account. Anderen zien alleen welke dagen {name} er de komende vier weken helemaal niet is.",
+  "pattern.now": "Nu",
+  "pattern.always": "Altijd hier.",
+  "pattern.next": "De komende keren:",
+  "pattern.remove": "Voortaan altijd hier",
+  "pattern.kind": "Meestal hier",
+  "pattern.kind-days": "Elke week op dezelfde dagen",
+  "pattern.kind-week": "Elke week, van een dag tot een dag",
+  "pattern.kind-fortnight": "Om de week, van een dag tot een dag",
+  "pattern.on": "Op",
+  "pattern.from-day": "Van dag",
+  "pattern.start": "Een datum waarop het begint",
+  "pattern.start-hint": "Kies een datum van twee weken geleden tot over twee weken. Daarna begint het om de week opnieuw.",
+  "pattern.from": "Vanaf uur",
+  "pattern.to-day": "Tot dag",
+  "pattern.to": "Tot uur",
+  "pattern.to-hint": "Een tijd die niet later is, is op de volgende dag. Kies voor de hele dag twee keer middernacht.",
+  "pattern.preview": "Laat zien wat dit betekent",
+  "pattern.set": "Bewaren",
+  "pattern.set-done": "Bewaard. Het telt vanaf vandaag.",
+  "pattern.removed": "Bewaard. Vanaf vandaag is dat weer altijd.",
+  "pattern.failed": "Dat is niet gelukt",
+  "pattern.conflict": "Iemand anders heeft dit zonet gewijzigd, dus er is niets bewaard. Vergelijk wat in het formulier staat met hoe het nu is en bewaar opnieuw.",
+  "pattern.invalid-kind": "Kies een van de drie.",
+  "pattern.invalid-days": "Kies minstens één dag.",
+  "pattern.invalid-day": "Kies een dag.",
+  "pattern.invalid-start": "Kies een datum van twee weken geleden tot over twee weken.",
+  "pattern.invalid-time": "Vul een tijd in.",
+  "pattern.invalid-to": "Vul een tijd in waardoor er ook tijd weg is.",
+  "pattern.back": "Wie is er weg",
+  "pattern.days": "Elke week op {days}, van {from} tot {to}.",
+  "pattern.nights": "Elke week op {days}, van {from} tot {to} de volgende dag.",
+  "pattern.whole-days": "Elke week op {days}, de hele dag.",
+  "pattern.week": "Elke week, van {fromDay} {from} tot {toDay} {to}.",
+  "pattern.fortnight": "Om de week, van {fromDay} {from} tot {toDay} {to}.",
+  "availability.usually-away": "Meestal weg in de komende vier weken: {days}.",
   "availability.cant-legend": "Lukt het vandaag niet?",
   "availability.cant-intro": "Komt er iets tussen? Zeg het hier, tot het einde van vandaag of een latere dag deze week. Voor de tijd dat je niet kunt, raak je niet achter. De anderen zien alleen tot welke dag, nooit waarom.",
   "availability.cant-last-day": "Tot het einde van",
@@ -746,6 +788,9 @@
   "plan.week-over": "{task} kan niet meer ongedaan gemaakt worden: de week is voorbij.",
   "plan.waiting": "Nog niet verstuurd. Laat deze pagina open tot dat gebeurd is.",
   "plan.waiting-status": "{task} is nog niet afgevinkt, want er is geen verbinding. Dat gebeurt zodra die er weer is, als deze pagina open blijft.",
+  "plan.leave": "Niet alles wat je hebt afgevinkt, is al verstuurd. Als je deze pagina verlaat, gaat de rest verloren. Toch verlaten?",
+  "plan.unsure-title": "Dat is misschien niet gelukt",
+  "plan.unsure": "Deze pagina blijft open, want taken die je hebt afgevinkt, moeten nog verstuurd worden. Bekijk daarna de planning en probeer het zo nodig opnieuw.",
   "plan.sent": "Verstuurd en afgevinkt: {tasks}.",
   "plan.undone-already": "{task} is niet meer gedaan: het werd al ongedaan gemaakt.",
   "plan.completed": "{task} is afgevinkt.",
@@ -853,6 +898,16 @@
       "match": {
         "who=you": "Je hebt dagen weg van {subject} verwijderd.",
         "who=*": "{actor} heeft dagen weg van {subject} verwijderd."
+      }
+    }
+  ],
+  "activity.pattern-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt gewijzigd wanneer {subject} er meestal is.",
+        "who=*": "{actor} heeft gewijzigd wanneer {subject} er meestal is."
       }
     }
   ],
@@ -2060,5 +2115,38 @@
   "security.confirmed-household": "Bevestigd. De komende 10 minuten kun je akkoord gaan met het verwijderen van een huishouden zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden.",
   "tasks.burden": "Hoe zwaar het is voor je huishouden",
   "tasks.burden-hint": "Los van hoelang het duurt: 1 is een gemiddelde taak, 2 is twee keer zo zwaar en 0,5 half zo zwaar. Wat leden zelf antwoorden, blijft voor henzelf tellen. Een wijziging telt vanaf de volgende planning.",
-  "tasks.invalid-burden": "Vul in hoe zwaar het is, van 0,2 tot 5, met hoogstens één cijfer na de komma."
+  "tasks.invalid-burden": "Vul in hoe zwaar het is, van 0,2 tot 5, met hoogstens één cijfer na de komma.",
+  "activity.approval-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt gewijzigd of de afgevinkte taken van {subject} goedkeuring nodig hebben.",
+        "who=yourself": "Je hebt gewijzigd of je afgevinkte taken goedkeuring nodig hebben.",
+        "who=to-you": "{actor} heeft gewijzigd of je afgevinkte taken goedkeuring nodig hebben.",
+        "who=themselves": "{actor} heeft gewijzigd of de eigen afgevinkte taken goedkeuring nodig hebben.",
+        "who=*": "{actor} heeft gewijzigd of de afgevinkte taken van {subject} goedkeuring nodig hebben."
+      }
+    }
+  ],
+  "home.closed-title": "Gesloten huishoudens",
+  "home.deleted-on": "Wordt verwijderd op {day}",
+  "restore-household.page-title": "{household} is gesloten · Householdr",
+  "restore-household.title": "{household} is gesloten",
+  "restore-household.intro": "De hoofden gingen akkoord met het verwijderen. Het wordt met alles erin verwijderd op {day}. Tot dan kun je het herstellen.",
+  "restore-household.after": "Na het herstellen is het weer open voor de leden, zoals het was. De dagen dat het gesloten was, tellen als dagen waarop het huishouden weg was, dus niemand staat er iets voor in het krijt. Herstel je het op een latere dag dan het sloot, dan wordt een week waarvan de planning nog niet gepubliceerd is, niet meer gepland. De andere hoofden krijgen er een pushmelding en een e-mail over, en het activiteitenlogboek toont dat jij het herstelde.",
+  "restore-household.submit": "Het huishouden herstellen",
+  "restore-household.two-factors": "Een huishouden herstellen kan alleen met een account dat met twee factoren inlogt. Stel dat eerst in op de beveiligingspagina en kom dan hier terug.",
+  "household.restored": "Het huishouden is hersteld.",
+  "notifications.deletion-restored": "Het huishouden is hersteld. Het is weer open, zoals het was.",
+  "activity.deletion-restored": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt het huishouden hersteld nadat het gesloten was.",
+        "who=*": "{actor} heeft het huishouden hersteld nadat het gesloten was."
+      }
+    }
+  ]
 }

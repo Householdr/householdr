@@ -123,9 +123,10 @@ completions go through the rules of §6.
 > - **When it counts:** when it arrives, as every completion does, for settling the week and in the
 >   history. After its week, it goes by the rules for that moment.
 > - **Whose it is:** the server takes it only from the member who made it.
-> - **Sending the same one twice** has no effect because its task is done by then: it needs no key of
->   its own, which replaces the idempotency key in §6. If it arrived without the page hearing so, and
->   someone undid it before it was sent again, it is done again, and can be undone again.
+> - **Sending the same one twice:** this version sends no key. The second is ignored because its task
+>   is done by then, which is what §6 and ADR-0008 §7 ask for. One case isn't covered: if the first
+>   arrived without the page hearing so, and someone undid it before it was sent again, it is done
+>   again, and can be undone again while its week lasts.
 
 ## Alternatives considered
 

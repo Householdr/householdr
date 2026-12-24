@@ -52,10 +52,11 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
     expect(isChosen('plan.changed')).toBe(true);
   });
 
-  it('always pushes and e-mails that the household is being deleted (ADR-0012 §6)', () => {
+  it('always pushes and e-mails that the household is being deleted or restored (ADR-0012 §6)', () => {
     const { channels } = defaultPreferences;
     expect(isChosen('deletion.started')).toBe(false);
     expect(choiceFor('deletion.started', { ...channels, head: 'app' })).toBe('push-and-email');
+    expect(choiceFor('deletion.restored', { ...channels, head: 'app' })).toBe('push-and-email');
     expect(choiceFor('membership.ended', channels)).toBe('app');
     expect(choiceFor('head.named', { ...channels, head: 'email' })).toBe('email');
   });

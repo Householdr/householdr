@@ -5,26 +5,20 @@ import {
   completionCredits,
   completions,
   inHousehold,
-  members,
   occurrences,
   plans,
   tasks,
   type Transaction,
 } from '@householdr/db';
-import {
-  can,
-  completionCredits as creditsOf,
-  householdDate,
-  type Member,
-} from '@householdr/domain';
-import { and, eq, inArray } from 'drizzle-orm';
+import { can, completionCredits as creditsOf, householdDate } from '@householdr/domain';
+import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
 import { householdBurdens } from '../burdens/household-burdens';
 import { planningOf } from '../plans/planning';
 import { rulesAgainst } from '../tasks/rules-against';
-import { isCurrentMember, named, type Named } from '../households/former-members';
-import { creditedMembers, thisPlanWeek } from './completion-week';
+import { named, type Named } from '../households/former-members';
+import { creditedMembers, membersOf, thisPlanWeek } from './completion-week';
 
 const id = v.pipe(v.string(), v.uuid());
 
@@ -65,13 +59,15 @@ type CompleteOccurrenceResult =
  * with an account on their behalf, the completion recording who did it and who logged it. Those who
  * did it together are each credited at their own cost (ADR-0002 §1), its assignee at the cost
  * stored with the plan; one who isn't its assignee picks it up, and the weekly settlement credits
- * them, not the assignee (§4). Logging it for someone else is written to the activity log, once per
- * member credited besides whoever logs it (ADR-0018 §5), and so is picking it up, once per member
- * credited, as done to its assignee (§5, clarification). A pick-up by someone the task's rules keep
- * it from is refused when they log it themselves, or a head who sees those rules does; logged by
- * another member, who may not learn of them, it is recorded as any other (ADR-0002 §4,
- * clarification). An occurrence is done once: the same completion sent again changes nothing, and
- * any other finds it done, with who did it (ADR-0019 §6).
+ * them, not the assignee (§4). For a child whose completions a head approves, it waits for that,
+ * unless a head who may approve it logs it (ADR-0006 §4, clarification). Logging it for someone
+ * else is written to the activity log, once per member credited besides whoever logs it (ADR-0018
+ * §5), and so is picking it up, once per member credited, as done to its assignee (§5,
+ * clarification). A pick-up by someone the task's rules keep it from is refused when they log it
+ * themselves, or a head who sees those rules does; logged by another member, who may not learn of
+ * them, it is recorded as any other (ADR-0002 §4, clarification). An occurrence is done once: the
+ * same completion sent again changes nothing, and any other finds it done, with who did it
+ * (ADR-0019 §6).
  */
 export async function completeOccurrence(
   context: HouseholdContext,
@@ -151,12 +147,20 @@ export async function completeOccurrence(
     };
     const assigned =
       assignee === null || cost === null ? undefined : { member: assignee, points: cost };
+    const waits = new Set(
+      doers
+        .filter(
+          (member) => member.needsApproval && !can(actor, { action: 'completion.approve', member }),
+        )
+        .map((member) => member.id),
+    );
     await tx.insert(completionCredits).values(
       creditsOf(task, doerIds, assigned).map(({ member, points }) => ({
         householdId,
         completionId: completion.id,
         memberId: member,
         points,
+        approval: waits.has(member) ? ('pending' as const) : null,
       })),
     );
     await tx
@@ -183,21 +187,6 @@ export async function completeOccurrence(
     await announceChange(tx, 'completion', actor.id);
     return { ok: true, completionId: completion.id };
   });
-}
-
-/** The members of the household among `ids`, as permissions see them. */
-async function membersOf(tx: Transaction, ids: readonly string[]): Promise<Member[]> {
-  const rows = await tx
-    .select({ id: members.id, role: members.role, accountId: members.accountId })
-    .from(members)
-    .where(and(inArray(members.id, [...ids]), isCurrentMember));
-  // Their own second factor plays no part in who may log for them.
-  return rows.map((row) => ({
-    id: row.id,
-    role: row.role,
-    hasAccount: row.accountId !== null,
-    twoFactor: false,
-  }));
 }
 
 /**

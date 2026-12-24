@@ -50,9 +50,8 @@ const on = {
   'two-factor': false,
   walkthrough: false,
   'offline-completions': false,
-  'first-comparisons': false,
+  'availability-patterns': false,
   'household-deletion': false,
-  'household-baseline': false,
   'live-updates': true,
 };
 let next = 0;

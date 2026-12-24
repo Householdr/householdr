@@ -77,11 +77,13 @@ describe('the start page (ADR-0005 §1)', () => {
         { id: ash, name: 'Ash Lane', role: 'head', settingUp: true },
         { id: birch, name: 'Birch Court', role: 'head', settingUp: true },
       ],
+      restorable: [],
       left: false,
       closed: false,
     });
     expect(await opened(await newAccount())).toEqual({
       households: [],
+      restorable: [],
       left: false,
       closed: false,
     });
@@ -92,6 +94,7 @@ describe('the start page (ADR-0005 §1)', () => {
     const id = await household(robin, 'Ash Lane');
     expect(await opened(robin, true, '?left')).toEqual({
       households: [{ id, name: 'Ash Lane', role: 'head', settingUp: true }],
+      restorable: [],
       left: true,
       closed: false,
     });
@@ -102,6 +105,7 @@ describe('the start page (ADR-0005 §1)', () => {
     const id = await household(robin, 'Ash Lane');
     expect(await opened(robin, true, '?closed')).toEqual({
       households: [{ id, name: 'Ash Lane', role: 'head', settingUp: true }],
+      restorable: [],
       left: false,
       closed: true,
     });

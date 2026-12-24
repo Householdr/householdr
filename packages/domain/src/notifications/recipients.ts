@@ -7,7 +7,7 @@ import type { Role } from '../permissions/household';
  * no longer in the household, as they left or were removed, the household's last head named an
  * adult head as they left, a head proposed an adult as head, a child's profile became an adult's,
  * which ends its guardianship (ADR-0029), a child turned 18 (ADR-0010 §7), a head started deleting
- * the household (ADR-0012 §6), or fixed tasks of a member's are due soon.
+ * the household or restored it (ADR-0012 §6), or fixed tasks of a member's are due soon.
  */
 export type NotificationKind =
   | 'plan.drafted'
@@ -23,6 +23,7 @@ export type NotificationKind =
   | 'member.came-of-age'
   | 'head.proposed'
   | 'deletion.started'
+  | 'deletion.restored'
   | 'reminder.due';
 
 /** A member of the household, as notifications see them. */
@@ -56,7 +57,7 @@ export type NotificationEvent =
       from: string;
     }
   | { kind: 'membership.ended' }
-  | { kind: 'deletion.started' }
+  | { kind: 'deletion.started' | 'deletion.restored' }
   | {
       kind: 'head.named';
       /** The adult the household's last head named head as they left. */
@@ -92,6 +93,7 @@ export function recipients(
       case 'plan.drafted':
       case 'membership.ended':
       case 'deletion.started':
+      case 'deletion.restored':
         return member.role === 'head';
       case 'plan.published':
         return event.assigned.has(member.id);

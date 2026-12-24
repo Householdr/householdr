@@ -51,9 +51,13 @@ export const load = (async ({ locals }) => {
       periods: result.household.periods.map(days),
       mayManage: result.household.mayManage,
     },
-    members: result.members.map(({ absences, unavailableUntil, ...member }) => ({
+    members: result.members.map(({ absences, usuallyAway, unavailableUntil, ...member }) => ({
       ...member,
       absences: absences.map(days),
+      usuallyAway: usuallyAway.map(({ from, to }) => ({
+        from: from.toString(),
+        to: to.toString(),
+      })),
       unavailableUntil: unavailableUntil?.toString() ?? null,
     })),
     plannable: { from: result.plannable.from.toString(), to: result.plannable.to.toString() },
