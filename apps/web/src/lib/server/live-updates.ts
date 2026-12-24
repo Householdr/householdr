@@ -1,9 +1,14 @@
 import { setTimeout as after } from 'node:timers/promises';
 import { stdoutLogger } from '@householdr/adapters';
-import { hears, listenForChanges, type Change, type Member } from '@householdr/application';
+import {
+  hears,
+  householdAccess,
+  listenForChanges,
+  type Change,
+  type Member,
+} from '@householdr/application';
 import { sessionStands, type Session } from '@householdr/auth';
 import { authContext } from './auth';
-import { householdAccess } from './household-access';
 
 // The open streams of this web instance, and the one connection that feeds them all (ADR-0019 §1–§3).
 
@@ -105,7 +110,7 @@ export async function openStream({
 
   const stillIn = async () => {
     if (!isOn() || !(await sessionStands(context, session))) return null;
-    const found = await householdAccess(context, session.accountId, household);
+    const found = await householdAccess(context, session.accountId, household, { opens: false });
     return found === 'paused' ? null : found;
   };
   const encoder = new TextEncoder();

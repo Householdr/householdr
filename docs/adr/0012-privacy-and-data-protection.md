@@ -401,6 +401,13 @@ by the fewest people possible, and every such access is logged with its reason.
 > after its last sign-in to the account, or until the account is deleted, or recovered from another
 > browser ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §8).
 
+> **Clarification (2026-12-24):** the days an account was last used and a household was last opened
+> (§2, clarification) are days in **UTC**. When a **suspension** ends, the account's inactivity
+> starts again from that day, and when a **pause** ends, so does the household's. That is how these
+> periods stand still meanwhile ([ADR-0018](0018-household-safety.md) §8, clarification): the 24
+> months never count a day on which nobody could sign in or open the household. **Restoring** a
+> household counts as opening it.
+
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
 ### 6. People's rights, built into the product

@@ -1,0 +1,2 @@
+ALTER TABLE "households" ADD COLUMN "last_opened_on" date DEFAULT (now() at time zone 'utc')::date NOT NULL;--> statement-breakpoint
+ALTER TABLE "auth"."accounts" ADD COLUMN "last_used_on" date DEFAULT (now() at time zone 'utc')::date NOT NULL;

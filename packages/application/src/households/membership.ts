@@ -26,12 +26,34 @@ import type { Clock } from '../ports';
 import { headsOf } from './closing';
 import type { HouseholdContext, HouseholdsContext } from './context';
 import { isCurrentMember } from './former-members';
+import { keepOpened, utcDay } from './last-opened';
 import { hasHeadPowers, signInMethods } from './sign-in-methods';
 import { isLastHead, successors } from './succession';
 
 export type { HouseholdContext, HouseholdsContext } from './context';
 
 const householdId = v.pipe(v.string(), v.uuid());
+
+/** The member `accountId` is in household `id`, and the day that was last opened; null if it isn't. */
+async function memberIn(
+  context: HouseholdsContext & { clock: Clock },
+  accountId: string,
+  id: string,
+): Promise<{ member: Member; lastOpenedOn: string } | null> {
+  if (!v.is(householdId, id)) return null;
+  // Nobody opens a closed household any more (ADR-0018 §2, clarification).
+  const [found] = await inHousehold(context.db, id, (tx) =>
+    tx
+      .select({ id: members.id, role: members.role, lastOpenedOn: households.lastOpenedOn })
+      .from(members)
+      .innerJoin(households, eq(households.id, members.householdId))
+      .where(and(eq(members.accountId, accountId), isNull(households.closedAt))),
+  );
+  if (!found) return null;
+  const { lastOpenedOn, ...member } = found;
+  const twoFactor = await hasHeadPowers(context, accountId);
+  return { member: { ...member, hasAccount: true, twoFactor }, lastOpenedOn };
+}
 
 /**
  * The member the signed-in account is in household `id`, as permissions see them, or null if it is
@@ -44,26 +66,34 @@ export async function membership(
   accountId: string,
   id: string,
 ): Promise<Member | null> {
-  if (!v.is(householdId, id)) return null;
-  // Nobody opens a closed household any more (ADR-0018 §2, clarification).
-  const [member] = await inHousehold(context.db, id, (tx) =>
-    tx
-      .select({ id: members.id, role: members.role })
-      .from(members)
-      .innerJoin(households, eq(households.id, members.householdId))
-      .where(and(eq(members.accountId, accountId), isNull(households.closedAt))),
-  );
-  if (!member) return null;
-  const twoFactor = await hasHeadPowers(context, accountId);
-  return { ...member, hasAccount: true, twoFactor };
+  return (await memberIn(context, accountId, id))?.member ?? null;
 }
 
 /**
- * Whether household `id` is paused (ADR-0018 §8, clarifications), so that its page only says so.
- * Only a child can still open it: every adult with an account in it is suspended.
+ * What the guard finds for the signed-in account in household `id` (ADR-0017 §2): the member it is
+ * there; `paused`, for a member of a household nobody can run, whose pages only say so; or null,
+ * whether or not the household exists. With `opens`, a member who gets in opens it, and the day is
+ * kept (ADR-0012 §2, clarification).
  */
-export const isPaused = (context: HouseholdsContext, id: string): Promise<boolean> =>
-  inHousehold(context.db, id, (tx) => householdPaused(tx, id));
+export async function householdAccess(
+  context: HouseholdsContext & { clock: Clock },
+  accountId: string,
+  id: string,
+  { opens }: { opens: boolean },
+): Promise<Member | 'paused' | null> {
+  const found = await memberIn(context, accountId, id);
+  if (!found) return null;
+  const { member, lastOpenedOn } = found;
+  // Its adults with an account are suspended, so only a child gets here (ADR-0018 §8).
+  if (member.role === 'child') {
+    const paused = await inHousehold(context.db, id, (tx) => householdPaused(tx, id));
+    if (paused) return 'paused';
+  }
+  if (opens && lastOpenedOn < utcDay(context.clock)) {
+    await inHousehold(context.db, id, (tx) => keepOpened(tx, context.clock));
+  }
+  return member;
+}
 
 /** A household of the signed-in account, as the list of them shows it. */
 export interface AccountHousehold {
