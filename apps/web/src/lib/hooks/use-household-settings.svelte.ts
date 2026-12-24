@@ -19,11 +19,13 @@ export function useHouseholdSettings(
   locale: string,
 ) {
   const chosen = $state({ country: shown().country, timeZone: shown().timeZone });
-  // When the page loads other values, such as after saving, the form shows them.
+  // When the page loads other values, such as after saving, the form shows them. Loading the same
+  // ones again changes nothing, so a choice just made stays.
+  const loaded = $derived(shown().country);
+  const loadedZone = $derived(shown().timeZone);
   $effect.pre(() => {
-    const { country, timeZone } = shown();
-    chosen.country = country;
-    chosen.timeZone = timeZone;
+    chosen.country = loaded;
+    chosen.timeZone = loadedZone;
   });
 
   const collator = new Intl.Collator(locale);
