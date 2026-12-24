@@ -160,6 +160,11 @@ const notices = {
     m['email.child-took-over.done'],
     m['email.child-took-over.not-you'],
   ],
+  'child-removed': [
+    m['email.child-removed.subject'],
+    m['email.child-removed.done'],
+    m['email.child.stays'],
+  ],
 } as const;
 
 /**
@@ -191,11 +196,6 @@ const aboutChildren = {
   'child-unlinked': [
     m['email.child-unlinked.subject'],
     m['email.child-unlinked.done'],
-    m['email.child.stays'],
-  ],
-  'child-removed': [
-    m['email.child-removed.subject'],
-    m['email.child-removed.done'],
     m['email.child.stays'],
   ],
 } as const;

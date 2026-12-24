@@ -13,7 +13,7 @@ import { accountRecovering, hashOf, resetLinkId } from './links';
 import { challengeHeaders } from './passkey-sign-up';
 import type { PasskeysContext } from './passkeys';
 import { checkLinkCode, linkAccount, linkCode, type LinkCodeFailure } from './password-reset';
-import { giveRecoveryCodes, type NewCodes } from './recovery-codes';
+import { giveFirstRecoveryCodes, type NewCodes } from './recovery-codes';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
 import { hasNoWayIn, waysIn } from './ways-in';
@@ -139,8 +139,8 @@ class NotRecovered extends Error {
  * reset link, or the recovery code in its place (ADR-0030 §1), which it uses up (ADR-0010 §8). It
  * ends every session of the account and a change of its address under way, and e-mails the member,
  * as a new password does; nobody is signed in by it. A link by e-mail also undoes a recovery with a
- * code of the last 7 days (ADR-0030 §2). An account's first way in comes with its ten recovery codes
- * (§1). It is all one change: if it fails, the link and the
+ * code of the last 7 days (ADR-0030 §2). An account without recovery codes gets ten with its
+ * first way in (§1). It is all one change: if it fails, the link and the
  * sessions stay, and no passkey is kept.
  */
 export async function recoverWithPasskey(
@@ -203,7 +203,7 @@ export async function recoverWithPasskey(
       );
       // Signing in here next brings no second e-mail (ADR-0010 §2, clarification).
       await knowOnlyThisBrowser({ ...context, db: tx }, accountId, client);
-      return first ? { recoveryCodes: await giveRecoveryCodes(tx, accountId) } : codes;
+      return first ? { ...codes, ...(await giveFirstRecoveryCodes(tx, accountId)) } : codes;
     });
   } catch (error) {
     if (error instanceof NotRecovered) return { ok: false, error: error.reason };

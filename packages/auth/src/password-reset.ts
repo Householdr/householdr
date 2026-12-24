@@ -23,7 +23,7 @@ import { CodeUsed, redeemCode, undoRecovery } from './code-recovery';
 import { AccountGone, holdAccount } from './holds';
 import { codeLinkId, passwordResetInTheMaking, resetLinkId } from './links';
 import { passwordBreached, passwordLengthProblem } from './new-password';
-import { giveRecoveryCodes, type NewCodes } from './recovery-codes';
+import { giveFirstRecoveryCodes, type NewCodes } from './recovery-codes';
 import type { Client, SignInContext } from './sign-in';
 import { knowOnlyThisBrowser } from './known-browsers';
 import { checkOwnCode } from './two-factor-codes';
@@ -195,8 +195,8 @@ export type NewPasswordResult =
  * of the account and a change of its address under way, uses up the recovery code that came in the
  * link's place (ADR-0030 §1), forgets the failed sign-ins of its e-mail
  * address and the wrong codes of the account, and e-mails the member that the password was changed.
- * A link by e-mail also undoes a recovery with a code of the last 7 days (§2). An account's first way
- * in comes with its ten recovery codes (§1).
+ * A link by e-mail also undoes a recovery with a code of the last 7 days (§2). An account without
+ * recovery codes gets ten with its first way in (§1).
  * All but the forgetting is one change: if it fails, the old password, the link and the sessions stay.
  */
 export async function setNewPassword(
@@ -254,7 +254,7 @@ export async function setNewPassword(
       );
       // Signing in here next brings no second e-mail (ADR-0010 §2, clarification).
       await knowOnlyThisBrowser({ ...context, db: tx }, accountId, client);
-      return first ? { recoveryCodes: await giveRecoveryCodes(tx, accountId) } : codes;
+      return first ? { ...codes, ...(await giveFirstRecoveryCodes(tx, accountId)) } : codes;
     });
     newCodes = { ...newCodes, ...given };
   } catch (error) {

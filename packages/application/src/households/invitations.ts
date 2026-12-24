@@ -246,7 +246,7 @@ type AcceptInvitationResult =
   | { ok: false; error: 'expired' }
   /** The account already has a profile in that household (§5). */
   | { ok: false; error: 'member' }
-  /** A child's own account, for a profile that is an adult's (§7, clarification). */
+  /** A child's account, managed or their own, for a profile that is an adult's (§7, clarification). */
   | { ok: false; error: 'for-an-adult' }
   /** An adult's account, for a child's profile (§5, clarification). */
   | { ok: false; error: 'for-a-child' }
@@ -272,11 +272,6 @@ export async function acceptInvitation(
   token: unknown,
   { created = false }: { created?: boolean } = {},
 ): Promise<AcceptInvitationResult> {
-  const [account] = await context.db
-    .select({ verified: accounts.emailVerified })
-    .from(accounts)
-    .where(eq(accounts.id, accountId));
-  if (!account?.verified) return { ok: false, error: 'not-allowed' };
   const found = await findInvitation(context, token);
   if (!found) return { ok: false, error: 'expired' };
   return inHousehold(context.db, found.householdId, async (tx) => {
@@ -334,10 +329,14 @@ export async function acceptInvitation(
     if (!profile || !(byOperator ? profile.role === 'head' : isInvitable(context, profile))) {
       return { ok: false, error: 'expired' } as const;
     }
-    const { guardians, birthDate } = await holdAccounts(tx, accountId, profile);
-    if (!created && birthDate !== profile.birthDate) {
-      if (birthDate === null) return { ok: false, error: 'for-a-child' } as const;
-      const error = profile.birthDate === null ? 'for-an-adult' : 'birth-date';
+    const { guardians, own } = await holdAccounts(tx, accountId, profile);
+    // Before the address, which a managed account has none of to confirm.
+    if (own.birthDate !== null && profile.birthDate === null) {
+      return { ok: false, error: 'for-an-adult' } as const;
+    }
+    if (!own.verified) return { ok: false, error: 'not-allowed' } as const;
+    if (!created && own.birthDate !== profile.birthDate) {
+      const error = own.birthDate === null ? 'for-a-child' : 'birth-date';
       return { ok: false, error } as const;
     }
     if (byOperator) await endPause(tx, householdId, context.clock);
@@ -377,7 +376,8 @@ export async function acceptInvitation(
 /**
  * Holds the account accepting an invitation, the one it replaces, and those of the profile's
  * guardians, by id: none of them is deleted before the e-mails refer to them. Gives the guardians, and
- * the birth date of the account accepting, which only a child's has.
+ * what is asked of the account accepting: a confirmed address, and a birth date, which only a child's
+ * has.
  */
 async function holdAccounts(
   tx: Transaction,
@@ -391,12 +391,12 @@ async function holdAccounts(
   const guardians = guarding.map(({ id }) => id);
   const replaced = profile.accountId === null ? [] : [profile.accountId];
   const held = await tx
-    .select({ id: accounts.id, birthDate: accounts.birthDate })
+    .select({ id: accounts.id, verified: accounts.emailVerified, birthDate: accounts.birthDate })
     .from(accounts)
     .where(inArray(accounts.id, [accountId, ...replaced, ...guardians]))
     .orderBy(asc(accounts.id))
     .for('key share');
   const own = held.find(({ id }) => id === accountId);
   if (!own) throw new Error('The account accepting an invitation is gone.');
-  return { guardians, birthDate: own.birthDate };
+  return { guardians, own };
 }

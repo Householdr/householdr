@@ -126,13 +126,20 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     ['child-passkey-removed', 'A passkey was just removed', 'sign out the devices'],
     ['child-new-browser', 'just signed in with a passkey', 'sign out the devices'],
     ['child-unlinked', 'just unlinked', 'stay as they are'],
-    ['child-removed', 'just removed a child', 'stay as they are'],
   ] as const)('%s: says what happened, and links to their devices', (kind, done, next) => {
     const { subject, text, html } = written({ kind, to, link });
     expect(subject).toContain('child');
     expect(text).toContain(done);
     expect(text).toContain(next);
     expect(html).toContain(`<a href="${link}">`);
+  });
+
+  it('child-removed: says what happened, without a link', () => {
+    const { subject, text, html } = written({ kind: 'child-removed', to });
+    expect(subject).toBe('Your child was removed from a household in Householdr');
+    expect(text).toContain('just removed a child');
+    expect(text).toContain('stay as they are');
+    expect(html).not.toContain('<a ');
   });
 
   it('child-took-over: says what changed, and where to report it if it wasn’t the child', () => {

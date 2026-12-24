@@ -85,7 +85,8 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > e-mail that the child was removed from a household, also the one who did it: they are account
 > messages. They say what happened, but never **which child or which household**, since a guardian
 > needn't be in that household, nor in any ([ADR-0018](0018-household-safety.md) §6); a link leads to
-> the page with their children's devices.
+> the page with their children's devices, except in the e-mail that the child was removed, which changes
+> no device.
 
 > **Not built yet (2026-12-24):** the push messages that a child was removed from a household, and that
 > a child took their account over. Their e-mails are built.

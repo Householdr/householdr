@@ -41,6 +41,18 @@ export async function giveRecoveryCodes(tx: Transaction, accountId: string): Pro
   return codes;
 }
 
+/**
+ * Gives the account its first ten codes, inside `tx`, which holds it: none if it still has any, which
+ * stay (ADR-0030 §1, §2).
+ */
+export async function giveFirstRecoveryCodes(
+  tx: Transaction,
+  accountId: string,
+): Promise<NewCodes> {
+  if ((await tx.$count(recoveryCodes, eq(recoveryCodes.accountId, accountId))) > 0) return {};
+  return { recoveryCodes: await giveRecoveryCodes(tx, accountId) };
+}
+
 /** How many of its recovery codes the session's account hasn't used (ADR-0030 §1). */
 export const recoveryCodesLeft = ({ db }: { db: Database }, { accountId }: Session) =>
   db.$count(recoveryCodes, eq(recoveryCodes.accountId, accountId));
