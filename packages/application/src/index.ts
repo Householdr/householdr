@@ -39,6 +39,13 @@ export {
   type HouseholdAway,
   type MemberAvailability,
 } from './availability/absences';
+export {
+  previewPattern,
+  removePattern,
+  setPattern,
+  viewPattern,
+  type PatternField,
+} from './availability/patterns';
 export { endUnavailable, reportUnavailable } from './availability/unavailability';
 export { addAdult } from './households/add-adult';
 export { addChild, type NewChildProblem } from './households/add-child';
@@ -55,6 +62,12 @@ export {
   cancelHouseholdDeletion,
   householdDeletionOf,
 } from './households/delete-household';
+export {
+  closedHouseholdOf,
+  closedHouseholdsOf,
+  restoreHousehold,
+  type ClosedHousehold,
+} from './households/restore-household';
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
 export { deleteProfile, profileToDelete } from './households/delete-profile';
@@ -111,6 +124,7 @@ export {
   type HouseholdMember,
   type HouseholdsContext,
 } from './households/membership';
+export { approveCompletion, setApproval } from './completions/approval';
 export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
 export { householdBalances, type BalanceChange, type MemberBalance } from './ledger/balances';
