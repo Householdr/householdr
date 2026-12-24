@@ -138,6 +138,7 @@
         publish={plan.publishThenFocus(() => headings[week.id])}
         submit={plan.thenFocus}
         takeBack={plan.takeBack}
+        skipFeedback={plan.skipFeedback}
       />
     </section>
   {/each}

@@ -11,6 +11,7 @@ import {
   comparisons,
   completionCredits,
   completions,
+  feedback,
   households,
   members,
   occurrences,
@@ -467,6 +468,49 @@ describe('plans, occurrences and assignments (ADR-0008 §9, CODE-17)', () => {
       expect(changed).toEqual({ completions: [], credits: [] });
     });
 
+    it('have answers on how it was seen, written and kept in their own household only (ADR-0003 §3b)', async () => {
+      const said = (household: string, completionId: string, memberId: string) => ({
+        householdId: household,
+        completionId,
+        memberId,
+        answer: 'harder' as const,
+        estimate: 0,
+        answeredAt: new Date(),
+      });
+      const add = (as: string, row: ReturnType<typeof said>) =>
+        inHousehold(db, as, (tx) => tx.insert(feedback).values(row));
+      await add(birch, said(birch, birchCompletion, birchPlan.member));
+      expect(await inHousehold(db, ash, (tx) => tx.select().from(feedback))).toEqual([]);
+      expect(await refusal(add(ash, said(birch, birchCompletion, birchPlan.member)))).toBe(
+        refusedByRowSecurity,
+      );
+      // Foreign keys are checked past row-level security, so each key includes the household.
+      expect(await refusal(add(ash, said(ash, birchCompletion, ashPlan.member)))).toBe(
+        'feedback_completion',
+      );
+      const [own] = await inHousehold(db, ash, (tx) =>
+        tx.select({ id: completions.id }).from(completions),
+      );
+      expect(await refusal(add(ash, said(ash, own?.id ?? '', birchPlan.member)))).toBe(
+        'feedback_member',
+      );
+      const changed = await inHousehold(db, ash, async (tx) => ({
+        updated: await tx.update(feedback).set({ answer: 'easier' }).returning(),
+        deleted: await tx.delete(feedback).returning(),
+      }));
+      expect(changed).toEqual({ updated: [], deleted: [] });
+      expect(await inHousehold(db, birch, (tx) => tx.$count(feedback))).toBe(1);
+      // Said once for each completion, in one of three answers.
+      expect(await refusal(add(birch, said(birch, birchCompletion, birchPlan.member)))).toBe(
+        'feedback_once',
+      );
+      expect(
+        await refusal(
+          add(ash, { ...said(ash, own?.id ?? '', ashPlan.member), answer: 'awful' as 'harder' }),
+        ),
+      ).toBe('feedback_answer');
+    });
+
     it('keep an occurrence done once, and go with their credits when undone', async () => {
       expect(await refusal(complete(ash, ashPlan))).toBe('completions_once');
       await inHousehold(db, ash, (tx) => tx.delete(completions));
@@ -871,6 +915,7 @@ describe('every household-owned table (CODE-17)', () => {
       'comparisons',
       'completion_credits',
       'completions',
+      'feedback',
       'head_proposals',
       'households',
       'invitations',

@@ -1567,6 +1567,44 @@ export const completionCredits = pgTable(
 export type LedgerKind = 'settlement' | 'correction';
 
 /**
+ * How a task was for a member who did it, compared with what it usually is for them (ADR-0003 §3b),
+ * and when they said so. It is burden evidence like `comparisons`, which only the member sees. It
+ * goes with the completion, when that is undone, and with the member's profile (ADR-0012 §5). That
+ * a question was asked or skipped is stored nowhere.
+ */
+export const feedback = pgTable(
+  'feedback',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    householdId: uuid().notNull(),
+    /** Whose evidence it is. */
+    memberId: uuid().notNull(),
+    completionId: uuid().notNull(),
+    answer: text().$type<'easier' | 'about right' | 'harder'>().notNull(),
+    /** Their estimate of the task when they answered, which it is relative to (ADR-0003 §4). */
+    estimate: doublePrecision().notNull(),
+    answeredAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    householdOnly(t.householdId),
+    // A member says it once for each completion.
+    unique('feedback_once').on(t.completionId, t.memberId),
+    foreignKey({
+      name: 'feedback_member',
+      columns: [t.householdId, t.memberId],
+      foreignColumns: [members.householdId, members.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'feedback_completion',
+      columns: [t.householdId, t.completionId],
+      foreignColumns: [completions.householdId, completions.id],
+    }).onDelete('cascade'),
+    index('feedback_household_member').on(t.householdId, t.memberId),
+    check('feedback_answer', sql`${t.answer} in ('easier', 'about right', 'harder')`),
+  ],
+);
+
+/**
  * A change to a member's balance, in points (ADR-0002 §7): the balance is the sum of the member's
  * entries, and their history is the list of them. A settlement is one plan week's done − owed for a
  * member (§1), posted once the week is over: one per member and week. Neither what they owed nor
