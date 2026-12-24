@@ -5666,6 +5666,10 @@
     "note": "Problem next to the unticked consent (approve-device.consent) when a guardian approves a child's first device (ADR-0010 §9).",
     "needsReview": ["nl"]
   },
+  "child.consent-age": {
+    "note": "On a child's profile, and where a guardian approves a child's device, for a child who has reached the age from which their country lets them consent themselves (ADR-0010 §9). To change once a child can take over an account or be invited. {name} is the child's name.",
+    "needsReview": ["nl"]
+  },
   "approve-device.childs": {
     "note": "In place of the button that approves, for someone who can approve for no child, when a child's device asked (ADR-0010 §4). The quoted words are those of the link on the sign-in page.",
     "needsReview": ["nl"]

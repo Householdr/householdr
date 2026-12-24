@@ -11,6 +11,7 @@ import {
   accountGuardians,
   accounts,
   deviceRequests,
+  households,
   inHousehold,
   members,
   parentalConsents,
@@ -99,8 +100,8 @@ const adult = async ({ twoFactor = true } = {}) => {
   return { id, session };
 };
 
-/** A household with the head Robin, who added Mia's profile. */
-const family = async () => {
+/** A household in Belgium with the head Robin, who added Mia's profile, `born` so long ago. */
+const family = async (born: Temporal.DurationLike = { years: 9 }) => {
   const robin = await adult();
   const { db, clock } = context;
   const created = await createHousehold(
@@ -125,7 +126,7 @@ const family = async () => {
   if (!member) throw new Error('No member');
   const consentText = { text: 'I agree to a profile.', language: 'en' };
   const today = clock.now().toZonedDateTimeISO('Europe/Brussels').toPlainDate();
-  const birthDate = today.subtract({ years: 9 }).toString();
+  const birthDate = today.subtract(born).toString();
   const added = await addChild(
     { db, clock, householdId, member, consentText },
     { name: 'Mia', birthDate, consent: true },
@@ -274,6 +275,36 @@ describe('setting up a child’s first device (ADR-0010 §7, §9)', () => {
   });
 });
 
+describe('the consent age (ADR-0010 §9)', () => {
+  it('makes no account for a child who has it, and says who that is', async () => {
+    const { robin, mia, memberId } = await family({ years: 13 });
+    expect(await childrenToSignIn(context, robin.id)).toMatchObject({
+      ...{ accounts: [], profiles: [], ofAge: [{ member: memberId, name: 'Mia' }] },
+    });
+    const { device } = await ask(robin.session);
+    const input = { device, account: mia, consent };
+    expect(await approveDevice(context, robin.session, input, phone)).toEqual(notAllowed);
+    expect(await childrenOf(robin.id)).toEqual([]);
+  });
+
+  it('is that of the household’s country now, and leaves an account that exists alone', async () => {
+    const { robin, householdId, mia } = await family({ years: 13 });
+    const moveTo = (country: string) =>
+      inHousehold(context.db, householdId, (tx) => tx.update(households).set({ country }));
+    await moveTo('NL');
+    expect(await childrenToSignIn(context, robin.id)).toMatchObject({
+      ...{ profiles: [{ name: 'Mia' }], ofAge: [] },
+    });
+    const { device } = await ask(robin.session);
+    const input = { device, account: mia, consent };
+    expect(await approveDevice(context, robin.session, input, phone)).toEqual({ ok: true });
+    await moveTo('BE');
+    expect(await childrenToSignIn(context, robin.id)).toMatchObject({
+      ...{ accounts: [{ name: 'Mia' }], profiles: [], ofAge: [] },
+    });
+  });
+});
+
 describe('who may sign in a child’s device (TEST-4, ADR-0010 §4, §9)', () => {
   /** Whether `session` may, for Mia's profile and for `child`'s account. */
   const refused = async (session: Session, account: string) => {
@@ -319,6 +350,7 @@ describe('who may sign in a child’s device (TEST-4, ADR-0010 §4, §9)', () =>
     expect(await childrenToSignIn(context, robin.id)).toEqual({
       accounts: [{ id: child, name: 'Mia' }],
       profiles: [],
+      ofAge: [],
     });
     const { device, secret } = await ask(robin.session);
     const input = { device, account: `child:${child}` };

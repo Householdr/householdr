@@ -122,12 +122,20 @@
         {data.children ? m['approve-device.warning-chosen']() : m['approve-device.warning']()}
       </p>
     {/if}
+    {#if data.children || data.device.forChild}
+      <!-- Why a child isn't among the choices below (ADR-0010 §9). -->
+      {#each data.ofAge as name, index (index)}
+        <p class="wrap-break-word">{m['child.consent-age']({ name })}</p>
+      {/each}
+    {/if}
     {#if data.waitDays}
       <!-- After a recovery with a code (ADR-0030 §2). -->
       <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>
     {:else if !data.children && !ownOffered}
       <!-- It asked for a child, so it never signs in to the approver's own account (ADR-0010 §4). -->
-      <p>{m['approve-device.childs']()}</p>
+      {#if data.ofAge.length === 0}
+        <p>{m['approve-device.childs']()}</p>
+      {/if}
     {:else if data.confirm}
       <!-- Approving needs a recent sign-in (ADR-0010 §4, §6); the security page confirms it. -->
       <p>{m['remove.confirm']()}</p>

@@ -346,8 +346,9 @@ A child can take part in three ways, in increasing independence:
   > when it was last used: that would show when the child was online
   > ([ADR-0018](0018-household-safety.md) §3).
 
-  > **Not built yet (2026-12-24):** the **consent age** (§9) isn't checked when a managed account is
-  > made. That check comes with taking the account over (below).
+  > **Not built yet (2026-12-24):** an **own account** for a child from the consent age: an invitation
+  > for a child (§5), and taking over a managed account (below). Until then, such a child has a profile
+  > only, which the app tells their guardian, or keeps the managed account they had.
 
 - A **family device** (a shared tablet) can hold the sessions of several children; switching between
   them is a tap. By approving a shared device, the guardian accepts that the children on it can open

@@ -178,7 +178,14 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const page = await outcome(() => load(approver.event('/approve-device')));
     expect(page).toMatchObject({
       device: { code: asking.code, browser: 'Firefox', minutesAgo: 0 },
-      ...{ problem: null, account: email, confirm: false, approved: null, children: null },
+      ...{
+        problem: null,
+        account: email,
+        confirm: false,
+        approved: null,
+        children: null,
+        ofAge: [],
+      },
     });
     // Opening the link approved nothing.
     expect(await polled(asking.device)).toBe('waiting');
