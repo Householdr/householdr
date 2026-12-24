@@ -11,5 +11,5 @@
 {@render children()}
 
 {#if live.on}
-  <LiveUpdates said={live.said} waiting={live.waiting} load={live.loadAgain} />
+  <LiveUpdates said={live.said} waiting={live.waiting} load={live.loadAnew} />
 {/if}

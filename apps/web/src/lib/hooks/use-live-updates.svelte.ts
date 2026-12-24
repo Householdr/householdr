@@ -1,9 +1,10 @@
-import { afterNavigate, refreshAll } from '$app/navigation';
+import { afterNavigate } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { tick } from 'svelte';
 import { completionsSaid } from '#lib/completions-said.js';
 import { keepEntered } from '#lib/entered.js';
+import { loadAgain } from '#lib/load-again.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { ChangeType } from '@householdr/application';
 
@@ -88,10 +89,12 @@ export function useLiveUpdates(household: () => string) {
       ? resolve('/households/[household]/live', { household: household() })
       : null,
   );
+  /** Which page is open, so that each gets its own stream: it may show data from before it opened. */
+  const route = $derived(page.route.id);
 
   /** The forms being filled in: typed or chosen in, and not gone through since. */
   let edited: Element[] = [];
-  /** What was entered since the last load began. */
+  /** What was entered since the last load began, on the page it began on. */
   let entered = keepEntered();
   /** The form on its way to the server. */
   let sent: Element | undefined;
@@ -103,11 +106,12 @@ export function useLiveUpdates(household: () => string) {
   });
   afterNavigate(() => {
     edited = [];
+    entered = keepEntered();
     sent = undefined;
   });
 
   $effect(() => {
-    if (!url) return;
+    if (!url || !route) return;
     let source: EventSource | undefined;
     let changes: Changes | undefined;
     let loading = false;
@@ -125,19 +129,27 @@ export function useLiveUpdates(household: () => string) {
       editing() ||
       sent?.isConnected === true ||
       document.querySelector('main details[open] form') !== null ||
-      // A touch leaves `:hover` behind; only a mouse rests on a list.
-      (reorders &&
-        matchMedia('(hover: hover)').matches &&
-        document.querySelector('main li:hover') !== null);
+      // A touch leaves `:hover` behind; only a mouse rests on a list, or on the bar that says so.
+      (matchMedia('(hover: hover)').matches &&
+        document.querySelector(
+          reorders ? 'main li:hover, [data-live-waiting]:hover' : '[data-live-waiting]:hover',
+        ) !== null);
 
     const load = async ({ said: worth }: Changes) => {
       const before = page.data;
       const path = focusPath();
       said = '';
-      entered = keepEntered();
-      await refreshAll();
+      const during = keepEntered();
+      entered = during;
+      if (!(await loadAgain())) {
+        // A new stream loads everything again: the one that comes back, or else this one.
+        if (source) reconnecting = setTimeout(connect, minute);
+        return;
+      }
       await tick();
-      entered.putBack();
+      // The reader went to another page meanwhile, which has nothing to put back or to say.
+      if (entered !== during) return;
+      during.putBack();
       keepFocus(path);
       // Of a plan, only that it changed: never what moved, why, or whose doing it was.
       if (worth.plan) said = m['live.plan-changed']();
@@ -147,7 +159,7 @@ export function useLiveUpdates(household: () => string) {
     const settle = () => {
       clearTimeout(looking);
       if (!changes || loading) return;
-      if (inUse(changes)) {
+      if (!navigator.onLine || inUse(changes)) {
         looking = setTimeout(() => {
           // Their own change needs no word, except in a form: they may have made it elsewhere.
           waiting =
@@ -162,13 +174,10 @@ export function useLiveUpdates(household: () => string) {
       changes = undefined;
       waiting = false;
       loading = true;
-      void load(found)
-        // Offline, say: the stream comes back too, and then everything loads again.
-        .catch(() => undefined)
-        .finally(() => {
-          loading = false;
-          settle();
-        });
+      void load(found).finally(() => {
+        loading = false;
+        settle();
+      });
     };
 
     const changed = (found: Changes) => {
@@ -216,6 +225,7 @@ export function useLiveUpdates(household: () => string) {
       source?.close();
       source = new EventSource(url);
       source.onopen = () => {
+        clearTimeout(reconnecting);
         // Whatever was announced while there was no stream is lost, so everything loads again (§3).
         // So it does the first time, for the moment since the page itself loaded: nobody is using
         // that page yet, so it holds nothing back for that but a form.
@@ -261,6 +271,7 @@ export function useLiveUpdates(household: () => string) {
     });
     listen('reset', ({ target }) => {
       edited = edited.filter((form) => form !== target);
+      entered.forget(target);
     });
     listen('pointerdown', () => (pressed = true));
     for (const type of ['pointerup', 'pointercancel']) {
@@ -302,8 +313,9 @@ export function useLiveUpdates(household: () => string) {
       return said;
     },
     /** Loads the page anew, as whoever fills something in chose to. */
-    loadAgain: () => {
-      location.reload();
+    loadAnew: () => {
+      // Not a reload, which sends a form again when the page came from one.
+      location.assign(location.pathname + location.search);
     },
   };
 }
