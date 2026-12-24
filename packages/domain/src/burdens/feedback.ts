@@ -19,8 +19,8 @@ export interface OwnCompletion {
  * `own` is what they did themselves this plan week, oldest first, and `done` the id of the one they
  * just did. Those of a task whose estimate is settled are left out, unless it was answered this
  * week, so that the week's questions go to what is still uncertain. About half of the rest are
- * drawn, and only the first three of those count, so nobody is asked more often. Nothing needs to
- * be kept about what was asked or skipped.
+ * drawn, and only the first three of those count, so nobody is asked more than about
+ * three times. Nothing needs to be kept about what was asked or skipped.
  */
 export function asksFeedback(own: readonly OwnCompletion[], done: string): boolean {
   const drawn = own.filter(

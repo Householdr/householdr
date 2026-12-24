@@ -54,7 +54,7 @@ let digits = 0;
  * Its credits get ids that are drawn, or not, as `drawn` says.
  */
 const done = async (
-  h: Household,
+  h: Pick<Household, 'inIt' | 'clock' | 'dishes'>,
   context: HouseholdContext,
   { drawn = true, doers }: { drawn?: boolean; doers?: string[] } = {},
 ) => {
