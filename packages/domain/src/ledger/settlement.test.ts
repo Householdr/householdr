@@ -29,6 +29,18 @@ describe('completionCredits (ADR-0002 §1)', () => {
     ]);
   });
 
+  it('credits the assignee the cost stored with their assignment, and others their own', () => {
+    // Bob's burden was 1.0 when the plan was made.
+    expect(completionCredits(vacuum, ['ann', 'bob'], points('bob', 30))).toEqual([
+      points('ann', 24),
+      points('bob', 30),
+    ]);
+  });
+
+  it('credits a pick-up at the cost of whoever did it, not the assignee’s', () => {
+    expect(completionCredits(vacuum, ['ann'], points('bob', 30))).toEqual([points('ann', 24)]);
+  });
+
   it('credits a member named twice once', () => {
     expect(completionCredits(vacuum, ['ann', 'ann'])).toEqual([points('ann', 24)]);
   });
