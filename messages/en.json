@@ -1925,6 +1925,7 @@
   "unlink.goes": "Whoever joins with another account starts fresh: the answers about how hard tasks feel, the notifications and the exact times tasks were done don’t go along.",
   "unlink.logged": "The account gets an e-mail about it, and everyone in the household sees in the activity log that you did this.",
   "unlink.logged-child": "The child’s parents or guardians get an e-mail about it, and everyone in the household sees in the activity log that you did this.",
+  "unlink.logged-only": "Everyone in the household sees in the activity log that you did this.",
   "unlink.told": "The account gets an e-mail about it.",
   "unlink.told-child": "The child’s parents or guardians get an e-mail about it.",
   "unlink.again-title": "They can’t get into their account any more",

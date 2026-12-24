@@ -539,6 +539,25 @@ it instead. A link they made for another guardian stops working by itself. Ask t
 to look through **Your children** right away, to sign out the devices and remove the passkeys they don't
 recognise.
 
+### Deleting a former child's profile
+
+The profile of a child who was removed from a household, and whose account is unlinked or deleted, is
+kept while a guardian still decides about it
+([ADR-0012](adr/0012-privacy-and-data-protection.md) §5). To delete it sooner, be certain that every
+guardian of the profile agrees, or go by documented evidence, as above. This ends their guardianship of
+that profile, and **can't be undone**:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  delete from profile_guardians g where member_id = '<profile of the child>'
+  and exists (select from members m where m.id = g.member_id and m.left_at is not null
+    and m.had_account and m.former_account_id is null and not m.shows_name)"
+```
+
+It says how many guardians there were. Within a day, the app then deletes the name, the birth date and
+all else the profile says about the child. `DELETE 0` means that it isn't such a profile, or that nobody
+guards it, and changes nothing.
+
 ### When the child has no guardian left
 
 Then there is nothing to move. On the same evidence, add the new guardian. This lists the children

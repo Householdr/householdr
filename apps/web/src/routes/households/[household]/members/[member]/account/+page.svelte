@@ -15,11 +15,15 @@
     return form?.revoked ? m['unlink.revoked']() : '';
   });
 
-  /** Who learns of it: a managed account has no mailbox, so a child's guardians do (ADR-0010 §7). */
+  /**
+   * Who learns of it. A managed account has no mailbox: a child's guardians get the e-mail, and at 18
+   * nobody does (ADR-0010 §7).
+   */
   const told = $derived.by(() => {
     if (data.managedChild) {
       return data.logged ? m['unlink.logged-child']() : m['unlink.told-child']();
     }
+    if (data.account.email === null) return data.logged ? m['unlink.logged-only']() : '';
     return data.logged ? m['unlink.logged']() : m['unlink.told']();
   });
 </script>
@@ -40,7 +44,7 @@
   <!-- What both do (ADR-0030 §3). -->
   <p>{m['unlink.stays']({ name: data.name })}</p>
   <p>{m['unlink.goes']()}</p>
-  <p>{told}</p>
+  {#if told}<p>{told}</p>{/if}
 
   {#if data.confirm}
     <!-- Both need a recent sign-in (ADR-0010 §6); the security page says so. -->

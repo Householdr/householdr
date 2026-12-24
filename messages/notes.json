@@ -5762,6 +5762,10 @@
     "note": "As unlink.logged, for a child whose parents or guardians run the account.",
     "needsReview": ["nl"]
   },
+  "unlink.logged-only": {
+    "note": "As unlink.logged, for someone who is 18 and whose account has no e-mail address of its own yet, so nobody gets an e-mail.",
+    "needsReview": ["nl"]
+  },
   "unlink.told": {
     "note": "As unlink.logged, before the household has started, when nothing is in the activity log yet.",
     "needsReview": ["nl"]
