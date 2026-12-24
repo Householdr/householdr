@@ -21,7 +21,8 @@ for (const javaScriptEnabled of [true, false]) {
       await forceFlags(context, baseURL, flags);
       await accounts.addSecondFactor(account.email);
       await accounts.addChildAccount(account.email, ['Firefox', 'Chrome']);
-      await signIn(page, account, '/security');
+      await signIn(page, account, '/');
+      await page.goto('/security');
       await page.getByRole('link', { name: 'Your children’s devices' }).click();
       await expect(page).toHaveTitle('Your children’s devices · Householdr');
       const mia = page.getByRole('region', { name: 'Mia' });
@@ -53,7 +54,8 @@ test('someone whose children have no account sees none, and no link to it', asyn
   account,
 }) => {
   await forceFlags(context, baseURL, flags);
-  await signIn(page, account, '/security');
+  await signIn(page, account, '/');
+  await page.goto('/security');
   await expect(page.getByRole('link', { name: 'Your children’s devices' })).toHaveCount(0);
   await page.goto('/children');
   await expect(page.getByText('None of your children has a device')).toBeVisible();
@@ -71,7 +73,8 @@ test('works with the keyboard only, and fits 320 px, also with text at 200% (UI-
   await page.setViewportSize({ width: 320, height: 800 });
   await accounts.addSecondFactor(account.email);
   await accounts.addChildAccount(account.email, ['Firefox']);
-  await signIn(page, account, '/children');
+  await signIn(page, account, '/');
+  await page.goto('/children');
   const signOut = page.getByRole('button', { name: 'Sign out' });
   await expect(signOut).toBeVisible();
   for (const size of ['100%', '200%']) {
