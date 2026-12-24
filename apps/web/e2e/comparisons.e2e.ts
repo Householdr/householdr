@@ -100,6 +100,38 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(page).toHaveURL(`/households/${id}`);
     });
 
+    test('asks a new question when a task of the one open was removed meanwhile', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      const id = await household(accounts, account.email, 'Dishes', 'Ironing', 'Vacuum');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/comparisons`);
+      const [first = '', second = ''] = (await pairOn(page).allInnerTexts()).map((name) =>
+        name.trim(),
+      );
+
+      // Removed in another tab, while the question is open here.
+      const elsewhere = await page.context().newPage();
+      const task = await pairOn(page).first().getAttribute('value');
+      await elsewhere.goto(`/households/${id}/tasks/${task ?? ''}/remove`);
+      await elsewhere.getByRole('main').getByRole('button').click();
+      await expect(elsewhere.getByRole('status')).toHaveText('The task is removed.');
+      await elsewhere.close();
+
+      const refused = page.getByRole('region', { name: 'Your answer wasn’t saved' });
+      await pairOn(page).first().click();
+      await expect(refused).toContainText('Here’s a new question.');
+      await expect(refused).toBeFocused();
+      // The two tasks left, so this one can be answered.
+      await expect(pairOn(page)).toHaveCount(2);
+      await expect(pairOn(page).filter({ hasText: first })).toHaveCount(0);
+      await expect(pairOn(page).filter({ hasText: second })).toHaveCount(1);
+      await answer(page);
+      await expect(refused).toHaveCount(0);
+    });
+
     test('says there is nothing to compare while there are fewer than two tasks', async ({
       page,
       accounts,

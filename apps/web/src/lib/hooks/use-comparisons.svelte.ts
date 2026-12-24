@@ -26,10 +26,13 @@ export function useComparisons() {
         question = null;
       };
     }) satisfies Attachment<HTMLElement>,
-    /** Sends an answer, then moves on to the next question, or to why it wasn't saved. */
+    /**
+     * Sends an answer, then moves on to the next question, or to why it wasn't saved. Also then the
+     * page loads again, as without JavaScript: a task of the pair may be gone.
+     */
     answer: (() =>
       async ({ result, update }) => {
-        await update();
+        await update({ refreshAll: true });
         if (result.type === 'success') focusQuestion();
       }) satisfies SubmitFunction,
   };
