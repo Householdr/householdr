@@ -20,8 +20,13 @@
   "sign-in.unverified": "Je e-mailadres is nog niet bevestigd. Open de link in de e-mail die we je stuurden en log dan in.",
   "sign-in.wait-seconds": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Na een paar pogingen pauzeert het inloggen even. Over {count} seconde kun je het opnieuw proberen.",
         "countPlural=other": "Na een paar pogingen pauzeert het inloggen even. Over {count} seconden kun je het opnieuw proberen."
@@ -30,8 +35,13 @@
   ],
   "sign-in.wait-minutes": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Na een paar pogingen pauzeert het inloggen even. Over {count} minuut kun je het opnieuw proberen.",
         "countPlural=other": "Na een paar pogingen pauzeert het inloggen even. Over {count} minuten kun je het opnieuw proberen."
@@ -49,8 +59,13 @@
   "security.used-today": "Gebruikt in de afgelopen 24 uur",
   "security.used-days": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Laatst gebruikt {count} dag geleden",
         "countPlural=other": "Laatst gebruikt {count} dagen geleden"
@@ -68,8 +83,13 @@
   "security.added-today": "Toegevoegd in de afgelopen 24 uur",
   "security.added-days": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} dag geleden toegevoegd",
         "countPlural=other": "{count} dagen geleden toegevoegd"
@@ -144,8 +164,13 @@
   "security.recovery-codes-intro": "Met een herstelcode kom je weer in je account als je je apparaat, je wachtwoord of je authenticator-app kwijt bent. Nieuwe codes vervangen de codes die je hebt.",
   "security.recovery-codes-left": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Je hebt nog {count} herstelcode.",
         "countPlural=other": "Je hebt nog {count} herstelcodes."
@@ -242,8 +267,13 @@
   "reset.incorrect-code": "De code klopt niet, of is al gebruikt. Vul de nieuwste code in die je app toont, of een andere herstelcode.",
   "reset.wait-seconds": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Na een paar foute codes pauzeert dit even. Over {count} seconde kun je het opnieuw proberen.",
         "countPlural=other": "Na een paar foute codes pauzeert dit even. Over {count} seconden kun je het opnieuw proberen."
@@ -252,8 +282,13 @@
   ],
   "reset.wait-minutes": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Na een paar foute codes pauzeert dit even. Over {count} minuut kun je het opnieuw proberen.",
         "countPlural=other": "Na een paar foute codes pauzeert dit even. Over {count} minuten kun je het opnieuw proberen."
@@ -348,8 +383,13 @@
   "household.link-help": "Stuur deze link naar {name}. Hij werkt één keer, 7 dagen lang. Wie hem opent, kan aansluiten als {name}, dus stuur hem alleen naar {name}.",
   "household.link-out": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Er is een openstaande uitnodigingslink. Hij werkt nog {count} dag.",
         "countPlural=other": "Er is een openstaande uitnodigingslink. Hij werkt nog {count} dagen."
@@ -424,8 +464,13 @@
   "activity.former-member": "Een voormalig lid",
   "activity.household-name": [
     {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt de naam van het huishouden gewijzigd.",
         "who=*": "{actor} heeft de naam van het huishouden gewijzigd."
@@ -434,8 +479,13 @@
   ],
   "activity.household-country": [
     {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt het land van het huishouden gewijzigd.",
         "who=*": "{actor} heeft het land van het huishouden gewijzigd."
@@ -444,8 +494,13 @@
   ],
   "activity.household-time-zone": [
     {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt de tijdzone van het huishouden gewijzigd.",
         "who=*": "{actor} heeft de tijdzone van het huishouden gewijzigd."
@@ -454,8 +509,13 @@
   ],
   "activity.household-language": [
     {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt de taal van het huishouden gewijzigd.",
         "who=*": "{actor} heeft de taal van het huishouden gewijzigd."
@@ -656,8 +716,13 @@
   "plan.back": "Terug naar {household}",
   "plan.points": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} punt",
         "countPlural=other": "{count} punten"
@@ -671,8 +736,13 @@
   "household.started": "Je huishouden is gestart. De eerste planning is voor de week vanaf {week}: je kunt het ontwerp bekijken vanaf {draft}, en iedereen ziet ze vanaf {publish}.",
   "activity.household-started": [
     {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt het huishouden gestart.",
         "who=*": "{actor} heeft het huishouden gestart."
@@ -701,8 +771,14 @@
   "start.started": "Je huishouden is gestart.",
   "activity.completion-logged": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt een taak afgevinkt voor {subject}.",
         "who=to-you": "{actor} heeft een taak voor jou afgevinkt.",
@@ -712,8 +788,14 @@
   ],
   "activity.completion-undone": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt een taak die voor {subject} was afgevinkt ongedaan gemaakt.",
         "who=to-you": "{actor} heeft een taak die voor jou was afgevinkt ongedaan gemaakt.",
@@ -749,8 +831,14 @@
   "plan.reopened": "{task} staat weer open.",
   "activity.completion-picked-up": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je nam een taak van {subject} over.",
         "who=to-you": "{actor} nam een taak van jou over.",
@@ -768,8 +856,14 @@
   "balances.rate-slow": "Dit huishouden trekt ze langzaam gelijk: in een seizoen.",
   "balances.points": [
     {
-      "declarations": ["input count", "input points", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "input points",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{points} punt",
         "countPlural=other": "{points} punten"
@@ -782,8 +876,13 @@
   "balances.no-history": "Nog niets: een week telt mee zodra ze voorbij is.",
   "plan.joined-since": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{names} kwam erbij nadat dit ontwerp gemaakt is en krijgt er dus geen taken in. Maak het opnieuw om het werk ook met {names} te delen.",
         "countPlural=other": "{names} kwamen erbij nadat dit ontwerp gemaakt is, dus het geeft hen geen taken. Maak het opnieuw om het werk ook met hen te delen."
@@ -796,8 +895,14 @@
   "plan.redraft-gone": "Dit ontwerp kan niet meer opnieuw gemaakt worden: het is intussen gepubliceerd.",
   "activity.share-changed": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt het aandeel van {subject} gewijzigd.",
         "who=to-you": "{actor} heeft je aandeel gewijzigd.",
@@ -809,8 +914,14 @@
   ],
   "activity.temporary-share-added": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt een tijdelijk aandeel gepland voor {subject}.",
         "who=to-you": "{actor} heeft een tijdelijk aandeel voor jou gepland.",
@@ -822,8 +933,14 @@
   ],
   "activity.temporary-share-removed": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt een tijdelijk aandeel van {subject} verwijderd.",
         "who=to-you": "{actor} heeft een tijdelijk aandeel van jou verwijderd.",
@@ -835,8 +952,14 @@
   ],
   "activity.absence-added": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt dagen weg gepland voor {subject}.",
         "who=*": "{actor} heeft dagen weg gepland voor {subject}."
@@ -845,8 +968,14 @@
   ],
   "activity.absence-removed": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt dagen weg van {subject} verwijderd.",
         "who=*": "{actor} heeft dagen weg van {subject} verwijderd."
@@ -855,8 +984,14 @@
   ],
   "activity.unavailable-reported": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt gezegd dat {subject} vandaag niet kan.",
         "who=*": "{actor} heeft gezegd dat {subject} vandaag niet kan."
@@ -865,8 +1000,14 @@
   ],
   "activity.unavailable-ended": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt gezegd dat {subject} toch kan.",
         "who=*": "{actor} heeft gezegd dat {subject} toch kan."
@@ -883,8 +1024,13 @@
   "plan.done-on": "op {weekday}",
   "activity.away-added": [
     {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt aangegeven dat het huishouden weg is.",
         "who=*": "{actor} heeft aangegeven dat het huishouden weg is."
@@ -893,8 +1039,13 @@
   ],
   "activity.away-removed": [
     {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt een periode verwijderd waarin het huishouden weg is.",
         "who=*": "{actor} heeft een periode verwijderd waarin het huishouden weg is."
@@ -910,8 +1061,13 @@
   "notifications.plan-published": "Je planning voor {days} is gepubliceerd.",
   "notifications.plan-changed": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} taak in je planning is gewijzigd.",
         "countPlural=other": "{count} taken in je planning zijn gewijzigd."
@@ -1055,8 +1211,14 @@
   "household.removed": "Het lid dat je verwijderde, hoort niet meer bij het huishouden.",
   "activity.member-removed": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt {subject} uit het huishouden verwijderd.",
         "who=*": "{actor} heeft {subject} uit het huishouden verwijderd."
@@ -1076,8 +1238,13 @@
   "tasks.first-due-hint": "De eerste keer dat het aan de beurt is. Daarna telt het vanaf de laatste keer.",
   "tasks.every-days": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Ongeveer elke dag, gerekend vanaf de laatste keer",
         "countPlural=other": "Ongeveer om de {count} dagen, gerekend vanaf de laatste keer"
@@ -1086,8 +1253,13 @@
   ],
   "tasks.every-weeks": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Ongeveer elke week, gerekend vanaf de laatste keer",
         "countPlural=other": "Ongeveer om de {count} weken, gerekend vanaf de laatste keer"
@@ -1096,8 +1268,13 @@
   ],
   "tasks.every-months": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Ongeveer elke maand, gerekend vanaf de laatste keer",
         "countPlural=other": "Ongeveer om de {count} maanden, gerekend vanaf de laatste keer"
@@ -1108,8 +1285,13 @@
   "tasks.due-today": "Vandaag aan de beurt",
   "tasks.due-in": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Over {count} dag aan de beurt",
         "countPlural=other": "Over {count} dagen aan de beurt"
@@ -1118,8 +1300,13 @@
   ],
   "tasks.overdue": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} dag te laat",
         "countPlural=other": "{count} dagen te laat"
@@ -1148,8 +1335,13 @@
   "tasks.advanced": "Uitgebreid schema",
   "schedule.weeks": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "elke {days}",
         "countPlural=other": "om de {count} weken op {days}"
@@ -1158,8 +1350,13 @@
   ],
   "schedule.months": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "elke maand op dag {day}",
         "countPlural=other": "om de {count} maanden op dag {day}"
@@ -1168,8 +1365,13 @@
   ],
   "schedule.weekdays-of-month": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "elke {which} {day} van de maand",
         "countPlural=other": "om de {count} maanden op de {which} {day}"
@@ -1283,8 +1485,14 @@
   "plan.add-one-off": "Een eenmalige taak voor deze week toevoegen",
   "activity.one-off-added": [
     {
-      "declarations": ["input who", "input actor", "input task"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input task"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt een eenmalige taak toegevoegd: {task}",
         "who=*": "{actor} heeft een eenmalige taak toegevoegd: {task}"
@@ -1293,8 +1501,14 @@
   ],
   "activity.one-off-removed": [
     {
-      "declarations": ["input who", "input actor", "input task"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input task"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt een eenmalige taak verwijderd: {task}",
         "who=*": "{actor} heeft een eenmalige taak verwijderd: {task}"
@@ -1326,8 +1540,15 @@
   "plan.move-anyway-label": "Toch aan {name} geven: {task}, {day}",
   "activity.assignment-given": [
     {
-      "declarations": ["input who", "input actor", "input subject", "input task"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject",
+        "input task"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je gaf {subject} een taak: {task}",
         "who=to-you": "{actor} gaf je een taak: {task}",
@@ -1337,8 +1558,15 @@
   ],
   "activity.assignment-taken": [
     {
-      "declarations": ["input who", "input actor", "input subject", "input task"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject",
+        "input task"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je nam een taak af van {subject}: {task}",
         "who=to-you": "{actor} nam een taak van je af: {task}",
@@ -1374,8 +1602,14 @@
   "plan.reason.swapped-you": "Je nam het over in een ruil.",
   "activity.swap-proposed": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je stelde een ruil voor namens {subject}.",
         "who=*": "{actor} stelde een ruil voor namens {subject}."
@@ -1384,8 +1618,14 @@
   ],
   "activity.swap-answered": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je antwoordde op een ruil namens {subject}.",
         "who=*": "{actor} antwoordde op een ruil namens {subject}."
@@ -1467,8 +1707,14 @@
   "household.correct-own": "Je naam corrigeren",
   "activity.profile-corrected": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt het profiel van {subject} gecorrigeerd.",
         "who=to-you": "{actor} heeft je profiel gecorrigeerd.",
@@ -1606,8 +1852,13 @@
   "catalogue.after-today-of": "{task}: die dag is nog niet geweest.",
   "catalogue.added": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Er is niets toegevoegd: {tasks} staat al bij je taken.",
         "countPlural=other": "Er is niets toegevoegd: {tasks} staan al bij je taken."
@@ -1616,8 +1867,13 @@
   ],
   "catalogue.added-rest": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "De andere taak die je aanvinkte, staat nog aangevinkt: je kunt die nu toevoegen.",
         "countPlural=other": "De {count} andere taken die je aanvinkte, staan nog aangevinkt: je kunt ze nu toevoegen."
@@ -1629,8 +1885,13 @@
   "tasks.from-catalogue": "Taken toevoegen uit de catalogus",
   "tasks.added-from-catalogue": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} taak is toegevoegd uit de catalogus.",
         "countPlural=other": "{count} taken zijn toegevoegd uit de catalogus."
@@ -1729,8 +1990,13 @@
   "approve-device.now": "Minder dan een minuut geleden",
   "approve-device.minutes-ago": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "{count} minuut geleden",
         "countPlural=other": "{count} minuten geleden"
@@ -1797,8 +2063,14 @@
   "notifications.head-proposed": "Je bent gevraagd om hoofd van het huishouden te worden.",
   "activity.member-promoted": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt {subject} hoofd gemaakt.",
         "who=to-you": "{actor} heeft jou hoofd gemaakt.",
@@ -1829,8 +2101,13 @@
   "delete-former.deleted": "Het profiel van het voormalige lid is verwijderd.",
   "activity.profile-deleted": [
     {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt het profiel van een voormalig lid verwijderd.",
         "who=*": "{actor} heeft het profiel van een voormalig lid verwijderd."
@@ -1863,8 +2140,14 @@
   "email.account-unlinked.ask": "Vraag je gegevens op",
   "activity.account-unlinked": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt het account van {subject} losgekoppeld van het profiel.",
         "who=to-you": "{actor} heeft je vorige account losgekoppeld van je profiel.",
@@ -1874,8 +2157,13 @@
   ],
   "recovery-wait.security": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid moet je nog {count} dag wachten om je e-mailadres te wijzigen, een passkey te verwijderen, tweestapsverificatie aan of uit te zetten of nieuwe herstelcodes te maken.",
         "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid moet je nog {count} dagen wachten om je e-mailadres te wijzigen, een passkey te verwijderen, tweestapsverificatie aan of uit te zetten of nieuwe herstelcodes te maken."
@@ -1884,8 +2172,13 @@
   ],
   "recovery-wait.action": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid moet je hier nog {count} dag mee wachten.",
         "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid moet je hier nog {count} dagen mee wachten."
@@ -1894,8 +2187,13 @@
   ],
   "recovery-wait.head": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
       "match": {
         "countPlural=one": "Je account is hersteld met een herstelcode. Voor de zekerheid moet je nog {count} dag wachten met wat alleen hoofden kunnen.",
         "countPlural=other": "Je account is hersteld met een herstelcode. Voor de zekerheid moet je nog {count} dagen wachten met wat alleen hoofden kunnen."
@@ -1976,8 +2274,14 @@
   "balances.corrected-by-former": "Gecorrigeerd door een voormalig lid",
   "activity.balance-corrected": [
     {
-      "declarations": ["input who", "input actor", "input subject"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt het saldo van {subject} gecorrigeerd.",
         "who=yourself": "Je hebt je saldo gecorrigeerd.",
@@ -2024,8 +2328,13 @@
   "notifications.deletion-started": "Een hoofd is begonnen met het verwijderen van het huishouden. Het wordt pas gesloten als elk hoofd akkoord gaat, en elk hoofd kan het annuleren.",
   "activity.deletion-started": [
     {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je bent begonnen met het verwijderen van het huishouden.",
         "who=*": "{actor} is begonnen met het verwijderen van het huishouden."
@@ -2034,8 +2343,13 @@
   ],
   "activity.deletion-confirmed": [
     {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je bent akkoord gegaan met het verwijderen van het huishouden.",
         "who=*": "{actor} is akkoord gegaan met het verwijderen van het huishouden."
@@ -2044,8 +2358,13 @@
   ],
   "activity.deletion-cancelled": [
     {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt het verwijderen van het huishouden geannuleerd.",
         "who=*": "{actor} heeft het verwijderen van het huishouden geannuleerd."
@@ -2057,6 +2376,25 @@
   "tasks.burden": "Hoe zwaar het is voor je huishouden",
   "tasks.burden-hint": "Los van hoelang het duurt: 1 is een gemiddelde taak, 2 is twee keer zo zwaar en 0,5 half zo zwaar. Wat leden zelf antwoorden, blijft voor henzelf tellen. Een wijziging telt vanaf de volgende planning.",
   "tasks.invalid-burden": "Vul in hoe zwaar het is, van 0,2 tot 5, met hoogstens één cijfer na de komma.",
+  "activity.approval-changed": [
+    {
+      "declarations": [
+        "input who",
+        "input actor",
+        "input subject"
+      ],
+      "selectors": [
+        "who"
+      ],
+      "match": {
+        "who=you": "Je hebt gewijzigd of de afgevinkte taken van {subject} goedkeuring nodig hebben.",
+        "who=yourself": "Je hebt gewijzigd of je afgevinkte taken goedkeuring nodig hebben.",
+        "who=to-you": "{actor} heeft gewijzigd of je afgevinkte taken goedkeuring nodig hebben.",
+        "who=themselves": "{actor} heeft gewijzigd of de eigen afgevinkte taken goedkeuring nodig hebben.",
+        "who=*": "{actor} heeft gewijzigd of de afgevinkte taken van {subject} goedkeuring nodig hebben."
+      }
+    }
+  ],
   "home.closed-title": "Gesloten huishoudens",
   "home.deleted-on": "Wordt verwijderd op {day}",
   "restore-household.page-title": "{household} is gesloten · Householdr",
@@ -2069,8 +2407,13 @@
   "notifications.deletion-restored": "Het huishouden is hersteld. Het is weer open, zoals het was.",
   "activity.deletion-restored": [
     {
-      "declarations": ["input who", "input actor"],
-      "selectors": ["who"],
+      "declarations": [
+        "input who",
+        "input actor"
+      ],
+      "selectors": [
+        "who"
+      ],
       "match": {
         "who=you": "Je hebt het huishouden hersteld nadat het gesloten was.",
         "who=*": "{actor} heeft het huishouden hersteld nadat het gesloten was."
