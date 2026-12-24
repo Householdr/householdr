@@ -35,7 +35,7 @@
     {#if data.unguardedElsewhere}
       <p class="font-medium wrap-anywhere">{m['child-deletion.unguarded-elsewhere']({ name })}</p>
     {/if}
-    <AskGuardians asked={data.asked} confirm={data.confirm}>
+    <AskGuardians linked asked={data.asked} confirm={data.confirm}>
       <form method="POST" use:enhance={submit}>
         <input type="hidden" name="ask" value="yes" />
         <Button type="submit" class="h-auto min-h-11 w-full">
