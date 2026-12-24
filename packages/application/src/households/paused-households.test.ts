@@ -168,6 +168,7 @@ describe('closing a paused household (ADR-0030 §4)', () => {
       expect(await closePausedHousehold(context, { household }, { preview })).toEqual({
         ok: true,
         since,
+        closed: false,
       });
     }
     expect(await closePausedHousehold(context, { household }, { preview: false })).toEqual(

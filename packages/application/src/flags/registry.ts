@@ -49,7 +49,7 @@ export const flags = {
   'household-deletion': {
     kind: 'release',
     description:
-      'Deleting a household by its heads: starting, confirming and cancelling it, and the notice to the other heads (ADR-0012 §6).',
+      'Deleting a household by its heads: starting, confirming, cancelling and restoring it, and the notices to the other heads (ADR-0012 §6).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
