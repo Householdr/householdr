@@ -18,6 +18,7 @@ const pages: Record<NotificationKind, NotificationPage> = {
   'member.came-of-age': 'household',
   'head.proposed': 'household',
   'deletion.started': 'household',
+  'deletion.restored': 'household',
   'completion.waiting': 'approvals',
   'reminder.due': 'plan',
 };

@@ -39,10 +39,12 @@ const pattern = fc.record({
   from: plainTime,
   to: plainTime,
   days: fc.integer({ min: 1, max: 7 }),
+  first: day,
+  length: fc.integer({ min: 0, max: 400 }),
 });
 const availability = (zone: string): fc.Arbitrary<Availability> =>
   fc.record({
-    pattern: fc.option(
+    patterns: fc.array(
       pattern.map((p) => ({
         schedule: {
           rules: [{ rrule: p.rrule, start: p.start }],
@@ -51,8 +53,10 @@ const availability = (zone: string): fc.Arbitrary<Availability> =>
         },
         from: { dayOffset: 0, time: p.from },
         to: { dayOffset: p.days, time: p.to },
+        first: p.first,
+        last: p.first.add({ days: p.length }),
       })),
-      { nil: undefined },
+      { maxLength: 1 },
     ),
     absences: fc.array(absence, { maxLength: 3 }),
     unavailable: fc.array(

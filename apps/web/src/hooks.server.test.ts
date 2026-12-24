@@ -1,4 +1,4 @@
-import { createHousehold, membership } from '@householdr/application';
+import { agreeToDeletion, createHousehold, membership } from '@householdr/application';
 import {
   liftSuspension,
   sessionCookie,
@@ -177,8 +177,8 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       walkthrough: false,
       'household-deletion': false,
       'child-approval': false,
-      'household-baseline': false,
       'live-updates': true,
+      'completion-feedback': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -197,8 +197,8 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       walkthrough: false,
       'household-deletion': false,
       'child-approval': false,
-      'household-baseline': false,
       'live-updates': true,
+      'completion-feedback': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -359,7 +359,8 @@ describe('the guard (ADR-0017 §2)', () => {
         },
       );
       if (!result.ok) throw new Error(`No household: ${result.error}`);
-      const locals = { session: { id: 'session', accountId } } as App.Locals;
+      const flags = { 'household-deletion': true };
+      const locals = { session: { id: 'session', accountId }, flags } as App.Locals;
       return { locals, email, household: result.householdId, member: result.memberId };
     };
 
@@ -379,6 +380,24 @@ describe('the guard (ADR-0017 §2)', () => {
       expect(await outcome(locals, route, { household: crypto.randomUUID() })).toBe(404);
       expect(await outcome(locals, route, { household: 'not-a-household' })).toBe(404);
       expect(locals.membership).toBeNull();
+    });
+
+    it('sends the head of a closed household to the page that restores it (ADR-0012 §6)', async () => {
+      const { locals, household, member } = await founder();
+      const { locals: other } = await founder();
+      const context = {
+        ...test.context,
+        householdId: household,
+        member: { id: member, role: 'head' as const, hasAccount: true, twoFactor: true },
+        recentSignIn: true,
+      };
+      const closing = await agreeToDeletion(context, { step: 'start-closes' });
+      expect(closing).toEqual({ ok: true, closed: true });
+      expect(await outcome(locals, route, { household })).toBe(`→ /closed-households/${household}`);
+      expect(await outcome(other, route, { household })).toBe(404);
+      // Until its flag is on, a closed household is found by nobody (CODE-20).
+      const off = { ...locals, flags: { ...locals.flags, 'household-deletion': false } };
+      expect(await outcome(off, route, { household })).toBe(404);
     });
 
     it('sends a child of a paused household to the page that says so (ADR-0018 §8)', async () => {

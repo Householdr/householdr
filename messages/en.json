@@ -853,6 +853,16 @@
       }
     }
   ],
+  "activity.pattern-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed when {subject} is usually here.",
+        "who=*": "{actor} changed when {subject} is usually here."
+      }
+    }
+  ],
   "activity.unavailable-reported": [
     {
       "declarations": ["input who", "input actor", "input subject"],
@@ -2070,6 +2080,35 @@
       }
     }
   ],
+  "home.closed-title": "Closed households",
+  "home.deleted-on": "Deleted on {day}",
+  "restore-household.page-title": "{household} is closed · Householdr",
+  "restore-household.title": "{household} is closed",
+  "restore-household.intro": "Its heads agreed to delete it. It is deleted with everything in it on {day}. Until then, you can restore it.",
+  "restore-household.after": "Restored, it is open to its members again, as it was. The days it was closed count as the household being away, so nobody owes anything for them. If you restore it on a later day than it closed, a week without a published plan isn't planned any more. The other heads are told, by push and e-mail, and the activity log shows that you restored it.",
+  "restore-household.submit": "Restore the household",
+  "restore-household.two-factors": "Restoring a household needs an account that signs in with two factors. Set that up on the security page first, then come back here.",
+  "household.restored": "The household is restored.",
+  "notifications.deletion-restored": "The household was restored. It is open again, as it was.",
+  "activity.deletion-restored": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You restored the household after it closed.",
+        "who=*": "{actor} restored the household after it closed."
+      }
+    }
+  ],
+  "plan.completed-ask": "{task} is marked done. If you like, say below it how hard it was.",
+  "plan.feedback-question": "How hard was “{task}” this time?",
+  "plan.feedback-private": "Only you see your answer. It counts from the next plan.",
+  "plan.feedback-easier": "Easier than usual",
+  "plan.feedback-usual": "As usual",
+  "plan.feedback-harder": "Harder than usual",
+  "plan.feedback-skip": "Skip",
+  "plan.feedback-saved": "Thanks, your answer is saved.",
+  "plan.feedback-gone": "“{task}” was undone or removed in the meantime.",
   "plan.waits": "This counts once a head approves it.",
   "notifications.completion-waiting": "Completed tasks are waiting for your approval.",
   "notification-settings.approvals": "A child’s task waits for approval",

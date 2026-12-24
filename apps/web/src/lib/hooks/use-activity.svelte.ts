@@ -80,6 +80,8 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return m['activity.unavailable-reported'](toWhom);
       case 'unavailable.ended':
         return m['activity.unavailable-ended'](toWhom);
+      case 'pattern.changed':
+        return m['activity.pattern-changed'](toWhom);
       // That it happened, never the days (ADR-0018 §5, clarification).
       case 'away.added':
         return m['activity.away-added']({ who, actor });
@@ -91,6 +93,8 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return m['activity.deletion-confirmed']({ who, actor });
       case 'deletion.cancelled':
         return m['activity.deletion-cancelled']({ who, actor });
+      case 'deletion.restored':
+        return m['activity.deletion-restored']({ who, actor });
       case 'member.removed':
         return m['activity.member-removed'](toWhom);
       // Never whose (ADR-0012 §6, clarification).

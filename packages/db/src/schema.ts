@@ -4,6 +4,7 @@ import {
   type Constraint,
   type CorrectionReason,
   defaultRebalance,
+  type HomePattern,
   type HouseholdCalendar,
   type Interval,
   type NotificationKind,
@@ -97,6 +98,12 @@ export const households = pgTable(
      * clarifications). None while it is open.
      */
     closedAt: timestamp({ withTimezone: true }),
+    /**
+     * Since when the 14 days until it is deleted stand still, as every head who can restore it was
+     * suspended, and for how many seconds they stood still before (ADR-0012 §6, clarifications).
+     */
+    deletionStoppedAt: timestamp({ withTimezone: true }),
+    deletionStoodStill: integer().notNull().default(0),
     /** When plans are drafted and published: hours before the week starts (ADR-0006 §2). */
     draftHours: smallint().notNull().default(defaultPlanTimings.draft),
     publishHours: smallint().notNull().default(defaultPlanTimings.publish),
@@ -523,6 +530,11 @@ export type ActivityAction =
   /** Once it has started, a head said its subject, a profile without an account, can after all. */
   | 'unavailable.ended'
   /**
+   * Once it has started, a head changed when its subject, a profile without an account, is normally
+   * here, acting for them (ADR-0005 §2, ADR-0018 §5, clarification); never to what.
+   */
+  | 'pattern.changed'
+  /**
    * A head marked the whole household away for a time, never which days (ADR-0005 §5, ADR-0018 §5,
    * clarification).
    */
@@ -581,10 +593,11 @@ export type ActivityAction =
   | 'swap.proposed'
   /** A head accepted or declined a swap for its subject, a profile without an account. */
   | 'swap.answered'
-  /** A head started deleting the household, confirmed it, or cancelled it (ADR-0012 §6). */
+  /** A head started deleting the household, confirmed or cancelled it, or restored it (ADR-0012 §6). */
   | 'deletion.started'
   | 'deletion.confirmed'
-  | 'deletion.cancelled';
+  | 'deletion.cancelled'
+  | 'deletion.restored';
 
 /** The actions whose entries name the task they were about, by its name (ADR-0018 §5). */
 const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given',
@@ -595,7 +608,8 @@ const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.pi
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
   'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
-  'account.unlinked', 'balance.corrected', 'approval.changed'`);
+  'account.unlinked', 'balance.corrected', 'approval.changed',
+  'pattern.changed'`);
 
 /**
  * What was set before the household started, which its start entry lists
@@ -706,7 +720,8 @@ export const activityLog = pgTable(
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
         'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
-        'deletion.started', 'deletion.confirmed', 'deletion.cancelled', 'approval.changed')`,
+        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',
+        'deletion.restored', 'approval.changed', 'pattern.changed')`,
     ),
     // The actions about a task name it, and only they.
     check(
@@ -1075,6 +1090,61 @@ export const unavailabilities = pgTable(
     // Who can't in a span of time: those that end in or after it (ADR-0001 §6).
     index('unavailabilities_household_ends').on(t.householdId, t.endsAt),
     check('unavailabilities_times', sql`${t.startsAt} < ${t.endsAt}`),
+  ],
+);
+
+/**
+ * When a member is normally here (ADR-0005 §2, clarification): the domain's `HomePattern`, and the
+ * days it counts on, from `firstDay` up to and including `lastDay`, or for good. A change ends one
+ * and starts the next, so a week not settled yet keeps the days as they were. Only the member, and
+ * heads for a child or a profile without an account, see its days and times (ADR-0018 §3); no reason
+ * is asked or stored (ADR-0012 §2). It goes with the member's profile.
+ */
+export const availabilityPatterns = pgTable(
+  'availability_patterns',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    householdId: uuid()
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    memberId: uuid().notNull(),
+    kind: text().$type<HomePattern['kind']>().notNull(),
+    /** For `days`, the days they are here; for `week`, the one it starts on. */
+    days: smallint().array().$type<Weekday[]>().notNull(),
+    /** For `fortnight`: a day it starts on. */
+    start: date(),
+    /** For `week` and `fortnight`: the day it ends on. */
+    toDay: smallint().$type<Weekday>(),
+    fromTime: time().notNull(),
+    toTime: time().notNull(),
+    firstDay: date().notNull(),
+    lastDay: date(),
+  },
+  (t) => [
+    householdOnly(t.householdId),
+    // A member of its own household: foreign keys are checked past row-level security (CODE-17).
+    foreignKey({
+      name: 'availability_patterns_member',
+      columns: [t.householdId, t.memberId],
+      foreignColumns: [members.householdId, members.id],
+    }).onDelete('cascade'),
+    index('availability_patterns_household_member').on(t.householdId, t.memberId),
+    // One at a time.
+    uniqueIndex('availability_patterns_current')
+      .on(t.memberId)
+      .where(sql`${t.lastDay} is null`),
+    check('availability_patterns_dates', sql`${t.lastDay} >= ${t.firstDay}`),
+    check(
+      'availability_patterns_shape',
+      sql`${t.days} <@ '{1,2,3,4,5,6,7}'::smallint[] and (${t.toDay} is null or ${t.toDay} between 1 and 7)
+        and case ${t.kind}
+          when 'days' then cardinality(${t.days}) > 0 and ${t.start} is null and ${t.toDay} is null
+          when 'week' then cardinality(${t.days}) = 1 and ${t.start} is null and ${t.toDay} is not null
+          when 'fortnight' then cardinality(${t.days}) = 0 and ${t.start} is not null
+            and ${t.toDay} is not null
+          else false
+        end`,
+    ),
   ],
 );
 
@@ -1497,6 +1567,44 @@ export const completionCredits = pgTable(
 export type LedgerKind = 'settlement' | 'correction';
 
 /**
+ * How a task was for a member who did it, compared with what it usually is for them (ADR-0003 §3b),
+ * and when they said so. It is burden evidence like `comparisons`, which only the member sees. It
+ * goes with the completion, when that is undone, and with the member's profile (ADR-0012 §5). That
+ * a question was asked or skipped is stored nowhere.
+ */
+export const feedback = pgTable(
+  'feedback',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    householdId: uuid().notNull(),
+    /** Whose evidence it is. */
+    memberId: uuid().notNull(),
+    completionId: uuid().notNull(),
+    answer: text().$type<'easier' | 'about right' | 'harder'>().notNull(),
+    /** Their estimate of the task when they answered, which it is relative to (ADR-0003 §4). */
+    estimate: doublePrecision().notNull(),
+    answeredAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    householdOnly(t.householdId),
+    // A member says it once for each completion.
+    unique('feedback_once').on(t.completionId, t.memberId),
+    foreignKey({
+      name: 'feedback_member',
+      columns: [t.householdId, t.memberId],
+      foreignColumns: [members.householdId, members.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'feedback_completion',
+      columns: [t.householdId, t.completionId],
+      foreignColumns: [completions.householdId, completions.id],
+    }).onDelete('cascade'),
+    index('feedback_household_member').on(t.householdId, t.memberId),
+    check('feedback_answer', sql`${t.answer} in ('easier', 'about right', 'harder')`),
+  ],
+);
+
+/**
  * A change to a member's balance, in points (ADR-0002 §7): the balance is the sum of the member's
  * entries, and their history is the list of them. A settlement is one plan week's done − owed for a
  * member (§1), posted once the week is over: one per member and week. Neither what they owed nor
@@ -1674,7 +1782,7 @@ export const notifications = pgTable(
       .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'completion.waiting', 'reminder.due')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'deletion.restored', 'completion.waiting', 'reminder.due')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
     // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,

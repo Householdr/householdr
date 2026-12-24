@@ -56,7 +56,14 @@ export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDat
       kind: 'membership.ended' | 'guardianship.ended' | 'member.came-of-age';
       member: string | null;
     }
-  | { kind: 'head.named' | 'head.proposed' | 'deletion.started' | 'completion.waiting' }
+  | {
+      kind:
+        | 'head.named'
+        | 'head.proposed'
+        | 'deletion.started'
+        | 'deletion.restored'
+        | 'completion.waiting';
+    }
   | { kind: 'reminder.due'; tasks: RemindedTask<Time>[] };
 
 /** What a swap's notification is about. */
@@ -286,6 +293,7 @@ export async function aboutEach<Row extends Stored>(
       case 'head.named':
       case 'head.proposed':
       case 'deletion.started':
+      case 'deletion.restored':
       case 'completion.waiting':
         return { ...row, about: { kind } };
       case 'reminder.due': {

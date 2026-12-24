@@ -853,6 +853,16 @@
       }
     }
   ],
+  "activity.pattern-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt gewijzigd wanneer {subject} er meestal is.",
+        "who=*": "{actor} heeft gewijzigd wanneer {subject} er meestal is."
+      }
+    }
+  ],
   "activity.unavailable-reported": [
     {
       "declarations": ["input who", "input actor", "input subject"],
@@ -2070,6 +2080,35 @@
       }
     }
   ],
+  "home.closed-title": "Gesloten huishoudens",
+  "home.deleted-on": "Wordt verwijderd op {day}",
+  "restore-household.page-title": "{household} is gesloten · Householdr",
+  "restore-household.title": "{household} is gesloten",
+  "restore-household.intro": "De hoofden gingen akkoord met het verwijderen. Het wordt met alles erin verwijderd op {day}. Tot dan kun je het herstellen.",
+  "restore-household.after": "Na het herstellen is het weer open voor de leden, zoals het was. De dagen dat het gesloten was, tellen als dagen waarop het huishouden weg was, dus niemand staat er iets voor in het krijt. Herstel je het op een latere dag dan het sloot, dan wordt een week waarvan de planning nog niet gepubliceerd is, niet meer gepland. De andere hoofden krijgen er een pushmelding en een e-mail over, en het activiteitenlogboek toont dat jij het herstelde.",
+  "restore-household.submit": "Het huishouden herstellen",
+  "restore-household.two-factors": "Een huishouden herstellen kan alleen met een account dat met twee factoren inlogt. Stel dat eerst in op de beveiligingspagina en kom dan hier terug.",
+  "household.restored": "Het huishouden is hersteld.",
+  "notifications.deletion-restored": "Het huishouden is hersteld. Het is weer open, zoals het was.",
+  "activity.deletion-restored": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt het huishouden hersteld nadat het gesloten was.",
+        "who=*": "{actor} heeft het huishouden hersteld nadat het gesloten was."
+      }
+    }
+  ],
+  "plan.completed-ask": "{task} staat als gedaan. Als je wilt, kun je eronder zeggen hoe zwaar het was.",
+  "plan.feedback-question": "Hoe zwaar was “{task}” deze keer?",
+  "plan.feedback-private": "Alleen jij ziet je antwoord. Het telt mee vanaf de volgende planning.",
+  "plan.feedback-easier": "Lichter dan anders",
+  "plan.feedback-usual": "Zoals anders",
+  "plan.feedback-harder": "Zwaarder dan anders",
+  "plan.feedback-skip": "Overslaan",
+  "plan.feedback-saved": "Bedankt, je antwoord is bewaard.",
+  "plan.feedback-gone": "“{task}” is intussen ongedaan gemaakt of verwijderd.",
   "plan.waits": "Dit telt mee zodra een hoofd het goedkeurt.",
   "notifications.completion-waiting": "Afgevinkte taken wachten op je goedkeuring.",
   "notification-settings.approvals": "Een taak van een kind wacht op goedkeuring",

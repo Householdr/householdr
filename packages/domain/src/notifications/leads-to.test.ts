@@ -9,6 +9,7 @@ describe('leadsTo (ADR-0014 §6, clarification)', () => {
     expect(leadsTo('head.named')).toBe('household');
     expect(leadsTo('head.proposed')).toBe('household');
     expect(leadsTo('deletion.started')).toBe('household');
+    expect(leadsTo('deletion.restored')).toBe('household');
   });
 
   it('leads one about what waits for approval to where heads approve it', () => {

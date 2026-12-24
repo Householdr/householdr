@@ -21,6 +21,7 @@ export {
 } from './households/activity';
 export { answerComparison } from './burdens/answer-comparison';
 export { comparisonGame, type ComparedTask } from './burdens/comparison-game';
+export { feedbackAsked, giveFeedback } from './burdens/feedback';
 export {
   answerFirstRound,
   firstRounds,
@@ -38,6 +39,13 @@ export {
   type HouseholdAway,
   type MemberAvailability,
 } from './availability/absences';
+export {
+  previewPattern,
+  removePattern,
+  setPattern,
+  viewPattern,
+  type PatternField,
+} from './availability/patterns';
 export { endUnavailable, reportUnavailable } from './availability/unavailability';
 export { addAdult } from './households/add-adult';
 export { addChild, type NewChildProblem } from './households/add-child';
@@ -54,6 +62,12 @@ export {
   cancelHouseholdDeletion,
   householdDeletionOf,
 } from './households/delete-household';
+export {
+  closedHouseholdOf,
+  closedHouseholdsOf,
+  restoreHousehold,
+  type ClosedHousehold,
+} from './households/restore-household';
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
 export { deleteProfile, profileToDelete } from './households/delete-profile';

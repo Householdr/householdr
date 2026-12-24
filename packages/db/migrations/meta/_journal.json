@@ -705,8 +705,29 @@
     {
       "idx": 100,
       "version": "7",
-      "when": 1798078523475,
-      "tag": "0100_child-approval-pages",
+      "when": 1798078509248,
+      "tag": "0100_availability-patterns",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798079538298,
+      "tag": "0101_household-restoring",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798079807549,
+      "tag": "0102_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1798080122900,
+      "tag": "0103_child-approval-pages",
       "breakpoints": true
     }
   ]

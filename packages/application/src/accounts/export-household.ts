@@ -1,10 +1,12 @@
 import {
   absences,
+  availabilityPatterns,
   activityLog,
   assignments,
   comparisons,
   completionCredits,
   completions,
+  feedback,
   headProposals,
   households,
   ledgerEntries,
@@ -78,6 +80,7 @@ const toNobody: ReadonlySet<ActivityAction> = new Set<ActivityAction>([
   'deletion.started',
   'deletion.confirmed',
   'deletion.cancelled',
+  'deletion.restored',
   'one-off.added',
   'one-off.removed',
 ]);
@@ -295,14 +298,30 @@ async function shareOf(tx: Transaction, { id, sharePercent }: MemberRow) {
   };
 }
 
-/** The member's days away, and the days they couldn't, which a head may have reported for them. */
+/** When the member is normally here, their days away, and the days they couldn't, which a head may have reported for them. */
 async function availabilityOf(tx: Transaction, context: Household, id: string) {
   const reported = await tx
     .select({ from: unavailabilities.startsAt, until: unavailabilities.endsAt })
     .from(unavailabilities)
     .where(eq(unavailabilities.memberId, id))
     .orderBy(asc(unavailabilities.startsAt));
+  const patterns = await tx
+    .select()
+    .from(availabilityPatterns)
+    .where(eq(availabilityPatterns.memberId, id))
+    .orderBy(asc(availabilityPatterns.firstDay));
   return {
+    // When they were normally here, on the days each counted.
+    patterns: patterns.map(({ kind, days, start, toDay, fromTime, toTime, firstDay, lastDay }) => ({
+      kind,
+      days,
+      start,
+      toDay,
+      fromTime,
+      toTime,
+      firstDay,
+      lastDay,
+    })),
     absences: await tx
       .select({ firstDay: absences.firstDay, lastDay: absences.lastDay })
       .from(absences)
@@ -471,11 +490,12 @@ async function headProposalsOf(tx: Transaction, context: Household, id: string) 
 }
 
 /**
- * The member's own answers in the comparison game, and the burdens they lead to. Those of a former
+ * The member's own answers in the comparison game, how tasks were for them right after they did them
+ * (ADR-0003 §3b), and the burdens these lead to. Those of a former
  * member went as they left (ADR-0012 §5).
  */
 async function burdensOf(tx: Transaction, context: Household, member: MemberRow) {
-  if (member.leftAt !== null) return { answers: [], estimates: [] };
+  if (member.leftAt !== null) return { answers: [], feedback: [], estimates: [] };
   const harder = alias(tasks, 'harder');
   const easier = alias(tasks, 'easier');
   const list = await burdenTasks(tx, context.today);
@@ -497,6 +517,24 @@ async function burdensOf(tx: Transaction, context: Household, member: MemberRow)
       harder: context.task(taskNameOf(answer.harder)),
       easier: context.task(taskNameOf(answer.easier)),
       answeredAt: context.when(answer.answeredAt, true),
+    })),
+    feedback: (
+      await tx
+        .select({
+          task: namedBy(tasks),
+          answer: feedback.answer,
+          answeredAt: feedback.answeredAt,
+        })
+        .from(feedback)
+        .innerJoin(completions, eq(completions.id, feedback.completionId))
+        .innerJoin(occurrences, eq(occurrences.id, completions.occurrenceId))
+        .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+        .where(eq(feedback.memberId, member.id))
+        .orderBy(asc(feedback.answeredAt))
+    ).map(({ task, answer, answeredAt }) => ({
+      task: context.task(taskNameOf(task)),
+      answer,
+      answeredAt: context.when(answeredAt, true),
     })),
     estimates: list.map((task) => ({
       task: context.task(task),

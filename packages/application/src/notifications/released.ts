@@ -22,6 +22,7 @@ const releasedBy: Readonly<Record<NotificationKind, FlagKey | null>> = {
   'member.came-of-age': null,
   'head.proposed': null,
   'deletion.started': 'household-deletion',
+  'deletion.restored': 'household-deletion',
   'completion.waiting': 'child-approval',
   'reminder.due': 'reminders',
 };

@@ -2450,6 +2450,10 @@
     "note": "Activity log entry, after the household started: a head removed days away planned for {subject}, a member without an account. {actor} and {subject} are names, or “a former member”. Never the days. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' when the reader did it to themselves, 'themselves' when {actor} did it to themselves, '*' otherwise (ADR-0018 §5, clarification).",
     "needsReview": ["nl"]
   },
+  "activity.pattern-changed": {
+    "note": "Activity log entry, after the household started: a head set, changed or removed when {subject}, a member without an account, is normally at home, acting for them (ADR-0005 §2, ADR-0018 §5). {actor} and {subject} are names, or “a former member”. Never the days or times.",
+    "needsReview": ["nl"]
+  },
   "activity.unavailable-reported": {
     "note": "Activity log entry, after the household started: a head said {subject}, a member without an account, can't today, acting for them (ADR-0005 §3, ADR-0018 §5). “Can't today” as on the availability page, also when it lasts to a later day. {actor} and {subject} are names, or “a former member”. Never until when or why. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' when the reader did it to themselves, 'themselves' when {actor} did it to themselves, '*' otherwise (ADR-0018 §5, clarification).",
     "needsReview": ["nl"]
@@ -6024,6 +6028,86 @@
   },
   "activity.approval-changed": {
     "note": "Activity log entry: a head turned approval of the completed tasks of {subject}, a child, on or off (ADR-0006 §4). While it is on, what they did counts in their balance only once a head approved it. {actor} and {subject} are names, or “a former member”. It doesn't say on or off. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' and 'themselves' when someone did it to themselves, which doesn't happen, '*' otherwise (ADR-0018 §5, clarification).",
+    "needsReview": ["nl"]
+  },
+  "home.closed-title": {
+    "note": "Heading on the start page above the closed households the reader can restore (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "home.deleted-on": {
+    "note": "Under a closed household’s name. {day} is a date with its weekday.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.page-title": {
+    "note": "Browser tab title of the page of a closed household. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.title": {
+    "note": "Heading of that page, for the heads who agreed to delete the household (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "restore-household.intro": {
+    "note": "{day} is a date with its weekday.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.after": {
+    "note": "What restoring does.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.submit": {
+    "note": "The button.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.two-factors": {
+    "note": "In place of the button, for a head without two factors (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
+  "household.restored": {
+    "note": "Status message on the household’s page right after a head restored it.",
+    "needsReview": ["nl"]
+  },
+  "notifications.deletion-restored": {
+    "note": "Notification to the other heads, in the list, as a push and in the morning e-mail (ADR-0012 §6, ADR-0014 §2).",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-restored": {
+    "note": "Activity log entry (ADR-0012 §6, ADR-0018 §5).",
+    "needsReview": ["nl"]
+  },
+  "plan.completed-ask": {
+    "note": "Status after marking a task done, in place of plan.completed, when the question plan.feedback-question shows under the task. {task} is the task's name.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-question": {
+    "note": "Question under a task the reader just did, now and then, never required (ADR-0003 §3b). {task} is the task's name. The answers are plan.feedback-easier, plan.feedback-usual and plan.feedback-harder.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-private": {
+    "note": "Under plan.feedback-question. Nobody else in the household sees the answer or that it was asked, heads included (ADR-0003 §5). Published plans don't change (§4).",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-easier": {
+    "note": "Answer to plan.feedback-question: compared with what the task usually is for the reader.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-usual": {
+    "note": "Answer to plan.feedback-question: about as hard as the task usually is for the reader.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-harder": {
+    "note": "Answer to plan.feedback-question: compared with what the task usually is for the reader.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-skip": {
+    "note": "Button that takes the question plan.feedback-question away without answering. Nothing is kept of it.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-saved": {
+    "note": "Status after answering plan.feedback-question.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-gone": {
+    "note": "Why the answer to plan.feedback-question wasn't saved, under the heading comparisons.not-saved: the task was undone or removed meanwhile. {task} is the task's name.",
     "needsReview": ["nl"]
   },
   "plan.waits": {

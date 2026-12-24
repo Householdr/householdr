@@ -50,8 +50,8 @@ const on = {
   'two-factor': false,
   walkthrough: false,
   'household-deletion': false,
-  'household-baseline': false,
   'live-updates': true,
+  'completion-feedback': false,
 };
 let next = 0;
 

@@ -46,10 +46,10 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'household-deletion': {
+  'completion-feedback': {
     kind: 'release',
     description:
-      'Deleting a household by its heads: starting, confirming and cancelling it, and the notice to the other heads (ADR-0012 §6).',
+      'Asking whoever just did a task how it was for them, now and then (ADR-0003 §3b, clarification).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
@@ -60,10 +60,10 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'household-baseline': {
+  'household-deletion': {
     kind: 'release',
     description:
-      'Heads say how hard a task is for the household, on the page that changes it (ADR-0003 §3c).',
+      'Deleting a household by its heads: starting, confirming, cancelling and restoring it, and the notices to the other heads (ADR-0012 §6).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

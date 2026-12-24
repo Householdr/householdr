@@ -260,6 +260,20 @@ you close it.
 docker compose exec worker /nodejs/bin/node build/operator.js close --household <id>
 ```
 
+**A household its heads deleted** can be restored by them for 14 days. Those days stand still while
+every head who can restore it is suspended, until one of them can act as head again
+([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). This lists the households whose days stand
+still, to go through every month:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select id, deletion_stopped_at from households
+  where closed_at is not null and deletion_stopped_at is not null order by deletion_stopped_at"
+```
+
+Close one for good with `close`, as above, after the same 6 or 9 months. Its heads can't restore it
+any more then, and it is deleted 14 days later.
+
 **Someone who is suspended** can't leave a household, delete their account or download their data in the
 app, but can ask you to ([ADR-0018](adr/0018-household-safety.md) §2). Do it once you are certain who
 asks, within a month ([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). These refuse an account

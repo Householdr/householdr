@@ -7,6 +7,7 @@ import {
   completionCredits,
   completions,
   credentials,
+  feedback,
   headProposals,
   households,
   inHousehold,
@@ -139,7 +140,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.households': {
     in: 'name',
-    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at draft_hours publish_hours rebalance version',
+    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at deletion_stopped_at deletion_stood_still draft_hours publish_hours rebalance version',
     why: 'the household’s settings, not the person’s',
   },
   'public.members': {
@@ -164,6 +165,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.share_changes': {
     in: 'from_week percent',
+    out: 'id household_id member_id',
+    why: 'ids',
+  },
+  'public.availability_patterns': {
+    in: 'kind days start to_day from_time to_time first_day last_day',
     out: 'id household_id member_id',
     why: 'ids',
   },
@@ -212,6 +218,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     in: 'harder_task_id easier_task_id answered_at',
     out: 'id household_id member_id',
     why: 'ids',
+  },
+  'public.feedback': {
+    in: 'completion_id answer answered_at',
+    out: 'id household_id member_id estimate',
+    why: 'ids, and where the estimate stood then, which only the fit needs',
   },
   'public.notifications': {
     in: 'kind at week',
@@ -293,7 +304,11 @@ interface Membership {
   completions: unknown[];
   activity: unknown[];
   swaps: unknown[];
-  burdens: { answers: unknown[]; estimates: { task: string; burden: number }[] };
+  burdens: {
+    answers: unknown[];
+    feedback: unknown[];
+    estimates: { task: string; burden: number }[];
+  };
 }
 
 /** A catalogue task's name in words, as the worker says it. */
@@ -478,6 +493,12 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     await h.share(h.alex, 60);
     await h.temporaryShare(h.alex, '2026-11-02', '2026-11-08', 30);
     await h.absent(h.alex, '2026-12-24', '2026-12-26');
+    const evening = Temporal.PlainTime.from('18:00');
+    await h.usually(
+      h.alex,
+      { kind: 'week', fromDay: 5, from: evening, toDay: 7, to: evening },
+      '2026-10-08',
+    );
     const windows = await h.sinceLastDone('Windows', 45, { count: 3, unit: 'weeks' }, '2026-10-12');
     await h.oneOff('Fix the shelf', 30, '2026-10-20', { deadline: '2026-10-22' });
     await h.inIt(async (tx) => {
@@ -492,6 +513,14 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
       await tx
         .insert(comparisons)
         .values({ ...own, harderTaskId: windows, easierTaskId: h.dishes, answeredAt: at });
+      const [done] = await tx.select({ id: completions.id }).from(completions);
+      await tx.insert(feedback).values({
+        ...own,
+        completionId: done?.id ?? '',
+        answer: 'harder',
+        estimate: 0,
+        answeredAt: at,
+      });
       await tx.insert(ledgerEntries).values([
         { ...own, kind: 'settlement', week: thisWeek, change: 12.5, at },
         {
@@ -536,6 +565,18 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         changes: [{ fromWeek: '2026-10-12', percent: 60 }],
         temporary: [{ firstDay: '2026-11-02', lastDay: '2026-11-08', percent: 30 }],
       },
+      patterns: [
+        {
+          kind: 'week',
+          days: [5],
+          start: null,
+          toDay: 7,
+          fromTime: '18:00:00',
+          toTime: '18:00:00',
+          firstDay: '2026-10-08',
+          lastDay: null,
+        },
+      ],
       absences: [{ firstDay: '2026-12-24', lastDay: '2026-12-26' }],
       unavailable: [{ firstDay: '2026-10-08', lastDay: '2026-10-08' }],
       headProposals: [{ from: { name: 'Robin' }, to: { me: true }, stepsDown: true }],
@@ -573,7 +614,10 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
           reason: 'agreed',
         },
       ],
-      burdens: { answers: [{ harder: 'Windows', easier: 'Dishes', answeredAt: then }] },
+      burdens: {
+        answers: [{ harder: 'Windows', easier: 'Dishes', answeredAt: then }],
+        feedback: [{ task: 'Dishes', answer: 'harder', answeredAt: then }],
+      },
       notifications: [{ kind: 'plan.published', week: thisWeek, at: '2026-10-08' }],
     });
     // The dishes from Thursday to Sunday, in this week's plan.
@@ -803,7 +847,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         waitsForApproval: null,
       },
     ]);
-    expect(membership?.burdens).toMatchObject({ answers: [] });
+    expect(membership?.burdens).toMatchObject({ answers: [], feedback: [] });
     const text = JSON.stringify(file.households);
     for (const theirs of ['robin-', '"percent":3', '2027-02', '98.75', '06:07', '08:11']) {
       expect(text).not.toContain(theirs);
@@ -1006,7 +1050,7 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
             leftOn: '2026-10-08',
             shownAs: 'former member',
             completions: [{ task: 'Dishes', loggedBy: { me: true }, doneBy: [{ me: true }] }],
-            burdens: { answers: [], estimates: [] },
+            burdens: { answers: [], feedback: [], estimates: [] },
             activity: [],
           },
         ],

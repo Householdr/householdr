@@ -123,6 +123,7 @@
         attempt={form}
         publish={plan.publishThenFocus(() => headings[week.id])}
         submit={plan.thenFocus}
+        skipFeedback={plan.skipFeedback}
       />
     </section>
   {/each}

@@ -30,8 +30,17 @@ export {
   isAvailableDuring,
   type Absence,
   type Availability,
-  type AvailabilityPattern,
+  type DatedPattern,
 } from './availability/availability';
+export {
+  datedPattern,
+  fortnightStarts,
+  homePatternProblem,
+  nextTimesHere,
+  wholeDaysAway,
+  type HomePattern,
+  type HomePatternProblem,
+} from './availability/home-pattern';
 export { plannableDays, unplannableEnds, type AbsenceEnd } from './availability/planned-absence';
 export {
   suddenUnavailability,
@@ -45,6 +54,7 @@ export {
   type BurdenTask,
   type Evidence,
 } from './burdens/estimate';
+export { asksFeedback } from './burdens/feedback';
 export { firstRound } from './burdens/first-round';
 export { inRandomOrder, nextPair } from './burdens/next-pair';
 export {
