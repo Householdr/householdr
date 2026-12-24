@@ -149,6 +149,12 @@ describe('inviting a child (ADR-0010 §1, §5)', () => {
 
   it('gives the child an account of their own, and tells the guardians (§7, §9)', async () => {
     const h = await household();
+    // Another guardian, who isn't in the household.
+    const alex = await newAccount();
+    const { householdId } = h.head;
+    await h.inIt((tx) =>
+      tx.insert(profileGuardians).values({ householdId, memberId: h.mia, accountId: alex }),
+    );
     const token = await linkFor(h);
     const mia = await newAccount();
     expect(await acceptInvitation(h.head, mia, token, { created: true })).toEqual({
@@ -160,14 +166,17 @@ describe('inviting a child (ADR-0010 §1, §5)', () => {
     expect(account).toMatchObject({ managed: false, birthDate: thirteen });
     const own = { db, clock: h.head.clock, account: mia, terms: null };
     expect(await ownHouseholdToCreate(own)).toEqual({ ok: false, error: 'not-allowed' });
-    // Nobody guards the account; the profile's guardian stays, and the consent goes with it.
+    // Nobody guards the account; the profile's guardians stay, and the consent goes with it.
     expect(await db.$count(accountGuardians, eq(accountGuardians.childId, mia))).toBe(0);
     const kept = await h.inIt(async (tx) => ({
       guardians: await tx.select({ id: profileGuardians.accountId }).from(profileGuardians),
       consents: await tx.select({ child: parentalConsents.childAccountId }).from(parentalConsents),
     }));
-    expect(kept).toEqual({ guardians: [{ id: h.account }], consents: [{ child: mia }] });
-    expect(await mailsTo(h.account)).toEqual(['child-took-over']);
+    expect(kept.guardians.map(({ id }) => id).sort()).toEqual([h.account, alex].sort());
+    expect(kept.consents).toEqual([{ child: mia }]);
+    for (const guardian of [h.account, alex]) {
+      expect(await mailsTo(guardian)).toEqual(['child-took-over']);
+    }
     expect(await mailsTo(mia)).toEqual([]);
     expect(await openInvitation(h.head, token)).toBeNull();
   });

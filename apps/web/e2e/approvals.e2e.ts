@@ -208,7 +208,8 @@ test('a child on their own device, which a parent approved, waits for a head’s
   await forceFlags(context, baseURL, released);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await accounts.addChild(id, 'Mia', '2017-03-02', account.email);
+  const birthDate = Temporal.Now.plainDateISO().subtract({ years: 9 }).toString();
+  await accounts.addChild(id, 'Mia', birthDate, account.email);
   await accounts.setShare(id, account.email, 0);
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
   await accounts.publishThisWeek(id);

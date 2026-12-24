@@ -312,7 +312,7 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
     expect(await mails()).toEqual([{ kind: 'child-removed', to: child }]);
   });
 
-  it('e-mails the guardians of the profile once the account is the child’s own (ADR-0010 §7, §10)', async () => {
+  it('e-mails every guardian of the profile once the account is the child’s own, also who removes them (ADR-0010 §7, §10)', async () => {
     const h = await started();
     const child = await managedTestAccount(db);
     const own = { managed: false, email: `${child}@example.org`, emailVerified: true };
@@ -322,20 +322,24 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
       .values({ name: 'Sam', email: `${h.householdId}-guardian@example.org`, culture: 'en-BE' })
       .returning({ id: accounts.id });
     if (!guardian) throw new Error('No account');
+    const robin = (await row(h, h.robin))?.accountId;
+    if (!robin) throw new Error('No account');
+    const guardians = [guardian.id, robin].sort();
     const kim = await profile(h, 'Kim', true);
     await h.inIt(async (tx) => {
       await tx.update(members).set({ accountId: child }).where(eq(members.id, kim));
       const { householdId } = h;
       await tx
         .insert(profileGuardians)
-        .values({ householdId, memberId: kim, accountId: guardian.id });
+        .values(guardians.map((accountId) => ({ householdId, memberId: kim, accountId })));
     });
     expect(await removeMember(recently(h.head), { member: kim })).toEqual({ ok: true });
     const mails = await db
       .select({ kind: accountEmails.kind, to: accountEmails.accountId })
       .from(accountEmails)
-      .where(inArray(accountEmails.accountId, [child, guardian.id]));
-    expect(mails).toEqual([{ kind: 'child-removed', to: guardian.id }]);
+      .where(inArray(accountEmails.accountId, [child, ...guardians]))
+      .orderBy(accountEmails.accountId);
+    expect(mails).toEqual(guardians.map((to) => ({ kind: 'child-removed', to })));
   });
 
   it('keeps the record of a guardian of a child with an account, who has nothing else to keep', async () => {

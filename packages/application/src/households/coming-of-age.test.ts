@@ -188,6 +188,14 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     await close(new Date('2026-10-07T08:00:00Z'));
     const paused = await withKim('2008-10-08');
     const suspended = [await accountOf(paused, paused.robin), await accountOf(paused, paused.alex)];
+    // With an account, which waits with the profile.
+    const accountId = await managedTestAccount(db, {
+      ...{ birthDate: '2008-10-08', guardians: suspended },
+    });
+    await paused.inIt((tx) =>
+      tx.update(members).set({ accountId }).where(eq(members.id, paused.kim)),
+    );
+    const guarded = () => db.$count(accountGuardians, eq(accountGuardians.childId, accountId));
     const suspendedAt = new Date('2026-10-07T08:00:00Z');
     await db.insert(suspensions).values(
       suspended.map((accountId) => ({
@@ -197,6 +205,8 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     await run('2026-10-08T08:00:00Z');
     expect(await kimNow(closed)).toEqual(child('2008-10-08'));
     expect(await kimNow(paused)).toEqual(child('2008-10-08'));
+    expect(await birthDateOf(accountId)).toBe('2008-10-08');
+    expect(await guarded()).toBe(2);
 
     await close(null);
     for (const accountId of suspended) {
@@ -208,6 +218,8 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     await run('2026-10-10T09:00:00Z');
     expect(await kimNow(closed)).toEqual(adult);
     expect(await kimNow(paused)).toEqual(adult);
+    expect(await birthDateOf(accountId)).toBeNull();
+    expect(await guarded()).toBe(0);
   });
 
   it('keeps the published plan of the running week, and its share in it (ADR-0001 §4)', async () => {
