@@ -150,6 +150,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
           proposable: false,
           headProposal: null,
           unlinkable: false,
+          firstRound: null,
         },
       ],
       mayAddMembers: false,
@@ -170,6 +171,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       proposed: false,
       steppedDown: false,
       you: membership.member.id,
+      firstRound: false,
     });
   });
 

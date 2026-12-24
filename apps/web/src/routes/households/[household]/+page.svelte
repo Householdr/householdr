@@ -300,6 +300,22 @@
             </a>
           {/if}
 
+          <!-- A child without an account plays on this device; heads see only that they did
+               (ADR-0007 §4). -->
+          {#if member.firstRound?.done}
+            <p class="text-sm">{m['first-round.child-done']()}</p>
+          {:else if member.firstRound}
+            <a
+              href={resolve('/households/[household]/members/[member]/comparisons', {
+                household: params.household,
+                member: member.id,
+              })}
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
+            >
+              {m['first-round.child-start']({ name: member.name })}
+            </a>
+          {/if}
+
           {#if member.proposable}
             <a
               href={resolve('/households/[household]/members/[member]/propose', {
