@@ -4,6 +4,7 @@ import {
   createHousehold,
   draftPlan,
   editTask,
+  feedbackAsked,
   membership,
   publishPlan,
   taskToEdit,
@@ -20,6 +21,11 @@ import { actions, load } from './+page.server';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
+// Which completions are asked about is drawn (ADR-0003 §3b): here none is, unless a test says so.
+vi.mock('@householdr/application', async (original) => ({
+  ...(await original<typeof import('@householdr/application')>()),
+  feedbackAsked: vi.fn(() => Promise.resolve(false)),
+}));
 beforeAll(async () => {
   test = await testSignInContext();
 });
@@ -463,11 +469,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
     if (!item) throw new Error('Nothing for Robin');
     expect(item).toMatchObject({ completable: true, completion: null });
     const { occurrence } = item;
-    // Now and then it asks how the task was too (ADR-0003 §3b).
-    expect(await send('complete', locals, { occurrence })).toMatchObject({
-      occurrence,
-      completed: true,
-    });
+    expect(await send('complete', locals, { occurrence })).toEqual({ occurrence, completed: true });
     const [done] = await itemsOf(locals, 'Robin');
     expect(done).toMatchObject({
       occurrence,
@@ -554,7 +556,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
       { occurrence },
     );
     // The same member, the same completion: changing nothing.
-    expect(refused).toMatchObject({ occurrence, completed: true });
+    expect(refused).toEqual({ occurrence, completed: true });
     const kimFirst = await published();
     const [kims] = await itemsOf({ membership: kimFirst.head }, 'Kim');
     if (!kims) throw new Error('Nothing for Kim');
@@ -600,20 +602,6 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
 });
 
 describe('how a task was, after doing it (ADR-0003 §3b)', () => {
-  /**
-   * Marks Robin's dishes done, and undoes and does it again until the question comes, as about half
-   * are drawn: 40 times at most. Returns the completion asked about.
-   */
-  const untilAsked = async (locals: object, occurrence: string) => {
-    for (let i = 0; i < 40; i++) {
-      const result = await send('complete', locals, { occurrence });
-      const ask = typeof result === 'object' && 'ask' in result ? result.ask : undefined;
-      if (ask) return ask;
-      const done = (await itemsOf(locals, 'Robin')).find((item) => item.occurrence === occurrence);
-      await send('undo', locals, { occurrence, completion: done?.completion?.id ?? '' });
-    }
-    throw new Error('Never asked');
-  };
   const robins = async () => {
     const { head } = await published();
     const locals = { membership: head };
@@ -624,7 +612,15 @@ describe('how a task was, after doing it (ADR-0003 §3b)', () => {
 
   it('asks whoever just did it, in the answer to their form only, and saves what they say', async () => {
     const { locals, occurrence } = await robins();
-    const completion = await untilAsked(locals, occurrence);
+    vi.mocked(feedbackAsked).mockResolvedValueOnce(true);
+    const done = await send('complete', locals, { occurrence });
+    const [item] = await itemsOf(locals, 'Robin');
+    const completion = item?.completion?.id ?? '';
+    expect(done).toEqual({ occurrence, completed: true, ask: completion });
+    expect(feedbackAsked).toHaveBeenLastCalledWith(
+      expect.objectContaining({ member: locals.membership.member }),
+      completion,
+    );
     // The page itself says nothing of it, to them or to anyone.
     expect(JSON.stringify(await opened(locals))).not.toMatch(/"ask"|feedback/i);
     const fields = { occurrence, completion, answer: 'harder' };
@@ -637,6 +633,11 @@ describe('how a task was, after doing it (ADR-0003 §3b)', () => {
       status: 409,
       data: { occurrence, problem: 'feedback-gone' },
     });
+  });
+
+  it('asks nothing about a completion that isn’t drawn', async () => {
+    const { locals, occurrence } = await robins();
+    expect(await send('complete', locals, { occurrence })).toEqual({ occurrence, completed: true });
   });
 
   it('is forbidden to a profile, and not found outside a household', async () => {
