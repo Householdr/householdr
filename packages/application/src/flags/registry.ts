@@ -60,6 +60,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'household-baseline': {
+    kind: 'release',
+    description:
+      'Heads say how hard a task is for the household, on the page that changes it (ADR-0003 §3c).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'push-notifications': {
     kind: 'kill-switch',
     description:

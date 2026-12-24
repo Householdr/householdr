@@ -2045,5 +2045,8 @@
     }
   ],
   "security.confirm-intro-household": "Deleting a household asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your household.",
-  "security.confirmed-household": "Confirmed. For the next 10 minutes, you can agree to delete a household without confirming again. Go back to your household to do that."
+  "security.confirmed-household": "Confirmed. For the next 10 minutes, you can agree to delete a household without confirming again. Go back to your household to do that.",
+  "tasks.burden": "How hard it is for your household",
+  "tasks.burden-hint": "Apart from how long it takes: 1 is an average task, 2 is twice as hard and 0.5 half as hard. Members’ own answers still count for themselves. A change counts from the next plan.",
+  "tasks.invalid-burden": "Enter how hard it is, from 0.2 to 5, with one decimal at most."
 }
