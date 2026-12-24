@@ -38,8 +38,8 @@ sign-in, even while their child uses the app every day and needs them to approve
   last 24 months. Their own account is neither warned nor deleted under ADR-0012 §5.
 - **A managed account that isn't used for 24 months is inactive** like any other. It has no mailbox, so
   the warning goes to each of its guardians, by e-mail and without the child's name, and it is deleted
-  30 days later unless the child uses it. Without a guardian, as at 18 before it has an address of its
-  own (ADR-0010 §7), there is nobody to warn, so it isn't deleted this way.
+  30 days later, without a request, unless the child uses it. Without a guardian, as at 18 before it
+  has an address of its own (ADR-0010 §7), there is nobody to warn, so it isn't deleted this way.
 
 What a deletion leaves behind stays as ADR-0010 §10 says: the child's profile stays in each household,
 with its history. A child who has taken over their account decides about it alone.
