@@ -374,6 +374,8 @@
   "invitation.member": "You’re already a member of {household}.",
   "invitation.not-allowed": "Confirm your e-mail address first: joining a household needs it.",
   "invitation.for-an-adult": "This invitation is for an adult, and your account is a child’s. Ask whoever invited you to check your profile in their household.",
+  "invitation.for-a-child": "This invitation is for {profile}, to join with an account of their own. Open the link on {profile}’s own device.",
+  "invitation.birth-date": "The birth date of your account isn’t the one in this household. Ask a head of the household to check it there.",
   "invitation.expired": "This invitation has expired or was used already. Ask whoever invited you for a new link.",
   "invitation.create-account": "New here? Create an account",
   "invitation.confirmed": "Your e-mail address {email} is confirmed. Create your account to join.",
@@ -1930,7 +1932,7 @@
   "how-it-works.child-privacy": "The app keeps things like your name, your birthday, your tasks and your answers. Everyone at home can see the plan and what you did. There are no ads.",
   "how-it-works.child-install": "Want reminders? Ask a grown-up to put Householdr on your home screen.",
   "approve-device.no-consent": "Tick the box to agree to the child’s own device and account. Without it, the device can’t be approved.",
-  "child.consent-age": "{name} is old enough to agree to an account themselves, so a parent or guardian can’t do that for them. Householdr doesn’t offer accounts that children set up themselves. {name}’s profile stays as it is.",
+  "child.consent-age": "{name} is old enough to agree to an account themselves, so a parent or guardian can’t do that for them. Invite {name} on your household’s page: with that link they make an account of their own.",
   "approve-device.childs": "This device asked for a parent, to sign in a child. Only a parent or guardian of that child in Householdr can approve it. Is it your own device? Then choose “Sign in with another device” on it.",
   "children.page-title": "Your children’s devices · Householdr",
   "children.title": "Your children’s devices",
@@ -1992,6 +1994,6 @@
   "reset.first-passkey-intro": "With a passkey you sign in with your fingerprint, your face or your device’s PIN. Add one on this device, then sign in with it.",
   "reset.first-passkey-unsupported": "This browser can’t make a passkey. Choose a password instead.",
   "email.child-took-over.subject": "Your child now runs their own Householdr account",
-  "email.child-took-over.done": "A child whose Householdr account you looked after has taken it over, with an e-mail address of their own. They now manage its devices, passkeys and notifications themselves. You can no longer approve devices for it or see them.",
+  "email.child-took-over.done": "Your child now has a Householdr account of their own, with their own e-mail address. They look after its devices, passkeys and notifications themselves, so you can’t approve devices for it or see them.",
   "email.child-took-over.not-you": "Ask your child whether they did this. If they didn’t, tell whoever runs this Householdr right away."
 }

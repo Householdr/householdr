@@ -29,6 +29,7 @@ import { planningOf, type Planning } from '../plans/planning';
 import type { Clock } from '../ports';
 import type { HouseholdContext, HouseholdsContext } from './context';
 import { isCurrentMember } from './former-members';
+import { isInvitable } from './invitations';
 import { hasHeadPowers, signInMethods } from './sign-in-methods';
 import { isLastHead, successors } from './succession';
 
@@ -171,7 +172,10 @@ export interface HouseholdMember {
    * child's managed account, which accepted none and whose address is never shown (§7).
    */
   account: { name: string; email: string } | null;
-  /** Whether the viewer may invite the profile: a head, for an adult without an account (§5). */
+  /**
+   * Whether the viewer may invite the profile: a head, for one without an account, a child's only
+   * from the consent age (§1, §5).
+   */
   invitable: boolean;
   /** When the profile's invitation link stops working, if it has one the viewer may see. */
   invitationExpiresAt: Temporal.Instant | null;
@@ -249,13 +253,20 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
   if (!can(context.member, { action: 'household.view' }))
     return { ok: false, error: 'not-allowed' };
   return inHousehold(context.db, context.householdId, async (tx) => {
-    const [household] = await tx.select({ name: households.name }).from(households);
+    const [household] = await tx
+      .select({
+        name: households.name,
+        country: households.country,
+        timeZone: households.timeZone,
+      })
+      .from(households);
     if (!household) throw new Error('The household of a member is gone.');
     const rows = await tx
       .select({
         id: members.id,
         name: members.name,
         role: members.role,
+        birthDate: members.birthDate,
         accountId: members.accountId,
         accountName: accounts.name,
         email: ownAddress,
@@ -280,7 +291,10 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
             ? { name: row.accountName, email: row.email }
             : null
           : null;
-      const invitable = mayInvite && row.role === 'adult' && !hasAccount;
+      const invitable =
+        mayInvite &&
+        !hasAccount &&
+        isInvitable({ clock: context.clock, children: true }, { ...household, ...row });
       const expiresAt =
         invitable && row.invitationExpiresAt
           ? Temporal.Instant.fromEpochMilliseconds(row.invitationExpiresAt.getTime())

@@ -252,7 +252,7 @@ describe('acceptInvitation (ADR-0010 §5)', () => {
     });
   });
 
-  it('turns away a child’s own account, as every link is for an adult (ADR-0010 §7)', async () => {
+  it('turns away a child’s own account for an adult’s profile (ADR-0010 §7)', async () => {
     const { head, kim } = await household();
     const { token } = await linkFor(head, kim);
     const child = await newAccount();

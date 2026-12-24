@@ -1,5 +1,5 @@
 import { members, parentalConsents, profileGuardians, type Transaction } from '@householdr/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { HouseholdContext } from './context';
 
 /** What a head consenting to a child's use of the service needs (ADR-0010 §9). */
@@ -35,6 +35,18 @@ export async function keepConsent(tx: Transaction, context: ConsentingContext, m
     language: consentText.language,
   });
 }
+
+/**
+ * Links the consent records of child profile `memberId` to the account `childAccountId` the child gets
+ * (ADR-0010 §9, clarification). Not those of an account that was unlinked from the profile, which keeps
+ * them (§10). Those of an account that was deleted are the profile's again, so they do go to the new
+ * one.
+ */
+export const linkConsents = (tx: Transaction, memberId: string, childAccountId: string) =>
+  tx
+    .update(parentalConsents)
+    .set({ childAccountId })
+    .where(and(eq(parentalConsents.memberId, memberId), isNull(parentalConsents.childAccountId)));
 
 /**
  * Detaches the consent records of child profile `memberId`, or of every profile of household
