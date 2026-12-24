@@ -66,6 +66,40 @@ for (const javaScriptEnabled of [true, false]) {
       await laptop.close();
     });
 
+    test('a device signed out in the meantime leaves the list, and the page says so', async ({
+      page,
+      browser,
+      account,
+    }) => {
+      const laptop = await deviceOf(browser, 'laptop', flags, {
+        javaScriptEnabled,
+        userAgent: firefoxOnLinux,
+      });
+      const elsewhere = await laptop.newPage();
+      await signInWithForm(elsewhere, account);
+      await signInWithForm(page, account);
+      const other = page.getByRole('listitem').filter({ hasText: 'Firefox on Linux' });
+      await expect(other).toHaveCount(1);
+
+      // It signs itself out while this page is open.
+      await elsewhere
+        .getByRole('listitem')
+        .filter({ hasText: 'This device' })
+        .getByRole('button', { name: 'Sign out' })
+        .click();
+      await expect(elsewhere).toHaveURL('/sign-in');
+
+      await other.getByRole('button', { name: 'Sign out' }).click();
+      await expect(signedIn(page).getByRole('status')).toHaveText(
+        'That device was already signed out.',
+      );
+      await expect(other).toHaveCount(0);
+      if (javaScriptEnabled) {
+        await expect(page.getByRole('heading', { name: 'Signed-in devices' })).toBeFocused();
+      }
+      await laptop.close();
+    });
+
     test('signs this device out', async ({ page, account }) => {
       await signInWithForm(page, account);
       await page

@@ -736,13 +736,14 @@ export function usePlan(
     },
     /**
      * Publishes a draft, then moves the focus to `target`, its week's heading, once the button is
-     * gone with the draft. When it didn't go through, the summary of why takes the focus instead.
+     * gone with the draft. When it didn't go through, the summary of why takes the focus instead,
+     * and the plan shows what is there now (ADR-0019 §5), as it does without JavaScript.
      */
     publishThenFocus:
       (target: () => HTMLElement | undefined): SubmitFunction =>
       () =>
       async ({ result, update }) => {
-        await update();
+        await update({ refreshAll: true });
         if (result.type === 'success') target()?.focus();
       },
   };

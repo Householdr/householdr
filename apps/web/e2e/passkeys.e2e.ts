@@ -262,6 +262,41 @@ for (const javaScriptEnabled of [true, false]) {
       await mailTo(account.email, 'A passkey was removed from your Householdr account');
     });
 
+    test('a passkey removed in the meantime leaves the list, and the page says so', async ({
+      page,
+      context,
+      accounts,
+      account,
+    }) => {
+      // A passkey no device holds.
+      await accounts.addSecondFactor(account.email);
+      await signInWithForm(page, account);
+      const elsewhere = await context.newPage();
+      await elsewhere.goto('/security');
+
+      /** Asks to remove the passkey on `on`, up to the factor it asks for. */
+      const askToRemove = async (on: Page) => {
+        const section = on.getByRole('region', { name: 'Passkeys' });
+        await section.getByRole('listitem').getByRole('button', { name: 'Remove' }).click();
+        const removing = section.getByRole('form', { name: /^Remove the passkey on / });
+        await removing.getByLabel('Your current password').fill(account.password);
+        return { section, confirm: removing.getByRole('button', { name: 'Remove' }) };
+      };
+      const here = await askToRemove(page);
+      const there = await askToRemove(elsewhere);
+      await there.confirm.click();
+      await expect(there.section.getByRole('status')).toHaveText('The passkey is removed.');
+
+      await here.confirm.click();
+      await expect(here.section.getByRole('status')).toHaveText(
+        'That passkey was already removed.',
+      );
+      await expect(here.section).toContainText('You have no passkeys yet.');
+      if (javaScriptEnabled) {
+        await expect(here.section.getByRole('heading', { name: 'Passkeys' })).toBeFocused();
+      }
+    });
+
     test('keeps a head’s last passkey without two-factor, and says why (ADR-0010 §3)', async ({
       page,
       accounts,

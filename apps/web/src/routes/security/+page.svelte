@@ -177,12 +177,13 @@
   );
 
   // The button that was pressed leaves with its device, so the focus goes to the list's heading
-  // rather than to the top of the page.
+  // rather than to the top of the page. The list is loaded again also after a refusal: the device
+  // was signed out already, so the page is behind.
   const keepFocus: SubmitFunction =
     () =>
     async ({ update }) => {
       passkeys.clear();
-      await update();
+      await update({ refreshAll: true });
       heading?.focus();
     };
 
