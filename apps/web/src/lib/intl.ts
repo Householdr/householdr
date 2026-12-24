@@ -94,6 +94,11 @@ export function minutesText(minutes: number, locale: string) {
   }).format(minutes);
 }
 
+/** How hard a task is, as a factor in `locale`, such as “1.5”. */
+export function factorText(factor: number, locale: string) {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(factor);
+}
+
 /** A day of the calendar, `YYYY-MM-DD`, in words in `locale`, such as “12 October 2026”. */
 export function dayText(day: string, locale: string) {
   const [year = Number.NaN, month = Number.NaN, date = Number.NaN] = day.split('-').map(Number);

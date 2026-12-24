@@ -199,6 +199,24 @@
     </section>
   {/if}
 
+  <!-- Their first round of the comparison game, until they finish or skip it (ADR-0007 §4). -->
+  {#if data.firstRound}
+    <section aria-labelledby="first-round" class="flex flex-col gap-4 rounded-lg border p-4">
+      <h2 id="first-round" class="text-lg font-semibold">{m['comparisons.title']()}</h2>
+      <p>{m['first-round.offer']()}</p>
+      <Button href={resolve('/households/[household]/comparisons/first', params)} class="w-full">
+        {m['first-round.start']()}
+      </Button>
+      <form
+        method="POST"
+        action="{resolve('/households/[household]/comparisons/first', params)}?/skip"
+        use:enhance
+      >
+        <Button type="submit" variant="outline" class="w-full">{m['first-round.skip']()}</Button>
+      </form>
+    </section>
+  {/if}
+
   <!-- Step 2 of setting up is this page's members; from a later one, the way back to it. -->
   {#if data.setup}
     <section aria-labelledby="setup" class="flex flex-col gap-4 rounded-lg border p-4">
@@ -274,11 +292,27 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {member.id === data.you
                 ? m['household.correct-own']()
                 : m['household.correct']({ name: member.name })}
+            </a>
+          {/if}
+
+          <!-- A child without an account plays on this device; heads see only that they did
+               (ADR-0007 §4). -->
+          {#if member.firstRound?.done}
+            <p class="text-sm">{m['first-round.child-done']()}</p>
+          {:else if member.firstRound}
+            <a
+              href={resolve('/households/[household]/members/[member]/comparisons', {
+                household: params.household,
+                member: member.id,
+              })}
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
+            >
+              {m['first-round.child-start']({ name: member.name })}
             </a>
           {/if}
 
@@ -288,7 +322,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['household.propose-head']({ name: member.name })}
             </a>
@@ -314,7 +348,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['household.account']({ name: member.name })}
             </a>
@@ -326,7 +360,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['household.remove']({ name: member.name })}
             </a>
@@ -549,7 +583,7 @@
         {#if data.whatsNew === 'unread'}
           <span
             aria-hidden="true"
-            class="inline-block rounded-md bg-primary px-2 py-0.5 text-sm font-medium text-primary-foreground"
+            class="inline-block shrink-0 rounded-md bg-primary px-2 py-0.5 text-sm font-medium text-primary-foreground"
           >
             {m['whats-new.marker']()}
           </span>

@@ -10,7 +10,13 @@
   import type { ScheduleValues } from '#lib/task-schedule.js';
   import { edgeDays, edgeDayWords, onMissWords, repeatWords, unitWords } from '#lib/task-words.js';
   import type { Repeat, TaskField } from '@householdr/application';
-  import { taskDuration, taskInterval, type Interval, type PlanTask } from '@householdr/domain';
+  import {
+    taskBaseline,
+    taskDuration,
+    taskInterval,
+    type Interval,
+    type PlanTask,
+  } from '@householdr/domain';
 
   /**
    * The fields of the form that adds or changes a task (ADR-0001 §1, ADR-0002 §2, ADR-0004 §3,
@@ -53,6 +59,8 @@
       sharedWith: string;
       ownDates: string;
       areaId: string;
+      /** How hard it is for the household, where a head can say so (ADR-0003 §3c). */
+      burden?: string | undefined;
     };
     invalid: readonly TaskField[];
     problems: Record<TaskField, () => string>;
@@ -141,6 +149,27 @@
   />
   <FieldProblem id="duration-problem" problem={problemOf('duration')} />
 </div>
+{#if values.burden !== undefined}
+  <!-- The household's baseline (ADR-0003 §3c). -->
+  <div class="flex flex-col gap-2">
+    <Label for="burden">{m['tasks.burden']()}</Label>
+    <Input
+      id="burden"
+      name="burden"
+      type="number"
+      inputmode="decimal"
+      required
+      min={taskBaseline.min}
+      max={taskBaseline.max}
+      step={taskBaseline.step}
+      class="w-32"
+      value={values.burden}
+      {...described('burden', 'burden-hint')}
+    />
+    <p id="burden-hint" class="text-sm text-muted-foreground">{m['tasks.burden-hint']()}</p>
+    <FieldProblem id="burden-problem" problem={problemOf('burden')} />
+  </div>
+{/if}
 {#if areas.length > 0}
   <div class="flex flex-col gap-2">
     <Label for="area">{m['tasks.area']()}</Label>

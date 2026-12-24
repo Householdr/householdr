@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dayText, listOf, minutesText } from '#lib/intl.js';
+  import { dayText, factorText, listOf, minutesText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import { duenessWords, howOften, onMissWords, windowWords } from '#lib/task-words.js';
   import type { ScheduleData } from '#lib/task-schedule.js';
@@ -19,6 +19,8 @@
     task: {
       name: string;
       duration: number;
+      /** How hard it is for the household, where a head can say so (ADR-0003 §3c). */
+      burden?: number | undefined;
       frequency: Repeat;
       every?: Interval | undefined;
       /** On an advanced schedule: its rules and dates, its days as `YYYY-MM-DD`. */
@@ -73,6 +75,10 @@
   {/if}
   <dt class="text-muted-foreground">{m['tasks.how-long']()}</dt>
   <dd>{minutesText(task.duration, locale)}</dd>
+  {#if full && task.burden !== undefined}
+    <dt class="text-muted-foreground">{m['tasks.burden']()}</dt>
+    <dd>{factorText(task.burden, locale)}</dd>
+  {/if}
   {#if full && task.start}
     <dt class="text-muted-foreground">{m['tasks.start']()}</dt>
     <dd><time datetime={task.start}>{dayText(task.start, locale)}</time></dd>

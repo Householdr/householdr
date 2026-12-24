@@ -22,6 +22,12 @@ export {
 export { answerComparison } from './burdens/answer-comparison';
 export { comparisonGame, type ComparedTask } from './burdens/comparison-game';
 export {
+  answerFirstRound,
+  firstRounds,
+  skipFirstRound,
+  viewFirstRound,
+} from './burdens/first-round';
+export {
   addAbsence,
   addAwayPeriod,
   removeAbsence,
@@ -111,6 +117,7 @@ export {
   type HouseholdMember,
   type HouseholdsContext,
 } from './households/membership';
+export { approveCompletion, setApproval } from './completions/approval';
 export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
 export { householdBalances, type BalanceChange, type MemberBalance } from './ledger/balances';
@@ -245,6 +252,7 @@ export {
   jobQueue,
   listenForChanges,
   type Change,
+  type ChangeType,
   type Database,
   type JobQueue,
   type Jobs,

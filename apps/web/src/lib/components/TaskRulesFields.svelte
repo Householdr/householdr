@@ -58,7 +58,7 @@
   {#each members as member, i (member.id)}
     <div class="flex flex-col gap-2">
       <!-- The summary's link to the constraints leads to the first member's. -->
-      <Label for={i === 0 ? 'constraints' : constraintField(member.id)} class="wrap-break-word">
+      <Label for={i === 0 ? 'constraints' : constraintField(member.id)}>
         {member.name}
       </Label>
       <NativeSelect

@@ -143,7 +143,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'the household’s settings, not the person’s',
   },
   'public.members': {
-    in: 'name role birth_date share_percent joined_at left_at shows_name named_head agreed_to_delete corrected_before_start',
+    in: 'name role birth_date share_percent joined_at left_at shows_name named_head agreed_to_delete corrected_before_start first_round_over needs_approval',
     out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after version',
     why: 'ids, that they had this account, when an earlier one was unlinked, what the worker has still to do, and how updates are made',
   },
@@ -194,7 +194,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'ids',
   },
   'public.completion_credits': {
-    in: 'member_id points',
+    in: 'member_id points approval',
     out: 'id household_id completion_id',
     why: 'ids',
   },
@@ -822,6 +822,8 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         loggedBy: { me: true },
         doneBy: [{ name: 'Robin' }],
         points: null,
+        // Whether a head still has to approve it isn't theirs to know either.
+        waitsForApproval: null,
       },
     ]);
     expect(membership?.burdens).toMatchObject({ answers: [] });
