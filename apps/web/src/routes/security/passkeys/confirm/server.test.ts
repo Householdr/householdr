@@ -51,6 +51,7 @@ const on = {
   walkthrough: false,
   'first-comparisons': false,
   'household-deletion': false,
+  'household-baseline': false,
   'live-updates': false,
 };
 let next = 0;
