@@ -1,5 +1,6 @@
 import {
   areas,
+  households,
   inHousehold,
   parentalConsents,
   profileGuardians,
@@ -104,6 +105,14 @@ export function keptConsents(db: Database, householdId: string) {
       })
       .from(parentalConsents),
   );
+}
+
+/** The day household `householdId` was last opened, which no page shows (ADR-0012 §2). */
+export async function lastOpenedOn(db: Database, householdId: string) {
+  const [row] = await inHousehold(db, householdId, (tx) =>
+    tx.select({ on: households.lastOpenedOn }).from(households),
+  );
+  return row?.on;
 }
 
 /** Makes `account` the only guardian of child profile `child`, as if it had added them. */

@@ -61,7 +61,7 @@ afterAll(() => close());
  */
 const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.accounts': {
-    in: 'name email email_verified culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at',
+    in: 'name email email_verified culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at last_used_on',
     out: 'id image version updated_at',
     why: 'an id, always empty, and how updates are made',
   },
@@ -140,7 +140,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.households': {
     in: 'name',
-    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at deletion_stopped_at deletion_stood_still draft_hours publish_hours rebalance version',
+    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at deletion_stopped_at deletion_stood_still last_opened_on draft_hours publish_hours rebalance version',
     why: 'the household’s settings, not the person’s',
   },
   'public.members': {
@@ -353,6 +353,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       .update(accounts)
       .set({
         createdAt: at,
+        lastUsedOn: '2026-10-07',
         termsVersion: '2026-10-01',
         termsAcceptedAt: at,
         recoveredAt: at,
@@ -438,6 +439,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         terms: { version: '2026-10-01', acceptedAt: then },
         whatsNewSeen: 0,
         createdAt: then,
+        lastUsedOn: '2026-10-07',
       },
       newEmailToConfirm: 'new@example.org',
       signIn: {

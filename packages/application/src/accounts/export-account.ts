@@ -104,6 +104,7 @@ async function aboutAccount(db: Database, account: string, now: Date) {
       // The number of the newest entry of What's new it has seen (ADR-0032).
       whatsNewSeen: row.whatsNewSeen,
       createdAt: row.createdAt,
+      lastUsedOn: row.lastUsedOn,
     },
     newEmailToConfirm: await newAddress(db, account, now),
     signIn: {

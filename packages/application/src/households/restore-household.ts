@@ -17,6 +17,7 @@ import type { Clock } from '../ports';
 import { cancelDeletion, closingOf, deletedAt } from './closing';
 import { isCurrentMember } from './former-members';
 import { hasHeadPowers } from './sign-in-methods';
+import { keepOpened } from './last-opened';
 import { countAsAway, passHeadRole, releasePassed } from './suspension';
 
 // For 14 days, the heads who agreed to delete a household can restore it (ADR-0012 §6,
@@ -129,6 +130,7 @@ export async function restoreHousehold(
     await tx
       .update(households)
       .set({ closedAt: null, deletionStoppedAt: null, deletionStoodStill: 0 });
+    await keepOpened(tx, context.clock);
     await cancelDeletion(tx);
     const closedAt = Temporal.Instant.fromEpochMilliseconds(closing.closedAt.getTime());
     if (planning.firstWeek) {
