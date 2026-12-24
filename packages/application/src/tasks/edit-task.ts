@@ -1,5 +1,5 @@
 import { atVersion, inHousehold, nextVersion, schedules, tasks } from '@householdr/db';
-import { can, scheduleOfAdvanced, type WindowEdge } from '@householdr/domain';
+import { can, isTaskBaseline, scheduleOfAdvanced, type WindowEdge } from '@householdr/domain';
 import { and, eq, ne, notExists } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
 import * as v from 'valibot';
@@ -39,6 +39,11 @@ export type EditTaskResult =
   /** Someone changed it since the form was loaded, so nothing was saved: the task now (ADR-0019 §5). */
   | { ok: false; error: 'conflict'; current: EditableTask };
 
+/** How hard the household finds the task, if it is sent (ADR-0003 §3c, clarification). */
+const baselineInput = v.object({
+  burden: v.optional(v.pipe(v.number(), v.check(isTaskBaseline))),
+});
+
 /**
  * Changes a task's name, duration, how often it is done, first time or on-miss policy, by a head
  * (ADR-0001 §2), from the version they saw (ADR-0019 §5). On a simple frequency, a new frequency or
@@ -52,7 +57,9 @@ export type EditTaskResult =
  * for every task on it, or give it dates of its own (§1, clarification). On a schedule, it is done
  * any time that week or at set times (§4, clarification). Its minimum age, constraints and link
  * are replaced by those sent, for members and other tasks of the household (ADR-0001 §3, §7, with
- * their clarifications). Saved
+ * their clarifications). How hard it is for the household moves where every member's estimate
+ * starts, and none of their own answers (ADR-0003 §3c): it counts from the next plan on, and for
+ * whatever goes to someone else in the current one, as any burden change does. Saved
  * unchanged, the task keeps its version. Without a name, a template's copy keeps following its
  * template's (ADR-0016 §6); with one, that is its name from then on. A task with a name of its own
  * needs one, so a form loaded while it still followed its template hears of the new name (ADR-0019
@@ -92,17 +99,20 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
     const memberIds = new Set((await constrainedMembers(tx)).map(({ id }) => id));
     const linkable = new Set((await linkableTasks(tx, taskId)).map(({ id }) => id));
     const rules = v.safeParse(taskRulesInput(memberIds, linkable), input);
-    if (!parsed.success || !seen.success || !rules.success) {
+    const baseline = v.safeParse(baselineInput, input);
+    if (!parsed.success || !seen.success || !rules.success || !baseline.success) {
       // A form loaded before someone else's change hears of that change first: what is refused
       // now, such as a first time the task no longer has, may be what the form was loaded with.
       if (seen.success && seen.output.version !== current.version) return conflict();
       const issues = [
         ...(parsed.success ? [] : parsed.issues),
         ...(rules.success ? [] : rules.issues),
+        ...(baseline.success ? [] : baseline.issues),
       ];
       return { ok: false, error: 'invalid', fields: refusedFields(issues) };
     }
     const next = parsed.output;
+    const { burden = current.burden } = baseline.output;
     const name = follows ? null : next.name;
     const areaId = next.areaId ?? null;
     // In one of the household's areas, if any (ADR-0001 §1, clarification).
@@ -144,6 +154,7 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
       !sameWindow ||
       name !== (current.name ?? null) ||
       next.duration !== current.duration ||
+      burden !== current.burden ||
       columns.onMiss !== current.onMiss;
     // Nothing to write, so the task keeps its version, even when the form's is older: what it
     // sent is what the task is.
@@ -188,7 +199,7 @@ export async function editTask(context: HouseholdContext, input: unknown): Promi
     }
     await tx
       .update(tasks)
-      .set({ name, duration: next.duration, areaId, scheduleId, ...columns })
+      .set({ name, duration: next.duration, prior: burden, areaId, scheduleId, ...columns })
       .where(eq(tasks.id, taskId));
     if (!sameWho) await writeRules(tx, context.householdId, taskId, rules.output);
     if (schedule && scheduleId !== schedule.id) {
