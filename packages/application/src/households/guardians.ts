@@ -2,6 +2,7 @@ import {
   accountGuardians,
   accounts,
   activityLog,
+  guardianRequests,
   members,
   profileGuardians,
   type Database,
@@ -33,17 +34,17 @@ export async function childrenGuardedBy(tx: Transaction, guardian: string): Prom
 }
 
 /**
- * Whether another guardian of child profile `child` than member `actor` has a say in changes to it
- * (ADR-0029): every guardian has, except one who left the household themself. Their last membership
- * tells: they left if it ended and the activity log doesn't show that a head removed them (ADR-0018
- * §5), or unlinked an account since, other than this child's, which the log doesn't say whose it
- * was. One without a membership here, now or before, keeps their say, as does one whose account a
- * head unlinked.
+ * The guardians of child profile `child` who have a say in changes to it (ADR-0029), by account, with
+ * the member each is or was here last: every guardian has, except one who left the household
+ * themself. Their last membership tells: they left if it ended and the activity log doesn't show that
+ * a head removed them (ADR-0018 §5), or unlinked an account since, other than this child's, which the
+ * log doesn't say whose it was. One without a membership here, now or before, keeps their say, as
+ * does one whose account a head unlinked.
  */
-export async function anotherGuardianHasASay(
+export async function guardiansWithASay(
   tx: Transaction,
-  { child, actor }: { child: string; actor: string },
-): Promise<boolean> {
+  child: string,
+): Promise<{ account: string; member: string | null }[]> {
   const memberships = await tx
     .select({
       account: profileGuardians.accountId,
@@ -74,10 +75,27 @@ export async function anotherGuardianHasASay(
     .orderBy(sql`${members.leftAt} asc nulls last`);
   // The one they have now comes last, or else the one that ended last.
   const last = new Map(memberships.map((membership) => [membership.account, membership]));
-  return [...last.values()].some(
-    ({ member, leftAt, removal }) => member !== actor && (leftAt === null || removal !== null),
-  );
+  return [...last.values()].filter(({ leftAt, removal }) => leftAt === null || removal !== null);
 }
+
+/** The accounts of the guardians of `child` with a say in changes to it, other than member `actor`. */
+export const othersWithASay = async (
+  tx: Transaction,
+  { child, actor }: { child: string; actor: string },
+): Promise<string[]> =>
+  (await guardiansWithASay(tx, child))
+    .filter(({ member }) => member !== actor)
+    .map(({ account }) => account);
+
+/** Whether another guardian of child profile `child` than member `actor` has a say in changes to it. */
+export const anotherGuardianHasASay = async (
+  tx: Transaction,
+  about: { child: string; actor: string },
+): Promise<boolean> => (await othersWithASay(tx, about)).length > 0;
+
+/** Ends what is asked about profile `member`, once it isn't there to decide about any more. */
+export const dropProfileRequests = (tx: Transaction, member: string) =>
+  tx.delete(guardianRequests).where(eq(guardianRequests.memberId, member));
 
 /**
  * Whether child profile `child`, or its account `account`, has a guardian among the members of its

@@ -1,4 +1,4 @@
-import { managedChildrenOf } from '@householdr/application';
+import { guardianRequestsFor, managedChildrenOf } from '@householdr/application';
 import {
   accountAddress,
   accountHasPassword,
@@ -105,6 +105,11 @@ export const load = (async ({ locals, url }) => {
   // The address the account signs in with and gets its e-mails at (ADR-0010 §1, §2).
   const address = await accountAddress(context, session);
   const takingOver = await takesOver(locals, context, session);
+  // Whether there is something to decide with a child's other guardians (ADR-0029).
+  const decides = async () => {
+    const { requests, held } = await guardianRequestsFor(context, session.accountId);
+    return held || requests.length > 0;
+  };
   return {
     // While changes wait after a recovery with a code (ADR-0030 §2).
     waitDays: await recoveryWaitDays(locals),
@@ -115,10 +120,11 @@ export const load = (async ({ locals, url }) => {
     passkeys,
     // A managed account's guardians approve its devices (ADR-0010 §7).
     mayApprove: await mayApproveDevices(context, session),
-    // Whether they guard children with an account, whose devices have a page of their own.
+    // Whether they guard children with an account, whose devices have a page of their own, which
+    // also shows what guardians decide together.
     guards:
       locals.flags['children-accounts'] &&
-      (await managedChildrenOf(context, session.accountId)).length > 0,
+      ((await managedChildrenOf(context, session.accountId)).length > 0 || (await decides())),
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14); no address of a managed
     // account, which has neither (§7).

@@ -263,7 +263,7 @@ describe('deleteProfile (ADR-0012 §6)', () => {
       name: null,
       consent: true,
       birthDate: true,
-      guarded: false,
+      ...{ guarded: false, asked: false },
       confirm: false,
       logged: true,
     });
@@ -707,7 +707,7 @@ describe('profileToDelete (ADR-0012 §6)', () => {
       name: 'Kim',
       consent: true,
       birthDate: true,
-      guarded: false,
+      ...{ guarded: false, asked: false },
       confirm: false,
       logged: true,
     });

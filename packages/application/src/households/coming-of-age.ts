@@ -18,6 +18,7 @@ import { planningOf, type Planning } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
 import { basisOf, shareColumns, type ShareRow } from '../shares/member-share';
 import { keepDefaultShare } from '../shares/share-changes';
+import { dropProfileRequests } from './guardians';
 import { isClosed } from './closing';
 import type { HouseholdsContext } from './context';
 import { eachHousehold } from './each-household';
@@ -155,5 +156,6 @@ async function comeOfAge(
     .where(eq(members.id, memberId));
   if (child.accountId !== null) await endChildsAccount(tx, child.accountId);
   if (child.leftAt === null) await notifyCameOfAge(tx, { householdId, at: now }, memberId);
+  await dropProfileRequests(tx, memberId);
   await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, memberId));
 }

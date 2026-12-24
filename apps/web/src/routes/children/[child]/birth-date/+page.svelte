@@ -72,7 +72,7 @@
   <p class="wrap-anywhere">{m['child-birth-date.intro']({ name })}</p>
 
   {#if data.others}
-    <AskGuardians asked={data.asked} confirm={data.confirm}>
+    <AskGuardians linked asked={data.asked} confirm={data.confirm}>
       {@render field(m['guardian-requests.ask']())}
     </AskGuardians>
   {:else if data.confirm}

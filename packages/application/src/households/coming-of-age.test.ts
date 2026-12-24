@@ -5,6 +5,7 @@ import {
   households,
   members,
   notifications,
+  guardianRequests,
   profileGuardians,
   shareChanges,
   suspensions,
@@ -128,9 +129,15 @@ const told = (h: WithKim) =>
 describe('a child who turns 18 (ADR-0010 §7)', () => {
   it('becomes an adult, without a birth date or guardians, and heads and guardians are told once', async () => {
     const h = await withKim('2008-10-08');
+    await db.insert(guardianRequests).values({
+      ...{ householdId: h.householdId, memberId: h.kim, askedBy: await accountOf(h, h.robin) },
+      ...{ kind: 'profile.delete', expiresAt: new Date('2027-01-01T00:00:00Z') },
+    });
     await run('2026-10-08T00:03:00Z');
     expect(await kimNow(h)).toEqual(adult);
     expect(await guardians(h)).toEqual([]);
+    // Nobody decides about them together any more (ADR-0029, clarification).
+    expect(await db.$count(guardianRequests, eq(guardianRequests.memberId, h.kim))).toBe(0);
     const notice = { kind: 'member.came-of-age', subject: h.kim };
     const at = new Date('2026-10-08T00:03:00Z');
     // Robin is a head and a guardian, and still gets one, which may be pushed. Alex, a guardian who

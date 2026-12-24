@@ -23,22 +23,24 @@ export const load = (async ({ locals, url }) => {
   const { context, account } = await guardian(locals);
   const now = context.clock.now();
   const children = await guardedChildren(context, account);
+  const { requests, held } = await guardianRequestsFor(context, account);
   return {
     children: children.map(({ id, name, households, devices, passkeys }) => ({
       ...{ id, name, households },
       devices: devices.map(({ since, ...device }) => ({ ...device, days: daysSince(now, since) })),
       passkeys: passkeys.map(({ since, ...key }) => ({ ...key, days: daysSince(now, since) })),
     })),
-    // What the guardians decide together, about any of them (ADR-0033).
-    requests: (await guardianRequestsFor(context, account)).map(({ until, ...request }) => ({
+    // What they decide together with others, also about a child without an account (ADR-0029,
+    // ADR-0033).
+    requests: requests.map(({ until, ...request }) => ({
       ...request,
       daysLeft: Math.ceil(now.until(until).total('hours') / 24),
     })),
     // What was done on a page about one of them that led here.
     changed: changes.find((change) => change === url.searchParams.get('changed')) ?? null,
-    // Children they guard but can't act for now: without two factors, or after a recovery (ADR-0010
-    // §3, ADR-0030 §2).
-    guards: (await managedChildrenOf(context, account)).length > 0,
+    // Children they guard, or requests, but can't act for now: without two factors, or after a
+    // recovery (ADR-0010 §3, ADR-0030 §2).
+    guards: held || (await managedChildrenOf(context, account)).length > 0,
     waitDays: await recoveryWaitDays(locals),
   };
 }) satisfies PageServerLoad;
@@ -57,6 +59,8 @@ function answer<Done extends string, Gone extends string>(
 const answers = {
   'account.delete': 'account-deleted',
   'account.birth-date': 'birth-date-changed',
+  'profile.delete': 'profile-deleted',
+  'profile.correct': 'profile-corrected',
   waiting: 'request-waiting',
   refused: 'request-refused',
 } as const;

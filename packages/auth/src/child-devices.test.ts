@@ -12,6 +12,7 @@ import {
   accountGuardians,
   accounts,
   deviceRequests,
+  guardianRequests,
   households,
   inHousehold,
   members,
@@ -283,6 +284,12 @@ describe('setting up a child’s first device (ADR-0010 §7, §9)', () => {
     const { robin, mia, join } = await family();
     const alex = await adult();
     await join(alex.id, { role: 'head', guards: true });
+    // What was asked about the profile is over once there is an account (ADR-0029).
+    const [, householdId = '', memberId = ''] = mia.split(':');
+    await context.db.insert(guardianRequests).values({
+      ...{ householdId, memberId, askedBy: robin.id, kind: 'profile.delete' },
+      expiresAt: new Date('2027-01-01T00:00:00Z'),
+    });
     const [one, two] = [await ask(robin.session), await ask(alex.session)];
     const results = await Promise.all([
       approveDevice(context, robin.session, { device: one.device, account: mia, consent }, phone),
@@ -293,6 +300,8 @@ describe('setting up a child’s first device (ADR-0010 §7, §9)', () => {
     const [children] = [await childrenOf(robin.id)];
     expect(children).toHaveLength(1);
     expect(await childrenOf(alex.id)).toEqual(children);
+    const about = eq(guardianRequests.memberId, memberId);
+    expect(await context.db.$count(guardianRequests, about)).toBe(0);
   });
 });
 

@@ -6943,7 +6943,7 @@
     "needsReview": ["nl"]
   },
   "guardian-requests.ask": {
-    "note": "Button that sends the request to the child's other parents or guardians.",
+    "note": "Button that sends the request to the child's parents or guardians, who are the others for whoever asks.",
     "needsReview": ["nl"]
   },
   "guardian-requests.one-at-a-time": {
@@ -6980,6 +6980,62 @@
   },
   "guardian-requests.gone": {
     "note": "Status message for a request that was over already.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.not-alone": {
+    "note": "Error summary when a head saved a change to a child's profile that the child's other parents or guardians have a say in. A button to ask them is below.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.profile-deletion": {
+    "note": "A request to answer. It never says who asks.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.own-profile-deletion": {
+    "note": "A request of the reader's own, waiting for the others.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.deletes-profile": {
+    "note": "What deleting a child's profile does, below the request.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.correction": {
+    "note": "A request to answer, with what changes below it. It never says who asks.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.own-correction": {
+    "note": "A request of the reader's own, waiting for the others, with what changes below it.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.in": {
+    "note": "Below a request about a child's profile: which household it is in.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.in-another": {
+    "note": "Below a request about a child's profile in a household the reader isn't in, which isn't named.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.new-name": {
+    "note": "Below a request to correct a child's profile.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.new-birth-date": {
+    "note": "Below a request to correct a child's profile. {date} is the date asked for and {old} the one it has now, each with its year.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.birth-date-counts": {
+    "note": "Below the new birth date of a child's profile that is asked for.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.makes-adult": {
+    "note": "Below the new birth date of a child's profile that is asked for, when it says 18 or older.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.profile-deleted": {
+    "note": "Status message after the last answer.",
+    "needsReview": ["nl"]
+  },
+  "guardian-requests.profile-corrected": {
+    "note": "Status message after the last answer.",
     "needsReview": ["nl"]
   },
   "child-birth-date.link": {

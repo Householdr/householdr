@@ -74,9 +74,9 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'an id: the account itself, or for a child another person’s',
   },
   'auth.guardian_requests': {
-    in: 'child_id asked_by kind birth_date created_at expires_at',
-    out: 'id',
-    why: 'an id',
+    in: 'child_id member_id asked_by kind name birth_date created_at expires_at',
+    out: 'id household_id',
+    why: 'an id, and the household of the child’s profile, which they needn’t be in',
   },
   'auth.guardian_answers': {
     in: 'request_id guardian_id',
@@ -536,7 +536,8 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       })
       .returning({ id: guardianRequests.id });
     await db.insert(guardianAnswers).values({ requestId: request?.id ?? '', guardianId: alex });
-    const wish = { child: 'Mia', kind: 'account.birth-date', birthDate: '2013-03-02' };
+    const birthDate = '2013-03-02';
+    const wish = { child: 'Mia', kind: 'account.birth-date', name: null, birthDate };
     expect(await exported(h, robin)).toMatchObject({
       guardianRequests: [
         { ...wish, askedAt: '2026-10-08T07:00:00.000Z', until: '2026-10-15T07:00:00.000Z' },
@@ -545,6 +546,16 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
     });
     // Neither says who else has a say, nor who asked.
     expect(await exported(h, alex)).toMatchObject({ guardianRequests: [], agreedTo: [wish] });
+    // About a profile too, by the child's name there (ADR-0029).
+    await db.delete(guardianRequests);
+    await db.insert(guardianRequests).values({
+      ...{ householdId: h.householdId, memberId: h.alex, askedBy: robin },
+      ...{ kind: 'profile.correct', name: 'Lex', birthDate },
+      expiresAt: new Date('2026-10-15T07:00:00Z'),
+    });
+    expect(await exported(h, robin)).toMatchObject({
+      guardianRequests: [{ child: 'Alex', kind: 'profile.correct', name: 'Lex', birthDate }],
+    });
   });
 
   it('says of a child who agreed for them and which guardian approved each device, by name (ADR-0012 §2, §6)', async () => {

@@ -585,7 +585,8 @@ A child can take part in three ways, in increasing independence:
 > the profile has the say they had, also one whom a head removed or whose own account was unlinked.
 > The account keeps its own guardians and its consent records.
 
-> **Clarification (2026-12-24):** deleting a **managed** account, by [ADR-0033](0033-ending-a-childs-managed-account.md):
+> **Clarification (2026-12-24):** deleting a **managed** account, by
+> [ADR-0033](0033-ending-a-childs-managed-account.md):
 >
 > - Its sole guardian deletes it from the page of their children's devices, with two factors and a
 >   recent sign-in (§3, §6), and not for 7 days after a recovery with a code
@@ -603,9 +604,8 @@ A child can take part in three ways, in increasing independence:
 > - The others have **7 days**. One who doesn't agree ends the request, also after agreeing first, and
 >   whoever asked can withdraw it. There is **one request at a time** for a child.
 > - The page says that another guardian asks, and what, never who (ADR-0018 §6). The "yes" of someone
->   who couldn't do it themself by then doesn't count. When an account is deleted, so are the requests it made
->   and its answers; that carries no request out by itself.
->
+>   who couldn't do it themself by then doesn't count. When an account is deleted, so are the requests
+>   it made and its answers; that carries no request out by itself.
 > - Whoever asks for the deletion reads the same warning about households no guardian of the profile is
 >   in as a sole guardian does. The request itself doesn't say it.
 >

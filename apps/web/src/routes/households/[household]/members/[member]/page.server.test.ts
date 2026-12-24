@@ -98,6 +98,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
       deletable: false,
       deviceToSetUp: false,
       hasConsentAge: false,
+      ...{ guarded: false, asked: false },
     });
     expect(await sent(locals, robin, { name: 'Rob', version: '1' })).toEqual({ saved: true });
     expect(await opened(locals, robin)).toMatchObject({ profile: { name: 'Rob', version: 2 } });
@@ -215,5 +216,37 @@ describe('correcting a profile (ADR-0012 §6)', () => {
       status: 403,
       data: { values: { ...fields, consent: false, version: 1 }, guarded: true },
     });
+  });
+
+  it('asks the other guardians once released, and says when something is asked (ADR-0029)', async () => {
+    const { locals, householdId } = await founded();
+    const { db, clock } = test.context;
+    const kim = await addChild(
+      { db, clock, ...locals.membership, consentText: { text: 'I consent.', language: 'en' } },
+      { name: 'Kim', birthDate: '2016-03-01', consent: true },
+    );
+    if (!kim.ok) throw new Error('No Kim');
+    await guardedByAnother(householdId, kim.memberId);
+    const released = { ...locals, flags: { 'children-accounts': true } };
+    const fields = { name: 'Kimi', role: 'child', birthDate: '2016-03-01', version: '1' };
+    // Not before (CODE-20), nor while it is only saved.
+    const refused = { status: 403, data: { guarded: true } };
+    expect(await opened(locals, kim.memberId)).toMatchObject({ guarded: false });
+    expect(await sent(locals, kim.memberId, { ...fields, ask: 'yes' })).toMatchObject(refused);
+    expect(await sent(released, kim.memberId, fields)).toMatchObject(refused);
+    expect(await opened(released, kim.memberId)).toMatchObject({ guarded: true, asked: false });
+    const asking = () => sent(released, kim.memberId, { ...fields, ask: 'yes' });
+    await expect(asking()).rejects.toMatchObject({
+      ...{ status: 303, location: '/children?changed=request-asked' },
+    });
+    expect(await opened(released, kim.memberId)).toMatchObject({
+      profile: { name: 'Kim' },
+      ...{ guarded: true, asked: true },
+    });
+    // Without a change, nothing is asked or saved, so the page says neither.
+    const unchanged = { ...fields, name: 'Kim', ask: 'yes' };
+    expect(await sent(released, kim.memberId, unchanged)).toEqual({ saved: false });
+    // Again: the page says that something is asked already.
+    await expect(asking()).rejects.toMatchObject({ status: 303 });
   });
 });

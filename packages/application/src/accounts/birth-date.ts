@@ -19,7 +19,7 @@ import type { Clock } from '../ports';
 import { basisOf, shareColumns } from '../shares/member-share';
 import { keepDefaultShare } from '../shares/share-changes';
 import { canForGuarded } from './account';
-import { requestStands } from './guardian-requests';
+import { accountWish, requestStands } from './guardian-requests';
 import { guardiansOf } from './take-over';
 
 // The birth date of a child's managed account, which its guardians keep, for all of the child's
@@ -124,9 +124,11 @@ async function correct(
   if (account.suspended) return { ok: false, error: 'suspended' };
   if ((await guardiansOf(tx, child)).length > 1 || request !== undefined) {
     if (request === undefined) return { ok: false, error: 'guarded' };
-    const stands = await requestStands({ db: tx, clock }, request, {
-      ...{ childId: child, kind: 'account.birth-date', birthDate },
-    });
+    const stands = await requestStands(
+      { db: tx, clock },
+      request,
+      accountWish(child, 'account.birth-date', birthDate),
+    );
     if (stands === 'waiting') return { ok: false, error: 'guarded' };
     if (stands === 'lapsed') return { ok: false, error: 'not-allowed' };
   }

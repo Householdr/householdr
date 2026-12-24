@@ -6,6 +6,7 @@ import {
   completionCredits,
   completions,
   feedback,
+  guardianRequests,
   invitations,
   ledgerEntries,
   members,
@@ -27,7 +28,7 @@ import { notify } from '../notifications/notify';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
 import { reallocateLeaver } from '../plans/reallocate';
-import { childrenGuardedBy } from './guardians';
+import { childrenGuardedBy, dropProfileRequests } from './guardians';
 import { dropHeadProposals } from './head-proposals';
 import { keepShareChange } from '../shares/share-changes';
 
@@ -104,6 +105,7 @@ export async function endMembership(
   const leftAt = new Date(now.epochMilliseconds);
   await keepShare(tx, { householdId, planning, now }, memberId);
   await endApproval(tx, memberId);
+  const account = await accountIn(tx, memberId);
   await tx
     .update(members)
     .set({
@@ -178,6 +180,15 @@ export async function endMembership(
   await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));
   await tx.delete(feedback).where(eq(feedback.memberId, memberId));
   await tx.delete(invitations).where(eq(invitations.memberId, memberId));
+  // What is asked about a child who leaves, or was asked here by whoever leaves (ADR-0029).
+  await dropProfileRequests(tx, memberId);
+  if (account !== null) {
+    await tx
+      .delete(guardianRequests)
+      .where(
+        and(eq(guardianRequests.householdId, householdId), eq(guardianRequests.askedBy, account)),
+      );
+  }
   const today = householdDate(now, planning.calendar.timeZone).toString();
   await tx
     .delete(absences)
@@ -189,6 +200,15 @@ export async function endMembership(
     .delete(unavailabilities)
     .where(and(eq(unavailabilities.memberId, memberId), gte(unavailabilities.startsAt, leftAt)));
   if (!keep) await tx.delete(members).where(eq(members.id, memberId));
+}
+
+/** The account member `memberId` has, if any. */
+async function accountIn(tx: Transaction, memberId: string) {
+  const [member] = await tx
+    .select({ account: members.accountId })
+    .from(members)
+    .where(eq(members.id, memberId));
+  return member?.account ?? null;
 }
 
 /**

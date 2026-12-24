@@ -8,6 +8,14 @@ import {
 import { can, type Member } from '@householdr/domain';
 import { and, eq, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
+import {
+  askOthers,
+  isAskedOfProfile,
+  profileWish,
+  requestStands,
+  type Asker,
+  type NotAsked,
+} from '../accounts/guardian-requests';
 import { notifyMembershipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import { seen, shareColumns, type ShareRow } from '../shares/member-share';
@@ -15,7 +23,7 @@ import { changeLog } from './change-log';
 import { emptyProfile } from './empty-profile';
 import { endMembership } from './end-membership';
 import { isCurrentMember, isDeletableFormer } from './former-members';
-import { anotherGuardianHasASay } from './guardians';
+import { anotherGuardianHasASay, othersWithASay } from './guardians';
 import { whom, type RemovingContext } from './remove-member';
 
 /**
@@ -70,6 +78,8 @@ type ProfileToDeleteResult =
       birthDate: boolean;
       /** Whether another guardian has a say, so this head can't delete it (ADR-0029). */
       guarded: boolean;
+      /** Whether something is asked about the profile already. */
+      asked: boolean;
       /** Whether the head has to confirm it is them first (ADR-0010 §6). */
       confirm: boolean;
       /** Whether the activity log shows it: once the household has started (ADR-0018 §5). */
@@ -109,6 +119,7 @@ export async function profileToDelete(
         consent: consents.length > 0,
         birthDate: row.birthDate !== null,
         guarded: await anotherGuardianHasASay(tx, { child: row.id, actor: context.member.id }),
+        asked: await isAskedOfProfile({ db: tx, clock: context.clock }, row.id),
         confirm: !context.recentSignIn,
         logged: household.firstPlanWeek !== null,
       };
@@ -125,18 +136,51 @@ type DeleteProfileResult =
   /** The head's sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
   | { ok: false; error: 'not-recent' };
 
+type AskToDeleteResult =
+  | { ok: true }
+  | NotDeletable
+  /** Nobody else has a say, so there is nobody to ask. */
+  | { ok: false; error: 'alone' }
+  | { ok: false; error: 'not-recent' }
+  | NotAsked;
+
+/**
+ * A head asks the guardians with a say to agree to deleting the profile of a child in the household
+ * (ADR-0029), with a recent sign-in, as deleting it takes.
+ */
+export async function askToDeleteProfile(
+  context: RemovingContext & { asks: Asker },
+  input: unknown,
+): Promise<AskToDeleteResult> {
+  const parsed = v.safeParse(whom, input);
+  if (!parsed.success) return { ok: false, error: 'not-found' };
+  const { householdId, clock } = context;
+  return inHousehold(context.db, householdId, async (tx): Promise<AskToDeleteResult> => {
+    const row = await lockedDeletable(tx, parsed.output.member);
+    // The operator decides about a former member's.
+    if (!row || row.former) return { ok: false, error: 'not-found' };
+    if (!mayDelete(context.member, row)) return notAllowed(row);
+    const others = await othersWithASay(tx, { child: row.id, actor: context.member.id });
+    if (others.length === 0) return { ok: false, error: 'alone' };
+    if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
+    const wish = profileWish({ householdId, memberId: row.id });
+    return askOthers({ tx, clock }, context.asks, others, wish);
+  });
+}
+
 /**
  * A head deletes a profile that never had an account (ADR-0012 §6), unless another guardian of the
- * child has a say (ADR-0029). The membership ends as when they remove the member, which needs a
- * recent sign-in (ADR-0010 §6) and is in the activity log once the household has started (ADR-0018
- * §5). What the profile says about the person goes: with nothing in the household's history, all of
- * it, and otherwise all but the record the others' balances depend on (`emptyProfile`).
+ * child has a say (ADR-0029) and didn't agree to it in `request`. The membership ends as when they
+ * remove the member, which needs a recent sign-in (ADR-0010 §6) and is in the activity log once the
+ * household has started (ADR-0018 §5). What the profile says about the person goes: with nothing in
+ * the household's history, all of it, and otherwise all but the record the others' balances depend
+ * on (`emptyProfile`).
  *
  * The profile of a former member who never had an account goes the same way, without a membership
  * to end: the log says that a former member's was deleted, not whose (§6, clarification).
  */
 export async function deleteProfile(
-  context: RemovingContext,
+  context: RemovingContext & { request?: string },
   input: unknown,
 ): Promise<DeleteProfileResult> {
   const parsed = v.safeParse(whom, input);
@@ -151,7 +195,13 @@ export async function deleteProfile(
     if (!mayDelete(context.member, row)) {
       return notAllowed(row);
     }
-    if (await anotherGuardianHasASay(tx, { child: row.id, actor: context.member.id })) {
+    if (context.request !== undefined) {
+      const wish = profileWish({ householdId, memberId: row.id });
+      const holding = { db: tx, clock: context.clock };
+      const stands = await requestStands(holding, context.request, wish);
+      if (stands === 'waiting') return { ok: false, error: 'guarded' };
+      if (stands === 'lapsed') return notAllowed(row);
+    } else if (await anotherGuardianHasASay(tx, { child: row.id, actor: context.member.id })) {
       return { ok: false, error: 'guarded' };
     }
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };

@@ -1,5 +1,13 @@
-import { askGuardians, type JobQueue } from '@householdr/application';
-import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
+import {
+  accountOf,
+  addChild,
+  askGuardians,
+  askToDeleteProfile,
+  createHousehold,
+  membership,
+  type JobQueue,
+} from '@householdr/application';
+import { managedTestAccount, onlyGuardian, recordingLogger } from '@householdr/application/testing';
 import type { PasskeysContext, Session } from '@householdr/auth';
 import {
   createTestAccount,
@@ -148,6 +156,46 @@ describe('the devices of a guardian’s children', () => {
     const last = { request: await ask(), answer: 'yes' };
     expect(await given(actions.answerRequest, sam, last)).toEqual({ done: 'account-deleted' });
     expect(await given(load, sam)).toMatchObject({ children: [], requests: [] });
+  });
+
+  it('come with the household of a profile only for its members (ADR-0018 §6)', async () => {
+    const [robin, sam] = [await adult(), await adult()];
+    const { db, clock } = context;
+    const created = await createHousehold(
+      {
+        ...{ db, actor: { account: robin.accountId, twoFactor: true } },
+        account: await accountOf(db, robin.accountId),
+      },
+      {
+        ...{ name: 'Oak Road', headName: 'Robin', country: 'BE', timeZone: 'Europe/Brussels' },
+        ...{ language: 'en', weekStartDay: 1, adult: true },
+      },
+    );
+    if (!created.ok) throw new Error('No household');
+    const { householdId } = created;
+    const member = await membership(context, robin.accountId, householdId);
+    if (!member) throw new Error('No head');
+    const byRobin = { db, clock, householdId, member };
+    const consentText = { text: 'I consent.', language: 'en' };
+    const input = { name: 'Kim', birthDate: '2016-03-01', consent: true };
+    const kim = await addChild({ ...byRobin, consentText }, input);
+    if (!kim.ok) throw new Error('No Kim');
+    await onlyGuardian(db, { householdId, child: kim.memberId, account: sam.accountId });
+    const asks = { ...context, account: robin.accountId };
+    expect(
+      await askToDeleteProfile({ ...byRobin, recentSignIn: true, asks }, { member: kim.memberId }),
+    ).toEqual({ ok: true });
+    const asked = { child: 'Kim', kind: 'profile.delete' };
+    expect(await given(load, robin)).toMatchObject({
+      requests: [{ ...asked, own: true, household: 'Oak Road' }],
+    });
+    // Sam guards Kim, but isn't in the household: nothing on the page tells which it is.
+    const page = await given(load, sam);
+    expect(page).toMatchObject({ requests: [{ ...asked, own: false, household: null }] });
+    const sent = JSON.stringify(page);
+    for (const secret of ['Oak Road', householdId, kim.memberId, robin.accountId, 'Robin']) {
+      expect(sent).not.toContain(secret);
+    }
   });
 
   it('are linked from the guardian’s security page, once released (CODE-20)', async () => {

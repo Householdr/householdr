@@ -305,6 +305,11 @@ touches it, and how people exercise their rights.
 > guardian's consent. The other guardians see what is asked, not by whom. It is deleted as soon as it
 > is over: carried out, refused, withdrawn or lapsed, and otherwise after 7 days. *Download my data*
 > has what the account asked and agreed to.
+>
+> The same holds for a child's **profile** without an account
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)): which head asks, for which
+> profile, what (deleting it, or a new name and birth date), until when, and who agreed. It goes too
+> when the child, or whoever asked, leaves the household.
 
 What is deliberately **not** stored:
 

@@ -1,11 +1,13 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
+  import AskGuardians from '#lib/components/AskGuardians.svelte';
+  import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data, params }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
   /** What the page says: a former member isn't named (ADR-0018 §2, clarification). */
   const words = $derived.by(() => {
     const { name, household } = data;
@@ -45,8 +47,23 @@
     {words.title}
   </h1>
 
-  <p>{words.intro}</p>
-  <p>{words.history}</p>
+  <!-- A new summary for every attempt, so it takes the focus again. -->
+  {#key form}
+    {#if form?.later}
+      <ErrorSummary
+        heading={m['guardian-requests.not-asked']()}
+        message={m['guardian-requests.later']()}
+      />
+    {/if}
+  {/key}
+
+  {#if data.asks && data.name !== null}
+    <!-- Nothing happens before the others agree (ADR-0029). -->
+    <p class="wrap-anywhere">{m['guardian-requests.deletes-profile']({ name: data.name })}</p>
+  {:else}
+    <p>{words.intro}</p>
+    <p>{words.history}</p>
+  {/if}
   {#if data.consent}
     <!-- The consent record outlives the profile (ADR-0012 §2, §5). -->
     <p>
@@ -57,7 +74,15 @@
     <p>{words.logged}</p>
   {/if}
 
-  {#if data.guarded}
+  {#if data.asks}
+    <AskGuardians asked={data.asked} confirm={data.confirm}>
+      <form method="POST" use:enhance>
+        <Button type="submit" name="ask" value="yes" class="h-auto min-h-11 w-full">
+          <span class="min-w-0 whitespace-normal">{m['guardian-requests.ask']()}</span>
+        </Button>
+      </form>
+    </AskGuardians>
+  {:else if data.guarded}
     <p>{words.guarded}</p>
   {:else if data.confirm}
     <!-- Deleting a profile needs a recent sign-in (ADR-0010 §6). -->
