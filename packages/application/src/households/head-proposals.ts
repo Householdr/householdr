@@ -37,13 +37,19 @@ export async function isHeadNow(tx: Transaction, memberId: string) {
 }
 
 /**
- * Head `memberId` steps down: they become an adult member, and what they proposed goes. Its caller
+ * Head `memberId` steps down: they become an adult member, and what they proposed goes, as
+ * does their agreement to delete the household. Its caller
  * makes sure that another head remains.
  */
 export async function becomeAdult(tx: Transaction, memberId: string) {
   await tx
     .update(members)
-    .set({ role: 'adult', namedHead: false, version: sql`${members.version} + 1` })
+    .set({
+      role: 'adult',
+      namedHead: false,
+      agreedToDelete: false,
+      version: sql`${members.version} + 1`,
+    })
     .where(eq(members.id, memberId));
   await dropHeadProposals(tx, memberId);
 }

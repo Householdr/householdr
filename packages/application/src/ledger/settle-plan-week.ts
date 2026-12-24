@@ -19,7 +19,7 @@ import {
   weekHasBegun,
   type Points,
 } from '@householdr/domain';
-import { and, eq, inArray, lt, notExists } from 'drizzle-orm';
+import { and, eq, inArray, lt, notExists, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import * as v from 'valibot';
 import { fairPortions } from '../plans/fair-portions';
@@ -45,7 +45,7 @@ type SettlePlanWeekResult =
  * Settles the plan week of `week`, any of its days, once it is over (ADR-0002 §1, §7): every
  * member's balance changes by what they did that week less their fair portion of what its published
  * plan allocated, as a ledger entry each. What was allocated is what the plan gave to a member, at
- * the cost stored with it; an occurrence carried over into the week but done before it began, in an
+ * the cost stored with it, or once swapped, the one from before (§5); an occurrence carried over into the week but done before it began, in an
  * earlier week's plan, is no work of this week (ADR-0002 §2, clarification). What a member did is
  * what the completions in this week's plan credit them, also for work picked up from someone else
  * or done together (§1, §4). Fair portions are as the week ended up: shares, temporary ones,
@@ -91,7 +91,10 @@ export async function settlePlanWeek(
 
     const doneIn = alias(plans, 'done_in');
     const given = await tx
-      .select({ member: assignments.memberId, points: assignments.cost })
+      .select({
+        member: assignments.memberId,
+        points: sql<number | null>`coalesce(${assignments.chargedCost}, ${assignments.cost})`,
+      })
       .from(assignments)
       .where(
         and(
