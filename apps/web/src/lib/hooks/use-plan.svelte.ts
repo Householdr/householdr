@@ -610,6 +610,10 @@ export function usePlan(
       ];
     },
     takeBack,
+    /** Whether a task marked done without a connection still waits to be sent. */
+    get unsent() {
+      return offline.waiting;
+    },
     /** Whether the last form may not have gone through, and the plan stayed open for what waits. */
     get unsure() {
       return outcome()?.problem === 'unsure';

@@ -268,6 +268,47 @@ test('a task whose answer is lost waits too', async ({ page, context, accounts, 
   await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
 });
 
+test('live updates load the plan only once nothing waits to be sent any more', async ({
+  page,
+  browser,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.clock.install();
+  await page.goto(`/households/${id}/plan`);
+  // The browser thinks there is a connection, and the stream is open.
+  await page.route('**/plan?/complete', (route) => route.abort());
+  await box(page, 'Dishes').click();
+  await expect(itemOf(page, 'Dishes')).toContainText(waits);
+
+  const device = await deviceOf(browser, 'other', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, account, `/households/${id}`);
+    await other.goto(`/households/${id}/plan`);
+    await box(other, 'Vacuum').click();
+    await expect(itemOf(other, 'Vacuum')).toContainText(/Done today .*by you/);
+  } finally {
+    await device.close();
+  }
+  await page.clock.runFor(5000);
+  await expect(itemOf(page, 'Vacuum')).not.toContainText('Done today');
+  await expect(itemOf(page, 'Dishes')).toContainText(waits);
+
+  // It tries again by itself, and only then does the plan load.
+  await page.unroute('**/plan?/complete');
+  await page.clock.runFor(30_000);
+  await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+  await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
+  await expect(itemOf(page, 'Vacuum')).toContainText(/Done today .*by you/);
+});
+
 test('while the feature is off, nothing is kept', async ({
   page,
   context,

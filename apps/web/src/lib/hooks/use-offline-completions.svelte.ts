@@ -5,6 +5,9 @@ import { SvelteMap } from 'svelte/reactivity';
 import type { ItemOutcome } from '#lib/item-outcome.js';
 import { m } from '#lib/paraglide/messages.js';
 
+/** How often to try again while the browser thinks there is a connection, in milliseconds. */
+const tryAgain = 30_000;
+
 /** A task someone marked done while there was no connection. */
 interface Waiting {
   /** Its name, in case it is gone from the plan by the time it is sent. */
@@ -44,8 +47,8 @@ async function send({ action, body }: Waiting): Promise<ActionResult | null> {
  * (ADR-0019 §7, clarification). They are only in the open page's memory: nothing is stored on the
  * device, and leaving the page forgets them, which it asks about first, as the browser does before
  * closing it, where it can. `page` is its data, as each load of it means that the server can be
- * reached. Live updates load the page once they are sent, when it is free; it does so itself only
- * while they are off.
+ * reached. Live updates load the page only once they are sent, when it is free; it does so itself
+ * only while they are off.
  */
 export function useOfflineCompletions(
   page: () => {
@@ -127,7 +130,9 @@ export function useOfflineCompletions(
     const { signal } = listening;
     window.addEventListener('online', () => void flush(), { signal });
     document.addEventListener('visibilitychange', () => void flush(), { signal });
+    const trying = setInterval(() => void flush(), tryAgain);
     return () => {
+      clearInterval(trying);
       listening.abort();
     };
   });

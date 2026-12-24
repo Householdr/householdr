@@ -44,7 +44,10 @@
   <title>{m['plan.page-title']({ household: data.household })}</title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
+<main
+  data-unsent={plan.unsent ? '' : undefined}
+  class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12"
+>
   <div class="flex flex-col gap-2">
     <h1 class="text-2xl font-semibold">{m['plan.title']()}</h1>
     <p>{m['plan.intro']()}</p>
