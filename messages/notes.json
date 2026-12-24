@@ -2502,6 +2502,14 @@
     "note": "A notification for the other guardians of a child without an account, in the app only: a head made the child's profile an adult's, at 18, which ends their guardianship, said here as household.child-consent does (ADR-0029, ADR-0014 §2, clarification). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted. A link to the household's page.",
     "needsReview": ["nl"]
   },
+  "notifications.came-of-age": {
+    "note": "A notification in the list of the household's heads and the child's guardians: a child turned 18, so the app made their profile an adult's, which ends the guardianship (ADR-0010 §7, ADR-0029, ADR-0014 §2, clarification). Parental responsibility is said as in household.child-consent. {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted, so it starts the sentence. A link to the household's page.",
+    "needsReview": ["nl"]
+  },
+  "notifications.came-of-age-elsewhere": {
+    "note": "What a push or an e-mail to a head says for notifications.came-of-age: only that the profile changed, never the age or the birthday, as others may see a lock screen (ADR-0014 §2, §6). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted, so it starts the sentence.",
+    "needsReview": ["nl"]
+  },
   "email.morning.subject": {
     "note": "Subject of the morning e-mail, once a day for each household, with the day's reminders of their tasks at set times, their notifications from it that they get by e-mail, or both (ADR-0014 §5): it has to fit each. {household} is the household's name, as its members wrote it; {day} is the day, such as “Friday 9 October 2026”.",
     "needsReview": ["nl"]
@@ -2652,6 +2660,14 @@
   },
   "notification-settings.guardianship-ended-why": {
     "note": "Why notification-settings.guardianship-ended can't be changed.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.came-of-age": {
+    "note": "A category of notification the account chooses a channel for: notifications.came-of-age (ADR-0014 §2, §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.came-of-age-who": {
+    "note": "Under notification-settings.came-of-age: who gets it. Only heads have the choice of channel; the child's other guardians in the household get it in the app only.",
     "needsReview": ["nl"]
   },
   "notification-settings.security-why": {
@@ -5748,6 +5764,150 @@
   },
   "whats-new.unread": {
     "note": "For screen readers only, right after the link's text “What’s new” (whats-new.title), in place of the marker “New” (whats-new.marker).",
+    "needsReview": ["nl"]
+  },
+  "settings.delete": {
+    "note": "Link on the page with the household’s settings, to the page where its heads delete it (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.page-title": {
+    "note": "Browser tab title of the page where heads delete the household (ADR-0012 §6). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.intro": {
+    "note": "What deleting a household does.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.after": {
+    "note": "What happens after the household closed. The agreement is a parent’s consent to a child’s profile (ADR-0012 §5).",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.only-head": {
+    "note": "When it closes, for the only head, who hasn’t agreed yet.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.last-to-agree": {
+    "note": "When it closes, for the last head to agree.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.others": {
+    "note": "When it closes, before anyone started deleting it. {heads} is a list of names, or one name.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.asked": {
+    "note": "For a head who hasn’t agreed yet, while others haven’t either. {heads} is a list of names, or one name.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.waits": {
+    "note": "For a head who agreed, while others haven’t. {heads} is a list of names, or one name.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.told": {
+    "note": "Above the button that starts deleting the household, when there are other heads.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.untold": {
+    "note": "Above the button that agrees to deleting the household, or that deletes it at once.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.start": {
+    "note": "Button that starts it: the other heads have to agree first.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.start-closes": {
+    "note": "Button for the only head: the household closes at once.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.confirm": {
+    "note": "Button for a head who agrees, while others still have to.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.confirm-closes": {
+    "note": "Button for the last head to agree: the household closes at once.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.cancel": {
+    "note": "Button for any head, while other heads still have to agree.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.agreed": {
+    "note": "Status message right after a head started or confirmed it, while others still have to agree.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.cancelled": {
+    "note": "Status message right after a head cancelled it.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.failed": {
+    "note": "Heading of the message when agreeing or starting didn’t go through.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.changed": {
+    "note": "Under that heading.",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-title": {
+    "note": "Heading on the household’s page, for its heads, while deleting it waits for other heads (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-asked": {
+    "note": "Under that heading, for a head who hasn’t agreed.",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-agreed": {
+    "note": "Under that heading, for a head who agreed.",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-link": {
+    "note": "Link to the page where a head agrees to the deletion or cancels it.",
+    "needsReview": ["nl"]
+  },
+  "home.closed": {
+    "note": "Status message on the start page, right after a head closed the household: by deleting it, or by stepping down when every other head had agreed.",
+    "needsReview": ["nl"]
+  },
+  "leave.intro-agreed": {
+    "note": "On the page for leaving a household, for a head who hasn’t agreed to delete it while every other head has (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "step-down.closes": {
+    "note": "On the page for stepping down as head, for a head who hasn’t agreed to delete the household while every other head has (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "step-down.submit-closes": {
+    "note": "The button in that case.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.agreed": {
+    "note": "On the page to delete an account: what happens to one of its households.",
+    "needsReview": ["nl"]
+  },
+  "notifications.deletion-started": {
+    "note": "Notification to the other heads, in the list, as a push and in the morning e-mail (ADR-0012 §6, ADR-0014 §2).",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-started": {
+    "note": "Activity log entry (ADR-0012 §6, ADR-0018 §5).",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-confirmed": {
+    "note": "Activity log entry: another head started it.",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-cancelled": {
+    "note": "Activity log entry: the household stays.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-household": {
+    "note": "On the security page, when a head was sent there from the page to delete the household.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-household": {
+    "note": "Status message after that.",
     "needsReview": ["nl"]
   }
 }

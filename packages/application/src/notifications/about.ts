@@ -12,6 +12,7 @@ import {
 import type { NotificationKind } from '@householdr/domain';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { headsToAgree } from '../households/closing';
 import { shownName } from '../households/former-members';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 
@@ -37,8 +38,9 @@ export type TaskWindow = TaskName & { start: Temporal.Instant; end: Temporal.Ins
  * only the task they offered: never who was on the other side, so never that they left, nor why
  * (ADR-0018 §8). That a member is no longer in the household names them as the household's history
  * does, none for a former member who didn't choose their name (ADR-0014 §2, clarification), and so
- * does the end of a guardianship the member whose profile became an adult's (ADR-0029). Being
- * named or proposed as head needs nothing more: the reader is who was. A reminder names the
+ * does the end of a guardianship the member whose profile became an adult's (ADR-0029), and turning
+ * 18 who did (ADR-0010 §7). Being named or proposed as head needs nothing more: the reader is who
+ * was, and neither does the household's deletion, which its page tells more of. A reminder names the
  * reader's tasks to do, soonest due first, and by when: none if they were removed since.
  */
 export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDateTime> =
@@ -47,8 +49,11 @@ export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDat
   | (SwapAbout<Day> & { kind: 'swap.proposed'; applies: boolean })
   | (SwapAbout<Day> & { kind: 'swap.accepted' | 'swap.declined' })
   | { kind: 'swap.closed'; week: PlanDays<Day>; give: TaskName }
-  | { kind: 'membership.ended' | 'guardianship.ended'; member: string | null }
-  | { kind: 'head.named' | 'head.proposed' }
+  | {
+      kind: 'membership.ended' | 'guardianship.ended' | 'member.came-of-age';
+      member: string | null;
+    }
+  | { kind: 'head.named' | 'head.proposed' | 'deletion.started' }
   | { kind: 'reminder.due'; tasks: RemindedTask<Time>[] };
 
 /** What a swap's notification is about. */
@@ -142,8 +147,8 @@ async function swapsOf(tx: Transaction, ids: string[]): Promise<Map<string, Swap
  * clarification): a swap offer that has closed since, answered or no longer applying for whatever
  * reason, in which a leave overnight would otherwise show (ADR-0018 §8); and a naming as head that
  * its member has since taken on or declined, or left; and a proposal as head that is no longer
- * open. The list keeps them, and an offer says it no longer applies when opened (§2,
- * clarification).
+ * open; and the household's deletion once it was cancelled, or its reader agreed. The list keeps
+ * them, and an offer says it no longer applies when opened (§2, clarification).
  */
 export async function closedQuestions(
   tx: Transaction,
@@ -193,6 +198,11 @@ export async function closedQuestions(
     const asked = new Set(open.map(({ member }) => member));
     for (const { id, memberId } of proposals) if (!asked.has(memberId)) closed.add(id);
   }
+  const deletions = rows.filter(({ kind }) => kind === 'deletion.started');
+  if (deletions.length > 0) {
+    const waitsFor = await headsToAgree(tx);
+    for (const { id, memberId } of deletions) if (!waitsFor.has(memberId)) closed.add(id);
+  }
   return closed;
 }
 
@@ -241,13 +251,15 @@ export async function aboutEach<Row extends Stored>(
       case 'plan.changed':
         return { ...row, about: { kind, week: daysOf(row), count: row.changed?.length ?? 0 } };
       case 'membership.ended':
-      case 'guardianship.ended': {
+      case 'guardianship.ended':
+      case 'member.came-of-age': {
         // Their profile is gone if they had nothing to keep, as the history has it (ADR-0012 §6).
         const member = row.subjectId === null ? null : (nameOf.get(row.subjectId) ?? null);
         return { ...row, about: { kind, member } };
       }
       case 'head.named':
       case 'head.proposed':
+      case 'deletion.started':
         return { ...row, about: { kind } };
       case 'reminder.due': {
         const named = (row.reminded ?? []).flatMap((id) => taskOf.get(id) ?? []);

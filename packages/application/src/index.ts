@@ -43,6 +43,11 @@ export {
   proposeHead,
   withdrawHeadProposal,
 } from './households/propose-head';
+export {
+  agreeToDeletion,
+  cancelHouseholdDeletion,
+  householdDeletionOf,
+} from './households/delete-household';
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
 export { deleteProfile, profileToDelete } from './households/delete-profile';
@@ -53,6 +58,7 @@ export {
 } from './households/suspension';
 export { closePausedHousehold, inviteHeadAgain } from './households/paused-households';
 export { deleteClosedHouseholds } from './households/closed-households';
+export { makeGrownChildrenAdults } from './households/coming-of-age';
 export { deleteExpiredConsents } from './households/expired-consents';
 export type { ProfileProblem } from './households/profile-fields';
 export { memberToRemove, removeMember } from './households/remove-member';

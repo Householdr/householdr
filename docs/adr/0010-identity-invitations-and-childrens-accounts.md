@@ -340,6 +340,17 @@ A child can take part in three ways, in increasing independence:
   ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §4).
 - A child cannot be a head.
 
+> **Clarification (2026-12-23):** the app makes the change itself, for a profile without an account
+> too, within an hour after the 18th birthday begins in the household's time zone. It looks at who is
+> 18 by now, so it catches up when it missed a day. A **paused** household waits until it goes on
+> ([ADR-0018](0018-household-safety.md) §8), and a **closed** one unless it comes back. The birth date
+> goes, as adults have none ([ADR-0012](0012-privacy-and-data-protection.md) §2), and so does the
+> guardianship of the profile ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)).
+> Published plans stay as they are, and a share that a head set stays until a head changes it
+> ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §4). For a child who is no longer a member,
+> the birth date and guardianship go too, and nobody is told. The activity log has no entry of it, as
+> nobody did anything ([ADR-0018](0018-household-safety.md) §5).
+
 ### 8. Account recovery
 
 - **Forgotten password**: a reset link by e-mail, valid for 30 minutes and once. If two-factor is on,

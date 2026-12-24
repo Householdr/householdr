@@ -92,8 +92,9 @@ export const households = pgTable(
      */
     setupStep: smallint().$type<SetupStep>().notNull().default(2),
     /**
-     * When it closed, as the last adult with an account left: nobody can open it any more, and
-     * nothing is planned or sent for it (ADR-0018 §2, clarification). None while it is open.
+     * When it closed, as the last adult with an account left or all its heads agreed to delete it:
+     * nobody can open it any more, and nothing is planned or sent for it (ADR-0018 §2, ADR-0012 §6,
+     * clarifications). None while it is open.
      */
     closedAt: timestamp({ withTimezone: true }),
     /** When plans are drafted and published: hours before the week starts (ADR-0006 §2). */
@@ -204,6 +205,12 @@ export const members = pgTable(
      */
     namedHead: boolean().notNull().default(false),
     /**
+     * Whether this head agreed to delete the household: it closes once every head it has now did
+     * (ADR-0012 §6, clarification). It stays while the household is closed, for those who can restore
+     * it, and goes once the deletion is cancelled or they are no longer head.
+     */
+    agreedToDelete: boolean().notNull().default(false),
+    /**
      * From when their next morning e-mail may list the day's reminders (ADR-0014 §5,
      * clarification): the start of the day after the last was decided, or a few minutes on if it
      * failed; none until the first is planned, nor while reminders aren't released. Never when one
@@ -242,6 +249,11 @@ export const members = pgTable(
     check(
       'members_named_head',
       sql`not ${t.namedHead} or (${t.role} = 'head' and ${t.leftAt} is null)`,
+    ),
+    // Only a current head agrees to delete the household.
+    check(
+      'members_agreed_to_delete',
+      sql`not ${t.agreedToDelete} or (${t.role} = 'head' and ${t.leftAt} is null)`,
     ),
   ],
 );
@@ -551,7 +563,11 @@ export type ActivityAction =
    */
   | 'swap.proposed'
   /** A head accepted or declined a swap for its subject, a profile without an account. */
-  | 'swap.answered';
+  | 'swap.answered'
+  /** A head started deleting the household, confirmed it, or cancelled it (ADR-0012 §6). */
+  | 'deletion.started'
+  | 'deletion.confirmed'
+  | 'deletion.cancelled';
 
 /** The actions whose entries name the task they were about, by its name (ADR-0018 §5). */
 const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given',
@@ -672,7 +688,8 @@ export const activityLog = pgTable(
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
-        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected')`,
+        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
+        'deletion.started', 'deletion.confirmed', 'deletion.cancelled')`,
     ),
     // The actions about a task name it, and only they.
     check(
@@ -1557,7 +1574,8 @@ export const notifications = pgTable(
      * For a notice that a member is no longer in the household, that member, whom it names as the
      * household's history does when it is read; none once their profile is deleted, when it says
      * "a former member" (ADR-0014 §2, ADR-0012 §6, clarifications). For a notice that a guardianship
-     * ended, the member whose profile became an adult's (ADR-0029).
+     * ended, the member whose profile became an adult's (ADR-0029), and for one that a child turned
+     * 18, that child (ADR-0010 §7).
      */
     subjectId: uuid().references(() => members.id, { onDelete: 'set null' }),
     /**
@@ -1626,7 +1644,7 @@ export const notifications = pgTable(
       .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'reminder.due')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'reminder.due')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
     // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,
@@ -1649,12 +1667,12 @@ export const notifications = pgTable(
       'notifications_given',
       sql`${t.given} is null or (jsonb_typeof(${t.given}) = 'object' and ${t.kind} in ('plan.published', 'plan.changed', 'swap.accepted'))`,
     ),
-    // Only a notice that a member is no longer in the household, or that a guardianship ended, names
-    // one, and both are in the list alone: never pushed or e-mailed, so that leaving stays quiet
-    // (ADR-0018 §8, ADR-0029).
+    // Only a notice that a member is no longer in the household, that a guardianship ended, or that a
+    // child turned 18, names one. The first two are in the list alone: never pushed or e-mailed, so
+    // that leaving stays quiet (ADR-0018 §8, ADR-0029).
     check(
       'notifications_subject_id',
-      sql`${t.kind} in ('membership.ended', 'guardianship.ended') or ${t.subjectId} is null`,
+      sql`${t.kind} in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or ${t.subjectId} is null`,
     ),
     check(
       'notifications_in_app_only',

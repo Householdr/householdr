@@ -183,6 +183,7 @@ describe('addChild (ADR-0007 §2, ADR-0010 §9)', () => {
       mayStart: true,
       namedHead: null,
       askedAsHead: null,
+      deletion: null,
       mayStepDown: true,
       needsTwoFactors: false,
       firstPlan: null,

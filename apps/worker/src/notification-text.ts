@@ -43,7 +43,7 @@ const listOf = (items: string[], locale: string) =>
 const nameOf = (task: TaskName) => task.name ?? templateName(task.template);
 
 /**
- * A notification's sentence, as its list says it, for an account of `culture` (ADR-0014 §6): what
+ * A notification's sentence, as its list says it or less, for an account of `culture` (ADR-0014 §6): what
  * a push says, and each line of a morning e-mail (§5, clarification). A former member who didn't
  * choose their name is “A former member” (ADR-0012 §6). A reminder names `most` tasks at most, and
  * says how many more there are.
@@ -91,10 +91,17 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       const member = about.member ?? m['activity.former-member']({}, say);
       return m['notifications.guardianship-ended']({ member }, say);
     }
+    case 'member.came-of-age': {
+      // Less than the list says: no age or birthday on a lock screen (ADR-0014 §6).
+      const member = about.member ?? m['activity.former-member']({}, say);
+      return m['notifications.came-of-age-elsewhere']({ member }, say);
+    }
     case 'head.named':
       return m['notifications.head-named']({}, say);
     case 'head.proposed':
       return m['notifications.head-proposed']({}, say);
+    case 'deletion.started':
+      return m['notifications.deletion-started']({}, say);
     case 'reminder.due': {
       if (about.tasks.length === 0) return m['notifications.reminder-gone']({}, say);
       const locale = localeOf(culture);
@@ -141,6 +148,7 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
     case 'plan.changed':
     case 'head.named':
     case 'head.proposed':
+    case 'deletion.started':
       return about;
     case 'swap.closed':
       return { ...about, give: cutTask(about.give) };
@@ -162,6 +170,7 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
       };
     case 'membership.ended':
     case 'guardianship.ended':
+    case 'member.came-of-age':
       return { ...about, member: about.member === null ? null : cut(about.member, nameLength) };
   }
 }

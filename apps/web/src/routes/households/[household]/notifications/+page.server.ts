@@ -12,8 +12,10 @@ function aboutData(about: NotificationAbout): NotificationAbout<string, string> 
   switch (about.kind) {
     case 'membership.ended':
     case 'guardianship.ended':
+    case 'member.came-of-age':
     case 'head.named':
     case 'head.proposed':
+    case 'deletion.started':
       return about;
     case 'reminder.due':
       return {
