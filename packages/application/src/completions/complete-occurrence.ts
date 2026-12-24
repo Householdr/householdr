@@ -65,8 +65,9 @@ type CompleteOccurrenceResult =
  * §5), and so is picking it up, once per member credited, as done to its assignee (§5,
  * clarification). A pick-up by someone the task's rules keep it from is refused when they log it
  * themselves, or a head who sees those rules does; logged by another member, who may not learn of
- * them, it is recorded as any other (ADR-0002 §4, clarification). An occurrence is done once: the same completion sent again changes nothing, and
- * any other finds it done, with who did it (ADR-0019 §6).
+ * them, it is recorded as any other (ADR-0002 §4, clarification). An occurrence is done once: the
+ * same completion sent again changes nothing, and any other finds it done, with who did it
+ * (ADR-0019 §6).
  */
 export async function completeOccurrence(
   context: HouseholdContext,

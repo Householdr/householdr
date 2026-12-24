@@ -6,6 +6,7 @@ import {
   members,
   notificationPreferences,
   notifications,
+  profileGuardians,
   pushSubscriptions,
   sentPushes,
   sessions,
@@ -18,6 +19,7 @@ import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
+import { makeGrownAdultsIn } from '../households/coming-of-age';
 import { leaveHousehold } from '../households/leave';
 import { answerHeadRole } from '../households/succession';
 import { draftPlan } from '../plans/draft-plan';
@@ -430,6 +432,60 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     await choose(account, { channels: { 'plan.drafted': 'app' } });
     expect(await preparePush(context, job)).toBeNull();
     expect(await dueAt(h, job.notification)).toBeNull();
+  });
+
+  it('gives a head that a child turned 18, unless they chose no push, and never another guardian', async () => {
+    const { h, account, context } = await household();
+    const alex = await h.inIt(async (tx) => {
+      const [row] = await tx
+        .select({ account: members.accountId })
+        .from(members)
+        .where(eq(members.id, h.alex));
+      return row?.account;
+    });
+    if (!alex) throw new Error('No account');
+    await signedIn(alex);
+    /** A child of 18 today whom Alex guards becomes an adult: each one's notice, as a push job. */
+    const grows = async (name: string) => {
+      const { householdId } = h;
+      const child = await h.inIt(async (tx) => {
+        const [row] = await tx
+          .insert(members)
+          .values({ householdId, name, role: 'child', birthDate: '2008-10-08' })
+          .returning({ id: members.id });
+        if (!row) throw new Error('No child');
+        await tx
+          .insert(profileGuardians)
+          .values({ householdId, memberId: row.id, accountId: alex });
+        return row.id;
+      });
+      await makeGrownAdultsIn(context, householdId);
+      const rows = await h.inIt((tx) =>
+        tx
+          .select({ id: notifications.id, to: notifications.memberId })
+          .from(notifications)
+          .where(eq(notifications.subjectId, child)),
+      );
+      const jobOf = (member: string) => {
+        const row = rows.find(({ to }) => to === member);
+        if (!row) throw new Error('Not told');
+        return { household: householdId, notification: row.id };
+      };
+      return { robins: jobOf(h.robin), alexs: jobOf(h.alex) };
+    };
+    // On by default (ADR-0014 §2).
+    const kim = await grows('Kim');
+    expect(await preparePush(context, kim.robins)).toMatchObject({
+      account,
+      about: { kind: 'member.came-of-age', member: 'Kim' },
+    });
+    expect(await dueAt(h, kim.alexs.notification)).toBeNull();
+    expect(await preparePush(context, kim.alexs)).toBeNull();
+    // Switched off.
+    await choose(account, { channels: { 'came-of-age': 'app' } });
+    const lou = await grows('Lou');
+    expect(await preparePush(context, lou.robins)).toBeNull();
+    expect(await dueAt(h, lou.robins.notification)).toBeNull();
   });
 
   it('gives none without a device that has push on and is still signed in', async () => {
