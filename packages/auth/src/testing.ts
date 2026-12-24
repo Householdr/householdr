@@ -25,6 +25,7 @@ import {
   settableFlags,
 } from '@householdr/application/testing';
 import {
+  accountGuardians,
   absences,
   accountEmails,
   accounts,
@@ -415,12 +416,16 @@ export async function testAccounts(url: string) {
      * Makes the managed account of a child, Mia, guarded by the account at `guardian` (ADR-0010 §7),
      * with a passkey, and signs it in on a device named `browser` on Android for each of `browsers`.
      * The child is born on `birthDate`, or under every consent age, and has a profile in
-     * `household`, if one is given.
+     * `household`, if one is given. The accounts at `others` guard it too.
      */
     addChildAccount: async (
       guardian: string,
       browsers: readonly string[],
-      { birthDate, household }: { birthDate?: string; household?: string } = {},
+      {
+        birthDate,
+        household,
+        others = [],
+      }: { birthDate?: string; household?: string; others?: readonly string[] } = {},
     ) => {
       const [account] = await db
         .select({ id: accounts.id })
@@ -430,6 +435,12 @@ export async function testAccounts(url: string) {
       const child = household
         ? await addTestChild(db, household, [account.id], birthDate)
         : await managedTestAccount(db, { guardians: [account.id], birthDate });
+      await db.insert(accountGuardians).select(
+        db
+          .select({ childId: sql<string>`${child}::uuid`.as('child_id'), guardianId: accounts.id })
+          .from(accounts)
+          .where(inArray(accounts.email, [...others])),
+      );
       for (const browser of browsers) {
         const { session } = await testSessionOf(auth, child);
         await db

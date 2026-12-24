@@ -88,7 +88,9 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > the page with their children's devices, except in the e-mail that the child was removed, which changes
 > no device. That a managed account isn't used and will be deleted
 > ([ADR-0033](0033-ending-a-childs-managed-account.md)) goes to every guardian too, by e-mail alone, in
-> the same way: without a name, and with that link.
+> the same way: without a name, and with that link. When a guardian asks the others for something they
+> decide together (ADR-0033), each of the **others** gets an e-mail in that way too: that their answer
+> is needed within 7 days, not what is asked or who asks. What came of it is only in the app.
 
 > **Not built yet (2026-12-24):** the push messages that a child was removed from a household, and that
 > a child took their account over. Their e-mails are built.

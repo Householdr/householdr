@@ -2303,12 +2303,73 @@
   "child-deletion.intro": "{name} is signed out everywhere at once and can’t sign in any more. The passkeys, settings and notifications are deleted, and so is what {name} said about how hard tasks are. You can’t undo this, and nobody gets an e-mail about it.",
   "child-deletion.stays": "{name}’s profile stays in {household}, with the history and balance. The heads there act for {name}.",
   "child-deletion.unguarded-elsewhere": "{name} is also in a household you’re not in. In Householdr, no parent or guardian of {name}’s profile is in it.",
-  "child-deletion.all-agree": "Every parent or guardian of this account has to agree, so ask whoever runs this Householdr to delete it once you all do.",
   "child-deletion.by-operator": "You can’t delete this account here at the moment. Ask whoever runs this Householdr to do it.",
   "child-deletion.changed": "Something changed since you opened this page, and so did what happens when you delete the account. This page is up to date again: check it before you delete the account.",
   "child-deletion.changed-last": "Something changed again since you opened this page, and so did what happens when you delete the account. This page is up to date again. Check it: if you delete the account now, that goes through, even if something changes once more.",
   "children.delete-account": "Delete the account",
   "children.account-deleted": "The account is deleted.",
   "security.confirm-intro-child-account": "Deleting a child’s account asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back.",
-  "security.confirmed-child-account": "Confirmed. For the next 10 minutes, you can delete the account without confirming again. Go back to that page to do that."
+  "security.confirmed-child-account": "Confirmed. For the next 10 minutes, you can delete the account without confirming again. Go back to that page to do that.",
+  "email.guardians-asked.subject": "Your answer is needed about your child’s Householdr account",
+  "email.guardians-asked.done": "Another parent or guardian of a child you look after asks for something about the child’s account that you decide together.",
+  "email.guardians-asked.answer": "Sign in to see what it is, and to answer within 7 days. Without your answer, nothing changes.",
+  "guardian-requests.title": "To decide together",
+  "guardian-requests.how": "Every parent or guardian of the account has to agree. The others get an e-mail and answer in Householdr. If someone doesn’t agree, or doesn’t answer within 7 days, nothing changes.",
+  "guardian-requests.deletes": "When everyone agrees, {name} is signed out everywhere and can’t sign in any more. The passkeys, settings and notifications are deleted, and so is what {name} said about how hard tasks are. The profile stays in every household. You can’t undo this.",
+  "guardian-requests.deletion": "Another parent or guardian asks to delete {name}’s account.",
+  "guardian-requests.birth-date": "Another parent or guardian asks to change {name}’s birth date to {date}.",
+  "guardian-requests.own-deletion": "You asked to delete {name}’s account.",
+  "guardian-requests.own-birth-date": "You asked to change {name}’s birth date to {date}.",
+  "guardian-requests.answer": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "You can answer for {count} more day.",
+        "countPlural=other": "You can answer for {count} more days."
+      }
+    }
+  ],
+  "guardian-requests.agreed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "You agreed. The others can answer for {count} more day.",
+        "countPlural=other": "You agreed. The others can answer for {count} more days."
+      }
+    }
+  ],
+  "guardian-requests.own": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "The others can answer for {count} more day.",
+        "countPlural=other": "The others can answer for {count} more days."
+      }
+    }
+  ],
+  "guardian-requests.agree": "I agree",
+  "guardian-requests.refuse": "I don’t agree",
+  "guardian-requests.withdraw": "Withdraw",
+  "guardian-requests.ask": "Ask the other parents or guardians",
+  "guardian-requests.one-at-a-time": "Something about this account is already waiting for an answer. You find it on the page of your children’s devices. Once that is over, you can ask something new.",
+  "guardian-requests.not-asked": "The others aren’t asked",
+  "guardian-requests.later": "You asked often today. Try again tomorrow.",
+  "guardian-requests.asked": "The other parents or guardians are asked to agree.",
+  "guardian-requests.waiting": "You agreed. It happens once everyone has.",
+  "guardian-requests.refused": "You didn’t agree, so nothing changes.",
+  "guardian-requests.withdrawn": "Withdrawn. Nothing changes.",
+  "guardian-requests.lapsed": "This can’t go ahead any more, so nothing changed.",
+  "guardian-requests.gone": "This isn’t waiting for an answer any more.",
+  "child-birth-date.link": "Change the birth date",
+  "child-birth-date.page-title": "{name}’s birth date · Householdr",
+  "child-birth-date.title": "{name}’s birth date",
+  "child-birth-date.intro": "The birth date counts in every household {name} is in: for {name}’s share, and for the tasks {name} can get.",
+  "child-birth-date.invalid": "Enter their birth date: no later than today, and under 18. Is your child really 18 or older? Then ask whoever runs this Householdr.",
+  "child-birth-date.by-operator": "You can’t change this here at the moment. Ask whoever runs this Householdr to do it.",
+  "child-birth-date.changed": "The birth date is changed.",
+  "security.confirm-intro-child-request": "Deciding about a child’s account asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back.",
+  "security.confirmed-child-request": "Confirmed. For the next 10 minutes, you can decide about the account without confirming again. Go back to that page to do that."
 }

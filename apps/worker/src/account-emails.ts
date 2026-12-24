@@ -176,6 +176,11 @@ const notices = {
  * which child or household, as a guardian may not know the household (ADR-0018 §6).
  */
 const aboutChildren = {
+  'guardians-asked': [
+    m['email.guardians-asked.subject'],
+    m['email.guardians-asked.done'],
+    m['email.guardians-asked.answer'],
+  ],
   'child-device-approved': [
     m['email.child-device-approved.subject'],
     m['email.child-device-approved.done'],

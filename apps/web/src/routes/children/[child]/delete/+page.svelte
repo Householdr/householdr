@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { resolve } from '$app/paths';
+  import AskGuardians from '#lib/components/AskGuardians.svelte';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { useOneSubmit } from '#lib/hooks/use-one-submit.svelte.js';
@@ -21,7 +22,15 @@
   <h1 class="text-2xl font-semibold wrap-anywhere">{m['child-deletion.title']({ name })}</h1>
 
   {#if data.refused === 'all-agree'}
-    <p>{m['child-deletion.all-agree']()}</p>
+    <p class="wrap-anywhere">{m['guardian-requests.deletes']({ name })}</p>
+    <AskGuardians asked={data.asked} confirm={data.confirm} later={form?.later}>
+      <form method="POST" use:enhance={submit}>
+        <input type="hidden" name="ask" value="yes" />
+        <Button type="submit" class="h-auto min-h-11 w-full">
+          <span class="min-w-0 whitespace-normal">{m['guardian-requests.ask']()}</span>
+        </Button>
+      </form>
+    </AskGuardians>
   {:else if data.refused === 'by-operator'}
     <p>{m['child-deletion.by-operator']()}</p>
   {:else}

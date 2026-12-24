@@ -14,6 +14,7 @@ import {
   accountEmails,
   accountGuardians,
   accounts,
+  guardianRequests,
   householdPaused,
   inHousehold,
   members,
@@ -265,9 +266,19 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
   it('is for someone who turned 18 too, whom nobody guards any more (§7, clarification)', async () => {
     const child = await mia();
     const { db } = context;
+    // What was asked of it lapses with its guardians (ADR-0033).
+    const robin = await createTestAccount(context.auth, {
+      email: `asks-${child.id}@example.org`,
+      password: 'correct horse',
+    });
+    await db.insert(guardianRequests).values({
+      ...{ childId: child.id, askedBy: robin, kind: 'account.delete' },
+      expiresAt: new Date('2026-10-15T08:00:00Z'),
+    });
     // As the job does at 18.
     await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, child.id));
     await db.transaction((tx) => endGuardianship(tx, child.id));
+    expect(await db.$count(guardianRequests, eq(guardianRequests.childId, child.id))).toBe(0);
     const { email, token } = await linkFor(child.session);
     expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
     expect(await stateOf(child.id)).toEqual({

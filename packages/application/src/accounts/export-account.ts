@@ -4,6 +4,8 @@ import {
   accountHouseholds,
   accounts,
   credentials,
+  guardianAnswers,
+  guardianRequests,
   inHousehold,
   passkeys,
   pushSubscriptions,
@@ -134,6 +136,30 @@ async function aboutAccount(db: Database, account: string, now: Date) {
       .innerJoin(accounts, eq(accounts.id, accountGuardians.childId))
       .where(eq(accountGuardians.guardianId, account))
       .orderBy(asc(accounts.name)),
+    // What it asked the other guardians of a child, and what it agreed to (ADR-0033).
+    guardianRequests: await db
+      .select({
+        child: accounts.name,
+        kind: guardianRequests.kind,
+        birthDate: guardianRequests.birthDate,
+        askedAt: guardianRequests.createdAt,
+        until: guardianRequests.expiresAt,
+      })
+      .from(guardianRequests)
+      .innerJoin(accounts, eq(accounts.id, guardianRequests.childId))
+      .where(eq(guardianRequests.askedBy, account))
+      .orderBy(asc(guardianRequests.createdAt)),
+    agreedTo: await db
+      .select({
+        child: accounts.name,
+        kind: guardianRequests.kind,
+        birthDate: guardianRequests.birthDate,
+      })
+      .from(guardianAnswers)
+      .innerJoin(guardianRequests, eq(guardianRequests.id, guardianAnswers.requestId))
+      .innerJoin(accounts, eq(accounts.id, guardianRequests.childId))
+      .where(eq(guardianAnswers.guardianId, account))
+      .orderBy(asc(guardianRequests.createdAt)),
     newEmailToConfirm: await newAddress(db, account, now),
     signIn: {
       password: password !== undefined,

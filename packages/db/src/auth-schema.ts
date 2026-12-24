@@ -141,6 +141,57 @@ export const accountGuardians = auth.table(
   ],
 );
 
+/** What the guardians of a child's managed account decide together (ADR-0033). */
+export type GuardianRequestKind = 'account.delete' | 'account.birth-date';
+
+/**
+ * What a guardian asks the others to agree to, one at a time for a child (ADR-0033). It goes as soon
+ * as it is over: carried out, refused, withdrawn or lapsed, or 7 days on (ADR-0012 §5).
+ */
+export const guardianRequests = auth.table(
+  'guardian_requests',
+  {
+    id: key(),
+    childId: uuid()
+      .notNull()
+      .unique()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    askedBy: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    kind: text().$type<GuardianRequestKind>().notNull(),
+    /** The new birth date, when that is what is asked. */
+    birthDate: date(),
+    createdAt: createdAt(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('guardian_requests_asked_by').on(t.askedBy),
+    check('guardian_requests_kind', sql`${t.kind} in ('account.delete', 'account.birth-date')`),
+    check(
+      'guardian_requests_birth_date',
+      sql`(${t.kind} = 'account.birth-date') = (${t.birthDate} is not null)`,
+    ),
+  ],
+);
+
+/** The guardians who agreed to a request so far. Who doesn't agree ends it, so that isn't kept. */
+export const guardianAnswers = auth.table(
+  'guardian_answers',
+  {
+    requestId: uuid()
+      .notNull()
+      .references(() => guardianRequests.id, { onDelete: 'cascade' }),
+    guardianId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.requestId, t.guardianId] }),
+    index('guardian_answers_guardian').on(t.guardianId),
+  ],
+);
+
 /** Why the operator suspended an account: a fixed list, without free text (ADR-0012 §2). */
 export const suspensionReasons = ['taken-over', 'lost-access', 'misuse'] as const;
 export type SuspensionReason = (typeof suspensionReasons)[number];
@@ -484,6 +535,8 @@ export type AccountEmailKind =
 
 /** What a guardian is e-mailed about a child's managed account (ADR-0014 §2, clarification). */
 export type GuardianEmailKind =
+  /** That another guardian asks for something they decide together (ADR-0033). */
+  | 'guardians-asked'
   | 'child-device-approved'
   | 'child-passkey-added'
   | 'child-passkey-removed'
@@ -525,7 +578,7 @@ export const accountEmails = auth.table(
     ),
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-inactive')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-inactive', 'guardians-asked')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to

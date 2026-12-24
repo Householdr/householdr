@@ -1,15 +1,19 @@
-import { managedChildrenOf } from '@householdr/application';
+import { guardianRequestsFor, managedChildrenOf, withdrawRequest } from '@householdr/application';
 import {
+  answerRequest,
   guardedChildren,
   removeChildsPasskey,
   signOutChildsDevice,
   type GuardedChangeResult,
 } from '@householdr/auth';
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { daysSince } from '#lib/server/days-since.js';
 import { guardian } from '#lib/server/guardian.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
+
+/** What the pages about one child say here once it is done. */
+const changes = ['account-deleted', 'birth-date-changed', 'request-asked'] as const;
 
 /**
  * The children whose account the guardian runs, with their devices and passkeys (ADR-0010 §7,
@@ -25,8 +29,13 @@ export const load = (async ({ locals, url }) => {
       devices: devices.map(({ since, ...device }) => ({ ...device, days: daysSince(now, since) })),
       passkeys: passkeys.map(({ since, ...key }) => ({ ...key, days: daysSince(now, since) })),
     })),
-    // After deleting the account of one of them.
-    deleted: url.searchParams.get('account') === 'deleted',
+    // What the guardians decide together, about any of them (ADR-0033).
+    requests: (await guardianRequestsFor(context, account)).map(({ until, ...request }) => ({
+      ...request,
+      daysLeft: Math.ceil(now.until(until).total('hours') / 24),
+    })),
+    // What was done on a page about one of them that led here.
+    changed: changes.find((change) => change === url.searchParams.get('changed')) ?? null,
     // Children they guard but can't act for now: without two factors, or after a recovery (ADR-0010
     // §3, ADR-0030 §2).
     guards: (await managedChildrenOf(context, account)).length > 0,
@@ -44,7 +53,32 @@ function answer<Done extends string, Gone extends string>(
   return fail(404, { done: gone });
 }
 
+/** What the page says an answer came to. */
+const answers = {
+  'account.delete': 'account-deleted',
+  'account.birth-date': 'birth-date-changed',
+  waiting: 'request-waiting',
+  refused: 'request-refused',
+} as const;
+
 export const actions = {
+  answerRequest: async ({ locals, request }) => {
+    const { context, session } = await guardian(locals);
+    const form = await request.formData();
+    const input = { request: form.get('request'), answer: form.get('answer') };
+    const result = await answerRequest(context, session, input);
+    if (result.ok) return { done: answers[result.done] };
+    if (result.error === 'not-recent') redirect(303, '/security?confirm=child-request');
+    if (result.error === 'lapsed') return fail(409, { done: 'request-lapsed' as const });
+    return fail(404, { done: 'request-gone' as const });
+  },
+  withdrawRequest: async ({ locals, request }) => {
+    const { context, account } = await guardian(locals);
+    const form = await request.formData();
+    const withdrawn = await withdrawRequest(context, account, { request: form.get('request') });
+    if (withdrawn) return { done: 'request-withdrawn' as const };
+    return fail(404, { done: 'request-gone' as const });
+  },
   signOutDevice: async ({ locals, request }) => {
     const { context, account } = await guardian(locals);
     const form = await request.formData();

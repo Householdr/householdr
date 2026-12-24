@@ -1,28 +1,19 @@
 import {
   accountDeletionOf,
+  askGuardians,
   deleteAccount,
-  managedChildrenOf,
+  isAsked,
   showsAgain,
 } from '@householdr/application';
-import { deletionByGuardian } from '@householdr/auth';
+import { deletionByGuardian, signedInRecently } from '@householdr/auth';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { guardian } from '#lib/server/guardian.js';
+import { guardedChild, guardian } from '#lib/server/guardian.js';
 import type { Actions, PageServerLoad } from './$types';
-
-/** The child of `account`'s that the page is about, by the id in its address; none if they guard no such one. */
-const guarded = async (
-  context: Parameters<typeof managedChildrenOf>[0],
-  account: string,
-  child: string,
-) => (await managedChildrenOf(context, account)).find(({ id }) => id === child);
-
-/** What the page says of each refusal. */
-const refusals = { guarded: 'all-agree', suspended: 'by-operator' } as const;
 
 /** What deleting the child's account does, for their guardian to read first (ADR-0033). */
 export const load = (async ({ locals, params }) => {
   const { context, session, account } = await guardian(locals);
-  const child = await guarded(context, account, params.child);
+  const child = await guardedChild(context, account, params.child);
   // Whoever doesn't guard them finds no such page.
   if (!child) error(404);
   const { name } = child;
@@ -31,7 +22,11 @@ export const load = (async ({ locals, params }) => {
     // Without two factors, or after a recovery: the page of their children says so.
     if (result.error === 'not-allowed') redirect(303, '/children');
     // The page doesn't say why only the operator can, and neither does its data.
-    return { name, refused: refusals[result.error] };
+    if (result.error === 'suspended') return { name, refused: 'by-operator' as const };
+    return {
+      ...{ name, refused: 'all-agree' as const, asked: await isAsked(context, child.id) },
+      confirm: !(await signedInRecently(context, session)),
+    };
   }
   const { profiles, unguardedElsewhere, confirm, expected } = result;
   // The guardian who asks is in each of these, so none is without one.
@@ -47,9 +42,18 @@ export const actions = {
   default: async ({ locals, params, request }) => {
     const { context, session, account } = await guardian(locals);
     // Also sent twice: the page of their children shows whose account is there.
-    const child = await guarded(context, account, params.child);
+    const child = await guardedChild(context, account, params.child);
     if (!child) redirect(303, '/children');
     const form = await request.formData();
+    if (form.has('ask')) {
+      const recentSignIn = await signedInRecently(context, session);
+      const wish = { kind: 'account.delete', child: child.id };
+      const asked = await askGuardians({ ...context, account, recentSignIn }, wish);
+      if (asked.ok) redirect(303, '/children?changed=request-asked');
+      if (asked.error === 'later') return fail(429, { later: true });
+      // The page, loaded again, says what is in the way.
+      redirect(303, `/children/${child.id}/delete`);
+    }
     // How often the page was shown again because something had changed.
     const before = Math.trunc(Number(sent(form.get('shownAgain')) ?? 0));
     const shownAgain = before > 0 ? before : 0;
@@ -57,7 +61,7 @@ export const actions = {
       // A child stays a member, so there is no history to choose a name for (ADR-0010 §10).
       ...{ shownAs: 'former member', expected: sent(form.get('expected')), shownAgain },
     });
-    if (result.ok) redirect(303, '/children?account=deleted');
+    if (result.ok) redirect(303, '/children?changed=account-deleted');
     if (result.error === 'changed') {
       const again = shownAgain + 1;
       return fail(409, { shownAgain: again, last: again >= showsAgain });

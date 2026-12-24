@@ -298,6 +298,14 @@ touches it, and how people exercise their rights.
 > household opened. As an exception to §6, it isn't in *Download my data*: asking for that uses the
 > account, and the e-mail itself told them.
 
+> **Clarification (2026-12-24):** while the guardians of a child's managed account decide something
+> together ([ADR-0033](0033-ending-a-childs-managed-account.md)), the app keeps the **request**: which
+> guardian asks, for which child, what (deleting the account, or a new birth date) and until when, and
+> **who agreed** so far. It is on the basis of the contract (b), and for the new birth date the
+> guardian's consent. The other guardians see what is asked, not by whom. It is deleted as soon as it
+> is over: carried out, refused, withdrawn or lapsed, and otherwise after 7 days. *Download my data*
+> has what the account asked and agreed to.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't

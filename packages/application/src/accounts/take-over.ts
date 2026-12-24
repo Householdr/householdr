@@ -2,6 +2,7 @@ import {
   accountGuardians,
   accountHouseholds,
   accounts,
+  guardianRequests,
   households,
   inHousehold,
   type Database,
@@ -80,6 +81,8 @@ export async function guardiansOf(db: Database | Transaction, account: string): 
  */
 export async function endGuardianship(tx: Transaction, account: string): Promise<string[]> {
   await keepPreferences(tx, account);
+  // They decide nothing about it together any more (ADR-0033).
+  await tx.delete(guardianRequests).where(eq(guardianRequests.childId, account));
   const ended = await tx
     .delete(accountGuardians)
     .where(eq(accountGuardians.childId, account))

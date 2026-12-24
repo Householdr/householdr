@@ -174,6 +174,17 @@ export {
   type ManagedAccountContext,
 } from './households/child-devices';
 export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
+export {
+  answerGuardians,
+  askGuardians,
+  deleteExpiredGuardianRequests,
+  dropRequest,
+  guardianRequestsFor,
+  isAsked,
+  withdrawRequest,
+  type GuardianRequest,
+} from './accounts/guardian-requests';
+export { birthDateToCorrect, correctBirthDate } from './accounts/birth-date';
 export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {
   askDataExport,

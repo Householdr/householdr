@@ -330,9 +330,10 @@ this way has no guardians any more: they can ask for their own file, with `data 
 
 ### Deleting a child's account
 
-A child's only guardian deletes the account in the app, on **Your children's devices**. With more than
-one, each has a say ([ADR-0033](adr/0033-ending-a-childs-managed-account.md)), and they come to you. So
-does a guardian who can't use their own account. This lists everyone who guards it:
+A child's guardians delete the account in the app, on **Your children's devices**: a sole guardian at
+once, and with more than one, once every one of them agreed there
+([ADR-0033](adr/0033-ending-a-childs-managed-account.md)). They come to you when one of them can't
+answer, such as a guardian who can't use their own account. This lists everyone who guards it:
 
 ```sh
 docker compose exec postgres psql --username postgres --dbname householdr --command "

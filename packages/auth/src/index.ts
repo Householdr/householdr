@@ -40,6 +40,7 @@ export {
   findAskingDevice,
   type AskingDevice,
 } from './device-sign-in';
+export { answerRequest } from './guardian-requests';
 export {
   deletionByGuardian,
   guardedChildren,
