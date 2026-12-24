@@ -1,5 +1,5 @@
 {
-  "id": "3a2118a4-725e-4d69-9db2-f1bc40564758",
+  "id": "aba46d6f-14e0-4b97-bf7d-76db8bb099ef",
   "prevId": "cf34b9b4-e964-496c-b294-2e7abdd6e693",
   "version": "7",
   "dialect": "postgresql",
@@ -5406,7 +5406,7 @@
           "name": "ip_address",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "browser": {
           "name": "browser",
@@ -5521,6 +5521,10 @@
         "security_records_approved_by": {
           "name": "security_records_approved_by",
           "value": "\"auth\".\"security_records\".\"approved_by\" is null or \"auth\".\"security_records\".\"kind\" = 'device-approval'"
+        },
+        "security_records_ip_address": {
+          "name": "security_records_ip_address",
+          "value": "\"auth\".\"security_records\".\"ip_address\" is not null or \"auth\".\"security_records\".\"kind\" = 'device-approval'"
         }
       },
       "isRLSEnabled": false

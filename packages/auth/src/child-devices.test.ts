@@ -219,7 +219,7 @@ describe('setting up a child’s first device (ADR-0010 §7, §9)', () => {
       .from(securityRecords)
       .where(eq(securityRecords.accountId, child));
     expect(records).toMatchObject([
-      { kind: 'device-approval', approvedBy: robin.id, browser: 'Firefox' },
+      { kind: 'device-approval', approvedBy: robin.id, browser: 'Firefox', ipAddress: null },
     ]);
     const mails = await context.db
       .select({ kind: accountEmails.kind })

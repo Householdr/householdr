@@ -1,14 +1,13 @@
 import {
-  accountEmails,
   comparisons,
   members,
   notifications,
   occurrences,
-  queueJob,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
 import { eq, sql } from 'drizzle-orm';
+import { queueAccountEmail } from '../accounts/account-email';
 import type { Clock } from '../ports';
 import { changeLog } from './change-log';
 import { dropHeadProposals } from './head-proposals';
@@ -54,12 +53,7 @@ export async function endAccountLink(
   await tx.delete(notifications).where(eq(notifications.memberId, memberId));
   await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
   await dropHeadProposals(tx, memberId);
-  const [email] = await tx
-    .insert(accountEmails)
-    .values({ kind: 'account-unlinked', accountId })
-    .returning({ id: accountEmails.id });
-  if (!email) throw new Error('No account e-mail was written.');
-  await queueJob(queue, tx, 'account-email', { id: email.id });
+  await queueAccountEmail(tx, queue, accountId, 'account-unlinked');
 }
 
 /**

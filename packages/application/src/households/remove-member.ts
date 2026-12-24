@@ -1,16 +1,15 @@
 import {
-  accountEmails,
   accounts,
   households,
   inHousehold,
   members,
-  queueJob,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
 import { can, type Role } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { queueAccountEmail } from '../accounts/account-email';
 import { asMember, profile } from '../availability/whose';
 import { notifyMembershipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
@@ -139,12 +138,5 @@ async function tellGuardians(tx: Transaction, queue: JobQueue, memberId: string)
     .from(members)
     .innerJoin(accounts, eq(accounts.id, members.accountId))
     .where(and(eq(members.id, memberId), accounts.managed));
-  if (!child) return;
-  // To the child's account, which the worker passes on to its guardians.
-  const [email] = await tx
-    .insert(accountEmails)
-    .values({ kind: 'child-removed', accountId: child.id })
-    .returning({ id: accountEmails.id });
-  if (!email) throw new Error('No account e-mail was written.');
-  await queueJob(queue, tx, 'account-email', { id: email.id });
+  if (child) await queueAccountEmail(tx, queue, child.id, 'child-removed');
 }

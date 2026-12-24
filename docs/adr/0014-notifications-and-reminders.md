@@ -86,8 +86,9 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > messages. They say what happened, but never **which child or which household**, since a guardian
 > needn't be in that household, nor in any ([ADR-0018](0018-household-safety.md) §6); a link leads to
 > the page with their children's devices.
->
-> The push message that a child was removed isn't built yet; the e-mail is.
+
+> **Not built yet (2026-12-24):** the push message that a child was removed from a household. Its
+> e-mail is built.
 
 > **Clarification (2026-12-22):** *Your plan changed* goes to each member who is given an
 > occurrence in a published plan: by a **re-allocation** after "I can't today" or after a head

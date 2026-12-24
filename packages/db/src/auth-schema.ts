@@ -290,8 +290,11 @@ export const securityRecords = auth.table(
       .references(() => accounts.id, { onDelete: 'cascade' }),
     kind: text().$type<SecurityRecordKind>().notNull().default('sign-in'),
     occurredAt: timestamp({ withTimezone: true }).notNull(),
-    /** Kept here only: a session has none (ADR-0012 §2, clarification). */
-    ipAddress: text().notNull(),
+    /**
+     * Kept here only: a session has none (ADR-0012 §2, clarification). None for a guardian's approval,
+     * which doesn't need it.
+     */
+    ipAddress: text(),
     /** The browser and operating system that signed in or was approved, by name. */
     browser: text(),
     system: text(),
@@ -306,6 +309,10 @@ export const securityRecords = auth.table(
     check(
       'security_records_approved_by',
       sql`${t.approvedBy} is null or ${t.kind} = 'device-approval'`,
+    ),
+    check(
+      'security_records_ip_address',
+      sql`${t.ipAddress} is not null or ${t.kind} = 'device-approval'`,
     ),
     index('security_records_approved_by').on(t.approvedBy),
     index('security_records_account').on(t.accountId, t.occurredAt),
