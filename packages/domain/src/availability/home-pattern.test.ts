@@ -7,6 +7,7 @@ import {
   datedPattern,
   homePatternProblem,
   nextTimesHere,
+  placedFrom,
   wholeDaysAway,
   type HomePattern,
 } from './home-pattern';
@@ -115,6 +116,20 @@ describe('datedPattern (ADR-0005 §2)', () => {
       ['2026-10-09T00:00', '2026-10-09T12:00'],
       ['2026-10-09T18:00', '2026-10-16T12:00'],
     ]);
+  });
+});
+
+describe('placedFrom', () => {
+  it('names the next day it starts on, today or within two weeks', () => {
+    const start = (from: string, on: string) => {
+      const placed = placedFrom({ ...coParenting, start: date(from) }, date(on));
+      return placed.kind === 'fortnight' ? placed.start.toString() : undefined;
+    };
+    expect(start('2025-10-10', '2026-10-08')).toBe('2026-10-09');
+    expect(start('2026-10-09', '2026-10-09')).toBe('2026-10-09');
+    expect(start('2026-10-09', '2026-10-10')).toBe('2026-10-23');
+    expect(start('2026-10-23', '2026-10-08')).toBe('2026-10-09');
+    expect(placedFrom(weekend, today)).toBe(weekend);
   });
 });
 

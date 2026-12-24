@@ -66,6 +66,13 @@ export function fortnightStarts(today: Temporal.PlainDate): Absence {
   return { from: today.subtract({ weeks: 2 }), to: today.add({ weeks: 2 }) };
 }
 
+/** `pattern`, placed by the next day it starts on from `today`, which is always one it can name. */
+export function placedFrom(pattern: HomePattern, today: Temporal.PlainDate): HomePattern {
+  if (pattern.kind !== 'fortnight') return pattern;
+  const past = pattern.start.until(today).days;
+  return { ...pattern, start: today.add({ days: ((-past % 14) + 14) % 14 }) };
+}
+
 /** What is wrong with a pattern: no days or one twice, a start too far off, or never away. */
 export type HomePatternProblem = 'days' | 'start' | 'never-away';
 

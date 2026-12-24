@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import CantToday from '#lib/components/CantToday.svelte';
   import DaysAway from '#lib/components/DaysAway.svelte';
-  import { listOf } from '#lib/intl.js';
+  import { calendarDays, listOf } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+  let { data, form, params }: PageProps = $props();
 
   /** The fields the server refused for `owner`'s days (CODE-13). */
   const refusedFor = (owner: string) => (form?.member === owner ? (form.invalid ?? []) : []);
@@ -85,6 +86,29 @@
         attempt={form}
         locale={data.locale}
       >
+        {#if member.usuallyAway.length > 0}
+          <p class="wrap-break-word">
+            {m['availability.usually-away']({
+              days: listOf(
+                member.usuallyAway.map(({ from, to }) => calendarDays(from, to, data.locale)),
+                data.locale,
+              ),
+            })}
+          </p>
+        {/if}
+        {#if member.mayManage}
+          <a
+            href={resolve('/households/[household]/availability/[member]', {
+              ...params,
+              member: member.id,
+            })}
+            class="flex min-h-11 items-center self-start underline underline-offset-4"
+          >
+            {member.id === data.you
+              ? m['pattern.title-you']()
+              : m['pattern.title']({ name: member.name })}
+          </a>
+        {/if}
         <CantToday
           owner={member.id}
           name={member.name}
