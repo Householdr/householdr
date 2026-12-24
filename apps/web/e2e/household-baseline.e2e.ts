@@ -1,9 +1,8 @@
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
-// A head says how hard a task is for the household (ADR-0003 §3c), behind the household-baseline
-// flag (CODE-20).
+// A head says how hard a task is for the household (ADR-0003 §3c).
 
-const flags = { 'sign-in': true, onboarding: true, 'household-baseline': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
