@@ -1,4 +1,11 @@
-import { accounts, members, notifications, profileGuardians, type Database } from '@householdr/db';
+import {
+  accountGuardians,
+  accounts,
+  members,
+  notifications,
+  profileGuardians,
+  type Database,
+} from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -6,6 +13,7 @@ import { householdNotifications } from '../notifications/household-notifications
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { managedTestAccount } from '../testing';
 import { householdActivity } from './activity';
 import { correctProfile } from './correct-profile';
 import { deleteProfile, profileToDelete } from './delete-profile';
@@ -77,7 +85,10 @@ const guarded = async (birthDate = '2016-03-01') => {
 };
 type Guarded = Awaited<ReturnType<typeof guarded>>;
 
-const correct = (h: Guarded, sent: { name?: string; role?: string; birthDate?: string }) =>
+const correct = (
+  h: Guarded,
+  sent: { name?: string; role?: string; birthDate?: string; version?: number },
+) =>
   correctProfile(
     { ...h.head, consentText },
     {
@@ -100,7 +111,8 @@ const kimNow = async (h: Guarded) => {
   );
   return row;
 };
-const guardians = (h: Guarded) => h.inIt((tx) => tx.select().from(profileGuardians));
+const guardians = (h: Guarded) =>
+  h.inIt((tx) => tx.select().from(profileGuardians).where(eq(profileGuardians.memberId, h.kim)));
 
 const refused = { ok: false, error: 'guarded' };
 
@@ -221,6 +233,12 @@ describe('another guardian’s say in a child’s profile (ADR-0029)', () => {
     const unlinked = await unlinkAccount({ ...returned.head, queue }, { member: member.id });
     expect(unlinked).toEqual({ ok: true });
     await expectASay(returned);
+
+    // Also once the profile that account had is made a child's.
+    const profile = { member: member.id, name: 'Alex', role: 'child', birthDate: '2016-03-01' };
+    const sent = { ...profile, consent: true, version: 2 };
+    expect(await correctProfile({ ...returned.head, consentText }, sent)).toEqual({ ok: true });
+    await expectASay(returned);
   });
 
   it('ends when they leave themself after an account was unlinked', async () => {
@@ -237,6 +255,51 @@ describe('another guardian’s say in a child’s profile (ADR-0029)', () => {
       tx.delete(profileGuardians).where(eq(profileGuardians.accountId, h.alexAccount)),
     );
     await expectNoSay(h);
+  });
+});
+
+describe('the say of guardians after a child’s account is unlinked (ADR-0010 §10, ADR-0029)', () => {
+  /** Kim with a managed account, which the guardians of the profile guard too. */
+  const withAccount = async () => {
+    const h = await guarded();
+    const both = [await accountOf(h, h.robin), h.alexAccount];
+    const account = await managedTestAccount(db, { guardians: both });
+    await h.inIt((tx) =>
+      tx.update(members).set({ accountId: account }).where(eq(members.id, h.kim)),
+    );
+    return { ...h, account };
+  };
+  const unlink = (h: Guarded, member: string) => unlinkAccount({ ...h.head, queue }, { member });
+  /** That correcting Kim's profile without an account gives `result`. */
+  const expectCorrecting = async (h: Guarded, result: unknown) => {
+    h.clock.advance({ hours: 1 });
+    expect(await unlink(h, h.kim)).toEqual({ ok: true });
+    expect(await correct(h, { birthDate: '2015-03-01', version: 2 })).toEqual(result);
+  };
+
+  it('is there, and they keep guarding the account', async () => {
+    const h = await withAccount();
+    await expectCorrecting(h, refused);
+    const ofAccount = eq(accountGuardians.childId, h.account);
+    expect(await db.$count(accountGuardians, ofAccount)).toBe(2);
+  });
+
+  it('is there for one whom a head removed before', async () => {
+    const h = await withAccount();
+    expect(await removeMember(h.head, { member: h.alex })).toEqual({ ok: true });
+    await expectCorrecting(h, refused);
+  });
+
+  it('is there for one whose own account was unlinked before', async () => {
+    const h = await withAccount();
+    expect(await unlink(h, h.alex)).toEqual({ ok: true });
+    await expectCorrecting(h, refused);
+  });
+
+  it('isn’t there for one who left themself before', async () => {
+    const h = await withAccount();
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    await expectCorrecting(h, { ok: true });
   });
 });
 

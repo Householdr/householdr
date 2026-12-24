@@ -1173,6 +1173,12 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     expect(file.households).toMatchObject([answersFor({ name: 'Kim' })]);
     // Nothing else of the child's: neither a birth date nor days away.
     expect(JSON.stringify(file)).not.toMatch(/2016-03-01|2026-11-0/);
+    // A child with an account is under it as well.
+    const accountId = await managedTestAccount(db, { guardians: [robin] });
+    await h.inIt((tx) => tx.update(members).set({ accountId }).where(eq(members.name, 'Kim')));
+    const both = await exported(h, robin);
+    expect(both.guardianOf).toEqual([{ name: 'Mia' }]);
+    expect(both.households).toMatchObject([answersFor({ name: 'Kim' })]);
 
     // Leaving before there was any history deletes their profile, yet they still answer for Kim.
     await leaveHousehold(h.head, { shownAs: 'former member', expected: h.alex });
