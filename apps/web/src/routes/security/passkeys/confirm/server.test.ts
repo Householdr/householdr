@@ -49,7 +49,6 @@ const on = {
   passkeys: true,
   'two-factor': false,
   walkthrough: false,
-  'availability-patterns': false,
   'household-deletion': false,
   'live-updates': true,
 };
