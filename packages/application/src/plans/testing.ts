@@ -6,6 +6,7 @@ import {
   awayPeriods,
   households,
   inHousehold,
+  ledgerEntries,
   members,
   occurrences,
   passkeys,
@@ -200,6 +201,19 @@ export async function plannedHousehold(
     share: (memberId: string, percent: number) =>
       inIt((tx) =>
         tx.update(members).set({ sharePercent: percent }).where(eq(members.id, memberId)),
+      ),
+    /** Corrects a member's balance by `change` points, as a head does (ADR-0002 §7). */
+    correction: (memberId: string, change: number) =>
+      inIt((tx) =>
+        tx.insert(ledgerEntries).values({
+          householdId,
+          memberId,
+          kind: 'correction',
+          change,
+          at: new Date(clock.now().epochMilliseconds),
+          correctedBy: head.member.id,
+          reason: 'agreed',
+        }),
       ),
     /** Plans a temporary share for a member, both days included. */
     temporaryShare: (memberId: string, firstDay: string, lastDay: string, percent: number) =>

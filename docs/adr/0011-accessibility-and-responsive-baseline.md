@@ -108,6 +108,11 @@ Rules for the patterns this product relies on:
 | **Sign-in** | No cognitive tests (3.3.8): passkeys first, paste and password managers allowed in every field (`autocomplete` set correctly, including `one-time-code` for TOTP), and the device code can be typed instead of scanned |
 | **Notifications** | Reminders and plan changes are also visible in the app, so nothing depends on push alone |
 
+> **Clarification (2026-12-24):** a task in a draft plan is dragged **with a mouse only**, to another
+> member's list. Dropping it there sends the same form as *Move to…*, so the same checks and warnings
+> apply ([ADR-0006](0006-plan-lifecycle-and-completion.md) §2). On a touch screen, *Move to…* is the
+> way: browsers don't all drag with touch, and scrolling must never move a task.
+
 > **Clarification (2026-10-08):** passwords, two-factor codes and recovery codes are the exception
 > to keeping what was typed: the server never sends them back into a page, where a cache or a saved
 > copy could keep them. A form that doesn't reload keeps them in their fields; after a reload, as

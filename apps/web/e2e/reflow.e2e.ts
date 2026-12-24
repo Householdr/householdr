@@ -1,13 +1,65 @@
+import type { Page } from '@playwright/test';
 import { expect, forceFlags, signIn, test } from './fixtures';
+import { forgetMail, resetLink } from './mail';
+import { openSignUpLink } from './sign-up';
 
 // Pages reflow in every language: Dutch has longer words than English, so it shows what English
 // doesn't (UI-16, ADR-0016 §3).
+
+/** Every release flag: add a new one here, so its pages are checked too. */
+const flags = {
+  'sign-in': true,
+  'password-reset': true,
+  onboarding: true,
+  passkeys: true,
+  'two-factor': true,
+  walkthrough: true,
+  'push-notifications': true,
+  'child-approval': true,
+  'children-accounts': true,
+  'offline-completions': true,
+  'drag-in-draft': true,
+};
 
 /** The pages of no household, and those that need no account's own state to show. */
 const pages = ['/', '/account', '/security', '/notification-settings', '/how-it-works'];
 
 /** A page whichever household, member or task it is of. */
 const kindOf = (path: string) => path.replaceAll(/[0-9a-f-]{36}/g, '…');
+
+/**
+ * Opens every kind of page that `from` and the pages they link to lead to, once each, at 320 px and
+ * in `locale`, and returns which.
+ */
+async function expectAllFit(page: Page, locale: string, from: string[]) {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const seen = new Set<string>();
+  const paths = [...from];
+  for (const path of paths) {
+    if (seen.has(kindOf(path))) continue;
+    seen.add(kindOf(path));
+    const response = await page.goto(path);
+    // An error page would fit too.
+    expect.soft(response?.status(), kindOf(path)).toBe(200);
+    // Where a link by e-mail leads, once its token is out of the address.
+    seen.add(kindOf(new URL(page.url()).pathname));
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    for (const size of ['100%', '200%']) {
+      const { scrollWidth, clientWidth } = await page.evaluate((fontSize) => {
+        for (const details of document.querySelectorAll('details')) details.open = true;
+        const root = document.documentElement;
+        root.style.fontSize = fontSize;
+        return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth };
+      }, size);
+      expect.soft(scrollWidth, `${kindOf(path)}, text at ${size}`).toBe(clientWidth);
+    }
+    const links = await page
+      .locator('a[href^="/"]:not([download])')
+      .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).pathname));
+    paths.push(...links);
+  }
+  return seen;
+}
 
 for (const [language, locale] of [
   ['English', 'en'],
@@ -22,16 +74,7 @@ for (const [language, locale] of [
   }) => {
     // Some forty pages.
     test.slow();
-    // Add a new release flag here, so its pages are checked too.
-    await forceFlags(context, baseURL, {
-      'sign-in': true,
-      onboarding: true,
-      passkeys: true,
-      'two-factor': true,
-      walkthrough: true,
-      'push-notifications': true,
-      'child-approval': true,
-    });
+    await forceFlags(context, baseURL, flags);
     await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: locale, url: baseURL }]);
     await accounts.addSecondFactor(account.email);
     const setup = await accounts.addHousehold(account.email, 'Ash Lane');
@@ -51,44 +94,58 @@ for (const [language, locale] of [
     // A second task to compare the first with, by a child on the head's device too (ADR-0007 §4).
     await accounts.addTasks(account.email, started, 'Badkamer schoonmaken');
     await accounts.addChild(started, 'Vandenbrouckevanhoutte', '2018-05-01', account.email);
+    // A child with a device, for the pages of a guardian (ADR-0010 §7).
+    await accounts.addChildAccount(account.email, ['Firefox']);
     await signIn(page, account, '/');
-    await page.setViewportSize({ width: 320, height: 800 });
 
-    /** Opens every kind of page that `from` and the pages they link to lead to, once each. */
-    const expectAllFit = async (from: string[]) => {
-      const seen = new Set<string>();
-      const paths = [...from];
-      for (const path of paths) {
-        if (seen.has(kindOf(path))) continue;
-        seen.add(kindOf(path));
-        await page.goto(path);
-        await expect(page.locator('html')).toHaveAttribute('lang', locale);
-        for (const size of ['100%', '200%']) {
-          const { scrollWidth, clientWidth } = await page.evaluate((fontSize) => {
-            for (const details of document.querySelectorAll('details')) details.open = true;
-            const root = document.documentElement;
-            root.style.fontSize = fontSize;
-            return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth };
-          }, size);
-          expect.soft(scrollWidth, `${kindOf(path)}, text at ${size}`).toBe(clientWidth);
-        }
-        const links = await page
-          .locator('a[href^="/"]:not([download])')
-          .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).pathname));
-        paths.push(...links);
-      }
-      return seen;
-    };
     // Each household leads to pages the other doesn't have, or has with something else on them.
-    const inStarted = await expectAllFit([`/households/${started}`, ...pages]);
-    const inSetup = await expectAllFit([`/households/${setup}`]);
+    const inStarted = await expectAllFit(page, locale, [`/households/${started}`, ...pages]);
+    const inSetup = await expectAllFit(page, locale, [`/households/${setup}`]);
     // The links did lead somewhere: to the published week, to a task's page and on, to the first
-    // comparisons, to approval of what a child does, and to the steps of setting up.
+    // comparisons, to approval of what a child does, to a child's notifications, and to the steps
+    // of setting up.
     expect([...inStarted]).toContain('/households/…/plan');
     expect([...inStarted]).toContain('/households/…/tasks/…/remove');
     expect([...inStarted]).toContain('/households/…/comparisons/first');
     expect([...inStarted]).toContain('/households/…/members/…/comparisons/play');
     expect([...inStarted]).toContain('/households/…/approvals');
+    expect([...inStarted]).toContain('/children/…/notifications');
     expect([...inSetup]).toContain('/households/…/tasks/catalogue');
+  });
+
+  test(`no page before signing in scrolls sideways in ${language} (UI-16)`, async ({
+    page,
+    context,
+    baseURL,
+    accounts,
+    account,
+  }) => {
+    test.slow();
+    await forceFlags(context, baseURL, flags);
+    // The links by e-mail, for a new password and a new household, and a head's for an invitation.
+    await forgetMail(account.email);
+    await page.goto('/forgot-password');
+    await page.getByLabel('E-mail address').fill(account.email);
+    await page.getByRole('button', { name: 'Send the link' }).click();
+    const reset = await resetLink(account.email);
+    const { link: signUp } = await openSignUpLink(page);
+    await accounts.addSecondFactor(account.email);
+    const id = await accounts.addHousehold(account.email, 'Ash Lane');
+    await accounts.addProfile(id, 'Kim');
+    await signIn(page, account, `/households/${id}`);
+    await page.getByRole('button', { name: 'Invite Kim' }).click();
+    const invitation = await page
+      .getByLabel('Invitation link for Kim', { exact: true })
+      .inputValue();
+    await context.clearCookies();
+    await forceFlags(context, baseURL, flags);
+    await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: locale, url: baseURL }]);
+
+    const links = [reset, signUp, invitation].map((link) => new URL(link).pathname);
+    const seen = await expectAllFit(page, locale, [...links, '/sign-in']);
+    for (const path of ['/reset-password', '/sign-up/household', '/invitation', '/sign-up'])
+      expect([...seen]).toContain(path);
+    for (const path of ['/sign-in/device', '/forgot-password', '/recovery-code'])
+      expect([...seen]).toContain(path);
   });
 }

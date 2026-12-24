@@ -62,9 +62,9 @@ afterAll(() => close());
  */
 const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.accounts': {
-    in: 'name email email_verified managed birth_date culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at',
-    out: 'id image version updated_at',
-    why: 'an id, always empty, and how updates are made',
+    in: 'name email email_verified managed birth_date culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at last_used_on',
+    out: 'id image version updated_at warning_queued_on deletion_day',
+    why: 'an id, always empty, how updates are made, and a warning that using the account forgets',
   },
   'auth.account_guardians': {
     in: 'child_id',
@@ -137,7 +137,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'an id and secrets',
   },
   'auth.account_emails': {
-    out: 'id kind account_id email created_at',
+    out: 'id kind account_id email household_id created_at',
     why: 'e-mails on their way, deleted once they are sent',
   },
   'auth.rate_limits': {
@@ -146,13 +146,13 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.households': {
     in: 'name',
-    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at deletion_stopped_at deletion_stood_still draft_hours publish_hours rebalance version',
-    why: 'the household’s settings, not the person’s',
+    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at deletion_stopped_at deletion_stood_still last_opened_on warning_queued_on draft_hours publish_hours rebalance version',
+    why: 'the household’s settings, not the person’s, and what decides whether it is inactive, which is shown to nobody',
   },
   'public.members': {
     in: 'name role birth_date share_percent joined_at left_at shows_name named_head agreed_to_delete corrected_before_start first_round_over needs_approval',
-    out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after version',
-    why: 'ids, that they had this account, when an earlier one was unlinked, what the worker has still to do, and how updates are made',
+    out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after deletion_day version',
+    why: 'ids, that they had this account, when an earlier one was unlinked, what the worker has still to do, a warning that opening the household forgets, and how updates are made',
   },
   'public.profile_guardians': {
     in: 'member_id',
@@ -359,6 +359,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       .update(accounts)
       .set({
         createdAt: at,
+        lastUsedOn: '2026-10-07',
         termsVersion: '2026-10-01',
         termsAcceptedAt: at,
         recoveredAt: at,
@@ -446,6 +447,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         terms: { version: '2026-10-01', acceptedAt: then },
         whatsNewSeen: 0,
         createdAt: then,
+        lastUsedOn: '2026-10-07',
       },
       guardianOf: [],
       newEmailToConfirm: 'new@example.org',
@@ -578,13 +580,19 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     expect(household?.memberships).toHaveLength(1);
     const [membership] = household?.memberships ?? [];
     const then = at.toISOString();
-    expect(membership).toMatchObject({
+    // All there is, and nothing else (SEC-12).
+    expect(membership).toEqual({
       name: 'Alex',
       role: 'adult',
       birthDate: null,
       joinedOn: '2026-10-01',
       leftOn: null,
       shownAs: 'name',
+      namedHeadByLastHead: false,
+      agreedToDeleteHousehold: false,
+      correctedBeforeStart: false,
+      firstRoundOver: false,
+      completionsNeedApproval: false,
       share: {
         percent: 60,
         changes: [{ fromWeek: '2026-10-12', percent: 60 }],
@@ -615,6 +623,7 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
           loggedBy: { me: true },
           doneBy: [{ me: true }, { name: 'Robin' }],
           points: 20,
+          waitsForApproval: false,
         },
       ],
       swaps: [
@@ -642,21 +651,61 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
       burdens: {
         answers: [{ harder: 'Windows', easier: 'Dishes', answeredAt: then }],
         feedback: [{ task: 'Dishes', answer: 'harder', answeredAt: then }],
+        estimates: ['Dishes', 'Windows'].map((task) => ({
+          task,
+          burden: expect.any(Number) as number,
+        })),
       },
       notifications: [{ kind: 'plan.published', week: thisWeek, at: '2026-10-08' }],
+      assignments: expect.any(Array) as unknown[],
+      activity: [
+        {
+          action: 'completion.logged',
+          at: '2026-10-08',
+          by: { me: true },
+          member: { name: 'Robin' },
+        },
+      ],
     });
     // The dishes from Thursday to Sunday, in this week's plan.
     expect(membership?.assignments).toHaveLength(4);
-    expect(membership?.assignments[0]).toMatchObject({
+    expect(membership?.assignments[0]).toEqual({
       week: thisWeek,
       plan: 'published',
       task: 'Dishes',
       date: '2026-10-08',
       points: 20,
+      from: '2026-10-04T22:00:00.000Z',
+      until: '2026-10-11T22:00:00.000Z',
+      reason: 'only eligible member',
     });
     const burden = (task: string) =>
       membership?.burdens.estimates.find((estimate) => estimate.task === task)?.burden;
     expect(burden('Windows')).toBeGreaterThan(burden('Dishes') ?? Infinity);
+  });
+
+  it('says whether they were named head, agreed to delete it, were corrected and had their first round', async () => {
+    const h = await plannedHousehold(db);
+    const account = await accountOf(h, h.robin);
+    // Each in turn, so that none can stand for another.
+    for (const yes of ['namedHead', 'agreedToDelete', 'correctedBeforeStart', 'firstRoundOver']) {
+      const [namedHead, agreedToDelete] = [yes === 'namedHead', yes === 'agreedToDelete'];
+      const own = {
+        correctedBeforeStart: yes === 'correctedBeforeStart',
+        firstRoundOver: yes === 'firstRoundOver',
+      };
+      await h.inIt((tx) =>
+        tx
+          .update(members)
+          .set({ namedHead, agreedToDelete, ...own })
+          .where(eq(members.id, h.robin)),
+      );
+      expect((await exported(h, account)).households[0]?.memberships[0]).toMatchObject({
+        namedHeadByLastHead: namedHead,
+        agreedToDeleteHousehold: agreedToDelete,
+        ...own,
+      });
+    }
   });
 
   it('holds what a draft gives only for a current head, who sees it (ADR-0006 §2, clarification)', async () => {

@@ -888,22 +888,26 @@ describe('connect (ADR-0008 §9)', () => {
 });
 
 describe('every household-owned table (CODE-17)', () => {
-  it('has a household id, row-level security and a policy', async () => {
+  it('has a household id, and row-level security that reads and writes only its household’s rows', async () => {
     const { rows } = await db.execute<{
       table: string;
       enabled: boolean;
       forced: boolean;
-      policies: number;
+      policies: { command: string; using: string; check: string }[];
       scoped: boolean;
     }>(sql`
       select c.relname as table, c.relrowsecurity as enabled, c.relforcerowsecurity as forced,
-        (select count(*)::int from pg_policy p where p.polrelid = c.oid) as policies,
+        (select json_agg(json_build_object('command', p.polcmd,
+            'using', pg_get_expr(p.polqual, p.polrelid),
+            'check', pg_get_expr(p.polwithcheck, p.polrelid)))
+          from pg_policy p where p.polrelid = c.oid) as policies,
         c.relname = 'households' or exists (
           select from pg_attribute a
           where a.attrelid = c.oid and a.attname = 'household_id' and not a.attisdropped
         ) as scoped
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relkind = 'r'
+      -- Views too: one would read as its owner, whom row-level security doesn't bind.
+      where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm')
       order by c.relname`);
     expect(rows.map((r) => r.table)).toEqual([
       'absences',
@@ -935,12 +939,14 @@ describe('every household-owned table (CODE-17)', () => {
       'unavailabilities',
     ]);
     for (const row of rows) {
+      // As PostgreSQL writes it back. What it lets through is what the tests above try.
+      const own = `(${row.table === 'households' ? 'id' : 'household_id'} = (NULLIF(current_setting('householdr.household_id'::text, true), ''::text))::uuid)`;
       // Not forced: it binds the app's role, not the owner (ADR-0008 §9, clarification).
       expect(row).toEqual({
         table: row.table,
         enabled: true,
         forced: false,
-        policies: 1,
+        policies: [{ command: '*', using: own, check: own }],
         scoped: true,
       });
     }

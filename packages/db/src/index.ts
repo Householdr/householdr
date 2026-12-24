@@ -21,11 +21,13 @@ export {
   openHouseholds,
   ownAddress,
   startedHouseholds,
+  unopenedHouseholds,
 } from './lookups';
 export { migrate } from './migrate';
 export {
   countAllowed,
   countAttempt,
+  deleteForgottenCounts,
   forgetCount,
   withdrawAttempt,
   type Allowance,

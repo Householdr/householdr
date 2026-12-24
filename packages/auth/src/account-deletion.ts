@@ -7,10 +7,12 @@ import { settledPasswordHash } from './stored-password';
 import { holdSuspension } from './suspension';
 import { stepBindingsOf } from './two-factor-step';
 
-/** Who asked for the deletion: a session of the account, or without one the operator. */
+/** Who asked for the deletion: a session of the account, or without one the operator or a job. */
 interface Asking {
   id?: string;
   accountId: string;
+  /** Whether the job that deletes inactive accounts still may, once the account is held. */
+  stillDue?: () => Promise<boolean>;
 }
 
 /** What came of holding an account to delete it. */
@@ -20,7 +22,7 @@ export type HeldForDeletion =
   | 'gone'
   /**
    * The session that asked for it has ended, though the account is there; or, without a session, the
-   * account isn't suspended any more.
+   * account isn't suspended any more, or was used since and so isn't inactive.
    */
   | 'signed-out';
 
@@ -29,7 +31,7 @@ export type HeldForDeletion =
  * the account until that ends: its e-mails not sent yet, and all its short-lived links, challenges
  * and steps. Only for the session that asked for the deletion, while that hasn't ended, as every
  * change made from one (`whileSignedIn`), or without one for the operator, while the account is
- * suspended (ADR-0018 §2, clarification).
+ * suspended (ADR-0018 §2, clarification), or for the job while the account is inactive (ADR-0012 §5).
  *
  * First in the order every change of an account holds what it needs (`holds.ts`), and then, with the
  * account held, once more for its e-mails and all its links. That second time is out of that order,
@@ -39,7 +41,7 @@ export type HeldForDeletion =
  */
 export async function holdForDeletion(
   tx: Transaction,
-  { id: session, accountId }: Asking,
+  { id: session, accountId, stillDue }: Asking,
 ): Promise<HeldForDeletion> {
   await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
   await forgetEmailChanges(tx, accountId);
@@ -57,7 +59,7 @@ export async function holdForDeletion(
     .for('update');
   const may =
     session === undefined
-      ? await holdSuspension(tx, accountId)
+      ? await (stillDue?.() ?? holdSuspension(tx, accountId))
       : open.some(({ id }) => id === session);
   if (!may) return 'signed-out';
   // What was added since. No e-mail, and no link sent by one, can be added while the account is held.

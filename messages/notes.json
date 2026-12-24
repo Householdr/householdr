@@ -3922,6 +3922,10 @@
     "note": "Opens the choice of whom a head gives a task of the plan to instead (ADR-0006 §2–§3). Heads only.",
     "needsReview": ["nl"]
   },
+  "plan.drag": {
+    "note": "Under a draft plan's note, for heads with a mouse: a task can be dragged to another member's list by the six dots at the end of its name (ADR-0006 §2). {move} is plan.move, the control on each task that does the same.",
+    "needsReview": ["nl"]
+  },
   "plan.move-to": {
     "note": "Heading of the list of members a head can give a task to.",
     "needsReview": ["nl"]
@@ -5812,6 +5816,50 @@
   },
   "email.account-unlinked.ask": {
     "note": "Text of the link to the instance's contact, after email.account-unlinked.own; only when the instance has one.",
+    "needsReview": ["nl"]
+  },
+  "email.account-inactive.subject": {
+    "note": "Subject of the e-mail to someone who hasn't used their account for 24 months (ADR-0012 §5). {day} is a date with its year, such as 12 October 2028. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "email.account-inactive.done": {
+    "note": "First paragraph of the account-inactive e-mail: why it came, what is deleted and when. Neutral, never “we miss you”. {day} as in its subject.",
+    "needsReview": ["nl"]
+  },
+  "email.account-inactive.households": {
+    "note": "What deleting the account does in the person's households, in the account-inactive e-mail. “Former member” is how the household's history shows them.",
+    "needsReview": ["nl"]
+  },
+  "email.account-inactive.keep": {
+    "note": "How to keep the account, in the account-inactive e-mail. Signing in before that day is enough. {day} as in its subject.",
+    "needsReview": ["nl"]
+  },
+  "email.account-inactive.action": {
+    "note": "Text of the link to the sign-in page in the account-inactive e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.account-inactive.nothing": {
+    "note": "Last line of the account-inactive e-mail: someone who doesn't want the account has nothing to do.",
+    "needsReview": ["nl"]
+  },
+  "email.household-inactive.subject": {
+    "note": "Subject of the e-mail to the heads of a household nobody opened for 24 months (ADR-0012 §5). It doesn't name the household, whose name can be long. {day} is a date with its year, such as 12 October 2028. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "email.household-inactive.done": {
+    "note": "First paragraph of the household-inactive e-mail: why it came, what is deleted and when. It says nothing about who did or didn't open it (ADR-0018 §3). Its last sentence must stay true beside the account-inactive e-mail, which the same person can get that day. {household} is its name, {day} as in its subject.",
+    "needsReview": ["nl"]
+  },
+  "email.household-inactive.keep": {
+    "note": "How to keep the household, in the household-inactive e-mail. Signing in alone isn't enough: someone in several households then sees a list, so it names the one to open. {household} is its name, {day} as in its subject.",
+    "needsReview": ["nl"]
+  },
+  "email.household-inactive.action": {
+    "note": "Text of the link to the household in the household-inactive e-mail. Whoever is signed out signs in first.",
+    "needsReview": ["nl"]
+  },
+  "email.household-inactive.nothing": {
+    "note": "Last line of the household-inactive e-mail: if the household isn't needed, there is nothing to do.",
     "needsReview": ["nl"]
   },
   "activity.account-unlinked": {

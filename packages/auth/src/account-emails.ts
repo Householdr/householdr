@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { Clock } from '@householdr/application';
+import { householdWarned, householdWarning, type Clock } from '@householdr/application';
 import {
   accountEmails,
   accountGuardians,
@@ -16,6 +16,7 @@ import {
   verifications,
 } from '@householdr/db';
 import { and, eq, inArray, like, lt, ne } from 'drizzle-orm';
+import { accountWarned, accountWarning } from './account-warning';
 import { createAuth, type Auth } from './auth';
 import type { CounterKey } from './counter-keys';
 import {
@@ -31,6 +32,7 @@ import {
 export interface AccountEmailContext {
   auth: Auth;
   db: Database;
+  clock: Clock;
 }
 
 /** An account e-mail, ready to be written in the recipient's language and sent. */
@@ -52,7 +54,7 @@ export type AccountEmail =
   | {
       kind: Exclude<
         AccountEmailKind,
-        LinkKind | 'email-changed' | 'data-export-ready' | GuardianEmailKind
+        LinkKind | 'email-changed' | 'data-export-ready' | GuardianEmailKind | Warning['kind']
       >;
       to: string;
     }
@@ -70,7 +72,23 @@ export type AccountEmail =
    * That the account's export can be downloaded, with a link to its own page, which carries no
    * token (ADR-0012 §6, clarification).
    */
-  | { kind: 'data-export-ready'; to: string; link: string };
+  | { kind: 'data-export-ready'; to: string; link: string }
+  | Warning;
+
+/**
+ * That nobody used the account, or opened the household, for 24 months, so that it is deleted on a
+ * day, with a link to sign in, or to open it, which keeps it (ADR-0012 §5).
+ */
+export type Warning = {
+  to: string;
+  account: string;
+  /** The account's culture, such as `nl-BE`, for how the day is written. */
+  culture: string;
+  deletionDay: string;
+  keep: string;
+} & (
+  { kind: 'account-inactive' } | { kind: 'household-inactive'; household: string; name: string }
+);
 
 /**
  * E-mails to one address: 3 an hour and 12 a day, verification, reset and invitation e-mails
@@ -101,7 +119,10 @@ export function queueAccountEmail(
   tx: Transaction,
   queue: JobQueue,
   accountId: string,
-  kind: Exclude<AccountEmailKind, 'sign-up' | 'email-change' | 'email-changed' | GuardianEmailKind>,
+  kind: Exclude<
+    AccountEmailKind,
+    'sign-up' | 'email-change' | 'email-changed' | 'household-inactive' | GuardianEmailKind
+  >,
 ) {
   return queueEmail(tx, queue, { kind, accountId });
 }
@@ -166,15 +187,17 @@ export async function prepareAccountEmail(
     .select({
       kind: accountEmails.kind,
       address: accountEmails.email,
+      household: accountEmails.householdId,
       accountId: accounts.id,
       to: ownAddress,
+      culture: accounts.culture,
       suspended: accountSuspended(accounts.id),
     })
     .from(accountEmails)
     .leftJoin(accounts, eq(accounts.id, accountEmails.accountId))
     .where(eq(accountEmails.id, id));
   if (!row) return null;
-  const { kind, address, accountId, to } = row;
+  const { kind, address, accountId, to, culture, household } = row;
   if (kind === 'sign-up') return address ? signUpEmail(context, id, address) : null;
   // Nothing is sent to a suspended account (ADR-0014 §2, clarification).
   if (!accountId || row.suspended) return null;
@@ -183,7 +206,18 @@ export async function prepareAccountEmail(
     return address ? emailChangeEmail(context, { id, accountId, email: address }) : null;
   }
   // Nor to a managed one, which has no address of its own (ADR-0010 §7, clarification).
-  if (!to) return null;
+  if (!to || !culture) return null;
+  if (kind === 'account-inactive') {
+    const deletionDay = await accountWarning(context, accountId);
+    const keep = `${origin(context.auth)}/sign-in`;
+    return deletionDay ? { kind, to, account: accountId, culture, deletionDay, keep } : null;
+  }
+  if (kind === 'household-inactive') {
+    const about = household && (await householdWarning(context, { household, account: accountId }));
+    if (!about) return null;
+    const keep = `${origin(context.auth)}/households/${household}`;
+    return { kind, to, account: accountId, culture, household, keep, ...about };
+  }
   // To the previous address, which the account no longer has (ADR-0014 §2).
   if (kind === 'email-changed') return address ? { kind, to: address, account: accountId } : null;
   if (kind === 'data-export-ready') return { kind, to, link: `${origin(context.auth)}/account` };
@@ -392,6 +426,24 @@ export async function forgetEmailChanges(tx: Transaction, accountId: string) {
  */
 export async function forgetAccountEmail(context: AccountEmailContext, id: string) {
   await context.db.delete(accountEmails).where(eq(accountEmails.id, id));
+}
+
+/**
+ * Deletes the row `id` as `email` was sent, and keeps what it told of a deletion, which only then can
+ * go ahead (ADR-0012 §5, clarification). When keeping it fails, the row stays, and the e-mail is sent
+ * again.
+ */
+export async function accountEmailSent(
+  context: AccountEmailContext,
+  id: string,
+  email: AccountEmail,
+) {
+  if (email.kind === 'account-inactive') {
+    await accountWarned(context, email.account, email.deletionDay);
+  } else if (email.kind === 'household-inactive') {
+    await householdWarned(context, email, email.deletionDay);
+  }
+  await forgetAccountEmail(context, id);
 }
 
 /**

@@ -59,6 +59,18 @@ export async function closedHouseholds(db: Database): Promise<string[]> {
 }
 
 /**
+ * The ids of the households, neither closed nor paused, that were last opened on `day` or before,
+ * found before one is set, for the job that warns of deleting them and does (ADR-0012 §5, ADR-0018
+ * §8, ADR-0008 §9, clarifications). Read each one with `inHousehold`, as usual.
+ */
+export async function unopenedHouseholds(db: Database, day: string): Promise<string[]> {
+  const { rows } = await db.execute<{ id: string }>(
+    sql`select unopened_households(${day}::date) as id`,
+  );
+  return rows.map((row) => row.id);
+}
+
+/**
  * The ids of the households with a consent record of a deleted profile, found before one is set, for
  * the job that deletes those records after their year (ADR-0012 §5, ADR-0008 §9, clarifications).
  * Read each one with `inHousehold`, as usual.

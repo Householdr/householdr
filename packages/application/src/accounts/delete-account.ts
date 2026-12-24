@@ -17,6 +17,7 @@ import { and, asc, eq, inArray, ne, notExists } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import * as v from 'valibot';
 import { endOwnMembership, leavingOutcome } from '../households/end-own-membership';
+import { forgetFormerNames } from '../households/former-names';
 import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
 import { canForOwnAccount } from './account';
@@ -247,7 +248,8 @@ class Refused extends Error {
  * (ADR-0010 §10, ADR-0012 §6, ADR-0008 §9, clarifications). Each of its memberships ends as leaving
  * does (`endOwnMembership`), its guardianships end, and the consents it gave keep the person's name
  * and e-mail address instead of the account (ADR-0012 §2, clarification). The households keep their
- * records, under the choice made here for those it is in, and before for those it had left. Nothing
+ * records, under the choice made here for those it is in, and before for those it had left; where
+ * that is "Former member", the name goes too. Nothing
  * is logged, nobody gets an e-mail, and only heads are told, in the app, that a member left. Sent
  * twice, it goes through twice (CODE-19).
  *
@@ -323,6 +325,10 @@ async function erase(
   }
   // The rest of the account's rows go with it, and its link to the households it left.
   await tx.delete(accounts).where(eq(accounts.id, account));
+  // With it goes who could still change how a household shows them (ADR-0012 §5, clarification).
+  for (const id of ids) {
+    await inHousehold(tx, id, (own) => forgetFormerNames(own, clock.now(), id));
+  }
 }
 
 /**

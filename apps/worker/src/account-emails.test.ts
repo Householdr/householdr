@@ -6,6 +6,7 @@ import {
 } from '@householdr/application/testing';
 import {
   createTestAccount,
+  testAccounts,
   testSignInContext,
   waitingAccountEmail,
 } from '@householdr/auth/testing';
@@ -41,6 +42,19 @@ const newAccount = async () => {
   });
   return { id, email };
 };
+
+/** The context, with a mailer whose server refuses every recipient, as `smtpMailer` says it. */
+const refusing = () => ({
+  ...context,
+  mailer: {
+    send: () =>
+      Promise.reject(
+        Object.assign(new Error('The e-mail could not be sent. The server answered 550.'), {
+          code: 'EENVELOPE',
+        }),
+      ),
+  },
+});
 
 describe('the password reset e-mail (ADR-0010 §8, ADR-0014 §6)', () => {
   const email = {
@@ -312,19 +326,6 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
     },
   });
 
-  /** The context, with a mailer whose server refuses every recipient, as `smtpMailer` says it. */
-  const refusing = () => ({
-    ...context,
-    mailer: {
-      send: () =>
-        Promise.reject(
-          Object.assign(new Error('The e-mail could not be sent. The server answered 550.'), {
-            code: 'EENVELOPE',
-          }),
-        ),
-    },
-  });
-
   /** How many account e-mails wait for `accountId`. */
   const waitingRows = async (accountId: string) =>
     (
@@ -459,6 +460,94 @@ describe('delivering an account e-mail (ADR-0014 §7, clarification)', () => {
   });
 });
 
+describe('the e-mails that warn of a deletion (ADR-0012 §5)', () => {
+  const about = { to: 'robin@example.org', account: 'an-account', deletionDay: '2028-11-08' };
+
+  it('say what is deleted, on which day and how to keep the account', () => {
+    const keep = 'https://householdr.example.org/sign-in';
+    const email = { kind: 'account-inactive' as const, ...about, culture: 'en-BE', keep };
+    const { to, subject, text, html } = written(email);
+    expect(to).toBe('robin@example.org');
+    expect(subject).toBe('Your Householdr account will be deleted on 8 November 2028');
+    expect(text).toContain('You haven’t used your Householdr account for 24 months.');
+    expect(text).toContain('Then sign in before 8 November 2028.');
+    expect(text).toContain(`Sign in:\n${keep}`);
+    expect(text).toContain('you don’t have to do anything');
+    expect(html).toContain(`<a href="${keep}">Sign in</a>`);
+  });
+
+  it('name the household, and say who can keep it, with the day as the account writes it', () => {
+    const { subject, text } = written({
+      kind: 'household-inactive',
+      ...about,
+      culture: 'en-US',
+      household: 'a-household',
+      name: 'Ash Lane',
+      keep: 'https://householdr.example.org/households/a-household',
+    });
+    expect(subject).toBe('A household in Householdr will be deleted on November 8, 2028');
+    expect(text).toContain('“Ash Lane” hasn’t been opened for 24 months.');
+    expect(text).toContain('Then sign in and open “Ash Lane” before November 8, 2028.');
+    expect(text).toContain('Any member with an account can do that.');
+    expect(text).toContain(
+      'Sign in and open the household:\nhttps://householdr.example.org/households/',
+    );
+  });
+});
+
+describe('warning of an inactive account and household, and deleting them (ADR-0012 §5)', () => {
+  it('is what the worker does with the scheduled job, only once the e-mails were sent', async () => {
+    const { db, clock } = test.context;
+    const account = await newAccount();
+    const setup = await testAccounts(test.url);
+    const household = await setup.addHousehold(account.email, 'Ash Lane').finally(setup.close);
+    const set = "set last_used_on = '2024-10-08' where id = $1";
+    await db.$client.query(`update auth.accounts ${set}`, [account.id]);
+    const inIt = async (statement: string) => {
+      const client = await db.$client.connect();
+      try {
+        await client.query('begin');
+        await client.query("select set_config('householdr.household_id', $1, true)", [household]);
+        const { rowCount } = await client.query(statement);
+        await client.query('commit');
+        return rowCount;
+      } finally {
+        client.release();
+      }
+    };
+    expect(await inIt("update households set last_opened_on = '2024-10-08'")).toBe(1);
+    const isThere = async () => {
+      const found = await db.$client.query('select from auth.accounts where id = $1', [account.id]);
+      return [found.rowCount, await inIt('select from households')];
+    };
+    const night = async (worker: WorkerContext) => {
+      const queue = await workQueues(worker);
+      try {
+        await queue.send('inactivity', {});
+        expect(await queue.drain('inactivity')).toMatchObject({ failed: 0 });
+        await queue.drain('account-email');
+      } finally {
+        await queue.stop({ graceful: false });
+      }
+    };
+    // Refused for good: nothing was sent, so nothing is deleted, however long it takes.
+    await night(refusing());
+    clock.advance({ hours: 31 * 24 });
+    await night(context);
+    expect(await isThere()).toEqual([1, 1]);
+    const sent = context.mailer.sent.splice(0);
+    expect(sent.map(({ to }) => to)).toEqual([account.email, account.email]);
+    expect(sent.map(({ subject }) => subject).sort()).toEqual([
+      'A household in Householdr will be deleted on 9 December 2026',
+      'Your Householdr account will be deleted on 9 December 2026',
+    ]);
+    clock.advance({ hours: 31 * 24 });
+    await night(context);
+    expect(await isThere()).toEqual([0, 0]);
+    expect(context.mailer.sent.splice(0)).toEqual([]);
+  });
+});
+
 describe('deleting old account e-mails (ADR-0012 §5, clarification)', () => {
   it('is what the worker does with the scheduled job, for those older than 3 days', async () => {
     // Account e-mails written a minute either side of 3 days ago, by the test's clock: one to an
@@ -521,6 +610,39 @@ describe('deleting old security records (ADR-0012 §5)', () => {
       [id],
     );
     expect(rows).toEqual([{ at: new Date(newer.epochMilliseconds) }]);
+  });
+
+  it('is, with the same job, for browsers unused and suspensions over for a year', async () => {
+    const { db, clock } = test.context;
+    const { id } = await newAccount();
+    const newer = clock.now().subtract({ hours: 365 * 24 - 1 });
+    for (const [name, at] of [
+      ['older', newer.subtract({ hours: 1 })],
+      ['newer', newer],
+    ] as const) {
+      await db.$client.query(
+        'insert into auth.known_browsers (account_id, browser_hash, used_at) values ($1, $2, $3)',
+        [id, name, at.toString()],
+      );
+      await db.$client.query(
+        `insert into auth.suspensions (account_id, reason, case_number, suspended_at, ended_at)
+        values ($1, 'taken-over', $2, $3, $3)`,
+        [id, name, at.toString()],
+      );
+    }
+    const queue = await workQueues(context);
+    try {
+      await queue.send('expired-security-records', {});
+      expect(await queue.drain('expired-security-records')).toMatchObject({ failed: 0 });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+    const { rows } = await db.$client.query(
+      `select browser_hash as kept from auth.known_browsers where account_id = $1
+      union all select case_number from auth.suspensions where account_id = $1`,
+      [id],
+    );
+    expect(rows).toEqual([{ kept: 'newer' }, { kept: 'newer' }]);
   });
 });
 
@@ -629,6 +751,21 @@ describe('Download my data (ADR-0012 §6, clarification)', () => {
     } finally {
       await queue.stop({ graceful: false });
     }
+  });
+});
+
+describe('the recovered-with-code e-mail (ADR-0030 §2, ADR-0014 §2)', () => {
+  it('says a recovery code was used, and how to undo it within 7 days, with no link', () => {
+    const { to, subject, text, html } = written({
+      kind: 'recovered-with-code',
+      to: 'robin@example.org',
+    });
+    expect(to).toBe('robin@example.org');
+    expect(subject).toBe('Someone got back into your Householdr account with a recovery code');
+    expect(text).toContain('one of your recovery codes to set a new password or passkey');
+    expect(text).toContain('Every device was signed out.');
+    expect(text).toContain('Within 7 days, use “Forgot your password?” on the sign-in page');
+    expect(html).not.toContain('<a ');
   });
 });
 

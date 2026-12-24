@@ -2,9 +2,7 @@ import {
   households,
   inHousehold,
   members,
-  notifications,
   parentalConsents,
-  profileGuardians,
   type Transaction,
 } from '@householdr/db';
 import { can, type Member } from '@householdr/domain';
@@ -12,13 +10,12 @@ import { and, eq, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { notifyMembershipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
-import { basisOf, seen, shareColumns, type ShareRow } from '../shares/member-share';
-import { dropDeletedShares, keepDefaultShare } from '../shares/share-changes';
+import { seen, shareColumns, type ShareRow } from '../shares/member-share';
 import { changeLog } from './change-log';
+import { emptyProfile } from './empty-profile';
 import { endMembership } from './end-membership';
 import { isCurrentMember, isDeletableFormer } from './former-members';
 import { anotherGuardianHasASay } from './guardians';
-import { detachConsents } from './parental-consent';
 import { whom, type RemovingContext } from './remove-member';
 
 /**
@@ -133,10 +130,7 @@ type DeleteProfileResult =
  * child has a say (ADR-0029). The membership ends as when they remove the member, which needs a
  * recent sign-in (ADR-0010 §6) and is in the activity log once the household has started (ADR-0018
  * §5). What the profile says about the person goes: with nothing in the household's history, all of
- * it, and otherwise all but the record the others' balances depend on (ADR-0002 §7): without a
- * name, birth date, guardians or notifications, as an adult's whatever their role was, and with
- * their shares only until the weeks they were in are settled. A child's consent records are
- * detached from the profile, to be kept for their year (ADR-0012 §2, §5, clarifications).
+ * it, and otherwise all but the record the others' balances depend on (`emptyProfile`).
  *
  * The profile of a former member who never had an account goes the same way, without a membership
  * to end: the log says that a former member's was deleted, not whose (§6, clarification).
@@ -165,29 +159,11 @@ export async function deleteProfile(
     // Logged first, while the profile is there to be named.
     if (row.former) await log('profile.deleted', null);
     else await log('member.removed', row.id);
-    await detachConsents(tx, now, { householdId, memberId: row.id });
-    // The default share goes with their role and birth date, and the settlement needs it still.
-    await keepDefaultShare(tx, planning, now, {
-      householdId,
-      memberId: row.id,
-      basis: basisOf(row),
-      set: row.sharePercent,
-      ended: true,
-    });
-    if (!row.former) {
-      await endMembership(tx, { householdId, planning, now }, row.id, {
-        showsName: false,
-        removedBy: context.member.id,
-      });
-    }
-    // Only a profile with history is still there. An adult's record says nothing about its age.
-    await tx
-      .update(members)
-      .set({ name: '', role: 'adult', birthDate: null })
-      .where(eq(members.id, row.id));
-    await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, row.id));
-    await tx.delete(notifications).where(eq(notifications.memberId, row.id));
-    await dropDeletedShares(tx, planning, now);
+    const ending = { householdId, planning, now };
+    // Only a profile with history is still there after its membership ended.
+    const end = () =>
+      endMembership(tx, ending, row.id, { showsName: false, removedBy: context.member.id });
+    await emptyProfile(tx, ending, row, row.former ? undefined : end);
     if (!row.former) {
       await notifyMembershipEnded(tx, { householdId, at: now, actor: context.member.id }, row.id);
     }
