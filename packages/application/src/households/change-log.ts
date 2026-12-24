@@ -12,10 +12,13 @@ type SetForMember = Extract<
   | 'absence.removed'
   | 'unavailable.reported'
   | 'unavailable.ended'
+  | 'pattern.changed'
   | 'member.removed'
   | 'profile.deleted'
   | 'account.unlinked'
   | 'profile.corrected'
+  | 'balance.corrected'
+  | 'approval.changed'
   | 'swap.proposed'
   | 'swap.answered'
 >;

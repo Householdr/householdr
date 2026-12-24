@@ -6,6 +6,7 @@ import {
   members,
   notificationPreferences,
   notifications,
+  profileGuardians,
   pushSubscriptions,
   sentPushes,
   sessions,
@@ -18,6 +19,8 @@ import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
+import { makeGrownAdultsIn } from '../households/coming-of-age';
+import { agreeToDeletion, cancelHouseholdDeletion } from '../households/delete-household';
 import { leaveHousehold } from '../households/leave';
 import { answerHeadRole } from '../households/succession';
 import { draftPlan } from '../plans/draft-plan';
@@ -267,7 +270,7 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     if (chosen) {
       const channels = {
         ...{ 'plan.published': 'push', reminders: 'app', 'plan.changed': 'app', swaps: 'app' },
-        ...{ 'plan.drafted': 'app', head: 'app' },
+        ...{ 'plan.drafted': 'app', approvals: 'app', head: 'app', 'came-of-age': 'app' },
       };
       const times = { quietStart: '21:30', quietEnd: '07:30' };
       const input = { ...channels, ...times, emailFallback: false, version: 0 };
@@ -365,6 +368,34 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     night.h.clock.advance(night.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
     expect(await preparePush(night.context, held)).toBeNull();
     expect(await dueAt(night.h, held.notification)).toBeNull();
+  });
+
+  it('pushes that a head started deleting the household whatever they chose, until it is cancelled', async () => {
+    const starting = async () => {
+      const made = await household();
+      const { h, account } = made;
+      await choose(account, { channels: { head: 'app' } });
+      h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+      await h.inIt((tx) => tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex)));
+      const member = { ...h.adult.member, role: 'head' as const, twoFactor: true };
+      const alex = { ...h.adult, member, recentSignIn: true };
+      expect((await agreeToDeletion(alex, { step: 'start' })).ok).toBe(true);
+      const [told] = await h.inIt((tx) =>
+        tx
+          .select({ id: notifications.id })
+          .from(notifications)
+          .where(eq(notifications.kind, 'deletion.started')),
+      );
+      if (!told) throw new Error('Robin isn’t told');
+      return { ...made, alex, job: { household: h.householdId, notification: told.id } };
+    };
+    const started = await starting();
+    expect(await preparePush(started.context, started.job)).toMatchObject({
+      about: { kind: 'deletion.started' },
+    });
+    const cancelled = await starting();
+    expect(await cancelHouseholdDeletion(cancelled.alex)).toEqual({ ok: true });
+    expect(await preparePush(cancelled.context, cancelled.job)).toBeNull();
   });
 
   it('pushes a changed plan once its 5 minutes are over, saying how many tasks (clarification)', async () => {
@@ -469,6 +500,60 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     await choose(account, { channels: { 'plan.drafted': 'app' } });
     expect(await preparePush(context, job)).toBeNull();
     expect(await dueAt(h, job.notification)).toBeNull();
+  });
+
+  it('gives a head that a child turned 18, unless they chose no push, and never another guardian', async () => {
+    const { h, account, context } = await household();
+    const alex = await h.inIt(async (tx) => {
+      const [row] = await tx
+        .select({ account: members.accountId })
+        .from(members)
+        .where(eq(members.id, h.alex));
+      return row?.account;
+    });
+    if (!alex) throw new Error('No account');
+    await signedIn(alex);
+    /** A child of 18 today whom Alex guards becomes an adult: each one's notice, as a push job. */
+    const grows = async (name: string) => {
+      const { householdId } = h;
+      const child = await h.inIt(async (tx) => {
+        const [row] = await tx
+          .insert(members)
+          .values({ householdId, name, role: 'child', birthDate: '2008-10-08' })
+          .returning({ id: members.id });
+        if (!row) throw new Error('No child');
+        await tx
+          .insert(profileGuardians)
+          .values({ householdId, memberId: row.id, accountId: alex });
+        return row.id;
+      });
+      await makeGrownAdultsIn(context, householdId);
+      const rows = await h.inIt((tx) =>
+        tx
+          .select({ id: notifications.id, to: notifications.memberId })
+          .from(notifications)
+          .where(eq(notifications.subjectId, child)),
+      );
+      const jobOf = (member: string) => {
+        const row = rows.find(({ to }) => to === member);
+        if (!row) throw new Error('Not told');
+        return { household: householdId, notification: row.id };
+      };
+      return { robins: jobOf(h.robin), alexs: jobOf(h.alex) };
+    };
+    // On by default (ADR-0014 §2).
+    const kim = await grows('Kim');
+    expect(await preparePush(context, kim.robins)).toMatchObject({
+      account,
+      about: { kind: 'member.came-of-age', member: 'Kim' },
+    });
+    expect(await dueAt(h, kim.alexs.notification)).toBeNull();
+    expect(await preparePush(context, kim.alexs)).toBeNull();
+    // Switched off.
+    await choose(account, { channels: { 'came-of-age': 'app' } });
+    const lou = await grows('Lou');
+    expect(await preparePush(context, lou.robins)).toBeNull();
+    expect(await dueAt(h, lou.robins.notification)).toBeNull();
   });
 
   it('gives none without a device that has push on and is still signed in', async () => {

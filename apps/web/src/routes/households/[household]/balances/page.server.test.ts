@@ -107,17 +107,19 @@ describe('the balances page (ADR-0002 §6)', () => {
           id: head.member.id,
           name: 'Robin',
           balance: -30,
-          history: [{ start: '2026-10-12', last: '2026-10-18', change: -30 }],
+          history: [{ kind: 'settlement', start: '2026-10-12', last: '2026-10-18', change: -30 }],
         },
       ],
       former: [],
+      mayCorrect: true,
       you: head.member.id,
       deleted: false,
+      corrected: false,
     };
     const membership = { householdId: head.householdId, member: head.member };
     expect(await opened({ membership })).toEqual(expected);
     const adult = { ...membership, member: { ...head.member, role: 'adult' as const } };
-    expect(await opened({ membership: adult })).toEqual(expected);
+    expect(await opened({ membership: adult })).toEqual({ ...expected, mayCorrect: false });
   });
 
   it('shows a former member’s frozen balance after the members’ (ADR-0005 §4)', async () => {
@@ -129,7 +131,7 @@ describe('the balances page (ADR-0002 §6)', () => {
           id: null,
           name: null,
           balance: -15,
-          history: [{ start: '2026-10-12', last: '2026-10-18', change: -15 }],
+          history: [{ kind: 'settlement', start: '2026-10-12', last: '2026-10-18', change: -15 }],
         },
       ],
     });

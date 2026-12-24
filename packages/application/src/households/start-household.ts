@@ -1,6 +1,8 @@
 import {
   absences,
   activityLog,
+  announceChange,
+  availabilityPatterns,
   households,
   inHousehold,
   members,
@@ -136,6 +138,7 @@ export async function startHousehold(
       action: 'household.started',
       setBeforeStart: await setBeforeStart(tx),
     });
+    await announceChange(tx, 'household', context.member.id);
     if (when === 'week start') return { ok: true, when, firstWeek: week.start, drafted: false };
     const planId = await draftWeek(tx, {
       householdId,
@@ -145,6 +148,7 @@ export async function startHousehold(
       replacing: undefined,
     });
     if (planId === undefined) return { ok: true, when, firstWeek: week.start, drafted: false };
+    await announceChange(tx, 'draft', context.member.id);
     // Any other head hears that the draft is ready (ADR-0014 §2, clarification).
     await notify(tx, householdId, now, context.member.id, {
       event: { kind: 'plan.drafted' },
@@ -175,10 +179,17 @@ async function setBeforeStart(tx: Transaction): Promise<SetBeforeStart> {
     .select({ id: absences.id })
     .from(absences)
     .where(eq(absences.memberId, members.id));
+  const pattern = tx
+    .select({ id: availabilityPatterns.id })
+    .from(availabilityPatterns)
+    // Not one that was removed again: it ended.
+    .where(
+      and(eq(availabilityPatterns.memberId, members.id), isNull(availabilityPatterns.lastDay)),
+    );
   const daysAway = await tx
     .select({ id: members.id })
     .from(members)
-    .where(and(isNull(members.accountId), exists(absence)))
+    .where(and(isNull(members.accountId), or(exists(absence), exists(pattern))))
     .orderBy(asc(members.id));
   // Not one removed again since; the mark has done its work for anyone.
   const corrected = await tx

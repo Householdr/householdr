@@ -49,7 +49,8 @@ const on = {
   passkeys: true,
   'two-factor': false,
   walkthrough: false,
-  'schedule-seasons': false,
+  'offline-completions': false,
+  'live-updates': true,
 };
 let next = 0;
 

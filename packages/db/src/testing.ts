@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import pg from 'pg';
+import { changesChannel } from './changes';
 import { database, refuseBypass, type Database } from './connection';
 import { jobQueue, type JobQueue } from './jobs';
 import { migrate } from './migrate';
@@ -91,6 +93,44 @@ export async function testDatabase({ migrated = true } = {}) {
 
 /** Takes jobs and does none; tests of what is sent start a real queue (`startTestQueue`). */
 export const idleQueue = { send: () => Promise.resolve(null) } as unknown as JobQueue;
+/**
+ * What the database at `url` announces as changed (`announceChange`), for tests of what does and
+ * what doesn't (ADR-0019 §2). `during` runs `work` and gives what it announced, by type, with the
+ * household and whose action it was: exactly that, since announcements arrive in the order of their
+ * transactions, between a mark of its own before and one after.
+ */
+export async function announcements(url: string) {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  await client.query(`listen ${changesChannel}`);
+  return {
+    during: async (work: () => Promise<unknown>) => {
+      const payloads: string[] = [];
+      const hear = ({ payload = '' }: pg.Notification) => payloads.push(payload);
+      const marked = async () => {
+        const mark = randomUUID();
+        await client.query('select pg_notify($1, $2)', [changesChannel, mark]);
+        while (!payloads.includes(mark)) await once(client, 'notification');
+        return payloads.indexOf(mark);
+      };
+      client.on('notification', hear);
+      try {
+        const start = await marked();
+        await work();
+        const end = await marked();
+        return payloads
+          .slice(start + 1, end)
+          .map(
+            (payload) =>
+              JSON.parse(payload) as { household: string; type: string; by: string | null },
+          );
+      } finally {
+        client.off('notification', hear);
+      }
+    },
+    close: () => client.end(),
+  };
+}
 
 /** The job queue over `db`, started; an error outside any job fails the test run. */
 export const startTestQueue = (db: Database) =>

@@ -18,6 +18,7 @@ import {
   absences,
   areas,
   assignments,
+  availabilityPatterns,
   awayPeriods,
   comparisons,
   households,
@@ -86,6 +87,8 @@ describe('households', () => {
       startedNow: false,
       setupStep: 2,
       closedAt: null,
+      deletionStoppedAt: null,
+      deletionStoodStill: 0,
       draftHours: 48,
       publishHours: 12,
       rebalance: 'normal',
@@ -236,6 +239,16 @@ describe('members', () => {
     expect(await refusal(addMember({ name: 'Sam', role: 'head', leftAt, namedHead: true }))).toBe(
       'members_named_head',
     );
+  });
+
+  it('lets only a head who is still in the household agree to delete it (ADR-0012 §6)', async () => {
+    const agreedToDelete = true;
+    await addMember({ name: 'Sam', role: 'head', agreedToDelete });
+    const leftAt = new Date();
+    for (const other of [{ role: 'adult' as const }, { role: 'head' as const, leftAt }]) {
+      const refused = await refusal(addMember({ name: 'Sam', ...other, agreedToDelete }));
+      expect(refused).toBe('members_agreed_to_delete');
+    }
   });
 
   it('needs a name and a known role', async () => {
@@ -973,6 +986,93 @@ describe('absences (ADR-0005 §2)', () => {
   });
 });
 
+describe('availability_patterns (ADR-0005 §2, clarification)', () => {
+  type Row = Omit<typeof availabilityPatterns.$inferInsert, 'id' | 'householdId' | 'memberId'>;
+  const times = { fromTime: '18:00', toTime: '18:00', firstDay: '2026-10-08' };
+  const days: Row = { ...times, kind: 'days', days: [1, 5] };
+  const week: Row = { ...times, kind: 'week', days: [5], toDay: 7 };
+  const fortnight: Row = { ...times, kind: 'fortnight', days: [], start: '2026-10-09', toDay: 5 };
+
+  /** A household with one member, Robin, and `rows` as their patterns. Returns its id. */
+  const usually = async (...rows: Row[]) => {
+    const id = newId();
+    await inHousehold(db, id, async (tx) => {
+      await tx.insert(households).values(household(id));
+      const [robin] = await tx
+        .insert(members)
+        .values({ householdId: id, name: 'Robin', role: 'head' })
+        .returning({ id: members.id });
+      if (!robin) throw new Error('No member');
+      const own = { householdId: id, memberId: robin.id };
+      for (const row of rows) await tx.insert(availabilityPatterns).values({ ...own, ...row });
+    });
+    return id;
+  };
+  const storedIn = (id: string) =>
+    inHousehold(db, id, (tx) => tx.select().from(availabilityPatterns));
+
+  it('have exactly what their shape needs', async () => {
+    for (const row of [days, week, fortnight]) {
+      expect(await storedIn(await usually(row))).toHaveLength(1);
+    }
+    const broken: Row[] = [
+      { ...days, days: [] },
+      { ...days, days: [0 as 7] },
+      { ...days, toDay: 5 },
+      { ...days, start: '2026-10-09' },
+      { ...week, days: [5, 6] },
+      { ...week, toDay: null },
+      { ...week, toDay: 8 as 7 },
+      { ...week, start: '2026-10-09' },
+      { ...fortnight, start: null },
+      { ...fortnight, toDay: null },
+      { ...fortnight, days: [5] },
+      { ...days, kind: 'month' as 'week' },
+    ];
+    for (const row of broken) {
+      expect(await refusal(usually(row))).toBe('availability_patterns_shape');
+    }
+  });
+
+  it('are one at a time, after those that ended', async () => {
+    const ended = { ...days, lastDay: '2026-10-08' };
+    expect(await storedIn(await usually(ended, ended, week))).toHaveLength(3);
+    expect(await refusal(usually(days, week))).toBe('availability_patterns_current');
+    expect(await refusal(usually({ ...days, lastDay: '2026-10-07' }))).toBe(
+      'availability_patterns_dates',
+    );
+  });
+
+  it('store no reason, place or name (ADR-0012 §2, ADR-0018 §3)', async () => {
+    const { rows } = await db.execute<{ name: string }>(sql`
+      select column_name as name from information_schema.columns
+      where table_schema = 'public' and table_name = 'availability_patterns'
+      order by ordinal_position`);
+    expect(rows.map((r) => r.name)).toEqual([
+      'id',
+      'household_id',
+      'member_id',
+      'kind',
+      'days',
+      'start',
+      'to_day',
+      'from_time',
+      'to_time',
+      'first_day',
+      'last_day',
+    ]);
+  });
+
+  it('go with their member’s profile, and with their household', async () => {
+    const id = await usually(week);
+    await inHousehold(db, id, (tx) => tx.delete(members));
+    expect(await storedIn(id)).toEqual([]);
+    const other = await usually(week);
+    await inHousehold(db, other, (tx) => tx.delete(households));
+    expect(await storedIn(other)).toEqual([]);
+  });
+});
+
 describe('unavailabilities (ADR-0005 §3)', () => {
   /** A household with one member, Robin, who can't from `startsAt` to `endsAt`. Returns its id. */
   const cannot = async (startsAt: string, endsAt: string) => {
@@ -1364,6 +1464,9 @@ describe('notifications (ADR-0014 §7)', () => {
     expect(await refusal(add(n, { ...guarded, pushAfter: new Date() }))).toBe(
       'notifications_in_app_only',
     );
+    // That a child turned 18 names them too, and its push and e-mail may go (ADR-0014 §2).
+    const grown = { ...ended, kind: 'member.came-of-age' as const, pushAfter: new Date() };
+    expect(await refusal(add(n, { ...grown, emailAfter: new Date() }))).toBeUndefined();
     // Being named head is about no plan either, and its push and e-mail may go.
     const named = { kind: 'head.named' as const, week: null, pushAfter: new Date() };
     expect(await refusal(add(n, { ...named, emailAfter: new Date() }))).toBeUndefined();
@@ -1443,6 +1546,7 @@ describe('notification_preferences (ADR-0014 §3, clarifications)', () => {
     expect(await refusal(save({ channels: {} }))).toBeUndefined();
     expect(await refusal(save({ channels: { head: 'email' } }))).toBeUndefined();
     expect(await refusal(save({ channels: { reminders: 'app' } }))).toBeUndefined();
+    expect(await refusal(save({ channels: { 'came-of-age': 'app' } }))).toBeUndefined();
     const unknown = { 'plan.lost': 'push' } as Preferences['channels'];
     expect(await refusal(save({ channels: unknown }))).toBe('notification_preferences_channels');
     const wrong = { 'plan.published': 'sms' } as unknown as Preferences['channels'];

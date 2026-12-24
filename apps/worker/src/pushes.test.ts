@@ -123,6 +123,12 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       body: 'Your plan for 12–18 October 2026 is published.',
       path: '/households/h-1/plan',
     });
+    // Where heads approve, without a number, a task or a child's name (§2, clarification).
+    expect(pushContent({ ...push, about: { kind: 'completion.waiting' } }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'Completed tasks are waiting for your approval.',
+      path: '/households/h-1/approvals',
+    });
     // With the conventions of the account's country (ADR-0008 §6, clarification).
     expect(
       pushContent({ ...push, about: { kind: 'plan.drafted', week }, culture: 'en-US' }, 'h-1').body,
@@ -209,6 +215,22 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     );
   });
 
+  it('says of a member who turned 18 only that their profile changed, not their age', () => {
+    const push = {
+      account: 'a',
+      culture: 'nl-BE',
+      targets: [],
+      place: { id: null },
+      household: 'Ash Lane',
+    };
+    const about = { kind: 'member.came-of-age' as const, member: 'Kim' };
+    expect(pushContent({ ...push, about }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'Kim’s profile changed.',
+      path: '/households/h-1',
+    });
+  });
+
   it('tells an adult named head so, leading to the household’s page, where they are asked', () => {
     const push = {
       account: 'a',
@@ -226,6 +248,17 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
     expect(pushContent({ ...push, about: { kind: 'head.proposed' } }, 'h-1')).toEqual({
       title: 'Ash Lane',
       body: 'You were asked to become head of the household.',
+      path: '/households/h-1',
+    });
+    expect(pushContent({ ...push, about: { kind: 'deletion.restored' } }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'The household was restored. It is open again, as it was.',
+      path: '/households/h-1',
+    });
+    // The household's deletion waits for them, whoever started it.
+    expect(pushContent({ ...push, about: { kind: 'deletion.started' } }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'A head has started deleting the household. It closes only once every head has agreed, and any head can cancel it.',
       path: '/households/h-1',
     });
   });

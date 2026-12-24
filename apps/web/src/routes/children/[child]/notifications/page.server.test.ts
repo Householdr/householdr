@@ -67,7 +67,15 @@ const given = async (
 
 const form = {
   ...{ 'plan.published': 'push', reminders: 'app', 'plan.changed': 'app', swaps: 'app' },
-  ...{ 'plan.drafted': 'app', head: 'app', quietStart: '20:00', quietEnd: '08:00', version: '0' },
+  ...{
+    'plan.drafted': 'app',
+    approvals: 'app',
+    head: 'app',
+    'came-of-age': 'app',
+    quietStart: '20:00',
+    quietEnd: '08:00',
+    version: '0',
+  },
 };
 
 describe('a child’s notifications, for their guardian', () => {

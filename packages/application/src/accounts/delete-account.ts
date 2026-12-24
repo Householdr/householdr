@@ -16,8 +16,7 @@ import {
 import { and, asc, eq, inArray, ne, notExists } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import * as v from 'valibot';
-import { endOwnMembership, outcomeOf } from '../households/end-own-membership';
-import { isLastHead, successors } from '../households/succession';
+import { endOwnMembership, leavingOutcome } from '../households/end-own-membership';
 import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
 import { canForOwnAccount } from './account';
@@ -57,6 +56,8 @@ interface EndingMembership {
   household: string;
   /** Whether it closes, no other adult with an account being left. */
   closes: boolean;
+  /** Whether it closes, every other head having agreed to delete it: they can restore it. */
+  agreed: boolean;
   /** Who becomes head, by name, if the account is its last head's. */
   nextHead: string | null;
 }
@@ -73,7 +74,7 @@ interface Effect {
   /** The account's member there now, if it has one. */
   self: { id: string; role: string } | null;
   ending: EndingMembership | null;
-  /** What ending that membership does to the household (`outcomeOf`). */
+  /** What ending that membership does to the household (`leavingOutcome`). */
   outcome: string;
   children: UnguardedChild[];
   /** Whether the account agreed there to a child's profile. */
@@ -90,11 +91,9 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
     .innerJoin(households, eq(households.id, members.householdId))
     .where(eq(members.accountId, account));
   // As ending the membership names them.
-  const candidates =
-    self && (await isLastHead(tx, self))
-      ? await successors(tx, { suspended: 'if nobody else' })
-      : null;
-  const outcome = outcomeOf(candidates);
+  const { outcome, candidates } = self
+    ? await leavingOutcome(tx, self)
+    : { outcome: '', candidates: null };
   const others = alias(profileGuardians, 'others');
   const alone = await tx
     .select({ id: members.id, name: members.name })
@@ -125,6 +124,7 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
       ? {
           household: self.household,
           closes: outcome === 'closes',
+          agreed: outcome === 'agreed',
           nextHead: candidates?.[0]?.name ?? null,
         }
       : null,

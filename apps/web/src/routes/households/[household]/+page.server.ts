@@ -3,10 +3,13 @@ import {
   addChild,
   answerHeadProposal,
   answerHeadRole,
+  firstRounds,
   invite,
   revokeInvitation,
   viewHousehold,
+  whatsNewFor,
   withdrawHeadProposal,
+  type ChangeType,
 } from '@householdr/application';
 import { offersTwoFactor } from '@householdr/auth';
 import { error, fail } from '@sveltejs/kit';
@@ -15,6 +18,7 @@ import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { daysUntil, recoveryWaitDays } from '#lib/server/recovery-wait.js';
+import { newestOf, whatsNewEntries } from '#lib/server/whats-new.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -38,25 +42,37 @@ const memberIn = async (request: Request) => {
  * a head started it on the week start day, which sends them here, when its first plan comes
  * (ADR-0007 §3).
  */
-export const load = (async ({ locals, url }) => {
+export const load = (async ({ locals, url, cookies }) => {
   const context = await householdContext(locals);
   const children = locals.flags['children-accounts'];
   const result = await viewHousehold({ ...context, children });
   if (!result.ok) error(403);
   const now = context.clock.now();
   const { firstPlan } = result;
+  // The first round of the comparison game: their own until they finish or skip it, and those of
+  // children without an account, for heads (ADR-0007 §4).
+  const rounds = await firstRounds(context);
   return {
     name: result.name,
+    live: ['household'] satisfies ChangeType[],
     members: result.members.map(({ invitationExpiresAt, ...member }) => ({
       ...member,
+      firstRound: rounds.children.find(({ child }) => child === member.id) ?? null,
       invitationDaysLeft: invitationExpiresAt ? daysUntil(now, invitationExpiresAt) : null,
     })),
     mayAddMembers: result.mayAddMembers,
     mayLeave: result.mayLeave,
     mayChangeSettings: result.mayChangeSettings,
     mayStart: result.mayStart,
+    // Whether they approve what children did, once there is a child and something can be done.
+    mayApprove:
+      locals.flags['child-approval'] &&
+      result.mayChangeSettings &&
+      !result.mayStart &&
+      result.members.some(({ role }) => role === 'child'),
     namedHead: result.namedHead,
     askedAsHead: result.askedAsHead,
+    deletion: result.deletion,
     mayStepDown: result.mayStepDown,
     needsTwoFactors: result.needsTwoFactors,
     // A head's powers wait after a recovery with a code (ADR-0030 §2).
@@ -79,7 +95,17 @@ export const load = (async ({ locals, url }) => {
     // Right after a head asked a member to become head, or stepped down (ADR-0018 §4).
     proposed: url.searchParams.has('proposed'),
     steppedDown: url.searchParams.has('stepped-down'),
+    // Right after a head restored it (ADR-0012 §6).
+    restored: url.searchParams.has('restored'),
     you: context.member.id,
+    firstRound: rounds.offered,
+    // Null for a child, and without entries: the page then has no link to them (ADR-0032).
+    whatsNew:
+      locals.session &&
+      (await whatsNewFor(
+        { db: context.db, account: locals.session.accountId },
+        newestOf(whatsNewEntries(cookies)),
+      )),
   };
 }) satisfies PageServerLoad;
 

@@ -1,4 +1,12 @@
-import { comparisons, schedules, tasks, type Transaction } from '@householdr/db';
+import {
+  comparisons,
+  completions,
+  feedback,
+  occurrences,
+  schedules,
+  tasks,
+  type Transaction,
+} from '@householdr/db';
 import {
   estimateBurdens,
   intervalTimesPerYear,
@@ -13,7 +21,8 @@ import { taskNameOf } from '../tasks/task-name';
 /**
  * The household's tasks as burden estimates see them (ADR-0003 §1–§2): every recurring task still
  * in it, by name, starting at its stored prior (its template's seed burden when it was added if it
- * is a template's copy, or 1.0 if it is the household's own; §2, clarification; ADR-0007 §4, §6),
+ * is a template's copy, or 1.0 if it is the household's own, until a head changes it; §2,
+ * clarification, §3c; ADR-0007 §4, §6),
  * weighted by how often it occurs in the next 12 months from `today` (ADR-0004 §7). One-off tasks
  * come and go and aren't compared, so their burden stays 1.0 (ADR-0003 §3a, clarification).
  */
@@ -54,23 +63,58 @@ export async function burdenTasks(tx: Transaction, today: Temporal.PlainDate) {
 }
 
 /**
- * Member `memberId`'s burden estimates over `list`, from their own answers only (ADR-0003 §5), and
- * how many answers they come from.
+ * The evidence members gave about their own burdens (ADR-0003 §3), one member's or everyone's: their
+ * answers in the comparison game, and how tasks were right after they did them.
+ */
+async function evidenceOf(tx: Transaction, memberId?: string) {
+  const compared = await tx
+    .select({
+      member: comparisons.memberId,
+      harder: comparisons.harderTaskId,
+      easier: comparisons.easierTaskId,
+    })
+    .from(comparisons)
+    .where(memberId === undefined ? undefined : eq(comparisons.memberId, memberId));
+  const said = await tx
+    .select({
+      member: feedback.memberId,
+      task: occurrences.taskId,
+      answer: feedback.answer,
+      estimate: feedback.estimate,
+    })
+    .from(feedback)
+    .innerJoin(completions, eq(completions.id, feedback.completionId))
+    .innerJoin(occurrences, eq(occurrences.id, completions.occurrenceId))
+    .where(memberId === undefined ? undefined : eq(feedback.memberId, memberId));
+  return [
+    ...compared.map(({ member, ...pair }) => ({
+      member,
+      evidence: { kind: 'comparison', ...pair } satisfies Evidence,
+    })),
+    ...said.map(({ member, ...answer }) => ({
+      member,
+      evidence: { kind: 'feedback', ...answer } satisfies Evidence,
+    })),
+  ];
+}
+
+/**
+ * Member `memberId`'s burden estimates over `list`, from their own evidence only (ADR-0003 §5), and
+ * their answers in the comparison game.
  */
 export async function memberBurdens(
   tx: Transaction,
   memberId: string,
   list: Awaited<ReturnType<typeof burdenTasks>>,
-): Promise<{ estimates: Map<string, BurdenEstimate>; answered: number }> {
-  const answers = await tx
-    .select({ harder: comparisons.harderTaskId, easier: comparisons.easierTaskId })
-    .from(comparisons)
-    .where(eq(comparisons.memberId, memberId));
-  const estimates = estimateBurdens(
-    list,
-    answers.map(({ harder, easier }): Evidence => ({ kind: 'comparison', harder, easier })),
-  );
-  return { estimates, answered: answers.length };
+): Promise<{
+  estimates: Map<string, BurdenEstimate>;
+  answers: { harder: string; easier: string }[];
+}> {
+  const evidence = (await evidenceOf(tx, memberId)).map((own) => own.evidence);
+  return {
+    estimates: estimateBurdens(list, evidence),
+    answers: evidence.filter((one) => one.kind === 'comparison'),
+  };
 }
 
 /**
@@ -85,20 +129,13 @@ export async function householdBurdens(
   today: Temporal.PlainDate,
 ): Promise<(task: string, member: string) => number> {
   const list = await burdenTasks(tx, today);
-  const answers = await tx
-    .select({
-      member: comparisons.memberId,
-      harder: comparisons.harderTaskId,
-      easier: comparisons.easierTaskId,
-    })
-    .from(comparisons);
-  const byMember = Map.groupBy(answers, (answer) => answer.member);
+  const byMember = Map.groupBy(await evidenceOf(tx), ({ member }) => member);
   const fits = new Map(
     Array.from(byMember, ([member, own]) => [
       member,
       estimateBurdens(
         list,
-        own.map(({ harder, easier }): Evidence => ({ kind: 'comparison', harder, easier })),
+        own.map(({ evidence }) => evidence),
       ),
     ]),
   );

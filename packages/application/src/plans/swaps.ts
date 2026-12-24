@@ -1,5 +1,6 @@
 import {
   activityLog,
+  announceChange,
   assignments,
   inHousehold,
   members,
@@ -11,7 +12,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { can, householdDate, swapEffect, wholePoints, type Member } from '@householdr/domain';
-import { and, eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
@@ -299,6 +300,8 @@ export async function answerSwap(
         .set({
           memberId: member,
           cost,
+          // What it cost before the first swap stays what the week charges (ADR-0002 §5).
+          chargedCost: sql`coalesce(${assignments.chargedCost}, ${assignments.cost})`,
           reason: 'swapped',
           unlistedOn: null,
           version: nextVersion(assignments),
@@ -331,6 +334,9 @@ export async function answerSwap(
       )
       .returning({ id: swaps.id, give: swaps.give, fromMember: swaps.fromMember });
     for (const other of closed) await tell('swap.closed', other);
+    // Only now does the plan change: a swap offered, declined or closed is between two members
+    // (ADR-0019 §1, clarification).
+    await announceChange(tx, 'plan', context.member.id);
     await logForProfile(tx, context, 'swap.answered', answerer);
     return { ok: true };
   });
@@ -356,8 +362,9 @@ export interface PendingSwap {
 
 /**
  * The swaps waiting for an answer that the member viewing is in, or may act in for a profile
- * without an account, with what accepting would do to their own balance, at their own burden as of
- * `today` (ADR-0002 §5, clarification).
+ * without an account, with what accepting would do to their own balance (ADR-0002 §5,
+ * clarification): what they have now at the cost stored with it, as doing it credits them, and what
+ * they would get at their own burden as of `today`, as accepting stores it.
  */
 export async function pendingSwaps(
   tx: Transaction,
@@ -387,7 +394,13 @@ export async function pendingSwaps(
   const work = new Map(
     (
       await tx
-        .select({ id: assignments.id, duration: tasks.duration, taskId: tasks.id })
+        .select({
+          id: assignments.id,
+          memberId: assignments.memberId,
+          cost: assignments.cost,
+          duration: tasks.duration,
+          taskId: tasks.id,
+        })
         .from(assignments)
         .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
         .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
@@ -404,7 +417,9 @@ export async function pendingSwaps(
   /** What an assignment costs the member viewing, in points; nothing for none. */
   const costOf = (assignment: string | null) => {
     const row = assignment === null ? undefined : work.get(assignment);
-    return row ? row.duration * burdenOf(row.taskId, viewer.id) : 0;
+    if (!row) return 0;
+    if (row.memberId === viewer.id && row.cost !== null) return row.cost;
+    return row.duration * burdenOf(row.taskId, viewer.id);
   };
   /** What the swap makes of the balance of the member viewing, if they are in it. */
   const balanceIn = (row: (typeof rows)[number]) => {

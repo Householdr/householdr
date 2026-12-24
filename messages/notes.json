@@ -1782,6 +1782,86 @@
     "note": "Link from the comparison game back to the household's page. {household} is the household's name.",
     "needsReview": ["nl"]
   },
+  "first-round.offer": {
+    "note": "On the household's page, under the heading comparisons.title: offers a new member a first round of about ten questions about which of two tasks is harder. Children read it too, so keep it simple. Later means through the link comparisons.title, as this isn't offered again.",
+    "needsReview": ["nl"]
+  },
+  "first-round.start": {
+    "note": "Button that starts the first round of questions about which of two tasks is harder.",
+    "needsReview": ["nl"]
+  },
+  "first-round.skip": {
+    "note": "Button beside 'Answer the questions'. The questions aren't offered again after it.",
+    "needsReview": ["nl"]
+  },
+  "first-round.intro": {
+    "note": "Above the first round's question and its two buttons with tasks. Children read it too, so keep it simple.",
+    "needsReview": ["nl"]
+  },
+  "first-round.progress": {
+    "note": "How far someone is in the first round: {question} is a number from 1, {questions} how many there are, at most 10.",
+    "needsReview": ["nl"]
+  },
+  "first-round.skip-rest": {
+    "note": "Button that ends the first round early. What was answered stays. The button above it, 'Skip this one', skips only this question.",
+    "needsReview": ["nl"]
+  },
+  "first-round.done-title": {
+    "note": "Heading once someone answered the last question of their first round. Children read it too.",
+    "needsReview": ["nl"]
+  },
+  "first-round.done": {
+    "note": "Below 'That's it, thank you!'. Never say what was answered.",
+    "needsReview": ["nl"]
+  },
+  "first-round.more": {
+    "note": "Link from the end of the first round to the page comparisons.title, where someone can go on for as long as they like.",
+    "needsReview": ["nl"]
+  },
+  "first-round.child-start": {
+    "note": "Link for a head, below a child without an account, to the page first-round.hand-over-title. {name} is the child's name.",
+    "needsReview": ["nl"]
+  },
+  "first-round.child-done": {
+    "note": "Below a child's name, for heads: the child did the first round of questions about which task is harder. Heads never see the answers.",
+    "needsReview": ["nl"]
+  },
+  "first-round.hand-over-page-title": {
+    "note": "Browser tab title. {name} is a child's name. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "first-round.hand-over-title": {
+    "note": "Heading of the page where a head gives their phone or tablet to a child without an account, for a few questions.",
+    "needsReview": ["nl"]
+  },
+  "first-round.hand-over": {
+    "note": "Explains to a head what happens when they hand the device to the child {name}. No pronoun for the child.",
+    "needsReview": ["nl"]
+  },
+  "first-round.hand-over-start": {
+    "note": "Button for the head: the next page is for the child.",
+    "needsReview": ["nl"]
+  },
+  "first-round.child-page-title": {
+    "note": "Browser tab title of the questions a child answers on a head's device. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "first-round.child-title": {
+    "note": "Heading of the questions a child answers on a head's device. Children read it, so keep it simple.",
+    "needsReview": ["nl"]
+  },
+  "first-round.stop": {
+    "note": "Button with which a child stops answering the questions early.",
+    "needsReview": ["nl"]
+  },
+  "first-round.give-back": {
+    "note": "Below 'That's it, thank you!', for a child who answered the questions on a head's device.",
+    "needsReview": ["nl"]
+  },
+  "first-round.have-back": {
+    "note": "Button for the head, once the child gave the device back. It leads to the household's page.",
+    "needsReview": ["nl"]
+  },
   "availability.page-title": {
     "note": "Browser tab title of the page that shows who in the household is away when. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
@@ -1860,6 +1940,174 @@
   },
   "availability.household-plan": {
     "note": "Legend of the form where a head plans time when the whole household is away.",
+    "needsReview": ["nl"]
+  },
+  "pattern.page-title": {
+    "note": "Page title of the page that sets when a member is usually at home. {title} is its heading, pattern.title or pattern.title-you.",
+    "needsReview": ["nl"]
+  },
+  "pattern.title-you": {
+    "note": "Heading of the page that sets when the reader is usually at home, and the link to it on the page of who is away. “Here” is in the household's home.",
+    "needsReview": ["nl"]
+  },
+  "pattern.title": {
+    "note": "As pattern.title-you, for a child or a member without an account, whom a head sets it for. {name} is their name.",
+    "needsReview": ["nl"]
+  },
+  "pattern.intro": {
+    "note": "Introduction of the page that sets when a member is usually at home (ADR-0005 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "pattern.seen-you": {
+    "note": "Who sees what the reader sets here (ADR-0018 §3). “This pattern” is when they are usually at home.",
+    "needsReview": ["nl"]
+  },
+  "pattern.seen-child": {
+    "note": "As pattern.seen-you, for a child with an account of their own: heads manage when a child is usually at home (ADR-0018 §4).",
+    "needsReview": ["nl"]
+  },
+  "pattern.seen": {
+    "note": "Who sees what a head sets here for {name}, a child or a member without an account (ADR-0018 §3). Heads are the members who run the household.",
+    "needsReview": ["nl"]
+  },
+  "pattern.now": {
+    "note": "Heading above the pattern that counts now, on the page that sets when a member is usually at home.",
+    "needsReview": ["nl"]
+  },
+  "pattern.always": {
+    "note": "The member has no pattern, so they count as at home all the time, apart from days away.",
+    "needsReview": ["nl"]
+  },
+  "pattern.next": {
+    "note": "Before the list of the next times the member is at home, each from a day and time to a day and time.",
+    "needsReview": ["nl"]
+  },
+  "pattern.remove": {
+    "note": "Button: removes when the member is usually at home, so that they count as at home all the time again.",
+    "needsReview": ["nl"]
+  },
+  "pattern.kind": {
+    "note": "Label of the choice between the three shapes that follow: the same days each week, a stretch each week, a stretch every other week.",
+    "needsReview": ["nl"]
+  },
+  "pattern.kind-days": {
+    "note": "Choice: at home on some weekdays, between two times.",
+    "needsReview": ["nl"]
+  },
+  "pattern.kind-week": {
+    "note": "Choice: at home once a week without a break, such as from Friday evening to Sunday evening.",
+    "needsReview": ["nl"]
+  },
+  "pattern.kind-fortnight": {
+    "note": "Choice: at home once every two weeks without a break, such as a child with two homes from Friday to Friday.",
+    "needsReview": ["nl"]
+  },
+  "pattern.on": {
+    "note": "Label of the weekdays, each with a checkbox, someone is at home on.",
+    "needsReview": ["nl"]
+  },
+  "pattern.from-day": {
+    "note": "Label of the weekday a stretch at home starts on, above a list of weekdays.",
+    "needsReview": ["nl"]
+  },
+  "pattern.start": {
+    "note": "Label of a date field: a day on which one of the stretches at home, every other week, starts. It says which weeks they are.",
+    "needsReview": ["nl"]
+  },
+  "pattern.start-hint": {
+    "note": "Hint under pattern.start.",
+    "needsReview": ["nl"]
+  },
+  "pattern.from": {
+    "note": "Label of the time of day someone comes home.",
+    "needsReview": ["nl"]
+  },
+  "pattern.to-day": {
+    "note": "Label of the weekday a stretch at home ends on, above a list of weekdays.",
+    "needsReview": ["nl"]
+  },
+  "pattern.to": {
+    "note": "Label of the time of day someone leaves.",
+    "needsReview": ["nl"]
+  },
+  "pattern.to-hint": {
+    "note": "Hint under pattern.to, for the choice of the same days every week: until a time that isn't later than when they come home, they stay overnight.",
+    "needsReview": ["nl"]
+  },
+  "pattern.preview": {
+    "note": "Button: shows the choice in words with the next times it has the member at home, without saving.",
+    "needsReview": ["nl"]
+  },
+  "pattern.set": {
+    "note": "Button: saves when the member is usually at home.",
+    "needsReview": ["nl"]
+  },
+  "pattern.set-done": {
+    "note": "Status message after saving when a member is usually at home.",
+    "needsReview": ["nl"]
+  },
+  "pattern.removed": {
+    "note": "Status message after pattern.remove: they count as at home all the time again.",
+    "needsReview": ["nl"]
+  },
+  "pattern.failed": {
+    "note": "Heading of the error message when when-someone-is-usually-here couldn't be saved or shown.",
+    "needsReview": ["nl"]
+  },
+  "pattern.conflict": {
+    "note": "Error message: someone else saved a change to the same member's pattern after the reader opened the page. “Now” is the section pattern.now above the form.",
+    "needsReview": ["nl"]
+  },
+  "pattern.invalid-kind": {
+    "note": "Error message at pattern.kind.",
+    "needsReview": ["nl"]
+  },
+  "pattern.invalid-days": {
+    "note": "Error message at the weekdays of pattern.on.",
+    "needsReview": ["nl"]
+  },
+  "pattern.invalid-day": {
+    "note": "Error message at a list of weekdays.",
+    "needsReview": ["nl"]
+  },
+  "pattern.invalid-start": {
+    "note": "Error message at pattern.start.",
+    "needsReview": ["nl"]
+  },
+  "pattern.invalid-time": {
+    "note": "Error message at pattern.from.",
+    "needsReview": ["nl"]
+  },
+  "pattern.invalid-to": {
+    "note": "Error message at pattern.to: no time was given, or with it the member would be at home all the time, which needs no pattern.",
+    "needsReview": ["nl"]
+  },
+  "pattern.back": {
+    "note": "Link back to the page of who is away; as its title, availability.title.",
+    "needsReview": ["nl"]
+  },
+  "pattern.days": {
+    "note": "When someone is usually at home, in words. {days} is a list of weekdays, {from} and {to} times of day.",
+    "needsReview": ["nl"]
+  },
+  "pattern.nights": {
+    "note": "As pattern.days, when they stay overnight.",
+    "needsReview": ["nl"]
+  },
+  "pattern.whole-days": {
+    "note": "As pattern.days, for whole days.",
+    "needsReview": ["nl"]
+  },
+  "pattern.week": {
+    "note": "When someone is usually at home, in words, such as “Every week, from Friday 18:00 to Sunday 18:00.”",
+    "needsReview": ["nl"]
+  },
+  "pattern.fortnight": {
+    "note": "As pattern.week, every two weeks.",
+    "needsReview": ["nl"]
+  },
+  "availability.usually-away": {
+    "note": "On the page of who is away, under a member's name: the whole days they usually aren't at home, by the pattern set for them (ADR-0005 §2). {days} is a list of dates and ranges of dates. Everyone in the household sees it.",
     "needsReview": ["nl"]
   },
   "availability.cant-legend": {
@@ -2278,6 +2526,30 @@
     "note": "When undoing a task that was done comes after the end of its plan week (ADR-0006 §4).",
     "needsReview": ["nl"]
   },
+  "plan.waiting": {
+    "note": "On a task in the plan that someone marked done without a connection. It is only in the open page's memory, so closing the page loses it (ADR-0019 §7).",
+    "needsReview": ["nl"]
+  },
+  "plan.waiting-status": {
+    "note": "Said once someone marks {task} done without a connection.",
+    "needsReview": ["nl"]
+  },
+  "plan.leave": {
+    "note": "Asked, with OK and Cancel, when someone goes to another page while tasks they marked done without a connection aren't sent yet (ADR-0019 §7).",
+    "needsReview": ["nl"]
+  },
+  "plan.unsure-title": {
+    "note": "Heading above plan.unsure.",
+    "needsReview": ["nl"]
+  },
+  "plan.unsure": {
+    "note": "When something else on the plan, such as answering a swap, ends in an error or gets no answer while tasks marked done without a connection still wait (ADR-0019 §7).",
+    "needsReview": ["nl"]
+  },
+  "plan.sent": {
+    "note": "Once there is a connection again: {tasks} are the names of the tasks that were sent, one or more.",
+    "needsReview": ["nl"]
+  },
   "plan.undone-already": {
     "note": "When someone else undid the task a moment before the reader tried to.",
     "needsReview": ["nl"]
@@ -2331,15 +2603,15 @@
     "needsReview": ["nl"]
   },
   "balances.history": {
-    "note": "Caption of a member's table of weeks, newest first, each with what it changed their balance by.",
+    "note": "Caption of a member's table of what changed their balance, newest first: weeks, and corrections by a head.",
     "needsReview": ["nl"]
   },
-  "balances.week": {
-    "note": "Column heading: the plan week, such as “12–18 October 2026”.",
+  "balances.when": {
+    "note": "Column heading: the plan week, such as “12–18 October 2026”, or the day a head corrected the balance, with who and why.",
     "needsReview": ["nl"]
   },
   "balances.change": {
-    "note": "Column heading: what that week changed the balance by, in points.",
+    "note": "Column heading: what that week or correction changed the balance by, in points. Also the label of a correction's points before confirming.",
     "needsReview": ["nl"]
   },
   "balances.no-history": {
@@ -2384,6 +2656,10 @@
   },
   "activity.absence-removed": {
     "note": "Activity log entry, after the household started: a head removed days away planned for {subject}, a member without an account. {actor} and {subject} are names, or “a former member”. Never the days. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' when the reader did it to themselves, 'themselves' when {actor} did it to themselves, '*' otherwise (ADR-0018 §5, clarification).",
+    "needsReview": ["nl"]
+  },
+  "activity.pattern-changed": {
+    "note": "Activity log entry, after the household started: a head set, changed or removed when {subject}, a member without an account, is normally at home, acting for them (ADR-0005 §2, ADR-0018 §5). {actor} and {subject} are names, or “a former member”. Never the days or times.",
     "needsReview": ["nl"]
   },
   "activity.unavailable-reported": {
@@ -2516,6 +2792,14 @@
   },
   "notifications.guardianship-ended": {
     "note": "A notification for the other guardians of a child without an account, in the app only: a head made the child's profile an adult's, at 18, which ends their guardianship, said here as household.child-consent does (ADR-0029, ADR-0014 §2, clarification). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted. A link to the household's page.",
+    "needsReview": ["nl"]
+  },
+  "notifications.came-of-age": {
+    "note": "A notification in the list of the household's heads and the child's guardians: a child turned 18, so the app made their profile an adult's, which ends the guardianship (ADR-0010 §7, ADR-0029, ADR-0014 §2, clarification). Parental responsibility is said as in household.child-consent. {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted, so it starts the sentence. A link to the household's page.",
+    "needsReview": ["nl"]
+  },
+  "notifications.came-of-age-elsewhere": {
+    "note": "What a push or an e-mail to a head says for notifications.came-of-age: only that the profile changed, never the age or the birthday, as others may see a lock screen (ADR-0014 §2, §6). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted, so it starts the sentence.",
     "needsReview": ["nl"]
   },
   "email.morning.subject": {
@@ -2668,6 +2952,14 @@
   },
   "notification-settings.guardianship-ended-why": {
     "note": "Why notification-settings.guardianship-ended can't be changed.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.came-of-age": {
+    "note": "A category of notification the account chooses a channel for: notifications.came-of-age (ADR-0014 §2, §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.came-of-age-who": {
+    "note": "Under notification-settings.came-of-age: who gets it. Only heads have the choice of channel; the child's other guardians in the household get it in the app only.",
     "needsReview": ["nl"]
   },
   "notification-settings.security-why": {
@@ -5896,6 +6188,546 @@
   },
   "email.child-took-over.not-you": {
     "note": "What to do if it wasn’t the child. A link to report it can follow.",
+    "needsReview": ["nl"]
+  },
+  "live.done": {
+    "note": "Announced to screen readers only, on the open plan, when someone else marks a task done. {task} is its name, {doers} one or more names, or “you” when someone marked it done for the reader.",
+    "needsReview": ["nl"]
+  },
+  "live.done-several": {
+    "note": "As live.done, for several tasks at once, so {count} is always 2 or more.",
+    "needsReview": ["nl"]
+  },
+  "live.plan-changed": {
+    "note": "Announced to screen readers only, on the open plan, when a plan was published, or tasks changed hands, were added or went. Never what, why or whose doing it was (ADR-0019 §1).",
+    "needsReview": ["nl"]
+  },
+  "live.waiting": {
+    "note": "In a bar at the bottom of an open page, while someone fills in a form on it, has a choice open or has the pointer on a list, when something on it changed or may have (ADR-0019 §4).",
+    "needsReview": ["nl"]
+  },
+  "offline.not-sent": {
+    "note": "At the bottom of any page, when someone sends a form or presses a button of one without a connection. It goes away once there is a connection (ADR-0019 §7).",
+    "needsReview": ["nl"]
+  },
+  "live.load": {
+    "note": "Button in that bar, which loads the page anew without what was filled in.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.page-title": {
+    "note": "Browser tab title of the page where a head corrects a member's balance (ADR-0002 §7). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.title": {
+    "note": "Link at a member's balance, for heads, and the heading of the page it leads to. {name} is the member, who can be the head themselves.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.now": {
+    "note": "The member's balance before a head corrects it. {points} is a balance in words, such as “-80 points”.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.intro": {
+    "note": "What a correction does (ADR-0002 §3, §7), above the form.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.direction": {
+    "note": "Question above two choices: add points to the balance, or take points off it.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.up": {
+    "note": "Choice: the balance goes up, as when work wasn't logged.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.down": {
+    "note": "Choice: the balance goes down, as when work was logged by mistake. Neutral, never a punishment (UI-24).",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.points": {
+    "note": "Label of the number field: how many points to add or take off.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.points-hint": {
+    "note": "Under the number field. {max} is the most points one correction can change.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.reason": {
+    "note": "Question above the five reasons a head picks from, and the label of the picked one before confirming.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.not-logged": {
+    "note": "Reason for a correction, also shown in the member's balance history: they did work that nobody logged.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.logged-by-mistake": {
+    "note": "Reason for a correction, also shown in the balance history. Blames nobody.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.wrong-points": {
+    "note": "Reason for a correction, also shown in the balance history: the work was logged, for the wrong number of points.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.agreed": {
+    "note": "Reason for a correction, also shown in the balance history. 'We' is the household.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.earlier-correction": {
+    "note": "Reason for a correction, also shown in the balance history: an earlier correction was a mistake.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.next": {
+    "note": "Button that shows the balance before and after, without changing anything yet.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.failed": {
+    "note": "Heading of the summary at the top when the form didn't go through.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.check": {
+    "note": "In that summary, above links to the fields that need changing.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.changed": {
+    "note": "In that summary: another head corrected it or a week was counted between seeing the effect and confirming, so the page shows the new effect.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.invalid-direction": {
+    "note": "Problem next to the two choices, when neither was picked.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.invalid-points": {
+    "note": "Problem next to the number field.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.invalid-reason": {
+    "note": "Problem next to the reasons, when none was picked.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.confirm-title": {
+    "note": "Heading above the balance before and after, for the head to confirm.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.before": {
+    "note": "Label of the balance before the correction.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.after": {
+    "note": "Label of the balance after the correction.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.seen": {
+    "note": "Before confirming: who sees the correction (ADR-0002 §7).",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.confirm": {
+    "note": "Button that confirms the correction.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.change": {
+    "note": "Button back to the form, with what was filled in.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.back": {
+    "note": "Link back to the page with every member's balance.",
+    "needsReview": ["nl"]
+  },
+  "correct-balance.done": {
+    "note": "Status on the balances page right after a head confirmed a correction.",
+    "needsReview": ["nl"]
+  },
+  "balances.corrected-by": {
+    "note": "In a balance's history: the head who corrected it. The day is above it and the reason below.",
+    "needsReview": ["nl"]
+  },
+  "balances.corrected-by-you": {
+    "note": "The same, when the reader is that head.",
+    "needsReview": ["nl"]
+  },
+  "balances.corrected-by-former": {
+    "note": "The same, when that head left and didn't choose to appear under their name (ADR-0018 §2).",
+    "needsReview": ["nl"]
+  },
+  "activity.balance-corrected": {
+    "note": "Activity log: a head corrected a member's balance, or their own (ADR-0018 §5). Never by how much or why.",
+    "needsReview": ["nl"]
+  },
+  "whats-new.title": {
+    "note": "Title of the page with new features and improvements, and the link to it on a household's page. Adults only, read when they choose (ADR-0032, ADR-0014 §8).",
+    "needsReview": ["nl"]
+  },
+  "whats-new.page-title": {
+    "note": "Browser title of the page with new features and improvements.",
+    "needsReview": ["nl"]
+  },
+  "whats-new.marker": {
+    "note": "Small marker next to the link “What’s new” (whats-new.title) while there is an entry they haven't seen. Screen readers get whats-new.unread instead.",
+    "needsReview": ["nl"]
+  },
+  "whats-new.unread": {
+    "note": "For screen readers only, right after the link's text “What’s new” (whats-new.title), in place of the marker “New” (whats-new.marker).",
+    "needsReview": ["nl"]
+  },
+  "settings.delete": {
+    "note": "Link on the page with the household’s settings, to the page where its heads delete it (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.page-title": {
+    "note": "Browser tab title of the page where heads delete the household (ADR-0012 §6). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.intro": {
+    "note": "What deleting a household does.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.after": {
+    "note": "What happens after the household closed. The agreement is a parent’s consent to a child’s profile (ADR-0012 §5).",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.only-head": {
+    "note": "When it closes, for the only head, who hasn’t agreed yet.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.last-to-agree": {
+    "note": "When it closes, for the last head to agree.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.others": {
+    "note": "When it closes, before anyone started deleting it. {heads} is a list of names, or one name.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.asked": {
+    "note": "For a head who hasn’t agreed yet, while others haven’t either. {heads} is a list of names, or one name.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.waits": {
+    "note": "For a head who agreed, while others haven’t. {heads} is a list of names, or one name.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.told": {
+    "note": "Above the button that starts deleting the household, when there are other heads.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.untold": {
+    "note": "Above the button that agrees to deleting the household, or that deletes it at once.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.start": {
+    "note": "Button that starts it: the other heads have to agree first.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.start-closes": {
+    "note": "Button for the only head: the household closes at once.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.confirm": {
+    "note": "Button for a head who agrees, while others still have to.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.confirm-closes": {
+    "note": "Button for the last head to agree: the household closes at once.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.cancel": {
+    "note": "Button for any head, while other heads still have to agree.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.agreed": {
+    "note": "Status message right after a head started or confirmed it, while others still have to agree.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.cancelled": {
+    "note": "Status message right after a head cancelled it.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.failed": {
+    "note": "Heading of the message when agreeing or starting didn’t go through.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.changed": {
+    "note": "Under that heading.",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-title": {
+    "note": "Heading on the household’s page, for its heads, while deleting it waits for other heads (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-asked": {
+    "note": "Under that heading, for a head who hasn’t agreed.",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-agreed": {
+    "note": "Under that heading, for a head who agreed.",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-link": {
+    "note": "Link to the page where a head agrees to the deletion or cancels it.",
+    "needsReview": ["nl"]
+  },
+  "home.closed": {
+    "note": "Status message on the start page, right after a head closed the household: by deleting it, or by stepping down when every other head had agreed.",
+    "needsReview": ["nl"]
+  },
+  "leave.intro-agreed": {
+    "note": "On the page for leaving a household, for a head who hasn’t agreed to delete it while every other head has (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "step-down.closes": {
+    "note": "On the page for stepping down as head, for a head who hasn’t agreed to delete the household while every other head has (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "step-down.submit-closes": {
+    "note": "The button in that case.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.agreed": {
+    "note": "On the page to delete an account: what happens to one of its households.",
+    "needsReview": ["nl"]
+  },
+  "notifications.deletion-started": {
+    "note": "Notification to the other heads, in the list, as a push and in the morning e-mail (ADR-0012 §6, ADR-0014 §2).",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-started": {
+    "note": "Activity log entry (ADR-0012 §6, ADR-0018 §5).",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-confirmed": {
+    "note": "Activity log entry: another head started it.",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-cancelled": {
+    "note": "Activity log entry: the household stays.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-household": {
+    "note": "On the security page, when a head was sent there from the page to delete the household.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-household": {
+    "note": "Status message after that.",
+    "needsReview": ["nl"]
+  },
+  "tasks.burden": {
+    "note": "Label of a number field on the page where a head changes a task (ADR-0003 §3c): a factor, 1 for an average task. Hard as in tiring or unpleasant, apart from how long it takes. Also its label in the task's details.",
+    "needsReview": ["nl"]
+  },
+  "tasks.burden-hint": {
+    "note": "Hint under the field tasks.burden. A task's length is counted separately, so the number leaves it out (ADR-0001 §5).",
+    "needsReview": ["nl"]
+  },
+  "tasks.invalid-burden": {
+    "note": "Why the field tasks.burden was refused. Write 0.2 with the decimal mark of the language.",
+    "needsReview": ["nl"]
+  },
+  "activity.approval-changed": {
+    "note": "Activity log entry: a head turned approval of the completed tasks of {subject}, a child, on or off (ADR-0006 §4). While it is on, what they did counts in their balance only once a head approved it. {actor} and {subject} are names, or “a former member”. It doesn't say on or off. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' and 'themselves' when someone did it to themselves, which doesn't happen, '*' otherwise (ADR-0018 §5, clarification).",
+    "needsReview": ["nl"]
+  },
+  "home.closed-title": {
+    "note": "Heading on the start page above the closed households the reader can restore (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "home.deleted-on": {
+    "note": "Under a closed household’s name. {day} is a date with its weekday.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.page-title": {
+    "note": "Browser tab title of the page of a closed household. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.title": {
+    "note": "Heading of that page, for the heads who agreed to delete the household (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "restore-household.intro": {
+    "note": "{day} is a date with its weekday.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.after": {
+    "note": "What restoring does.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.submit": {
+    "note": "The button.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.two-factors": {
+    "note": "In place of the button, for a head without two factors (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
+  "household.restored": {
+    "note": "Status message on the household’s page right after a head restored it.",
+    "needsReview": ["nl"]
+  },
+  "notifications.deletion-restored": {
+    "note": "Notification to the other heads, in the list, as a push and in the morning e-mail (ADR-0012 §6, ADR-0014 §2).",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-restored": {
+    "note": "Activity log entry (ADR-0012 §6, ADR-0018 §5).",
+    "needsReview": ["nl"]
+  },
+  "plan.completed-ask": {
+    "note": "Status after marking a task done, in place of plan.completed, when the question plan.feedback-question shows under the task. {task} is the task's name.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-question": {
+    "note": "Question under a task the reader just did, now and then, never required (ADR-0003 §3b). {task} is the task's name. The answers are plan.feedback-easier, plan.feedback-usual and plan.feedback-harder.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-private": {
+    "note": "Under plan.feedback-question. Nobody else in the household sees the answer or that it was asked, heads included (ADR-0003 §5). Published plans don't change (§4).",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-easier": {
+    "note": "Answer to plan.feedback-question: compared with what the task usually is for the reader.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-usual": {
+    "note": "Answer to plan.feedback-question: about as hard as the task usually is for the reader.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-harder": {
+    "note": "Answer to plan.feedback-question: compared with what the task usually is for the reader.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-skip": {
+    "note": "Button that takes the question plan.feedback-question away without answering. Nothing is kept of it.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-saved": {
+    "note": "Status after answering plan.feedback-question.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-gone": {
+    "note": "Why the answer to plan.feedback-question wasn't saved, under the heading comparisons.not-saved: the task was undone or removed meanwhile. {task} is the task's name.",
+    "needsReview": ["nl"]
+  },
+  "plan.waits": {
+    "note": "Under a task that is done, for the child who did it and for the heads who can approve it: it doesn't count yet (ADR-0006 §4). Others see only that it is done.",
+    "needsReview": ["nl"]
+  },
+  "notifications.completion-waiting": {
+    "note": "A notification for heads: something a child did waits for approval (ADR-0014 §2, ADR-0006 §4). It gathers an hour of them, so it gives no number and names nobody. Pushed, or e-mailed if they chose that. A link to the page where they approve them.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.approvals": {
+    "note": "A category of notification the account chooses a channel for: something a child did waits for a head's approval (ADR-0014 §2, ADR-0006 §4).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.approvals-who": {
+    "note": "Under “A child’s task waits for approval”: who gets it, and how often at most.",
+    "needsReview": ["nl"]
+  },
+  "approvals.page-title": {
+    "note": "Browser tab title of the page where heads approve what children did (ADR-0006 §4). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "approvals.title": {
+    "note": "Heading of that page, and the link to it from the household's page and the plan. Only heads see it, and only once the household has a child.",
+    "needsReview": ["nl"]
+  },
+  "approvals.intro": {
+    "note": "Under the heading: what approval does. Counting is for the balances (ADR-0002 §1).",
+    "needsReview": ["nl"]
+  },
+  "approvals.waiting": {
+    "note": "Heading of the list of completed tasks of children that a head hasn't approved yet, oldest first.",
+    "needsReview": ["nl"]
+  },
+  "approvals.none": {
+    "note": "Instead of that list, when it is empty.",
+    "needsReview": ["nl"]
+  },
+  "approvals.done-by": {
+    "note": "In that list, under a task: who did it, such as 'Kim' or 'you and Kim'. The day it was done is on the line below.",
+    "needsReview": ["nl"]
+  },
+  "approvals.approve": {
+    "note": "Button next to a task in that list: it now counts for the child.",
+    "needsReview": ["nl"]
+  },
+  "approvals.approve-label": {
+    "note": "What screen readers call the Approve button: it starts with approvals.approve, then names the task and the day it was done (weekday, day and month).",
+    "needsReview": ["nl"]
+  },
+  "approvals.not-done": {
+    "note": "Button next to a task in that list, when it wasn't done after all: the task is open again, as with Undo in the plan. Only within the task's week.",
+    "needsReview": ["nl"]
+  },
+  "approvals.not-done-label": {
+    "note": "What screen readers call the Not done button: it starts with approvals.not-done, then names the task and the day it was marked done.",
+    "needsReview": ["nl"]
+  },
+  "approvals.not-done-hint": {
+    "note": "Above that list, when a task in it has the button approvals.not-done, which the quoted words repeat.",
+    "needsReview": ["nl"]
+  },
+  "approvals.approved": {
+    "note": "Shown after a head approved a task.",
+    "needsReview": ["nl"]
+  },
+  "approvals.reopened": {
+    "note": "Shown after a head pressed Not done.",
+    "needsReview": ["nl"]
+  },
+  "approvals.children": {
+    "note": "Heading of the list of the household's children, where a head turns approval on or off for each.",
+    "needsReview": ["nl"]
+  },
+  "approvals.no-children": {
+    "note": "Instead of that list, when the last child left or became an adult.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turn-off-hint": {
+    "note": "Above that list.",
+    "needsReview": ["nl"]
+  },
+  "approvals.is-on": {
+    "note": "Under a child's name in that list.",
+    "needsReview": ["nl"]
+  },
+  "approvals.is-off": {
+    "note": "Under a child's name in that list.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turn-on": {
+    "note": "Button next to a child: from then on, what they do waits for a head's approval.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turn-on-label": {
+    "note": "What screen readers call the Turn on button. {name} is the child.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turn-off": {
+    "note": "Button next to a child: what they do counts at once again.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turn-off-label": {
+    "note": "What screen readers call the Turn off button. {name} is the child.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turned-on": {
+    "note": "Shown after a head turned it on. {name} is the child.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turned-off": {
+    "note": "Shown after a head turned it off. {name} is the child.",
+    "needsReview": ["nl"]
+  },
+  "approvals.failed": {
+    "note": "Heading of the summary when approving a task or marking it as not done didn't go through; the message under it says why.",
+    "needsReview": ["nl"]
+  },
+  "approvals.gone": {
+    "note": "Why, when someone undid the task a moment before the head approved it or pressed Not done.",
+    "needsReview": ["nl"]
+  },
+  "approvals.week-over": {
+    "note": "Why, when Not done comes after the end of the task's week.",
     "needsReview": ["nl"]
   }
 }

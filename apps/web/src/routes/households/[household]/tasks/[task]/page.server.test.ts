@@ -20,6 +20,7 @@ afterAll(() => test.close());
 const vacuum = {
   name: 'Vacuum',
   duration: '30',
+  burden: '1',
   frequency: 'weekly',
   start: '2026-10-12',
   onMiss: 'roll over',
@@ -64,7 +65,10 @@ const founded = async () => {
 
 const opened = async (locals: object, task: string) => {
   try {
-    return await load({ locals, params: { task } } as unknown as Parameters<typeof load>[0]);
+    return await load({
+      locals,
+      params: { task },
+    } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -79,9 +83,11 @@ const saved = async (locals: object, task: string, fields: Record<string, string
   }
   const request = new Request('https://householdr.example.org/', { method: 'POST', body });
   try {
-    return await actions.save({ locals, params: { task }, request } as unknown as Parameters<
-      typeof actions.save
-    >[0]);
+    return await actions.save({
+      locals,
+      params: { task },
+      request,
+    } as unknown as Parameters<typeof actions.save>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -98,6 +104,7 @@ describe('a task’s page (ADR-0001 §2)', () => {
         ...vacuum,
         id: taskId,
         duration: 30,
+        burden: 1,
         everyCount: '',
         everyUnit: 'weeks',
         // Any time that week; set times would start on the day itself, 08:00 to 20:00.
@@ -278,7 +285,7 @@ describe('a task’s page (ADR-0001 §2)', () => {
       data: {
         values: { ...vacuum, duration: '45', version: 2 },
         conflict: {
-          current: { ...vacuum, id: taskId, name: 'Hoover', duration: 30, version: 2 },
+          current: { ...vacuum, id: taskId, name: 'Hoover', duration: 30, burden: 1, version: 2 },
         },
       },
     });
@@ -326,5 +333,27 @@ describe('a task’s page (ADR-0001 §2)', () => {
   it('is not found outside a household', async () => {
     const { taskId } = await founded();
     expect(await opened({ membership: null }, taskId)).toBe(404);
+  });
+});
+
+describe('how hard a task is for the household, on its page (ADR-0003 §3c)', () => {
+  it('shows a head the household’s number, and saves what they make of it', async () => {
+    const { membership, taskId } = await founded();
+    const locals = { membership };
+    expect(await opened(locals, taskId)).toMatchObject({ task: { burden: 1 } });
+    expect(await saved(locals, taskId, { ...vacuum, version: '1', burden: '1.5' })).toEqual({
+      saved: true,
+    });
+    expect(await opened(locals, taskId)).toMatchObject({ task: { burden: 1.5, version: 2 } });
+    const refused = await saved(locals, taskId, { ...vacuum, version: '2', burden: '' });
+    expect(isActionFailure(refused) && refused).toMatchObject({
+      status: 400,
+      data: { invalid: ['burden'], values: { burden: '' } },
+    });
+    const late = await saved(locals, taskId, { ...vacuum, version: '1', burden: '3' });
+    expect(isActionFailure(late) && late).toMatchObject({
+      status: 409,
+      data: { conflict: { current: { burden: 1.5 } }, values: { burden: '3' } },
+    });
   });
 });

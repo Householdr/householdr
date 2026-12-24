@@ -209,11 +209,13 @@ const expectNoChange = async ({ id, session }: Mia, token: string, result: unkno
   expect(await stateOf(id)).toEqual(before);
 };
 
-/** The channels as they were, with an adult's defaults for what only heads get. */
+/** The channels as they were, with an adult's defaults for what no child gets. */
 const ownNow = ({ channels }: SavedPreferences) => ({
   ...channels,
   'plan.drafted': 'push',
+  approvals: 'push',
   head: 'push',
+  'came-of-age': 'push',
 });
 
 describe('a child who takes over their account (ADR-0010 §7)', () => {
@@ -333,8 +335,8 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     const asGuardian = { db, clock, account: child.id, guardian: child.robin.id };
     const chosen = {
       ...{ 'plan.published': 'app', reminders: 'push', 'plan.changed': 'app', swaps: 'app' },
-      ...{ 'plan.drafted': 'app', head: 'app', emailFallback: false },
-      ...{ quietStart: '20:15', quietEnd: '07:30', version: 0 },
+      ...{ 'plan.drafted': 'app', approvals: 'app', head: 'app', 'came-of-age': 'app' },
+      ...{ quietStart: '20:15', quietEnd: '07:30', emailFallback: false, version: 0 },
     };
     expect(await changeNotificationPreferences(asGuardian, chosen)).toEqual({ ok: true });
     const before = await notificationPreferencesOf(asGuardian);

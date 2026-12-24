@@ -94,6 +94,11 @@ export function minutesText(minutes: number, locale: string) {
   }).format(minutes);
 }
 
+/** How hard a task is, as a factor in `locale`, such as “1.5”. */
+export function factorText(factor: number, locale: string) {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(factor);
+}
+
 /** A day of the calendar, `YYYY-MM-DD`, in words in `locale`, such as “12 October 2026”. */
 export function dayText(day: string, locale: string) {
   const [year = Number.NaN, month = Number.NaN, date = Number.NaN] = day.split('-').map(Number);
@@ -166,4 +171,19 @@ export function clockTime(time: string, locale: string) {
   return new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: 'UTC' }).format(
     Date.UTC(2000, 0, 1, hours, minutes),
   );
+}
+
+/**
+ * From `start` to `end` (epoch milliseconds) in `timeZone`, in `locale`, with their weekdays, such
+ * as “Friday 9 October at 18:00 – Sunday 11 October at 18:00”.
+ */
+export function momentsBetween(start: number, end: number, timeZone: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  }).formatRange(start, end);
 }

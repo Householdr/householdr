@@ -1,6 +1,6 @@
 {
-  "id": "cf34b9b4-e964-496c-b294-2e7abdd6e693",
-  "prevId": "6882b70a-dccb-46ab-a34f-0d2a944b34b9",
+  "id": "646f7fb2-0b9c-44f0-86c0-f7cbcc645e3d",
+  "prevId": "6cea765c-a3d8-4470-9b89-dddd5a2e2c45",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -285,7 +285,7 @@
         },
         "activity_log_subject": {
           "name": "activity_log_subject",
-          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked')"
+          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked', 'balance.corrected')"
         },
         "activity_log_set_before_start": {
           "name": "activity_log_set_before_start",
@@ -1603,7 +1603,7 @@
           "name": "week",
           "type": "date",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "change": {
           "name": "change",
@@ -1616,6 +1616,18 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
+        },
+        "corrected_by": {
+          "name": "corrected_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1704,6 +1716,21 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
+        "ledger_entries_corrected_by": {
+          "name": "ledger_entries_corrected_by",
+          "tableFrom": "ledger_entries",
+          "tableTo": "members",
+          "columnsFrom": [
+            "household_id",
+            "corrected_by"
+          ],
+          "columnsTo": [
+            "household_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "ledger_entries_week": {
           "name": "ledger_entries_week",
           "tableFrom": "ledger_entries",
@@ -1737,7 +1764,15 @@
       "checkConstraints": {
         "ledger_entries_kind": {
           "name": "ledger_entries_kind",
-          "value": "\"ledger_entries\".\"kind\" in ('settlement')"
+          "value": "\"ledger_entries\".\"kind\" in ('settlement', 'correction')"
+        },
+        "ledger_entries_correction": {
+          "name": "ledger_entries_correction",
+          "value": "(\"ledger_entries\".\"kind\" = 'settlement') = (\"ledger_entries\".\"week\" is not null)\n        and (\"ledger_entries\".\"kind\" = 'correction') = (\"ledger_entries\".\"corrected_by\" is not null)\n        and (\"ledger_entries\".\"kind\" = 'correction') = (\"ledger_entries\".\"reason\" is not null)"
+        },
+        "ledger_entries_reason": {
+          "name": "ledger_entries_reason",
+          "value": "\"ledger_entries\".\"reason\" in ('not-logged', 'logged-by-mistake', 'wrong-points', 'agreed',\n        'earlier-correction')"
         }
       },
       "isRLSEnabled": false
@@ -2590,12 +2625,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "child_account_id": {
-          "name": "child_account_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "child_name": {
           "name": "child_name",
           "type": "text",
@@ -2672,38 +2701,9 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "parental_consents_child_account": {
-          "name": "parental_consents_child_account",
-          "columns": [
-            {
-              "expression": "child_account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
-        "parental_consents_child_account_id_accounts_id_fk": {
-          "name": "parental_consents_child_account_id_accounts_id_fk",
-          "tableFrom": "parental_consents",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "child_account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
         "parental_consents_given_by_accounts_id_fk": {
           "name": "parental_consents_given_by_accounts_id_fk",
           "tableFrom": "parental_consents",
@@ -4180,89 +4180,6 @@
       },
       "isRLSEnabled": false
     },
-    "auth.account_guardians": {
-      "name": "account_guardians",
-      "schema": "auth",
-      "columns": {
-        "child_id": {
-          "name": "child_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "guardian_id": {
-          "name": "guardian_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "account_guardians_guardian": {
-          "name": "account_guardians_guardian",
-          "columns": [
-            {
-              "expression": "guardian_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "account_guardians_child_id_accounts_id_fk": {
-          "name": "account_guardians_child_id_accounts_id_fk",
-          "tableFrom": "account_guardians",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "child_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "account_guardians_guardian_id_accounts_id_fk": {
-          "name": "account_guardians_guardian_id_accounts_id_fk",
-          "tableFrom": "account_guardians",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "guardian_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "account_guardians_child_id_guardian_id_pk": {
-          "name": "account_guardians_child_id_guardian_id_pk",
-          "columns": [
-            "child_id",
-            "guardian_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "account_guardians_other": {
-          "name": "account_guardians_other",
-          "value": "\"auth\".\"account_guardians\".\"child_id\" <> \"auth\".\"account_guardians\".\"guardian_id\""
-        }
-      },
-      "isRLSEnabled": false
-    },
     "auth.accounts": {
       "name": "accounts",
       "schema": "auth",
@@ -4336,18 +4253,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "managed": {
-          "name": "managed",
-          "type": "boolean",
+        "whats_new_seen": {
+          "name": "whats_new_seen",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": false
-        },
-        "birth_date": {
-          "name": "birth_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
+          "default": 0
         },
         "version": {
           "name": "version",
@@ -4400,10 +4311,6 @@
         "accounts_recovery": {
           "name": "accounts_recovery",
           "value": "(\"auth\".\"accounts\".\"recovered_at\" is null) = (\"auth\".\"accounts\".\"waits_until\" is null)"
-        },
-        "accounts_managed": {
-          "name": "accounts_managed",
-          "value": "not \"auth\".\"accounts\".\"managed\" or (\"auth\".\"accounts\".\"birth_date\" is not null and \"auth\".\"accounts\".\"email\" like '%.invalid'\n        and not \"auth\".\"accounts\".\"email_verified\" and not \"auth\".\"accounts\".\"two_factor_enabled\")"
         }
       },
       "isRLSEnabled": false
@@ -4660,13 +4567,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "for_child": {
-          "name": "for_child",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "browser": {
           "name": "browser",
@@ -5419,30 +5319,9 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "approved_by": {
-          "name": "approved_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
-        "security_records_approved_by": {
-          "name": "security_records_approved_by",
-          "columns": [
-            {
-              "expression": "approved_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "security_records_account": {
           "name": "security_records_account",
           "columns": [
@@ -5494,20 +5373,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "security_records_approved_by_accounts_id_fk": {
-          "name": "security_records_approved_by_accounts_id_fk",
-          "tableFrom": "security_records",
-          "tableTo": "accounts",
-          "schemaTo": "auth",
-          "columnsFrom": [
-            "approved_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5517,10 +5382,6 @@
         "security_records_kind": {
           "name": "security_records_kind",
           "value": "\"auth\".\"security_records\".\"kind\" in ('sign-in', 'device-approval')"
-        },
-        "security_records_approved_by": {
-          "name": "security_records_approved_by",
-          "value": "\"auth\".\"security_records\".\"approved_by\" is null or \"auth\".\"security_records\".\"kind\" = 'device-approval'"
         }
       },
       "isRLSEnabled": false

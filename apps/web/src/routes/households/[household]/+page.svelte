@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { enhance, type SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -31,8 +31,9 @@
   /** The name of the member `id`, for the messages about their invitation. */
   const nameOf = (id: string) => data.members.find((member) => member.id === id)?.name ?? '';
 
-  /** What the last change to an invitation did, for the status message (UI-12). */
+  /** That it was just restored, or what the last change to an invitation did, for the status (UI-12). */
   const invitationStatus = $derived.by(() => {
+    if (data.restored && !form) return m['household.restored']();
     if (data.removed && !form) return m['household.removed']();
     if (data.unlinked && !form) return m['household.unlinked']();
     if (form?.revoked) return m['household.revoked']({ name: nameOf(form.revoked) });
@@ -40,6 +41,16 @@
     if (form?.notInvited) return m['household.not-invitable']();
     return '';
   });
+
+  let membersHeading = $state<HTMLElement>();
+  // After a refusal the page loads again, as without JavaScript (CODE-13): the member may have joined
+  // in the meantime. The button is gone then, so the focus goes to the list's heading (UI-7).
+  const invite: SubmitFunction =
+    () =>
+    async ({ result, update }) => {
+      await update({ refreshAll: true });
+      if (result.status === 404) membersHeading?.focus();
+    };
 
   const proposals = useHeadProposals(
     () => ({ ...data, form }),
@@ -159,6 +170,25 @@
     </section>
   {/if}
 
+  <!-- A head started deleting the household: the others confirm it, or any of them cancels it
+       (ADR-0012 §6, clarification). -->
+  {#if data.deletion}
+    <section aria-labelledby="deletion" class="flex flex-col gap-2 rounded-lg border p-4">
+      <h2 id="deletion" class="text-lg font-semibold">{m['household.deletion-title']()}</h2>
+      <p>
+        {data.deletion.agreed ? m['household.deletion-agreed']() : m['household.deletion-asked']()}
+      </p>
+      {#if data.deletion.mayAct}
+        <a
+          href={resolve('/households/[household]/delete', params)}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['household.deletion-link']()}
+        </a>
+      {/if}
+    </section>
+  {/if}
+
   <!-- Head powers wait for two factors (ADR-0010 §3, ADR-0018 §2), and for 7 days after a recovery
        with a code (ADR-0030 §2). -->
   {#if data.needsTwoFactors && data.waitDays}
@@ -177,6 +207,24 @@
       >
         {m['household.two-factors-link']()}
       </a>
+    </section>
+  {/if}
+
+  <!-- Their first round of the comparison game, until they finish or skip it (ADR-0007 §4). -->
+  {#if data.firstRound}
+    <section aria-labelledby="first-round" class="flex flex-col gap-4 rounded-lg border p-4">
+      <h2 id="first-round" class="text-lg font-semibold">{m['comparisons.title']()}</h2>
+      <p>{m['first-round.offer']()}</p>
+      <Button href={resolve('/households/[household]/comparisons/first', params)} class="w-full">
+        {m['first-round.start']()}
+      </Button>
+      <form
+        method="POST"
+        action="{resolve('/households/[household]/comparisons/first', params)}?/skip"
+        use:enhance
+      >
+        <Button type="submit" variant="outline" class="w-full">{m['first-round.skip']()}</Button>
+      </form>
     </section>
   {/if}
 
@@ -228,7 +276,9 @@
   {/if}
 
   <section aria-labelledby="members" class="flex flex-col gap-4">
-    <h2 id="members" class="text-lg font-semibold">{m['household.members']()}</h2>
+    <h2 id="members" tabindex="-1" bind:this={membersHeading} class="text-lg font-semibold">
+      {m['household.members']()}
+    </h2>
     <p role="status" class="wrap-break-word empty:hidden">{invitationStatus}</p>
     <ul aria-labelledby="members" class="flex flex-col divide-y rounded-lg border">
       {#each data.members as member (member.id)}
@@ -255,11 +305,27 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {member.id === data.you
                 ? m['household.correct-own']()
                 : m['household.correct']({ name: member.name })}
+            </a>
+          {/if}
+
+          <!-- A child without an account plays on this device; heads see only that they did
+               (ADR-0007 §4). -->
+          {#if member.firstRound?.done}
+            <p class="text-sm">{m['first-round.child-done']()}</p>
+          {:else if member.firstRound}
+            <a
+              href={resolve('/households/[household]/members/[member]/comparisons', {
+                household: params.household,
+                member: member.id,
+              })}
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
+            >
+              {m['first-round.child-start']({ name: member.name })}
             </a>
           {/if}
 
@@ -269,7 +335,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['household.propose-head']({ name: member.name })}
             </a>
@@ -295,7 +361,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['household.account']({ name: member.name })}
             </a>
@@ -307,7 +373,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['household.remove']({ name: member.name })}
             </a>
@@ -327,7 +393,7 @@
               </p>
             {/if}
             <div class="flex flex-wrap gap-2">
-              <form method="POST" action="?/invite" use:enhance>
+              <form method="POST" action="?/invite" use:enhance={invite}>
                 <input type="hidden" name="member" value={member.id} />
                 <Button type="submit" variant="outline">
                   {member.invitationDaysLeft === null
@@ -468,6 +534,15 @@
     >
       {m['household.notifications']()}
     </a>
+    <!-- Only for a household with a child that has started: nothing is done before (ADR-0006 §4). -->
+    {#if data.mayApprove}
+      <a
+        href={resolve('/households/[household]/approvals', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['approvals.title']()}
+      </a>
+    {/if}
     {#if data.mayChangeSettings}
       <a
         href={resolve('/households/[household]/settings', params)}
@@ -517,6 +592,25 @@
     {#if data.flags.walkthrough}
       <a href={resolve('/how-it-works')} class="underline underline-offset-4">
         {m['how-it-works.link']()}
+      </a>
+    {/if}
+    {#if data.whatsNew}
+      <!-- Opening it is what makes its entries seen, so it isn't loaded ahead (ADR-0032). -->
+      <a
+        href={resolve('/whats-new')}
+        data-sveltekit-preload-data="off"
+        class="flex min-h-11 items-center gap-2 self-start"
+      >
+        <span class="underline underline-offset-4">{m['whats-new.title']()}</span>
+        {#if data.whatsNew === 'unread'}
+          <span
+            aria-hidden="true"
+            class="inline-block shrink-0 rounded-md bg-primary px-2 py-0.5 text-sm font-medium text-primary-foreground"
+          >
+            {m['whats-new.marker']()}
+          </span>
+          <span class="sr-only">{m['whats-new.unread']()}</span>
+        {/if}
       </a>
     {/if}
     {#if data.mayStepDown}

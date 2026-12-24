@@ -1,4 +1,4 @@
-import { createHousehold } from '@householdr/application';
+import { agreeToDeletion, createHousehold, membership } from '@householdr/application';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { operate } from './operator';
@@ -97,6 +97,34 @@ describe('the operator’s commands', () => {
         lines: [since, expect.stringMatching(/^Nothing has changed/) as string],
       });
     }
+    expect(await run(`${closing} --confirm`)).toEqual({
+      ok: true,
+      lines: [since, 'Closed. It is deleted in 14 days.'],
+    });
+    expect(await run(closing)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
+  });
+
+  it('close for good a household its head deleted, once its 14 days stand still', async () => {
+    const { email, id, household } = await head();
+    const { db, clock } = test.context;
+    const member = await membership({ db, clock }, id, household);
+    if (!member) throw new Error('No member.');
+    const robin = {
+      ...{ db, clock, householdId: household, recentSignIn: true },
+      member: { ...member, twoFactor: true },
+    };
+    expect(await agreeToDeletion(robin, { step: 'start-closes' })).toMatchObject({ closed: true });
+    const closing = `close --household ${household}`;
+    expect(await run(closing)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
+    await run(`suspend --email ${email} --reason lost-access --case 10 --confirm`);
+    const since = expect.stringMatching(/^Closed, and its 14 days stand still since 2/) as string;
+    expect(await run(closing)).toEqual({
+      ok: true,
+      lines: [
+        since,
+        'Nothing has changed. Add --confirm to close it for good: it is deleted 14 days later.',
+      ],
+    });
     expect(await run(`${closing} --confirm`)).toEqual({
       ok: true,
       lines: [since, 'Closed. It is deleted in 14 days.'],

@@ -10,14 +10,16 @@
 
   /**
    * A task in a week's plan: its day, its points for the reader, and why (ADR-0007 §5); once done,
-   * by whom, on which day, and undoing it; while it can be, choosing who did it (ADR-0006 §4). The
-   * reader's own task has a box at the end of its name that ticks it done with one tap, or unticks
-   * it to undo it. A head can give it to someone else while it can be moved (ADR-0006 §2–§3), and
-   * whoever may offers it in a swap (ADR-0002 §5).
+   * by whom, on which day, whether it waits for approval, and undoing it; while it can be, choosing
+   * who did it (ADR-0006 §4). The reader's own task has a box at the end of its name that ticks it
+   * done with one tap, or unticks it to undo it. A head can give it to someone else while it can be
+   * moved (ADR-0006 §2–§3), and whoever may offers it in a swap (ADR-0002 §5).
    */
   let {
     item,
     submit,
+    takeBack,
+    skipFeedback,
   }: {
     item: ShownItem;
     /**
@@ -25,9 +27,19 @@
      * that is there once it went through (UI-7).
      */
     submit?: (...targets: string[]) => SubmitFunction;
+    /** Takes back that `occurrence` was marked done without a connection, then moves the focus. */
+    takeBack: (occurrence: string, ...targets: string[]) => Promise<void>;
+    /** Takes away the question how it was, then moves the focus as `submit` does (UI-7). */
+    skipFeedback?: (completion: string, ...targets: string[]) => void;
   } = $props();
 
   const { key } = $derived(item);
+  // Whether each choice is open: when it has something to say, and as its reader leaves it. Only a
+  // change of the first closes or opens it for them, not every load of the plan (ADR-0019 §4).
+  const choiceProblem = $derived(Boolean(item.complete?.problem));
+  let choosing = $derived(choiceProblem);
+  const moveWarning = $derived(Boolean(item.move?.warning));
+  let moving = $derived(moveWarning);
   /** Once it is done: the box, Undo, or what says who did it. Once undone: the box, or the choice. */
   const afterDone = $derived([`${key}-check`, `${key}-undo`, `${key}-done`]);
   const afterUndo = $derived([`${key}-check`, `${key}-summary`]);
@@ -37,14 +49,19 @@
   const afterSwap = $derived([`${key}-swap-summary`]);
 </script>
 
-<li class="flex flex-col gap-2 p-4">
-  <div class="flex items-start justify-between gap-3">
-    <span class="font-medium wrap-break-word">{item.task}</span>
+<li class="@container flex flex-col gap-2 p-4">
+  <!-- Side by side only where there is room: with large text on a small screen, the button goes below
+       the name, and each value below its label (UI-16). -->
+  <div
+    class="flex flex-col @min-[14rem]:flex-row @min-[14rem]:items-start @min-[14rem]:justify-between @min-[14rem]:gap-3"
+  >
+    <span class="min-w-0 font-medium wrap-break-word">{item.task}</span>
     {#if item.check && submit}
       {@const check = item.check}
       <form
         method="POST"
         action={check.action === 'undo' ? '?/undo' : '?/complete'}
+        data-send-anyway={check.action === 'undo' ? undefined : ''}
         use:enhance={submit(...(check.action === 'undo' ? afterUndo : afterDone))}
       >
         <input type="hidden" name="occurrence" value={item.occurrence} />
@@ -64,7 +81,7 @@
           aria-checked={check.checked}
           aria-label={check.label}
           disabled={check.action === null}
-          class="-me-2 -mt-2.5 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default disabled:opacity-70"
+          class="-ms-2 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default disabled:opacity-70 @min-[14rem]:ms-0 @min-[14rem]:-me-2 @min-[14rem]:-mt-2.5"
         >
           {m['plan.done-button']()}
           <span
@@ -90,7 +107,7 @@
       </form>
     {/if}
   </div>
-  <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+  <dl class="grid grid-cols-1 gap-x-3 gap-y-1 text-sm @min-[14rem]:grid-cols-[auto_minmax(0,1fr)]">
     <dt class="text-muted-foreground">{m['plan.day']()}</dt>
     <dd>
       {#if item.anyDay}
@@ -120,6 +137,10 @@
     {#if item.done.loggedBy}
       <p class="text-sm wrap-break-word text-muted-foreground">{item.done.loggedBy}</p>
     {/if}
+    {#if item.done.waits}
+      <!-- Only for the child who did it, and heads who can approve it (ADR-0006 §4). -->
+      <p class="text-sm wrap-break-word">{m['plan.waits']()}</p>
+    {/if}
     {#if item.done.undo && !item.check && submit}
       <form method="POST" action="?/undo" use:enhance={submit(...afterUndo)}>
         <input type="hidden" name="occurrence" value={item.occurrence} />
@@ -131,9 +152,66 @@
     {/if}
   {/if}
 
+  {#if item.waiting}
+    {#if !item.waiting.sent}
+      <p class="font-medium wrap-break-word">{m['plan.waiting']()}</p>
+    {/if}
+    {#if item.waiting.undo}
+      <Button
+        id="{key}-undo"
+        type="button"
+        variant="outline"
+        class="self-start"
+        aria-label={item.waiting.undo}
+        onclick={() => takeBack(item.occurrence, ...afterUndo, `${key}-undo`)}
+      >
+        {m['plan.undo']()}
+      </Button>
+    {/if}
+  {/if}
+
+  {#if item.feedback && submit}
+    {@const { completion, question } = item.feedback}
+    <!-- Optional, and only right after doing it: it is gone once the page is opened again
+         (ADR-0003 §3b). -->
+    <div role="group" aria-labelledby="{key}-feedback" class="flex flex-col gap-2">
+      <p id="{key}-feedback" class="font-medium wrap-break-word">{question}</p>
+      <p class="text-sm text-muted-foreground">{m['plan.feedback-private']()}</p>
+      <form
+        method="POST"
+        action="?/feedback"
+        use:enhance={submit(...afterDone)}
+        class="flex flex-wrap gap-2"
+      >
+        <input type="hidden" name="occurrence" value={item.occurrence} />
+        <input type="hidden" name="completion" value={completion} />
+        <Button type="submit" name="answer" value="easier" variant="outline">
+          {m['plan.feedback-easier']()}
+        </Button>
+        <Button type="submit" name="answer" value="about right" variant="outline">
+          {m['plan.feedback-usual']()}
+        </Button>
+        <Button type="submit" name="answer" value="harder" variant="outline">
+          {m['plan.feedback-harder']()}
+        </Button>
+      </form>
+      <!-- Sends nothing: without JavaScript, it opens the plan again (CODE-13). -->
+      <form
+        method="GET"
+        onsubmit={(event) => {
+          if (!skipFeedback) return;
+          event.preventDefault();
+          skipFeedback(completion, ...afterDone);
+        }}
+      >
+        <Button type="submit" variant="ghost">{m['plan.feedback-skip']()}</Button>
+      </form>
+    </div>
+  {/if}
+
   {#if item.complete && submit}
     <!-- Open when the choice needs changing, so the problem shows next to it (UI-10). -->
-    <details open={item.complete.problem !== null}>
+    <details bind:open={choosing}>
       <!-- Its own marker shows it opens, not leaves, and the padding makes it 44 px high (UI-8). -->
       <summary id="{key}-summary" class="min-h-11 cursor-pointer py-2.5 wrap-break-word">
         {item.complete.summary}
@@ -141,6 +219,7 @@
       <form
         method="POST"
         action="?/completeBy"
+        data-send-anyway
         use:enhance={submit(...afterDone)}
         class="flex flex-col gap-4 pt-2"
       >
@@ -163,7 +242,7 @@
                 checked={choice.checked}
                 class="size-5 shrink-0 accent-primary"
               />
-              <span class="wrap-break-word">{choice.name}</span>
+              <span class="min-w-0 wrap-break-word">{choice.name}</span>
             </label>
           {/each}
         </fieldset>
@@ -177,7 +256,7 @@
   {#if item.move && submit}
     {@const { warning } = item.move}
     <!-- Open with the warning, so going ahead is next to it (UI-10). -->
-    <details open={warning !== null}>
+    <details bind:open={moving}>
       <!-- Its own marker shows it opens, not leaves, and the padding makes it 44 px high (UI-8). -->
       <summary id="{key}-move-summary" class="min-h-11 cursor-pointer py-2.5 wrap-break-word">
         {m['plan.move']()}
@@ -230,7 +309,7 @@
                 required
                 class="size-5 shrink-0 accent-primary"
               />
-              <span class="wrap-break-word">{choice.name}</span>
+              <span class="min-w-0 wrap-break-word">{choice.name}</span>
             </label>
           {/each}
         </fieldset>

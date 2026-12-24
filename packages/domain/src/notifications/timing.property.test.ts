@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   emailTime,
   gatheredAt,
-  joinsChanges,
+  joinsGathering,
   netChanges,
   pushTime,
   reminderTime,
@@ -73,18 +73,25 @@ describe('emailTime invariants (ADR-0014 §5, clarification)', () => {
 });
 
 describe('coalescing invariants (ADR-0014 §4, clarification)', () => {
-  it('gathers changes for 5 minutes from the first, never before it', async () => {
-    const offset = fc.integer({ min: -10 * 60_000, max: 10 * 60_000 });
-    await fc.assert(
-      fc.property(moment, offset, (first, ms) => {
-        const at = first.add({ milliseconds: ms });
-        expect(joinsChanges(first, at)).toBe(ms >= 0 && ms < 5 * 60_000);
-        expect(gatheredAt(first).since(first).total('minutes')).toBe(5);
-        // A change that doesn't join starts a notification of its own, which it joins.
-        expect(joinsChanges(at, at)).toBe(true);
-      }),
-    );
-  });
+  it.each([
+    ['plan.changed', 5],
+    ['completion.waiting', 60],
+  ] as const)(
+    'gathers %s for %i minutes from the first, never before it',
+    async (kind, minutes) => {
+      const length = minutes * 60_000;
+      const offset = fc.integer({ min: -2 * length, max: 2 * length });
+      await fc.assert(
+        fc.property(moment, offset, (first, ms) => {
+          const at = first.add({ milliseconds: ms });
+          expect(joinsGathering(kind, first, at)).toBe(ms >= 0 && ms < length);
+          expect(gatheredAt(kind, first).since(first).total('minutes')).toBe(minutes);
+          // What doesn't join starts a notification of its own, which it joins.
+          expect(joinsGathering(kind, at, at)).toBe(true);
+        }),
+      );
+    },
+  );
 });
 
 describe('net changes invariants (ADR-0014 §4, clarification)', () => {

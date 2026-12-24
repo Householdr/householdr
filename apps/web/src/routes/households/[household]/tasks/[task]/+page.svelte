@@ -23,6 +23,7 @@
     form?.values ?? {
       ...data.task,
       duration: String(data.task.duration),
+      burden: String(data.task.burden),
       // It keeps the dates it has, until another task's are chosen (ADR-0004 §1).
       sharedWith: '',
       ownDates: '',
@@ -73,7 +74,6 @@
       {problems}
       starts={data.starts}
       dates={data.dates}
-      seasons={data.flags['schedule-seasons']}
       today={data.today}
       shareable={data.shareable}
       sharesWith={data.task.sharedWith}

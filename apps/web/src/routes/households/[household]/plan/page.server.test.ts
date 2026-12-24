@@ -1,11 +1,14 @@
 import {
   addAdult,
+  addChild,
   addTask,
   createHousehold,
   draftPlan,
   editTask,
+  feedbackAsked,
   membership,
   publishPlan,
+  setApproval,
   taskToEdit,
 } from '@householdr/application';
 import { followTemplate } from '@householdr/application/testing';
@@ -20,6 +23,11 @@ import { actions, load } from './+page.server';
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
+// Which completions are asked about is drawn (ADR-0003 §3b): here none is, unless a test says so.
+vi.mock('@householdr/application', async (original) => ({
+  ...(await original<typeof import('@householdr/application')>()),
+  feedbackAsked: vi.fn(() => Promise.resolve(false)),
+}));
 beforeAll(async () => {
   test = await testSignInContext();
 });
@@ -80,7 +88,9 @@ const asAdult = ({ householdId, member }: Membership) => ({
 
 const opened = async (locals: object) => {
   try {
-    return await load({ locals } as unknown as Parameters<typeof load>[0]);
+    return await load({ locals: { flags: {}, ...locals } } as unknown as Parameters<
+      typeof load
+    >[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -113,6 +123,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
   it('shows a head next week’s draft, with when it is published and why each task went where', async () => {
     const membership = await drafted();
     expect(await opened({ membership })).toEqual({
+      live: ['completion', 'plan', 'draft', 'household'],
       household: 'Ash Lane',
       timeZone: 'Europe/Brussels',
       thisWeek: null,
@@ -297,7 +308,7 @@ const published = async () => {
 
 /** Sends the plan's form `action` with `fields`; a field given a list is sent once per value. */
 const send = async (
-  action: 'complete' | 'completeBy' | 'undo',
+  action: 'complete' | 'completeBy' | 'undo' | 'feedback',
   locals: object,
   fields: Record<string, string | string[]>,
 ) => {
@@ -456,6 +467,47 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
 });
 
 describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
+  it('takes one kept without a connection only from whoever made it (ADR-0019 §7)', async () => {
+    const { head } = await published();
+    const locals = { membership: head, flags: {} };
+    const [item] = await itemsOf(locals, 'Robin');
+    if (!item) throw new Error('Nothing for Robin');
+    const { occurrence } = item;
+    const doer = head.member.id;
+    // Made by someone else, who was signed in on this device before.
+    const by = '00000000-0000-4000-8000-000000000000';
+    expect(await send('complete', locals, { occurrence, by })).toBe(403);
+    expect(await send('completeBy', locals, { occurrence, doer, by })).toBe(403);
+    expect((await itemsOf(locals, 'Robin'))[0]?.completion).toBeNull();
+    const own = { occurrence, by: head.member.id };
+    expect(await send('complete', locals, own)).toEqual({ occurrence, completed: true });
+    // Sent again, as when the answer was lost, it changes nothing.
+    expect(await send('complete', locals, own)).toEqual({ occurrence, completed: true });
+  });
+
+  it('says that a child’s waits for approval, once that is released (CODE-20)', async () => {
+    const { head } = await published();
+    const { db, clock } = test.context;
+    const context = { db, clock, ...head };
+    const lou = await addChild(
+      { ...context, consentText: { text: 'I agree.', language: 'en' } },
+      { name: 'Lou', birthDate: '2016-03-01', consent: true },
+    );
+    if (!lou.ok) throw new Error('No Lou');
+    await setApproval(context, { member: lou.memberId, on: true });
+    const [item] = await itemsOf({ membership: head }, 'Robin');
+    const occurrence = item?.occurrence ?? '';
+    const membership = { ...head, member: { ...head.member, twoFactor: false } };
+    await send('completeBy', { membership }, { occurrence, doer: lou.memberId });
+    const waits = async (approval: boolean) => {
+      const flags = { 'child-approval': approval };
+      const items = await itemsOf({ flags, membership: head }, 'Robin');
+      return items.find((i) => i.occurrence === occurrence)?.completion?.waits;
+    };
+    expect(await waits(true)).toBe(true);
+    expect(await waits(false)).toBe(false);
+  });
+
   it('lets a member mark their own done with one tap, and undo it', async () => {
     const { head } = await published();
     const locals = { membership: head };
@@ -592,5 +644,52 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
       expect(await send(action, { membership: null }, { occurrence })).toBe(404);
     }
     for (const swap of [propose, answer]) expect(await swap({ membership: null }, {})).toBe(404);
+  });
+});
+
+describe('how a task was, after doing it (ADR-0003 §3b)', () => {
+  const robins = async () => {
+    const { head } = await published();
+    const locals = { membership: head };
+    const [item] = await itemsOf(locals, 'Robin');
+    if (!item) throw new Error('Nothing for Robin');
+    return { locals, occurrence: item.occurrence };
+  };
+
+  it('asks whoever just did it, in the answer to their form only, and saves what they say', async () => {
+    const { locals, occurrence } = await robins();
+    vi.mocked(feedbackAsked).mockResolvedValueOnce(true);
+    const done = await send('complete', locals, { occurrence });
+    const [item] = await itemsOf(locals, 'Robin');
+    const completion = item?.completion?.id ?? '';
+    expect(done).toEqual({ occurrence, completed: true, ask: completion });
+    expect(feedbackAsked).toHaveBeenLastCalledWith(
+      expect.objectContaining({ member: locals.membership.member }),
+      completion,
+    );
+    // The page itself says nothing of it, to them or to anyone.
+    expect(JSON.stringify(await opened(locals))).not.toMatch(/"ask"|feedback/i);
+    const fields = { occurrence, completion, answer: 'harder' };
+    expect(await send('feedback', locals, fields)).toEqual({ occurrence, answeredFeedback: true });
+    expect(JSON.stringify(await opened(locals))).not.toMatch(/harder|feedback/i);
+    expect(await send('feedback', locals, { ...fields, answer: 'awful' })).toBe(400);
+    await send('undo', locals, { occurrence, completion });
+    const gone = await send('feedback', locals, fields);
+    expect(isActionFailure(gone) && gone).toMatchObject({
+      status: 409,
+      data: { occurrence, problem: 'feedback-gone' },
+    });
+  });
+
+  it('asks nothing about a completion that isn’t drawn', async () => {
+    const { locals, occurrence } = await robins();
+    expect(await send('complete', locals, { occurrence })).toEqual({ occurrence, completed: true });
+  });
+
+  it('is forbidden to a profile, and not found outside a household', async () => {
+    const { head } = await published();
+    const profile = { ...head, member: { ...head.member, hasAccount: false } };
+    expect(await send('feedback', { membership: profile }, {})).toBe(403);
+    expect(await send('feedback', { membership: null }, {})).toBe(404);
   });
 });

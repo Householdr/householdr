@@ -7,6 +7,7 @@ import {
   completionCredits,
   completions,
   credentials,
+  feedback,
   headProposals,
   households,
   inHousehold,
@@ -61,7 +62,7 @@ afterAll(() => close());
  */
 const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.accounts': {
-    in: 'name email email_verified managed birth_date culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until created_at',
+    in: 'name email email_verified managed birth_date culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at',
     out: 'id image version updated_at',
     why: 'an id, always empty, and how updates are made',
   },
@@ -145,11 +146,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.households': {
     in: 'name',
-    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at draft_hours publish_hours rebalance version',
+    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at deletion_stopped_at deletion_stood_still draft_hours publish_hours rebalance version',
     why: 'the household’s settings, not the person’s',
   },
   'public.members': {
-    in: 'name role birth_date share_percent joined_at left_at shows_name named_head corrected_before_start',
+    in: 'name role birth_date share_percent joined_at left_at shows_name named_head agreed_to_delete corrected_before_start first_round_over needs_approval',
     out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after version',
     why: 'ids, that they had this account, when an earlier one was unlinked, what the worker has still to do, and how updates are made',
   },
@@ -173,6 +174,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: 'id household_id member_id',
     why: 'ids',
   },
+  'public.availability_patterns': {
+    in: 'kind days start to_day from_time to_time first_day last_day',
+    out: 'id household_id member_id',
+    why: 'ids',
+  },
   'public.absences': { in: 'first_day last_day', out: 'id household_id member_id', why: 'ids' },
   'public.unavailabilities': {
     in: 'starts_at ends_at',
@@ -186,8 +192,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.assignments': {
     in: 'plan_id occurrence_id window_start window_end cost reason',
-    out: 'id household_id member_id unassigned_cause unlisted_on version',
-    why: 'ids, nobody’s work, what the worker has still to do, and how updates are made',
+    out: 'id household_id member_id charged_cost unassigned_cause unlisted_on version',
+    why: 'ids, what it cost another member, nobody’s work, what the worker has still to do, and how updates are made',
   },
   'public.completions': {
     in: 'occurrence_id logged_by at',
@@ -195,7 +201,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'ids',
   },
   'public.completion_credits': {
-    in: 'member_id points',
+    in: 'member_id points approval',
     out: 'id household_id completion_id',
     why: 'ids',
   },
@@ -210,7 +216,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'ids',
   },
   'public.ledger_entries': {
-    in: 'kind week change at',
+    in: 'kind week change at corrected_by reason',
     out: 'id household_id member_id',
     why: 'ids',
   },
@@ -218,6 +224,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     in: 'harder_task_id easier_task_id answered_at',
     out: 'id household_id member_id',
     why: 'ids',
+  },
+  'public.feedback': {
+    in: 'completion_id answer answered_at',
+    out: 'id household_id member_id estimate',
+    why: 'ids, and where the estimate stood then, which only the fit needs',
   },
   'public.notifications': {
     in: 'kind at week',
@@ -299,7 +310,11 @@ interface Membership {
   completions: unknown[];
   activity: unknown[];
   swaps: unknown[];
-  burdens: { answers: unknown[]; estimates: { task: string; burden: number }[] };
+  burdens: {
+    answers: unknown[];
+    feedback: unknown[];
+    estimates: { task: string; burden: number }[];
+  };
 }
 
 /** A catalogue task's name in words, as the worker says it. */
@@ -429,6 +444,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         birthDate: null,
         culture: 'en-BE',
         terms: { version: '2026-10-01', acceptedAt: then },
+        whatsNewSeen: 0,
         createdAt: then,
       },
       guardianOf: [],
@@ -502,6 +518,12 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     await h.share(h.alex, 60);
     await h.temporaryShare(h.alex, '2026-11-02', '2026-11-08', 30);
     await h.absent(h.alex, '2026-12-24', '2026-12-26');
+    const evening = Temporal.PlainTime.from('18:00');
+    await h.usually(
+      h.alex,
+      { kind: 'week', fromDay: 5, from: evening, toDay: 7, to: evening },
+      '2026-10-08',
+    );
     const windows = await h.sinceLastDone('Windows', 45, { count: 3, unit: 'weeks' }, '2026-10-12');
     await h.oneOff('Fix the shelf', 30, '2026-10-20', { deadline: '2026-10-22' });
     await h.inIt(async (tx) => {
@@ -516,9 +538,25 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
       await tx
         .insert(comparisons)
         .values({ ...own, harderTaskId: windows, easierTaskId: h.dishes, answeredAt: at });
-      await tx
-        .insert(ledgerEntries)
-        .values({ ...own, kind: 'settlement', week: thisWeek, change: 12.5, at });
+      const [done] = await tx.select({ id: completions.id }).from(completions);
+      await tx.insert(feedback).values({
+        ...own,
+        completionId: done?.id ?? '',
+        answer: 'harder',
+        estimate: 0,
+        answeredAt: at,
+      });
+      await tx.insert(ledgerEntries).values([
+        { ...own, kind: 'settlement', week: thisWeek, change: 12.5, at },
+        {
+          ...own,
+          kind: 'correction',
+          change: -30,
+          at: new Date('2026-10-09T08:00:00Z'),
+          correctedBy: h.robin,
+          reason: 'agreed',
+        },
+      ]);
       const { rows } = await tx.execute<{ id: string }>(
         sql`select id from assignments where occurrence_id = ${h.second}`,
       );
@@ -552,6 +590,18 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         changes: [{ fromWeek: '2026-10-12', percent: 60 }],
         temporary: [{ firstDay: '2026-11-02', lastDay: '2026-11-08', percent: 30 }],
       },
+      patterns: [
+        {
+          kind: 'week',
+          days: [5],
+          start: null,
+          toDay: 7,
+          fromTime: '18:00:00',
+          toTime: '18:00:00',
+          firstDay: '2026-10-08',
+          lastDay: null,
+        },
+      ],
       absences: [{ firstDay: '2026-12-24', lastDay: '2026-12-26' }],
       unavailable: [{ firstDay: '2026-10-08', lastDay: '2026-10-08' }],
       headProposals: [{ from: { name: 'Robin' }, to: { me: true }, stepsDown: true }],
@@ -579,8 +629,20 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
           answeredAt: '2026-10-08',
         },
       ],
-      ledger: [{ kind: 'settlement', week: thisWeek, points: 12.5, postedAt: '2026-10-08' }],
-      burdens: { answers: [{ harder: 'Windows', easier: 'Dishes', answeredAt: then }] },
+      ledger: [
+        { kind: 'settlement', week: thisWeek, points: 12.5, postedAt: '2026-10-08' },
+        {
+          kind: 'correction',
+          points: -30,
+          postedAt: '2026-10-09',
+          by: { name: 'Robin' },
+          reason: 'agreed',
+        },
+      ],
+      burdens: {
+        answers: [{ harder: 'Windows', easier: 'Dishes', answeredAt: then }],
+        feedback: [{ task: 'Dishes', answer: 'harder', answeredAt: then }],
+      },
       notifications: [{ kind: 'plan.published', week: thisWeek, at: '2026-10-08' }],
     });
     // The dishes from Thursday to Sunday, in this week's plan.
@@ -806,9 +868,11 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         loggedBy: { me: true },
         doneBy: [{ name: 'Robin' }],
         points: null,
+        // Whether a head still has to approve it isn't theirs to know either.
+        waitsForApproval: null,
       },
     ]);
-    expect(membership?.burdens).toMatchObject({ answers: [] });
+    expect(membership?.burdens).toMatchObject({ answers: [], feedback: [] });
     const text = JSON.stringify(file.households);
     for (const theirs of ['robin-', '"percent":3', '2027-02', '98.75', '06:07', '08:11']) {
       expect(text).not.toContain(theirs);
@@ -1011,7 +1075,7 @@ describe('a household the account has left (ADR-0018 §2, clarification)', () =>
             leftOn: '2026-10-08',
             shownAs: 'former member',
             completions: [{ task: 'Dishes', loggedBy: { me: true }, doneBy: [{ me: true }] }],
-            burdens: { answers: [], estimates: [] },
+            burdens: { answers: [], feedback: [], estimates: [] },
             activity: [],
           },
         ],

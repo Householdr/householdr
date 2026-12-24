@@ -17,21 +17,34 @@ export const notificationCategories = [
   'plan.changed',
   'swaps',
   'plan.drafted',
+  'approvals',
   'head',
+  'came-of-age',
 ] as const;
 export type NotificationCategory = (typeof notificationCategories)[number];
 
 /**
- * A kind of notification whose channels the member chooses (ADR-0014 §2, §3). The others keep the
- * catalogue's: that a member is no longer in the household is in heads' lists only, never pushed
- * or e-mailed, so that leaving stays quiet (ADR-0018 §8), and so is the end of a guardianship in
- * the guardians' (§2, clarification).
+ * The kinds whose channels the member doesn't choose, with the catalogue's (ADR-0014 §2, §3): that
+ * a member is no longer in the household is in heads' lists only, never pushed or e-mailed, so
+ * that leaving stays quiet (ADR-0018 §8), and so is the end of a guardianship in the guardians' (§2,
+ * clarification); that a head started deleting the household or restored
+ * it always reaches the other heads.
  */
-export type ChosenKind = Exclude<NotificationKind, 'membership.ended' | 'guardianship.ended'>;
+const fixedChannels = {
+  'membership.ended': 'app',
+  'guardianship.ended': 'app',
+  'deletion.started': 'push-and-email',
+  'deletion.restored': 'push-and-email',
+} as const satisfies Partial<Record<NotificationKind, ChannelChoice>>;
+
+const isFixed = (kind: NotificationKind): kind is keyof typeof fixedChannels =>
+  kind in fixedChannels;
+
+/** A kind of notification whose channels the member chooses (ADR-0014 §2, §3). */
+export type ChosenKind = Exclude<NotificationKind, keyof typeof fixedChannels>;
 
 /** Whether the member chooses how they get notifications of `kind`. */
-export const isChosen = (kind: NotificationKind): kind is ChosenKind =>
-  kind !== 'membership.ended' && kind !== 'guardianship.ended';
+export const isChosen = (kind: NotificationKind): kind is ChosenKind => !isFixed(kind);
 
 /** The category of each kind of notification the member chooses for: its row of the catalogue. */
 const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {
@@ -44,9 +57,11 @@ const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {
   'swap.accepted': 'swaps',
   'swap.declined': 'swaps',
   'swap.closed': 'swaps',
+  'completion.waiting': 'approvals',
   // The row of being asked to become head, or named head (ADR-0014 §2).
   'head.named': 'head',
   'head.proposed': 'head',
+  'member.came-of-age': 'came-of-age',
 };
 
 /** The category a notification of `kind` is chosen by. */
@@ -59,7 +74,9 @@ const defaultChannels: Readonly<Record<NotificationCategory, ChannelChoice>> = {
   'plan.changed': 'push',
   swaps: 'push',
   'plan.drafted': 'push',
+  approvals: 'push',
   head: 'push',
+  'came-of-age': 'push',
 };
 
 /**
@@ -100,7 +117,9 @@ export const managedPreferences: Readonly<NotificationPreferences> = {
     'plan.changed': 'app',
     swaps: 'app',
     'plan.drafted': 'app',
+    approvals: 'app',
     head: 'app',
+    'came-of-age': 'app',
   },
   quietHours: defaultPreferences.quietHours,
   emailFallback: false,
@@ -109,11 +128,16 @@ export const managedPreferences: Readonly<NotificationPreferences> = {
 /** The choices a guardian has for a child's managed account (ADR-0014 §3). */
 export const managedChannelChoices = ['push', 'app'] as const satisfies ChannelChoice[];
 
-/** The categories only heads get, so a child never does (ADR-0014 §2). */
-const forHeads: readonly NotificationCategory[] = ['plan.drafted', 'head'];
+/** The categories only heads or guardians get, so a child never does (ADR-0014 §2). */
+const neverChildren: readonly NotificationCategory[] = [
+  'plan.drafted',
+  'approvals',
+  'head',
+  'came-of-age',
+];
 
 /** The categories a child can get, which their guardian chooses for (ADR-0014 §2, §3). */
-export const managedCategories = notificationCategories.filter((c) => !forHeads.includes(c));
+export const managedCategories = notificationCategories.filter((c) => !neverChildren.includes(c));
 
 /**
  * The account's channel for each category: what it chose, and the one in `defaults` for any
@@ -126,6 +150,12 @@ export function channelsWith(
 ): Record<NotificationCategory, ChannelChoice> {
   return { ...channels, ...chosen };
 }
+
+/** How a member with `channels` gets a notification of `kind`: as they chose, or the catalogue says. */
+export const choiceFor = (
+  kind: NotificationKind,
+  channels: Readonly<Record<NotificationCategory, ChannelChoice>>,
+): ChannelChoice => (isFixed(kind) ? fixedChannels[kind] : channels[categoryOf(kind)]);
 
 /**
  * Whether quiet hours can be kept: a start and an end that differ, since equal times could mean

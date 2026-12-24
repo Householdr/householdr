@@ -16,11 +16,10 @@ import {
   type Transaction,
 } from '@householdr/db';
 import {
-  categoryOf,
   channelsFor,
+  choiceFor,
   emailTime,
   householdDate,
-  isChosen,
   isTooLate,
   listedInMorning,
   mornings,
@@ -378,10 +377,8 @@ export async function prepareMorningEmail(
       // no address of its own (§3, clarification).
       !account.suspended &&
       to !== null &&
-      // One the catalogue keeps in the app is never e-mailed (ADR-0018 §8).
-      isChosen(kind) &&
       channelsFor(kind, {
-        choice: preferences.channels[categoryOf(kind)],
+        choice: choiceFor(kind, preferences.channels),
         child: member.role === 'child',
         hasPush,
         emailFallback: preferences.emailFallback,

@@ -27,6 +27,7 @@ import { and, eq, exists, isNull, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf, type Planning } from '../plans/planning';
 import type { Clock } from '../ports';
+import { headsOf } from './closing';
 import type { HouseholdContext, HouseholdsContext } from './context';
 import { isCurrentMember } from './former-members';
 import { isInvitable, type InvitingChildren } from './invitations';
@@ -224,6 +225,11 @@ type ViewHouseholdResult =
         stepsDown: boolean;
         needsTwoFactors: boolean;
       } | null;
+      /**
+       * For a head, once deleting the household has started: whether they agreed, and whether they
+       * may confirm or cancel it (ADR-0012 §6, clarification). Null otherwise.
+       */
+      deletion: { agreed: boolean; mayAct: boolean } | null;
       /** Whether they may step down as head (ADR-0018 §4). */
       mayStepDown: boolean;
       /**
@@ -331,6 +337,8 @@ export async function viewHousehold(
             (await successors(tx, { suspended: 'left out' })).length > 0,
         }
       : null;
+    const heads = await headsOf(tx);
+    const head = heads.find(({ id }) => id === context.member.id);
     const asked = proposals.find(({ memberId }) => memberId === context.member.id);
     return {
       ok: true as const,
@@ -350,6 +358,10 @@ export async function viewHousehold(
             needsTwoFactors: !context.member.twoFactor,
           }
         : null,
+      deletion:
+        head && heads.some(({ agreed }) => agreed)
+          ? { agreed: head.agreed, mayAct: can(context.member, { action: 'household.delete' }) }
+          : null,
       mayStepDown: own?.role === 'head',
       needsTwoFactors: own?.role === 'head' && !context.member.twoFactor,
       firstPlan: firstPlanOf(planning, context.clock.now()),

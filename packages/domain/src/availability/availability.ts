@@ -6,10 +6,20 @@ import { planWeek, type HouseholdCalendar } from '../schedules/week';
  * When a member is normally here, in the same model as task schedules (ADR-0005 §2, ADR-0004 §5):
  * each date of the schedule opens a window, such as "every other Friday 18:00 to the next Friday".
  */
-export interface AvailabilityPattern {
+interface AvailabilityPattern {
   schedule: Schedule;
   from: WindowEdge;
   to: WindowEdge;
+}
+
+/**
+ * A pattern and the days it counts on: from `first` up to and including `last`, or for good. A
+ * change counts from the day it is made, so the days before keep the pattern they had (ADR-0005 §2,
+ * clarification).
+ */
+export interface DatedPattern extends AvailabilityPattern {
+  first: Temporal.PlainDate;
+  last?: Temporal.PlainDate;
 }
 
 /** A planned absence: whole days in the household's time zone, both ends included. */
@@ -19,11 +29,11 @@ export interface Absence {
 }
 
 /**
- * A member's availability, in three layers (ADR-0005 §2): an optional recurring pattern (without one,
- * always available), planned absences, and sudden unavailability.
+ * A member's availability, in three layers (ADR-0005 §2): their recurring pattern, one at a time
+ * (on days without one, always available), planned absences, and sudden unavailability.
  */
 export interface Availability {
-  pattern?: AvailabilityPattern;
+  patterns?: readonly DatedPattern[];
   absences: readonly Absence[];
   unavailable: readonly Window[];
 }
@@ -34,14 +44,12 @@ export function availableWindows(
   range: Window,
   calendar: HouseholdCalendar,
 ): Window[] {
-  const base = availability.pattern
-    ? patternWindows(availability.pattern, range, calendar)
-    : [range];
+  const base = usuallyHere(availability.patterns ?? [], range, calendar);
   const away = [
     ...availability.absences.map((a) => days(a.from, a.to.add({ days: 1 }), calendar)),
     ...availability.unavailable,
   ];
-  return subtract(intersect(base, range), away);
+  return subtract(base, away);
 }
 
 /**
@@ -65,6 +73,29 @@ export function isAvailableDuring(
   calendar: HouseholdCalendar,
 ): boolean {
   return availableWindows(availability, window, calendar).length > 0;
+}
+
+// The parts of `range` the patterns have the member here in: on the days of each, its windows; on
+// the days of none, all of it.
+function usuallyHere(
+  patterns: readonly DatedPattern[],
+  range: Window,
+  calendar: HouseholdCalendar,
+) {
+  const counted = patterns.flatMap((pattern) => {
+    const { timeZone } = calendar;
+    const start = pattern.first.toZonedDateTime({ timeZone });
+    const end = pattern.last?.add({ days: 1 }).toZonedDateTime({ timeZone }) ?? range.end;
+    return intersect([{ start, end }], range).map((period) => ({ pattern, period }));
+  });
+  const without = subtract(
+    [range],
+    counted.map(({ period }) => period),
+  );
+  const within = counted.flatMap(({ pattern, period }) =>
+    intersect(patternWindows(pattern, period, calendar), period),
+  );
+  return [...without, ...within];
 }
 
 // The pattern's windows that can reach into `range`: a date's window runs from its `from` day to

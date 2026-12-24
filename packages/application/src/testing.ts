@@ -26,6 +26,8 @@ import type {
   PushTarget,
 } from './ports';
 
+export { makeGrownAdultsIn } from './households/coming-of-age';
+
 /** A mailer that keeps what it is asked to send, for use-case tests (TEST-11). */
 export function recordingMailer(): Mailer & { sent: Mail[] } {
   const sent: Mail[] = [];

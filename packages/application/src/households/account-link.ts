@@ -1,5 +1,6 @@
 import {
   comparisons,
+  feedback,
   members,
   notifications,
   occurrences,
@@ -46,10 +47,13 @@ export async function endAccountLink(
       hadAccount: true,
       unlinkedAt: new Date(clock.now().epochMilliseconds),
       remindersEmailAfter: null,
+      // Its answers go below, so whoever is linked next is offered a first round of their own.
+      firstRoundOver: false,
       version: sql`${members.version} + 1`,
     })
     .where(eq(members.id, memberId));
   await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));
+  await tx.delete(feedback).where(eq(feedback.memberId, memberId));
   await tx.delete(notifications).where(eq(notifications.memberId, memberId));
   await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
   await dropHeadProposals(tx, memberId);

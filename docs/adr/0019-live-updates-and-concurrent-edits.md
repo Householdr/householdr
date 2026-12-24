@@ -34,6 +34,16 @@ Changes that produce an event: completions and undos, assignments (re-allocation
 a plan published, draft edits (for heads reviewing at the same time), availability changes that affect
 the plan, and household settings. Private data, such as burden answers, never produces one.
 
+> **Clarification (2026-12-23):** an event has a type only, without IDs: a task done or undone, the
+> plan, a draft, or the household's settings. The page loads again anyway, so an ID would add nothing.
+> Drafts are announced to heads only, who alone see them. The server also knows whose action it was,
+> only to tell that member's own pages that it was theirs.
+>
+> These give no event: a swap offered, declined or closed, which is between two members; planned days
+> away, which change no plan yet; and someone leaving or deleting their account, though their tasks go
+> to others, which shows when a page next loads ([ADR-0018](0018-household-safety.md) §8). "I can't
+> today" that moves tasks says only that the plan changed, never whose doing it was or why.
+
 ### 2. Fan-out between server instances: PostgreSQL `LISTEN`/`NOTIFY`
 
 - The transaction that makes a change also issues a `NOTIFY` with the household and the event; it is
@@ -52,6 +62,10 @@ the plan, and household settings. Private data, such as burden answers, never pr
   comes back, it reconnects and refreshes. This saves battery and server connections.
 - A comment line every 25 seconds keeps proxies from closing idle streams. Streams run over HTTP/2
   through the reverse proxy, so many open tabs don't hit the browser's per-site connection limit.
+
+> **Clarification (2026-12-23):** the server checks the session, the
+> membership and the household again with every comment line, so a stream closes at most 25 seconds
+> after they end.
 
 ### 4. Updates never pull the rug
 
@@ -100,6 +114,19 @@ No locks, and no simultaneous co-editing of the same field: neither is needed fo
 Completions work offline and are queued ([ADR-0008](0008-tech-stack.md) §7). Other changes need a
 connection: forms show that the app is offline and keep what was typed until it is back. Replayed
 completions go through the rules of §6.
+
+> **Clarification (2026-12-24):** a completion made without a connection is kept in the memory of the
+> open plan page, and sent once there is a connection again. Nothing of it is stored on the device,
+> so closing the page loses it, which the page says. Viewing the plan offline
+> ([ADR-0008](0008-tech-stack.md) §7) isn't part of this.
+>
+> - **When it counts:** when it arrives, as every completion does, for settling the week and in the
+>   history. After its week, it goes by the rules for that moment.
+> - **Whose it is:** the server takes it only from the member who made it.
+> - **Sending the same one twice:** this version sends no key. The second is ignored because its task
+>   is done by then, which is what §6 and ADR-0008 §7 ask for. One case isn't covered: if the first
+>   arrived without the page hearing so, and someone undid it before it was sent again, it is done
+>   again, and can be undone again while its week lasts.
 
 ## Alternatives considered
 

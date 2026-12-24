@@ -1,4 +1,5 @@
 import {
+  announceChange,
   assignments,
   nextVersion,
   occurrences,
@@ -96,7 +97,8 @@ export async function reallocateUnavailable(
       availability && windowToReallocate(availability, window, moment.now, calendar),
     nobody: 'stays',
   };
-  await reallocateIn(tx, moment, plan, memberId, rule, telling);
+  const given = await reallocateIn(tx, moment, plan, memberId, rule, telling);
+  if (given.size > 0) await announceChange(tx, 'plan', telling.actor);
 }
 
 /**
@@ -277,6 +279,7 @@ async function reallocateIn(
       .set({
         memberId: given.member,
         cost: given.cost,
+        chargedCost: null,
         reason: 're-allocated: member unavailable',
         // Work that changes hands without notice isn't e-mailed that day (ADR-0014 §2).
         unlistedOn: telling ? null : householdDate(now, timeZone).toString(),
@@ -307,6 +310,7 @@ async function reallocateIn(
       .set({
         memberId: null,
         cost: null,
+        chargedCost: null,
         reason: null,
         unassignedCause: cause,
         unlistedOn: null,

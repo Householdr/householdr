@@ -20,6 +20,8 @@
     attempt,
     publish,
     submit,
+    takeBack,
+    skipFeedback,
     heading = $bindable(),
   }: {
     week: ShownWeek;
@@ -41,6 +43,10 @@
     publish: SubmitFunction;
     /** How a task's forms are sent, with the focus kept (UI-7). */
     submit: (...targets: string[]) => SubmitFunction;
+    /** Takes back that a task was marked done without a connection, with the focus kept. */
+    takeBack: (occurrence: string, ...targets: string[]) => Promise<void>;
+    /** Takes away the question how a task was, with the focus kept (UI-7). */
+    skipFeedback: (completion: string, ...targets: string[]) => void;
     /** The week's heading, which takes the focus once publishing takes its button with it. */
     heading?: HTMLElement;
   } = $props();
@@ -104,7 +110,7 @@
     {#if member.items.length > 0}
       <ul aria-labelledby="{week.id}-{member.id}" class="flex flex-col divide-y rounded-lg border">
         {#each member.items as item (item.id)}
-          <PlanItem {item} {submit} />
+          <PlanItem {item} {submit} {takeBack} {skipFeedback} />
         {/each}
       </ul>
     {:else}
@@ -119,7 +125,7 @@
     <p>{m['plan.unassigned-intro']()}</p>
     <ul aria-labelledby="{week.id}-unassigned" class="flex flex-col divide-y rounded-lg border">
       {#each week.unassigned as item (item.id)}
-        <PlanItem {item} {submit} />
+        <PlanItem {item} {submit} {takeBack} {skipFeedback} />
       {/each}
     </ul>
   </section>

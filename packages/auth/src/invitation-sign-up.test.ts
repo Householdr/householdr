@@ -37,7 +37,7 @@ const terms = { url: 'https://householdr.example.org/terms', version: '2026-10-0
 beforeAll(async () => {
   test = await testSignInContext();
   queue = await startTestQueue(test.context.db);
-  context = { ...test.context, terms, queue };
+  context = { ...test.context, terms, whatsNew: 3, queue };
 });
 afterAll(async () => {
   await queue.stop({ graceful: false });
@@ -145,6 +145,8 @@ describe('joining with a new account (ADR-0010 §1, §5)', () => {
       // §1, clarification of 2026-10-09).
       termsVersion: '2026-10-01',
       termsAcceptedAt: new Date('2026-10-08T08:00:00Z'),
+      // The entries of What's new so far aren't new to them (ADR-0032).
+      whatsNewSeen: 3,
     });
     if (!account) throw new Error('No account');
     const [profile] = await inHousehold(test.context.db, heads.householdId, (tx) =>

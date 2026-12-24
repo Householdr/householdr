@@ -61,6 +61,8 @@ export const accounts = auth.table(
      */
     recoveredAt: timestamp({ withTimezone: true }),
     waitsUntil: timestamp({ withTimezone: true }),
+    /** The number of the newest entry of What's new the account has seen, 0 for none (ADR-0032). */
+    whatsNewSeen: integer().notNull().default(0),
     /**
      * A child's managed account, run by its guardians until the child takes it over (ADR-0010 §7).
      * Its e-mail address is a generated one that can't receive mail: read it with `ownAddress`,
@@ -549,7 +551,7 @@ export const notificationPreferences = auth.table(
     check(
       'notification_preferences_channels',
       sql`jsonb_typeof(${t.channels}) = 'object'
-        and ${t.channels} - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head'] = '{}'::jsonb
+        and ${t.channels} - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'approvals', 'head', 'came-of-age'] = '{}'::jsonb
         and not jsonb_path_exists(${t.channels}, '$.* ? (!(@ == "push-and-email" || @ == "push" || @ == "email" || @ == "app"))')`,
     ),
     // Equal times could mean none or all day (ADR-0014 §3, clarification).

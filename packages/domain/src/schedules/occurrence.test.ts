@@ -80,6 +80,33 @@ describe('fixed windows (ADR-0004 §4)', () => {
     ]);
   });
 
+  it('keeps the length of a short window in the hour that summer time skips', () => {
+    const nights = schedule({ rules: [{ rrule: 'FREQ=DAILY', start: date('2027-01-01') }] });
+    const between = (from: string, to: string) => {
+      const timing: Timing = {
+        kind: 'fixed',
+        from: { dayOffset: 0, time: time(from) },
+        to: { dayOffset: 0, time: time(to) },
+      };
+      const list = occurrences(nights, timing, date('2027-03-27'), date('2027-03-29'), brussels);
+      return list.map(({ window }) =>
+        [window.start, window.end].map((edge) => edge.toPlainTime().toString().slice(0, 5)),
+      );
+    };
+    // The clocks go from 02:00 to 03:00 on Sunday 28 March 2027.
+    expect(between('02:30', '03:15')).toEqual([
+      ['02:30', '03:15'],
+      ['03:30', '04:15'],
+      ['02:30', '03:15'],
+    ]);
+    expect(between('02:00', '03:00')[1]).toEqual(['03:00', '04:00']);
+    // Both ends move along, or the window is still there without moving its end.
+    expect(between('02:15', '02:45')[1]).toEqual(['03:15', '03:45']);
+    expect(between('01:30', '02:30')[1]).toEqual(['01:30', '03:30']);
+    expect(between('01:45', '03:00')[1]).toEqual(['01:45', '03:00']);
+    expect(between('02:30', '03:45')[1]).toEqual(['03:30', '03:45']);
+  });
+
   it('refuses a window that ends before it starts', () => {
     const backwards: Timing = {
       kind: 'fixed',

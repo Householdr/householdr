@@ -246,7 +246,6 @@
           problems={taskProblems}
           starts={data.starts}
           dates={data.dates}
-          seasons={data.flags['schedule-seasons']}
           today={data.starts.earliest}
           shareable={data.shareable}
           sharesWith={[]}
@@ -263,7 +262,7 @@
 
   <a
     href={resolve('/households/[household]', params)}
-    class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['tasks.back']({ household: data.household })}
   </a>

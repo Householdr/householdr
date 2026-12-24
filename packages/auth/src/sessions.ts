@@ -1,5 +1,5 @@
 import type { Clock } from '@householdr/application';
-import { deviceRequests, sessions, type Database } from '@householdr/db';
+import { accountSuspended, deviceRequests, sessions, type Database } from '@householdr/db';
 import { and, eq, gt, isNull, ne, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import { forManagedSessions, type Auth } from './auth';
@@ -45,6 +45,27 @@ export async function currentSession(
 export interface SessionsContext {
   db: Database;
   clock: Clock;
+}
+
+/**
+ * Whether `session` can still be used: not signed out, here or from another device, not expired, and
+ * its account not suspended (ADR-0010 §6, ADR-0018 §8). For a response that stays open longer than
+ * the check it began with (ADR-0019 §1). It never extends the session, as a request does.
+ */
+export async function sessionStands(
+  { db, clock }: SessionsContext,
+  session: Session,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ suspended: accountSuspended(sessions.userId) })
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.id, session.id),
+        gt(sessions.expiresAt, new Date(clock.now().epochMilliseconds)),
+      ),
+    );
+  return row !== undefined && !row.suspended;
 }
 
 /** A signed-in device of the account, as the security page lists it (ADR-0010 §6). */

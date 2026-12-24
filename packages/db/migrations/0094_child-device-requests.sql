@@ -1,1 +1,0 @@
-ALTER TABLE "auth"."device_requests" ADD COLUMN "for_child" boolean DEFAULT false NOT NULL;

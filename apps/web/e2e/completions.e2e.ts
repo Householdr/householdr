@@ -52,6 +52,10 @@ const household = async (
 // clarification).
 const time = String.raw`\d{1,2}:\d{2}(?:\s?[AP]M)?`;
 
+/** What marking `task` done says: now and then, it asks how the task was too (ADR-0003 §3b). */
+const markedDone = (task: string) =>
+  new RegExp(`^${task} is marked done\\.(?: If you like, say below it how hard it was\\.)?$`);
+
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
@@ -72,7 +76,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'this week, to do');
       await box.click();
 
-      await expect(week.getByRole('status')).toHaveText('Dishes is marked done.');
+      await expect(week.getByRole('status')).toHaveText(markedDone('Dishes'));
       // The time for whom it credits (ADR-0018 §3).
       await expect(own).toContainText(new RegExp(`Done today at ${time} by you\\.`));
       await expect(box).toBeChecked();
@@ -139,7 +143,7 @@ for (const javaScriptEnabled of [true, false]) {
       await who.getByRole('checkbox', { name: 'Robin (you)' }).check();
       await who.getByRole('checkbox', { name: 'Alex' }).check();
       await own.getByRole('button', { name: /^Mark as done: Dishes, / }).click();
-      await expect(week.getByRole('status')).toHaveText('Dishes is marked done.');
+      await expect(week.getByRole('status')).toHaveText(markedDone('Dishes'));
       await expect(own).toContainText(new RegExp(`Done today at ${time} by Alex and you\\.`));
       await expect(own).toContainText('Logged by you.');
 
@@ -171,10 +175,14 @@ for (const javaScriptEnabled of [true, false]) {
 
 test('of two members marking a task done at once, the second is told who did it (TEST-10)', async ({
   page,
+  context,
+  baseURL,
   browser,
   accounts,
   account,
 }, testInfo) => {
+  // Live updates would show it done first (ADR-0019 §1): Robin's page hasn't heard yet.
+  await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
   const { id, alex } = await household(accounts, account.email, testInfo, account.password);
   await signIn(page, account, `/households/${id}`);
   const week = await thisWeek(page, id);
@@ -294,7 +302,7 @@ test('what next week’s draft takes over is still this week’s to do, and done
   await expect(carried).toContainText('Points');
 
   await week.getByRole('checkbox', { name: /^Done: Windows, / }).click();
-  await expect(week.getByRole('status')).toHaveText('Windows is marked done.');
+  await expect(week.getByRole('status')).toHaveText(markedDone('Windows'));
   // Next week shows it done, and as no work of its own there.
   await expect(carried).toContainText(new RegExp(`Done today at ${time} by you\\.`));
   await expect(carried).not.toContainText('Points');
