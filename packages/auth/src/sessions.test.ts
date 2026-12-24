@@ -1,9 +1,10 @@
-import { accounts, sessions } from '@householdr/db';
+import { accounts, pushSubscriptions, sessions } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Cookie } from './cookies';
 import {
   currentSession,
+  deleteExpiredSessions,
   sessionCookie,
   sessionStands,
   signedInDevices,
@@ -209,5 +210,39 @@ describe('signing devices out (ADR-0010 §6, ADR-0018 §2)', () => {
     ]);
     expect(await exists(session)).toBe(false);
     expect((await currentSession(test.context.auth, cookieHeader(cookies))).session).toBeNull();
+  });
+});
+
+describe('deleteExpiredSessions (ADR-0012 §5, clarification)', () => {
+  it('deletes the sessions that expired, with their push subscriptions, and keeps the others', async () => {
+    const { db, clock } = test.context;
+    const now = clock.now();
+    await db.delete(sessions);
+    const email = await newAccount();
+    const [expired, valid] = [await signIn(email), await signIn(email)];
+    for (const [{ session }, seconds] of [
+      [expired, 0],
+      [valid, 1],
+    ] as const) {
+      await db
+        .update(sessions)
+        .set({ expiresAt: new Date(now.add({ seconds }).epochMilliseconds) })
+        .where(eq(sessions.id, session.id));
+      await db.insert(pushSubscriptions).values({
+        accountId: session.accountId,
+        sessionId: session.id,
+        endpoint: `https://push.example.org/${session.id}`,
+        p256dh: 'key',
+        auth: 'secret',
+      });
+    }
+    const at = { db, clock: { now: () => now } };
+    expect(await deleteExpiredSessions(at)).toBe(1);
+    expect(await exists(expired.session)).toBe(false);
+    expect(await exists(valid.session)).toBe(true);
+    expect(
+      await db.select({ session: pushSubscriptions.sessionId }).from(pushSubscriptions),
+    ).toEqual([{ session: valid.session.id }]);
+    expect(await deleteExpiredSessions(at)).toBe(0);
   });
 });

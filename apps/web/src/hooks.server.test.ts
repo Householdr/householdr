@@ -1,4 +1,11 @@
-import { agreeToDeletion, createHousehold, membership } from '@householdr/application';
+import {
+  accountExport,
+  agreeToDeletion,
+  createHousehold,
+  membership,
+  utcDay,
+} from '@householdr/application';
+import { lastOpenedOn } from '@householdr/application/testing';
 import {
   liftSuspension,
   sessionCookie,
@@ -32,6 +39,21 @@ beforeAll(async () => {
 afterAll(() => test.close());
 
 const page = '<html lang="%paraglide.lang%"></html>';
+
+/**
+ * Runs `work` with the clock far on, given that day in UTC: later than today, the day the database
+ * gives new accounts and households, whenever this runs (TEST-2).
+ */
+const later = async (work: (day: string) => Promise<void>) => {
+  const { clock } = test.context;
+  const far = Temporal.Duration.from({ hours: 100 * 365 * 24 });
+  clock.advance(far);
+  try {
+    await work(utcDay(clock));
+  } finally {
+    clock.advance(far.negated());
+  }
+};
 
 // The hooks run one by one: SvelteKit's `sequence` needs the store of a running server.
 
@@ -229,6 +251,20 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     });
   });
 
+  it('keeps the day the account was last used (ADR-0012 §2, clarification)', async () => {
+    const [email, password] = ['kim@example.org', 'correct horse battery staple'];
+    const accountId = await createTestAccount(test.context.auth, { email, password });
+    const client = { address: '192.0.2.1', userAgent: null };
+    const result = await signInWithPassword(test.context, { email, password }, client);
+    const cookie = result.ok ? result.cookies[0] : undefined;
+    if (!cookie) throw new Error('Not signed in');
+    await later(async (day) => {
+      await respond(authenticate, { cookie: sent(cookie) }, {}, { [sessionCookie]: cookie.value });
+      const file = await accountExport({ ...test.context, templateName: String }, accountId);
+      expect(file?.account.lastUsedOn).toBe(day);
+    });
+  });
+
   it('is no one while the account is suspended (ADR-0018 §8, clarifications)', async () => {
     const [email, password] = ['sam@example.org', 'correct horse battery staple'];
     await createTestAccount(test.context.auth, { email, password });
@@ -365,6 +401,17 @@ describe('the guard (ADR-0017 §2)', () => {
       expect(locals.membership).toEqual({
         householdId: household,
         member: { id: member, role: 'head', hasAccount: true, twoFactor: false },
+      });
+    });
+
+    it('keeps the day a member last opened it (ADR-0012 §2, clarification)', async () => {
+      const { locals, household } = await founder();
+      const { locals: other } = await founder();
+      await later(async (day) => {
+        expect(await outcome(other, route, { household })).toBe(404);
+        expect(await lastOpenedOn(test.context.db, household)).not.toBe(day);
+        expect(await outcome(locals, route, { household })).toBe(200);
+        expect(await lastOpenedOn(test.context.db, household)).toBe(day);
       });
     });
 

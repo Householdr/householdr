@@ -61,9 +61,9 @@ afterAll(() => close());
  */
 const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.accounts': {
-    in: 'name email email_verified culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at',
-    out: 'id image version updated_at',
-    why: 'an id, always empty, and how updates are made',
+    in: 'name email email_verified culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until whats_new_seen created_at last_used_on',
+    out: 'id image version updated_at warning_queued_on deletion_day',
+    why: 'an id, always empty, how updates are made, and a warning that using the account forgets',
   },
   'auth.credentials': {
     in: 'password',
@@ -131,7 +131,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'an id and secrets',
   },
   'auth.account_emails': {
-    out: 'id kind account_id email created_at',
+    out: 'id kind account_id email household_id created_at',
     why: 'e-mails on their way, deleted once they are sent',
   },
   'auth.rate_limits': {
@@ -140,13 +140,13 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.households': {
     in: 'name',
-    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at deletion_stopped_at deletion_stood_still draft_hours publish_hours rebalance version',
-    why: 'the household’s settings, not the person’s',
+    out: 'id country language time_zone week_start_day week_start_change_from week_start_previous_day first_plan_week started_now setup_step closed_at deletion_stopped_at deletion_stood_still last_opened_on warning_queued_on draft_hours publish_hours rebalance version',
+    why: 'the household’s settings, not the person’s, and what decides whether it is inactive, which is shown to nobody',
   },
   'public.members': {
     in: 'name role birth_date share_percent joined_at left_at shows_name named_head agreed_to_delete corrected_before_start first_round_over needs_approval',
-    out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after version',
-    why: 'ids, that they had this account, when an earlier one was unlinked, what the worker has still to do, and how updates are made',
+    out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after deletion_day version',
+    why: 'ids, that they had this account, when an earlier one was unlinked, what the worker has still to do, a warning that opening the household forgets, and how updates are made',
   },
   'public.profile_guardians': {
     in: 'member_id',
@@ -353,6 +353,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       .update(accounts)
       .set({
         createdAt: at,
+        lastUsedOn: '2026-10-07',
         termsVersion: '2026-10-01',
         termsAcceptedAt: at,
         recoveredAt: at,
@@ -438,6 +439,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         terms: { version: '2026-10-01', acceptedAt: then },
         whatsNewSeen: 0,
         createdAt: then,
+        lastUsedOn: '2026-10-07',
       },
       newEmailToConfirm: 'new@example.org',
       signIn: {

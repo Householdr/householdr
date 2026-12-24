@@ -5,6 +5,7 @@ import type { Database } from './connection';
 import {
   countAllowed,
   countAttempt,
+  deleteForgottenCounts,
   forgetCount,
   withdrawAttempt,
   type Limit,
@@ -137,6 +138,25 @@ describe('countAttempt', () => {
     await attempt([limit(forgotten)], 0);
     await attempt([limit(newKey())], 86_400);
     expect(await row(forgotten)).toBeUndefined();
+  });
+});
+
+describe('deleteForgottenCounts (ADR-0012 §5, clarification)', () => {
+  it('deletes the counts whose window ended, but for one an attempt holds', async () => {
+    await db.delete(rateLimits);
+    const [kept, held, forgotten] = [newKey(), newKey(), newKey()];
+    await attempt([limit(held)], 0);
+    await attempt([limit(forgotten)], 0);
+    await attempt([limit(kept)], 1);
+    await db.transaction(async (tx) => {
+      await tx.select().from(rateLimits).where(eq(rateLimits.key, held)).for('update');
+      expect(await deleteForgottenCounts(db, at(86_400))).toBe(1);
+    });
+    expect(await row(forgotten)).toBeUndefined();
+    expect(await row(held)).toBeDefined();
+    expect(await deleteForgottenCounts(db, at(86_400))).toBe(1);
+    expect(await row(held)).toBeUndefined();
+    expect(await row(kept)).toBeDefined();
   });
 });
 

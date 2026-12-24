@@ -1,3 +1,4 @@
+import type { TestAccount } from '@householdr/auth/testing';
 import type { Page, Request, Route } from '@playwright/test';
 import { testWhatsNewCookie } from '../src/lib/server/forced-whats-new';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
@@ -14,6 +15,17 @@ const openLive = async (page: Page, path: string) => {
 
 /** Whether `request` loads an open page again. */
 const isLoad = (request: Request) => request.url().includes('__data.json');
+
+/**
+ * Signs in on household `id`'s page and waits until it has loaded again, as a page does once its
+ * stream is open. A test that waits for a load, holds one or counts them from there would otherwise
+ * get this one, which going to another page cuts off.
+ */
+const signInAndSettle = async (page: Page, account: TestAccount, id: string) => {
+  const again = page.waitForEvent('requestfinished', isLoad);
+  await signIn(page, account, `/households/${id}`);
+  await again;
+};
 
 /** Waits until a load that was answered has surely changed the page. */
 const settled = (page: Page) => page.waitForTimeout(300);
@@ -167,7 +179,7 @@ test('a form being filled in is never replaced: a message offers to load the pag
 test('what is entered while the page loads again stays', async ({ page, accounts, account }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
+  await signInAndSettle(page, account, id);
   // A slow answer to the load that follows opening the page.
   let answer = () => {};
   const typed = new Promise<void>((resolve) => (answer = resolve));
@@ -209,7 +221,7 @@ test('a page whose stream is gone stays as it is, and loads again once the strea
   await accounts.setShare(id, account.email, 100);
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
-  await signIn(page, account, `/households/${id}`);
+  await signInAndSettle(page, account, id);
 
   // The first stream opens once a choice is open, so its load waits, and then the server goes down.
   let open = () => {};
@@ -257,7 +269,7 @@ test('what was entered while the page loaded again doesn’t come back once its 
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
+  await signInAndSettle(page, account, id);
   const { loading, answer } = await holdLoad(page);
   await page.goto(`/households/${id}/settings`);
   await loading;
@@ -283,7 +295,7 @@ test('someone who was added during a slow load doesn’t come back into the empt
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   // Two loads, answered in turn: the one after opening the page, and the one after adding someone.
   const answers: (() => void)[] = [];
-  await signIn(page, account, `/households/${id}`);
+  await signInAndSettle(page, account, id);
   await page.route('**/__data.json*', async (route) => {
     await new Promise<void>((resolve) => answers.push(resolve));
     await route.continue();
@@ -346,7 +358,7 @@ for (const { last, zone: itsZone } of chosenLast) {
   }) => {
     await accounts.addSecondFactor(account.email);
     const id = await accounts.addHousehold(account.email, 'Ash Lane');
-    await signIn(page, account, `/households/${id}`);
+    await signInAndSettle(page, account, id);
     const { loading, answer } = await holdLoad(page);
     await page.goto(`/households/${id}/settings`);
     await loading;
@@ -402,7 +414,7 @@ test('a page without a connection stays as it is, and loads again once it is bac
   await accounts.setShare(id, account.email, 100);
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
-  await signIn(page, account, `/households/${id}`);
+  await signInAndSettle(page, account, id);
   const first = page.waitForEvent('requestfinished', isLoad);
   await openLive(page, `/households/${id}/plan`);
   await first;
@@ -439,7 +451,7 @@ test('the bar stays under a mouse that goes from the list to it', async ({
   await accounts.setShare(id, account.email, 100);
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
-  await signIn(page, account, `/households/${id}`);
+  await signInAndSettle(page, account, id);
   const first = page.waitForEvent('requestfinished', isLoad);
   await openLive(page, `/households/${id}/plan`);
   await first;
@@ -525,7 +537,7 @@ test('a choice someone has open stays open, and the plan follows once they close
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
-  await signIn(page, account, `/households/${id}`);
+  await signInAndSettle(page, account, id);
 
   // Robin opens a choice while the page loads again for the first time.
   let answer = () => {};
@@ -575,7 +587,7 @@ test('a change between loading the page and following it isn’t missed', async 
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
-  await signIn(page, account, `/households/${id}`);
+  await signInAndSettle(page, account, id);
   let loads = 0;
   page.on('request', (request) => {
     if (request.url().includes('__data.json')) loads += 1;
@@ -685,7 +697,7 @@ test('a page whose stream is refused for good loads once more, after what is ope
   await accounts.publishThisWeek(id);
 
   // Its own page follows changes too, so the plan's streams are counted from here.
-  await signIn(page, alex, `/households/${id}`);
+  await signInAndSettle(page, alex, id);
 
   // The server ends the first stream, as it does at its next check. The browser connects again once
   // Alex has left, which announces nothing.
@@ -701,7 +713,7 @@ test('a page whose stream is refused for good loads once more, after what is ope
     await left;
     await route.continue();
   });
-  const again = page.waitForResponse('**/__data.json*');
+  const again = page.waitForResponse('**/plan/__data.json*');
   await page.goto(`/households/${id}/plan`);
   await (await again).finished();
   const summary = page.getByText('Done together, or by someone else?');

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -62,6 +63,20 @@ export const accounts = auth.table(
     waitsUntil: timestamp({ withTimezone: true }),
     /** The number of the newest entry of What's new the account has seen, 0 for none (ADR-0032). */
     whatsNewSeen: integer().notNull().default(0),
+    /**
+     * The day, in UTC, a session of the account was last started or used, or a suspension of it
+     * ended: only to delete inactive accounts, and in its own export (ADR-0012 §2, §5,
+     * clarifications). An account from before this was kept starts with the day it was first kept.
+     */
+    lastUsedOn: date()
+      .notNull()
+      .default(sql`(now() at time zone 'utc')::date`),
+    /**
+     * The day the e-mail that warns of its deletion was last queued, and, once that e-mail was sent,
+     * the day it says the account is deleted (ADR-0012 §5, clarification). Both go when it is used.
+     */
+    warningQueuedOn: date(),
+    deletionDay: date(),
     /**
      * For versioned updates of what the person corrects themselves, such as their name (CODE-14,
      * ADR-0019 §5). The library's own updates leave it as it is.
@@ -390,7 +405,9 @@ export type AccountEmailKind =
   | 'account-unlinked'
   | 'data-export-ready'
   | 'device-approved'
-  | 'new-browser';
+  | 'new-browser'
+  | 'account-inactive'
+  | 'household-inactive';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
 export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;
@@ -407,12 +424,21 @@ export const accountEmails = auth.table(
     kind: text().$type<AccountEmailKind>().notNull(),
     accountId: uuid().references(() => accounts.id, { onDelete: 'cascade' }),
     email: text(),
+    /**
+     * The household it is about: none but the warning to its heads that it is deleted is about one
+     * (ADR-0012 §5). It may be gone by the time the e-mail is made, and then none is sent.
+     */
+    householdId: uuid(),
     createdAt: createdAt(),
   },
   (t) => [
     check(
+      'account_emails_household',
+      sql`(${t.kind} = 'household-inactive') = (${t.householdId} is not null)`,
+    ),
+    check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'account-inactive', 'household-inactive')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to
@@ -532,8 +558,8 @@ export const sentPushes = auth.table(
  * The token of an e-mail's unsubscribe link (ADR-0014 §6, ADR-0017 §4, clarifications): random,
  * stored only as its hash, and used once. It lasts at least 30 days from when the e-mail was sent,
  * until the end of that day in UTC, so its expiry doesn't show when that was (ADR-0012 §5,
- * clarification). All it can do is turn the account's e-mails off. One for each e-mail; expired
- * ones are deleted as new ones are made.
+ * clarification). All it can do is turn the account's e-mails off. One for each e-mail; the worker
+ * deletes expired ones every hour, and each new one those before it.
  */
 export const unsubscribeTokens = auth.table(
   'unsubscribe_tokens',

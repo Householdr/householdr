@@ -1,8 +1,8 @@
 import { subscribe } from 'node:diagnostics_channel';
 import type { ServerResponse } from 'node:http';
 import { stdoutLogger } from '@householdr/adapters';
-import { closedHouseholdOf } from '@householdr/application';
-import { currentSession, isSuspended, sessionCookie } from '@householdr/auth';
+import { closedHouseholdOf, householdAccess } from '@householdr/application';
+import { currentSession, sessionCookie, useAccount } from '@householdr/auth';
 import { error, redirect } from '@sveltejs/kit';
 import {
   sequence,
@@ -13,7 +13,6 @@ import {
 import { paraglideMiddleware } from './lib/paraglide/server.js';
 import { authContext, checkSettings } from './lib/server/auth';
 import { currentFlags } from './lib/server/current-flags';
-import { householdAccess } from './lib/server/household-access';
 import { reportContact } from './lib/server/report-contact';
 import { securityHeaders } from './security';
 
@@ -90,11 +89,11 @@ export const flag: Handle = ({ event, resolve }) => {
 export const authenticate: Handle = async ({ event, resolve }) => {
   event.locals.session = null;
   if (event.cookies.get(sessionCookie) !== undefined) {
-    const { auth, db } = await authContext();
-    const { session, cookies } = await currentSession(auth, event.request.headers);
+    const context = await authContext();
+    const { session, cookies } = await currentSession(context.auth, event.request.headers);
     for (const cookie of cookies) event.cookies.set(cookie.name, cookie.value, cookie.options);
     // A suspended account can't be used (ADR-0018 §8, clarifications).
-    if (session && !(await isSuspended(db, session.accountId))) event.locals.session = session;
+    if (session && (await useAccount(context, session.accountId))) event.locals.session = session;
   }
   return resolve(event);
 };
@@ -147,7 +146,7 @@ export const guard: Handle = async ({ event, resolve }) => {
   const householdId = event.params.household;
   if (householdId !== undefined) {
     const member = session
-      ? await householdAccess(await authContext(), session.accountId, householdId)
+      ? await householdAccess(await authContext(), session.accountId, householdId, { opens: true })
       : null;
     if (!member) {
       // Of a closed household, its heads see only the page that restores it (ADR-0012 §6).
