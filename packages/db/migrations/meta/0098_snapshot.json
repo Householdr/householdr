@@ -1,5 +1,5 @@
 {
-  "id": "b7958884-a70c-49c3-a363-d7354c092bee",
+  "id": "6432aac6-fd4d-4fdd-92d2-22c699747189",
   "prevId": "591bb0bf-6f55-457d-b1fb-c3d3b16703e5",
   "version": "7",
   "dialect": "postgresql",
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',\n        'deletion.restored')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -1364,19 +1364,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "deletion_stopped_at": {
-          "name": "deletion_stopped_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deletion_stood_still": {
-          "name": "deletion_stood_still",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "draft_hours": {
           "name": "draft_hours",
           "type": "smallint",
@@ -1913,6 +1900,13 @@
           "notNull": true,
           "default": false
         },
+        "first_round_over": {
+          "name": "first_round_over",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "version": {
           "name": "version",
           "type": "integer",
@@ -2365,7 +2359,7 @@
       "checkConstraints": {
         "notifications_kind": {
           "name": "notifications_kind",
-          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'deletion.restored', 'reminder.due')"
+          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'reminder.due')"
         },
         "notifications_week": {
           "name": "notifications_week",

@@ -82,6 +82,10 @@ compared a task gets the baseline; one who has, gets their own estimate.
 The head does not set burden per member, because they cannot see per-member estimates (§6) and would
 be overriding a perception they cannot see.
 
+> **Clarification (2026-12-24):** the head sets the factor of §4's clarification on the page that
+> changes a task, from **0.2 to 5 in steps of 0.1**; a task keeps its seed until then. Like any burden
+> change, it counts from the next plan generated.
+
 ### 4. Fitting
 
 The estimate is a maximum-a-posteriori fit of a regularised logistic (Bradley–Terry) model per member,

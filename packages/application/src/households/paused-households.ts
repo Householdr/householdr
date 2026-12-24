@@ -91,9 +91,10 @@ export async function inviteHeadAgain(
 
 /**
  * Closes a paused household (ADR-0030 §4), which is deleted 14 days later as any closed one
- * (ADR-0012 §6), and says since when it was paused. Whether that is long enough is the operator's to
- * see. One closed already whose 14 days stand still, as nobody can restore it, is deleted 14 days
- * later too (ADR-0012 §6, clarifications): it was `closed`, and stood still `since`. It changes nothing with `preview`.
+ * (ADR-0012 §6), and says since when it was paused. Whether that is long enough is the operator's
+ * to see. One closed already whose 14 days stand still, as nobody can restore it, is deleted 14
+ * days later too (ADR-0012 §6, clarifications): it was `closed`, and stood still `since`. It
+ * changes nothing with `preview`.
  */
 export async function closePausedHousehold(
   context: OperatorContext,
