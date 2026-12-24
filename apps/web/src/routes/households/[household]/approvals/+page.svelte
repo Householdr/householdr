@@ -95,7 +95,7 @@
                 {child.needsApproval ? m['approvals.is-on']() : m['approvals.is-off']()}
               </span>
             </div>
-            <form method="POST" action="?/set" use:enhance>
+            <form method="POST" action="?/set" use:enhance={approvals.thenFocus()}>
               <input type="hidden" name="member" value={child.id} />
               <input type="hidden" name="approval" value={child.needsApproval ? 'off' : 'on'} />
               <Button
