@@ -207,6 +207,7 @@ export async function releasePassed(
     .set({
       memberId: null,
       cost: null,
+      chargedCost: null,
       reason: null,
       unassignedCause: 'nobody eligible',
       version: sql`${assignments.version} + 1`,
