@@ -6,7 +6,7 @@ import {
   suspensions,
   type Transaction,
 } from '@householdr/db';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, max } from 'drizzle-orm';
 import type { Clock } from '../ports';
 import { isCurrentMember } from './former-members';
 import { hasHeadPowers } from './sign-in-methods';
@@ -93,7 +93,7 @@ export const isClosed = async (tx: Transaction) => (await closingOf(tx)) !== nul
 /**
  * Since when the 14 days of a closed household stand still, null if they run (ADR-0012 §6,
  * clarifications): from when every head who agreed to delete it, and so can restore it, was
- * suspended, until one of them can act as head again. Without any such head, they run.
+ * suspended or had left, until one of them can act as head again. Without any such head, they run.
  */
 export async function standsStillSince(
   tx: Transaction,
@@ -112,7 +112,13 @@ export async function standsStillSince(
   if (stoppedAt === null) {
     const since = heads.map(({ suspendedAt }) => suspendedAt?.getTime());
     if (since.includes(undefined)) return null;
-    return new Date(Math.max(closedAt.getTime(), ...since.map((at) => at ?? 0)));
+    // A head who left since could restore it until then.
+    const [left] = await tx
+      .select({ at: max(members.leftAt) })
+      .from(members)
+      .where(eq(members.role, 'head'));
+    const times = [closedAt.getTime(), left?.at?.getTime(), ...since];
+    return new Date(Math.max(...times.map((at) => at ?? 0)));
   }
   for (const { account, suspendedAt } of heads) {
     if (account && !suspendedAt && (await hasHeadPowers({ db: tx, clock }, account))) return null;

@@ -93,13 +93,13 @@ export async function inviteHeadAgain(
  * Closes a paused household (ADR-0030 §4), which is deleted 14 days later as any closed one
  * (ADR-0012 §6), and says since when it was paused. Whether that is long enough is the operator's to
  * see. One closed already whose 14 days stand still, as nobody can restore it, is deleted 14 days
- * later too (ADR-0012 §6, clarifications). It changes nothing with `preview`.
+ * later too (ADR-0012 §6, clarifications): it was `closed`, and stood still `since`. It changes nothing with `preview`.
  */
 export async function closePausedHousehold(
   context: OperatorContext,
   input: { household?: unknown },
   { preview }: { preview: boolean },
-): Promise<{ ok: true; since: Temporal.Instant } | NotPaused> {
+): Promise<{ ok: true; since: Temporal.Instant; closed: boolean } | NotPaused> {
   const { household } = input;
   if (!v.is(householdId, household)) return { ok: false, error: 'not-paused' };
   const closed = await inHousehold(context.db, household, async (tx) => {
@@ -116,12 +116,15 @@ export async function closePausedHousehold(
         deletionStoodStill: 0,
       });
     }
-    return { ok: true, since: Temporal.Instant.fromEpochMilliseconds(since.getTime()) } as const;
+    return {
+      ...{ ok: true as const, closed: true },
+      since: Temporal.Instant.fromEpochMilliseconds(since.getTime()),
+    };
   });
   if (closed) return closed;
   return whilePaused(context, household, async (tx) => {
     const since = await pausedSince(tx);
     if (!preview) await closeHousehold(tx, context.clock.now());
-    return { ok: true, since } as const;
+    return { ok: true, since, closed: false } as const;
   });
 }

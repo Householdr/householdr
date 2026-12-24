@@ -1,5 +1,6 @@
 import {
   accountDataHouseholds,
+  accountSuspended,
   activityLog,
   households,
   inHousehold,
@@ -16,7 +17,7 @@ import type { Clock } from '../ports';
 import { cancelDeletion, closingOf, deletedAt } from './closing';
 import { isCurrentMember } from './former-members';
 import { hasHeadPowers } from './sign-in-methods';
-import { countAsAway, passHeadRole } from './suspension';
+import { countAsAway, passHeadRole, releasePassed } from './suspension';
 
 // For 14 days, the heads who agreed to delete a household can restore it (ADR-0012 §6,
 // clarifications). Nobody opens a closed one, so this asks for the account, not for a member.
@@ -27,10 +28,17 @@ interface RestoringContext extends AccountContext {
 
 const householdId = v.pipe(v.string(), v.uuid());
 
-/** The head `account` is in the household, with whether they agreed to delete it, if they are one. */
+/**
+ * The head `account` is in the household, if they are one, with whether they agreed to delete it and
+ * whether the account is suspended.
+ */
 async function headIn(tx: Transaction, account: string) {
   const [self] = await tx
-    .select({ id: members.id, agreed: members.agreedToDelete })
+    .select({
+      id: members.id,
+      agreed: members.agreedToDelete,
+      suspended: accountSuspended(members.accountId),
+    })
     .from(members)
     .where(and(eq(members.accountId, account), eq(members.role, 'head'), isCurrentMember));
   return self;
@@ -100,15 +108,23 @@ export async function restoreHousehold(
   id: unknown,
 ): Promise<RestoreResult> {
   if (!v.is(householdId, id)) return { ok: false, error: 'not-found' };
-  const mayRestore = await hasHeadPowers(context, context.account);
   return inHousehold(context.db, id, async (tx): Promise<RestoreResult> => {
     if (!(await headIn(tx, context.account))) return { ok: false, error: 'not-found' };
-    const planning = await planningOf(tx, { lock: true });
+    // The planning lock, though the household may be deleted by now.
+    const [its] = await tx.select({ id: households.id }).from(households).for('no key update');
+    if (!its) return { ok: false, error: 'not-found' };
+    const planning = await planningOf(tx);
     const self = await headIn(tx, context.account);
     const closing = await closingOf(tx);
     if (self && !closing) return { ok: true };
     if (!self?.agreed || !closing) return { ok: false, error: 'not-found' };
-    if (!mayRestore) return { ok: false, error: 'not-allowed' };
+    // As it is now that the household is locked: a suspension under way settles this one after it.
+    if (
+      self.suspended ||
+      !(await hasHeadPowers({ db: tx, clock: context.clock }, context.account))
+    ) {
+      return { ok: false, error: 'not-allowed' };
+    }
     const now = context.clock.now();
     await tx
       .update(households)
@@ -116,7 +132,12 @@ export async function restoreHousehold(
     await cancelDeletion(tx);
     const closedAt = Temporal.Instant.fromEpochMilliseconds(closing.closedAt.getTime());
     if (planning.firstWeek) {
-      await countAsAway(tx, { householdId: id, planning, now }, closedAt);
+      // On the same day it goes on where it was, a draft of this week included.
+      const [from, today] = [closedAt, now].map((at) =>
+        householdDate(at, planning.calendar.timeZone).toString(),
+      );
+      if (from !== today) await countAsAway(tx, { householdId: id, planning, now }, closedAt);
+      await releasePassed(tx, { since: closedAt, now });
     }
     // A head suspended meanwhile kept the role until now (ADR-0018 §8, clarifications).
     await passHeadRole(tx, id, context.clock);

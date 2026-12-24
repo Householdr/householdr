@@ -4,6 +4,7 @@ import {
   assignments,
   awayPeriods,
   households,
+  invitations,
   ledgerEntries,
   members,
   notifications,
@@ -200,6 +201,20 @@ describe('restoreHousehold (ADR-0012 §6, clarifications)', () => {
     ]);
   });
 
+  it('goes on where it was when restored the same day, its draft included', async () => {
+    const two = await twoHeads({ started: thisWeek, startedNow: true });
+    const { h, robin } = two;
+    await h.task('Dishes', 20, 'daily', '2026-10-08');
+    await draftPlan(h.head, { week: thisWeek });
+    const before = await h.plan(thisWeek);
+    expect(before?.rows.length).toBeGreaterThan(0);
+    await closeBoth(two);
+    h.clock.advance({ hours: 1 });
+    expect(await restoreHousehold(robin, h.householdId)).toEqual({ ok: true });
+    expect(await h.plan(thisWeek)).toEqual(before);
+    expect(await h.inIt((tx) => tx.select().from(awayPeriods))).toEqual([]);
+  });
+
   it('owes nothing for what closed as missed meanwhile, and drops the drafts of weeks begun', async () => {
     const two = await twoHeads({ started: thisWeek, startedNow: true });
     const { h, heads, alex } = two;
@@ -324,6 +339,19 @@ describe('restoreHousehold (ADR-0012 §6, clarifications)', () => {
     expect(await exists(two)).toBe(result.ok);
   });
 
+  it('is not found once it is deleted at that moment (TEST-10)', async () => {
+    const two = await twoHeads();
+    const { h, robin } = two;
+    await closeBoth(two);
+    let restoring!: ReturnType<typeof restoreHousehold>;
+    await h.inIt(async (tx) => {
+      await tx.delete(households);
+      restoring = restoreHousehold(robin, h.householdId);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+    });
+    expect(await restoring).toEqual(notFound);
+  });
+
   it('is still possible when a head is suspended as the household closes (TEST-10)', async () => {
     const two = await twoHeads();
     const { h, robin, alex } = two;
@@ -336,6 +364,57 @@ describe('restoreHousehold (ADR-0012 §6, clarifications)', () => {
     });
     await suspending;
     expect(await restoreHousehold(alex, h.householdId)).toEqual({ ok: true });
+  });
+
+  it('passes the role on from a head who is suspended as another restores it (TEST-10)', async () => {
+    const two = await twoHeads();
+    const { h, robin } = two;
+    await closeBoth(two);
+    let suspending!: Promise<void>;
+    // As restoring it leaves it, with the suspension waiting for that.
+    await h.inIt(async (tx) => {
+      await tx.update(households).set({ closedAt: null });
+      await tx.update(members).set({ agreedToDelete: false });
+      suspending = suspend(h, robin.account);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+    });
+    await suspending;
+    const heads = await h.inIt((tx) =>
+      tx.select({ id: members.id }).from(members).where(eq(members.role, 'head')),
+    );
+    expect(heads).toEqual([{ id: h.alex }]);
+  });
+
+  it('no longer matters to a suspension once the household is deleted at that moment (TEST-10)', async () => {
+    const two = await twoHeads();
+    const { h, robin } = two;
+    await closeBoth(two);
+    let suspending!: Promise<void>;
+    await h.inIt(async (tx) => {
+      await tx.delete(households);
+      suspending = suspend(h, robin.account);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+    });
+    await suspending;
+    expect(await exists(two)).toBe(false);
+  });
+
+  it('is refused to a head who is suspended at that moment (TEST-10)', async () => {
+    const two = await twoHeads();
+    const { h, robin } = two;
+    await closeBoth(two);
+    let restoring!: ReturnType<typeof restoreHousehold>;
+    await db.transaction(async (tx) => {
+      const suspendedAt = new Date(h.clock.now().epochMilliseconds);
+      await tx
+        .insert(suspensions)
+        .values({ accountId: robin.account, reason: 'misuse', caseNumber: '1', suspendedAt });
+      await suspendInHouseholds(tx, h.clock, robin.account);
+      restoring = restoreHousehold(robin, h.householdId);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+    });
+    expect(await restoring).toEqual({ ok: false, error: 'not-allowed' });
+    expect(await logged(h)).toEqual([]);
   });
 
   it('is done once when two heads do it at the same moment (TEST-10)', async () => {
@@ -396,6 +475,22 @@ describe('the 14 days of a closed household whose heads are suspended (ADR-0012 
     expect(await exists(two)).toBe(false);
   });
 
+  it('stand still from when the last head who could restore it left', async () => {
+    const two = await twoHeads({ started: thisWeek, startedNow: true });
+    const { h, heads, robin } = two;
+    // Alex had tasks, so the profile stays.
+    await h.task('Dishes', 20, 'daily', '2026-10-08');
+    await draftPlan(h.head, { week: thisWeek });
+    await publishPlan(h.head, { week: thisWeek, version: (await h.plan(thisWeek))?.version });
+    await closeBoth(two);
+    await suspend(h, robin.account);
+    h.clock.advance({ hours: 5 * 24 });
+    await leaveHousehold(heads[1], { shownAs: 'former member', expected: '' });
+    h.clock.advance({ hours: 3 * 24 });
+    await nightly(two);
+    expect(await standing(two)).toEqual({ since: new Date('2026-10-13T08:00:00Z'), stoodStill: 0 });
+  });
+
   it('run on without a head who can restore it, such as once their account is deleted', async () => {
     const two = await twoHeads();
     const { h, heads, robin, alex } = two;
@@ -426,7 +521,8 @@ describe('the 14 days of a closed household whose heads are suspended (ADR-0012 
     await suspend(h, robin.account);
     await suspend(h, alex.account);
     h.clock.advance({ hours: 200 * 24 });
-    const since = { ok: true, since: Temporal.Instant.from('2026-10-08T08:00:00Z') };
+    const at = Temporal.Instant.from('2026-10-08T08:00:00Z');
+    const since = { ok: true, since: at, closed: true };
     expect(await closePausedHousehold(context, input, { preview: true })).toEqual(since);
     expect(await closedHouseholdsOf(robin)).toHaveLength(1);
     expect(await closePausedHousehold(context, input, { preview: false })).toEqual(since);
@@ -437,6 +533,27 @@ describe('the 14 days of a closed household whose heads are suspended (ADR-0012 
     h.clock.advance({ seconds: 1 });
     await nightly(two);
     expect(await exists(two)).toBe(false);
+  });
+
+  it('have no open invitations once one of its heads is suspended (ADR-0018 §8)', async () => {
+    const two = await twoHeads();
+    const { h, robin, alex } = two;
+    await h.inIt(async (tx) => {
+      const [kim] = await tx
+        .insert(members)
+        .values({ householdId: h.householdId, name: 'Kim', role: 'adult' })
+        .returning({ id: members.id });
+      if (!kim) throw new Error('No member.');
+      await tx.insert(invitations).values({
+        ...{ memberId: kim.id, householdId: h.householdId, tokenHash: `hash-${kim.id}` },
+        expiresAt: new Date('2026-10-15T08:00:00Z'),
+      });
+    });
+    await closeBoth(two);
+    expect(await h.inIt((tx) => tx.select().from(invitations))).toHaveLength(1);
+    await suspend(h, robin.account);
+    expect(await restoreHousehold(alex, h.householdId)).toEqual({ ok: true });
+    expect(await h.inIt((tx) => tx.select().from(invitations))).toEqual([]);
   });
 
   it('leave a suspended head without the role once another restored it (ADR-0018 §8)', async () => {
