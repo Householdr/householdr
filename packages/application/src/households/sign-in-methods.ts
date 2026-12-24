@@ -35,12 +35,18 @@ export async function signInMethods(
 
 /**
  * Whether the account can do what only heads and guardians can: it signs in with two factors
- * (ADR-0010 §3), and nobody got back into it with a recovery code in the last 7 days (ADR-0030 §2).
+ * (ADR-0010 §3), nobody got back into it with a recovery code in the last 7 days (ADR-0030 §2), and
+ * it isn't managed, so that its address was confirmed (ADR-0010 §7, clarification).
  */
 export async function hasHeadPowers(
   context: { db: Database | Transaction; clock: Clock },
   accountId: string,
 ): Promise<boolean> {
   if (await recoveryWait(context, accountId)) return false;
+  const [account] = await context.db
+    .select({ managed: accounts.managed })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  if (account?.managed) return false;
   return hasTwoFactors(await signInMethods(context.db, accountId));
 }

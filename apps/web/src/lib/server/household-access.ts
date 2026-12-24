@@ -17,7 +17,7 @@ export async function householdAccess(
   id: string,
 ): Promise<Member | 'paused' | null> {
   const member = await membership(context, accountId, id);
-  // Its adults with an account are suspended, so only a child gets here (ADR-0018 §8).
-  if (member?.role === 'child' && (await isPaused(context, id))) return 'paused';
+  // Its heads are suspended, so none of them gets here (ADR-0018 §8).
+  if (member && member.role !== 'head' && (await isPaused(context, id))) return 'paused';
   return member;
 }

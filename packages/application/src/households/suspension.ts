@@ -129,9 +129,10 @@ async function onlyGuarded(tx: Transaction, accountId: string) {
 }
 
 /**
- * Lifts the suspension of `accountId` by `lift`, and lets its households go on (ADR-0018 §8,
- * clarifications): one that was paused resumes, with this member as its head if its own is still
- * suspended.
+ * Makes `accountId` one that can run a household by `lift`, and lets its households go on (ADR-0018
+ * §8, clarifications): one that was paused resumes, with this member as its head if its own is still
+ * suspended. That is as its suspension is lifted, or as an adult whose account was still managed
+ * makes it their own (ADR-0010 §7).
  */
 export async function resumeInHouseholds(
   tx: Transaction,

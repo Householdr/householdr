@@ -1,4 +1,8 @@
-import { devicePushEndpoints, notificationPreferencesOf } from '@householdr/application';
+import {
+  devicePushEndpoints,
+  mayTakeOver,
+  notificationPreferencesOf,
+} from '@householdr/application';
 import { notificationCategories } from '@householdr/domain';
 import { error, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
@@ -12,8 +16,8 @@ import type { Actions, PageServerLoad } from './$types';
 async function accountContext(locals: App.Locals) {
   if (!locals.flags['sign-in']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
-  const { db } = await authContext();
-  return { db, account: locals.session.accountId, session: locals.session.id };
+  const { db, clock } = await authContext();
+  return { db, clock, account: locals.session.accountId, session: locals.session.id };
 }
 
 export const load = (async ({ locals }) => {
@@ -26,6 +30,8 @@ export const load = (async ({ locals }) => {
   return {
     // A child's managed account chooses only push on its device: a guardian chooses the rest (§3).
     preferences: result.ok ? formValues(result.preferences) : null,
+    // Someone who turned 18 first gives the account an address of their own (ADR-0010 §7).
+    needsAddress: !result.ok && (await mayTakeOver(context, context.account)) === 'adult',
     offered: offeredNow(locals, notificationCategories),
     push: publicKey && device?.ok ? { publicKey, endpoints: device.endpoints } : null,
   };

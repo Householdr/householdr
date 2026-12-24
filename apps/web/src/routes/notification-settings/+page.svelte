@@ -34,7 +34,11 @@
       locale={data.locale}
     />
   {:else}
-    <p>{m['notification-settings.by-guardian']()}</p>
+    <p>
+      {data.needsAddress
+        ? m['notification-settings.needs-address']()
+        : m['notification-settings.by-guardian']()}
+    </p>
   {/if}
 
   <!-- Turned on and off for the device in hand, apart from the form: it needs JavaScript and the

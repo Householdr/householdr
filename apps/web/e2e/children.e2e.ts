@@ -94,3 +94,26 @@ test('works with the keyboard only, and fits 320 px, also with text at 200% (UI-
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Remove' })).toBeFocused();
 });
+
+test('signing a child’s device out is never held back, unlike removing its passkey', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, 'offline-completions': true });
+  await accounts.addSecondFactor(account.email);
+  await accounts.addChildAccount(account.email, ['Firefox']);
+  await signIn(page, account, '/');
+  // The browser says that there is no connection, while there is one.
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'onLine', { get: () => false });
+  });
+  await page.goto('/children');
+  await page.getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByText('There’s no connection, so this wasn’t sent.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByText('Not signed in on any device.')).toBeVisible();
+});

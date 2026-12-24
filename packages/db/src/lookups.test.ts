@@ -189,6 +189,19 @@ describe('startedHouseholds (ADR-0007 §2, ADR-0008 §10)', () => {
     expect(await startedHouseholds(db)).toContain(paused);
     expect(await inHousehold(db, paused, (tx) => householdPaused(tx, paused))).toBe(false);
   });
+
+  it('leaves out one whose only adult has an account without an address of its own (ADR-0010 §7)', async () => {
+    const account = await newAccount();
+    const id = await newHousehold(account);
+    await inHousehold(db, id, (tx) => tx.update(households).set({ firstPlanWeek: '2026-10-12' }));
+    expect(await startedHouseholds(db)).toContain(id);
+    await db
+      .update(accounts)
+      .set({ managed: true, email: `${account}@managed.invalid`, emailVerified: false })
+      .where(eq(accounts.id, account));
+    expect(await startedHouseholds(db)).not.toContain(id);
+    expect(await inHousehold(db, id, (tx) => householdPaused(tx, id))).toBe(true);
+  });
 });
 
 describe('closedHouseholds (ADR-0018 §2, ADR-0008 §9, clarifications)', () => {

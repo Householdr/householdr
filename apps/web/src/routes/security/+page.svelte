@@ -385,7 +385,9 @@
       <h2 id="take-over" tabindex="-1" bind:this={takeOverHeading} class="text-lg font-semibold">
         {m['take-over.title']()}
       </h2>
-      <p>{m['take-over.intro']()}</p>
+      <p>
+        {data.takeOver.by === 'adult' ? m['take-over.intro-adult']() : m['take-over.intro']()}
+      </p>
       {#key form}
         {#key passkeys.attempts}
           {#if emailProblem}
@@ -443,7 +445,11 @@
           {/if}
         </form>
       {/if}
-      {#if !data.takeOver.approved}
+      {#if data.takeOver.by === 'adult'}
+        {#if !data.takeOver.approved && !data.factor.passkey}
+          <p>{m['take-over.no-passkey']()}</p>
+        {/if}
+      {:else if !data.takeOver.approved}
         <!-- The other way to say it's them, and the only one without a passkey (ADR-0010 §7). -->
         <p>{m['take-over.ask']()}</p>
         <a
@@ -699,7 +705,9 @@
                 {/if}
               {/key}
             {/key}
-            {#if !data.mayApprove && !data.factor.passkey}
+            {#if data.takeOver?.by === 'adult' && !data.factor.passkey}
+              <p>{m['take-over.no-passkey']()}</p>
+            {:else if !data.mayApprove && !data.factor.passkey}
               <!-- A child's account has nothing to confirm with but a new approval (ADR-0010 §7). -->
               <p>{m['security.add-passkey-ask']()}</p>
               <a

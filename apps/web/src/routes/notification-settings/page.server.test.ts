@@ -1,4 +1,5 @@
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
+import { managedTestAccount } from '@householdr/application/testing';
 import { isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions, load } from './+page.server';
@@ -87,6 +88,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
       // No reminders, as `on` leaves their switch out.
       offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'],
       // No push on an instance without a VAPID key (ADR-0014 §7, clarification).
+      needsAddress: false,
       push: null,
     });
     expect(await saved(locals, form('0'))).toEqual({ saved: true });
@@ -109,8 +111,21 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         version: 2,
       },
       offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'],
+      needsAddress: false,
       push: null,
     });
+  });
+
+  it('has nothing to choose for a managed account, which at 18 first needs an address (ADR-0010 §7)', async () => {
+    const accountId = await managedTestAccount(test.context.db);
+    const locals = { flags: on, session: { id: 'a-session', accountId, culture: 'en-BE' } };
+    expect(await opened(locals)).toMatchObject({ preferences: null, needsAddress: false });
+    await test.context.db.$client.query(
+      'update auth.accounts set birth_date = null where id = $1',
+      [accountId],
+    );
+    expect(await opened(locals)).toMatchObject({ preferences: null, needsAddress: true });
+    expect(await saved(locals, form('0'))).toBe(403);
   });
 
   it('offers reminders while they are switched on (ADR-0015 §4)', async () => {

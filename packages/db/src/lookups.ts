@@ -102,9 +102,9 @@ export const ownAddress: SQL<string | null> = sql<
 >`case when ${accounts.managed} then null else ${accounts.email} end`;
 
 /**
- * Whether household `id` is paused (ADR-0018 §8, clarifications): it has no adult left with an account
- * that isn't suspended. Nothing stores it; this is the one place that says so, for pages and jobs.
- * Read with `inHousehold`.
+ * Whether household `id` is paused (ADR-0018 §8, clarifications): it has no adult left with an
+ * account that isn't suspended, nor still managed (ADR-0010 §7). Nothing stores it; this is the one
+ * place that says so, for pages and jobs. Read with `inHousehold`.
  */
 export async function householdPaused(tx: Transaction, id: string): Promise<boolean> {
   const { rows } = await tx.execute<{ paused: boolean }>(

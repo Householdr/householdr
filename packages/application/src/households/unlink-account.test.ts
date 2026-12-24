@@ -20,6 +20,7 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
+import { managedTestAccount } from '../testing';
 import { householdActivity } from './activity';
 import { addAdult } from './add-adult';
 import { acceptInvitation, invite, openInvitation, type InvitingContext } from './invitations';
@@ -61,6 +62,14 @@ const newAccount = async () => {
     .returning({ id: accounts.id });
   if (!row) throw new Error('No account');
   return row.id;
+};
+
+/** Gives Alex a managed account, as someone has who turned 18 before taking it over. */
+const managedUntil18 = async (h: PlannedHousehold) => {
+  const accountId = await managedTestAccount(db);
+  await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, accountId));
+  await h.inIt((tx) => tx.update(members).set({ accountId }).where(eq(members.id, h.alex)));
+  return accountId;
 };
 
 const alexs = async (h: PlannedHousehold) => {
@@ -294,6 +303,21 @@ describe('inviteAgain (ADR-0010 §8, ADR-0030 §3)', () => {
     // As done by the head who invited them.
     expect(await logged(h)).toContainEqual(['account.unlinked', 'Robin', 'Alex']);
     expect(await acceptInvitation(context, await newAccount(), token)).toMatchObject({ ok: false });
+  });
+
+  it('is for someone who turned 18 with a managed account too, whom nobody signs in (ADR-0010 §7)', async () => {
+    const h = await plannedHousehold(db);
+    const managed = await managedUntil18(h);
+    const member = { member: h.alex };
+    expect(await accountToUnlink(recently(h.head), member)).toMatchObject({ invitable: true });
+    const made = await inviteAgain(recently(h.head), member);
+    if (!made.ok) throw new Error(made.error);
+    const context = { db, clock: h.clock, queue };
+    // The managed account itself joins nothing: it has no confirmed address.
+    expect(await acceptInvitation(context, managed, made.token)).toMatchObject({ ok: false });
+    const own = await newAccount();
+    expect(await acceptInvitation(context, own, made.token)).toMatchObject({ ok: true });
+    expect(await alexs(h)).toMatchObject({ accountId: own, role: 'adult' });
   });
 
   it('counts with the household’s other links, 20 within 24 hours (ADR-0017 §5)', async () => {

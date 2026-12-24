@@ -143,7 +143,8 @@ export async function unlinkAccount(
 
 /**
  * Whether `member` may be invited again (ADR-0010 §8, clarification). Not a child with a managed
- * account: a guardian approves a device for it instead.
+ * account: a guardian approves a device for it instead. Nobody does that for an adult's, which was
+ * managed until they turned 18 (§7, clarification).
  */
 async function mayInviteAgain(
   tx: Transaction,
@@ -156,7 +157,7 @@ async function mayInviteAgain(
     .innerJoin(households, eq(households.id, members.householdId))
     .innerJoin(accounts, eq(accounts.id, members.accountId))
     .where(eq(members.id, member.id));
-  return row !== undefined && !row.managed && isInvitable(context, row);
+  return row !== undefined && !(row.managed && row.role === 'child') && isInvitable(context, row);
 }
 
 type InviteAgainResult =

@@ -30,7 +30,13 @@
       <p class="font-medium wrap-anywhere">{name}</p>
       <p class="text-sm text-muted-foreground">{detail}</p>
     </div>
-    <form method="POST" {action} use:enhance={children.keepFocus(child)}>
+    <!-- Signing a device out is never held back without a connection, as on the security page. -->
+    <form
+      method="POST"
+      {action}
+      data-send-anyway={field === 'session' ? '' : undefined}
+      use:enhance={children.keepFocus(child)}
+    >
       <input type="hidden" name="child" value={child} />
       <input type="hidden" name={field} value={id} />
       <Button type="submit" variant="outline" aria-describedby="child-{child} {field}-{id}">

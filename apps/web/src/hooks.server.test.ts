@@ -404,6 +404,14 @@ describe('the guard (ADR-0017 §2)', () => {
       const suspending = { email, reason: 'lost-access', caseNumber: '1' };
       await suspendAccount(test.context, suspending, { preview: false });
       expect(await outcome(locals, route, { household })).toBe('→ /paused');
+      // So does someone who turned 18, whose account has no address of its own yet (ADR-0010 §7).
+      await test.context.db.$client.query(
+        `begin; select set_config('householdr.household_id', '${household}', true);
+        update members set role = 'adult', birth_date = null where account_id = '${child}'; commit`,
+      );
+      const now = await membership(test.context, child, household);
+      expect(now?.role).toBe('adult');
+      expect(await outcome(locals, route, { household })).toBe('→ /paused');
       await liftSuspension(test.context, { email });
       expect(await outcome(locals, route, { household })).toBe(200);
     });

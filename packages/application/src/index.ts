@@ -150,7 +150,13 @@ export {
 export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/recovery-wait';
 export { accountNamed, isAccountNamed } from './accounts/named-account';
 export { accountOf, canForGuarded, canForOwnAccount } from './accounts/account';
-export { endGuardianship, guardiansOf, lockHouseholdsOf, mayTakeOver } from './accounts/take-over';
+export {
+  endGuardianship,
+  guardiansOf,
+  lockHouseholdsOf,
+  mayTakeOver,
+  type TakingOver,
+} from './accounts/take-over';
 export {
   childrenToSignIn,
   managedChildrenOf,

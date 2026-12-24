@@ -430,7 +430,15 @@ A child can take part in three ways, in increasing independence:
 > **Clarification (2026-12-24):** an account that is the child's **own** loses its birth date with the
 > profile, so it is an adult's from then on (§1). One that is in no household follows the date in UTC.
 >
-> **Not built yet (2026-12-24):** what happens to an account that is still **managed** at 18.
+> An account that is still **managed** then loses its birth date and its guardians too: nobody approves
+> devices for it, signs them out or chooses its notifications any more, and those stay as they were.
+> It keeps working where it is signed in. Its security page asks for an address of its own, with the
+> steps of taking the account over, whatever the country; no guardian is told of that. Someone who
+> can't get in any more, or has no passkey to confirm it with, is **invited again** by a head (§8).
+> Until the address is confirmed, they can't become a head (§3), nor follow the last one
+> ([ADR-0018](0018-household-safety.md) §2): without another adult with an account, the household
+> closes when its last head leaves, and is paused when that head is suspended (ADR-0018 §8). A paused
+> one shows them the page it shows a child, and goes on once they confirm the address.
 
 ### 8. Account recovery
 

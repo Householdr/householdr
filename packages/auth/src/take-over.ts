@@ -3,6 +3,7 @@ import {
   guardiansOf,
   lockHouseholdsOf,
   mayTakeOver,
+  resumeInHouseholds,
 } from '@householdr/application';
 import {
   accountEmails,
@@ -124,23 +125,28 @@ function taken(
       .delete(sessions)
       .where(eq(sessions.userId, accountId))
       .returning({ id: sessions.id });
-    const allowed =
-      ended.some(({ id }) => id === sessionId) &&
-      !(await holdSuspension(tx, accountId)) &&
-      (await mayTakeOver({ db: tx, clock }, accountId));
-    if (!allowed) throw new NotTakenOver();
+    const by =
+      ended.some(({ id }) => id === sessionId) && !(await holdSuspension(tx, accountId))
+        ? await mayTakeOver({ db: tx, clock }, accountId)
+        : null;
+    if (!by) throw new NotTakenOver();
     const guardians = await endGuardianship(tx, accountId);
     const now = new Date(clock.now().epochMilliseconds);
-    await tx
-      .update(accounts)
-      .set({
-        managed: false,
-        email: link.email,
-        emailVerified: true,
-        ...(terms && { termsVersion: terms.version, termsAcceptedAt: now }),
-        updatedAt: now,
-      })
-      .where(eq(accounts.id, accountId));
+    const makeOwn = async () => {
+      await tx
+        .update(accounts)
+        .set({
+          managed: false,
+          email: link.email,
+          emailVerified: true,
+          ...(terms && { termsVersion: terms.version, termsAcceptedAt: now }),
+          updatedAt: now,
+        })
+        .where(eq(accounts.id, accountId));
+    };
+    // An adult can run a household from now on, which goes on if nobody could (ADR-0018 §8).
+    if (by === 'adult') await resumeInHouseholds(tx, clock, accountId, makeOwn);
+    else await makeOwn();
     await tx.delete(passkeys).where(eq(passkeys.userId, accountId));
     for (const guardian of guardians) {
       await queueAccountEmail(tx, queue, guardian, 'child-took-over');
