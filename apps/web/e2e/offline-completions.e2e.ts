@@ -176,3 +176,33 @@ test('any other form says that there is no connection, and keeps what was entere
   await expect(page.getByRole('status')).toHaveText('The settings are saved.');
   await expect(name).toHaveValue('Elm Lane');
 });
+
+test('signing out is never held back, and forms are sent as ever without the feature', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  // The browser says that there is no connection, while there is one.
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'onLine', { get: () => false });
+  });
+  const said = page.getByText('There’s no connection, so this wasn’t sent.');
+  await page.goto(`/households/${id}/settings`);
+  await page.getByLabel('Household name').press('Enter');
+  await expect(said).toBeVisible();
+
+  await forceFlags(context, baseURL, { ...flags, 'offline-completions': false });
+  await page.reload();
+  await page.getByLabel('Household name').press('Enter');
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+
+  await forceFlags(context, baseURL, flags);
+  await page.goto('/security');
+  await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/sign-in/);
+});
