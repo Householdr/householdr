@@ -1,5 +1,6 @@
 import {
   accountDataHouseholds,
+  accountGuardians,
   accounts,
   credentials,
   inHousehold,
@@ -94,8 +95,11 @@ async function aboutAccount(db: Database, account: string, now: Date) {
   return {
     account: {
       name: row.name,
-      email: row.email,
-      emailConfirmed: row.emailVerified,
+      // A managed account's generated one is never shown (ADR-0010 §7, clarification).
+      email: row.managed ? null : row.email,
+      emailConfirmed: row.managed ? null : row.emailVerified,
+      managed: row.managed,
+      birthDate: row.birthDate,
       culture: row.culture,
       terms:
         row.termsVersion === null
@@ -103,6 +107,13 @@ async function aboutAccount(db: Database, account: string, now: Date) {
           : { version: row.termsVersion, acceptedAt: row.termsAcceptedAt },
       createdAt: row.createdAt,
     },
+    // The children whose accounts it guards; those with only a profile are with their household.
+    guardianOf: await db
+      .select({ name: accounts.name })
+      .from(accountGuardians)
+      .innerJoin(accounts, eq(accounts.id, accountGuardians.childId))
+      .where(eq(accountGuardians.guardianId, account))
+      .orderBy(asc(accounts.name)),
     newEmailToConfirm: await newAddress(db, account, now),
     signIn: {
       password: password !== undefined,

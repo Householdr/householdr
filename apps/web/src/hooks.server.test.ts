@@ -377,7 +377,7 @@ describe('the guard (ADR-0017 §2)', () => {
 
     it('sends a child of a paused household to the page that says so (ADR-0018 §8)', async () => {
       const { household, email } = await founder();
-      const child = await addTestChild(test.context.auth, test.context.db, household);
+      const child = await addTestChild(test.context.db, household);
       const locals = { session: { id: 'session', accountId: child } } as App.Locals;
       expect(await outcome(locals, route, { household })).toBe(200);
       const suspending = { email, reason: 'lost-access', caseNumber: '1' };

@@ -22,9 +22,12 @@
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold wrap-break-word">{m['unlink.title']({ name: data.name })}</h1>
 
-  <p class="wrap-break-word">
-    {m['household.joined-as']({ name: data.account.name, email: data.account.email })}
-  </p>
+  <!-- None for a managed account, which joined through nobody's invitation (ADR-0010 §7). -->
+  {#if data.account.email !== null}
+    <p class="wrap-break-word">
+      {m['household.joined-as']({ name: data.account.name, email: data.account.email })}
+    </p>
+  {/if}
   <!-- What both do (ADR-0030 §3). -->
   <p>{m['unlink.stays']({ name: data.name })}</p>
   <p>{m['unlink.goes']()}</p>

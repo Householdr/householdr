@@ -6,6 +6,7 @@ import {
   inHousehold,
   members,
   notifications,
+  ownAddress,
   occurrences,
   openHouseholds,
   plans,
@@ -241,7 +242,7 @@ export async function prepareSameDayEmail(
     // the account no more strongly than this, so neither this nor `takePlace` waits for it.
     const [recipient] = await tx
       .select({
-        to: accounts.email,
+        to: ownAddress,
         culture: accounts.culture,
         suspended: accountSuspended(accounts.id),
       })
@@ -252,9 +253,10 @@ export async function prepareSameDayEmail(
     await tx.update(notifications).set({ sameDayAfter: null }).where(eq(notifications.id, row.id));
     // Already e-mailed, or not to be.
     if (row.emailAfter === null) return null;
-    // Nothing is sent to a suspended account (§2, clarification).
-    const { suspended, ...address } = recipient;
-    if (suspended) return null;
+    // Nothing is sent to a suspended account (§2, clarification), nor to a managed one, which has no
+    // address of its own (§3, clarification).
+    const { suspended, to, culture } = recipient;
+    if (suspended || to === null) return null;
     if (!areOn(context) || !isReleased(kind, context.flags) || !isChosen(kind)) return null;
     const preferences = await savedOf(tx, account);
     const hasPush =
@@ -292,7 +294,8 @@ export async function prepareSameDayEmail(
     return {
       account,
       place,
-      ...address,
+      to,
+      culture,
       household: row.household,
       timeZone,
       about: described.about,

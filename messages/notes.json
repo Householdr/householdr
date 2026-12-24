@@ -203,7 +203,7 @@
     "needsReview": ["nl"]
   },
   "security.passkey-head": {
-    "note": "Why removing a passkey is refused: heads must keep two factors, and without this passkey they would have neither another passkey nor a password with two-factor authentication (ADR-0010 §3). Same pattern as security.two-factor-head.",
+    "note": "Why removing a passkey is refused: heads and guardians must keep two factors, and without this passkey they would have neither another passkey nor a password with two-factor authentication (ADR-0010 §3). Same pattern as security.two-factor-head.",
     "needsReview": ["nl"]
   },
   "security.passkey-failed": {
@@ -383,7 +383,7 @@
     "needsReview": ["nl"]
   },
   "security.two-factor-head": {
-    "note": "Why turning it off is refused: heads must keep two factors (ADR-0010 §3). A passkey counts as two factors.",
+    "note": "Why turning it off is refused: heads and guardians must keep two factors (ADR-0010 §3). A passkey counts as two factors.",
     "needsReview": ["nl"]
   },
   "recovery-codes.title": {

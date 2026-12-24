@@ -135,7 +135,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const page = await outcome(() => load(approver.event('/approve-device')));
     expect(page).toMatchObject({
       device: { code: asking.code, browser: 'Firefox', minutesAgo: 0 },
-      ...{ problem: null, email, confirm: false, approved: false },
+      ...{ problem: null, account: email, confirm: false, approved: false },
     });
     // Opening the link approved nothing.
     expect(await polled(asking.device)).toBe('waiting');
@@ -151,7 +151,9 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const { session } = await currentSession(context.auth, new Headers({ cookie }));
     expect(session?.accountId).toBe(approver.session?.accountId);
     asking.device.session = session;
-    expect(await outcome(() => signedInAs(asking.device.event('/signed-in')))).toEqual({ email });
+    expect(await outcome(() => signedInAs(asking.device.event('/signed-in')))).toEqual({
+      account: email,
+    });
     expect(await polled(asking.device)).toBe('expired');
   });
 

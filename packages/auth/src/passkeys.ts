@@ -4,7 +4,7 @@ import { passkeys, sessions, verifications } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { and, eq, like } from 'drizzle-orm';
 import * as v from 'valibot';
-import { accountAddress } from './account';
+import { accountLabel } from './account';
 import { librarySettings, queueAccountEmail } from './account-emails';
 import { createAuth, recentSignIn } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
@@ -205,7 +205,7 @@ type PasskeyOptionsResult =
  * Starts adding a passkey to the account of the session the request `headers` carry, once the
  * session confirmed it (`confirmAddingPasskey`): a challenge for the browser to sign, which works
  * once and for five minutes. `token` is the confirmation's. The passkey is shown under the
- * account's e-mail address in the person's password manager.
+ * account's e-mail address in the person's password manager, or a managed account's name.
  */
 export async function passkeyOptions(
   context: Pick<PasskeysContext, 'auth' | 'db'>,
@@ -215,13 +215,15 @@ export async function passkeyOptions(
 ): Promise<PasskeyOptionsResult> {
   // Checked, not used up: a passkey the browser didn't make can be tried again.
   if (!(await addingConfirmed(context, session, token))) return { ok: false, error: 'factor' };
-  const email = await accountAddress(context, session);
+  const name = await accountLabel(context, session);
   const { headers: set, response } = await context.auth.api.generatePasskeyRegistrationOptions({
     headers,
-    query: { name: email },
+    query: { name },
     returnHeaders: true,
   });
-  return { ok: true, options: response, cookies: cookiesFrom(set) };
+  // The library shows the session's address beside the name, which a managed account's never is.
+  const options = { ...response, user: { ...response.user, displayName: name } };
+  return { ok: true, options, cookies: cookiesFrom(set) };
 }
 
 /** What the browser sends back once it has made a passkey: WebAuthn's JSON form (CODE-12). */

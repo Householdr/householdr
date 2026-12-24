@@ -7,6 +7,7 @@ import {
   type KeyObject,
 } from 'node:crypto';
 import {
+  accountOf,
   addTask,
   completeOccurrence,
   createHousehold,
@@ -16,7 +17,12 @@ import {
   queueDueReminders,
   settlePlanWeek,
 } from '@householdr/application';
-import { recordingLogger, settableClock, settableFlags } from '@householdr/application/testing';
+import {
+  managedTestAccount,
+  recordingLogger,
+  settableClock,
+  settableFlags,
+} from '@householdr/application/testing';
 import {
   absences,
   accountEmails,
@@ -44,13 +50,13 @@ import {
   type AccountEmailContext,
 } from './account-emails';
 import { createAuth, type Auth } from './auth';
-import type { Cookie } from './cookies';
+import { cookiesFrom, type Cookie } from './cookies';
 import { counterKeys } from './counter-keys';
 import { factorChallenge, type Factor, type FactorChange } from './factor';
 import { addPasskey, confirmAddingPasskey, passkeyOptions, type PasskeysContext } from './passkeys';
 import { hashOf } from './links';
 import { giveRecoveryCodes } from './recovery-codes';
-import { sessionCookie, type Session } from './sessions';
+import { currentSession, sessionCookie, type Session } from './sessions';
 import type { Client, SignInContext } from './sign-in';
 import { suspendAccount } from './suspension';
 import type { TotpKeys } from './totp-keys';
@@ -87,6 +93,24 @@ export async function createTestAccount(
 }
 
 /**
+ * Signs `accountId` in as a device that was approved does (ADR-0010 §4): its session, and the headers
+ * a browser sends with it. The only way in for a managed account without a passkey (§7).
+ */
+export async function testSessionOf(auth: Auth, accountId: string) {
+  const { headers } = await auth.api.startApprovedSession({
+    body: { accountId },
+    returnHeaders: true,
+  });
+  const cookies = cookiesFrom(headers).map(
+    ({ name, value }) => `${name}=${encodeURIComponent(value)}`,
+  );
+  const sent = new Headers({ cookie: cookies.join('; ') });
+  const { session } = await currentSession(auth, sent);
+  if (!session) throw new Error('No session');
+  return { session, headers: sent };
+}
+
+/**
  * Takes household `householdId` out of setup, with its first plan week starting on `firstWeek`,
  * as Start does (ADR-0007 §2, §3), for tests that need a started household without its draft or
  * its entry in the activity log. Its members joined before its first week, whatever the tests'
@@ -108,18 +132,18 @@ export async function setTestTimeZone(db: Database, householdId: string, timeZon
 }
 
 /**
- * Adds a child with an account to household `householdId`, as managed accounts will (ADR-0010 §7), and
- * returns the account's ID.
+ * Adds a child with a managed account (ADR-0010 §7) to household `householdId`, guarded by the accounts
+ * `guardians`, and returns the account's ID.
  */
-export async function addTestChild(auth: Auth, db: Database, householdId: string) {
-  const accountId = await createTestAccount(auth, {
-    email: `child-${householdId}@example.org`,
-    password: randomBytes(16).toString('base64'),
-  });
+export async function addTestChild(
+  db: Database,
+  householdId: string,
+  guardians: readonly string[] = [],
+) {
+  const birthDate = '2014-03-02';
+  const accountId = await managedTestAccount(db, { birthDate, guardians });
   await inHousehold(db, householdId, (tx) =>
-    tx
-      .insert(members)
-      .values({ householdId, name: 'Mia', role: 'child', birthDate: '2014-03-02', accountId }),
+    tx.insert(members).values({ householdId, name: 'Mia', role: 'child', birthDate, accountId }),
   );
   return accountId;
 }
@@ -209,7 +233,7 @@ export async function testAccounts(url: string) {
         {
           db,
           actor: { account: account.id, twoFactor: true },
-          account: { id: account.id, managed: false, guardians: [] },
+          account: await accountOf(db, account.id),
         },
         {
           name,

@@ -8,6 +8,7 @@ import {
   confirmWithPassword,
   requestEmailChange,
   finishTwoFactor,
+  mayApproveDevices,
   offersTwoFactor,
   recoveryCodesLeft,
   removePasskey,
@@ -107,8 +108,11 @@ export const load = (async ({ locals, url }) => {
       daysSinceUse: daysSince(now, lastUsed),
     })),
     passkeys,
+    // A managed account's guardians approve its devices (ADR-0010 §7).
+    mayApprove: await mayApproveDevices(context, session),
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
-    // it signs in with, for password managers to save it under (UI-14).
+    // it signs in with, for password managers to save it under (UI-14); no address of a managed
+    // account, which has neither (§7).
     password: { set: await accountHasPassword(context, session), address },
     // Nothing about it for an account without a password, whose passkeys are two factors, nor where
     // the instance has no TOTP keys, unless it is on already (ADR-0017 §7).

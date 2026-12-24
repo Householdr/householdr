@@ -452,7 +452,9 @@ test('keeps it on for a head without a passkey, and says why (ADR-0010 §3)', as
   await form.getByLabel('Code from your authenticator app, or a recovery code').fill(nextCode(key));
   await form.getByRole('button', { name: 'Turn off two-factor authentication' }).click();
   const summary = page.getByRole('region', { name: 'Two-factor authentication didn’t change' });
-  await expect(summary).toContainText('As a head of a household, you need two factors to sign in.');
+  await expect(summary).toContainText(
+    'As a head of a household or a child’s guardian, you need two factors to sign in.',
+  );
   await expect(summary).toBeFocused();
   await expect(section(page).getByRole('status')).toHaveText('Two-factor authentication is on.');
   await expectAccessible(page, 'head keeps two-factor');

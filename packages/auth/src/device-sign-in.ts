@@ -1,5 +1,10 @@
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { recoveryWait, type Clock, type RecoveryWaits } from '@householdr/application';
+import {
+  canForOwnAccount,
+  recoveryWait,
+  type Clock,
+  type RecoveryWaits,
+} from '@householdr/application';
 import {
   countAllowed,
   deviceRequests,
@@ -225,11 +230,22 @@ const approval = v.object({ device: v.pipe(v.string(), v.uuid()) });
 
 export type ApproveDeviceResult =
   | { ok: true }
+  /** A managed account, whose guardians approve its devices (ADR-0010 §7). */
+  | { ok: false; error: 'not-allowed' }
   /** The sign-in isn't recent: the person confirms it's them first (ADR-0010 §6). */
   | { ok: false; error: 'confirm' }
   | RecoveryWaits
   /** It expired, was replaced, or was approved already. */
   | { ok: false; error: 'not-found' };
+
+/**
+ * Whether the holder of `session` may approve devices for their own account: not a managed one's,
+ * whose guardians do (ADR-0010 §4, §7).
+ */
+export const mayApproveDevices = (
+  { db }: Pick<DeviceSignInContext, 'db'>,
+  { accountId }: Session,
+): Promise<boolean> => canForOwnAccount(db, accountId, 'device.approve');
 
 /** The request can't be approved any more, thrown so that the transaction keeps nothing. */
 class NotWaiting extends Error {}
@@ -246,6 +262,7 @@ export async function approveDevice(
   input: unknown,
   client: Pick<Client, 'address'>,
 ): Promise<ApproveDeviceResult> {
+  if (!(await mayApproveDevices(context, session))) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(approval, input);
   if (!parsed.success) return { ok: false, error: 'not-found' };
   const { accountId } = session;

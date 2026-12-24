@@ -1,33 +1,26 @@
-import { accounts, atVersion, nextVersion, type Database } from '@householdr/db';
-import { canForAccount } from '@householdr/domain';
+import { accounts, atVersion, nextVersion, ownAddress, type Database } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { name } from '../households/name';
 import type { AccountContext } from '../notifications/preferences';
+import { canForOwnAccount } from './account';
 
 /** An account's own details, as its page shows them (ADR-0012 §6, ADR-0010 §1). */
 export interface AccountDetails {
   name: string;
-  email: string;
+  /** None for a managed account, whose generated one is never shown (ADR-0010 §7, clarification). */
+  email: string | null;
   /** The version a correction is made from (ADR-0019 §5). */
   version: number;
 }
 
-/**
- * Whether the account signed in may correct these details: only its own (ADR-0012 §6). No managed
- * account exists yet (ADR-0010 §7). Once one does, this reads whether the account is managed, and
- * its details leave out the generated address, which is never shown (§7, clarification).
- */
-const mayCorrect = ({ account }: AccountContext) =>
-  canForAccount({ account, twoFactor: false }, 'account.details', {
-    id: account,
-    managed: false,
-    guardians: [],
-  });
+/** Whether the account signed in may correct these details: only its own (ADR-0012 §6). */
+const mayCorrect = ({ db, account }: AccountContext) =>
+  canForOwnAccount(db, account, 'account.details');
 
 async function detailsOf(db: Database, account: string): Promise<AccountDetails> {
   const [row] = await db
-    .select({ name: accounts.name, email: accounts.email, version: accounts.version })
+    .select({ name: accounts.name, email: ownAddress, version: accounts.version })
     .from(accounts)
     .where(eq(accounts.id, account));
   if (!row) throw new Error('A session without an account.');
@@ -39,7 +32,7 @@ type AccountDetailsResult =
 
 /** The account's own name and e-mail address, for its page (ADR-0012 §6). */
 export async function accountDetailsOf(context: AccountContext): Promise<AccountDetailsResult> {
-  if (!mayCorrect(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayCorrect(context))) return { ok: false, error: 'not-allowed' };
   return { ok: true, details: await detailsOf(context.db, context.account) };
 }
 
@@ -67,7 +60,7 @@ export async function changeAccountName(
   context: AccountContext,
   input: unknown,
 ): Promise<ChangeAccountNameResult> {
-  if (!mayCorrect(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayCorrect(context))) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(correction, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const table = { id: accounts.id, version: accounts.version };

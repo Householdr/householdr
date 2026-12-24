@@ -14,6 +14,7 @@ import {
   type Database,
 } from '@householdr/db';
 import { eq, sql } from 'drizzle-orm';
+import { accountOf } from '../accounts/account';
 import { createHousehold } from '../households/create-household';
 import type { InvitingContext } from '../households/invitations';
 import { membership, type HouseholdContext } from '../households/membership';
@@ -64,7 +65,7 @@ export async function plannedHousehold(
     {
       db,
       actor: { account: robin, twoFactor: true },
-      account: { id: robin, managed: false, guardians: [] },
+      account: await accountOf(db, robin),
     },
     {
       name: 'Ash Lane',

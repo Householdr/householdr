@@ -314,7 +314,7 @@ describe('a head correcting a profile (ADR-0012 §6)', () => {
     expect(await correct(h.head, sam, sent)).toMatchObject({ problems: ['adult'] });
   });
 
-  it('changes nothing of a child with an account, until managed accounts are built', async () => {
+  it('changes nothing of a child with an account, whose birth date is its guardians’', async () => {
     const h = await plannedHousehold(db);
     const birthDate = '2011-03-01';
     await h.inIt((tx) =>

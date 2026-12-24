@@ -4,6 +4,7 @@ import {
   accountEmails,
   accounts,
   accountSuspended,
+  ownAddress,
   queueJob,
   type AccountEmailKind,
   type Database,
@@ -153,7 +154,7 @@ export async function prepareAccountEmail(
       kind: accountEmails.kind,
       address: accountEmails.email,
       accountId: accounts.id,
-      to: accounts.email,
+      to: ownAddress,
       suspended: accountSuspended(accounts.id),
     })
     .from(accountEmails)
@@ -162,7 +163,8 @@ export async function prepareAccountEmail(
   if (!row) return null;
   const { kind, address, accountId, to } = row;
   if (kind === 'sign-up') return address ? signUpEmail(context, id, address) : null;
-  // Nothing is sent to a suspended account (ADR-0014 §2, clarification).
+  // Nothing is sent to a suspended account (ADR-0014 §2, clarification), nor to a managed one, which
+  // has no address of its own (ADR-0010 §7, clarification).
   if (!to || !accountId || row.suspended) return null;
   if (kind === 'email-change') {
     return address ? emailChangeEmail(context, { id, accountId, email: address }) : null;

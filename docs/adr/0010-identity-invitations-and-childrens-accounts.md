@@ -90,6 +90,10 @@ set no lower age. Below that age, a person with parental responsibility has to c
 > ([ADR-0007](0007-onboarding.md) §2, clarification). An instance without a link to terms asks
 > nothing.
 
+> **Clarification (2026-12-23):** an account that keeps a **birth date** is a child's, so it can't
+> **start a household**, also once the child has taken it over and its address is verified (§7). The
+> birth date goes when they turn 18, and from then on they can.
+
 ### 2. Signing in
 
 | Method | Rules |
@@ -308,6 +312,14 @@ A child can take part in three ways, in increasing independence:
   > mail (`.invalid`). It is not the child's, is never verified, mailed or shown, and a database
   > check keeps it unverified. Taking the account over (below) replaces it with the child's own
   > address.
+
+  > **Clarification (2026-12-23):** what a managed account can do **for itself**, signed in on the
+  > child's device: correct its name, see its devices and sign them out, and add or remove its
+  > passkeys, with one of them (§2). A guardian can sign its devices out and remove its passkeys
+  > too, as its sign-in methods are the guardians'
+  > ([ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3). It **approves no devices**,
+  > not even for itself (§4): only its guardians do. Setting an e-mail address, a password,
+  > two-factor or recovery codes is refused. Where the app would show its address, it shows its name.
 
 - A **family device** (a shared tablet) can hold the sessions of several children; switching between
   them is a tap. By approving a shared device, the guardian accepts that the children on it can open

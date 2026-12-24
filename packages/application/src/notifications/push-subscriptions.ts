@@ -36,7 +36,7 @@ export async function savePushSubscription(
   context: DeviceContext,
   input: unknown,
 ): Promise<PushSubscriptionResult> {
-  if (!mayChoose(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayChoose(context))) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(subscription, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { endpoint, keys } = parsed.output;
@@ -53,7 +53,7 @@ export async function removePushSubscription(
   context: AccountContext,
   input: unknown,
 ): Promise<PushSubscriptionResult> {
-  if (!mayChoose(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayChoose(context))) return { ok: false, error: 'not-allowed' };
   const parsed = v.safeParse(v.object({ endpoint: v.string() }), input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   await context.db
@@ -74,7 +74,7 @@ export async function removePushSubscription(
 export async function devicePushEndpoints(
   context: DeviceContext,
 ): Promise<{ ok: true; endpoints: string[] } | { ok: false; error: 'not-allowed' }> {
-  if (!mayChoose(context)) return { ok: false, error: 'not-allowed' };
+  if (!(await mayChoose(context))) return { ok: false, error: 'not-allowed' };
   const rows = await context.db
     .select({ endpoint: pushSubscriptions.endpoint })
     .from(pushSubscriptions)

@@ -60,7 +60,7 @@ describe('how the app works (ADR-0007 §5)', () => {
       },
     );
     if (!result.ok) throw new Error(`No household: ${result.error}`);
-    const mia = await addTestChild(test.context.auth, test.context.db, result.householdId);
+    const mia = await addTestChild(test.context.db, result.householdId);
     expect(await opened(robin)).toEqual({ child: false, privacy: null, push: false });
     expect(await opened(mia)).toEqual({ child: true, privacy: null, push: false });
   });

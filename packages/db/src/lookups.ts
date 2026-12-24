@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
+import { accounts } from './auth-schema';
 import type { Database, Transaction } from './connection';
 
 /**
@@ -90,6 +91,15 @@ export async function openHouseholds(db: Database | Transaction): Promise<string
 /** Whether the operator suspended the account in `column`, in a query (ADR-0018 §8, clarifications). */
 export const accountSuspended = (column: PgColumn): SQL<boolean> =>
   sql<boolean>`account_suspended(${column})`;
+
+/**
+ * The account's own e-mail address, in a query of `accounts`; null for a managed account, whose
+ * generated one is never shown or mailed (ADR-0010 §7, clarification). Whatever shows an address or
+ * sends to one reads it with this.
+ */
+export const ownAddress: SQL<string | null> = sql<
+  string | null
+>`case when ${accounts.managed} then null else ${accounts.email} end`;
 
 /**
  * Whether household `id` is paused (ADR-0018 §8, clarifications): it has no adult left with an account

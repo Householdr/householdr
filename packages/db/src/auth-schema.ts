@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -61,6 +62,18 @@ export const accounts = auth.table(
     recoveredAt: timestamp({ withTimezone: true }),
     waitsUntil: timestamp({ withTimezone: true }),
     /**
+     * A child's managed account, run by its guardians until the child takes it over (ADR-0010 §7).
+     * Its e-mail address is a generated one that can't receive mail: read it with `ownAddress`,
+     * which leaves it out.
+     */
+    managed: boolean().notNull().default(false),
+    /**
+     * A child's birth date, also once they took their account over; none for an adult, of whom none
+     * is stored (ADR-0010 §1, ADR-0012 §2). Its guardians keep it, and every profile linked to the
+     * account has the same (ADR-0010 §1, clarification).
+     */
+    birthDate: date(),
+    /**
      * For versioned updates of what the person corrects themselves, such as their name (CODE-14,
      * ADR-0019 §5). The library's own updates leave it as it is.
      */
@@ -78,6 +91,36 @@ export const accounts = auth.table(
         or (${t.termsVersion} is not null and ${t.termsAcceptedAt} is not null)`,
     ),
     check('accounts_recovery', sql`(${t.recoveredAt} is null) = (${t.waitsUntil} is null)`),
+    // Never the child's own address, never confirmed, and no two factors, as its guardians are the
+    // way back in (ADR-0010 §7, clarification).
+    check(
+      'accounts_managed',
+      sql`not ${t.managed} or (${t.birthDate} is not null and ${t.email} like '%.invalid'
+        and not ${t.emailVerified} and not ${t.twoFactorEnabled})`,
+    ),
+  ],
+);
+
+/**
+ * The guardians of a child's account: the accounts of the adults with parental responsibility
+ * (ADR-0010 §9). It belongs to the account, not to a household, so it is the same in each of the
+ * child's (ADR-0008 §9, clarification). The guardians of a profile without an account are in
+ * `profile_guardians`.
+ */
+export const accountGuardians = auth.table(
+  'account_guardians',
+  {
+    childId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    guardianId: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.childId, t.guardianId] }),
+    index('account_guardians_guardian').on(t.guardianId),
+    check('account_guardians_other', sql`${t.childId} <> ${t.guardianId}`),
   ],
 );
 
@@ -250,9 +293,19 @@ export const securityRecords = auth.table(
     /** The browser and operating system that signed in or was approved, by name. */
     browser: text(),
     system: text(),
+    /**
+     * The guardian who approved a device for a child's managed account (ADR-0010 §4); none for an
+     * approval by the account's own holder, or once that guardian's account is deleted.
+     */
+    approvedBy: uuid().references(() => accounts.id, { onDelete: 'set null' }),
   },
   (t) => [
     check('security_records_kind', sql`${t.kind} in ('sign-in', 'device-approval')`),
+    check(
+      'security_records_approved_by',
+      sql`${t.approvedBy} is null or ${t.kind} = 'device-approval'`,
+    ),
+    index('security_records_approved_by').on(t.approvedBy),
     index('security_records_account').on(t.accountId, t.occurredAt),
     index('security_records_occurred_at').on(t.occurredAt),
   ],

@@ -42,6 +42,7 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { followTemplate, recordingLogger } from '../testing';
+import { managedTestAccount } from '../testing';
 import { accountExport } from './export-account';
 
 // What Download my data holds (ADR-0012 §6, clarification), on a real database (TEST-11) with a
@@ -60,9 +61,14 @@ afterAll(() => close());
  */
 const inventory: Record<string, { in?: string; out: string; why: string }> = {
   'auth.accounts': {
-    in: 'name email email_verified culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until created_at',
+    in: 'name email email_verified managed birth_date culture terms_version terms_accepted_at two_factor_enabled recovered_at waits_until created_at',
     out: 'id image version updated_at',
     why: 'an id, always empty, and how updates are made',
+  },
+  'auth.account_guardians': {
+    in: 'child_id',
+    out: 'guardian_id',
+    why: 'an id: the account itself, or for a child another person’s',
   },
   'auth.credentials': {
     in: 'password',
@@ -91,8 +97,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'auth.security_records': {
     in: 'occurred_at ip_address browser system kind',
-    out: 'id account_id',
-    why: 'ids',
+    out: 'id account_id approved_by',
+    why: 'ids, the last of another person',
   },
   'auth.known_browsers': {
     out: 'id account_id browser_hash used_at',
@@ -154,7 +160,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.parental_consents': {
     in: 'member_id given_at text language',
-    out: 'id household_id given_by child_name child_birth_date profile_deleted_at giver_name giver_email',
+    out: 'id household_id child_account_id given_by child_name child_birth_date profile_deleted_at giver_name giver_email',
     why: 'ids, and what is kept of a deleted profile or account, only as proof and shown to nobody',
   },
   'public.temporary_shares': {
@@ -419,10 +425,13 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         name: 'alex',
         email: expect.stringMatching(/^alex-\d+@example\.org$/) as string,
         emailConfirmed: false,
+        managed: false,
+        birthDate: null,
         culture: 'en-BE',
         terms: { version: '2026-10-01', acceptedAt: then },
         createdAt: then,
       },
+      guardianOf: [],
       newEmailToConfirm: 'new@example.org',
       signIn: {
         password: true,
@@ -458,6 +467,22 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
     // Once the link has expired, the address it would have confirmed is no longer in it.
     h.clock.advance({ minutes: 20 });
     expect((await exported(h, id)).newEmailToConfirm).toBeNull();
+  });
+
+  it('names the children whose accounts it guards, and leaves out a managed account’s address (ADR-0010 §7, §9)', async () => {
+    const h = await plannedHousehold(db);
+    const alex = await accountOf(h, h.alex);
+    const mia = await managedTestAccount(db, { birthDate: '2014-03-02', guardians: [alex] });
+    expect(await exported(h, alex)).toMatchObject({
+      account: { managed: false, birthDate: null },
+      guardianOf: [{ name: 'Mia' }],
+    });
+    const own = await exported(h, mia);
+    expect(own).toMatchObject({
+      account: { email: null, emailConfirmed: null, managed: true, birthDate: '2014-03-02' },
+      guardianOf: [],
+    });
+    expect(JSON.stringify(own)).not.toContain('.invalid');
   });
 
   it('is nothing for an account that is gone', async () => {
