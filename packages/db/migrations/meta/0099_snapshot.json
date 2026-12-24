@@ -1,6 +1,6 @@
 {
-  "id": "a7e3fea7-1308-4495-b2f5-4363fc6a7b86",
-  "prevId": "53a9508c-b974-47da-8a09-05900bbe703f",
+  "id": "a197a9c0-8654-4880-8a26-11b2fa62ba28",
+  "prevId": "6432aac6-fd4d-4fdd-92d2-22c699747189",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1910,6 +1910,13 @@
           "notNull": true,
           "default": false
         },
+        "first_round_over": {
+          "name": "first_round_over",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "needs_approval": {
           "name": "needs_approval",
           "type": "boolean",
@@ -2373,7 +2380,7 @@
       "checkConstraints": {
         "notifications_kind": {
           "name": "notifications_kind",
-          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'completion.waiting', 'reminder.due')"
+          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'reminder.due')"
         },
         "notifications_week": {
           "name": "notifications_week",
@@ -4923,7 +4930,7 @@
       "checkConstraints": {
         "notification_preferences_channels": {
           "name": "notification_preferences_channels",
-          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'approvals', 'head', 'came-of-age'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
+          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
         },
         "notification_preferences_quiet_hours": {
           "name": "notification_preferences_quiet_hours",

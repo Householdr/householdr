@@ -22,6 +22,12 @@ export {
 export { answerComparison } from './burdens/answer-comparison';
 export { comparisonGame, type ComparedTask } from './burdens/comparison-game';
 export {
+  answerFirstRound,
+  firstRounds,
+  skipFirstRound,
+  viewFirstRound,
+} from './burdens/first-round';
+export {
   addAbsence,
   addAwayPeriod,
   removeAbsence,
@@ -240,6 +246,7 @@ export {
   jobQueue,
   listenForChanges,
   type Change,
+  type ChangeType,
   type Database,
   type JobQueue,
   type Jobs,

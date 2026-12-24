@@ -117,6 +117,7 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
   it('shows a head next week’s draft, with when it is published and why each task went where', async () => {
     const membership = await drafted();
     expect(await opened({ membership })).toEqual({
+      live: ['completion', 'plan', 'draft', 'household'],
       household: 'Ash Lane',
       timeZone: 'Europe/Brussels',
       thisWeek: null,

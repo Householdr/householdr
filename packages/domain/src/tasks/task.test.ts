@@ -4,10 +4,12 @@ import {
   isFixedWindow,
   isOneOffDeadline,
   isStartDay,
+  isTaskBaseline,
   isTaskDuration,
   isTaskInterval,
   startRange,
 } from './task';
+import { templates } from '../templates/catalogue';
 
 // What a new or changed task may be (ADR-0001 §5, ADR-0004 §3–§4), from examples (TEST-1).
 
@@ -19,6 +21,16 @@ describe('isTaskDuration (ADR-0001 §5)', () => {
     for (const minutes of [0, -5, 1441, 2.5, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(isTaskDuration(minutes)).toBe(false);
     }
+  });
+});
+
+describe('isTaskBaseline (ADR-0003 §3c)', () => {
+  it('takes factors from 0.2 to 5 in steps of a tenth, as all the seeds are', () => {
+    for (let tenths = 2; tenths <= 50; tenths++) expect(isTaskBaseline(tenths / 10)).toBe(true);
+    for (const factor of [0, 0.1, -1, 5.1, 1.25, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(isTaskBaseline(factor)).toBe(false);
+    }
+    for (const { burden } of Object.values(templates)) expect(isTaskBaseline(burden)).toBe(true);
   });
 });
 

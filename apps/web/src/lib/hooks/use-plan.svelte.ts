@@ -11,15 +11,10 @@ import {
   weekDay,
   weekdayName,
 } from '#lib/intl.js';
+import { memberName, memberNames, type Named } from '#lib/member-names.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { PastDayWords } from '#lib/past-day.js';
 import type { PastDay, Reason, RuleAgainst, UnassignedCause } from '@householdr/application';
-
-/** A member a completion names: no id or name for one shown as a former member (ADR-0012 §6). */
-interface Named {
-  id: string | null;
-  name: string | null;
-}
 
 /** A task of a week's plan, as page data. */
 interface ItemData {
@@ -274,10 +269,9 @@ export function usePlan(
   outcome: () => ItemOutcome | null | undefined,
 ) {
   /** A member by name, the reader as “you” (UI-21). */
-  const nameOf = ({ id, name }: Named) =>
-    id === data().you ? m['plan.you']() : (name ?? m['plan.a-former-member']());
+  const nameOf = (member: Named) => memberName(member, data().you);
   /** Members by name. */
-  const names = (list: readonly Named[]) => listOf(list.map(nameOf), data().locale);
+  const names = (list: readonly Named[]) => memberNames(list, data());
 
   /** Who did it and when: the time for those it credits only (ADR-0018 §3). */
   const doneOf = (done: NonNullable<ItemData['completion']>, task: string, day: string) => {

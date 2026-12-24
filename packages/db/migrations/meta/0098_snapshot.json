@@ -1,5 +1,5 @@
 {
-  "id": "53a9508c-b974-47da-8a09-05900bbe703f",
+  "id": "6432aac6-fd4d-4fdd-92d2-22c699747189",
   "prevId": "591bb0bf-6f55-457d-b1fb-c3d3b16703e5",
   "version": "7",
   "dialect": "postgresql",
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled', 'approval.changed')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -285,7 +285,7 @@
         },
         "activity_log_subject": {
           "name": "activity_log_subject",
-          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked', 'balance.corrected', 'approval.changed')"
+          "value": "\"activity_log\".\"subject_id\" is null or \"activity_log\".\"action\" in ('completion.logged', 'completion.undone', 'completion.picked-up',\n  'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',\n  'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',\n  'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',\n  'account.unlinked', 'balance.corrected')"
         },
         "activity_log_set_before_start": {
           "name": "activity_log_set_before_start",
@@ -957,12 +957,6 @@
           "type": "double precision",
           "primaryKey": false,
           "notNull": true
-        },
-        "approval": {
-          "name": "approval",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {},
@@ -1038,10 +1032,6 @@
         "completion_credits_points": {
           "name": "completion_credits_points",
           "value": "\"completion_credits\".\"points\" >= 0"
-        },
-        "completion_credits_approval": {
-          "name": "completion_credits_approval",
-          "value": "\"completion_credits\".\"approval\" in ('pending', 'late')"
         }
       },
       "isRLSEnabled": false
@@ -1910,8 +1900,8 @@
           "notNull": true,
           "default": false
         },
-        "needs_approval": {
-          "name": "needs_approval",
+        "first_round_over": {
+          "name": "first_round_over",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -2064,10 +2054,6 @@
         "members_former": {
           "name": "members_former",
           "value": "\"members\".\"left_at\" is null or (\"members\".\"account_id\" is null and \"members\".\"share_percent\" is null)"
-        },
-        "members_needs_approval": {
-          "name": "members_needs_approval",
-          "value": "not \"members\".\"needs_approval\" or (\"members\".\"role\" = 'child' and \"members\".\"left_at\" is null)"
         },
         "members_former_account": {
           "name": "members_former_account",

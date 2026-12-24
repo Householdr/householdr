@@ -3,11 +3,13 @@ import {
   addChild,
   answerHeadProposal,
   answerHeadRole,
+  firstRounds,
   invite,
   revokeInvitation,
   viewHousehold,
   whatsNewFor,
   withdrawHeadProposal,
+  type ChangeType,
 } from '@householdr/application';
 import { offersTwoFactor } from '@householdr/auth';
 import { error, fail } from '@sveltejs/kit';
@@ -46,10 +48,15 @@ export const load = (async ({ locals, url, cookies }) => {
   if (!result.ok) error(403);
   const now = context.clock.now();
   const { firstPlan } = result;
+  // The first round of the comparison game: their own until they finish or skip it, and those of
+  // children without an account, for heads (ADR-0007 §4).
+  const rounds = locals.flags['first-comparisons'] ? await firstRounds(context) : null;
   return {
     name: result.name,
+    live: ['household'] satisfies ChangeType[],
     members: result.members.map(({ invitationExpiresAt, ...member }) => ({
       ...member,
+      firstRound: rounds?.children.find(({ child }) => child === member.id) ?? null,
       invitationDaysLeft: invitationExpiresAt ? daysUntil(now, invitationExpiresAt) : null,
     })),
     mayAddMembers: result.mayAddMembers,
@@ -89,6 +96,7 @@ export const load = (async ({ locals, url, cookies }) => {
     proposed: url.searchParams.has('proposed'),
     steppedDown: url.searchParams.has('stepped-down'),
     you: context.member.id,
+    firstRound: rounds?.offered ?? false,
     // Null for a child, and without entries: the page then has no link to them (ADR-0032).
     whatsNew:
       locals.session &&

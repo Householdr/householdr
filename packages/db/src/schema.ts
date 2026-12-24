@@ -222,6 +222,11 @@ export const members = pgTable(
      * start entry lists it, and starting clears this (ADR-0018 §5, clarification).
      */
     correctedBeforeStart: boolean().notNull().default(false),
+    /**
+     * Whether their first round of the comparison game is over, so it isn't offered again: they
+     * finished it or skipped it (ADR-0007 §4, clarification). It says nothing of what they answered.
+     */
+    firstRoundOver: boolean().notNull().default(false),
     /** Whether a child's completions wait for a head to approve them (ADR-0006 §4). */
     needsApproval: boolean().notNull().default(false),
     /** For versioned updates (CODE-14, ADR-0023 §1). */
@@ -884,7 +889,7 @@ export const tasks = pgTable(
     /**
      * The burden every member's estimate of it starts from (ADR-0003 §2): a template's copy its
      * seed burden as it was when the copy was added, which later catalogue changes leave alone
-     * (ADR-0007 §4, §6); any other task the neutral 1.0.
+     * (ADR-0007 §4, §6); any other task the neutral 1.0; or else what a head made of it (§3c).
      */
     prior: doublePrecision().notNull().default(1),
     /**

@@ -33,7 +33,7 @@
           <!-- Each leads to where it can be acted on (ADR-0014 §7, clarification). -->
           <a
             href={pages[notification.leadsTo]}
-            class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+            class="flex min-h-11 items-center self-start underline underline-offset-4"
           >
             {notification.said}
           </a>

@@ -338,6 +338,7 @@ export function taskInput(today: Temporal.PlainDate, kept?: KeptDays) {
 export type TaskField =
   | 'name'
   | 'duration'
+  | 'burden'
   | 'area'
   | 'frequency'
   | 'sharedWith'
@@ -358,6 +359,7 @@ export type TaskField =
 const order: TaskField[] = [
   'name',
   'duration',
+  'burden',
   'area',
   'frequency',
   'sharedWith',

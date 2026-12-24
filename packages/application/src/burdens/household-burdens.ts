@@ -13,7 +13,8 @@ import { taskNameOf } from '../tasks/task-name';
 /**
  * The household's tasks as burden estimates see them (ADR-0003 §1–§2): every recurring task still
  * in it, by name, starting at its stored prior (its template's seed burden when it was added if it
- * is a template's copy, or 1.0 if it is the household's own; §2, clarification; ADR-0007 §4, §6),
+ * is a template's copy, or 1.0 if it is the household's own, until a head changes it; §2,
+ * clarification, §3c; ADR-0007 §4, §6),
  * weighted by how often it occurs in the next 12 months from `today` (ADR-0004 §7). One-off tasks
  * come and go and aren't compared, so their burden stays 1.0 (ADR-0003 §3a, clarification).
  */
@@ -55,13 +56,16 @@ export async function burdenTasks(tx: Transaction, today: Temporal.PlainDate) {
 
 /**
  * Member `memberId`'s burden estimates over `list`, from their own answers only (ADR-0003 §5), and
- * how many answers they come from.
+ * those answers.
  */
 export async function memberBurdens(
   tx: Transaction,
   memberId: string,
   list: Awaited<ReturnType<typeof burdenTasks>>,
-): Promise<{ estimates: Map<string, BurdenEstimate>; answered: number }> {
+): Promise<{
+  estimates: Map<string, BurdenEstimate>;
+  answers: { harder: string; easier: string }[];
+}> {
   const answers = await tx
     .select({ harder: comparisons.harderTaskId, easier: comparisons.easierTaskId })
     .from(comparisons)
@@ -70,7 +74,7 @@ export async function memberBurdens(
     list,
     answers.map(({ harder, easier }): Evidence => ({ kind: 'comparison', harder, easier })),
   );
-  return { estimates, answered: answers.length };
+  return { estimates, answers };
 }
 
 /**

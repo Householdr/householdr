@@ -2,6 +2,7 @@ import {
   changeHouseholdSettings,
   householdSettings,
   offeredLanguages,
+  type ChangeType,
 } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
@@ -25,6 +26,7 @@ export const load = (async ({ locals }) => {
   return {
     settings: result.settings,
     languages: offeredLanguages,
+    live: ['household'] satisfies ChangeType[],
     // Deleting the household starts here once its flag is on (ADR-0012 §6, CODE-20).
     mayDelete: locals.flags['household-deletion'],
   };
