@@ -78,19 +78,22 @@ export async function guardiansWithASay(
   return [...last.values()].filter(({ leftAt, removal }) => leftAt === null || removal !== null);
 }
 
-/** The accounts of the guardians of `child` with a say in changes to it, other than member `actor`. */
+/**
+ * The accounts of the guardians of `child` with a say in changes to it, other than member `actor`;
+ * all of them when nobody knows any more which member that was, null.
+ */
 export const othersWithASay = async (
   tx: Transaction,
-  { child, actor }: { child: string; actor: string },
+  { child, actor }: { child: string; actor: string | null },
 ): Promise<string[]> =>
   (await guardiansWithASay(tx, child))
-    .filter(({ member }) => member !== actor)
+    .filter(({ member }) => actor === null || member !== actor)
     .map(({ account }) => account);
 
 /** Whether another guardian of child profile `child` than member `actor` has a say in changes to it. */
 export const anotherGuardianHasASay = async (
   tx: Transaction,
-  about: { child: string; actor: string },
+  about: { child: string; actor: string | null },
 ): Promise<boolean> => (await othersWithASay(tx, about)).length > 0;
 
 /** Ends what is asked about profile `member`, once it isn't there to decide about any more. */

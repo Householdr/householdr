@@ -164,7 +164,7 @@ describe('the page about a member’s account (ADR-0010 §5, §8)', () => {
     const on = { ...off, locals: { ...off.locals, flags: { 'children-accounts': true } } };
     expect(await page(off)).toMatchObject({ name: 'Sam', invitable: false });
     expect(await send('invite', off)).toBe(403);
-    expect(await page(on)).toMatchObject({ name: 'Sam', invitable: true });
+    expect(await page(on)).toMatchObject({ name: 'Sam', invitable: true, managedChild: null });
     expect(await send('invite', on)).toHaveProperty('link');
     expect(await page(on)).toMatchObject({ invited: true });
   });

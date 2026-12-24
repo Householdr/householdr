@@ -3,6 +3,7 @@ import {
   accountEmails,
   accounts,
   dataExports,
+  isSuspended,
   sessions,
   suspensions,
   verifications,
@@ -17,13 +18,7 @@ import { passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
 import { requestPasswordReset } from './password-reset';
 import { currentSession, sessionCookie } from './sessions';
 import { signInWithPassword } from './sign-in';
-import {
-  deleteOldSuspensions,
-  isSuspended,
-  liftSuspension,
-  suspendAccount,
-  useAccount,
-} from './suspension';
+import { deleteOldSuspensions, liftSuspension, suspendAccount, useAccount } from './suspension';
 import {
   addTestPasskey,
   createTestAccount,

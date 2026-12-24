@@ -40,7 +40,12 @@ async function childrenOf(locals: App.Locals, { accountId }: Session) {
   if (accounts.length + profiles.length === 0) return { children: null, ofAge: names };
   const children = {
     accounts: accounts.map(({ id, name, households }) => ({
-      ...{ value: `child:${id}`, name, household: listOf(households, getLocale()) },
+      ...{ value: `child:${id}`, name },
+      // One a head unlinked is told from the child's profile, which may be offered too.
+      household:
+        households.length > 0
+          ? listOf(households, getLocale())
+          : m['approve-device.no-household'](),
     })),
     // These get their account with it, with the approver's consent (ADR-0010 §9).
     profiles: profiles.map(({ household, householdName, member, name }) => ({

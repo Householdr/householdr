@@ -350,20 +350,34 @@ history. Someone who is 18 and whose account is still run this way asks for it t
 memberships end as an adult's do, so their profile doesn't stay, and `--show-name` counts. Note the
 date, the id, who asked and what you saw.
 
+An account that is still run this way and has no guardian any more, as at 18, isn't deleted by itself
+when nobody uses it, since there is nobody to warn. Once in a while, look for those that weren't used
+for 24 months, and delete each as above:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select a.id as account, a.last_used_on from auth.accounts a
+  where a.managed and a.last_used_on <= current_date - interval '24 months'
+    and not account_suspended(a.id)
+    and not exists (select from auth.account_guardians g where g.child_id = a.id)"
+```
+
 ### Changing the birth date of a child's account
 
 Guardians change it in the app, on the same page and in the same way, but not to a date that makes the
 child 18 or older, nor while the child's account is suspended. Then they come to you. Be as certain as
 above, and look at a document that shows the date. This changes the account and its profile in every
-household together, and drops what the guardians were still deciding:
+household together, and drops what the guardians were still deciding.
+
+A child whose account is their own asks you for it themselves, as nobody changes it in the app then. Be
+certain that it is them, and look at a document in the same way. The commands are the same:
 
 ```sh
 docker compose exec postgres psql --username postgres --dbname householdr --command "
   update auth.accounts set birth_date = '<YYYY-MM-DD>'
-    where id = '<account of the child>' and managed and birth_date is not null;
+    where id = '<account of the child>' and birth_date is not null;
   update members set birth_date = '<YYYY-MM-DD>', version = version + 1
-    where role = 'child' and account_id in
-      (select id from auth.accounts where id = '<account of the child>' and managed);
+    where role = 'child' and account_id = '<account of the child>';
   delete from auth.guardian_requests where child_id = '<account of the child>'"
 ```
 
@@ -524,6 +538,25 @@ Each must say `DELETE 1`. `DELETE 0` means that they don't guard it, or that nob
 it instead. A link they made for another guardian stops working by itself. Ask the remaining guardians
 to look through **Your children** right away, to sign out the devices and remove the passkeys they don't
 recognise.
+
+### Deleting a former child's profile
+
+The profile of a child who was removed from a household, and whose account is unlinked or deleted, is
+kept while a guardian still decides about it
+([ADR-0012](adr/0012-privacy-and-data-protection.md) §5). To delete it sooner, be certain that every
+guardian of the profile agrees, or go by documented evidence, as above. This ends their guardianship of
+that profile, and **can't be undone**:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  delete from profile_guardians g where member_id = '<profile of the child>'
+  and exists (select from members m where m.id = g.member_id and m.left_at is not null
+    and m.had_account and m.former_account_id is null and not m.shows_name)"
+```
+
+It says how many guardians there were. Within a day, the app then deletes the name, the birth date and
+all else the profile says about the child. `DELETE 0` means that it isn't such a profile, or that nobody
+guards it, and changes nothing.
 
 ### When the child has no guardian left
 

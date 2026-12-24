@@ -280,6 +280,34 @@ describe('unlinkAccount (ADR-0010 §5)', () => {
   });
 });
 
+describe('accountToUnlink (ADR-0010 §7, §9)', () => {
+  it('says how a child with a managed account gets one here again', async () => {
+    const h = await plannedHousehold(db);
+    const own = await newAccount();
+    const managed = await managedTestAccount(db);
+    const child = async (accountId: string, birthDate: string) => {
+      await h.inIt((tx) =>
+        tx
+          .update(members)
+          .set({ role: 'child', birthDate, accountId })
+          .where(eq(members.id, h.alex)),
+      );
+      return accountToUnlink({ ...recently(h.head), children: true }, { member: h.alex });
+    };
+    expect(await accountToUnlink(recently(h.head), { member: h.alex })).toMatchObject({
+      managedChild: null,
+    });
+    // The consent age is 13 in Belgium.
+    expect(await child(managed, '2016-03-01')).toMatchObject({
+      ...{ account: { email: null }, invitable: false, managedChild: 'device' },
+    });
+    expect(await child(managed, '2012-03-01')).toMatchObject({
+      ...{ invitable: false, managedChild: 'link' },
+    });
+    expect(await child(own, '2012-03-01')).toMatchObject({ invitable: true, managedChild: null });
+  });
+});
+
 describe('inviteAgain (ADR-0010 §8, ADR-0030 §3)', () => {
   const invitedAgain = async () => {
     const h = await lived();

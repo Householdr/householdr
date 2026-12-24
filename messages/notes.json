@@ -5342,6 +5342,10 @@
     "note": "Choice: the device is the approver's own. Their e-mail address is below it.",
     "needsReview": ["nl"]
   },
+  "approve-device.no-household": {
+    "note": "Under a child’s name among the choices, where the names of the households the child shares with this parent or guardian are otherwise.",
+    "needsReview": ["nl"]
+  },
   "approve-device.no-one": {
     "note": "When a device was approved without choosing whose it is.",
     "needsReview": ["nl"]
@@ -5754,8 +5758,20 @@
     "note": "Who learns of the unlinking (ADR-0010 §5, ADR-0018 §5).",
     "needsReview": ["nl"]
   },
+  "unlink.logged-child": {
+    "note": "As unlink.logged, for a child whose parents or guardians run the account.",
+    "needsReview": ["nl"]
+  },
+  "unlink.logged-only": {
+    "note": "As unlink.logged, for someone who is 18 and whose account has no e-mail address of its own yet, so nobody gets an e-mail.",
+    "needsReview": ["nl"]
+  },
   "unlink.told": {
     "note": "As unlink.logged, before the household has started, when nothing is in the activity log yet.",
+    "needsReview": ["nl"]
+  },
+  "unlink.told-child": {
+    "note": "As unlink.logged-child, before the household has started, when nothing is in the activity log yet.",
     "needsReview": ["nl"]
   },
   "unlink.again-title": {
@@ -5782,8 +5798,16 @@
     "note": "Heading above unlinking at once (ADR-0010 §5).",
     "needsReview": ["nl"]
   },
+  "unlink.child-title": {
+    "note": "As unlink.now-title, for a child whose parents or guardians run the account: nobody joined with it.",
+    "needsReview": ["nl"]
+  },
   "unlink.now": {
     "note": "Under unlink.now-title.",
+    "needsReview": ["nl"]
+  },
+  "unlink.child": {
+    "note": "As unlink.now, for a child below the consent age, whom nobody can invite. The name of the page is that of children.title.",
     "needsReview": ["nl"]
   },
   "unlink.submit": {

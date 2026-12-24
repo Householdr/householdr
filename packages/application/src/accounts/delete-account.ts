@@ -425,15 +425,25 @@ async function erase(
   for (const { id, self, staying } of effects) {
     if (self && staying) await inHousehold(tx, id, (own) => keepGuardians(own, self.id, account));
   }
+  const former: { household: string; profiles: string[] }[] = [];
   for (const id of ids) {
-    await inHousehold(tx, id, (own) => detachGiver(own, account));
+    const profiles = await inHousehold(tx, id, async (own) => {
+      await detachGiver(own, account);
+      return own
+        .select({ id: members.id })
+        .from(members)
+        .where(eq(members.formerAccountId, account));
+    });
+    former.push({ household: id, profiles: profiles.map((profile) => profile.id) });
   }
   await startYearOf(tx, clock.now(), account);
   // The rest of the account's rows go with it, and its link to the households it left.
   await tx.delete(accounts).where(eq(accounts.id, account));
   // With it goes who could still change how a household shows them (ADR-0012 §5, clarification).
-  for (const id of ids) {
-    await inHousehold(tx, id, (own) => forgetFormerNames(own, clock.now(), id));
+  for (const { household, profiles } of former) {
+    await inHousehold(tx, household, (own) =>
+      forgetFormerNames(own, clock.now(), household, profiles),
+    );
   }
 }
 

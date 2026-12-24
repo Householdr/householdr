@@ -198,15 +198,6 @@ export async function useAccount({ db, clock }: SuspensionContext, accountId: st
   return true;
 }
 
-/** Whether the account is suspended (ADR-0018 §8, clarifications). */
-export async function isSuspended(db: Database | Transaction, accountId: string) {
-  const [account] = await db
-    .select({ suspended: accountSuspended(accounts.id) })
-    .from(accounts)
-    .where(eq(accounts.id, accountId));
-  return account?.suspended ?? false;
-}
-
 /**
  * Deletes the suspensions that ended a year ago from the operator's log (ADR-0012 §5, clarification).
  * One whose account was deleted ended with it. Runs twice harmlessly.

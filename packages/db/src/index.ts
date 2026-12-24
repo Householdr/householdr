@@ -18,6 +18,7 @@ export {
   deletedProfileHouseholds,
   accountSuspended,
   householdPaused,
+  isSuspended,
   invitationHousehold,
   openHouseholds,
   ownAddress,

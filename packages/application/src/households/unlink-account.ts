@@ -66,6 +66,12 @@ type AccountToUnlinkResult =
        * their own (ADR-0010 §8, clarification).
        */
       invitable: boolean;
+      /**
+       * For a child with a managed account, how they get an account here again once it is unlinked: a
+       * guardian approves a device, or from the consent age by a link (ADR-0010 §7, §9). Null for
+       * anyone else.
+       */
+      managedChild: 'device' | 'link' | null;
       /** Until when a link to invite them again works, if there is one. */
       invitationExpiresAt: Temporal.Instant | null;
       /** Whether the head has to confirm it is them first (ADR-0010 §6). */
@@ -106,7 +112,7 @@ export async function accountToUnlink(
         household: household.name,
         name: member.name,
         account,
-        invitable: await mayInviteAgain(tx, context, member),
+        ...(await waysBack(tx, context, member)),
         // A link that has expired is as good as none.
         invitationExpiresAt:
           expiresAt && Temporal.Instant.compare(expiresAt, context.clock.now()) > 0
@@ -143,21 +149,24 @@ export async function unlinkAccount(
 
 /**
  * Whether `member` may be invited again (ADR-0010 §8, clarification). Not a child with a managed
- * account: a guardian approves a device for it instead. Nobody does that for an adult's, which was
- * managed until they turned 18 (§7, clarification).
+ * account: a guardian approves a device for it instead, and `managedChild` says how that is once it
+ * is unlinked. Nobody does that for an adult's, which was managed until they turned 18 (§7,
+ * clarification).
  */
-async function mayInviteAgain(
+async function waysBack(
   tx: Transaction,
   context: RemovingContext & Pick<InvitingContext, 'children'>,
   member: { id: string },
-) {
+): Promise<{ invitable: boolean; managedChild: 'device' | 'link' | null }> {
   const [row] = await tx
     .select({ role: members.role, managed: accounts.managed, ...consentAgeColumns })
     .from(members)
     .innerJoin(households, eq(households.id, members.householdId))
     .innerJoin(accounts, eq(accounts.id, members.accountId))
     .where(eq(members.id, member.id));
-  return row !== undefined && !(row.managed && row.role === 'child') && isInvitable(context, row);
+  const invitable = row !== undefined && isInvitable(context, row);
+  if (!row?.managed || row.role !== 'child') return { invitable, managedChild: null };
+  return { invitable: false, managedChild: invitable ? 'link' : 'device' };
 }
 
 type InviteAgainResult =
@@ -180,7 +189,7 @@ export async function inviteAgain(
   return inHousehold(context.db, context.householdId, async (tx): Promise<InviteAgainResult> => {
     const found = await unlinkable(tx, context, input);
     if (!found.ok) return found;
-    if (!(await mayInviteAgain(tx, context, found.member)))
+    if (!(await waysBack(tx, context, found.member)).invitable)
       return { ok: false, error: 'not-allowed' };
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     if (!(await countInvitation(tx, context))) return { ok: false, error: 'later' };

@@ -1,6 +1,7 @@
 import {
   accountGuardians,
   accounts,
+  assignments,
   members,
   notifications,
   profileGuardians,
@@ -13,10 +14,12 @@ import { householdNotifications } from '../notifications/household-notifications
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { managedTestAccount } from '../testing';
+import { managedTestAccount, recordingLogger } from '../testing';
 import { householdActivity } from './activity';
 import { correctProfile } from './correct-profile';
 import { deleteProfile, profileToDelete } from './delete-profile';
+import { makeGrownAdultsIn } from './coming-of-age';
+import { deleteFormerNames } from './former-names';
 import { leaveHousehold } from './leave';
 import { removeMember } from './remove-member';
 import { unlinkAccount } from './unlink-account';
@@ -300,6 +303,75 @@ describe('the say of guardians after a child’s account is unlinked (ADR-0010 �
     const h = await withAccount();
     expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
     await expectCorrecting(h, { ok: true });
+  });
+});
+
+describe('a former child’s profile (ADR-0012 §5, clarification)', () => {
+  /** Kim, whose account is gone, removed by Robin. */
+  const removedKim = async (birthDate?: string) => {
+    const h = await guarded(birthDate);
+    await h.inIt((tx) => tx.update(members).set({ hadAccount: true }).where(eq(members.id, h.kim)));
+    expect(await removeMember(h.head, { member: h.kim })).toEqual({ ok: true });
+    return h;
+  };
+  /** What the nightly job leaves of Kim's profile. */
+  const nextNight = async (h: Guarded) => {
+    await deleteFormerNames({ db, clock: h.clock, logger: recordingLogger() });
+    return kimNow(h);
+  };
+  const kept = { name: 'Kim', role: 'child', birthDate: '2016-03-01' };
+  const gone = { name: '', role: 'adult', birthDate: null };
+
+  it('is kept while another guardian decides about it, and goes the night after they left', async () => {
+    const h = await removedKim();
+    expect(await nextNight(h)).toEqual(kept);
+    expect(await guardians(h)).toHaveLength(2);
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    expect(await nextNight(h)).toEqual(gone);
+    expect(await guardians(h)).toEqual([]);
+  });
+
+  it('goes the night after the other guardian’s account is deleted', async () => {
+    const h = await removedKim();
+    expect(await nextNight(h)).toEqual(kept);
+    await db.delete(accounts).where(eq(accounts.id, h.alexAccount));
+    expect(await nextNight(h)).toEqual(gone);
+  });
+
+  it('goes when they turn 18', async () => {
+    // 18 tomorrow.
+    const h = await removedKim('2008-10-09');
+    expect(await nextNight(h)).toEqual({ ...kept, birthDate: '2008-10-09' });
+    h.clock.advance({ hours: 24 });
+    await makeGrownAdultsIn({ db, clock: h.clock }, h.householdId);
+    expect(await nextNight(h)).toEqual(gone);
+  });
+
+  it('goes within a day when only the head who removed them guarded it', async () => {
+    const h = await guarded();
+    const alexs = eq(profileGuardians.accountId, h.alexAccount);
+    await h.inIt((tx) => tx.delete(profileGuardians).where(alexs));
+    await h.inIt((tx) => tx.update(members).set({ hadAccount: true }).where(eq(members.id, h.kim)));
+    await removeMember(h.head, { member: h.kim });
+    expect(await nextNight(h)).toEqual(gone);
+  });
+
+  it('is kept while anyone decides about it once the log no longer says who removed them', async () => {
+    const h = await guarded();
+    // Only Alex guards Kim, and is the head who removes them.
+    const robins = eq(profileGuardians.accountId, await accountOf(h, h.robin));
+    await h.inIt(async (tx) => {
+      await tx.delete(profileGuardians).where(robins);
+      await tx.update(members).set({ hadAccount: true }).where(eq(members.id, h.kim));
+      await tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex));
+    });
+    const alex = { ...h.head, member: { ...h.head.member, id: h.alex } };
+    expect(await removeMember(alex, { member: h.kim })).toEqual({ ok: true });
+    await h.inIt((tx) => tx.delete(assignments).where(eq(assignments.memberId, h.alex)));
+    await h.inIt((tx) => tx.delete(members).where(eq(members.id, h.alex)));
+    expect(await nextNight(h)).toEqual(kept);
+    await h.inIt((tx) => tx.delete(profileGuardians));
+    expect(await nextNight(h)).toEqual(gone);
   });
 });
 

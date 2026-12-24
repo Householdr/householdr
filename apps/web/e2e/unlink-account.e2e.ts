@@ -47,7 +47,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       await expect(page).toHaveURL(`/households/${id}?unlinked`);
       await expect(page.getByRole('status').filter({ hasText: 'unlinked' })).toHaveText(
-        'The account is unlinked. You can invite someone to the profile again.',
+        'The account is unlinked. The profile stays in the household.',
       );
       // Alex's profile stays, and can be invited as any other.
       await expect(page.getByRole('button', { name: 'Invite Alex' })).toBeVisible();
@@ -110,4 +110,87 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   await expect(page.getByRole('status').filter({ hasText: 'Confirmed.' })).toContainText(
     'you can unlink a member’s account or invite them again',
   );
+});
+
+test('a head unlinks a child’s managed account, and reads how the child gets one again', async ({
+  page,
+  context,
+  baseURL,
+  browser,
+  accounts,
+  account,
+}) => {
+  const children = { ...flags, passkeys: true, 'children-accounts': true };
+  await forceFlags(context, baseURL, children);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const birthDate = Temporal.Now.plainDateISO().subtract({ years: 9 }).toString();
+  await accounts.addChildAccount(account.email, [], { household: id, birthDate });
+  await signIn(page, account, `/households/${id}`);
+  await page.getByRole('link', { name: 'Mia’s account: unlink or invite again' }).click();
+  const main = page.getByRole('main');
+  await expect(main).toContainText('The child’s parents or guardians get an e-mail about it');
+  await expect(main).toContainText('can then approve a device for Mia again');
+  await expect(main).not.toContainText('The wrong person joined');
+  await expect(main).not.toContainText('invite');
+  await expectAccessible(page, 'a managed account');
+  // Nothing sticks out, also with text at 200% (UI-7).
+  for (const size of ['100%', '200%']) {
+    const spare = await page.evaluate((fontSize) => {
+      const root = document.documentElement;
+      root.style.fontSize = fontSize;
+      const left = root.clientWidth - root.scrollWidth;
+      root.style.fontSize = '';
+      return left;
+    }, size);
+    expect(spare, `text at ${size}`).toBeGreaterThanOrEqual(0);
+  }
+  await page.getByRole('button', { name: 'Unlink this account' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'unlinked' })).toHaveText(
+    'The account is unlinked. The profile stays in the household.',
+  );
+
+  // Who approves a device sees that the account is in no household any more.
+  const tablet = await deviceOf(browser, 'tablet', children);
+  const asking = await tablet.newPage();
+  await asking.goto('/sign-in/device?child');
+  await asking.getByRole('button', { name: 'Show a code' }).click();
+  const code = (await asking.getByRole('code').textContent()) ?? '';
+  await page.goto('/approve-device');
+  await page.getByLabel('Code on the new device').fill(code);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const who = page.getByRole('group', { name: 'Who is this device for?' });
+  await expect(who.getByRole('radio', { name: 'Mia In no household with you' })).toBeVisible();
+  await expectAccessible(page, 'an account in no household');
+  await tablet.close();
+});
+
+test('unlinking a managed account at 18 promises nobody an e-mail (ADR-0010 §7)', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, 'children-accounts': true });
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addChildAccount(account.email, [], { household: id });
+  await accounts.turnEighteen(id, 'Mia');
+  await accounts.makeGrownAdults(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.getByRole('link', { name: 'Mia’s account: unlink or invite again' }).click();
+  const main = page.getByRole('main');
+  await expect(main).toContainText('Unlink this account at once.');
+  await expect(main).not.toContainText('e-mail');
+  await expect(main).not.toContainText('activity log');
+  await expectAccessible(page, 'a managed account at 18');
+
+  // Once the household has started, the activity log shows it.
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+  await accounts.publishThisWeek(id);
+  await page.reload();
+  await expect(main).toContainText('Everyone in the household sees in the activity log');
+  await expect(main).not.toContainText('e-mail');
 });

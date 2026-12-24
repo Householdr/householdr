@@ -2,12 +2,12 @@ import {
   accountDataHouseholds,
   accountGuardians,
   accounts,
-  accountSuspended,
   countAllowed,
   guardianAnswers,
   guardianRequests,
   households,
   inHousehold,
+  isSuspended,
   members,
   type Database,
   type GuardianRequestKind,
@@ -93,14 +93,6 @@ export async function couldThemself(
 ): Promise<boolean> {
   if (await isSuspended(context.db, account)) return false;
   return canForGuarded(context, account, action, child);
-}
-
-async function isSuspended(db: Database | Transaction, account: string): Promise<boolean> {
-  const [row] = await db
-    .select({ suspended: accountSuspended(accounts.id) })
-    .from(accounts)
-    .where(eq(accounts.id, account));
-  return row?.suspended ?? false;
 }
 
 /**
