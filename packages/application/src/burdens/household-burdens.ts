@@ -56,13 +56,16 @@ export async function burdenTasks(tx: Transaction, today: Temporal.PlainDate) {
 
 /**
  * Member `memberId`'s burden estimates over `list`, from their own answers only (ADR-0003 §5), and
- * how many answers they come from.
+ * those answers.
  */
 export async function memberBurdens(
   tx: Transaction,
   memberId: string,
   list: Awaited<ReturnType<typeof burdenTasks>>,
-): Promise<{ estimates: Map<string, BurdenEstimate>; answered: number }> {
+): Promise<{
+  estimates: Map<string, BurdenEstimate>;
+  answers: { harder: string; easier: string }[];
+}> {
   const answers = await tx
     .select({ harder: comparisons.harderTaskId, easier: comparisons.easierTaskId })
     .from(comparisons)
@@ -71,7 +74,7 @@ export async function memberBurdens(
     list,
     answers.map(({ harder, easier }): Evidence => ({ kind: 'comparison', harder, easier })),
   );
-  return { estimates, answered: answers.length };
+  return { estimates, answers };
 }
 
 /**

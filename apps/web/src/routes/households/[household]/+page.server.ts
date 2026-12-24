@@ -4,6 +4,7 @@ import {
   answerHeadProposal,
   answerHeadRole,
   invite,
+  isFirstRoundOffered,
   revokeInvitation,
   viewHousehold,
   whatsNewFor,
@@ -83,6 +84,8 @@ export const load = (async ({ locals, url, cookies }) => {
     proposed: url.searchParams.has('proposed'),
     steppedDown: url.searchParams.has('stepped-down'),
     you: context.member.id,
+    // Their first round of the comparison game, until they finish or skip it (ADR-0007 §4).
+    firstRound: locals.flags['first-comparisons'] && (await isFirstRoundOffered(context)),
     // Null for a child, and without entries: the page then has no link to them (ADR-0032).
     whatsNew:
       locals.session &&

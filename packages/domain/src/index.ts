@@ -45,6 +45,7 @@ export {
   type BurdenTask,
   type Evidence,
 } from './burdens/estimate';
+export { firstRound } from './burdens/first-round';
 export { inRandomOrder, nextPair } from './burdens/next-pair';
 export {
   completionCredits,
