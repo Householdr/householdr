@@ -4,6 +4,7 @@ import {
   accountDataHouseholds,
   accountHouseholds,
   accounts,
+  accountSuspended,
   households,
   inHousehold,
   members,
@@ -22,6 +23,7 @@ import { forgetFormerNames } from '../households/former-names';
 import {
   accountsOnlyGuardedBy,
   hasGuardianHere,
+  keepGuardians,
   profilesOnlyGuardedBy,
   type OnlyGuarded,
 } from '../households/guardians';
@@ -57,13 +59,15 @@ interface DeletingContext extends DeletionContext {
 type NotTheirs =
   | 'not-allowed'
   /** Another guardian has a say too, so nobody deletes it alone (ADR-0033). */
-  | 'guarded';
+  | 'guarded'
+  /** The child's account is suspended, so the operator deletes it by hand (ADR-0018 §2). */
+  | 'suspended';
 
 /**
  * Why who asks may not delete the account, or null if they may: everyone their own, a child too
  * (ADR-0018 §2, ADR-0010 §10), and a managed one only its sole guardian (ADR-0033), with two factors
- * and not while that waits after a recovery (ADR-0010 §3, ADR-0030 §2). The operator is certain who
- * asks, and of the guardians' documents (ADR-0018 §6).
+ * and not while that waits after a recovery (ADR-0010 §3, ADR-0030 §2), nor while the child's account
+ * is suspended. The operator is certain who asks, and of the guardians' documents (ADR-0018 §6).
  * Whatever else refuses an account's deletion as a whole belongs here: the page and the deletion
  * both ask this first, and the deletion again once it holds the account.
  */
@@ -78,6 +82,11 @@ async function refusalOf(
   if (!(await canForGuarded({ db, clock }, guardian, 'account.delete', account))) {
     return 'not-allowed';
   }
+  const [child] = await db
+    .select({ suspended: accountSuspended(accounts.id) })
+    .from(accounts)
+    .where(eq(accounts.id, account));
+  if (child?.suspended) return 'suspended';
   return (await guardiansOf(db, account)).length > 1 ? 'guarded' : null;
 }
 
@@ -95,8 +104,8 @@ interface EndingMembership {
 
 /** A child's profile that stays in its household, without the account (ADR-0010 §10, clarification). */
 interface StayingProfile {
-  /** The household's name; none for one the guardian who asks isn't in (ADR-0018 §6). */
-  household: string | null;
+  /** The household's name. */
+  household: string;
   /** Whether none of its guardians is in that household, who could act for it there. */
   unguarded: boolean;
 }
@@ -119,7 +128,7 @@ interface Effect {
   self: { id: string; role: string } | null;
   ending: EndingMembership | null;
   /** The child's profile that stays there, in place of a membership that ends. */
-  staying: { household: string; unguarded: boolean } | null;
+  staying: StayingProfile | null;
   /** What ending that membership does to the household (`leavingOutcome`). */
   outcome: string;
   /** The children there with a profile that only the account guards. */
@@ -139,7 +148,7 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
     .where(eq(members.accountId, account));
   const staying =
     self?.role === 'child'
-      ? { household: self.household, unguarded: !(await hasGuardianHere(tx, self.id)) }
+      ? { household: self.household, unguarded: !(await hasGuardianHere(tx, self.id, account)) }
       : null;
   const leaves = self && !staying;
   // As ending the membership names them.
@@ -210,8 +219,13 @@ type AccountDeletionResult =
       ok: true;
       /** The households the account is in, by name. */
       households: EndingMembership[];
-      /** The profiles of a child that stay in their households, by the household's name. */
+      /**
+       * The profiles of a child that stay in their households, by the household's name; for a
+       * guardian only in the households they are in (ADR-0018 §6).
+       */
       profiles: StayingProfile[];
+      /** Whether none of its guardians is in any one of the households left out of those. */
+      unguardedElsewhere: boolean;
       /** The children left without a guardian: those named, by name, then any others. */
       children: UnguardedChild[];
       /** Whether it gave an agreement for a child, which is kept with its name and address. */
@@ -239,7 +253,7 @@ export async function accountDeletionOf(context: DeletionContext): Promise<Accou
   const guarded = await guardedIn(db, account, effects);
   // A guardian sees nothing of a household they aren't in (ADR-0018 §6).
   const theirs = guardian === undefined ? null : await accountHouseholds(db, guardian);
-  const sees = (household: string) => theirs?.includes(household) ?? true;
+  const sees = ({ id }: Effect) => theirs?.includes(id) ?? true;
   const byName = (a: string | null, b: string | null) =>
     a === null || b === null ? Number(a === null) - Number(b === null) : a.localeCompare(b);
   return {
@@ -248,10 +262,10 @@ export async function accountDeletionOf(context: DeletionContext): Promise<Accou
       .flatMap(({ ending }) => ending ?? [])
       .sort((a, b) => byName(a.household, b.household)),
     profiles: effects
-      .flatMap(({ id, staying }) =>
-        staying ? [{ ...staying, household: sees(id) ? staying.household : null }] : [],
-      )
+      .filter(sees)
+      .flatMap(({ staying }) => staying ?? [])
       .sort((a, b) => byName(a.household, b.household)),
+    unguardedElsewhere: effects.some((effect) => !sees(effect) && effect.staying?.unguarded),
     children: [
       ...effects.flatMap(({ ending, children }) =>
         children.map(({ name }) =>
@@ -307,10 +321,9 @@ class Refused extends Error {
 /**
  * Deletes the account, with everything that is only its own, at once and all or nothing
  * (ADR-0010 §10, ADR-0012 §6, ADR-0008 §9, clarifications). Each of its memberships ends as leaving
- * does (`endOwnMembership`), but a child's profile stays, without it. Its guardianships end, and the
- * consents it gave keep the person's name
- * and e-mail address instead of the account (ADR-0012 §2, clarification). The households keep their
- * records, under the choice made here for those it is in, and before for those it had left; where
+ * does (`endOwnMembership`), but a child's profile stays, without it, and its guardians there keep
+ * guarding that. Its guardianships end, and the consents it gave keep the person's name and e-mail
+ * address instead of the account (ADR-0012 §2, clarification). The households keep their records, under the choice made here for those it is in, and before for those it had left; where
  * that is "Former member", the name goes too. Nothing
  * is logged, nobody gets an e-mail, and only heads are told, in the app, that a member left. Sent
  * twice, it goes through twice (CODE-19).
@@ -388,6 +401,9 @@ async function erase(
     throw new Refused('changed');
   }
   if (joined) throw new Joined('It joined a household meanwhile.');
+  for (const { id, self, staying } of effects) {
+    if (self && staying) await inHousehold(tx, id, (own) => keepGuardians(own, self.id, account));
+  }
   for (const id of ids) {
     await inHousehold(tx, id, (own) => detachGiver(own, account));
   }

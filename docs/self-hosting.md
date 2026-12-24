@@ -343,7 +343,8 @@ docker compose exec postgres psql --username postgres --dbname householdr --comm
 Be certain that every one of them agrees, or go by documented evidence, such as a court's decision
 ([ADR-0018](adr/0018-household-safety.md) §6). `delete --account <id>`, as above, then works without a
 suspension, and `--show-name` changes nothing. The child's profile stays in every household, with its
-history. Someone who is 18 and whose account is still run this way asks for it themselves. Note the
+history. Someone who is 18 and whose account is still run this way asks for it themselves; their
+memberships end as an adult's do, so their profile doesn't stay, and `--show-name` counts. Note the
 date, the id, who asked and what you saw.
 
 ## Signing everyone out

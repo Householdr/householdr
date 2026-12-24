@@ -12,7 +12,7 @@ const problems: Record<DeletionProblem, () => string> = {
 /** What the page to delete the account needs from its data. */
 interface DeletionData {
   households: { household: string; closes: boolean; agreed: boolean; nextHead: string | null }[];
-  profiles: { household: string | null; unguarded: boolean }[];
+  profiles: { household: string; unguarded: boolean }[];
   children: { name: string | null; household: string | null }[];
 }
 
@@ -31,16 +31,11 @@ export function useAccountDeletion(data: () => DeletionData) {
       return m['account-deletion.leaves']({ household });
     }),
   );
-  // A child sees each of their own households.
   const profiles = $derived(
-    data().profiles.flatMap(({ household, unguarded }) =>
-      household === null
-        ? []
-        : [
-            m['account-deletion.profile-stays']({ household }),
-            ...(unguarded ? [m['account-deletion.profile-unguarded']({ household })] : []),
-          ],
-    ),
+    data().profiles.map(({ household, unguarded }) => ({
+      stays: m['account-deletion.profile-stays']({ household }),
+      warning: unguarded ? m['account-deletion.profile-unguarded']({ household }) : null,
+    })),
   );
   const children = $derived([
     ...data().children.flatMap(({ name, household }) => {
@@ -65,7 +60,7 @@ export function useAccountDeletion(data: () => DeletionData) {
     get households() {
       return households;
     },
-    /** What happens to a child's profile in each household. */
+    /** What happens to a child's profile in each household, and a warning if nobody guards it there. */
     get profiles() {
       return profiles;
     },

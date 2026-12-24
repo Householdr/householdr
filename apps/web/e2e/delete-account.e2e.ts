@@ -135,7 +135,7 @@ test('a child with an account of their own deletes it, and their profile stays (
   await signIn(page, kim, `/households/${id}`);
   await page.goto('/account/delete');
   const effects = page.getByRole('region', { name: 'Your households' });
-  await expect(effects).toContainText('Your profile stays in Ash Lane');
+  await expect(effects).toContainText('You stay in Ash Lane, without an account.');
   await expect(effects).toContainText('none of your parents or guardians is in Ash Lane');
   await expect(page.getByRole('radio')).toHaveCount(0);
   await expectAccessible(page, 'a child’s own account');

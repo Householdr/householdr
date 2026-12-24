@@ -6815,23 +6815,23 @@
     "needsReview": ["nl"]
   },
   "child-deletion.intro": {
-    "note": "What deleting does, first on the page. The guardian never sees those answers themselves.",
+    "note": "What deleting does, first on the page: the effect, then what goes. The guardian never sees those answers themselves.",
     "needsReview": ["nl"]
   },
   "child-deletion.stays": {
     "note": "For each household the child and the guardian are both in (ADR-0010 §10).",
     "needsReview": ["nl"]
   },
-  "child-deletion.unguarded": {
-    "note": "A warning after that sentence, which stops nothing.",
-    "needsReview": ["nl"]
-  },
   "child-deletion.unguarded-elsewhere": {
-    "note": "The same warning for a household the guardian isn't in, which the page doesn't name (ADR-0018 §6).",
+    "note": "A warning, which stops nothing: once, for all households the guardian isn't in together. The page doesn't name them (ADR-0018 §6).",
     "needsReview": ["nl"]
   },
   "child-deletion.guarded": {
     "note": "In place of the form when the child's account has more than one guardian (ADR-0033).",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.suspended": {
+    "note": "In place of the form while the child's account is suspended (ADR-0018 §2). It doesn't say why.",
     "needsReview": ["nl"]
   },
   "child-deletion.changed": {

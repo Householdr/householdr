@@ -73,8 +73,14 @@ export const actions = {
       for (const cookie of cleared) cookies.set(cookie.name, cookie.value, cookie.options);
       redirect(303, '/sign-in?account=deleted');
     }
-    // A managed account is its guardians' to delete.
-    if (result.error === 'not-allowed' || result.error === 'guarded') error(403);
+    // A managed account is its guardians' to delete, whom the others are for.
+    if (
+      result.error === 'not-allowed' ||
+      result.error === 'guarded' ||
+      result.error === 'suspended'
+    ) {
+      error(403);
+    }
     if (result.error === 'signed-out') redirect(303, '/sign-in');
     // An old sign-in: the page asks to confirm it is them first (ADR-0010 §6).
     if (result.error === 'not-recent') redirect(303, '/account/delete');

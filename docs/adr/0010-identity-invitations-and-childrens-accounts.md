@@ -590,9 +590,13 @@ A child can take part in three ways, in increasing independence:
 > - Its sole guardian deletes it from the page of their children's devices, with two factors and a
 >   recent sign-in (§3, §6), and not for 7 days after a recovery with a code
 >   ([ADR-0030](0030-recovery-codes-for-every-account.md) §2).
-> - The page names only the households the guardian is in. For any other it says only that the
->   profile there has no guardian left, if so ([ADR-0018](0018-household-safety.md) §6).
-> - The operator deletes one without suspending it, once certain that every guardian agrees.
+> - The account's guardians keep guarding the profile in each household they are a member of: whoever
+>   doesn't guard it there yet does from then on.
+> - The page names only the households the guardian is in. For all others together it says only that in
+>   one of them no guardian of the profile is a member, if so
+>   ([ADR-0018](0018-household-safety.md) §6).
+> - The operator deletes one without suspending it, once certain that every guardian agrees. While it
+>   **is** suspended, only the operator does (ADR-0018 §2, clarification).
 > - **Not built yet:** the request to the other guardians. While there is more than one, the page
 >   refuses and names the operator.
 

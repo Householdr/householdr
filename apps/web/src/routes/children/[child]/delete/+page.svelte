@@ -20,8 +20,8 @@
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold wrap-anywhere">{m['child-deletion.title']({ name })}</h1>
 
-  {#if data.guarded}
-    <p>{m['child-deletion.guarded']()}</p>
+  {#if data.refused}
+    <p>{m[`child-deletion.${data.refused}`]()}</p>
   {:else}
     <!-- A new summary for every attempt, so it takes the focus again. -->
     {#key form}
@@ -34,19 +34,13 @@
     {/key}
 
     <p class="wrap-anywhere">{m['child-deletion.intro']({ name })}</p>
-    {#each data.profiles as { household, unguarded }, index (index)}
-      {#if household !== null}
-        <p class="wrap-anywhere">{m['child-deletion.stays']({ name, household })}</p>
-      {/if}
-      <!-- A warning, which stops nothing (ADR-0010 §10, clarification). -->
-      {#if unguarded}
-        <p class="font-medium wrap-anywhere">
-          {household === null
-            ? m['child-deletion.unguarded-elsewhere']({ name })
-            : m['child-deletion.unguarded']({ name, household })}
-        </p>
-      {/if}
+    {#each data.households as household, index (index)}
+      <p class="wrap-anywhere">{m['child-deletion.stays']({ name, household })}</p>
     {/each}
+    <!-- A warning, which stops nothing (ADR-0010 §10, clarification). -->
+    {#if data.unguardedElsewhere}
+      <p class="font-medium wrap-anywhere">{m['child-deletion.unguarded-elsewhere']({ name })}</p>
+    {/if}
 
     {#if data.confirm}
       <!-- This needs a recent sign-in (ADR-0010 §6); the security page says so. -->

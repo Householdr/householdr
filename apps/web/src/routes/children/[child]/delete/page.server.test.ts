@@ -4,6 +4,7 @@ import { guardedChildren, type PasskeysContext, type Session } from '@householdr
 import {
   createTestAccount,
   startTestQueue,
+  testAccounts,
   testSessionOf,
   testSignInContext,
 } from '@householdr/auth/testing';
@@ -92,7 +93,10 @@ describe('deleting a child’s account', () => {
     const robin = await adult();
     const child = await mia(robin);
     const page = await given(load, robin, child);
-    expect(page).toMatchObject({ name: 'Mia', guarded: false, profiles: [], confirm: false });
+    expect(page).toEqual({
+      ...{ name: 'Mia', refused: null, households: [], unguardedElsewhere: false },
+      ...{ confirm: false, expected: expect.any(String) as string },
+    });
     const { expected } = page as { expected: string };
     expect(await given(erase, robin, child, { expected: 'something else' })).toEqual({
       ...{ status: 409, data: { shownAgain: 1, last: false } },
@@ -113,6 +117,9 @@ describe('deleting a child’s account', () => {
     expect(await given(erase, other, child, input)).toBe('/children');
     // Nor an adult's own account, or the child themself.
     expect(await given(erase, robin, other.accountId, input)).toBe('/children');
+    // Nor something that is no account at all.
+    expect(await given(load, robin, 'nobody')).toBe(404);
+    expect(await given(erase, robin, 'nobody', input)).toBe('/children');
     const { session } = await testSessionOf(context.auth, child);
     expect(await given(load, session, child)).toBe(403);
     expect(await given(erase, session, child, input)).toBe(403);
@@ -126,12 +133,48 @@ describe('deleting a child’s account', () => {
     expect(await given(erase, alone, theirs, input)).toBe('/children');
   });
 
+  it('gives nothing away of the households the guardian isn’t in (ADR-0018 §6)', async () => {
+    const [robin, sam] = [await adult(), await adult()];
+    const child = await mia(robin);
+    const emailOf = async (id: string) => {
+      const { rows } = await context.db.$client.query<{ email: string }>(
+        'select email from auth.accounts where id = $1',
+        [id],
+      );
+      return rows[0]?.email ?? '';
+    };
+    const setup = await testAccounts(test.url);
+    for (const name of ['Birch Road', 'Cedar Square']) {
+      const household = await setup.addHousehold(await emailOf(sam.accountId), name);
+      await setup.addMember(await emailOf(child), household, 'Mia', 'child');
+    }
+    await setup.close();
+    expect(await given(load, robin, child)).toEqual({
+      ...{ name: 'Mia', refused: null, households: [], unguardedElsewhere: true },
+      ...{ confirm: false, expected: expect.any(String) as string },
+    });
+  });
+
+  it('is refused while the child’s account is suspended, as its page says (ADR-0018 §2)', async () => {
+    const robin = await adult();
+    const child = await mia(robin);
+    await context.db.$client.query(
+      `insert into auth.suspensions (account_id, reason, case_number, suspended_at)
+       values ($1, 'taken-over', '1', now())`,
+      [child],
+    );
+    expect(await given(load, robin, child)).toEqual({ name: 'Mia', refused: 'suspended' });
+    const input = { expected: '', shownAgain: '2' };
+    expect(await given(erase, robin, child, input)).toBe(`/children/${child}/delete`);
+    expect(await isThere(robin, child)).toBe(true);
+  });
+
   it('is refused with another guardian, or after an old sign-in, as its page says', async () => {
     const [robin, sam] = [await adult(), await adult()];
     const child = await mia(robin, sam);
     const own = `/children/${child}/delete`;
     const input = { expected: '', shownAgain: '2' };
-    expect(await given(load, robin, child)).toEqual({ name: 'Mia', guarded: true });
+    expect(await given(load, robin, child)).toEqual({ name: 'Mia', refused: 'guarded' });
     expect(await given(erase, robin, child, input)).toBe(own);
     expect(await isThere(robin, child)).toBe(true);
 

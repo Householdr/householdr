@@ -401,8 +401,8 @@ describe('deleting a managed account (ADR-0033, ADR-0018 §6)', () => {
       const result = {
         ...{ ok: true, accountId: account },
         households: [{ household, closes: false, newHead: null }],
-        // Nobody here guards the profile.
-        unguarded: 1,
+        // The account's guardians here keep guarding the profile (ADR-0010 §10).
+        unguarded: guardians.length === 0 ? 1 : 0,
       };
       expect(await deleteByOperator(context, { account }, { ...now, preview: true })).toEqual(
         result,

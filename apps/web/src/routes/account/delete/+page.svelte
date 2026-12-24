@@ -59,8 +59,11 @@
       <h2 id="profiles-title" class="text-lg font-semibold">
         {m['account-deletion.households']()}
       </h2>
-      {#each deletion.profiles as effect, index (index)}
-        <p class="wrap-anywhere">{effect}</p>
+      {#each deletion.profiles as { stays, warning }, index (index)}
+        <p class="wrap-anywhere">{stays}</p>
+        {#if warning}
+          <p class="font-medium wrap-anywhere">{warning}</p>
+        {/if}
       {/each}
     </section>
   {/if}
