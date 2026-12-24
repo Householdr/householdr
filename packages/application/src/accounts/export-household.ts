@@ -26,7 +26,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { can, householdDate, type TemplateKey } from '@householdr/domain';
-import { and, asc, eq, inArray, isNotNull, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { burdenTasks, memberBurdens } from '../burdens/household-burdens';
 import { isSinceUnlinked } from '../households/account-link';
@@ -122,6 +122,50 @@ async function consentsOf(tx: Transaction, account: string, person: Household['p
 }
 
 /**
+ * The consents given for the child whose account `account` is, about the profiles `own` it has or had
+ * in the household, each on its day and with who gave it as the household shows them (ADR-0012 §6,
+ * clarifications). What a record keeps once that person's account is deleted is shown to nobody (§2).
+ */
+async function consentsForMe(
+  tx: Transaction,
+  { day, person }: Household,
+  account: string,
+  own: ReadonlySet<string>,
+) {
+  const consents = await tx
+    .select({
+      givenAt: parentalConsents.givenAt,
+      givenBy: parentalConsents.givenBy,
+      text: parentalConsents.text,
+      language: parentalConsents.language,
+    })
+    .from(parentalConsents)
+    .where(
+      and(
+        eq(parentalConsents.childAccountId, account),
+        inArray(parentalConsents.memberId, [...own]),
+      ),
+    )
+    .orderBy(asc(parentalConsents.givenAt), asc(parentalConsents.id));
+  const givers = consents.flatMap(({ givenBy }) => givenBy ?? []);
+  const memberships = await tx
+    .select({ id: members.id, account: accountOnce })
+    .from(members)
+    .where(inArray(accountOnce, givers))
+    // The one they have now comes last, or else the one that ended last.
+    .orderBy(sql`${members.leftAt} asc nulls last`);
+  const memberOf = new Map(memberships.map((member) => [member.account, member.id]));
+  return consents.map(({ givenAt, givenBy, ...consent }) => ({
+    givenOn: day(givenAt),
+    givenBy: person(memberOf.get(givenBy) ?? null),
+    ...consent,
+  }));
+}
+
+/** The account a member has, or had while they were in the household. */
+const accountOnce = sql<string | null>`coalesce(${members.accountId}, ${members.formerAccountId})`;
+
+/**
  * A list's entries by the household's day (ADR-0018 §3): of a day first those that show only it, by
  * what they show, then the account's own by time. Each is made with its moment and whether it is the
  * account's `own`, as `when` takes them.
@@ -161,7 +205,7 @@ export async function householdExport(
   if (!household) {
     const consentsGiven = await consentsOf(tx, account, () => ({ member: true }));
     if (consentsGiven.length === 0) return null;
-    return { name: null, memberships: [], guardianOf: [], consentsGiven };
+    return { name: null, memberships: [], guardianOf: [], consentsGiven, consentsForMe: [] };
   }
   const memberships = await tx
     .select()
@@ -208,6 +252,7 @@ export async function householdExport(
     memberships: parts,
     guardianOf: guarded.map(({ child }) => context.person(child)),
     consentsGiven: await consentsOf(tx, account, context.person),
+    consentsForMe: await consentsForMe(tx, context, account, own),
   };
 }
 

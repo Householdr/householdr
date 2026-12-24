@@ -5,6 +5,7 @@ import {
   ledgerEntries,
   completions,
   members,
+  parentalConsents,
   securityRecords,
   sessions,
   type Database,
@@ -87,6 +88,10 @@ async function miasFile() {
     await tx.insert(ledgerEntries).values({
       ...{ householdId, memberId: h.alex, kind: 'settlement', week: thisWeek, change: -20.4, at },
     });
+    await tx.insert(parentalConsents).values({
+      ...{ householdId, memberId: h.alex, childAccountId: mia, givenBy: robin },
+      ...{ givenAt: at, text: 'I agree.', language: 'en' },
+    });
     await tx.insert(comparisons).values({
       ...{ householdId, memberId: h.alex, answeredAt: at },
       ...{ harderTaskId: dishes, easierTaskId: bins },
@@ -144,6 +149,9 @@ describe('the file about a child for a guardian (ADR-0012 §3, §6)', () => {
       households: [
         {
           name: 'Ash Lane',
+          consentsForMe: [
+            { givenOn: day, givenBy: { name: 'Robin' }, text: 'I agree.', language: 'en' },
+          ],
           memberships: [
             {
               name: 'Mia',
