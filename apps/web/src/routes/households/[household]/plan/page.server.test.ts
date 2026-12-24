@@ -457,6 +457,24 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
 });
 
 describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
+  it('takes one kept without a connection only from whoever made it (ADR-0019 §7)', async () => {
+    const { head } = await published();
+    const locals = { membership: head };
+    const [item] = await itemsOf(locals, 'Robin');
+    if (!item) throw new Error('Nothing for Robin');
+    const { occurrence } = item;
+    const doer = head.member.id;
+    // Made by someone else, who was signed in on this device before.
+    const by = '00000000-0000-4000-8000-000000000000';
+    expect(await send('complete', locals, { occurrence, by })).toBe(403);
+    expect(await send('completeBy', locals, { occurrence, doer, by })).toBe(403);
+    expect((await itemsOf(locals, 'Robin'))[0]?.completion).toBeNull();
+    const own = { occurrence, by: head.member.id };
+    expect(await send('complete', locals, own)).toEqual({ occurrence, completed: true });
+    // Sent again, as when the answer was lost, it changes nothing.
+    expect(await send('complete', locals, own)).toEqual({ occurrence, completed: true });
+  });
+
   it('lets a member mark their own done with one tap, and undo it', async () => {
     const { head } = await published();
     const locals = { membership: head };

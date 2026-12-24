@@ -18,6 +18,7 @@
   let {
     item,
     submit,
+    takeBack,
   }: {
     item: ShownItem;
     /**
@@ -25,6 +26,8 @@
      * that is there once it went through (UI-7).
      */
     submit?: (...targets: string[]) => SubmitFunction;
+    /** Takes back that `occurrence` was marked done without a connection, then moves the focus. */
+    takeBack: (occurrence: string, ...targets: string[]) => Promise<void>;
   } = $props();
 
   const { key } = $derived(item);
@@ -134,6 +137,22 @@
           {m['plan.undo']()}
         </Button>
       </form>
+    {/if}
+  {/if}
+
+  {#if item.waiting}
+    <p class="font-medium wrap-break-word">{m['plan.waiting']()}</p>
+    {#if item.waiting.undo}
+      <Button
+        id="{key}-undo"
+        type="button"
+        variant="outline"
+        class="self-start"
+        aria-label={item.waiting.undo}
+        onclick={() => takeBack(item.occurrence, ...afterUndo)}
+      >
+        {m['plan.undo']()}
+      </Button>
     {/if}
   {/if}
 

@@ -115,6 +115,18 @@ Completions work offline and are queued ([ADR-0008](0008-tech-stack.md) §7). Ot
 connection: forms show that the app is offline and keep what was typed until it is back. Replayed
 completions go through the rules of §6.
 
+> **Clarification (2026-12-24):** a completion made without a connection is kept in the memory of the
+> open plan page, and sent once there is a connection again. Nothing of it is stored on the device,
+> so closing the page loses it, which the page says. Viewing the plan offline
+> ([ADR-0008](0008-tech-stack.md) §7) isn't part of this.
+>
+> - **When it counts:** when it arrives, as every completion does, for settling the week and in the
+>   history. After its week, it goes by the rules for that moment.
+> - **Whose it is:** the server takes it only from the member who made it.
+> - **Sending the same one twice** has no effect because its task is done by then: it needs no key of
+>   its own, which replaces the idempotency key in §6. If it arrived without the page hearing so, and
+>   someone undid it before it was sent again, it is done again, and can be undone again.
+
 ## Alternatives considered
 
 - **Polling** every few seconds. Simplest, but either slow to show changes or wasteful, on every open

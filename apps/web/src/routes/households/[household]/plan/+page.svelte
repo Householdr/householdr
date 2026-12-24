@@ -4,6 +4,7 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PlanWeek from '#lib/components/PlanWeek.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { useOfflineCompletions } from '#lib/hooks/use-offline-completions.svelte.js';
   import { usePlan } from '#lib/hooks/use-plan.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -13,6 +14,7 @@
   const plan = usePlan(
     () => data,
     () => form,
+    useOfflineCompletions(() => data),
   );
   /** Each week's heading, which takes the focus once publishing takes its button with it. */
   const headings = $state<Record<string, HTMLElement | undefined>>({});
@@ -53,6 +55,13 @@
   {:else}
     <p>{m['plan.none']()}</p>
   {/if}
+
+  <!-- What became of tasks marked done without a connection (ADR-0019 §7). -->
+  <div role="status" class="flex flex-col gap-2 empty:hidden">
+    {#each plan.offlineSaid as said (said)}
+      <p class="wrap-break-word">{said}</p>
+    {/each}
+  </div>
 
   <!-- Swaps waiting for an answer, with what each does to the reader's own balance (ADR-0002 §5). -->
   {#if plan.swaps.length > 0 || plan.swapStatus() || plan.swapProblem()}
@@ -113,6 +122,7 @@
         attempt={form}
         publish={plan.publishThenFocus(() => headings[week.id])}
         submit={plan.thenFocus}
+        takeBack={plan.takeBack}
       />
     </section>
   {/each}

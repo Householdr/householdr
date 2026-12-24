@@ -2262,6 +2262,18 @@
     "note": "When undoing a task that was done comes after the end of its plan week (ADR-0006 §4).",
     "needsReview": ["nl"]
   },
+  "plan.waiting": {
+    "note": "On a task in the plan that someone marked done without a connection. It is only in the open page's memory, so closing the page loses it (ADR-0019 §7).",
+    "needsReview": ["nl"]
+  },
+  "plan.waiting-status": {
+    "note": "Said once someone marks {task} done without a connection.",
+    "needsReview": ["nl"]
+  },
+  "plan.sent": {
+    "note": "Once there is a connection again: {tasks} are the names of the tasks that were sent, one or more.",
+    "needsReview": ["nl"]
+  },
   "plan.undone-already": {
     "note": "When someone else undid the task a moment before the reader tried to.",
     "needsReview": ["nl"]

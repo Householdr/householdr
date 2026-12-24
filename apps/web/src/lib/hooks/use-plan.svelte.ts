@@ -1,4 +1,4 @@
-import type { SubmitFunction } from '$app/forms';
+import { applyAction, type SubmitFunction } from '$app/forms';
 import { tick } from 'svelte';
 import { balancePoints } from '#lib/balance-points.js';
 import {
@@ -13,6 +13,7 @@ import {
 } from '#lib/intl.js';
 import { memberName, memberNames, type Named } from '#lib/member-names.js';
 import { m } from '#lib/paraglide/messages.js';
+import type { OfflineCompletions } from '#lib/hooks/use-offline-completions.svelte.js';
 import type { PastDayWords } from '#lib/past-day.js';
 import type { PastDay, Reason, RuleAgainst, UnassignedCause } from '@householdr/application';
 
@@ -131,6 +132,11 @@ export interface ShownItem {
     completion: string | null;
   } | null;
   /**
+   * Marked done here without a connection, so not sent yet (ADR-0019 §7): how to take that back,
+   * when no box does.
+   */
+  waiting: { undo: string | null } | null;
+  /**
    * While it can be marked done: the choice of who did it, starting with its assignee, or the
    * reader for a task nobody has.
    */
@@ -186,6 +192,8 @@ export interface ItemOutcome {
   /** The assignment moved, as a task carried over has one in each week's plan. */
   assignment?: string;
   completed?: boolean;
+  /** Whether it was marked done without a connection, to be sent later. */
+  waiting?: boolean;
   undone?: boolean;
   moved?: boolean;
   proposed?: boolean;
@@ -264,6 +272,7 @@ export function usePlan(
     swaps: SwapData[];
   },
   outcome: () => ItemOutcome | null | undefined,
+  offline: OfflineCompletions,
 ) {
   /** A member by name, the reader as “you” (UI-21). */
   const nameOf = (member: Named) => memberName(member, data().you);
@@ -334,6 +343,7 @@ export function usePlan(
           ? people.find((person) => person.id === last.member)
           : undefined;
       const label = m['plan.done-label']({ task: row.task, day });
+      const waits = !row.completion && offline.has(row.occurrence);
       const check: ShownItem['check'] = !own
         ? null
         : row.completion
@@ -344,7 +354,7 @@ export function usePlan(
               completion: row.completion.id,
             }
           : row.completable
-            ? { checked: false, label, action: 'complete', completion: null }
+            ? { checked: waits, label, action: 'complete', completion: null }
             : null;
       return {
         id: row.id,
@@ -360,17 +370,21 @@ export function usePlan(
         },
         done: row.completion && doneOf(row.completion, row.task, day),
         check,
-        complete: row.completable
-          ? {
-              summary: own ? m['plan.done-with-others']() : m['plan.mark-done'](),
-              label: m['plan.mark-done-label']({ task: row.task, day }),
-              choices: people.map((person) => ({
-                ...person,
-                checked: person.id === (assignee ?? you),
-              })),
-              problem: choiceProblem(row.occurrence),
-            }
+        waiting: waits
+          ? { undo: check ? null : m['plan.undo-label']({ task: row.task, day }) }
           : null,
+        complete:
+          row.completable && !waits
+            ? {
+                summary: own ? m['plan.done-with-others']() : m['plan.mark-done'](),
+                label: m['plan.mark-done-label']({ task: row.task, day }),
+                choices: people.map((person) => ({
+                  ...person,
+                  checked: person.id === (assignee ?? you),
+                })),
+                problem: choiceProblem(row.occurrence),
+              }
+            : null,
         move: row.move && {
           label: m['plan.move-label']({ task: row.task, day }),
           version: row.move.version,
@@ -551,7 +565,56 @@ export function usePlan(
     );
   });
 
+  const itemOf = (occurrence: string) =>
+    weeks
+      .flatMap((week) => [...week.members.flatMap(({ items }) => items), ...week.unassigned])
+      .find((item) => item.occurrence === occurrence);
+
+  /** Why `task` couldn't be marked done, in words (CODE-13). */
+  const notDone = (last: ItemOutcome, task: string) => {
+    if (last.problem === 'already-done') {
+      return m['plan.already-done']({ task, doers: names(last.doers ?? []) });
+    }
+    if (last.problem !== 'not-for-them') return m['plan.not-completable']({ task });
+    const people = weeks.flatMap((week) => week.members);
+    // Whoever may move it can still have it done by them (ADR-0001 §7, clarification).
+    return !itemOf(last.occurrence ?? '')?.move
+      ? m['plan.pick-up-not-for-you']({ task })
+      : m['plan.pick-up-not-for']({
+          task,
+          move: m['plan.move'](),
+          names: listOf(
+            (last.members ?? []).map(
+              (id) => people.find((person) => person.id === id)?.heading ?? '',
+            ),
+            data().locale,
+          ),
+        });
+  };
+
+  /** Moves the focus to the first of `targets`, by id, that is there. */
+  const focusFirst = async (targets: string[]) => {
+    await tick();
+    targets
+      .map((id) => document.getElementById(id))
+      .find((found) => found)
+      ?.focus();
+  };
+
   return {
+    /** What became of tasks marked done without a connection, once sent, in words (UI-12). */
+    get offlineSaid() {
+      const { sent, refused } = offline;
+      return [
+        ...(sent.length > 0 ? [m['plan.sent']({ tasks: listOf(sent, data().locale) })] : []),
+        ...refused.map(({ task, outcome: last }) => notDone(last, task)),
+      ];
+    },
+    /** Takes back a task marked done without a connection, then moves the focus. */
+    takeBack: async (occurrence: string, ...targets: string[]) => {
+      await offline.takeBack(occurrence);
+      await focusFirst(targets);
+    },
     get weeks() {
       return weeks;
     },
@@ -580,6 +643,9 @@ export function usePlan(
       const last = outcome();
       if (lastItem?.week !== week || !last || last.problem) return '';
       const { task } = lastItem.item;
+      if (last.waiting) {
+        return offline.has(lastItem.item.occurrence) ? m['plan.waiting-status']({ task }) : '';
+      }
       if (last.completed) return m['plan.completed']({ task });
       if (last.undone) return m['plan.reopened']({ task });
       if (last.moved) return m['plan.moved']({ task });
@@ -592,31 +658,6 @@ export function usePlan(
       if (lastItem?.week !== week || !last?.problem) return null;
       const { task, key } = lastItem.item;
       switch (last.problem) {
-        case 'already-done':
-          return {
-            heading: m['plan.complete-failed'](),
-            message: m['plan.already-done']({ task, doers: names(last.doers ?? []) }),
-            fields: [],
-          };
-        case 'not-for-them': {
-          const kept = last.members ?? [];
-          const people = weeks.flatMap((shownWeek) => shownWeek.members);
-          return {
-            heading: m['plan.complete-failed'](),
-            // Whoever may move it can still have it done by them (ADR-0001 §7, clarification).
-            message: !lastItem.item.move
-              ? m['plan.pick-up-not-for-you']({ task })
-              : m['plan.pick-up-not-for']({
-                  task,
-                  move: m['plan.move'](),
-                  names: listOf(
-                    kept.map((id) => people.find((person) => person.id === id)?.heading ?? ''),
-                    data().locale,
-                  ),
-                }),
-            fields: [],
-          };
-        }
         case 'no-doers':
           return {
             heading: m['plan.complete-failed'](),
@@ -676,7 +717,7 @@ export function usePlan(
         default:
           return {
             heading: m['plan.complete-failed'](),
-            message: m['plan.not-completable']({ task }),
+            message: notDone(last, task),
             fields: [],
           };
       }
@@ -690,13 +731,48 @@ export function usePlan(
      */
     thenFocus:
       (...targets: string[]): SubmitFunction =>
-      () =>
-      async ({ result, update }) => {
-        await update({ refreshAll: true });
-        if (result.type !== 'success') return;
-        await tick();
-        const target = targets.map((id) => document.getElementById(id)).find((found) => found);
-        target?.focus();
+      ({ action, formData, cancel }) => {
+        const marksDone = ['?/complete', '?/completeBy'].includes(action.search);
+        const occurrence = String(formData.get('occurrence'));
+        const keep = async () => {
+          const task = itemOf(occurrence)?.task ?? '';
+          // Nobody chosen is a problem to solve now, as the server would say.
+          if (action.search === '?/completeBy' && !formData.has('doer')) {
+            await applyAction({
+              type: 'failure',
+              status: 400,
+              location: location.href,
+              data: { occurrence, problem: 'no-doers' },
+            });
+            return;
+          }
+          await offline.keep(task, action, formData);
+          await focusFirst(targets);
+        };
+        if (marksDone && offline.has(occurrence)) {
+          cancel();
+          void offline.takeBack(occurrence).then(() => focusFirst(targets));
+          return;
+        }
+        if (marksDone && offline.keeps() && !navigator.onLine) {
+          cancel();
+          void keep();
+          return;
+        }
+        return async ({ result, update }) => {
+          // No answer from the server: it waits as if there was no connection.
+          if (
+            marksDone &&
+            offline.keeps() &&
+            result.type === 'error' &&
+            result.error.status >= 500
+          ) {
+            await keep();
+            return;
+          }
+          await update({ refreshAll: true });
+          if (result.type === 'success') await focusFirst(targets);
+        };
       },
     /**
      * Publishes a draft, then moves the focus to `target`, its week's heading, once the button is
