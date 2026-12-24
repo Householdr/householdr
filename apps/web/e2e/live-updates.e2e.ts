@@ -205,49 +205,56 @@ const holdLoad = async (page: Page) => {
   return { loading: page.waitForRequest('**/__data.json*'), answer };
 };
 
-const failures: Record<string, (route: Route) => Promise<void>> = {
-  'the connection is lost': (route) => route.abort('internetdisconnected'),
-  'the server can’t answer': (route) => route.fulfill({ status: 503, body: 'Busy' }),
-  'the page’s data can’t be read': (route) =>
-    route.fulfill({
-      contentType: 'text/sveltekit-data',
-      body: '{"type":"data","nodes":[null,{"type":"error","error":{"status":500,"message":"Internal Error"}}]}\n',
-    }),
-};
-for (const [why, fail] of Object.entries(failures)) {
-  test(`a page stays as it is when loading it again fails, as ${why}, and tries again`, async ({
-    page,
-    accounts,
-    account,
-  }) => {
-    await accounts.addSecondFactor(account.email);
-    const id = await accounts.addHousehold(account.email, 'Ash Lane');
-    await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
-    await signIn(page, account, `/households/${id}`);
-    const { loading, answer } = await holdLoad(page);
-    await page.clock.install();
-    await page.goto(`/households/${id}/settings`);
-    await loading;
-    await mark(page);
-    const name = page.getByLabel('Household name');
-    await name.fill('Elm Lane');
-    const failed = page.waitForEvent('requestfinished', isLoad).catch(() => undefined);
-    const lost = page.waitForEvent('requestfailed', isLoad).catch(() => undefined);
-    answer(fail);
-    await Promise.race([failed, lost]);
+test('a page whose stream is gone stays as it is, and loads again once the stream is back', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.setShare(id, account.email, 100);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
 
-    // It tries again after a minute at most, over a new stream, once the form isn't in use.
-    await page.getByRole('button', { name: 'Save the settings' }).focus();
-    await expect(name).toHaveValue('Elm Lane');
-    const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
-    await page.clock.runFor(61_000);
-    expect((await stream).status()).toBe(200);
-    await page.clock.runFor(2000);
-    await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
-    await expect(name).toHaveValue('Elm Lane');
-    await expectKept(page);
+  // The first stream opens once a choice is open, so its load waits, and then the server goes down.
+  let open = () => {};
+  const chosen = new Promise<void>((resolve) => (open = resolve));
+  let restart = () => {};
+  const up = new Promise<void>((resolve) => (restart = resolve));
+  let streams = 0;
+  let isUp = false;
+  await page.route('**/live', async (route) => {
+    streams += 1;
+    if (streams === 1) {
+      await chosen;
+      await route.fulfill({ contentType: 'text/event-stream', body: 'retry: 100\n\n' });
+      return;
+    }
+    await up;
+    await route.continue();
   });
-}
+  await page.route('**/__data.json*', (route) => (isUp ? route.continue() : route.abort()));
+  await page.goto(`/households/${id}/plan`);
+  await mark(page);
+  const summary = page.getByText('Done together, or by someone else?');
+  await summary.click();
+  open();
+  await expect.poll(() => streams).toBe(2);
+
+  await summary.click();
+  await page.mouse.move(0, 0);
+  // Longer than it takes to look whether the page is free.
+  await page.waitForTimeout(2500);
+  await expect(summary).toBeVisible();
+  await expectKept(page);
+
+  await accounts.draftNextWeek(id);
+  isUp = true;
+  restart();
+  await expect(page.getByRole('heading', { name: 'Next week' })).toBeVisible();
+  await expectKept(page);
+});
 
 test('what was entered while the page loaded again doesn’t come back once its form went through', async ({
   page,

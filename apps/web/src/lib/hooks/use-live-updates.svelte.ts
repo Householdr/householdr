@@ -1,10 +1,9 @@
-import { afterNavigate } from '$app/navigation';
+import { afterNavigate, refreshAll } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { tick } from 'svelte';
 import { completionsSaid } from '#lib/completions-said.js';
 import { keepEntered } from '#lib/entered.js';
-import { loadAgain } from '#lib/load-again.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { ChangeType } from '@householdr/application';
 
@@ -116,6 +115,8 @@ export function useLiveUpdates(household: () => string) {
     let changes: Changes | undefined;
     let loading = false;
     let pressed = false;
+    /** Whether the server answered that the reader may no longer open the page. */
+    let gone = false;
     let hiddenAt = 0;
     let reconnecting: ReturnType<typeof setTimeout> | undefined;
     let closing: ReturnType<typeof setTimeout> | undefined;
@@ -133,17 +134,21 @@ export function useLiveUpdates(household: () => string) {
           reorders ? 'main li:hover, [data-live-waiting]:hover' : '[data-live-waiting]:hover',
         ) !== null);
 
+    /**
+     * Whether the page just heard from the server. Without that it stays as it is, as `refreshAll`
+     * puts an error in its place when it fails; the stream loads everything again once it is back.
+     * A server that keeps the stream open but can't load the page, or a connection lost during a load,
+     * still ends on an error page, as going to any page would.
+     */
+    const inTouch = () => navigator.onLine && (gone || source?.readyState === EventSource.OPEN);
+
     const load = async ({ said: worth }: Changes) => {
       const before = page.data;
       const path = focusPath();
       said = '';
       const during = keepEntered();
       entered = during;
-      if (!(await loadAgain())) {
-        // A new stream loads everything again: the one that comes back, or else this one.
-        if (source) reconnecting = setTimeout(connect, minute);
-        return;
-      }
+      await refreshAll();
       await tick();
       // The reader went to another page meanwhile, which has nothing to put back or to say.
       if (entered !== during) return;
@@ -157,7 +162,7 @@ export function useLiveUpdates(household: () => string) {
     const settle = () => {
       clearTimeout(looking);
       if (!changes || loading) return;
-      if (!navigator.onLine || inUse(changes)) {
+      if (!inTouch() || inUse(changes)) {
         looking = setTimeout(() => {
           // Their own change needs no word, except in a form: they may have made it elsewhere.
           waiting =
@@ -212,6 +217,7 @@ export function useLiveUpdates(household: () => string) {
       if (stream !== source) return;
       if (why === 'busy') reconnecting = setTimeout(connect, minute);
       if (why === 'gone') {
+        gone = true;
         const unheard = { completion: false, plan: false };
         changed({ reorders: true, others: true, own: true, said: unheard });
       }
@@ -221,9 +227,9 @@ export function useLiveUpdates(household: () => string) {
     const connect = () => {
       clearTimeout(reconnecting);
       source?.close();
+      gone = false;
       source = new EventSource(url);
       source.onopen = () => {
-        clearTimeout(reconnecting);
         // Whatever was announced while there was no stream is lost, so everything loads again (§3).
         // So it does the first time, for the moment since the page itself loaded: nobody is using
         // that page yet, so it holds nothing back for that but a form.
