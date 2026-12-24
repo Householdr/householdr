@@ -2506,6 +2506,14 @@
     "note": "A notification for the other guardians of a child without an account, in the app only: a head made the child's profile an adult's, at 18, which ends their guardianship, said here as household.child-consent does (ADR-0029, ADR-0014 §2, clarification). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted. A link to the household's page.",
     "needsReview": ["nl"]
   },
+  "notifications.came-of-age": {
+    "note": "A notification in the list of the household's heads and the child's guardians: a child turned 18, so the app made their profile an adult's, which ends the guardianship (ADR-0010 §7, ADR-0029, ADR-0014 §2, clarification). Parental responsibility is said as in household.child-consent. {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted, so it starts the sentence. A link to the household's page.",
+    "needsReview": ["nl"]
+  },
+  "notifications.came-of-age-elsewhere": {
+    "note": "What a push or an e-mail to a head says for notifications.came-of-age: only that the profile changed, never the age or the birthday, as others may see a lock screen (ADR-0014 §2, §6). {member} is the name on the profile, or “A former member” (activity.former-member) once it was deleted, so it starts the sentence.",
+    "needsReview": ["nl"]
+  },
   "email.morning.subject": {
     "note": "Subject of the morning e-mail, once a day for each household, with the day's reminders of their tasks at set times, their notifications from it that they get by e-mail, or both (ADR-0014 §5): it has to fit each. {household} is the household's name, as its members wrote it; {day} is the day, such as “Friday 9 October 2026”.",
     "needsReview": ["nl"]
@@ -2656,6 +2664,14 @@
   },
   "notification-settings.guardianship-ended-why": {
     "note": "Why notification-settings.guardianship-ended can't be changed.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.came-of-age": {
+    "note": "A category of notification the account chooses a channel for: notifications.came-of-age (ADR-0014 §2, §3).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.came-of-age-who": {
+    "note": "Under notification-settings.came-of-age: who gets it. Only heads have the choice of channel; the child's other guardians in the household get it in the app only.",
     "needsReview": ["nl"]
   },
   "notification-settings.security-why": {

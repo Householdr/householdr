@@ -1,13 +1,26 @@
-import { households, ledgerEntries, members, shareChanges, type Database } from '@householdr/db';
+import {
+  assignments,
+  completionCredits,
+  households,
+  ledgerEntries,
+  members,
+  occurrences,
+  shareChanges,
+  tasks,
+  type Database,
+} from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { wholePoints } from '@householdr/domain';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { answerComparison } from '../burdens/answer-comparison';
 import { completeOccurrence } from '../completions/complete-occurrence';
+import { undoCompletion } from '../completions/undo-completion';
 import { addAdult } from '../households/add-adult';
 import type { HouseholdContext } from '../households/context';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
+import { answerSwap, proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { changeShare } from '../shares/shares';
 import { householdBalances } from './balances';
@@ -122,6 +135,122 @@ describe('settlePlanWeek (ADR-0002 §1, §7)', () => {
     const changed = await changes(h);
     expect(Object.keys(changed).sort()).toEqual(['Alex', 'Robin']);
     for (const change of Object.values(changed)) expect(change).toBeCloseTo(0, 9);
+  });
+
+  describe('with a burden that changed after the plan was published (ADR-0003 §4)', () => {
+    /** The household, once Robin and Alex both found the dishes harder than the bins. */
+    const compared = async () => {
+      const h = await household();
+      const names = await h.inIt((tx) => tx.select({ id: tasks.id, name: tasks.name }).from(tasks));
+      const idOf = (name: string) => names.find((task) => task.name === name)?.id;
+      const [dishes, bins] = [idOf('Dishes'), idOf('Bins')];
+      for (const context of [h.head, h.adult]) {
+        const answer = { tasks: [dishes, bins], harder: dishes };
+        expect(await answerComparison(context, answer)).toMatchObject({ ok: true });
+      }
+      return h;
+    };
+
+    /** An open occurrence of the dishes that the plan gave to `memberId`: its ids. */
+    const dishesOf = async (h: PlannedHousehold, memberId: string) => {
+      const [row] = await h.inIt((tx) =>
+        tx
+          .select({ assignment: assignments.id, occurrence: occurrences.id })
+          .from(assignments)
+          .innerJoin(occurrences, eq(occurrences.id, assignments.occurrenceId))
+          .innerJoin(tasks, eq(tasks.id, occurrences.taskId))
+          .where(
+            and(
+              eq(assignments.memberId, memberId),
+              eq(tasks.name, 'Dishes'),
+              eq(occurrences.status, 'open'),
+            ),
+          ),
+      );
+      if (!row) throw new Error('No dishes');
+      return row;
+    };
+
+    /** The points credited so far, by member. */
+    const credited = async (h: PlannedHousehold) =>
+      new Map(
+        (
+          await h.inIt((tx) =>
+            tx
+              .select({ member: completionCredits.memberId, points: completionCredits.points })
+              .from(completionCredits),
+          )
+        ).map((row) => [row.member, row.points]),
+      );
+
+    it('leaves every balance as it was when everyone does exactly their own work', async () => {
+      const h = await compared();
+      await everyoneDoesTheirs(h);
+      await settle(h);
+      for (const change of Object.values(await changes(h))) expect(change).toBeCloseTo(0, 9);
+    });
+
+    it('credits the same again for own work undone and done again', async () => {
+      const h = await compared();
+      const { occurrence } = await dishesOf(h, h.alex);
+      const first = await completeOccurrence(h.adult, { occurrence });
+      if (!first.ok) throw new Error(first.error);
+      expect(await undoCompletion(h.adult, { completion: first.completionId })).toEqual({
+        ok: true,
+      });
+      await complete(h.adult, occurrence);
+      expect(await credited(h)).toEqual(new Map([[h.alex, 20]]));
+    });
+
+    it('credits a pick-up at the burden of whoever does it now', async () => {
+      const h = await compared();
+      const { occurrence } = await dishesOf(h, h.alex);
+      await complete(h.head, occurrence);
+      const points = await credited(h);
+      expect([...points.keys()]).toEqual([h.robin]);
+      expect(points.get(h.robin)).toBeGreaterThan(20);
+    });
+
+    it('credits the assignee what the plan charges, and who helped at their burden now', async () => {
+      const h = await compared();
+      const { occurrence } = await dishesOf(h, h.alex);
+      await complete(h.adult, occurrence, [h.robin, h.alex]);
+      const points = await credited(h);
+      expect(points.get(h.alex)).toBe(20);
+      expect(points.get(h.robin)).toBeGreaterThan(20);
+    });
+
+    it('credits swapped work at the cost of whoever has it now, as the swap stored it', async () => {
+      const h = await compared();
+      const { assignment, occurrence } = await dishesOf(h, h.alex);
+      const proposed = await proposeSwap(h.adult, { from: h.alex, give: assignment, to: h.robin });
+      if (!proposed.ok) throw new Error(proposed.error);
+      expect(await answerSwap(h.head, { swap: proposed.swapId, accept: true })).toEqual({
+        ok: true,
+      });
+      const [swapped] = await h.inIt((tx) =>
+        tx
+          .select({ cost: assignments.cost })
+          .from(assignments)
+          .where(eq(assignments.id, assignment)),
+      );
+      // Robin's own cost, not the 20 points it was in the plan for Alex.
+      expect(swapped?.cost).toBeGreaterThan(20);
+      // Robin finds them harder still, after the swap.
+      const names = await h.inIt((tx) => tx.select({ id: tasks.id, name: tasks.name }).from(tasks));
+      const [dishes, bins] = ['Dishes', 'Bins'].map((n) => names.find((t) => t.name === n)?.id);
+      await answerComparison(h.head, { tasks: [dishes, bins], harder: dishes });
+      await complete(h.head, occurrence);
+      expect(await credited(h)).toEqual(new Map([[h.robin, swapped?.cost]]));
+    });
+  });
+
+  it('leaves every balance as it was when a task’s minutes changed after publishing', async () => {
+    const h = await household();
+    await h.inIt((tx) => tx.update(tasks).set({ duration: 35 }).where(eq(tasks.name, 'Dishes')));
+    await everyoneDoesTheirs(h);
+    await settle(h);
+    for (const change of Object.values(await changes(h))) expect(change).toBeCloseTo(0, 9);
   });
 
   it('puts whoever skips a task in deficit by its cost, and nothing more', async () => {

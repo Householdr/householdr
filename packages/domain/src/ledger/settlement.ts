@@ -4,7 +4,7 @@ export interface Points {
   points: number;
 }
 
-/** A task's duration and burdens as they were when the week's plan was generated (ADR-0003 §4). */
+/** A task's duration and burdens as they are when it is done (ADR-0002 §4). */
 export interface CostedTask {
   /** In minutes. */
   duration: number;
@@ -14,10 +14,17 @@ export interface CostedTask {
 
 /**
  * What a completion credits (ADR-0002 §1): each member who did it at their own cost, also when
- * several did it together.
+ * several did it together. For the member it is `assigned` to, that is the cost stored with their
+ * assignment, whatever changed since: published plans are frozen (ADR-0003 §4), so following one
+ * exactly leaves a balance as it was.
  */
-export function completionCredits(task: CostedTask, doers: readonly string[]): Points[] {
+export function completionCredits(
+  task: CostedTask,
+  doers: readonly string[],
+  assigned?: Points,
+): Points[] {
   return Array.from(new Set(doers), (member) => {
+    if (member === assigned?.member) return assigned;
     const burden = task.burden.get(member);
     if (burden === undefined) throw new RangeError(`No burden for ${member}`);
     return { member, points: task.duration * burden };
