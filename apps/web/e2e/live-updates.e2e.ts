@@ -273,31 +273,37 @@ test('what was entered while the page loaded again doesn’t come back once its 
   await expect(name).toHaveValue('Elm Lane');
 });
 
-test('what was chosen while the page loads again stays as it was chosen last', async ({
-  page,
-  accounts,
-  account,
-}) => {
-  await accounts.addSecondFactor(account.email);
-  const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await signIn(page, account, `/households/${id}`);
-  const { loading, answer } = await holdLoad(page);
-  await page.goto(`/households/${id}/settings`);
-  await loading;
-  const country = page.getByLabel('Country');
-  const zone = page.getByLabel('Time zone');
-  await country.selectOption({ label: 'Spain' });
-  await zone.selectOption('Atlantic/Canary');
-  // Another country chooses its own time zone.
-  await country.selectOption({ label: 'Netherlands' });
-  await expect(zone).toHaveValue('Europe/Amsterdam');
-  const loaded = page.waitForEvent('requestfinished', isLoad);
-  answer((route) => route.continue());
-  await loaded;
-  await settled(page);
-  await expect(country.locator('option:checked')).toHaveText('Netherlands');
-  await expect(zone).toHaveValue('Europe/Amsterdam');
-});
+const chosenLast = [
+  { last: 'Spain', zone: 'Europe/Madrid' },
+  { last: 'Netherlands', zone: 'Europe/Amsterdam' },
+];
+for (const { last, zone: itsZone } of chosenLast) {
+  test(`what was chosen while the page loads again stays as it was chosen last: ${last}`, async ({
+    page,
+    accounts,
+    account,
+  }) => {
+    await accounts.addSecondFactor(account.email);
+    const id = await accounts.addHousehold(account.email, 'Ash Lane');
+    await signIn(page, account, `/households/${id}`);
+    const { loading, answer } = await holdLoad(page);
+    await page.goto(`/households/${id}/settings`);
+    await loading;
+    const country = page.getByLabel('Country');
+    const zone = page.getByLabel('Time zone');
+    await country.selectOption({ label: 'Spain' });
+    await zone.selectOption('Atlantic/Canary');
+    // Each country chooses its own time zone, also when it is chosen again.
+    for (const label of ['France', last]) await country.selectOption({ label });
+    await expect(zone).toHaveValue(itsZone);
+    const loaded = page.waitForEvent('requestfinished', isLoad);
+    answer((route) => route.continue());
+    await loaded;
+    await settled(page);
+    await expect(country.locator('option:checked')).toHaveText(last);
+    await expect(zone).toHaveValue(itsZone);
+  });
+}
 
 test('what is entered before the page’s code runs stays when it loads again', async ({
   page,
@@ -313,11 +319,12 @@ test('what is entered before the page’s code runs stays when it loads again', 
     await running;
     await route.continue();
   });
-  await page.goto(`/households/${id}/settings`, { waitUntil: 'commit' });
+  const opening = page.goto(`/households/${id}/settings`);
   const name = page.getByLabel('Household name');
   await name.fill('Elm Lane');
   const loaded = page.waitForEvent('requestfinished', isLoad);
   run();
+  await opening;
   await loaded;
   await settled(page);
   await expect(name).toHaveValue('Elm Lane');
@@ -400,7 +407,7 @@ test('a page opened from data that was loaded before a change shows that change'
   const first = page.waitForEvent('requestfinished', isLoad);
   await signIn(page, account, `/households/${id}`);
   await first;
-  const link = page.getByRole('link', { name: 'The plan' });
+  const link = page.getByRole('link', { name: 'Plan', exact: true });
   const early = page.waitForEvent('requestfinished', isLoad);
   await link.hover();
   await early;

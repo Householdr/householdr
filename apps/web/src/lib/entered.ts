@@ -20,8 +20,12 @@ function holding(control: Control) {
     };
   }
   const { value } = control;
+  // Another choice may have taken it away since, as a country does with the time zones of others.
+  const offered = () =>
+    !(control instanceof HTMLSelectElement) ||
+    [...control.options].some((option) => option.value === value);
   return {
-    holds: () => control.value === value,
+    holds: () => control.value === value || !offered(),
     putBack: () => {
       control.value = value;
     },
@@ -50,8 +54,8 @@ export function keepEntered() {
       kept.clear();
       if (all.every(([, { holds }]) => holds())) return;
       // All of it, in the order it was entered, telling whoever listens, such as a `bind:`.
-      for (const [control, { putBack }] of all) {
-        putBack();
+      for (const [control, { holds, putBack }] of all) {
+        if (!holds()) putBack();
         for (const type of ['input', 'change']) {
           control.dispatchEvent(new Event(type, { bubbles: true }));
         }
