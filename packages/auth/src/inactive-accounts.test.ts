@@ -6,9 +6,10 @@ import {
   households,
   inHousehold,
   members,
+  plans,
   type JobQueue,
 } from '@householdr/db';
-import { eq } from 'drizzle-orm';
+import { eq, isNotNull } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { accountEmailSent, forgetAccountEmail, prepareAccountEmail } from './account-emails';
 import { deleteInactiveAccounts } from './inactive-accounts';
@@ -246,11 +247,18 @@ describe('deleting an unused account (ADR-0012 §5, clarifications)', () => {
     expect(await isThere(account.id)).toBe(true);
   });
 
-  it('passes the last head’s role on, and leaves the household as deleting it does', async () => {
+  it('passes the last head’s role on, and leaves a record without a name, as deleting it does', async () => {
     const [robin, sam] = [await unused(), await unused('2026-10-08')];
     const householdId = await founding(robin.email);
     await inHousehold(context.db, householdId, (tx) =>
       tx.insert(members).values({ householdId, name: 'Sam', role: 'adult', accountId: sam.id }),
+    );
+    // A published week, so the history keeps them.
+    const at = new Date();
+    const [weekStart, weekEnd] = ['2026-10-05', '2026-10-11'];
+    const published = { status: 'published', draftedAt: at, publishedAt: at } as const;
+    await inHousehold(context.db, householdId, (tx) =>
+      tx.insert(plans).values({ householdId, weekStart, weekEnd, ...published }),
     );
     await night();
     await mail();
@@ -258,6 +266,11 @@ describe('deleting an unused account (ADR-0012 §5, clarifications)', () => {
     await night();
     expect(await isThere(robin.id)).toBe(false);
     expect(await membership(context, sam.id, householdId)).toMatchObject({ role: 'head' });
+    // Shown as “Former member”, and nobody can change that any more (ADR-0012 §5, clarification).
+    const left = await inHousehold(context.db, householdId, (tx) =>
+      tx.select().from(members).where(isNotNull(members.leftAt)),
+    );
+    expect(left).toMatchObject([{ name: '', showsName: false, formerAccountId: null }]);
   });
 
   it('closes a household nobody else can open, and one that fails keeps no other waiting', async () => {

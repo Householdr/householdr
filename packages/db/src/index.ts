@@ -26,6 +26,7 @@ export { migrate } from './migrate';
 export {
   countAllowed,
   countAttempt,
+  deleteForgottenCounts,
   forgetCount,
   withdrawAttempt,
   type Allowance,

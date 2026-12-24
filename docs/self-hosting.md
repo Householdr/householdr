@@ -91,8 +91,9 @@ docker run --rm ghcr.io/householdr/householdr-web:X.Y.Z -e "
 ```
 
 Put both lines in `.env`, with `VAPID_SUBJECT` set to an address where push services can reach you,
-such as `mailto:admin@example.org`. Keep the same keys for as long as the instance runs: new keys
-end every device's push subscription.
+such as `mailto:admin@example.org`. Keep the same keys for as long as the instance runs, unless the
+private one may have got out: with new keys, push notifications reach no device until its holder turns
+them off and on again there.
 
 ## 3. Start it
 
@@ -295,6 +296,59 @@ about it, so tell them when it is done.
 The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
 to the account's address, and then delete it.
 
+## Signing everyone out
+
+When you can't tell whose session someone else may have, you can end every session of everyone
+([ADR-0017](adr/0017-security-baseline.md) §11). For one account, [suspend it](#suspending-an-account)
+instead. After a break-in on the server, first follow the steps [below](#after-a-break-in). This only
+shows how many it would end:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js sign-out-everyone
+```
+
+Add `--confirm` to do it. Everyone is signed out on every device at once, and a device that was waiting
+to be signed in from another one has to ask again. Links to reset a password stop working: whoever
+needs one asks for a new one. Push notifications stop on every device until its holder turns them on
+there again. Nobody gets an e-mail about it. Passwords, passkeys, two-factor and recovery codes stay as
+they are, so everyone signs in as before, and so does anyone who knows someone's password.
+
+### After a break-in
+
+In this order:
+
+1. **Close the way in**, or whatever you replace next leaks again.
+2. **Replace the secrets** in `.env`, then run `docker compose up -d`:
+   - `SESSION_SECRET`: a [new one](#changing-the-session-secret). Everyone has to sign in again.
+   - The three database passwords: [in the database first](#changing-a-database-password), then in
+     `.env`.
+   - `SMTP_PASSWORD`: at your e-mail provider first, then in `.env`.
+   - The two-factor key: [add a new one](#changing-a-two-factor-key) and **keep the old one**, so
+     everyone's codes keep working. If you remove the old one, everyone who set two-factor up with it
+     can't sign in with their password any more, only with a passkey or by a recovery code.
+   - The VAPID keys: [a new pair](#vapid-keys-for-push-notifications). Push notifications then reach
+     no device until its holder turns them on, off and on again there.
+3. **Sign everyone out**: `sign-out-everyone --confirm`, as above.
+4. **Tell everyone** to choose a new password, remove passkeys they don't recognise and make new
+   recovery codes. Whoever has two-factor on turns it off and on again: until then, their app keeps
+   the secret that the old key encrypted.
+
+### Changing the session secret
+
+`SESSION_SECRET` signs the cookies of the sessions. Change it when it may have got out: put a new one
+from `openssl rand -base64 32` in `.env`, and restart:
+
+```sh
+docker compose up -d
+```
+
+Everyone then has to sign in again, as their cookies don't count any more. The sessions themselves
+stay in the database, and their devices keep getting push notifications, so run
+`sign-out-everyone --confirm` as well. The secret also keys what the app recognises browsers by and
+counts attempts under: those counts start again, and at their next sign-in people get an e-mail about a
+new browser. A sign-in under way has to start again, but links in e-mails and recovery codes keep
+working. Two-factor has [keys of its own](#changing-a-two-factor-key).
+
 ## Changing who guards a child
 
 A head can't correct or delete a child's profile while another guardian has a say, and may come to you
@@ -399,3 +453,6 @@ docker compose stop web worker &&
 If the restore fails, it stops at the first error and leaves the database half restored, so `web`
 and `worker` stay stopped. Fix the cause, such as a damaged or incomplete dump, and run the same
 commands again: the restore drops the database and creates it anew each time.
+
+A dump also brings back the sessions that were in it: after restoring one from before you
+[signed everyone out](#signing-everyone-out), do that again.

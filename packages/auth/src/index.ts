@@ -12,6 +12,7 @@ export {
 export { holdForDeletion } from './account-deletion';
 export { createAuth, type Auth, type AuthSettings } from './auth';
 export { type Cookie } from './cookies';
+export { deleteForgottenCounts } from './forgotten-counts';
 export { counterKeys, type CounterKey } from './counter-keys';
 export { sessionSecret } from './session-secret';
 export { totpKeys, type TotpKeys } from './totp-keys';
@@ -94,6 +95,7 @@ export { codeAwaited, signInWithCode, type CodeResult } from './two-factor-sign-
 export {
   sessionStands,
   currentSession,
+  deleteExpiredSessions,
   deviceToSignOut,
   sessionCookie,
   signedInDevices,
@@ -105,5 +107,6 @@ export {
   type SessionsContext,
   type SignOutDeviceResult,
 } from './sessions';
+export { signOutEveryone } from './sign-out-everyone';
 export { deleteForSuspended, exportForSuspended, leaveForSuspended } from './suspended-rights';
 export { deleteOldSuspensions, liftSuspension, suspendAccount, useAccount } from './suspension';
