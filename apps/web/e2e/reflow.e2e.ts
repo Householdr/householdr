@@ -31,6 +31,7 @@ for (const [language, locale] of [
       walkthrough: true,
       'push-notifications': true,
       'household-deletion': true,
+      'child-approval': true,
     });
     await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: locale, url: baseURL }]);
     await accounts.addSecondFactor(account.email);
@@ -83,11 +84,12 @@ for (const [language, locale] of [
     const inStarted = await expectAllFit([`/households/${started}`, ...pages]);
     const inSetup = await expectAllFit([`/households/${setup}`]);
     // The links did lead somewhere: to the published week, to a task's page and on, to the first
-    // comparisons, and to the steps of setting up.
+    // comparisons, to approval of what a child does, and to the steps of setting up.
     expect([...inStarted]).toContain('/households/…/plan');
     expect([...inStarted]).toContain('/households/…/tasks/…/remove');
     expect([...inStarted]).toContain('/households/…/comparisons/first');
     expect([...inStarted]).toContain('/households/…/members/…/comparisons/play');
+    expect([...inStarted]).toContain('/households/…/approvals');
     expect([...inSetup]).toContain('/households/…/tasks/catalogue');
   });
 }
