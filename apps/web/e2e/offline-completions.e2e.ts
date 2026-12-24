@@ -14,6 +14,16 @@ const box = (page: Page, task: string) =>
 const itemOf = (page: Page, task: string) => page.getByRole('listitem').filter({ hasText: task });
 const waits = 'Not sent yet. Keep this page open until it’s sent.';
 
+/**
+ * Opens the page at `path` and waits until live updates loaded it once more, as they do for what
+ * changed while it opened (ADR-0019 §3). A connection lost during a load ends in an error page.
+ */
+async function open(page: Page, path: string) {
+  const loaded = page.waitForResponse((response) => response.url().includes(`${path}/__data.json`));
+  await page.goto(path);
+  await (await loaded).finished();
+}
+
 test('a task marked done without a connection is sent once there is one', async ({
   page,
   context,
@@ -26,7 +36,7 @@ test('a task marked done without a connection is sent once there is one', async 
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/plan`);
+  await open(page, `/households/${id}/plan`);
 
   await context.setOffline(true);
   await box(page, 'Dishes').click();
@@ -75,7 +85,7 @@ test('a task that someone else did meanwhile stays theirs, and the page says so'
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/plan`);
+  await open(page, `/households/${id}/plan`);
 
   // Robin picks up Alex's task, which has no box for them.
   await context.setOffline(true);
@@ -124,7 +134,7 @@ test('two tasks of the same name that someone else did are both said', async ({
   }
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/plan`);
+  await open(page, `/households/${id}/plan`);
   await context.setOffline(true);
   await box(page, 'Dishes').nth(0).click();
   await box(page, 'Dishes').nth(1).click();
@@ -163,9 +173,10 @@ test('nothing takes the plan away silently while a task waits', async ({
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/plan`);
+  await open(page, `/households/${id}/plan`);
   await box(page, 'Vacuum').click();
   await expect(itemOf(page, 'Vacuum')).toContainText(/Done today .*by you/);
+  await open(page, `/households/${id}/plan`);
   await context.setOffline(true);
   await box(page, 'Dishes').click();
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
@@ -207,7 +218,7 @@ test('once sent, a task no longer says that it waits, also before the plan loads
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/plan`);
+  await open(page, `/households/${id}/plan`);
   // An open choice keeps live updates from loading the plan (ADR-0019 §3).
   await itemOf(page, 'Vacuum').getByText('Done together, or by someone else?').click();
   await context.setOffline(true);
@@ -242,7 +253,7 @@ test('a task marked done again while an earlier one is sent goes as it was chose
   await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/plan`);
+  await open(page, `/households/${id}/plan`);
   await context.setOffline(true);
   await box(page, 'Dishes').click();
   await box(page, 'Vacuum').click();
@@ -305,7 +316,7 @@ test('a task whose answer is lost waits too', async ({ page, context, accounts, 
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/plan`);
+  await open(page, `/households/${id}/plan`);
   await page.route('**/plan?/complete', (route) => route.abort());
   await box(page, 'Dishes').click();
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
@@ -330,7 +341,7 @@ test('live updates load the plan only once nothing waits to be sent any more', a
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
   await page.clock.install();
-  await page.goto(`/households/${id}/plan`);
+  await open(page, `/households/${id}/plan`);
   // The browser thinks there is a connection, and the stream is open.
   await page.route('**/plan?/complete', (route) => route.abort());
   await box(page, 'Dishes').click();
@@ -371,7 +382,7 @@ test('while the feature is off, nothing is kept', async ({
   await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
   await accounts.publishThisWeek(id);
   await signIn(page, account, `/households/${id}`);
-  await page.goto(`/households/${id}/plan`);
+  await open(page, `/households/${id}/plan`);
   await context.setOffline(true);
   await box(page, 'Dishes').click();
   await expect(page.getByText(waits)).toHaveCount(0);
