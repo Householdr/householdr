@@ -1,20 +1,23 @@
 import {
+  accounts,
   activityLog,
   assignments,
   comparisons,
   members,
   occurrences,
+  plans,
   taskConstraints,
   tasks,
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { wholePoints } from '@householdr/domain';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdBurdens } from '../burdens/household-burdens';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { endMembership } from '../households/end-membership';
+import { membership } from '../households/membership';
 import { draftPlan } from './draft-plan';
 import { planningOf } from './planning';
 import { publishPlan } from './publish-plan';
@@ -58,6 +61,19 @@ const assigned = async (h: PlannedHousehold) => {
   );
   const of = (member: string) => rows.filter((row) => row.member === member);
   return { robin: of(h.robin), alex: of(h.alex) };
+};
+
+/** One of Alex's assignments in the plan of the week starting on `weekStart`. */
+const alexs = async (h: PlannedHousehold, weekStart: string) => {
+  const [row] = await h.inIt((tx) =>
+    tx
+      .select({ id: assignments.id, occurrence: assignments.occurrenceId })
+      .from(assignments)
+      .innerJoin(plans, eq(plans.id, assignments.planId))
+      .where(and(eq(plans.weekStart, weekStart), eq(assignments.memberId, h.alex))),
+  );
+  if (!row) throw new Error('Alex has nothing');
+  return row;
 };
 
 /** Whether another connection waits for a lock that the one with process id `pid` holds. */
@@ -297,6 +313,67 @@ describe('swaps (ADR-0002 §5)', () => {
     expect(proposed.ok).toBe(true);
     const view = await viewPlan(h.head);
     expect(view.ok && view.swaps).toMatchObject([{ mayAnswer: true, balance: null }]);
+  });
+
+  it.each(['adult', 'head'] as const)(
+    'is between its two members, not for another %s',
+    async (role) => {
+      const h = await published();
+      const [give] = (await assigned(h)).alex;
+      if (!give) throw new Error('Alex has nothing');
+      const [account] = await db
+        .insert(accounts)
+        .values({ name: 'sam', email: `sam-${crypto.randomUUID()}@example.org`, culture: 'en-BE' })
+        .returning({ id: accounts.id });
+      if (!account) throw new Error('No account');
+      await h.inIt((tx) =>
+        tx
+          .insert(members)
+          .values({ householdId: h.householdId, name: 'Sam', role, accountId: account.id }),
+      );
+      const sam = await membership(h.head, account.id, h.householdId);
+      if (!sam) throw new Error('No Sam');
+      const proposed = await proposeSwap(h.adult, { from: h.alex, give: give.id, to: h.robin });
+      expect(proposed.ok).toBe(true);
+      expect(await viewPlan(h.head)).toMatchObject({ ok: true, swaps: [{ mayAnswer: true }] });
+      const seen = await viewPlan({ ...h.head, member: { ...sam, twoFactor: true } });
+      expect(seen.ok && seen.swaps).toEqual([]);
+    },
+  );
+
+  it.each([
+    [
+      'done already',
+      async (h: PlannedHousehold) => {
+        const { occurrence } = await alexs(h, week);
+        expect(await completeOccurrence(h.adult, { occurrence })).toMatchObject({ ok: true });
+        return week;
+      },
+    ],
+    [
+      'in a draft',
+      async (h: PlannedHousehold) => {
+        await draftPlan(h.scheduler, { week: '2026-10-19' });
+        return '2026-10-19';
+      },
+    ],
+    [
+      'in a week that is over',
+      (h: PlannedHousehold) => {
+        // Monday 19 October, the day after the week's last.
+        h.clock.advance({ hours: 5 * 24 });
+        return Promise.resolve(week);
+      },
+    ],
+  ])('refuses one %s, and changes nothing', async (_, prepare) => {
+    const h = await published();
+    const { id: give } = await alexs(h, await prepare(h));
+    const before = await everything(h);
+    expect(await proposeSwap(h.adult, { from: h.alex, give, to: h.robin })).toEqual({
+      ok: false,
+      error: 'not-swappable',
+    });
+    expect(await everything(h)).toEqual(before);
   });
 
   it('refuses what isn’t theirs, or another household’s (TEST-4)', async () => {

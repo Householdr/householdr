@@ -10,7 +10,7 @@ import {
   type Database,
 } from '@householdr/db';
 import { announcements, testDatabase } from '@householdr/db/testing';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdExport } from '../accounts/export-household';
 import { makeGrownAdultsIn } from '../households/coming-of-age';
@@ -25,7 +25,7 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
-import { settableFlags } from '../testing';
+import { lockWaits, settableFlags } from '../testing';
 import { approveCompletion, setApproval } from './approval';
 import { completeOccurrence } from './complete-occurrence';
 import { undoCompletion } from './undo-completion';
@@ -557,9 +557,16 @@ describe('the notification that something waits (ADR-0014 §2, clarification)', 
   it('is one for two at the same moment (TEST-10)', async () => {
     const h = await household();
     const [one, two] = (await h.plan(week1))?.rows ?? [];
-    await Promise.all(
-      [one, two].map((row) => completeOccurrence(h.child, { occurrence: row?.occurrence })),
-    );
+    let both!: Promise<unknown[]>;
+    // Nobody can be told until both are under way: one waits to tell, the other for that one.
+    await h.inIt(async (tx) => {
+      await tx.execute(sql`lock table ${notifications} in share mode`);
+      both = Promise.all(
+        [one, two].map((row) => completeOccurrence(h.child, { occurrence: row?.occurrence })),
+      );
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(2);
+    });
+    expect(await both).toMatchObject([ok, ok]);
     expect(await told(h)).toHaveLength(1);
   });
 

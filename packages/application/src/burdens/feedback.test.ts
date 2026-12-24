@@ -17,6 +17,8 @@ import { leaveHousehold, leaveOptions } from '../households/leave';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold } from '../plans/testing';
+import { lockWaits } from '../testing';
+import { comparisonGame } from './comparison-game';
 import { feedbackAsked, giveFeedback } from './feedback';
 import { householdBurdens } from './household-burdens';
 
@@ -95,6 +97,9 @@ const answers = (h: Household) =>
       })
       .from(feedback),
   );
+
+/** Waits until `count` connections to this database wait for another one's lock. */
+const blocked = (count: number) => expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(count);
 
 describe('feedbackAsked (ADR-0003 §3b, clarification)', () => {
   it('asks whoever did a task themselves, if it is drawn, and nobody else', async () => {
@@ -194,6 +199,20 @@ describe('giveFeedback (ADR-0003 §3b, §4)', () => {
     expect(estimate).toBeGreaterThan(0);
   });
 
+  it('shapes the member’s own order of tasks, never another’s (ADR-0003 §5)', async () => {
+    const h = await household();
+    const played = (context: HouseholdContext) =>
+      comparisonGame({ ...context, random: { next: () => 0 } }, {});
+    const before = await played(h.head);
+    // By name while they are as hard as each other.
+    expect(before).toMatchObject({ hardestFirst: [{ name: 'Dishes' }, { name: 'Windows' }] });
+    await giveFeedback(h.adult, { completion: await done(h, h.adult), answer: 'easier' });
+    expect(await played(h.adult)).toMatchObject({
+      hardestFirst: [{ name: 'Windows' }, { name: 'Dishes' }],
+    });
+    expect(await played(h.head)).toEqual(before);
+  });
+
   it('counts once for each completion, however often it is sent', async () => {
     const h = await household();
     const completion = await done(h, h.adult);
@@ -260,6 +279,24 @@ describe('giveFeedback (ADR-0003 §3b, §4)', () => {
       expect(undone).toEqual({ ok: true });
       expect(await answers(h)).toEqual([]);
     }
+  });
+
+  it('keeps nothing when the member leaves at the same moment (ADR-0012 §5, TEST-10)', async () => {
+    const h = await household();
+    const completion = await done(h, h.adult);
+    const options = await leaveOptions(h.adult);
+    const expected = options.ok ? options.expected : '';
+    let both!: Promise<unknown[]>;
+    // Both wait for the member, leaving first.
+    await h.inIt(async (tx) => {
+      await tx.select().from(members).where(eq(members.id, h.alex)).for('update');
+      const leaving = leaveHousehold(h.adult, { shownAs: 'former member', expected });
+      await blocked(1);
+      both = Promise.all([leaving, giveFeedback(h.adult, { completion, answer: 'harder' })]);
+      await blocked(2);
+    });
+    expect(await both).toMatchObject([{ ok: true }, { ok: false, error: 'not-found' }]);
+    expect(await answers(h)).toEqual([]);
   });
 
   it('goes when the member leaves, while what they did stays (ADR-0012 §5)', async () => {
