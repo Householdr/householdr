@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { deviceOf, expect, expectAccessible, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // Swaps on the plan's page: a task handed off or traded for another, each member seeing what it does
 // to their own balance alone before they answer (ADR-0002 §5, clarification). `notifications.e2e.ts`
@@ -81,6 +81,50 @@ for (const javaScriptEnabled of [true, false]) {
         await expect(waiting(page)).toHaveCount(0);
         await expect(robins).toHaveCount(1);
         await expect(robins).toContainText('Dishes');
+      } finally {
+        await device.close();
+      }
+    });
+
+    test('a swap declined in the meantime leaves the page, which says so', async ({
+      page,
+      context,
+      browser,
+      baseURL,
+      accounts,
+      account,
+    }, testInfo) => {
+      // Live updates are off, so nothing loads the page in between and drops the swap (ADR-0019 §1).
+      await forceFlags(context, baseURL, { 'live-updates': false });
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+      await accounts.add(alex);
+      await accounts.addMember(alex.email, id, 'Alex');
+      await accounts.setShare(id, account.email, 0);
+      await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'daily' });
+      await accounts.publishThisWeek(id);
+
+      const device = await deviceOf(browser, 'alex', { javaScriptEnabled });
+      try {
+        const other = await device.newPage();
+        await signIn(other, alex, `/households/${id}`);
+        await other.goto(`/households/${id}/plan`);
+        await offer(other, 'Dishes', 'Robin, for nothing in return');
+
+        // Robin has the plan open twice, and declines in one of them.
+        await signIn(page, account, `/households/${id}`);
+        await page.goto(`/households/${id}/plan`);
+        const elsewhere = await context.newPage();
+        await elsewhere.goto(`/households/${id}/plan`);
+        await waiting(elsewhere).getByRole('button', { name: 'Decline' }).click();
+        await expect(waiting(elsewhere).getByRole('status')).toHaveText('The swap is declined.');
+
+        await waiting(page).getByRole('button', { name: 'Accept' }).click();
+        const summary = page.getByRole('region', { name: 'The swap didn’t work' });
+        await expect(summary).toContainText('That swap was answered already.');
+        await expect(waiting(page).getByRole('button')).toHaveCount(0);
+        if (javaScriptEnabled) await expect(summary).toBeFocused();
       } finally {
         await device.close();
       }
