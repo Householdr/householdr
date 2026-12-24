@@ -31,11 +31,11 @@ export function useAccountDeletion(data: () => DeletionData) {
     }),
   );
   const children = $derived([
-    ...data().children.flatMap(({ name, household }) =>
-      name === null || household === null
-        ? []
-        : [m['account-deletion.unguarded']({ name, household })],
-    ),
+    ...data().children.flatMap(({ name, household }) => {
+      if (name === null) return [];
+      if (household === null) return [m['account-deletion.unguarded-account']({ name })];
+      return [m['account-deletion.unguarded']({ name, household })];
+    }),
     // Once, however many: nothing of a household they aren't in is theirs to see (ADR-0018 §6).
     ...(data().children.some(({ name }) => name === null)
       ? [m['account-deletion.unguarded-elsewhere']()]

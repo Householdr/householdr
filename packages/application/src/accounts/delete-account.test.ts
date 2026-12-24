@@ -1,6 +1,8 @@
 import {
+  accountGuardians,
   accounts,
   activityLog,
+  assignments,
   households,
   ledgerEntries,
   members,
@@ -13,10 +15,11 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
-import { eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { deleteProfile } from '../households/delete-profile';
+import { removeMember } from '../households/remove-member';
 import { acceptInvitation } from '../households/invitations';
 import { leaveHousehold } from '../households/leave';
 import { inviteAgain, unlinkAccount } from '../households/unlink-account';
@@ -24,7 +27,7 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { planningOf } from '../plans/planning';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { lockWaits, settableClock } from '../testing';
+import { lockWaits, managedTestAccount, settableClock } from '../testing';
 import { accountDeletionOf, deleteAccount } from './delete-account';
 
 // Deleting one's own account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications),
@@ -445,6 +448,56 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
       error: 'changed',
     });
     expect(await h.inIt((tx) => tx.select().from(profileGuardians))).toHaveLength(1);
+  });
+
+  it('counts every child whose account only they guard, each once (ADR-0010 §9)', async () => {
+    const h = await published();
+    const [alex, robin] = [await accountOf(h, h.alex), await accountOf(h, h.robin)];
+    // Kim has a profile here with their account, Mia an account without one, and Robin guards one too.
+    const kims = await managedTestAccount(db, { guardians: [alex] });
+    const kim = await add(h, 'Kim', kims, true);
+    await guards(h, kim, alex);
+    const mia = await managedTestAccount(db, { guardians: [alex] });
+    await managedTestAccount(db, { guardians: [alex, robin] });
+    await managedTestAccount(db, { guardians: [robin] });
+    expect((await pageOf(alex)).children).toEqual([
+      { name: 'Kim', household: 'Ash Lane' },
+      { name: 'Mia', household: null },
+    ]);
+    expect(await erase(alex)).toEqual({ ok: true });
+    expect(await exists(mia)).toBe(true);
+  });
+
+  it('counts a child who was removed from the household once too', async () => {
+    const h = await published();
+    const alex = await accountOf(h, h.alex);
+    const kims = await managedTestAccount(db, { guardians: [alex] });
+    const kim = await add(h, 'Kim', kims, true);
+    await guards(h, kim, alex);
+    const head = { ...h.head, queue, recentSignIn: true };
+    // In the published week, so the household keeps the profile.
+    await h.inIt((tx) =>
+      tx.update(assignments).set({ memberId: kim }).where(eq(assignments.memberId, h.robin)),
+    );
+    expect(await removeMember(head, { member: kim })).toEqual({ ok: true });
+    expect(await memberOf(h, kim)).toMatchObject({ accountId: null, formerAccountId: kims });
+    expect((await pageOf(alex)).children).toEqual([{ name: 'Kim', household: 'Ash Lane' }]);
+  });
+
+  it('changes nothing when a child’s account lost its other guardian since', async () => {
+    const h = await published();
+    const [alex, robin] = [await accountOf(h, h.alex), await accountOf(h, h.robin)];
+    const mia = await managedTestAccount(db, { guardians: [alex, robin] });
+    const { expected, children } = await pageOf(alex);
+    expect(children).toEqual([]);
+    await db
+      .delete(accountGuardians)
+      .where(and(eq(accountGuardians.childId, mia), eq(accountGuardians.guardianId, robin)));
+    expect(await deleteAccount(contextOf(alex), { shownAs: 'name', expected })).toEqual({
+      ok: false,
+      error: 'changed',
+    });
+    expect(await exists(alex)).toBe(true);
   });
 
   it('changes nothing when they join a household while it is being deleted', async () => {

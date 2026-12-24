@@ -12,7 +12,6 @@ import {
   members,
   occurrences,
   plans,
-  profileGuardians,
   suspensions,
   type Transaction,
 } from '@householdr/db';
@@ -23,6 +22,7 @@ import { planningOf, type Planning } from '../plans/planning';
 import type { Clock } from '../ports';
 import { cancelDeletion } from './closing';
 import { isCurrentMember } from './former-members';
+import { accountsOnlyGuardedBy, profilesOnlyGuardedBy, type OnlyGuarded } from './guardians';
 import { becomeAdult, becomeHead } from './head-proposals';
 import { keepOpened } from './last-opened';
 import { successors } from './succession';
@@ -32,13 +32,20 @@ import { successors } from './succession';
 // that isn't suspended (`householdPaused`), so it resumes by itself.
 
 /** What a suspension did, or would do, in one household: ids only, for the operator. */
-export interface SuspensionEffect {
+interface SuspensionEffect {
   household: string;
   /** The member who became its head, if someone did. */
   newHead: string | null;
   /** Whether nobody is left who can run it. */
   paused: boolean;
   /** The profiles of children who have no other guardian. */
+  onlyGuardianOf: string[];
+}
+
+/** What a suspension did, or would do: ids only, for the operator. */
+export interface Suspended {
+  effects: SuspensionEffect[];
+  /** The accounts of children who have no other guardian, without those with a profile above. */
   onlyGuardianOf: string[];
 }
 
@@ -81,8 +88,9 @@ export async function suspendInHouseholds(
   tx: Transaction,
   clock: Clock,
   accountId: string,
-): Promise<SuspensionEffect[]> {
+): Promise<Suspended> {
   const effects: SuspensionEffect[] = [];
+  const profiles: OnlyGuarded[] = [];
   // Also those that are closed, or where it only guards a child: what it is in each counts once that
   // household is locked. In one order, so two suspensions never wait in a circle.
   for (const household of (await accountDataHouseholds(tx, accountId)).toSorted()) {
@@ -92,7 +100,9 @@ export async function suspendInHouseholds(
         .select({ closedAt: households.closedAt })
         .from(households)
         .for('no key update');
-      const onlyGuardianOf = await onlyGuarded(inIt, accountId);
+      const alone = await profilesOnlyGuardedBy(inIt, accountId);
+      profiles.push(...alone);
+      const onlyGuardianOf = alone.map(({ id }) => id);
       const [self] = await inIt
         .select({ role: members.role })
         .from(members)
@@ -113,20 +123,8 @@ export async function suspendInHouseholds(
     });
     if (effect) effects.push(effect);
   }
-  return effects;
-}
-
-/** The children `accountId` is the only guardian of. */
-async function onlyGuarded(tx: Transaction, accountId: string) {
-  const rows = await tx
-    .select({ child: profileGuardians.memberId, guardian: profileGuardians.accountId })
-    .from(profileGuardians);
-  const others = new Set(
-    rows.filter(({ guardian }) => guardian !== accountId).map(({ child }) => child),
-  );
-  return rows
-    .filter(({ child, guardian }) => guardian === accountId && !others.has(child))
-    .map(({ child }) => child);
+  const guarded = await accountsOnlyGuardedBy(tx, accountId, profiles);
+  return { effects, onlyGuardianOf: guarded.map(({ id }) => id) };
 }
 
 /**

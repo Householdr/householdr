@@ -1,11 +1,13 @@
 import {
   accountGuardians,
+  accounts,
   activityLog,
   members,
   profileGuardians,
+  type Database,
   type Transaction,
 } from '@householdr/db';
-import { and, eq, gte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, ne, notExists, or, sql } from 'drizzle-orm';
 import { alias, union } from 'drizzle-orm/pg-core';
 
 /**
@@ -75,4 +77,58 @@ export async function anotherGuardianHasASay(
   return [...last.values()].some(
     ({ member, leftAt, removal }) => member !== actor && (leftAt === null || removal !== null),
   );
+}
+
+/** A child's profile that one account alone guards. */
+export interface OnlyGuarded {
+  id: string;
+  name: string;
+  /** The account the child has, or had while they were in the household. */
+  account: string | null;
+}
+
+/** The children's profiles in the household of `tx` that only `account` guards, by name. */
+export async function profilesOnlyGuardedBy(
+  tx: Transaction,
+  account: string,
+): Promise<OnlyGuarded[]> {
+  const others = alias(profileGuardians, 'others');
+  const another = tx
+    .select({ id: others.id })
+    .from(others)
+    .where(and(eq(others.memberId, profileGuardians.memberId), ne(others.accountId, account)));
+  return tx
+    .select({
+      id: members.id,
+      name: members.name,
+      account: sql<string | null>`coalesce(${members.accountId}, ${members.formerAccountId})`,
+    })
+    .from(profileGuardians)
+    .innerJoin(members, eq(members.id, profileGuardians.memberId))
+    .where(and(eq(profileGuardians.accountId, account), notExists(another)))
+    .orderBy(asc(members.name), asc(members.id));
+}
+
+/**
+ * The children's accounts that only `account` guards (ADR-0010 §9), by name, without those of
+ * `profiles`, which it guards alone too: each child counts once.
+ */
+export async function accountsOnlyGuardedBy(
+  db: Database | Transaction,
+  account: string,
+  profiles: readonly OnlyGuarded[],
+): Promise<{ id: string; name: string }[]> {
+  const others = alias(accountGuardians, 'others');
+  const another = db
+    .select({ id: others.guardianId })
+    .from(others)
+    .where(and(eq(others.childId, accountGuardians.childId), ne(others.guardianId, account)));
+  const alone = await db
+    .select({ id: accounts.id, name: accounts.name })
+    .from(accountGuardians)
+    .innerJoin(accounts, eq(accounts.id, accountGuardians.childId))
+    .where(and(eq(accountGuardians.guardianId, account), notExists(another)))
+    .orderBy(asc(accounts.name), asc(accounts.id));
+  const counted = new Set(profiles.map((profile) => profile.account));
+  return alone.filter(({ id }) => !counted.has(id));
 }

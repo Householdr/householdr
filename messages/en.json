@@ -1746,6 +1746,7 @@
   "account-deletion.history": "What you did stays in the history of your households, and so does your balance. What you still had to do goes to others who can do it, and they see it in their plan.",
   "account-deletion.told": "Your households only see that you’re no longer in them, and heads also get a notice in the app. Nobody gets an e-mail or push about it.",
   "account-deletion.unguarded": "{name} in {household} will have no guardian any more: you’re the only one.",
+  "account-deletion.unguarded-account": "{name}’s account will have no guardian any more: you’re the only one.",
   "account-deletion.unguarded-elsewhere": "A child you’re the only guardian of, in a household you’re not in, will have no guardian any more.",
   "account-deletion.agreement": "An agreement you gave for a child is kept as proof, with your name and e-mail address. Nobody in the household sees it.",
   "account-deletion.left-before": "Households you left before keep showing you as you chose for each. You can’t change that any more once your account is deleted.",

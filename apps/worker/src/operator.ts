@@ -146,7 +146,7 @@ async function suspend(
     { preview: !confirm },
   );
   if (!result.ok) return refused(`Refused: ${result.error}`, usage);
-  const { accountId, effects } = result;
+  const { accountId, effects, onlyGuardianOf } = result;
   const paused = effects.filter((effect) => effect.paused).length;
   return {
     ok: true,
@@ -163,6 +163,9 @@ async function suspend(
             : []),
         ].join(' '),
       ),
+      ...(onlyGuardianOf.length > 0
+        ? [`Only guardian of the accounts ${onlyGuardianOf.join(' ')}`]
+        : []),
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],
   };
@@ -197,7 +200,7 @@ async function end(
         ].join(' '),
       ),
       ...(result.unguarded
-        ? [`Children left without a guardian: ${String(result.unguarded)}`]
+        ? [`Children’s profiles and accounts left without a guardian: ${String(result.unguarded)}`]
         : []),
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],

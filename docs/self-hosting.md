@@ -211,7 +211,8 @@ until a year after the suspension ended.
 - **`new head`**: the member who becomes head. They can act as head once they have two factors.
 - **`paused`**: nobody is left who can run the household, so nothing is planned or sent for it until
   you lift the suspension.
-- **`only guardian of`**: profiles of children without another guardian.
+- **`only guardian of`**: profiles of children without another guardian. A last line gives the accounts
+  of children without another guardian, except those of the profiles above.
 
 `suspend`, `lift` and `invite-head` take the account by its address, with `--email`, or by its id, with
 `--account <id>`. `suspend` prints the id, and the list of suspensions below shows it. An address can
@@ -286,12 +287,13 @@ docker compose exec worker /nodejs/bin/node build/operator.js delete --account <
 docker compose exec -T worker /nodejs/bin/node build/operator.js data --account <id> > data.json
 ```
 
-Without `--confirm`, the first two only show what they would do: which households close and who
-becomes head. `delete` also shows how many children's profiles are left without a guardian. Tell the
-person that first, and that a deleted account can't be brought back. If they agreed to the use of a
-child's data, that is kept as proof, with their name and address. Ask how the households' history
-should show them: as "Former member", or under their name with `--show-name`. Nobody gets an e-mail
-about it, so tell them when it is done.
+Without `--confirm`, the first two only show what they would do: which households close and who becomes
+head. `delete` also shows how many profiles and accounts of children are left without a guardian: a
+profile and its account count once, and a child in two households twice. Tell the person that first,
+and that a deleted account can't be brought back. If they agreed to the use of a child's data, that is
+kept as proof, with their name and address. Ask how the households' history should show them: as
+"Former member", or under their name with `--show-name`. Nobody gets an e-mail about it, so tell them
+when it is done.
 
 The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
 to the account's address, and then delete it.
