@@ -256,6 +256,13 @@ touches it, and how people exercise their rights.
 > marker goes away on every device. It is account data on the basis of the contract (b), shown to
 > nobody else, and kept while the account exists.
 
+> **Clarification (2026-12-24):** an **assignment** that was swapped also keeps **what it cost before
+> its first swap**, which the week's settlement charges, as a swap doesn't change what anyone owes
+> ([ADR-0002](0002-balance-ledger.md) §5). It is a chore record on the same basis, kept with the
+> assignment, and forgotten when the assignment goes to someone else than by a swap. It is shown to
+> nobody, and as an exception to §6, it isn't in *Download my data*: it is about whoever had the task
+> before, not about the member who has it.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
