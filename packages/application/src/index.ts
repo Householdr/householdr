@@ -43,6 +43,11 @@ export {
   proposeHead,
   withdrawHeadProposal,
 } from './households/propose-head';
+export {
+  agreeToDeletion,
+  cancelHouseholdDeletion,
+  householdDeletionOf,
+} from './households/delete-household';
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
 export { deleteProfile, profileToDelete } from './households/delete-profile';

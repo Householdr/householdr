@@ -17,11 +17,10 @@ import {
   type Transaction,
 } from '@householdr/db';
 import {
-  categoryOf,
   channelsFor,
+  choiceFor,
   emailTime,
   householdDate,
-  isChosen,
   isTooLate,
   readyAt,
   sameDayTasks,
@@ -255,14 +254,14 @@ export async function prepareSameDayEmail(
     // Nothing is sent to a suspended account (§2, clarification).
     const { suspended, ...address } = recipient;
     if (suspended) return null;
-    if (!areOn(context) || !isReleased(kind, context.flags) || !isChosen(kind)) return null;
+    if (!areOn(context) || !isReleased(kind, context.flags)) return null;
     const preferences = await savedOf(tx, account);
     const hasPush =
       context.pushOffered &&
       context.flags.isOn('push-notifications') &&
       (await workingPush(tx, account, now)).length > 0;
     const { email } = channelsFor(kind, {
-      choice: preferences.channels[categoryOf(kind)],
+      choice: choiceFor(kind, preferences.channels),
       child: row.role === 'child',
       hasPush,
       emailFallback: preferences.emailFallback,
