@@ -8,5 +8,5 @@ export async function guardian(locals: App.Locals) {
   if (!locals.session) redirect(303, '/sign-in');
   const context = await authContext();
   if (!(await mayApproveDevices(context, locals.session))) error(403);
-  return { context, account: locals.session.accountId };
+  return { context, session: locals.session, account: locals.session.accountId };
 }

@@ -41,6 +41,7 @@ export {
   type AskingDevice,
 } from './device-sign-in';
 export {
+  deletionByGuardian,
   guardedChildren,
   removeChildsPasskey,
   signOutChildsDevice,
@@ -123,5 +124,5 @@ export {
   type SignOutDeviceResult,
 } from './sessions';
 export { signOutEveryone } from './sign-out-everyone';
-export { deleteForSuspended, exportByOperator, leaveForSuspended } from './suspended-rights';
+export { deleteByOperator, exportByOperator, leaveForSuspended } from './suspended-rights';
 export { deleteOldSuspensions, liftSuspension, suspendAccount, useAccount } from './suspension';

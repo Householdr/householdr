@@ -18,8 +18,8 @@ import { isSuspended, theAccount } from './suspension';
 
 // What the operator does for someone whose account is suspended, once it is certain who asks: leave a
 // household, delete the account, or get its data (ADR-0018 §2, clarification), by the use cases the
-// app itself has for them. Anyone else does these in the app, but for the data of a child's managed
-// account (ADR-0012 §6, clarification).
+// app itself has for them. Anyone else does these in the app, but for a child's managed account: its
+// data (ADR-0012 §6, clarification), and deleting it where its guardians can't (ADR-0033).
 
 interface RightsContext {
   db: Database;
@@ -111,14 +111,19 @@ export async function leaveForSuspended(
   return { ok: true, accountId: account.id, households: [ended] };
 }
 
-/** Deletes the suspended account that `input` names. */
-export async function deleteForSuspended(
+/**
+ * Deletes the account that `input` names, if it is suspended or a managed one: on the documents of its
+ * guardians, all of whom the operator is certain agree (ADR-0033).
+ */
+export async function deleteByOperator(
   context: RightsContext,
   input: unknown,
   { shownAs, preview }: Ending,
 ): Promise<EndingResult> {
-  const account = await suspendedAccount(context.db, input);
-  if (!account.ok) return account;
+  const named = v.safeParse(accountNamed, input);
+  const account = named.success ? await theAccount(context.db, named.output) : undefined;
+  if (!account) return { ok: false, error: 'not-found' };
+  if (!account.suspended && !account.managed) return { ok: false, error: 'not-suspended' };
   const deleting = {
     ...context,
     account: account.id,
@@ -126,15 +131,24 @@ export async function deleteForSuspended(
     recentSignIn: true,
     byOperator: true,
     holdAccount: (tx: Parameters<typeof holdForDeletion>[0]) =>
-      holdForDeletion(tx, { accountId: account.id }),
+      holdForDeletion(tx, {
+        accountId: account.id,
+        // Once someone made it their own, it is theirs to delete, unless they are suspended.
+        ...(account.managed && {
+          stillDue: async () => (await theAccount(tx, { account: account.id }))?.managed ?? false,
+        }),
+      }),
   };
   const page = await accountDeletionOf(deleting);
   if (!page.ok) return { ok: false, error: 'not-allowed' };
   const households = [];
   for (const id of (await accountHouseholds(context.db, account.id)).sort()) {
     const left = await leaving(context, account.id, id);
-    if (left) households.push(left.ended);
+    // A child doesn't leave: their profile stays (ADR-0010 §10, clarification).
+    households.push(left?.ended ?? { household: id, closes: false, newHead: null });
   }
+  const alone = page.profiles.filter((profile) => profile.unguarded);
+  const unguarded = page.children.length + alone.length;
   if (!preview) {
     const { expected } = page;
     const result = await deleteAccount(deleting, { shownAs, expected });
@@ -144,7 +158,7 @@ export async function deleteForSuspended(
       return { ok: false, error: lifted ? 'not-suspended' : 'changed' };
     }
   }
-  return { ok: true, accountId: account.id, households, unguarded: page.children.length };
+  return { ok: true, accountId: account.id, households, unguarded };
 }
 
 /** Which guardian asks for a child's data, by the id of their account (CODE-12). */

@@ -11,7 +11,7 @@ import {
   type Database,
 } from '@householdr/application';
 import {
-  deleteForSuspended,
+  deleteByOperator,
   exportByOperator,
   leaveForSuspended,
   liftSuspension,
@@ -26,7 +26,7 @@ const usage = `Usage:
   invite-head <account of its suspended head> --household <id>
   close --household <id> [--confirm]
   leave <suspended account> --household <id> [--show-name] [--confirm]
-  delete <suspended account> [--show-name] [--confirm]
+  delete <suspended or child's managed account> [--show-name] [--confirm]
   data <suspended account>
   data <child's managed account> --guardian <id of the account of the guardian who asks>
   sign-out-everyone [--confirm]
@@ -173,7 +173,10 @@ async function suspend(
   };
 }
 
-/** Leaves a household for a suspended account, or deletes the account (ADR-0018 §2, clarification). */
+/**
+ * Leaves a household for a suspended account, or deletes the account, or a child's managed one
+ * (ADR-0018 §2, clarification, ADR-0033).
+ */
 async function end(
   context: OperatorContext,
   command: 'leave' | 'delete',
@@ -187,7 +190,7 @@ async function end(
 ): Promise<Answer> {
   const { confirm } = values;
   const shownAs = values['show-name'] ? 'name' : 'former member';
-  const does = command === 'leave' ? leaveForSuspended : deleteForSuspended;
+  const does = command === 'leave' ? leaveForSuspended : deleteByOperator;
   const result = await does(context, values, { shownAs, preview: !confirm });
   if (!result.ok) return refused(`Refused: ${result.error}`);
   const [done, would] = command === 'leave' ? ['Left', 'Would leave'] : ['Deleted', 'Would delete'];

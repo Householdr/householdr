@@ -12,6 +12,7 @@ const problems: Record<DeletionProblem, () => string> = {
 /** What the page to delete the account needs from its data. */
 interface DeletionData {
   households: { household: string; closes: boolean; agreed: boolean; nextHead: string | null }[];
+  profiles: { household: string; unguarded: boolean }[];
   children: { name: string | null; household: string | null }[];
 }
 
@@ -29,6 +30,12 @@ export function useAccountDeletion(data: () => DeletionData) {
       if (nextHead !== null) return m['account-deletion.passes']({ household, name: nextHead });
       return m['account-deletion.leaves']({ household });
     }),
+  );
+  const profiles = $derived(
+    data().profiles.map(({ household, unguarded }) => ({
+      stays: m['account-deletion.profile-stays']({ household }),
+      warning: unguarded ? m['account-deletion.profile-unguarded']({ household }) : null,
+    })),
   );
   const children = $derived([
     ...data().children.flatMap(({ name, household }) => {
@@ -52,6 +59,10 @@ export function useAccountDeletion(data: () => DeletionData) {
     /** What happens to each household the account is in. */
     get households() {
       return households;
+    },
+    /** What happens to a child's profile in each household, and a warning if nobody guards it there. */
+    get profiles() {
+      return profiles;
     },
     /** Whether the head role of one of them passes to someone. */
     get passes() {

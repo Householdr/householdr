@@ -53,6 +53,21 @@
     </section>
   {/if}
 
+  {#if deletion.profiles.length > 0}
+    <!-- A child doesn't leave a household (ADR-0010 §10, clarification). -->
+    <section aria-labelledby="profiles-title" class="flex flex-col gap-4">
+      <h2 id="profiles-title" class="text-lg font-semibold">
+        {m['account-deletion.households']()}
+      </h2>
+      {#each deletion.profiles as { stays, warning }, index (index)}
+        <p class="wrap-anywhere">{stays}</p>
+        {#if warning}
+          <p class="font-medium wrap-anywhere">{warning}</p>
+        {/if}
+      {/each}
+    </section>
+  {/if}
+
   <!-- A warning, which stops nothing (ADR-0010 §10, clarification). -->
   {#each deletion.children as warning, index (index)}
     <p class="font-medium wrap-anywhere">{warning}</p>

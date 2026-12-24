@@ -85,6 +85,7 @@ const confirmingFor = [
   'head-role',
   'unlink-account',
   'delete-account',
+  'delete-child-account',
   'delete-household',
 ] as const;
 

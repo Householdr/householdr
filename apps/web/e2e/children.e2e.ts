@@ -164,3 +164,68 @@ test('two children of one name are told apart by their household, also as a devi
   await expect(inAsh.getByRole('button', { name: 'Sign out' })).toHaveCount(1);
   await phone.close();
 });
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(`deleting, ${javaScriptEnabled ? 'with' : 'without'} JavaScript`, () => {
+    test.use({ javaScriptEnabled });
+
+    test('a guardian deletes a child’s account, and the profile stays (ADR-0033)', async ({
+      page,
+      context,
+      baseURL,
+      accounts,
+      account,
+    }) => {
+      await forceFlags(context, baseURL, flags);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await accounts.addSecondFactor(account.email);
+      const ash = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addChildAccount(account.email, ['Firefox'], { household: ash });
+      await signIn(page, account, `/households/${ash}`);
+      await page.goto('/children');
+      await page.getByRole('link', { name: 'Delete the account' }).click();
+      await expect(page).toHaveTitle('Delete Mia’s account · Householdr');
+      await expect(page.getByText('Mia’s profile stays in Ash Lane')).toBeVisible();
+      if (javaScriptEnabled) {
+        await expectAccessible(page, 'before deleting');
+        const [content, width] = await page.evaluate(() => {
+          const root = document.documentElement;
+          root.style.fontSize = '200%';
+          const widths = [root.scrollWidth, root.clientWidth] as const;
+          root.style.fontSize = '';
+          return widths;
+        });
+        expect(content).toBeLessThanOrEqual(width);
+      }
+      await page.getByRole('button', { name: 'Delete Mia’s account' }).focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL('/children?account=deleted');
+      const status = page.getByRole('status').filter({ hasText: /./ });
+      await expect(status).toHaveText('The account is deleted.');
+      await expect(page.getByText('None of your children has a device')).toBeVisible();
+      await page.goto(`/households/${ash}`);
+      await expect(page.getByText('Mia').first()).toBeVisible();
+    });
+  });
+}
+
+test('deleting a child’s account asks to confirm it’s them after an old sign-in', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await accounts.addSecondFactor(account.email);
+  await accounts.addChildAccount(account.email, []);
+  await signIn(page, account, '/');
+  await accounts.signedInLongAgo(account.email);
+  await page.goto('/children');
+  await page.getByRole('link', { name: 'Delete the account' }).click();
+  await expect(page.getByRole('button', { name: 'Delete Mia’s account' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Confirm it’s you' }).click();
+  const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
+  await expect(confirm).toContainText('Deleting a child’s account asks for a sign-in');
+  await expectAccessible(page, 'to confirm');
+});

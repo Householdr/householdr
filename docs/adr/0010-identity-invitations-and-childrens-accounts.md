@@ -361,8 +361,6 @@ A child can take part in three ways, in increasing independence:
   > households the two are in together, which tells apart two children of one name. A household the
   > guardian isn't in isn't named.
 
-  > **Not built yet (2026-12-24):** a child can't **delete their own account** (§10) in the app yet.
-
 - A **family device** (a shared tablet) can hold the sessions of several children; switching between
   them is a tap. By approving a shared device, the guardian accepts that the children on it can open
   each other's view; completions still record who logged them.
@@ -586,6 +584,21 @@ A child can take part in three ways, in increasing independence:
 > with or without an account. So when a head **unlinks** the child's account (§5), every guardian of
 > the profile has the say they had, also one whom a head removed or whose own account was unlinked.
 > The account keeps its own guardians and its consent records.
+
+> **Clarification (2026-12-24):** deleting a **managed** account, by [ADR-0033](0033-ending-a-childs-managed-account.md):
+>
+> - Its sole guardian deletes it from the page of their children's devices, with two factors and a
+>   recent sign-in (§3, §6), and not for 7 days after a recovery with a code
+>   ([ADR-0030](0030-recovery-codes-for-every-account.md) §2).
+> - The account's guardians keep guarding the profile in each household they are a member of: whoever
+>   doesn't guard it there yet does from then on.
+> - The page names only the households the guardian is in. For all others together it says only that in
+>   one of them no guardian of the profile is a member, if so
+>   ([ADR-0018](0018-household-safety.md) §6).
+> - The operator deletes one without suspending it, once certain that every guardian agrees. While it
+>   **is** suspended, only the operator does (ADR-0018 §2, clarification).
+> - **Not built yet:** the request to the other guardians. While there is more than one, the page
+>   refuses and names the operator.
 
 ## Alternatives considered
 

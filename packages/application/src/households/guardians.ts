@@ -79,6 +79,48 @@ export async function anotherGuardianHasASay(
   );
 }
 
+/**
+ * Whether child profile `child`, or its account `account`, has a guardian among the members of its
+ * household now: once the account is gone, only they can act as one there (ADR-0010 §10,
+ * clarification).
+ */
+export async function hasGuardianHere(
+  tx: Transaction,
+  child: string,
+  account: string,
+): Promise<boolean> {
+  const [ofProfile] = await tx
+    .select({ id: members.id })
+    .from(profileGuardians)
+    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
+    .where(eq(profileGuardians.memberId, child))
+    .limit(1);
+  return ofProfile !== undefined || (await accountGuardiansHere(tx, account)).length > 0;
+}
+
+/** The guardians of child's account `account` who are members of the household of `tx`, by id. */
+const accountGuardiansHere = (tx: Transaction, account: string) =>
+  tx
+    .select({ accountId: accountGuardians.guardianId, householdId: members.householdId })
+    .from(accountGuardians)
+    .innerJoin(members, eq(members.accountId, accountGuardians.guardianId))
+    .where(eq(accountGuardians.childId, account))
+    .orderBy(accountGuardians.guardianId);
+
+/**
+ * Makes the guardians of `account`, which is about to be deleted, guard its child profile `child` too
+ * where they are a member of its household, so that they still do afterwards (ADR-0010 §10). Its
+ * caller holds the account, so its guardians stay the same.
+ */
+export async function keepGuardians(tx: Transaction, child: string, account: string) {
+  const here = await accountGuardiansHere(tx, account);
+  if (here.length === 0) return;
+  await tx
+    .insert(profileGuardians)
+    .values(here.map((guardian) => ({ ...guardian, memberId: child })))
+    .onConflictDoNothing();
+}
+
 /** A child's profile that one account alone guards. */
 export interface OnlyGuarded {
   id: string;

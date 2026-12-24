@@ -12,10 +12,11 @@ import {
   plans,
   profileGuardians,
   suspensions,
+  type Transaction,
 } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { deleteForSuspended, exportByOperator, leaveForSuspended } from './suspended-rights';
+import { deleteByOperator, exportByOperator, leaveForSuspended } from './suspended-rights';
 import { liftSuspension, suspendAccount } from './suspension';
 import { addTestChild, createTestAccount, testSignInContext } from './testing';
 
@@ -89,24 +90,31 @@ const now = { shownAs: 'former member', preview: false } as const;
 const isThere = async (account: string) =>
   (await context.db.$count(accounts, eq(accounts.id, account))) === 1;
 
-/** Runs `work` up to where it waits for the suspension, which is lifted by then. */
-const asLifted = async <T>(account: string, work: () => Promise<T>) => {
-  const [lifted, going] = [Promise.withResolvers<null>(), Promise.withResolvers<null>()];
-  const lifting = context.db.transaction(async (tx) => {
-    await tx
-      .update(suspensions)
-      .set({ endedAt: new Date() })
-      .where(eq(suspensions.accountId, account));
-    lifted.resolve(null);
+/** Runs `work` up to where it waits for `change`, which is made by then. */
+const asChanged = async <T>(
+  change: (tx: Transaction) => Promise<unknown>,
+  work: () => Promise<T>,
+) => {
+  const [changed, going] = [Promise.withResolvers<null>(), Promise.withResolvers<null>()];
+  const changing = context.db.transaction(async (tx) => {
+    await change(tx);
+    changed.resolve(null);
     await going.promise;
   });
-  await lifted.promise;
+  await changed.promise;
   const working = work();
   await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
   going.resolve(null);
-  await lifting;
+  await changing;
   return working;
 };
+
+const asLifted = <T>(account: string, work: () => Promise<T>) =>
+  asChanged(
+    (tx) =>
+      tx.update(suspensions).set({ endedAt: new Date() }).where(eq(suspensions.accountId, account)),
+    work,
+  );
 
 describe('leaving a household for a suspended account', () => {
   const leave = (
@@ -200,11 +208,11 @@ describe('deleting a suspended account', () => {
       households: [{ household: h.householdId, closes: false, newHead: null }],
       unguarded: 2,
     };
-    expect(await deleteForSuspended(context, { email }, { ...now, preview: true })).toEqual(result);
+    expect(await deleteByOperator(context, { email }, { ...now, preview: true })).toEqual(result);
     expect(await isThere(h.robin.id)).toBe(true);
-    expect(await deleteForSuspended(context, { email }, now)).toEqual(result);
+    expect(await deleteByOperator(context, { email }, now)).toEqual(result);
     expect(await isThere(h.robin.id)).toBe(false);
-    expect(await deleteForSuspended(context, { email }, now)).toEqual({
+    expect(await deleteByOperator(context, { email }, now)).toEqual({
       ok: false,
       error: 'not-found',
     });
@@ -221,7 +229,7 @@ describe('deleting a suspended account', () => {
       await suspend(id);
     }
     const { householdId: household } = h;
-    expect(await deleteForSuspended(context, { account: h.robin.id }, now)).toMatchObject({
+    expect(await deleteByOperator(context, { account: h.robin.id }, now)).toMatchObject({
       ok: true,
     });
     expect(await leaveForSuspended(context, { account: h.sam.id, household }, now)).toMatchObject({
@@ -246,9 +254,9 @@ describe('deleting a suspended account', () => {
     expect(before[0]?.at).not.toBeNull();
     const later = { now: () => context.clock.now().add({ hours: 72 }) };
     for (const { id: account } of [h.robin, h.sam]) {
-      expect(
-        await deleteForSuspended({ ...context, clock: later }, { account }, now),
-      ).toMatchObject({ ok: true });
+      expect(await deleteByOperator({ ...context, clock: later }, { account }, now)).toMatchObject({
+        ok: true,
+      });
     }
     expect(await closed()).toEqual(before);
   });
@@ -256,7 +264,7 @@ describe('deleting a suspended account', () => {
   it('refuses an account that isn’t suspended, or whose suspension is lifted meanwhile', async () => {
     const { id: account } = await newAccount();
     const refused = { ok: false, error: 'not-suspended' };
-    const erase = () => deleteForSuspended(context, { account }, now);
+    const erase = () => deleteByOperator(context, { account }, now);
     expect(await erase()).toEqual(refused);
     await suspend(account);
     expect(await asLifted(account, erase)).toEqual(refused);
@@ -368,12 +376,56 @@ describe('the data of a managed account (ADR-0012 §6, clarification)', () => {
     });
   });
 
-  it('is all there is: leaving and deleting still need a suspension', async () => {
+  it('doesn’t come with leaving a household, which a child can’t (ADR-0010 §10)', async () => {
     const h = await ashLane();
     const account = await addTestChild(context.db, h.householdId, [h.robin.id]);
     const { householdId: household } = h;
-    const refusal = { ok: false, error: 'not-suspended' };
-    expect(await leaveForSuspended(context, { account, household }, now)).toEqual(refusal);
-    expect(await deleteForSuspended(context, { account }, now)).toEqual(refusal);
+    expect(await leaveForSuspended(context, { account, household }, now)).toEqual({
+      ok: false,
+      error: 'not-suspended',
+    });
+    await suspend(account);
+    expect(await leaveForSuspended(context, { account, household }, now)).toEqual({
+      ok: false,
+      error: 'not-allowed',
+    });
+  });
+});
+
+describe('deleting a managed account (ADR-0033, ADR-0018 §6)', () => {
+  it('needs no suspension, whatever guardians it has, and leaves the profile', async () => {
+    const h = await ashLane();
+    const { householdId: household } = h;
+    for (const guardians of [[], [h.robin.id], [h.robin.id, h.sam.id]]) {
+      const account = await addTestChild(context.db, household, guardians);
+      const result = {
+        ...{ ok: true, accountId: account },
+        households: [{ household, closes: false, newHead: null }],
+        // The account's guardians here keep guarding the profile (ADR-0010 §10).
+        unguarded: guardians.length === 0 ? 1 : 0,
+      };
+      expect(await deleteByOperator(context, { account }, { ...now, preview: true })).toEqual(
+        result,
+      );
+      expect(await isThere(account)).toBe(true);
+      expect(await deleteByOperator(context, { account }, now)).toEqual(result);
+      expect(await isThere(account)).toBe(false);
+    }
+    const left = await inHousehold(context.db, household, (tx) =>
+      tx.select({ account: members.accountId }).from(members).where(eq(members.role, 'child')),
+    );
+    expect(left).toEqual([{ account: null }, { account: null }, { account: null }]);
+  });
+
+  it('is refused once the child made it their own meanwhile', async () => {
+    const h = await ashLane();
+    const account = await addTestChild(context.db, h.householdId, []);
+    const took = { managed: false, email: `mia-${account}@example.org` };
+    const takenOver = await asChanged(
+      (tx) => tx.update(accounts).set(took).where(eq(accounts.id, account)),
+      () => deleteByOperator(context, { account }, now),
+    );
+    expect(takenOver).toEqual({ ok: false, error: 'not-suspended' });
+    expect(await isThere(account)).toBe(true);
   });
 });

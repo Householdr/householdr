@@ -6,6 +6,7 @@ const statuses = {
   'not-found': m['security.not-found'],
   'passkey-removed': m['security.passkey-removed'],
   'passkey-not-found': m['security.passkey-not-found'],
+  'account-deleted': m['children.account-deleted'],
 };
 
 /** The guardian's page of their children's devices: what a change did, and where the focus goes. */

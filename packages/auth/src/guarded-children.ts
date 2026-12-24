@@ -2,10 +2,11 @@ import { canForGuarded, managedChildrenInHouseholds } from '@householdr/applicat
 import { passkeys, sessions, type JobQueue, type Transaction } from '@householdr/db';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import * as v from 'valibot';
+import { holdForDeletion } from './account-deletion';
 import { queueAccountEmail } from './account-emails';
 import { AccountGone, holdAccount } from './holds';
-import { passkeyToRemove } from './passkeys';
-import { deviceToSignOut, type SessionsContext } from './sessions';
+import { passkeyToRemove, signedInRecently } from './passkeys';
+import { deviceToSignOut, sessionStands, type Session, type SessionsContext } from './sessions';
 
 /** A device or passkey of a child, as their guardian sees it (ADR-0010 §7). */
 interface ChildsDevice {
@@ -148,4 +149,24 @@ export async function removeChildsPasskey(
     await queueAccountEmail(tx, context.queue, child, 'passkey-removed');
     return true;
   });
+}
+
+/**
+ * What deleting the managed account `child` takes, for the guardian signed in with `session`
+ * (ADR-0033): the use case decides whether they may, and a sign-in of theirs has to be recent.
+ */
+export async function deletionByGuardian(
+  { db, clock }: SessionsContext,
+  session: Session,
+  child: string,
+) {
+  return {
+    ...{ db, clock, account: child, guardian: session.accountId },
+    recentSignIn: await signedInRecently({ db, clock }, session),
+    holdAccount: (tx: Transaction) =>
+      holdForDeletion(tx, {
+        accountId: child,
+        stillDue: () => sessionStands({ db: tx, clock }, session),
+      }),
+  };
 }
