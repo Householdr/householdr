@@ -10,10 +10,10 @@
 
   /**
    * A task in a week's plan: its day, its points for the reader, and why (ADR-0007 §5); once done,
-   * by whom, on which day, and undoing it; while it can be, choosing who did it (ADR-0006 §4). The
-   * reader's own task has a box at the end of its name that ticks it done with one tap, or unticks
-   * it to undo it. A head can give it to someone else while it can be moved (ADR-0006 §2–§3), and
-   * whoever may offers it in a swap (ADR-0002 §5).
+   * by whom, on which day, whether it waits for approval, and undoing it; while it can be, choosing
+   * who did it (ADR-0006 §4). The reader's own task has a box at the end of its name that ticks it
+   * done with one tap, or unticks it to undo it. A head can give it to someone else while it can be
+   * moved (ADR-0006 §2–§3), and whoever may offers it in a swap (ADR-0002 §5).
    */
   let {
     item,
@@ -132,6 +132,10 @@
     </p>
     {#if item.done.loggedBy}
       <p class="text-sm wrap-break-word text-muted-foreground">{item.done.loggedBy}</p>
+    {/if}
+    {#if item.done.waits}
+      <!-- Only for the child who did it, and heads who can approve it (ADR-0006 §4). -->
+      <p class="text-sm wrap-break-word">{m['plan.waits']()}</p>
     {/if}
     {#if item.done.undo && !item.check && submit}
       <form method="POST" action="?/undo" use:enhance={submit(...afterUndo)}>

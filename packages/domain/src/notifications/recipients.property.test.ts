@@ -29,6 +29,7 @@ const event: fc.Arbitrary<NotificationEvent> = fc.oneof(
     from: id,
   }),
   fc.constant({ kind: 'membership.ended' as const }),
+  fc.constant({ kind: 'completion.waiting' as const }),
   id.map((member) => ({ kind: 'head.named' as const, member })),
   fc
     .subarray(['a', 'b', 'c', 'd', 'e', 'f'])
