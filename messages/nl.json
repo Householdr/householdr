@@ -372,7 +372,7 @@
   "invitation.accept": "Aansluiten bij het huishouden",
   "invitation.failed": "Aansluiten is niet gelukt",
   "invitation.member": "Je bent al lid van {household}.",
-  "invitation.not-allowed": "Je ouders of voogden beheren dit account nog. Ben je oud genoeg, maak er dan op de beveiligingspagina je eigen account van en open deze link opnieuw.",
+  "invitation.not-allowed": "Bij dit account hoort nog geen e-mailadres van jezelf. Ben je oud genoeg, maak er dan op de beveiligingspagina je eigen account van en open deze link opnieuw.",
   "invitation.for-an-adult": "Deze uitnodiging is voor een volwassene, en je account is dat van een kind. Vraag wie je uitnodigde om je profiel in hun huishouden na te kijken.",
   "invitation.for-a-child": "Deze uitnodiging is voor {profile}, om mee te doen met een eigen account. Open de link op het eigen apparaat van {profile}.",
   "invitation.birth-date": "De geboortedatum van je account is niet die in dit huishouden. Vraag een hoofd van het huishouden om die daar na te kijken.",
@@ -1843,7 +1843,7 @@
   "household.asked-title": "Wil je hoofd worden?",
   "household.asked": "{name} vraagt je om hoofd van het huishouden te worden. Hoofden beheren de leden, taken en instellingen. Als je weigert, verandert er niets en krijgt niemand een bericht.",
   "household.asked-steps-down": "{name} is geen hoofd meer zodra je aanvaardt.",
-  "household.asked-two-factors": "Een hoofd logt in met twee factoren. Stel dat eerst in op de beveiligingspagina en kom dan hier terug om te aanvaarden.",
+  "household.asked-two-factors": "Een hoofd heeft een bevestigd e-mailadres en logt in met twee factoren. Stel dat eerst in op de beveiligingspagina en kom dan hier terug om te aanvaarden.",
   "household.accept-head": "Hoofd worden",
   "household.accepted-head": "Je bent nu hoofd.",
   "household.kept-role": "Je hebt geweigerd. Er verandert niets.",
@@ -2272,5 +2272,8 @@
   "approvals.turned-off": "Goedkeuring staat uit voor {name}.",
   "approvals.failed": "Dat is niet gelukt",
   "approvals.gone": "De taak is niet meer gedaan: ze werd al ongedaan gemaakt.",
-  "approvals.week-over": "De taak kan niet meer open: de week is voorbij."
+  "approvals.week-over": "De taak kan niet meer open: de week is voorbij.",
+  "take-over.intro-adult": "Je bent 18, dus je ouders of voogden beheren dit account niet meer. Geef het je eigen e-mailadres om het zelf te beheren. Apparaten en passkeys van vroeger blijven werken tot je dat adres bevestigt: dan worden ze allemaal uitgelogd. Je huishouden blijft zoals het is.",
+  "take-over.no-passkey": "Zonder passkey kun je hier niet bevestigen dat jij het bent. Vraag een hoofd van je huishouden om je opnieuw uit te nodigen. Heb je de link, log dan eerst uit op dit apparaat en open hem daarna: je maakt een nieuw account en houdt je plaats in het huishouden. Zit je in geen huishouden? Vraag dan hulp aan wie deze Householdr beheert.",
+  "notification-settings.needs-address": "Geef je account eerst je eigen e-mailadres, op de beveiligingspagina. Dan kies je hier waarvan je meldingen krijgt. Je kunt push op dit apparaat zelf aan- of uitzetten."
 }

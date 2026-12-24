@@ -136,3 +136,67 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
+
+test('someone who turned 18 with a managed account gives it an address of their own', async ({
+  page,
+  context,
+  baseURL,
+  browser,
+  accounts,
+  account,
+}) => {
+  const own = `mia-${test.info().testId}@example.org`;
+  await forgetMail(own);
+  await forceFlags(context, baseURL, flags);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addChild(id, 'Mia', '2017-03-02', account.email);
+
+  const phone = await deviceOf(browser, 'phone', flags);
+  const theirs = await phone.newPage();
+  await theirs.setViewportSize({ width: 320, height: 800 });
+  await theirs.goto('/sign-in/device?child');
+  await theirs.getByRole('button', { name: 'Show a code' }).click();
+  const code = (await theirs.getByRole('code').textContent()) ?? '';
+  await signIn(page, account);
+  await page.goto('/approve-device');
+  await page.getByLabel('Code on the new device').fill(code);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('radio', { name: 'Mia' }).check();
+  await page.getByRole('checkbox', { name: 'I have parental responsibility' }).check();
+  await page.getByRole('button', { name: 'Approve this device' }).click();
+  await expect(theirs.getByText('the account of Mia')).toBeVisible({ timeout: 15_000 });
+
+  await accounts.turnEighteen(id, 'Mia');
+  await accounts.makeGrownAdults(id);
+
+  // The parent no longer runs the account, which stays signed in.
+  await page.goto('/children');
+  await expect(page.getByText('None of your children has a device')).toBeVisible();
+  await theirs.goto('/notification-settings');
+  await expect(theirs.getByRole('main')).toContainText('your own e-mail address first');
+  await expectAccessible(theirs, 'the notification settings at 18');
+  await fits(theirs, 'the notification settings at 18');
+  // The page of a paused household leads to where they can make it go on.
+  await theirs.goto('/paused');
+  await expectAccessible(theirs, 'a paused household at 18');
+  await fits(theirs, 'a paused household at 18');
+  await theirs.getByRole('link', { name: 'Security' }).click();
+  await expect(theirs).toHaveURL('/security');
+  const section = theirs.getByRole('region', { name: 'Make this account your own' });
+  await expect(section).toContainText('You’re 18');
+  await expectAccessible(theirs, 'the security page at 18');
+  await fits(theirs, 'the security page at 18');
+  await section.getByLabel('Your own e-mail address').fill(own);
+  await theirs.keyboard.press('Enter');
+  await expect(section.getByRole('status')).toContainText(`If ${own} can be used`);
+
+  await theirs.goto(await emailChangeLink(own));
+  await expect(theirs.getByRole('main')).toContainText(`with ${own} as its address`);
+  await expect(theirs.getByRole('main')).not.toContainText('guardian');
+  await expectAccessible(theirs, 'confirming it at 18');
+  await theirs.getByLabel('I accept the terms').check();
+  await theirs.getByRole('button', { name: 'Make it my own' }).click();
+  await expect(theirs).toHaveURL('/reset-password');
+  await phone.close();
+});

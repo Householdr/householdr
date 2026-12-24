@@ -24,9 +24,12 @@ export const load: PageServerLoad = async ({ locals, cookies }) => {
   const context = await authContext();
   const link = await emailChangeAddress(context, session, cookies.get(emailChangeCookie.name));
   const managed = (await accountAddress(context, session)) === null;
-  const works = link.ok && (!managed || (await takesOver(locals, context, session)));
+  const takingOver = managed ? await takesOver(locals, context, session) : null;
+  const works = link.ok && (!managed || takingOver !== null);
   return {
     managed,
+    // Nobody guards someone who turned 18.
+    guarded: takingOver === 'child',
     address: works ? link.email : null,
     // The instance's terms, which a child who takes the account over accepts (§1, clarification).
     terms: (managed && context.terms?.url) || null,

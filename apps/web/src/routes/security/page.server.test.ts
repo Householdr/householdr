@@ -1083,11 +1083,20 @@ describe('a child who takes over their account on the security page (ADR-0010 §
 
   it('is offered from the consent age, while released (CODE-20)', async () => {
     const session = await child();
-    expect(await offered(session)).toEqual({ approved: true });
+    expect(await offered(session)).toEqual({ by: 'child', approved: true });
     expect(await offered(session, { ...released, 'children-accounts': false })).toBeNull();
     expect(await offered(session, { ...released, 'password-reset': false })).toBeNull();
     expect(await offered(await child('2016-01-01'))).toBeNull();
     expect(await offered(await signedIn())).toBeNull();
+  });
+
+  it('is offered to someone who turned 18 as an adult’s', async () => {
+    const session = await child();
+    await test.context.db.$client.query(
+      'update auth.accounts set birth_date = null where id = $1',
+      [session.accountId],
+    );
+    expect(await offered(session)).toEqual({ by: 'adult', approved: true });
   });
 
   it('sends the link, or says why not', async () => {
@@ -1114,7 +1123,7 @@ describe('a child who takes over their account on the security page (ADR-0010 §
       at,
       session.id,
     ]);
-    expect(await offered(session)).toEqual({ approved: false });
+    expect(await offered(session)).toEqual({ by: 'child', approved: false });
     const { returned } = await submit('takeOver', session, { email: 'mia@example.org' }, released);
     expect(isActionFailure(returned) && returned).toMatchObject({
       status: 400,

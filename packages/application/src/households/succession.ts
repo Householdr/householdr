@@ -1,4 +1,4 @@
-import { accountSuspended, inHousehold, members, type Transaction } from '@householdr/db';
+import { accounts, accountSuspended, inHousehold, members, type Transaction } from '@householdr/db';
 import { can, headCandidates, type Member } from '@householdr/domain';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -43,8 +43,10 @@ export async function successors(
       accountId: members.accountId,
       joinedAt: members.joinedAt,
       suspended: accountSuspended(members.accountId),
+      managed: accounts.managed,
     })
     .from(members)
+    .leftJoin(accounts, eq(accounts.id, members.accountId))
     .where(isCurrentMember);
   const candidates = (from: typeof rows) =>
     headCandidates(
@@ -52,7 +54,8 @@ export async function successors(
         id: row.id,
         name: row.name,
         role: row.role,
-        hasAccount: row.accountId !== null,
+        // Nor does one still managed at 18, until its address is confirmed (ADR-0010 §7).
+        hasAccount: row.accountId !== null && !row.managed,
         joinedAt: Temporal.Instant.fromEpochMilliseconds(row.joinedAt.getTime()),
       })),
     ).map(({ id, name }) => ({ id, name }));

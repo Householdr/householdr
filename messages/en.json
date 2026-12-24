@@ -372,7 +372,7 @@
   "invitation.accept": "Join the household",
   "invitation.failed": "Joining didn’t work",
   "invitation.member": "You’re already a member of {household}.",
-  "invitation.not-allowed": "Your parents or guardians still manage this account. Once you’re old enough, make it your own on the security page, then open this link again.",
+  "invitation.not-allowed": "This account doesn’t have your own e-mail address yet. Once you’re old enough, make it your own on the security page, then open this link again.",
   "invitation.for-an-adult": "This invitation is for an adult, and your account is a child’s. Ask whoever invited you to check your profile in their household.",
   "invitation.for-a-child": "This invitation is for {profile}, to join with an account of their own. Open the link on {profile}’s own device.",
   "invitation.birth-date": "The birth date of your account isn’t the one in this household. Ask a head of the household to check it there.",
@@ -1843,7 +1843,7 @@
   "household.asked-title": "Will you become head?",
   "household.asked": "{name} asks you to become head of the household. Heads manage its members, tasks and settings. If you decline, nothing changes and nobody gets a message.",
   "household.asked-steps-down": "{name} steps down as head when you accept.",
-  "household.asked-two-factors": "A head signs in with two factors. Set that up on the security page first, then come back here to accept.",
+  "household.asked-two-factors": "A head has a confirmed e-mail address and signs in with two factors. Set that up on the security page first, then come back here to accept.",
   "household.accept-head": "Become head",
   "household.accepted-head": "You’re head now.",
   "household.kept-role": "You declined. Nothing changes.",
@@ -2272,5 +2272,8 @@
   "approvals.turned-off": "Approval is off for {name}.",
   "approvals.failed": "That didn’t work",
   "approvals.gone": "The task isn’t done any more: it was undone already.",
-  "approvals.week-over": "The task can’t be opened again: its week is over."
+  "approvals.week-over": "The task can’t be opened again: its week is over.",
+  "take-over.intro-adult": "You’re 18, so your parents or guardians no longer manage this account. Give it your own e-mail address to run it yourself. Devices and passkeys added earlier keep working until you confirm that address, which signs them all out. Your household stays as it is.",
+  "take-over.no-passkey": "Without a passkey, you can’t confirm here that it’s you. Ask a head of your household to invite you again. Once you have the link, sign out on this device first and then open it: you make a new account and keep your place in the household. Are you in no household? Then ask whoever runs this Householdr for help.",
+  "notification-settings.needs-address": "Give your account your own e-mail address first, on the security page. Then you choose here what you get notifications of. You can turn push on or off for this device."
 }

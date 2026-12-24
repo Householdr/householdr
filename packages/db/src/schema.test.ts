@@ -1197,7 +1197,7 @@ describe('accounts and sessions (ADR-0010)', () => {
     expect(await refusal(addAccount({ termsAcceptedAt: at }))).toBe('accounts_terms');
   });
 
-  it('keeps a managed account unconfirmed, at an address without mail, with a birth date (ADR-0010 §7)', async () => {
+  it('keeps a managed account unconfirmed, at an address without mail (ADR-0010 §7)', async () => {
     const managed = (fields: Partial<typeof accounts.$inferInsert> = {}) =>
       refusal(
         addAccount({
@@ -1212,10 +1212,11 @@ describe('accounts and sessions (ADR-0010)', () => {
       { email: 'mia@example.org' },
       { emailVerified: true },
       { twoFactorEnabled: true },
-      { birthDate: null },
     ]) {
       expect(await managed(fields)).toBe('accounts_managed');
     }
+    // Once they are 18, it has no birth date any more.
+    expect(await managed({ birthDate: null })).toBeUndefined();
     // One the child took over keeps the birth date.
     expect(await refusal(addAccount({ birthDate: '2010-03-01' }))).toBeUndefined();
   });

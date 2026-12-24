@@ -64,7 +64,8 @@ export const accounts = auth.table(
     /** The number of the newest entry of What's new the account has seen, 0 for none (ADR-0032). */
     whatsNewSeen: integer().notNull().default(0),
     /**
-     * A child's managed account, run by its guardians until the child takes it over (ADR-0010 §7).
+     * A child's managed account, run by its guardians until the child takes it over, or is 18
+     * (ADR-0010 §7): then nobody runs it, until they give it an address of their own.
      * Its e-mail address is a generated one that can't receive mail: read it with `ownAddress`,
      * which leaves it out.
      */
@@ -97,7 +98,7 @@ export const accounts = auth.table(
     // way back in (ADR-0010 §7, clarification).
     check(
       'accounts_managed',
-      sql`not ${t.managed} or (${t.birthDate} is not null and ${t.email} like '%.invalid'
+      sql`not ${t.managed} or (${t.email} like '%.invalid'
         and not ${t.emailVerified} and not ${t.twoFactorEnabled})`,
     ),
   ],

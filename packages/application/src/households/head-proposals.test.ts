@@ -12,7 +12,7 @@ import { eq, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closedQuestions } from '../notifications/about';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { lockWaits } from '../testing';
+import { lockWaits, managedTestAccount } from '../testing';
 import { householdActivity } from './activity';
 import { leaveHousehold, leaveOptions } from './leave';
 import {
@@ -274,6 +274,28 @@ describe('answerHeadProposal (ADR-0010 §3, clarification)', () => {
     expect(await waiting(h)).toBe(proposal);
     await addPasskey(h.account.alex);
     expect(await answerHeadProposal(h.adult, { proposal, answer: 'accept' })).toEqual({ ok: true });
+  });
+
+  it('waits for an address of their own, where a guardian managed the account before (§7)', async () => {
+    const h = await household();
+    const accountId = await managedTestAccount(db);
+    await addPasskey(accountId);
+    await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, accountId));
+    await h.inIt((tx) => tx.update(members).set({ accountId }).where(eq(members.id, h.alex)));
+    expect(await proposeHead(recently(h.head), { member: h.alex })).toEqual({ ok: true });
+    const answer = { proposal: await waiting(h), answer: 'accept' };
+    expect(await answerHeadProposal(await as(h, accountId), answer)).toEqual({
+      ok: false,
+      error: 'two-factors',
+    });
+    expect(await viewHousehold(await as(h, accountId))).toMatchObject({
+      askedAsHead: { needsTwoFactors: true },
+    });
+    await db
+      .update(accounts)
+      .set({ managed: false, email: `${accountId}@example.org`, emailVerified: true })
+      .where(eq(accounts.id, accountId));
+    expect(await answerHeadProposal(await as(h, accountId), answer)).toEqual({ ok: true });
   });
 
   it('waits for a passkey being removed, which can’t leave a head without two factors', async () => {

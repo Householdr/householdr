@@ -21,6 +21,7 @@ import { settlePlanWeek } from '../ledger/settle-plan-week';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { managedTestAccount } from '../testing';
 import { addAdult } from './add-adult';
 import { acceptInvitation, invite as inviteAdult } from './invitations';
 import { leaveHousehold, leaveOptions } from './leave';
@@ -239,6 +240,24 @@ describe('a household nobody can run (ADR-0018 §8, clarifications)', () => {
     expect(await roles(h)).toMatchObject({ Robin: 'head', Alex: 'adult' });
     expect(await openInvitations(h)).toEqual([]);
     expect(await startedHouseholds(db)).not.toContain(h.householdId);
+  });
+
+  it('is paused beside an adult whose account has no address of its own, until it has (ADR-0010 §7)', async () => {
+    const h = await plannedHousehold(db);
+    const accountId = await managedTestAccount(db);
+    await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, accountId));
+    await h.inIt((tx) => tx.update(members).set({ accountId }).where(eq(members.id, h.alex)));
+    expect(await suspend(h, h.robin)).toMatchObject([{ newHead: null, paused: true }]);
+    expect(await roles(h)).toEqual({ Robin: 'head', Alex: 'adult' });
+    // As taking the account over does.
+    await db.transaction((tx) =>
+      resumeInHouseholds(tx, h.clock, accountId, async () => {
+        const own = { managed: false, email: `${accountId}@example.org`, emailVerified: true };
+        await tx.update(accounts).set(own).where(eq(accounts.id, accountId));
+      }),
+    );
+    expect(await paused(h)).toBe(false);
+    expect(await roles(h)).toEqual({ Robin: 'adult', Alex: 'head' });
   });
 
   it('lets nobody in with an invitation it still had when its last adult left', async () => {

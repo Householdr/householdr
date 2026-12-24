@@ -129,6 +129,7 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
       address: to,
       otherAccount: false,
       managed: false,
+      guarded: false,
       terms: null,
     });
     expect(await addressOf(id)).not.toBe(to);
@@ -146,6 +147,7 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
       address: null,
       otherAccount: false,
       managed: false,
+      guarded: false,
       terms: null,
     });
   });
@@ -156,6 +158,7 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
       address: null,
       otherAccount: false,
       managed: false,
+      guarded: false,
       terms: null,
     });
     const { returned } = await confirmed('not-a-token', session);
@@ -173,6 +176,7 @@ describe('the page that confirms a new address (ADR-0010 §1, §2)', () => {
       address: null,
       otherAccount: true,
       managed: false,
+      guarded: false,
       terms: null,
     });
     const { returned } = await confirmed(token, other.session);
@@ -208,12 +212,25 @@ describe('the page that has a child take over their account (ADR-0010 §7)', () 
     return { id, session, to, token: prepared.link.split('/').at(-1) ?? '' };
   };
 
+  it('says nothing of guardians to someone who turned 18', async () => {
+    const { id, session, token } = await asked();
+    await test.context.db.$client.query(
+      'update auth.accounts set birth_date = null where id = $1',
+      [id],
+    );
+    expect((await opened(token, session)).returned).toMatchObject({
+      managed: true,
+      guarded: false,
+    });
+  });
+
   it('says so, and goes on to choose how to sign in, with a token of its own', async () => {
     const { id, session, to, token } = await asked();
     expect((await opened(token, session)).returned).toEqual({
       address: to,
       otherAccount: false,
       managed: true,
+      guarded: true,
       terms: null,
     });
     const { thrown, remove, set } = await confirmed(token, session);

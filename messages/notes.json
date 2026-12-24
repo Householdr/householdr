@@ -1151,7 +1151,7 @@
     "needsReview": ["nl"]
   },
   "invitation.not-allowed": {
-    "note": "Why accepting didn't work: the reader is a child whose guardians manage their account, so it has no address of its own (ADR-0010 §7). take-over.title is the heading on the security page.",
+    "note": "Why accepting didn't work: the reader’s account is a child’s that guardians manage, or did until the reader turned 18, so it has no address of its own (ADR-0010 §7). take-over.title is the heading on the security page.",
     "needsReview": ["nl"]
   },
   "invitation.for-an-adult": {
@@ -5463,7 +5463,7 @@
     "needsReview": ["nl"]
   },
   "household.asked-two-factors": {
-    "note": "Instead of the accept button, for someone asked to become head whose account doesn't sign in with two factors yet (ADR-0010 §3). Followed by a link, household.two-factors-link.",
+    "note": "Instead of the accept button, for someone asked to become head whose account doesn't sign in with two factors yet, or was a child's managed one and has no address of its own (ADR-0010 §3, §7). Followed by a link, household.two-factors-link.",
     "needsReview": ["nl"]
   },
   "household.accept-head": {
@@ -6728,6 +6728,18 @@
   },
   "approvals.week-over": {
     "note": "Why, when Not done comes after the end of the task's week.",
+    "needsReview": ["nl"]
+  },
+  "take-over.intro-adult": {
+    "note": "On the security page, instead of take-over.intro, for someone who turned 18 while a guardian still managed their account (ADR-0010 §7).",
+    "needsReview": ["nl"]
+  },
+  "take-over.no-passkey": {
+    "note": "On the security page, for the same person, where their account has no passkey, under take-over.title and where a passkey is added.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.needs-address": {
+    "note": "In place of the choices, on the notification settings of someone who turned 18 while a guardian still managed their account (ADR-0010 §7).",
     "needsReview": ["nl"]
   }
 }

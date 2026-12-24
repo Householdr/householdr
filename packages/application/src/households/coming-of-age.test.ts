@@ -1,4 +1,6 @@
 import {
+  accountEmails,
+  accountGuardians,
   accounts,
   households,
   members,
@@ -9,13 +11,19 @@ import {
   type Database,
 } from '@householdr/db';
 import { announcements, testDatabase } from '@householdr/db/testing';
+import { notificationCategories } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdNotifications } from '../notifications/household-notifications';
+import {
+  changeNotificationPreferences,
+  notificationPreferencesOf,
+} from '../notifications/preferences';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { lockWaits, recordingLogger, settableClock } from '../testing';
+import { mayTakeOver } from '../accounts/take-over';
+import { lockWaits, managedTestAccount, recordingLogger, settableClock } from '../testing';
 import { makeGrownChildrenAdults } from './coming-of-age';
 import { correctProfile } from './correct-profile';
 import { ownHouseholdToCreate } from './create-own-household';
@@ -24,10 +32,11 @@ import { ownHouseholdToCreate } from './create-own-household';
 // (TEST-2). The households' clock starts on Thursday 8 October 2026, 10:00 in Brussels.
 
 let db: Database;
+let owner: Database;
 let url: string;
 let close: () => Promise<void>;
 beforeAll(async () => {
-  ({ db, url, close } = await testDatabase());
+  ({ db, owner, url, close } = await testDatabase());
 });
 afterAll(() => close());
 
@@ -243,6 +252,15 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     const start = () =>
       ownHouseholdToCreate({ db, clock: h.clock, account: accountId, terms: null });
     expect(await start()).toMatchObject({ error: 'not-allowed' });
+    // What they chose to get notifications of stays as they chose it (ADR-0014 §3).
+    const own = { db, account: accountId };
+    const everywhere = notificationCategories.map((category) => [category, 'app']);
+    const choices = {
+      ...(Object.fromEntries(everywhere) as object),
+      ...{ quietStart: '20:00', quietEnd: '08:00', emailFallback: false, version: 0 },
+    };
+    expect(await changeNotificationPreferences(own, choices)).toEqual({ ok: true });
+    const chosen = await notificationPreferencesOf(own);
     await run('2026-10-07T21:59:59Z');
     expect(await birthDateOf(accountId)).toBe('2008-10-08');
     expect(await guardians(h)).toHaveLength(2);
@@ -250,6 +268,7 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     expect(await kimNow(h)).toEqual(adult);
     expect(await guardians(h)).toEqual([]);
     expect(await birthDateOf(accountId)).toBeNull();
+    expect(await notificationPreferencesOf(own)).toEqual(chosen);
     // From now on they can start a household, once they sign in with two factors.
     expect(await start()).toMatchObject({ error: 'two-factors' });
   });
@@ -264,6 +283,75 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     await run('2026-10-08T00:00:00Z');
     expect(await birthDateOf(grown)).toBeNull();
     expect(await birthDateOf(tomorrow)).toBe('2008-10-09');
+  });
+
+  it('whose account was still managed, keeps it without a guardian, for an address of their own (§7)', async () => {
+    const h = await withKim('2008-10-08');
+    const guards = [await accountOf(h, h.robin), await accountOf(h, h.alex)];
+    const accountId = await managedTestAccount(db, { birthDate: '2008-10-08', guardians: guards });
+    await h.inIt((tx) => tx.update(members).set({ accountId }).where(eq(members.id, h.kim)));
+    const now = async () => {
+      const [account] = await db.select().from(accounts).where(eq(accounts.id, accountId));
+      const guarded = await db.$count(accountGuardians, eq(accountGuardians.childId, accountId));
+      const takesOver = await mayTakeOver({ db, clock: h.clock }, accountId);
+      return { managed: account?.managed, birthDate: account?.birthDate, guarded, takesOver };
+    };
+    await run('2026-10-07T21:59:59Z');
+    const before = { managed: true, birthDate: '2008-10-08', guarded: 2, takesOver: 'child' };
+    expect(await now()).toEqual(before);
+    await run('2026-10-07T22:00:00Z');
+    expect(await kimNow(h)).toEqual(adult);
+    const after = { managed: true, birthDate: null, guarded: 0, takesOver: 'adult' };
+    expect(await now()).toEqual(after);
+    // Nobody is told about the account.
+    for (const id of [accountId, ...guards]) {
+      expect(await db.$count(accountEmails, eq(accountEmails.accountId, id))).toBe(0);
+    }
+    await run('2026-10-08T22:00:00Z');
+    expect(await now()).toEqual(after);
+  });
+
+  it('with a managed account in no household, has it without a guardian from that day on', async () => {
+    const h = await plannedHousehold(db);
+    const guardians = [await accountOf(h, h.robin)];
+    const accountId = await managedTestAccount(db, { birthDate: '2008-10-08', guardians });
+    await run('2026-10-08T00:00:00Z');
+    expect(await birthDateOf(accountId)).toBeNull();
+    expect(await db.$count(accountGuardians, eq(accountGuardians.childId, accountId))).toBe(0);
+  });
+
+  it('has an adult’s account too when a head made the profile an adult’s before', async () => {
+    const accountId = await childsAccount('2008-10-08');
+    const h = await withKim('2008-10-08', {}, { accountId, hadAccount: true });
+    await h.inIt((tx) =>
+      tx.update(members).set({ role: 'adult', birthDate: null }).where(eq(members.id, h.kim)),
+    );
+    await run('2026-10-07T23:59:59Z');
+    expect(await birthDateOf(accountId)).toBe('2008-10-08');
+    await run('2026-10-08T00:00:00Z');
+    expect(await birthDateOf(accountId)).toBeNull();
+  });
+
+  it('is made an adult in a household also when an account can’t be, and the other way round', async () => {
+    const refuse = (what: string, table: string) =>
+      owner.$client.query(`create or replace function refuse() returns trigger language plpgsql as
+        $$ begin raise 'refused'; end $$;
+        create trigger refuse before update on ${table}
+        for each row when (old.id = '${what}') execute function refuse()`);
+    const alone = await childsAccount('2008-10-08');
+    const h = await withKim('2008-10-08');
+    await refuse(alone, 'auth.accounts');
+    await expect(run('2026-10-08T00:03:00Z')).rejects.toThrow();
+    expect(await kimNow(h)).toEqual(adult);
+    await owner.$client.query('drop trigger refuse on auth.accounts');
+
+    const other = await withKim('2008-10-08');
+    await refuse(other.kim, 'members');
+    await expect(run('2026-10-08T00:03:00Z')).rejects.toThrow('coming-of-age.failed');
+    expect(await birthDateOf(alone)).toBeNull();
+    await owner.$client.query('drop trigger refuse on members');
+    await run('2026-10-08T00:03:00Z');
+    expect(await kimNow(other)).toEqual(adult);
   });
 
   it('is looked for without waiting for whoever changes a household where nobody is 18', async () => {

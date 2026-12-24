@@ -17,33 +17,40 @@ import { canForOwnAccount } from './account';
 // A child taking over their managed account (ADR-0010 §7): what it changes besides how the account
 // signs in, which is the authentication package's.
 
+/** Who takes a managed account over: a child from its guardians, or an adult whom nobody guards. */
+export type TakingOver = 'child' | 'adult';
+
 /**
- * Whether `account` is a managed one that its child may take over now: from the consent age, the
+ * Who `account` is a managed one of, if they may take it over now: a child from the consent age, the
  * highest of those of the countries their households are in, each on its own date (ADR-0010 §7, §9).
- * In no household, no country is known, so it is the highest there is.
+ * In no household, no country is known, so it is the highest there is. Someone who turned 18 always
+ * may: the account has no birth date then.
  */
 export async function mayTakeOver(
   { db, clock }: { db: Database | Transaction; clock: Clock },
   account: string,
-): Promise<boolean> {
-  if (!(await canForOwnAccount(db, account, 'account.takeOver'))) return false;
+): Promise<TakingOver | null> {
+  if (!(await canForOwnAccount(db, account, 'account.takeOver'))) return null;
   const [child] = await db
     .select({ birthDate: accounts.birthDate })
     .from(accounts)
     .where(eq(accounts.id, account));
-  if (!child?.birthDate) return false;
+  if (!child) return null;
+  if (child.birthDate === null) return 'adult';
   const born = Temporal.PlainDate.from(child.birthDate);
   const ids = await accountHouseholds(db, account);
-  if (ids.length === 0) return hasConsentAgeOn(born, householdDate(clock.now(), 'UTC'), '');
+  if (ids.length === 0) {
+    return hasConsentAgeOn(born, householdDate(clock.now(), 'UTC'), '') ? 'child' : null;
+  }
   for (const id of ids) {
     const [household] = await inHousehold(db, id, (tx) =>
       tx.select({ country: households.country, timeZone: households.timeZone }).from(households),
     );
     if (!household) throw new Error('The household of a member is gone.');
     const today = householdDate(clock.now(), household.timeZone);
-    if (!hasConsentAgeOn(born, today, household.country)) return false;
+    if (!hasConsentAgeOn(born, today, household.country)) return null;
   }
-  return true;
+  return 'child';
 }
 
 /**
@@ -69,8 +76,7 @@ export async function guardiansOf(tx: Transaction, account: string): Promise<str
  * Ends the guardianship of managed account `account` inside `tx`, and gives the guardians it had
  * (ADR-0010 §7, clarification). They stay the guardians of the child's profiles (§10). What the
  * account gets notifications of stays as it was, now for the child to choose (ADR-0014 §3); the
- * consent records and the birth date stay too. Its caller holds the account, and then makes it the
- * child's own.
+ * consent records stay too. Its caller holds the account.
  */
 export async function endGuardianship(tx: Transaction, account: string): Promise<string[]> {
   await keepPreferences(tx, account);

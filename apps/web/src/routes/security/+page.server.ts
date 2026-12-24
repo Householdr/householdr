@@ -102,6 +102,7 @@ export const load = (async ({ locals, url }) => {
   const confirmFor = confirmingFor.find((page) => page === asked) ?? null;
   // The address the account signs in with and gets its e-mails at (ADR-0010 §1, §2).
   const address = await accountAddress(context, session);
+  const takingOver = await takesOver(locals, context, session);
   return {
     // While changes wait after a recovery with a code (ADR-0030 §2).
     waitDays: await recoveryWaitDays(locals),
@@ -121,10 +122,11 @@ export const load = (async ({ locals, url }) => {
     // account, which has neither (§7).
     password: { set: await accountHasPassword(context, session), address },
     // A child of the consent age makes the account their own (§7), and says it's them with a passkey,
-    // unless a guardian approved this device just now.
-    takeOver: (await takesOver(locals, context, session))
-      ? { approved: await approvedByGuardian(context, session) }
-      : null,
+    // unless a guardian approved this device just now. So does someone who turned 18.
+    takeOver: takingOver && {
+      by: takingOver,
+      approved: await approvedByGuardian(context, session),
+    },
     // Nothing about it for an account without a password, whose passkeys are two factors, nor where
     // the instance has no TOTP keys, unless it is on already (ADR-0017 §7).
     twoFactor: locals.flags['two-factor'] && (offered || twoFactor?.on) ? twoFactor : null,

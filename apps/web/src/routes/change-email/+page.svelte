@@ -87,7 +87,9 @@
   {:else if data.managed}
     <p class="wrap-break-word">{m['take-over.confirm']({ email: data.address ?? '' })}</p>
     <ul class="flex list-disc flex-col gap-2 pl-5">
-      <li>{m['take-over.guardians']()}</li>
+      {#if data.guarded}
+        <li>{m['take-over.guardians']()}</li>
+      {/if}
       <li>{m['take-over.heads']()}</li>
       <li>{m['take-over.signed-out']()}</li>
       <li>{m['take-over.next']()}</li>

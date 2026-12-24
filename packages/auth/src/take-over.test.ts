@@ -4,6 +4,7 @@ import {
   changeNotificationPreferences,
   childrenToSignIn,
   createHousehold,
+  endGuardianship,
   managedChildrenOf,
   notificationPreferencesOf,
   type SavedPreferences,
@@ -13,6 +14,7 @@ import {
   accountEmails,
   accountGuardians,
   accounts,
+  householdPaused,
   inHousehold,
   members,
   parentalConsents,
@@ -239,6 +241,48 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
       const prepared = await prepareAccountEmail(context, mails[0]?.id ?? '');
       expect(prepared).toMatchObject({ kind: 'child-took-over' });
       expect(JSON.stringify(prepared)).not.toContain(email);
+    }
+  });
+
+  it('is for someone who turned 18 too, whom nobody guards any more (§7, clarification)', async () => {
+    const child = await mia();
+    const { db } = context;
+    // As the job does at 18.
+    await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, child.id));
+    await db.transaction((tx) => endGuardianship(tx, child.id));
+    const { email, token } = await linkFor(child.session);
+    expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
+    expect(await stateOf(child.id)).toEqual({
+      account: { managed: false, email, confirmed: true, birthDate: null },
+      ...{ passkeys: 0, sessions: 0, guardians: 0 },
+    });
+    for (const guardian of child.guardians) expect(await emailsTo(guardian)).toEqual([]);
+  });
+
+  it('lets a household go on that nobody could run, for an adult only (ADR-0018 §8)', async () => {
+    const { db, clock } = context;
+    for (const role of ['child', 'adult'] as const) {
+      const child = await mia();
+      const [household = ''] = child.households;
+      const { token } = await linkFor(child.session);
+      await db.insert(suspensions).values({
+        ...{ accountId: child.robin.id, reason: 'taken-over', caseNumber: '2026-1' },
+        suspendedAt: new Date(clock.now().epochMilliseconds),
+      });
+      if (role === 'adult') {
+        await db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, child.id));
+        await inHousehold(db, household, (tx) =>
+          tx.update(members).set({ role, birthDate: null }).where(eq(members.accountId, child.id)),
+        );
+      }
+      const paused = () => inHousehold(db, household, (tx) => householdPaused(tx, household));
+      expect(await paused()).toBe(true);
+      expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
+      expect(await paused()).toBe(role === 'child');
+      const [profile] = await inHousehold(db, household, (tx) =>
+        tx.select().from(members).where(eq(members.accountId, child.id)),
+      );
+      expect(profile?.role).toBe(role === 'child' ? 'child' : 'head');
     }
   });
 
