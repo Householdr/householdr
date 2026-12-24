@@ -135,6 +135,38 @@ for (const javaScriptEnabled of [true, false]) {
       await invitee.context().close();
     });
 
+    test('a new link takes the focus, also when it replaces one', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.addProfile(id, 'Kim');
+      await signIn(page, account, `/households/${id}`);
+      const field = page.getByLabel('Invitation link for Kim', { exact: true });
+      await page.getByRole('button', { name: 'Invite Kim' }).press('Enter');
+      await expect(field).toBeFocused();
+      const first = await field.inputValue();
+
+      const again = page.getByRole('button', { name: 'Make a new link for Kim' });
+      await again.press('Enter');
+      await expect(field).not.toHaveValue(first);
+      await expect(field).toBeFocused();
+      const second = await field.inputValue();
+      await again.click();
+      await expect(field).not.toHaveValue(second);
+      await expect(field).toBeFocused();
+
+      await page.getByRole('button', { name: 'Revoke Kim’s link' }).click();
+      await expect(page.getByRole('status').first()).toHaveText(
+        'Kim’s link is revoked: it no longer works.',
+      );
+      await expect(field).toHaveCount(0);
+      await page.getByRole('button', { name: 'Invite Kim' }).click();
+      await expect(field).toBeFocused();
+    });
+
     test('a link revoked while the invitation is open says so once it is accepted', async ({
       page,
       browser,

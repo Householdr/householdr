@@ -53,7 +53,9 @@ for (const javaScriptEnabled of [true, false]) {
       const make = page.getByRole('button', { name: 'Make an invitation link' });
       await make.focus();
       await page.keyboard.press('Enter');
-      const link = await page.getByLabel('Invitation link', { exact: true }).inputValue();
+      const field = page.getByLabel('Invitation link', { exact: true });
+      await expect(field).toBeFocused();
+      const link = await field.inputValue();
       await expect(page.getByRole('img', { name: 'QR code' })).toBeVisible();
       await fits(page, 'the link');
 
