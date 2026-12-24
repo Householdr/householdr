@@ -49,6 +49,12 @@ describe('recipients (ADR-0014 §2)', () => {
     expect(recipients(ended, household, 'robin')).toEqual(['sam']);
   });
 
+  it('tells every head that something waits for approval, but whoever logged it', () => {
+    const waiting = { kind: 'completion.waiting' } as const;
+    expect(recipients(waiting, household, 'kim')).toEqual(['robin', 'sam']);
+    expect(recipients(waiting, household, 'robin')).toEqual(['sam']);
+  });
+
   it('tells only the adult the last head named head as they left', () => {
     expect(recipients({ kind: 'head.named', member: 'alex' }, household, 'robin')).toEqual([
       'alex',

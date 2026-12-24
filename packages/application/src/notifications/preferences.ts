@@ -43,6 +43,7 @@ const fields = v.object({
   'plan.changed': channel,
   swaps: channel,
   'plan.drafted': channel,
+  approvals: channel,
   head: channel,
   quietStart: timeOfDay,
   quietEnd: timeOfDay,

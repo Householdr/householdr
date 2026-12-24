@@ -123,6 +123,12 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       body: 'Your plan for 12–18 October 2026 is published.',
       path: '/households/h-1/plan',
     });
+    // Where heads approve, without a number, a task or a child's name (§2, clarification).
+    expect(pushContent({ ...push, about: { kind: 'completion.waiting' } }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'Completed tasks are waiting for your approval.',
+      path: '/households/h-1/approvals',
+    });
     // With the conventions of the account's country (ADR-0008 §6, clarification).
     expect(
       pushContent({ ...push, about: { kind: 'plan.drafted', week }, culture: 'en-US' }, 'h-1').body,

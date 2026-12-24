@@ -19,8 +19,19 @@ const pushWindow = Temporal.Duration.from({ hours: 24 });
 /** How long into quiet hours a reminder due before them may still go (ADR-0014 §4, clarification). */
 const intoQuietHours = Temporal.Duration.from({ minutes: 10 });
 
-/** How long changes to a member's plan gather into one notification (ADR-0014 §4, clarification). */
-const coalescing = Temporal.Duration.from({ minutes: 5 });
+/**
+ * The kinds that gather what happens into one notification, and for how long: changes to a member's
+ * plan (ADR-0014 §4, clarification), and what children did that waits for approval, "batched hourly"
+ * (§2).
+ */
+const gathering = {
+  'plan.changed': Temporal.Duration.from({ minutes: 5 }),
+  'completion.waiting': Temporal.Duration.from({ hours: 1 }),
+} satisfies Partial<Record<NotificationKind, Temporal.Duration>>;
+type GatheringKind = keyof typeof gathering;
+
+const isGathering = (kind: NotificationKind): kind is GatheringKind =>
+  Object.hasOwn(gathering, kind);
 
 /**
  * The categories whose pushes are e-mailed instead to a member without push, the rows marked
@@ -32,6 +43,7 @@ const fallsBack: Readonly<Record<NotificationCategory, boolean>> = {
   'plan.changed': true,
   swaps: true,
   'plan.drafted': false,
+  approvals: false,
   head: true,
 };
 
@@ -174,27 +186,32 @@ export function isTooLate(notifiedAt: Temporal.Instant, at: Temporal.Instant): b
 }
 
 /**
- * When a notification of changes to a member's plan, first made at `first`, stops gathering more
- * (ADR-0014 §4, clarification): 5 minutes on, when its push and e-mail are due.
+ * When a notification of `kind`, first made at `first`, stops gathering more (ADR-0014 §2, §4,
+ * clarifications): 5 minutes on for changes to a member's plan, an hour on for what waits for
+ * approval. Its push and e-mail are due then.
  */
-export function gatheredAt(first: Temporal.Instant): Temporal.Instant {
-  return first.add(coalescing);
+export function gatheredAt(kind: GatheringKind, first: Temporal.Instant): Temporal.Instant {
+  return first.add(gathering[kind]);
 }
 
 /**
  * When a notification of `kind` made at `at` counts as made, for when its e-mail comes and how long
- * it may wait (ADR-0014 §4, §5, clarifications): a changed plan's once its 5 minutes are over, as
- * its push and e-mail are due then, so it never makes a second e-mail that morning; any other's at
- * once.
+ * it may wait (ADR-0014 §4, §5, clarifications): one that gathers once it is done gathering, as its
+ * push and e-mail are due then, so it never makes a second e-mail that morning; any other's at once.
  */
 export function readyAt(kind: NotificationKind, at: Temporal.Instant): Temporal.Instant {
-  return kind === 'plan.changed' ? gatheredAt(at) : at;
+  return isGathering(kind) ? gatheredAt(kind, at) : at;
 }
 
-/** Whether a change at `at` joins the notification of changes first made at `first`. */
-export function joinsChanges(first: Temporal.Instant, at: Temporal.Instant): boolean {
+/** Whether what happens at `at` joins the notification of `kind` first made at `first`. */
+export function joinsGathering(
+  kind: GatheringKind,
+  first: Temporal.Instant,
+  at: Temporal.Instant,
+): boolean {
   return (
-    Temporal.Instant.compare(at, first) >= 0 && Temporal.Instant.compare(at, gatheredAt(first)) < 0
+    Temporal.Instant.compare(at, first) >= 0 &&
+    Temporal.Instant.compare(at, gatheredAt(kind, first)) < 0
   );
 }
 

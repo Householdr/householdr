@@ -541,6 +541,7 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
     const saved = await savedOf(db, account);
     expect(saved.channels).toEqual({
       'plan.drafted': 'app',
+      approvals: 'push',
       head: 'push',
       'plan.published': 'push',
       reminders: 'push',

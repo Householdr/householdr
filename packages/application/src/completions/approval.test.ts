@@ -4,11 +4,13 @@ import {
   completionCredits,
   ledgerEntries,
   members,
+  notifications,
+  passkeys,
   tasks,
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdExport } from '../accounts/export-household';
 import type { HouseholdContext } from '../households/context';
@@ -16,12 +18,17 @@ import { correctProfile } from '../households/correct-profile';
 import { membership } from '../households/membership';
 import { removeMember } from '../households/remove-member';
 import { settlePlanWeek } from '../ledger/settle-plan-week';
+import { closedQuestions } from '../notifications/about';
+import { householdNotifications } from '../notifications/household-notifications';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold } from '../plans/testing';
+import { viewPlan } from '../plans/view-plan';
+import { settableFlags } from '../testing';
 import { approveCompletion, setApproval } from './approval';
 import { completeOccurrence } from './complete-occurrence';
 import { undoCompletion } from './undo-completion';
+import { viewApprovals } from './view-approvals';
 
 // A head approves what a child did before it counts (ADR-0006 §4, ADR-0002 §1), on a real database
 // with a clock the tests set (TEST-11). Every burden is 1.0, so a task costs its minutes. Invented
@@ -373,5 +380,204 @@ describe('approving at the same moment as something else (TEST-10)', () => {
     await done(same, same.child);
     at(same, begins2);
     expect(owed).toBeCloseTo((await settled(same, week1)) ?? NaN, 9);
+  });
+});
+
+describe('a head logging what a child did already (ADR-0006 §4, clarification)', () => {
+  const again = async (h: Household, context: HouseholdContext, doers: string[]) => {
+    const occurrence = (await h.plan(week1))?.rows.find((row) => row.status === 'done')?.occurrence;
+    return completeOccurrence(context, { occurrence, doers });
+  };
+
+  it('approves it, for the same members', async () => {
+    const h = await household();
+    const completionId = await done(h, h.child);
+    const taken = { ok: false, error: 'already-done', doers: [{ id: h.kim, name: 'Kim' }] };
+    expect(await again(h, h.head, [h.robin])).toEqual(taken);
+    expect(await again(h, h.head, [h.kim, h.robin])).toEqual(taken);
+    expect(await again(h, h.adult, [h.kim])).toEqual(taken);
+    expect(await credits(h, completionId)).toEqual({ Kim: 'pending' });
+    expect(await again(h, h.head, [h.kim])).toEqual({ ok: true, completionId });
+    expect(await credits(h, completionId)).toEqual({ Kim: null });
+    // Nothing waits any more, so it is simply done.
+    expect(await again(h, h.head, [h.kim])).toEqual(taken);
+  });
+});
+
+describe('viewApprovals (ADR-0006 §4)', () => {
+  it('gives a head the children, and everything that waits, oldest first', async () => {
+    const h = await household();
+    const old = await done(h, h.adult, { doers: [h.kim, h.alex] });
+    await done(h, h.head, { doers: [h.kim] });
+    await h.publish(week2);
+    at(h, begins2);
+    const recent = await done(h, h.child, { week: week2 });
+    const seen = await viewApprovals(h.head);
+    expect(seen).toMatchObject({
+      ok: true,
+      children: [
+        { id: h.kim, name: 'Kim', needsApproval: true },
+        { id: h.lou, name: 'Lou', needsApproval: false },
+      ],
+      waiting: [
+        {
+          ...{ id: old, when: 'some-days-ago', mayUndo: false },
+          doers: [
+            { id: h.alex, name: 'Alex' },
+            { id: h.kim, name: 'Kim' },
+          ],
+        },
+        { id: recent, when: 'today', mayUndo: true, doers: [{ id: h.kim, name: 'Kim' }] },
+      ],
+    });
+    // Neither what it costs the child nor the time (ADR-0003 §5, ADR-0018 §3).
+    if (!seen.ok) throw new Error(seen.error);
+    expect(Object.keys(seen.waiting[0] ?? {}).sort()).toEqual(
+      ['id', 'task', 'day', 'when', 'doers', 'mayUndo'].sort(),
+    );
+    await approveCompletion(h.head, { completion: old });
+    await undoCompletion(h.head, { completion: recent });
+    expect(await viewApprovals(h.head)).toMatchObject({ waiting: [] });
+  });
+
+  it('is for a head with two factors, in their own household, once it started', async () => {
+    const [h, other] = [await household(), await household()];
+    await done(h, h.child);
+    const oneFactor = { ...h.head, member: { ...h.head.member, twoFactor: false } };
+    for (const context of [h.adult, h.child, oneFactor]) {
+      expect(await viewApprovals(context)).toEqual({ ok: false, error: 'not-allowed' });
+    }
+    expect(await viewApprovals(other.head)).toMatchObject({ ok: true, waiting: [] });
+    const early = await plannedHousehold(db, { started: null });
+    expect(await viewApprovals(early.head)).toEqual({ ok: false, error: 'not-found' });
+  });
+});
+
+describe('what the plan shows of it (ADR-0018 §4)', () => {
+  it('says that it waits to the child and heads who can approve it, and to nobody else', async () => {
+    const h = await household();
+    const completion = await done(h, h.adult, { doers: [h.kim, h.alex] });
+    const waits = async (context: HouseholdContext) => {
+      const plan = await viewPlan(context);
+      if (!plan.ok) throw new Error(plan.error);
+      const items = plan.thisWeek?.members.flatMap((member) => member.assignments) ?? [];
+      return items.flatMap((item) => item.completion ?? []).map((done) => done.waits);
+    };
+    const oneFactor = { ...h.head, member: { ...h.head.member, twoFactor: false } };
+    expect(await waits(h.child)).toEqual([true]);
+    expect(await waits(h.head)).toEqual([true]);
+    // Alex did it too, but it is Kim's that waits.
+    expect(await waits(h.adult)).toEqual([false]);
+    expect(await waits(oneFactor)).toEqual([false]);
+    await approveCompletion(h.head, { completion });
+    expect(await waits(h.child)).toEqual([false]);
+  });
+});
+
+describe('the notification that something waits (ADR-0014 §2, clarification)', () => {
+  const told = (h: Household) =>
+    h.inIt((tx) =>
+      tx
+        .select({
+          id: notifications.id,
+          to: members.name,
+          at: notifications.at,
+          push: notifications.pushAfter,
+          email: notifications.emailAfter,
+          sameDay: notifications.sameDayAfter,
+        })
+        .from(notifications)
+        .innerJoin(members, eq(members.id, notifications.memberId))
+        .where(eq(notifications.kind, 'completion.waiting'))
+        .orderBy(asc(notifications.at), asc(members.name)),
+    );
+
+  it('gathers an hour of them, and is pushed when it is over', async () => {
+    const h = await household();
+    const first = h.clock.now();
+    await done(h, h.child);
+    h.clock.advance({ minutes: 59 });
+    await done(h, h.child);
+    const due = new Date(first.add({ hours: 1 }).epochMilliseconds);
+    expect(await told(h)).toMatchObject([
+      {
+        ...{ to: 'Robin', at: new Date(first.epochMilliseconds) },
+        ...{ push: due, email: due, sameDay: null },
+      },
+    ]);
+    h.clock.advance({ minutes: 1 });
+    await done(h, h.child);
+    expect(await told(h)).toHaveLength(2);
+  });
+
+  it('is one for two at the same moment (TEST-10)', async () => {
+    const h = await household();
+    const [one, two] = (await h.plan(week1))?.rows ?? [];
+    await Promise.all(
+      [one, two].map((row) => completeOccurrence(h.child, { occurrence: row?.occurrence })),
+    );
+    expect(await told(h)).toHaveLength(1);
+  });
+
+  it('goes to each head who can approve it, never to whoever logged it', async () => {
+    const h = await household();
+    await h.inIt((tx) => tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex)));
+    // Without two factors, Alex can't approve anything (ADR-0010 §3), so isn't told either.
+    await done(h, h.child);
+    expect(await told(h)).toMatchObject([{ to: 'Robin' }]);
+    const [alex] = await h.inIt((tx) =>
+      tx.select({ account: members.accountId }).from(members).where(eq(members.id, h.alex)),
+    );
+    await db.insert(passkeys).values({
+      ...{ userId: alex?.account ?? '', publicKey: 'a-key', credentialID: crypto.randomUUID() },
+      ...{ counter: 0, deviceType: 'singleDevice', backedUp: false },
+    });
+    h.clock.advance({ hours: 1 });
+    const oneFactor = { ...h.head, member: { ...h.head.member, twoFactor: false } };
+    await done(h, oneFactor, { doers: [h.kim] });
+    expect(await told(h)).toMatchObject([{ to: 'Robin' }, { to: 'Alex' }]);
+    // What counts at once tells nobody.
+    h.clock.advance({ hours: 1 });
+    await done(h, h.adult, { doers: [h.lou] });
+    await done(h, h.head, { doers: [h.kim] });
+    expect(await told(h)).toHaveLength(2);
+  });
+
+  it('is dropped before it is sent once nothing it told of waits any more', async () => {
+    const h = await household();
+    const completions = [await done(h, h.child), await done(h, h.child)];
+    const closed = () =>
+      h.inIt(async (tx) => {
+        const rows = await tx
+          .select()
+          .from(notifications)
+          .where(eq(notifications.kind, 'completion.waiting'));
+        return (await closedQuestions(tx, rows)).size;
+      });
+    for (const completion of completions) {
+      expect(await closed()).toBe(0);
+      await approveCompletion(h.head, { completion });
+    }
+    expect(await closed()).toBe(1);
+    // What else waits, done in another hour, has a notification of its own.
+    h.clock.advance({ hours: 1 });
+    await done(h, h.child);
+    h.clock.advance({ hours: 1 });
+    const newest = await done(h, h.child);
+    expect(await closed()).toBe(1);
+    await approveCompletion(h.head, { completion: newest });
+    expect(await closed()).toBe(2);
+  });
+
+  it('is in the list once it is released (CODE-20)', async () => {
+    const h = await household();
+    await done(h, h.child);
+    const listed = async (flags: ReturnType<typeof settableFlags>) => {
+      const list = await householdNotifications({ ...h.head, flags });
+      if (!list.ok) throw new Error(list.error);
+      return list.notifications.map(({ about }) => about.kind);
+    };
+    expect(await listed(settableFlags())).not.toContain('completion.waiting');
+    expect(await listed(settableFlags({ 'child-approval': true }))).toContain('completion.waiting');
   });
 });

@@ -1,11 +1,13 @@
 import {
   addAdult,
+  addChild,
   addTask,
   createHousehold,
   draftPlan,
   editTask,
   membership,
   publishPlan,
+  setApproval,
   taskToEdit,
 } from '@householdr/application';
 import { followTemplate } from '@householdr/application/testing';
@@ -80,7 +82,9 @@ const asAdult = ({ householdId, member }: Membership) => ({
 
 const opened = async (locals: object) => {
   try {
-    return await load({ locals } as unknown as Parameters<typeof load>[0]);
+    return await load({ locals: { flags: {}, ...locals } } as unknown as Parameters<
+      typeof load
+    >[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -456,6 +460,29 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
 });
 
 describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
+  it('says that a child’s waits for approval, once that is released (CODE-20)', async () => {
+    const { head } = await published();
+    const { db, clock } = test.context;
+    const context = { db, clock, ...head };
+    const lou = await addChild(
+      { ...context, consentText: { text: 'I agree.', language: 'en' } },
+      { name: 'Lou', birthDate: '2016-03-01', consent: true },
+    );
+    if (!lou.ok) throw new Error('No Lou');
+    await setApproval(context, { member: lou.memberId, on: true });
+    const [item] = await itemsOf({ membership: head }, 'Robin');
+    const occurrence = item?.occurrence ?? '';
+    const membership = { ...head, member: { ...head.member, twoFactor: false } };
+    await send('completeBy', { membership }, { occurrence, doer: lou.memberId });
+    const waits = async (approval: boolean) => {
+      const flags = { 'child-approval': approval };
+      const items = await itemsOf({ flags, membership: head }, 'Robin');
+      return items.find((i) => i.occurrence === occurrence)?.completion?.waits;
+    };
+    expect(await waits(true)).toBe(true);
+    expect(await waits(false)).toBe(false);
+  });
+
   it('lets a member mark their own done with one tap, and undo it', async () => {
     const { head } = await published();
     const locals = { membership: head };

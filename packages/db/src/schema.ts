@@ -1646,7 +1646,7 @@ export const notifications = pgTable(
       .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'reminder.due')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'completion.waiting', 'reminder.due')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
     // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,

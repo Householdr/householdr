@@ -92,7 +92,7 @@ export {
   gatheredAt,
   netChanges,
   isTooLate,
-  joinsChanges,
+  joinsGathering,
   mornings,
   pushTime,
   readyAt,

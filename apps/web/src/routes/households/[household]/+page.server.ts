@@ -56,6 +56,12 @@ export const load = (async ({ locals, url, cookies }) => {
     mayLeave: result.mayLeave,
     mayChangeSettings: result.mayChangeSettings,
     mayStart: result.mayStart,
+    // Whether they approve what children did, once there is a child and something can be done.
+    mayApprove:
+      locals.flags['child-approval'] &&
+      result.mayChangeSettings &&
+      !result.mayStart &&
+      result.members.some(({ role }) => role === 'child'),
     namedHead: result.namedHead,
     askedAsHead: result.askedAsHead,
     mayStepDown: result.mayStepDown,

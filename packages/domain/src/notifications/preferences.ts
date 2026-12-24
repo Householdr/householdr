@@ -17,6 +17,7 @@ export const notificationCategories = [
   'plan.changed',
   'swaps',
   'plan.drafted',
+  'approvals',
   'head',
 ] as const;
 export type NotificationCategory = (typeof notificationCategories)[number];
@@ -44,6 +45,7 @@ const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {
   'swap.accepted': 'swaps',
   'swap.declined': 'swaps',
   'swap.closed': 'swaps',
+  'completion.waiting': 'approvals',
   // The row of being asked to become head, or named head (ADR-0014 §2).
   'head.named': 'head',
   'head.proposed': 'head',
@@ -59,6 +61,7 @@ const defaultChannels: Readonly<Record<NotificationCategory, ChannelChoice>> = {
   'plan.changed': 'push',
   swaps: 'push',
   'plan.drafted': 'push',
+  approvals: 'push',
   head: 'push',
 };
 

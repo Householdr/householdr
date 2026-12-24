@@ -42,6 +42,8 @@ interface ItemData {
     at: number | null;
     doers: Named[];
     loggedBy: Named | null;
+    /** Whether it waits for a head's approval, for the child who did it and heads who can give it. */
+    waits: boolean;
     mayUndo: boolean;
   } | null;
   /** What moving it sends, for a head who may (ADR-0006 §2–§3). */
@@ -120,6 +122,7 @@ export interface ShownItem {
     /** What it says, around the day, which shows the exact day in a tooltip (ADR-0008 §6). */
     said: { before: string; day: PastDayWords; after: string };
     loggedBy: string | null;
+    waits: boolean;
     undo: { completion: string; label: string } | null;
   } | null;
   /**
@@ -302,6 +305,7 @@ export function usePlan(
         after,
       },
       loggedBy: done.loggedBy && m['plan.logged-by']({ name: nameOf(done.loggedBy) }),
+      waits: done.waits,
       undo: done.mayUndo
         ? { completion: done.id, label: m['plan.undo-label']({ task, day }) }
         : null,
@@ -558,6 +562,14 @@ export function usePlan(
   });
 
   return {
+    /** Whether something in them waits for a head's approval, as far as the reader may know. */
+    get waits() {
+      return weeks.some((week) =>
+        [...week.members.flatMap((member) => member.items), ...week.unassigned].some(
+          (item) => item.done?.waits,
+        ),
+      );
+    },
     get weeks() {
       return weeks;
     },

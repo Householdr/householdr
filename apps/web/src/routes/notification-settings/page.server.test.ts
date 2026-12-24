@@ -57,6 +57,7 @@ const form = (version: string) => ({
   'plan.changed': 'app',
   swaps: 'push-and-email',
   'plan.drafted': 'app',
+  approvals: 'app',
   head: 'push',
   quietStart: '22:00',
   quietEnd: '06:30',
@@ -74,6 +75,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         'plan.changed': 'push',
         swaps: 'push',
         'plan.drafted': 'push',
+        approvals: 'push',
         head: 'push',
         quietStart: '21:30',
         quietEnd: '07:30',
@@ -96,6 +98,7 @@ describe('the notification settings page (ADR-0014 §3)', () => {
         'plan.changed': 'app',
         swaps: 'push-and-email',
         'plan.drafted': 'app',
+        approvals: 'app',
         head: 'push',
         quietStart: '22:00',
         quietEnd: '06:30',
@@ -111,6 +114,13 @@ describe('the notification settings page (ADR-0014 §3)', () => {
     const locals = { flags: { ...on, reminders: true }, session: await signedIn() };
     expect(await opened(locals)).toMatchObject({
       offered: ['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head'],
+    });
+  });
+
+  it('offers approvals once they are released (CODE-20)', async () => {
+    const locals = { flags: { ...on, 'child-approval': true }, session: await signedIn() };
+    expect(await opened(locals)).toMatchObject({
+      offered: ['plan.published', 'plan.changed', 'swaps', 'plan.drafted', 'approvals', 'head'],
     });
   });
 

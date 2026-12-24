@@ -7,6 +7,12 @@
 
   let { data, params }: PageProps = $props();
   const list = useNotifications(() => data);
+  /** Where each kind leads, to act on it. */
+  const pages = $derived({
+    household: resolve('/households/[household]', params),
+    plan: resolve('/households/[household]/plan', params),
+    approvals: resolve('/households/[household]/approvals', params),
+  });
 </script>
 
 <svelte:head>
@@ -26,9 +32,7 @@
         <li class="flex flex-col gap-1 p-4">
           <!-- Each leads to where it can be acted on (ADR-0014 §7, clarification). -->
           <a
-            href={notification.leadsTo === 'household'
-              ? resolve('/households/[household]', params)
-              : resolve('/households/[household]/plan', params)}
+            href={pages[notification.leadsTo]}
             class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
           >
             {notification.said}

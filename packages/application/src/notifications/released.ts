@@ -20,6 +20,7 @@ const releasedBy: Readonly<Record<NotificationKind, FlagKey | null>> = {
   'head.named': null,
   'guardianship.ended': null,
   'head.proposed': null,
+  'completion.waiting': 'child-approval',
   'reminder.due': 'reminders',
 };
 

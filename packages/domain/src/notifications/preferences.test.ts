@@ -21,6 +21,7 @@ describe('defaultPreferences (ADR-0014 §2–§5)', () => {
       'plan.changed': 'push',
       swaps: 'push',
       'plan.drafted': 'push',
+      approvals: 'push',
       head: 'push',
     });
     expect(defaultPreferences.quietHours.start.toString()).toBe('21:30:00');
@@ -40,6 +41,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
     expect(categoryOf('swap.closed')).toBe('swaps');
     expect(categoryOf('head.named')).toBe('head');
     expect(categoryOf('head.proposed')).toBe('head');
+    expect(categoryOf('completion.waiting')).toBe('approvals');
     expect(categoryOf('reminder.due')).toBe('reminders');
   });
 
@@ -56,6 +58,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
       'plan.changed',
       'swaps',
       'plan.drafted',
+      'approvals',
       'head',
     ]);
     expect(Object.keys(defaultPreferences.channels).sort()).toEqual(
@@ -72,6 +75,7 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
       'plan.changed': 'push-and-email',
       swaps: 'push',
       'plan.drafted': 'app',
+      approvals: 'app',
       head: 'email',
     } as const;
     expect(channelsWith(chosen)).toEqual(chosen);
@@ -84,6 +88,7 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
       'plan.changed': 'push',
       swaps: 'push',
       'plan.drafted': 'push',
+      approvals: 'push',
       head: 'push',
     });
     expect(channelsWith({})).toEqual(defaultPreferences.channels);
@@ -112,6 +117,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
         'plan.changed': 'email',
         swaps: 'push',
         'plan.drafted': 'email',
+        approvals: 'email',
         head: 'push-and-email',
       } as const,
       emailFallback: true,
@@ -124,6 +130,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
         'plan.changed': 'app',
         swaps: 'push',
         'plan.drafted': 'app',
+        approvals: 'app',
         head: 'push',
       },
       emailFallback: false,

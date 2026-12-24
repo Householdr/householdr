@@ -157,6 +157,15 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > profile through a **new invitation** are each a security e-mail to that account's address
 > ([ADR-0030](0030-recovery-codes-for-every-account.md) §1, §3).
 
+> **Clarification (2026-12-24):** *child's completion awaiting approval* goes to the heads who can
+> approve it: with an account and two factors
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3), and never whoever logged it.
+> **Batched hourly:** the first one is in the list at once and its push goes out an hour later;
+> whatever comes within that hour is part of it. So it says that something waits, without a number,
+> a task or a child's name, and leads to the page where heads approve
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4). Nothing is sent if nothing it told of waits
+> any more. By e-mail, for whoever chose that, it joins the next morning e-mail (§5).
+
 ### 3. Preferences
 
 - Each member chooses, for each category, **how they receive it**: by push, by e-mail, both, or only
