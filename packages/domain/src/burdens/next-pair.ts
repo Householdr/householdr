@@ -23,11 +23,13 @@ function worth(a: Weighed, b: Weighed) {
  * `skipped` counts the pairs skipped in a row: each skip moves on to the next-best pair, and after
  * the last one the game starts again from the best. Equally good pairs go by their tasks' ids, and
  * each pair names the task with the lower id first, so the same estimates always ask the same; the
- * game shows it in a random order ({@link inRandomOrder}).
+ * game shows it in a random order ({@link inRandomOrder}). A pair that `leftOut` names is never
+ * asked.
  */
 export function nextPair(
   estimates: ReadonlyMap<string, Weighed>,
   skipped = 0,
+  leftOut: (a: string, b: string) => boolean = () => false,
 ): readonly [string, string] | null {
   if (!Number.isSafeInteger(skipped) || skipped < 0) {
     throw new RangeError(`Skipped pairs must be a whole number from 0, not ${String(skipped)}`);
@@ -36,7 +38,9 @@ export function nextPair(
   const tasks = [...estimates].sort(([a], [b]) => Number(a > b) - Number(a < b));
   const pairs: { first: string; second: string; worth: number }[] = [];
   tasks.forEach(([first, a], i) => {
-    for (const [second, b] of tasks.slice(i + 1)) pairs.push({ first, second, worth: worth(a, b) });
+    for (const [second, b] of tasks.slice(i + 1)) {
+      if (!leftOut(first, second)) pairs.push({ first, second, worth: worth(a, b) });
+    }
   });
   // The sort is stable, so equally good pairs stay in the order of their ids.
   pairs.sort((x, y) => y.worth - x.worth);

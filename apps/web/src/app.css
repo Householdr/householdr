@@ -113,8 +113,21 @@ html:has([data-live-waiting]) {
   * {
     @apply border-border outline-ring;
   }
+  /*
+   * A word longer than its line breaks rather than making the page scroll sideways, as long Dutch
+   * words would at 320 px with text at 200% (UI-16). Not `anywhere`, which also squeezes columns
+   * until words that fit break, nor `hyphens: auto`, which splits words that fit on the next line.
+   */
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background wrap-break-word text-foreground;
+  }
+  /*
+   * Links and labels are often a row of their own (UI-8), whose text shrinks below its longest word
+   * only with `anywhere`. They stand in no column that it could squeeze.
+   */
+  a,
+  label {
+    @apply wrap-anywhere;
   }
   /* The system's own fonts: nothing to download, and familiar on every device. */
   html {
