@@ -7,6 +7,7 @@ import {
   absences,
   areas,
   assignments,
+  availabilityPatterns,
   comparisons,
   completionCredits,
   completions,
@@ -586,6 +587,57 @@ describe('comparisons (ADR-0008 §9, CODE-17)', () => {
   });
 });
 
+describe('availability patterns (ADR-0005 §2, ADR-0018 §3)', () => {
+  const headOf = async (id: string) => {
+    const [head] = await inHousehold(db, id, (tx) => tx.select({ id: members.id }).from(members));
+    if (!head) throw new Error('No head');
+    return head.id;
+  };
+  const weekend = {
+    kind: 'week',
+    days: [5 as const],
+    toDay: 7,
+    fromTime: '18:00',
+    toTime: '18:00',
+    firstDay: '2026-10-08',
+  } as const;
+
+  it('are seen and written in their own household only', async () => {
+    const [robin, sam] = [await headOf(ash), await headOf(birch)];
+    const own = { ...weekend, days: [...weekend.days] };
+    await inHousehold(db, ash, (tx) =>
+      tx.insert(availabilityPatterns).values({ householdId: ash, memberId: robin, ...own }),
+    );
+    const seen = (id: string) =>
+      inHousehold(db, id, (tx) => tx.select().from(availabilityPatterns));
+    expect(await seen(ash)).toHaveLength(1);
+    expect(await seen(birch)).toEqual([]);
+    expect(await db.select().from(availabilityPatterns)).toEqual([]);
+    const elsewhere = { householdId: birch, memberId: sam, ...own };
+    expect(
+      await refusal(
+        inHousehold(db, ash, (tx) => tx.insert(availabilityPatterns).values(elsewhere)),
+      ),
+    ).toBe(refusedByRowSecurity);
+    expect(
+      await refusal(
+        inHousehold(db, ash, (tx) => tx.update(availabilityPatterns).set({ householdId: birch })),
+      ),
+    ).toBe(refusedByRowSecurity);
+  });
+
+  it('are of a member of their own household', async () => {
+    const own = { ...weekend, days: [...weekend.days], memberId: await headOf(birch) };
+    expect(
+      await refusal(
+        inHousehold(db, ash, (tx) =>
+          tx.insert(availabilityPatterns).values({ householdId: ash, ...own }),
+        ),
+      ),
+    ).toBe('availability_patterns_member');
+  });
+});
+
 describe('absences (ADR-0005 §2, ADR-0018 §3)', () => {
   /** The id of the head of household `id`, as that household sees it. */
   const headOf = async (id: string) => {
@@ -814,6 +866,7 @@ describe('every household-owned table (CODE-17)', () => {
       'activity_log',
       'areas',
       'assignments',
+      'availability_patterns',
       'away_periods',
       'comparisons',
       'completion_credits',

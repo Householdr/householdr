@@ -38,6 +38,13 @@ export {
   type HouseholdAway,
   type MemberAvailability,
 } from './availability/absences';
+export {
+  previewPattern,
+  removePattern,
+  setPattern,
+  viewPattern,
+  type PatternField,
+} from './availability/patterns';
 export { endUnavailable, reportUnavailable } from './availability/unavailability';
 export { addAdult } from './households/add-adult';
 export { addChild, type NewChildProblem } from './households/add-child';

@@ -4,6 +4,7 @@ import {
   type Constraint,
   type CorrectionReason,
   defaultRebalance,
+  type HomePattern,
   type HouseholdCalendar,
   type Interval,
   type NotificationKind,
@@ -529,6 +530,11 @@ export type ActivityAction =
   /** Once it has started, a head said its subject, a profile without an account, can after all. */
   | 'unavailable.ended'
   /**
+   * Once it has started, a head changed when its subject, a profile without an account, is normally
+   * here, acting for them (ADR-0005 §2, ADR-0018 §5, clarification); never to what.
+   */
+  | 'pattern.changed'
+  /**
    * A head marked the whole household away for a time, never which days (ADR-0005 §5, ADR-0018 §5,
    * clarification).
    */
@@ -602,7 +608,8 @@ const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.pi
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
   'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
-  'account.unlinked', 'balance.corrected', 'approval.changed'`);
+  'account.unlinked', 'balance.corrected', 'approval.changed',
+  'pattern.changed'`);
 
 /**
  * What was set before the household started, which its start entry lists
@@ -714,7 +721,7 @@ export const activityLog = pgTable(
         'swap.answered', 'profile.corrected', 'member.promoted',
         'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
         'deletion.started', 'deletion.confirmed', 'deletion.cancelled',
-        'deletion.restored', 'approval.changed')`,
+        'deletion.restored', 'approval.changed', 'pattern.changed')`,
     ),
     // The actions about a task name it, and only they.
     check(
@@ -1083,6 +1090,61 @@ export const unavailabilities = pgTable(
     // Who can't in a span of time: those that end in or after it (ADR-0001 §6).
     index('unavailabilities_household_ends').on(t.householdId, t.endsAt),
     check('unavailabilities_times', sql`${t.startsAt} < ${t.endsAt}`),
+  ],
+);
+
+/**
+ * When a member is normally here (ADR-0005 §2, clarification): the domain's `HomePattern`, and the
+ * days it counts on, from `firstDay` up to and including `lastDay`, or for good. A change ends one
+ * and starts the next, so a week not settled yet keeps the days as they were. Only the member, and
+ * heads for a child or a profile without an account, see its days and times (ADR-0018 §3); no reason
+ * is asked or stored (ADR-0012 §2). It goes with the member's profile.
+ */
+export const availabilityPatterns = pgTable(
+  'availability_patterns',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    householdId: uuid()
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    memberId: uuid().notNull(),
+    kind: text().$type<HomePattern['kind']>().notNull(),
+    /** For `days`, the days they are here; for `week`, the one it starts on. */
+    days: smallint().array().$type<Weekday[]>().notNull(),
+    /** For `fortnight`: a day it starts on. */
+    start: date(),
+    /** For `week` and `fortnight`: the day it ends on. */
+    toDay: smallint().$type<Weekday>(),
+    fromTime: time().notNull(),
+    toTime: time().notNull(),
+    firstDay: date().notNull(),
+    lastDay: date(),
+  },
+  (t) => [
+    householdOnly(t.householdId),
+    // A member of its own household: foreign keys are checked past row-level security (CODE-17).
+    foreignKey({
+      name: 'availability_patterns_member',
+      columns: [t.householdId, t.memberId],
+      foreignColumns: [members.householdId, members.id],
+    }).onDelete('cascade'),
+    index('availability_patterns_household_member').on(t.householdId, t.memberId),
+    // One at a time.
+    uniqueIndex('availability_patterns_current')
+      .on(t.memberId)
+      .where(sql`${t.lastDay} is null`),
+    check('availability_patterns_dates', sql`${t.lastDay} >= ${t.firstDay}`),
+    check(
+      'availability_patterns_shape',
+      sql`${t.days} <@ '{1,2,3,4,5,6,7}'::smallint[] and (${t.toDay} is null or ${t.toDay} between 1 and 7)
+        and case ${t.kind}
+          when 'days' then cardinality(${t.days}) > 0 and ${t.start} is null and ${t.toDay} is null
+          when 'week' then cardinality(${t.days}) = 1 and ${t.start} is null and ${t.toDay} is not null
+          when 'fortnight' then cardinality(${t.days}) = 0 and ${t.start} is not null
+            and ${t.toDay} is not null
+          else false
+        end`,
+    ),
   ],
 );
 
