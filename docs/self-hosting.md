@@ -466,8 +466,8 @@ docker compose exec postgres psql --username postgres --dbname householdr --comm
   where id = '<profile of the child>' and role = 'child'"
 ```
 
-And this to the account, if the child has one. `INSERT 0 0` means that the account is the child's own,
-and needs no guardian:
+And this to the account, if the child has one. It also works on its own, when only the account has no
+guardian. `INSERT 0 0` means that the account is the child's own, and needs none:
 
 ```sh
 docker compose exec postgres psql --username postgres --dbname householdr --command "

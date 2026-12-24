@@ -1,5 +1,6 @@
 import {
   absences,
+  accounts,
   availabilityPatterns,
   activityLog,
   assignments,
@@ -120,6 +121,23 @@ async function consentsOf(tx: Transaction, account: string, person: Household['p
     .orderBy(asc(parentalConsents.givenAt));
   return consents.map(({ child, ...consent }) => ({ child: person(child), ...consent }));
 }
+
+/**
+ * The consents given in the household of `tx` for the child whose account `account` is, with who gave
+ * each by name: not once that person's account is deleted, as what the record then keeps of them is
+ * shown to nobody (ADR-0012 §2, §6, clarifications).
+ */
+export const consentsForChild = (tx: Transaction, account: string) =>
+  tx
+    .select({
+      givenAt: parentalConsents.givenAt,
+      givenBy: accounts.name,
+      text: parentalConsents.text,
+      language: parentalConsents.language,
+    })
+    .from(parentalConsents)
+    .leftJoin(accounts, eq(accounts.id, parentalConsents.givenBy))
+    .where(eq(parentalConsents.childAccountId, account));
 
 /**
  * A list's entries by the household's day (ADR-0018 §3): of a day first those that show only it, by

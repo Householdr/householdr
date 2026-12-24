@@ -31,6 +31,8 @@ const days = { firstDay: true, lastDay: true } as const;
 const shown: Shown<AccountExport> = {
   madeAt: true,
   account: { name: true, managed: true, birthDate: true, createdAt: 'day' },
+  // Who agreed for the child, by name (ADR-0012 §6, clarification).
+  consentsForMe: { givenAt: 'day', givenBy: true, text: true, language: true },
   // Without where from, or when a device was last used, as on the guardians' page (ADR-0018 §3).
   signIn: { passkeys: { ...device, addedAt: 'day' } },
   sessions: { ...device, startedAt: 'day', approvedOnOtherDevice: true },

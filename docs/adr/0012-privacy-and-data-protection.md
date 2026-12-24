@@ -577,6 +577,17 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   account is still managed at 18 ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md)
 >   §7), from the operator.
 
+> **Clarification (2026-12-24):** the file about an account that is a **child's**, or was, also holds
+> what others did for the child with it, while that is kept (§5):
+>
+> - The **consents given for them**: the text, its language, when it was given and by whom.
+> - Which **guardian approved each device** (§2, clarification).
+>
+> Both name that person, also where they share no household with the child, and hold no e-mail
+> address. Once that person's account is deleted, the file no longer names them: what a consent
+> record then keeps is proof only (§2, clarification). While the account is managed, only the file a
+> guardian asks for has this (above), with the days; afterwards, *Download my data* does.
+
 > **Clarification (2026-12-22):** **deleting a household** goes in steps:
 >
 > - Any head **starts** it from the household's settings. Until **every other head** has confirmed

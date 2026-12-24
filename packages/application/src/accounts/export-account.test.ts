@@ -160,8 +160,8 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'ids',
   },
   'public.parental_consents': {
-    in: 'member_id given_at text language',
-    out: 'id household_id child_account_id given_by child_name child_birth_date profile_deleted_at giver_name giver_email',
+    in: 'member_id given_by given_at text language',
+    out: 'id household_id child_account_id child_name child_birth_date profile_deleted_at giver_name giver_email',
     why: 'ids, and what is kept of a deleted profile or account, only as proof and shown to nobody',
   },
   'public.temporary_shares': {
@@ -450,6 +450,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         lastUsedOn: '2026-10-07',
       },
       guardianOf: [],
+      consentsForMe: [],
       newEmailToConfirm: 'new@example.org',
       signIn: {
         password: true,
@@ -507,6 +508,67 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       guardianOf: [],
     });
     expect(JSON.stringify(own)).not.toContain('.invalid');
+  });
+
+  it('says of a child who agreed for them and which guardian approved each device, by name (ADR-0012 §2, §6)', async () => {
+    const h = await plannedHousehold(db);
+    const [robin, alex] = [await accountOf(h, h.robin), await accountOf(h, h.alex)];
+    const mia = await managedTestAccount(db, { guardians: [robin, alex] });
+    const at = '2026-10-08T08:00:00.000Z';
+    const kim = await managedTestAccount(db);
+    const { householdId } = h;
+    const [miaHere, kimHere] = await h.inIt((tx) =>
+      tx
+        .insert(members)
+        .values([
+          { householdId, name: 'Mia', role: 'child', birthDate: '2014-03-02', accountId: mia },
+          { householdId, name: 'Kim', role: 'child', birthDate: '2014-03-02', accountId: kim },
+        ])
+        .returning({ id: members.id }),
+    );
+    const consent = { householdId, givenAt: new Date(at), language: 'en' };
+    await h.inIt((tx) =>
+      tx.insert(parentalConsents).values([
+        { ...consent, memberId: miaHere?.id, childAccountId: mia, givenBy: robin, text: 'Yes.' },
+        { ...consent, memberId: kimHere?.id, childAccountId: kim, givenBy: alex, text: 'Kim’s.' },
+      ]),
+    );
+    await db.insert(securityRecords).values({
+      ...{ accountId: mia, kind: 'device-approval', approvedBy: alex, occurredAt: new Date(at) },
+      ...{ browser: 'Safari', system: 'iPadOS' },
+    });
+    const said = {
+      consentsForMe: [{ givenAt: at, givenBy: 'robin', text: 'Yes.', language: 'en' }],
+      deviceApprovals: [
+        { at, ipAddress: null, browser: 'Safari', system: 'iPadOS', approvedBy: 'alex' },
+      ],
+    };
+    expect(await exported(h, mia)).toMatchObject(said);
+    // The same once the account is the child's own, also after the profile is unlinked from it.
+    await db
+      .update(accounts)
+      .set({ managed: false, email: `mia-${mia}@example.net` })
+      .where(eq(accounts.id, mia));
+    await h.inIt((tx) =>
+      tx.update(members).set({ accountId: null }).where(eq(members.accountId, mia)),
+    );
+    const own = await exported(h, mia);
+    expect(own).toMatchObject({ ...said, households: [] });
+    // Of the addresses only the child's own.
+    expect(JSON.stringify(own)).not.toContain('example.org');
+    // It is about the child: neither guardian's own file has it so.
+    expect(await exported(h, robin)).toMatchObject({ consentsForMe: [], deviceApprovals: [] });
+
+    // Whose account is deleted isn't named any more: that is kept as proof only (§2).
+    await h.inIt((tx) =>
+      tx
+        .update(parentalConsents)
+        .set({ givenBy: null, giverName: 'robin', giverEmail: 'robin@example.org' })
+        .where(eq(parentalConsents.givenBy, robin)),
+    );
+    const later = await exported(h, mia);
+    expect(later).toMatchObject({ consentsForMe: [{ givenAt: at, givenBy: null }] });
+    expect(JSON.stringify(later)).not.toMatch(/robin/);
   });
 
   it('is nothing for an account that is gone', async () => {
