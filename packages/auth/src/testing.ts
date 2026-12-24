@@ -16,7 +16,12 @@ import {
   queueDueReminders,
   settlePlanWeek,
 } from '@householdr/application';
-import { recordingLogger, settableClock, settableFlags } from '@householdr/application/testing';
+import {
+  makeGrownAdultsIn,
+  recordingLogger,
+  settableClock,
+  settableFlags,
+} from '@householdr/application/testing';
 import {
   absences,
   accountEmails,
@@ -383,6 +388,9 @@ export async function testAccounts(url: string) {
           .values({ householdId, memberId: child.id, accountId: account.id });
       });
     },
+    /** Makes an adult of the children of household `householdId` who are 18, as the worker does. */
+    makeGrownAdults: (householdId: string) =>
+      makeGrownAdultsIn({ db, clock: { now: () => Temporal.Now.instant() } }, householdId),
     /** Sets the share of the account at `email` in household `householdId`, in percent. */
     setShare: async (householdId: string, email: string, percent: number) => {
       const account = db
