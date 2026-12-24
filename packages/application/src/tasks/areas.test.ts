@@ -256,7 +256,7 @@ describe('areas (ADR-0001 §1, clarification)', () => {
     expect(await removeArea(h.head, { areaId: pets })).toEqual({ ok: true, area: 'pets' });
   });
 
-  it('are renamed by heads only, and only the household’s own (ADR-0001 §2, ADR-0017 §10)', async () => {
+  it('are renamed and removed by heads only, and only the household’s own (ADR-0001 §2, ADR-0017 §10)', async () => {
     const h = await plannedHousehold(db);
     const kitchen = await catalogueArea(h.head, 'kitchen');
     const neighbours = await plannedHousehold(db);
@@ -273,6 +273,11 @@ describe('areas (ADR-0001 §1, clarification)', () => {
     ]) {
       expect(await renameArea(h.head, input)).toEqual({ ok: false, error: 'not-found' });
     }
+    expect(await removeArea(h.adult, { areaId: kitchen })).toEqual({
+      ok: false,
+      error: 'not-allowed',
+    });
+    expect(await removeArea(h.head, { areaId: theirs })).toEqual({ ok: false, error: 'not-found' });
     expect(await listAreas(h.adult)).toMatchObject({ areas: [{ id: kitchen, area: 'kitchen' }] });
     expect(await listAreas(neighbours.adult)).toMatchObject({
       areas: [{ id: theirs, area: 'kitchen' }],

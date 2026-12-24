@@ -56,7 +56,8 @@ const entries = (h: PlannedHousehold) =>
         subject: activityLog.subjectId,
         task: activityLog.taskName,
       })
-      .from(activityLog),
+      .from(activityLog)
+      .orderBy(activityLog.at),
   );
 
 describe('moveAssignment (ADR-0006 §2–§3)', () => {
@@ -80,21 +81,24 @@ describe('moveAssignment (ADR-0006 §2–§3)', () => {
 
   it('reassigns an open occurrence after publishing, and logs it (ADR-0018 §5)', async () => {
     const h = await drafted();
+    const move = async (member: string) => {
+      const { id: assignment, version } = await vacuuming(h);
+      expect(await moveAssignment(h.head, { assignment, version, member })).toEqual({ ok: true });
+    };
+    // Robin has it, whoever it was drafted for.
+    await move(h.robin);
     await publishPlan(h.scheduler, { week });
     h.clock.advance({ hours: 4 * 24 });
-    const before = await vacuuming(h);
-    const fromAlex = before.member === 'Alex';
-    const to = other(h, before.member);
-    expect(
-      await moveAssignment(h.head, { assignment: before.id, version: before.version, member: to }),
-    ).toEqual({ ok: true });
-    expect(await vacuuming(h)).toMatchObject({ reason: 'assigned by head' });
-    // Whom it was taken from and given to, never the head as done to themselves.
-    expect(await entries(h)).toEqual(
-      fromAlex
-        ? [{ action: 'assignment.taken', actor: h.robin, subject: h.alex, task: 'Vacuum' }]
-        : [{ action: 'assignment.given', actor: h.robin, subject: h.alex, task: 'Vacuum' }],
-    );
+    await move(h.alex);
+    expect(await vacuuming(h)).toMatchObject({ member: 'Alex', reason: 'assigned by head' });
+    h.clock.advance({ minutes: 1 });
+    await move(h.robin);
+    expect(await vacuuming(h)).toMatchObject({ member: 'Robin', reason: 'assigned by head' });
+    // Whom it was given to and taken from, never the head as done to themselves.
+    expect(await entries(h)).toEqual([
+      { action: 'assignment.given', actor: h.robin, subject: h.alex, task: 'Vacuum' },
+      { action: 'assignment.taken', actor: h.robin, subject: h.alex, task: 'Vacuum' },
+    ]);
   });
 
   it('changes nothing when moved to whoever has it (CODE-19)', async () => {
@@ -150,7 +154,7 @@ describe('moveAssignment (ADR-0006 §2–§3)', () => {
       rule: 'too-young',
     });
     expect(await moveAssignment(h.head, { ...published, despiteRule: true })).toEqual({ ok: true });
-    expect(await vacuuming(h)).toMatchObject({ reason: 'assigned by head' });
+    expect(await vacuuming(h)).toMatchObject({ member: 'Alex', reason: 'assigned by head' });
   });
 
   it('refuses a version moved on since (ADR-0019 §5)', async () => {

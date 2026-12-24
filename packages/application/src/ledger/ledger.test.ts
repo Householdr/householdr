@@ -595,17 +595,19 @@ describe('settling with what applied to the week (ADR-0002 §1, clarifications)'
 describe('drafting with the balances (ADR-0001 §7, ADR-0002 §3)', () => {
   it('gives more to a member who is behind, at the household’s rebalance rate', async () => {
     const h = await household();
-    // Fast: the plan catches up on half of a balance, 40 of Alex's 80 points, two of their tasks.
     await h.inIt((tx) => tx.update(households).set({ rebalance: 'fast' }));
     // Alex did none of their 80 points, Robin all of theirs.
     await everyoneDoesTheirs(h, { Alex: 4 });
     await settle(h);
     expect(await changes(h)).toMatchObject({ Alex: -80 });
+    await h.correction(h.alex, -80);
     // Week 3's draft time, Saturday 24 October 00:00 in Brussels, after week 1 was settled.
     at(h, '2026-10-23T22:00:00Z');
     await planned(h, week3);
     const load = await loads(h, week3);
-    expect(load.Alex).toBeGreaterThan(load.Robin ?? 0);
+    // Fast: the plan catches up on half of a balance, 80 of Alex's 160 points, so Alex gets four
+    // tasks of 20 first, and then half of the other four.
+    expect(load).toEqual({ Alex: 120, Robin: 40 });
     const reasons = (await h.plan(week3))?.rows.filter((row) => row.member === 'Alex');
     expect(reasons).toContainEqual(expect.objectContaining({ reason: 'catching up' }));
   });
