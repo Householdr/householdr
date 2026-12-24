@@ -1,5 +1,6 @@
 import type { SubmitFunction } from '$app/forms';
 import { afterNavigate } from '$app/navigation';
+import { page } from '$app/state';
 import type { Attachment } from 'svelte/attachments';
 
 /**
@@ -13,9 +14,10 @@ export function useComparisons() {
     question?.focus();
   };
 
-  // A skip, and an answer given after skips, land on the page's own address without them.
+  // A skip, and an answer given after skips, land on the page's own address without them. When that
+  // answer was refused, the message says why, and has the focus (UI-10).
   afterNavigate(({ type }) => {
-    if (type === 'form') focusQuestion();
+    if (type === 'form' && page.status < 400) focusQuestion();
   });
 
   return {
