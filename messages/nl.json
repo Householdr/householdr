@@ -710,7 +710,7 @@
   "household.start-title": "Klaar om te starten?",
   "household.start-intro": "Zodra iedereen en de taken erin staan, start je het huishouden: het krijgt dan elke week een planning.",
   "household.start": "Het huishouden starten",
-  "household.started": "Je huishouden is gestart. De eerste planning is voor de week vanaf {week}: je kunt het concept bekijken vanaf {draft}, en iedereen ziet die vanaf {publish}.",
+  "household.started": "Je huishouden is gestart. De eerste planning is voor de week vanaf {week}: je kunt het concept bekijken vanaf {draft}, en iedereen ziet de planning vanaf {publish}.",
   "activity.household-started": [
     {
       "declarations": ["input who", "input actor"],
@@ -735,7 +735,7 @@
   "start.now": "Nu starten",
   "start.now-hint": "Deze week wordt meteen gepland, van vandaag tot en met {last}. Taken van vóór vandaag vallen weg, en het werk wordt verdeeld over de dagen die overblijven. Jij bekijkt het concept en publiceert het dan, zodat iedereen het ziet.",
   "start.week-start": "Starten op {day}",
-  "start.week-start-hint": "De eerste planning is voor de hele week vanaf die dag. Je kunt het concept bekijken vanaf {draft}; iedereen ziet die vanaf {publish}.",
+  "start.week-start-hint": "De eerste planning is voor de hele week vanaf die dag. Je kunt het concept bekijken vanaf {draft}; iedereen ziet de planning vanaf {publish}.",
   "start.submit": "Starten",
   "start.failed": "Starten is niet gelukt",
   "start.invalid": "Kies wanneer je wilt starten.",
