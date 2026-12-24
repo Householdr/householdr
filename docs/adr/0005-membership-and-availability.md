@@ -145,6 +145,9 @@ account.
 > whom a head removes is always kept, so that the activity log still shows that a head removed them
 > ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)).
 
+> **Clarification (2026-12-23):** a one-off task the member added is something to keep too: the task
+> stays, and so does the record of who added it.
+
 ### 5. The household is away
 
 When everyone is away together (a family holiday), member absences alone aren't enough: schedules would
