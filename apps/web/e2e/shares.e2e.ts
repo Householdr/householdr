@@ -253,6 +253,7 @@ test('without head powers, a member sees only their own share', async ({
 }) => {
   // A head without a second factor has no head powers yet (ADR-0010 §3).
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addProfile(id, 'Sam');
   await signIn(page, account, `/households/${id}`);
   await page.getByRole('link', { name: 'Shares' }).click();
   await expect(items(page)).toHaveText([/Robin \(you\).*100% this week, the default/]);

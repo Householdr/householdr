@@ -356,13 +356,14 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
     expect(await leaveHousehold(h.adult, { shownAs: 'former member' })).toEqual({ ok: true });
   };
 
-  it('leaves out work that changes hands without notice, that day only (§2)', async () => {
-    for (const [left, comes] of [
-      // In the night before the e-mail, also when that comes late.
-      ['2026-10-12T00:10', '2026-10-12T07:30'],
-      ['2026-10-12T00:10', '2026-10-12T15:00'],
-      ['2026-10-12T14:00', '2026-10-12T15:00'],
-    ] as const) {
+  it.each([
+    // In the night before the e-mail, also when that comes late.
+    ['2026-10-12T00:10', '2026-10-12T07:30'],
+    ['2026-10-12T00:10', '2026-10-12T15:00'],
+    ['2026-10-12T14:00', '2026-10-12T15:00'],
+  ])(
+    'leaves out work that changes hands without notice at %s from the e-mail at %s, that day only (§2)',
+    async (left, comes) => {
       const { h, context } = await household([paint]);
       await giveTo(h, 'Paint', week, h.alex);
       goTo(h, '2026-10-09T07:30');
@@ -375,8 +376,8 @@ describe('the day’s reminders in the morning e-mail (ADR-0014 §5, clarificati
       expect((await emailTo(h, context))?.reminders).toEqual([painting]);
       goTo(h, '2026-10-14T07:30');
       expect(await emailTo(h, context)).toBeNull();
-    }
-  });
+    },
+  );
 
   it('lists work that came back without notice the next day, unless theirs had it that day', async () => {
     for (const [left, again] of [

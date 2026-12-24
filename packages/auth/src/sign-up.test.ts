@@ -88,6 +88,24 @@ describe('asking for a link to sign up (ADR-0010 §1)', () => {
     expect(await waiting(email)).toHaveLength(3);
   });
 
+  it('sends at most 12 a day to one address (ADR-0017 §5, clarification)', async () => {
+    const email = newAddress();
+    const start = context.clock.now();
+    const askAfter = async (time: { hours: number; seconds?: number }) => {
+      const then = at(start.add(time));
+      for (let i = 0; i < 3; i++) {
+        expect(await requestSignUp(then, { email }, client)).toEqual({ ok: true });
+      }
+    };
+    for (let hours = 0; hours < 4; hours++) await askAfter({ hours });
+    expect(await waiting(email)).toHaveLength(12);
+    await askAfter({ hours: 4 });
+    await askAfter({ hours: 23, seconds: 3599 });
+    expect(await waiting(email)).toHaveLength(12);
+    await askAfter({ hours: 24 });
+    expect((await waiting(email)).length).toBeGreaterThan(12);
+  });
+
   it('takes 10 sign-ups an hour from one network, whatever their addresses (ADR-0017 §5)', async () => {
     const network = { address: '2001:db8:1:2::1' };
     for (let i = 0; i < 10; i++) {

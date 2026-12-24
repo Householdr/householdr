@@ -16,8 +16,6 @@ const listOf = (page: Page, name: string) => nextWeek(page).getByRole('region', 
 const tasksOf = (page: Page, name: string) => listOf(page, name).getByRole('listitem');
 const handles = (page: Page) => page.locator('[data-drag]');
 const hint = (page: Page) => page.getByText(/^With a mouse, you can also drag a task by its dots/);
-const hasMouse = (page: Page) =>
-  page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches);
 
 /** Takes `task` by its dots and holds it over `list`, whose line then says it takes it. */
 const holdOver = async (page: Page, task: Locator, list: Locator) => {
@@ -50,12 +48,12 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     await signIn(page, account, `/households/${id}`);
   });
 
-  test('a head drags a task to someone else’s list', async ({ page, accounts }) => {
+  test('a head drags a task to someone else’s list', async ({ page, accounts, isMobile }) => {
     await accounts.draftNextWeek(id);
     await page.goto(`/households/${id}/plan`);
     const robins = tasksOf(page, 'Robin (you)');
     await expect(robins).toHaveCount(1);
-    if (!(await hasMouse(page))) {
+    if (isMobile) {
       await expect(robins.getByText('Move to someone else')).toBeVisible();
       await expect(handles(page)).toHaveCount(0);
       await expect(hint(page)).toHaveCount(0);
@@ -105,7 +103,9 @@ test.describe('a draft with Robin, a head, and Alex', () => {
   test('is warned about a task that is never theirs, as by the form (ADR-0001 §7)', async ({
     page,
     accounts,
+    isMobile,
   }) => {
+    test.skip(isMobile, 'Only a mouse drags.');
     await page.goto(`/households/${id}/tasks`);
     await page.getByRole('link', { name: 'Edit Vacuum' }).click();
     await page.getByLabel('Alex', { exact: true }).selectOption('Never theirs');
@@ -115,7 +115,6 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     await page.goto(`/households/${id}/plan`);
     const robins = tasksOf(page, 'Robin (you)');
     await expect(robins).toHaveCount(1);
-    if (!(await hasMouse(page))) return;
 
     await holdOver(page, robins, listOf(page, 'Alex'));
     await page.mouse.up();
@@ -131,12 +130,13 @@ test.describe('a draft with Robin, a head, and Alex', () => {
   test('a plan that changes meanwhile waits until the task is let go (ADR-0019 §4)', async ({
     page,
     accounts,
+    isMobile,
   }) => {
+    test.skip(isMobile, 'Only a mouse drags.');
     await accounts.draftNextWeek(id);
     const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
     await page.goto(`/households/${id}/plan`);
     await stream;
-    if (!(await hasMouse(page))) return;
     const vacuum = tasksOf(page, 'Robin (you)').filter({ hasText: 'Vacuum' });
     await vacuum.locator('[data-drag]').hover();
     await page.mouse.down();
@@ -156,12 +156,13 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     page,
     context,
     accounts,
+    isMobile,
   }) => {
+    test.skip(isMobile, 'Only a mouse drags.');
     await accounts.draftNextWeek(id);
     const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
     await page.goto(`/households/${id}/plan`);
     await stream;
-    if (!(await hasMouse(page))) return;
     const elsewhere = await context.newPage();
     await elsewhere.goto(`/households/${id}/plan`);
     await page.bringToFront();
@@ -184,14 +185,15 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     context,
     baseURL,
     accounts,
+    isMobile,
   }) => {
+    test.skip(isMobile, 'Only a mouse drags.');
     await forceFlags(context, baseURL, { ...flags, 'offline-completions': true });
     await accounts.draftNextWeek(id);
     // Live updates load the page once more as it opens; a connection lost then ends in an error.
     const loaded = page.waitForResponse((response) => response.url().includes('/plan/__data.json'));
     await page.goto(`/households/${id}/plan`);
     await (await loaded).finished();
-    if (!(await hasMouse(page))) return;
     const robins = tasksOf(page, 'Robin (you)');
     await context.setOffline(true);
     await holdOver(page, robins, listOf(page, 'Alex'));
@@ -209,12 +211,13 @@ test.describe('a draft with Robin, a head, and Alex', () => {
   test('a drag whose task leaves the page is over with the next move', async ({
     page,
     accounts,
+    isMobile,
   }) => {
+    test.skip(isMobile, 'Only a mouse drags.');
     await accounts.draftNextWeek(id);
     const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
     await page.goto(`/households/${id}/plan`);
     await stream;
-    if (!(await hasMouse(page))) return;
     await handles(page).hover();
     await page.mouse.down();
     await page.mouse.move(5, 300, { steps: 5 });
@@ -236,6 +239,7 @@ test('a draft with a long task name fits 320 px, also with text at 200% (UI-16)'
   page,
   accounts,
   account,
+  isMobile,
 }) => {
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
@@ -247,7 +251,7 @@ test('a draft with a long task name fits 320 px, also with text at 200% (UI-16)'
   await page.goto(`/households/${id}/plan`);
   const task = nextWeek(page).getByRole('listitem').filter({ hasText: name });
   await expect(task).toBeVisible();
-  await expect(handles(page)).toHaveCount((await hasMouse(page)) ? 1 : 0);
+  await expect(handles(page)).toHaveCount(isMobile ? 0 : 1);
   for (const size of ['200%', '100%']) {
     const { scrollWidth, clientWidth } = await page.evaluate((fontSize) => {
       const root = document.documentElement;

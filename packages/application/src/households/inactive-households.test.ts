@@ -207,6 +207,22 @@ describe('deleting an unopened household (ADR-0012 §5, clarifications)', () => 
     expect(await waiting()).toHaveLength(1);
   });
 
+  it('starts over when someone opened it while its warning was being sent', async () => {
+    const h = await unopened();
+    await night(h);
+    const about = { household: h.householdId, account: await accountOf(h, h.robin) };
+    const warning = await householdWarning({ db, clock: h.clock }, about);
+    if (!warning) throw new Error('No warning.');
+    await opens(h, h.alex);
+    await householdWarned({ db }, about, warning.deletionDay);
+    await db.delete(accountEmails);
+    // 24 months on, it is warned of again before anything else.
+    h.clock.advance(days(731));
+    await night(h);
+    expect(await exists(h)).toBe(true);
+    expect(await waiting()).toEqual([about.account]);
+  });
+
   it('never happens without an e-mail that was sent, which is tried again every week', async () => {
     const h = await unopened();
     expect(await night(h)).toEqual([]);

@@ -1,6 +1,14 @@
+import { createServer, type AddressInfo } from 'node:net';
 import { connect } from '@householdr/application';
 import { recordingMailer, settableFlags } from '@householdr/application/testing';
-import { breakConnections, serverDatabase, testSignInContext } from '@householdr/auth/testing';
+import {
+  breakConnections,
+  createTestAccount,
+  serverDatabase,
+  startTestQueue,
+  testSignInContext,
+  waitingAccountEmail,
+} from '@householdr/auth/testing';
 import { afterEach, expect, it, vi } from 'vitest';
 import { startWorker, workQueues } from './index';
 
@@ -46,6 +54,52 @@ it('logs a connection that breaks, and stops as usual (CODE-3)', async () => {
   } finally {
     unused.release(true);
     await stop();
+    await close();
+  }
+});
+
+it.each([
+  ['encrypts the connection first', undefined, 'STARTTLS'],
+  ['goes on without encryption only where a setting says so', 'false', 'MAIL'],
+])('sending an e-mail %s (.env.example)', async (_, requireTls, next) => {
+  const { context, url, close } = await testSignInContext();
+  // A mail server that doesn't offer TLS, and hangs up after the first command that isn't a greeting.
+  let asked: (command: string) => void = () => {};
+  const command = new Promise<string>((resolve) => (asked = resolve));
+  const server = createServer((socket) => {
+    socket.on('error', () => undefined);
+    socket.write('220 test.example.org ESMTP\r\n');
+    socket.on('data', (line) => {
+      const [verb = ''] = String(line).trim().split(/[ :]/);
+      if (verb === 'EHLO') return socket.write('250 test.example.org\r\n');
+      asked(verb);
+      return socket.destroy();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const account = await createTestAccount(context.auth, {
+    email: 'robin@example.org',
+    password: 'correct horse battery staple',
+  });
+  const sender = await startTestQueue(context.db);
+  await waitingAccountEmail(context.db, account, sender);
+  await sender.stop({ graceful: false });
+  vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+  const stop = await startWorker({
+    DATABASE_URL: url,
+    WORKER_HEALTH_PORT: '0',
+    ORIGIN: 'https://householdr.example.org',
+    SESSION_SECRET: 'a-secret-of-at-least-32-characters',
+    SMTP_HOST: '127.0.0.1',
+    SMTP_PORT: String((server.address() as AddressInfo).port),
+    SMTP_REQUIRE_TLS: requireTls,
+    MAIL_FROM: 'householdr@example.org',
+  });
+  try {
+    expect(await command).toBe(next);
+  } finally {
+    await stop();
+    await new Promise((resolve) => server.close(resolve));
     await close();
   }
 });

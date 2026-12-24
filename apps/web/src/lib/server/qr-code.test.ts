@@ -17,6 +17,42 @@ describe('qrCode', () => {
     expect(squares[0]).toBe('M4 4h1v1h-1z');
   });
 
+  it('holds the text it is given', () => {
+    // The code of "householdr", as a QR code reader other than our encoder reads it.
+    const modules = [
+      '#######.#.....#######',
+      '#.....#.#.###.#.....#',
+      '#.###.#..#.##.#.###.#',
+      '#.###.#.#...#.#.###.#',
+      '#.###.#...#...#.###.#',
+      '#.....#...#...#.....#',
+      '#######.#.#.#.#######',
+      '........#............',
+      '#.##.###..#...#..#.##',
+      '.###...#..#.######..#',
+      '..######.#..#.##..###',
+      '##.#....#.#.#..#.#.#.',
+      '#..####..#.#..#.##..#',
+      '........#....##.#....',
+      '#######.##...#.###...',
+      '#.....#.#..###.#.##.#',
+      '#.###.#...##.#..#.#..',
+      '#.###.#.#....#.....#.',
+      '#.###.#.##.#..#..#...',
+      '#.....#..#.##.##....#',
+      '#######.##.###.##.#..',
+    ];
+    const { size, path } = qrCode('householdr');
+    expect(size).toBe(modules.length + 8);
+    const dark = new Set(path.match(/\d+ \d+/g));
+    const drawn = modules.map((row, y) =>
+      Array.from(row, (_, x) => (dark.has(`${String(x + 4)} ${String(y + 4)}`) ? '#' : '.')).join(
+        '',
+      ),
+    );
+    expect(drawn).toEqual(modules);
+  });
+
   it('is the same for the same text', () => {
     expect(qrCode('otpauth://totp/a')).toEqual(qrCode('otpauth://totp/a'));
   });

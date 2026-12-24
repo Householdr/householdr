@@ -540,6 +540,39 @@ describe('deleting old security records (ADR-0012 §5)', () => {
     );
     expect(rows).toEqual([{ at: new Date(newer.epochMilliseconds) }]);
   });
+
+  it('is, with the same job, for browsers unused and suspensions over for a year', async () => {
+    const { db, clock } = test.context;
+    const { id } = await newAccount();
+    const newer = clock.now().subtract({ hours: 365 * 24 - 1 });
+    for (const [name, at] of [
+      ['older', newer.subtract({ hours: 1 })],
+      ['newer', newer],
+    ] as const) {
+      await db.$client.query(
+        'insert into auth.known_browsers (account_id, browser_hash, used_at) values ($1, $2, $3)',
+        [id, name, at.toString()],
+      );
+      await db.$client.query(
+        `insert into auth.suspensions (account_id, reason, case_number, suspended_at, ended_at)
+        values ($1, 'taken-over', $2, $3, $3)`,
+        [id, name, at.toString()],
+      );
+    }
+    const queue = await workQueues(context);
+    try {
+      await queue.send('expired-security-records', {});
+      expect(await queue.drain('expired-security-records')).toMatchObject({ failed: 0 });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+    const { rows } = await db.$client.query(
+      `select browser_hash as kept from auth.known_browsers where account_id = $1
+      union all select case_number from auth.suspensions where account_id = $1`,
+      [id],
+    );
+    expect(rows).toEqual([{ kept: 'newer' }, { kept: 'newer' }]);
+  });
 });
 
 describe('deleting old requests to sign in from another device (ADR-0012 §5)', () => {
@@ -647,6 +680,21 @@ describe('Download my data (ADR-0012 §6, clarification)', () => {
     } finally {
       await queue.stop({ graceful: false });
     }
+  });
+});
+
+describe('the recovered-with-code e-mail (ADR-0030 §2, ADR-0014 §2)', () => {
+  it('says a recovery code was used, and how to undo it within 7 days, with no link', () => {
+    const { to, subject, text, html } = written({
+      kind: 'recovered-with-code',
+      to: 'robin@example.org',
+    });
+    expect(to).toBe('robin@example.org');
+    expect(subject).toBe('Someone got back into your Householdr account with a recovery code');
+    expect(text).toContain('one of your recovery codes to set a new password or passkey');
+    expect(text).toContain('Every device was signed out.');
+    expect(text).toContain('Within 7 days, use “Forgot your password?” on the sign-in page');
+    expect(html).not.toContain('<a ');
   });
 });
 

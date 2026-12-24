@@ -1,7 +1,7 @@
 import { activityLog, households, members, type Database, type JobQueue } from '@householdr/db';
 import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { catalogueAreas } from '@householdr/domain';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { queueDuePlanSteps } from '../plans/plan-schedule';
@@ -10,7 +10,7 @@ import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { viewPlan } from '../plans/view-plan';
 import { addTemplates } from '../tasks/add-templates';
-import { recordingLogger, settableClock } from '../testing';
+import { lockWaits, recordingLogger, settableClock } from '../testing';
 import { householdActivity } from './activity';
 import { correctProfile } from './correct-profile';
 import { viewHousehold } from './membership';
@@ -96,6 +96,9 @@ const profile = async (h: PlannedHousehold, name: string) => {
   if (!row) throw new Error('No profile');
   return row.id;
 };
+
+/** Waits until `count` connections to this database wait for another one's lock. */
+const blocked = (count: number) => expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(count);
 
 /** The tasks of the plan of `week`, as `[task, date, member]`. */
 const rows = async (h: PlannedHousehold, week: string) =>
@@ -254,6 +257,27 @@ describe('startHousehold, once and by heads only (ADR-0007 §2, TEST-4)', () => 
     expect(await h.plan(thisWeek)).toEqual(plan);
     expect(await h.plan(nextWeek)).toBeUndefined();
     expect(await entries(h)).toEqual(log);
+  });
+
+  it('starts once, as chosen first, when it is started twice at the same moment (TEST-10)', async () => {
+    const h = await inSetup();
+    let both!: Promise<unknown[]>;
+    await h.inIt(async (tx) => {
+      // Holds the household, so that both wait for it, in this order.
+      await planningOf(tx, { lock: true });
+      const first = startHousehold(h.head, { when: 'now' });
+      await blocked(1);
+      const second = startHousehold(h.head, { when: 'week start' });
+      both = Promise.all([first, second]);
+      await blocked(2);
+    });
+    expect(await both).toMatchObject([
+      { ok: true, when: 'now' },
+      { ok: false, error: 'already-started' },
+    ]);
+    expect(await firstPlanWeek(h)).toBe(thisWeek);
+    const starts = (await entries(h)).filter(({ action }) => action === 'household.started');
+    expect(starts).toHaveLength(1);
   });
 
   it('is for heads with two factors only', async () => {
@@ -443,20 +467,6 @@ describe('the start entry of the activity log (ADR-0007 §2, ADR-0018 §5, clari
   });
 
   it('lists a correction made at the same moment, or logs it on its own, never neither', async () => {
-    /** Waits until `count` connections to this database wait for another one's lock. */
-    const blocked = (count: number) =>
-      expect
-        .poll(
-          async () => {
-            const { rows } = await db.execute(
-              sql`select pid from pg_stat_activity
-              where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
-            );
-            return rows.length;
-          },
-          { timeout: 4_000 },
-        )
-        .toBe(count);
     for (const correctedFirst of [true, false]) {
       const h = await inSetup();
       const sam = await profile(h, 'Sma');

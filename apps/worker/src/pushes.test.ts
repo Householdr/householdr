@@ -318,6 +318,42 @@ describe('pushContent for a reminder (ADR-0014 §4, §6)', () => {
   });
 });
 
+describe('forgetting when pushes were sent (ADR-0012 §2, clarification)', () => {
+  it('is what the worker does with the scheduled job, two days on', async () => {
+    const { db } = test.context;
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
+    const account = await createTestAccount(test.context.auth, {
+      email: `robin-${crypto.randomUUID()}@example.org`,
+      password,
+    });
+    for (const at of ['2026-10-06T07:59:00Z', '2026-10-06T08:00:00Z']) {
+      await db.$client.query('insert into auth.sent_pushes (account_id, sent_at) values ($1, $2)', [
+        account,
+        at,
+      ]);
+    }
+    const queue = await workQueues({
+      ...test.context,
+      clock,
+      mailer: recordingMailer(),
+      push: null,
+      origin: 'https://householdr.example.org',
+      flags: settableFlags(),
+    });
+    try {
+      await queue.send('expired-pushes', {});
+      expect(await queue.drain('expired-pushes')).toMatchObject({ failed: 0 });
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+    const { rows } = await db.$client.query(
+      'select sent_at as at from auth.sent_pushes where account_id = $1',
+      [account],
+    );
+    expect(rows).toEqual([{ at: new Date('2026-10-06T08:00:00Z') }]);
+  });
+});
+
 describe('the pushes’ jobs (ADR-0014 §7)', () => {
   it('send a due push to the member’s device, from the tick, once', async () => {
     // Thursday 8 October 2026, 10:00 in Brussels.
