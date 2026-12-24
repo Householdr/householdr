@@ -5,7 +5,10 @@
   of 2026-12-23), are superseded by [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md);
   in §6, that a paused household's 14 days stand still (clarification of 2026-12-23), for one the
   operator closes, and what can be done at once, for 7 days after a recovery with a code, are
-  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md)
+  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §5, for a guardian of a
+  managed account in use, that an account without a sign-in for 24 months is deleted, and in §6
+  (clarification of 2026-10-08) and §7, that a guardian alone can change a managed account's birth
+  date or delete it, are superseded by [ADR-0033](0033-ending-a-childs-managed-account.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §4 (no reasons for shares),
