@@ -78,7 +78,6 @@ const on = {
   passkeys: false,
   'two-factor': false,
   walkthrough: false,
-  'first-comparisons': false,
   'household-deletion': false,
   'child-approval': false,
   'household-baseline': false,
