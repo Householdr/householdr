@@ -2,6 +2,7 @@ import {
   accountGuardians,
   accounts,
   activityLog,
+  assignments,
   households,
   ledgerEntries,
   members,
@@ -18,6 +19,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { deleteProfile } from '../households/delete-profile';
+import { removeMember } from '../households/remove-member';
 import { acceptInvitation } from '../households/invitations';
 import { leaveHousehold } from '../households/leave';
 import { inviteAgain, unlinkAccount } from '../households/unlink-account';
@@ -464,6 +466,22 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
     ]);
     expect(await erase(alex)).toEqual({ ok: true });
     expect(await exists(mia)).toBe(true);
+  });
+
+  it('counts a child who was removed from the household once too', async () => {
+    const h = await published();
+    const alex = await accountOf(h, h.alex);
+    const kims = await managedTestAccount(db, { guardians: [alex] });
+    const kim = await add(h, 'Kim', kims, true);
+    await guards(h, kim, alex);
+    const head = { ...h.head, queue, recentSignIn: true };
+    // In the published week, so the household keeps the profile.
+    await h.inIt((tx) =>
+      tx.update(assignments).set({ memberId: kim }).where(eq(assignments.memberId, h.robin)),
+    );
+    expect(await removeMember(head, { member: kim })).toEqual({ ok: true });
+    expect(await memberOf(h, kim)).toMatchObject({ accountId: null, formerAccountId: kims });
+    expect((await pageOf(alex)).children).toEqual([{ name: 'Kim', household: 'Ash Lane' }]);
   });
 
   it('changes nothing when a child’s account lost its other guardian since', async () => {

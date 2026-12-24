@@ -200,7 +200,7 @@ async function end(
         ].join(' '),
       ),
       ...(result.unguarded
-        ? [`Children left without a guardian: ${String(result.unguarded)}`]
+        ? [`Children’s profiles and accounts left without a guardian: ${String(result.unguarded)}`]
         : []),
       ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],
