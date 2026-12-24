@@ -1,14 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import {
-  changedStartRange,
-  isStartDay,
-  isTaskDuration,
-  isTaskInterval,
-  startRange,
-  taskDuration,
-  taskInterval,
-} from './task';
+import { changedStartRange, isStartDay, isTaskDuration, isTaskInterval, startRange } from './task';
 
 // Invariants of what a new or changed task may be (ADR-0001 §5, ADR-0004 §3; TEST-1).
 
@@ -16,7 +8,7 @@ describe('task duration invariants (ADR-0001 §5)', () => {
   it('accepts exactly the whole numbers within the limits', async () => {
     await fc.assert(
       fc.property(fc.integer({ min: -10_000, max: 10_000 }), (minutes) => {
-        const within = minutes >= taskDuration.min && minutes <= taskDuration.max;
+        const within = minutes >= 1 && minutes <= 24 * 60;
         expect(isTaskDuration(minutes)).toBe(within);
       }),
     );
@@ -34,9 +26,10 @@ describe('task interval invariants (ADR-0004 §8)', () => {
     await fc.assert(
       fc.property(
         fc.integer({ min: -1000, max: 1000 }),
-        fc.constantFrom('days', 'weeks', 'months'),
+        fc.constantFrom('days' as const, 'weeks' as const, 'months' as const),
         (count, unit) => {
-          const within = count >= 1 && count <= taskInterval[unit];
+          const year = { days: 365, weeks: 52, months: 12 }[unit];
+          const within = count >= 1 && count <= year;
           expect(isTaskInterval({ count, unit })).toBe(within);
         },
       ),

@@ -237,6 +237,36 @@ describe('catching up (ADR-0002 §3)', () => {
     expect(reasons(input).iron).toBe('catching up');
   });
 
+  it('catches up faster at a higher rebalance rate', () => {
+    // Ann's 33 points less a tenth, a quarter or half of the 20 she is behind: 31, 28 or 23
+    // against Bob's 30.
+    const at = (rebalanceRate: number) =>
+      who({ ...iron({ ann: -20 }, { ann: 1.1 }), rebalanceRate });
+    expect([at(0.1), at(0.25), at(0.5)]).toEqual([
+      { iron: 'bob' },
+      { iron: 'ann' },
+      { iron: 'ann' },
+    ]);
+    // 10 behind: 30.5 at a quarter, 28 at half.
+    const less = (rebalanceRate: number) =>
+      who({ ...iron({ ann: -10 }, { ann: 1.1 }), rebalanceRate });
+    expect([less(0.25), less(0.5)]).toEqual([{ iron: 'bob' }, { iron: 'ann' }]);
+  });
+
+  it('weighs a balance against the fair fraction, as it does the points', () => {
+    // A quarter of Ann's 100 points behind, for a quarter of the work: (30 - 25) / 0.25 = 20
+    // against Bob's 30 / 0.75 = 40.
+    const input = week({
+      members: [
+        member('ann', { fairFraction: 0.25, balance: -100 }),
+        member('bob', { fairFraction: 0.75 }),
+      ],
+      tasks: [task('iron', 30)],
+      occurrences: [occurrence('iron', 'iron', '2026-10-13T10:00', 8)],
+    });
+    expect(who(input)).toEqual({ iron: 'ann' });
+  });
+
   it('says "lowest relative load" when the pick would have been the same', () => {
     const input = iron({ ann: -40 }, { ann: 0.9 });
     expect(who(input)).toEqual({ iron: 'ann' });
