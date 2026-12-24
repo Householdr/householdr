@@ -16,6 +16,21 @@ export function isTaskDuration(minutes: number): boolean {
 }
 
 /**
+ * How hard a head can say a task is for the household, as a factor (ADR-0003 §3c, clarification): 1
+ * is an average task, in steps of a tenth, as the catalogue's seeds have it.
+ */
+export const taskBaseline = { min: 0.2, max: 5, step: 0.1 } as const;
+
+/** Whether `factor` can be a task's baseline: within `taskBaseline`, in its steps. */
+export function isTaskBaseline(factor: number): boolean {
+  return (
+    factor >= taskBaseline.min &&
+    factor <= taskBaseline.max &&
+    Math.round(factor * 10) / 10 === factor
+  );
+}
+
+/**
  * The longest interval of a "since last done" task in each unit: a year, as for its first time
  * (ADR-0004 §8). A chore that comes round less often than that has a date of its own.
  */

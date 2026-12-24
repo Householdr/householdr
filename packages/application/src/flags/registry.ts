@@ -53,10 +53,10 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'live-updates': {
+  'household-baseline': {
     kind: 'release',
     description:
-      'The plan, the household’s page and its settings follow what others change while they are open, over one connection per page (ADR-0019 §1–§4). It becomes a kill switch once the pages do.',
+      'Heads say how hard a task is for the household, on the page that changes it (ADR-0003 §3c).',
     owner: 'Jens',
     expires: '2027-03-31',
   },
@@ -76,6 +76,12 @@ export const flags = {
     kind: 'kill-switch',
     description:
       'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). While it is off, none is written, those written before and the category aren’t shown, and a push queued or held until then is dropped for good. A reminder due meanwhile comes once the switch is on again, if its task’s window is still open.',
+    owner: 'Jens',
+  },
+  'live-updates': {
+    kind: 'kill-switch',
+    description:
+      'The plan, the household’s page and its settings follow what others change while they are open, over one connection per page (ADR-0019 §1–§4). While it is off, no page opens one, those open end within 25 seconds, and a page shows what changed when it next loads.',
     owner: 'Jens',
   },
 } as const satisfies Record<string, Flag>;
