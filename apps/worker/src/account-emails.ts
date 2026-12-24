@@ -240,10 +240,24 @@ function warning(email: Warning, say: { locale: Locale }): Content {
       subject: m['email.account-inactive.subject']({ day }, say),
       paragraphs: [
         m['email.account-inactive.done']({ day }, say),
-        m['email.account-inactive.households']({}, say),
+        email.child
+          ? m['email.account-inactive.profile']({}, say)
+          : m['email.account-inactive.households']({}, say),
         m['email.account-inactive.keep']({ day }, say),
         { text: m['email.account-inactive.action']({}, say), link: email.keep },
         m['email.account-inactive.nothing']({}, say),
+      ],
+    };
+  }
+  if (email.kind === 'child-inactive') {
+    return {
+      subject: m['email.child-inactive.subject']({ day }, say),
+      paragraphs: [
+        m['email.child-inactive.done']({ day }, say),
+        m['email.child-inactive.profile']({}, say),
+        m['email.child-inactive.keep']({ day }, say),
+        { text: m['children.title']({}, say), link: email.keep },
+        m['email.child-inactive.nothing']({}, say),
       ],
     };
   }

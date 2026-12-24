@@ -500,6 +500,15 @@ docker compose exec postgres psql --username postgres --dbname householdr --comm
 
 ### Afterwards
 
+If the child's account has a new guardian, forget the warning that it is deleted because nobody used
+it, if there was one. The new guardian didn't get it, and is warned first, with 30 new days:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  update auth.accounts set warning_queued_on = null, deletion_day = null
+  where id = '<account of the child>'"
+```
+
 Ask the new guardian whether they agree to the child using the account
 ([ADR-0010](adr/0010-identity-invitations-and-childrens-accounts.md) §9). The records of who agreed
 before stay as they are, as proof. Note the date, the ids, which evidence you saw and their answer. The

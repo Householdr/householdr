@@ -470,6 +470,8 @@ export type AccountEmailKind =
   | 'new-browser'
   | 'account-inactive'
   | 'household-inactive'
+  /** To a guardian, that a child's managed account isn't used and is deleted (ADR-0033). */
+  | 'child-inactive'
   /**
    * To a guardian, that a child now runs an account of their own: they took over the managed one, or
    * joined with one (ADR-0010 §5, §7).
@@ -508,16 +510,22 @@ export const accountEmails = auth.table(
      * (ADR-0012 §5). It may be gone by the time the e-mail is made, and then none is sent.
      */
     householdId: uuid(),
+    /**
+     * The child whose managed account it is about: none but the warning to its guardians that it is
+     * deleted keeps which one (ADR-0033).
+     */
+    childId: uuid().references(() => accounts.id, { onDelete: 'cascade' }),
     createdAt: createdAt(),
   },
   (t) => [
+    check('account_emails_child', sql`(${t.kind} = 'child-inactive') = (${t.childId} is not null)`),
     check(
       'account_emails_household',
       sql`(${t.kind} = 'household-inactive') = (${t.householdId} is not null)`,
     ),
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'account-inactive', 'household-inactive', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over', 'child-inactive')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to

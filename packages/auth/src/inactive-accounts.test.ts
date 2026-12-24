@@ -2,16 +2,23 @@ import { membership } from '@householdr/application';
 import { lockWaits, managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
+  accountGuardians,
   accounts,
   households,
   inHousehold,
   members,
   plans,
+  profileGuardians,
   type JobQueue,
 } from '@householdr/db';
-import { eq, inArray, isNotNull } from 'drizzle-orm';
+import { eq, isNotNull } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { accountEmailSent, forgetAccountEmail, prepareAccountEmail } from './account-emails';
+import {
+  accountEmailSent,
+  forgetAccountEmail,
+  passToGuardians,
+  prepareAccountEmail,
+} from './account-emails';
 import { deleteInactiveAccounts } from './inactive-accounts';
 import { liftSuspension, suspendAccount, useAccount } from './suspension';
 import {
@@ -138,38 +145,6 @@ describe('the warning that an unused account is deleted (ADR-0012 §5)', () => {
     await context.db.delete(accountEmails);
     await night();
     expect(await waiting()).toEqual([]);
-  });
-
-  it('goes to no child, nor deletes one, whatever household they are in (ADR-0010 §10)', async () => {
-    const head = await unused('2026-10-08');
-    const householdId = await founding(head.email);
-    const managed = await addTestChild(context.db, householdId, [head.id]);
-    // Accounts of their own, in the household and in none.
-    const [own, alone] = [await unused(), await unused()];
-    const birthDate = '2012-03-02';
-    await inHousehold(context.db, householdId, (tx) =>
-      tx
-        .insert(members)
-        .values({ householdId, name: 'Kim', role: 'child', birthDate, accountId: own.id }),
-    );
-    await context.db
-      .update(accounts)
-      .set({ birthDate })
-      .where(inArray(accounts.id, [own.id, alone.id]));
-    // Still managed at 18: no birth date and no guardians any more, and no address yet.
-    const grown = await managedTestAccount(context.db);
-    await context.db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, grown));
-    const children = [managed, own.id, alone.id, grown];
-    // As if each was told, too: nothing deletes them then either.
-    for (const deletionDay of [null, '2026-10-08']) {
-      await context.db
-        .update(accounts)
-        .set({ lastUsedOn: '2024-10-08', deletionDay })
-        .where(inArray(accounts.id, children));
-      expect(await night()).toEqual([]);
-      expect(await waiting()).toEqual([]);
-    }
-    for (const id of children) expect(await isThere(id)).toBe(true);
   });
 });
 
@@ -308,5 +283,208 @@ describe('deleting an unused account (ADR-0012 §5, clarifications)', () => {
     expect(await isThere(robin.id)).toBe(false);
     const [row] = await inHousehold(context.db, householdId, (tx) => tx.select().from(households));
     expect(row?.closedAt).not.toBeNull();
+  });
+});
+
+describe('an unused account of a child (ADR-0033, ADR-0010 §10)', () => {
+  /** Mia's managed account of `guardians`, last used 24 months ago today unless said. */
+  const mia = async (guardians: { id: string }[], lastUsedOn = '2024-10-08') => {
+    const id = await managedTestAccount(context.db, { guardians: guardians.map((g) => g.id) });
+    await context.db.update(accounts).set({ lastUsedOn }).where(eq(accounts.id, id));
+    return id;
+  };
+
+  /** Sends what waits as the worker does, each about a managed account to its guardians. */
+  const deliver = async ({ arrives = true } = {}) => {
+    for (const { id } of await context.db.select({ id: accountEmails.id }).from(accountEmails)) {
+      await passToGuardians({ db: context.db, queue }, id);
+    }
+    return mail({ arrives });
+  };
+
+  it('is told to each of its guardians, without a name, and deleted after 30 whole days', async () => {
+    const [robin, sam] = [await unused('2026-10-08'), await unused('2026-10-08')];
+    const child = await mia([robin, sam]);
+    await night();
+    const said = await deliver();
+    expect(said).toHaveLength(2);
+    for (const { email } of [robin, sam]) {
+      expect(said).toContainEqual({
+        ...{ kind: 'child-inactive', to: email, account: child, culture: 'en-BE' },
+        ...{ deletionDay: '2026-11-08', keep: 'https://householdr.example.org/children' },
+      });
+    }
+    pass(30);
+    await night();
+    expect(await isThere(child)).toBe(true);
+    pass(1);
+    await night();
+    expect(await isThere(child)).toBe(false);
+    expect(await isThere(robin.id)).toBe(true);
+    expect(await isThere(sam.id)).toBe(true);
+  });
+
+  it('leaves the profile in its household, which the guardian there keeps guarding', async () => {
+    const robin = await unused('2026-10-08');
+    const householdId = await founding(robin.email);
+    const child = await addTestChild(context.db, householdId, [robin.id]);
+    await context.db
+      .update(accounts)
+      .set({ lastUsedOn: '2024-10-08' })
+      .where(eq(accounts.id, child));
+    await night();
+    await deliver();
+    pass(31);
+    await night();
+    expect(await isThere(child)).toBe(false);
+    const [profiles, guards] = await inHousehold(context.db, householdId, async (tx) => [
+      await tx.select().from(members).where(eq(members.role, 'child')),
+      await tx.select().from(profileGuardians),
+    ]);
+    expect(profiles).toMatchObject([{ name: 'Mia', accountId: null, leftAt: null }]);
+    expect(guards).toMatchObject([{ memberId: profiles[0]?.id, accountId: robin.id }]);
+  });
+
+  it('stays when the child used it, also while the e-mail was on its way', async () => {
+    const robin = await unused('2026-10-08');
+    const child = await mia([robin]);
+    await night();
+    const [{ id: waits } = { id: '' }] = await context.db.select().from(accountEmails);
+    await passToGuardians({ db: context.db, queue }, waits);
+    const [row] = await context.db.select().from(accountEmails);
+    const email = await prepareAccountEmail(context, row?.id ?? '');
+    if (!email) throw new Error('No e-mail');
+    await useAccount(context, child);
+    await accountEmailSent(context, row?.id ?? '', email);
+    pass(31);
+    await night();
+    expect(await isThere(child)).toBe(true);
+    // Used before it is made, none is sent.
+    const other = await mia([robin]);
+    await night();
+    await useAccount(context, other);
+    expect(await deliver()).toEqual([]);
+  });
+
+  it('sees that the child signed in while it waited for the account', async () => {
+    const child = await mia([await unused('2026-10-08')]);
+    await night();
+    await deliver();
+    pass(31);
+    let running: Promise<unknown> = Promise.resolve();
+    await context.db.transaction(async (tx) => {
+      await tx
+        .update(accounts)
+        .set({ lastUsedOn: '2026-11-08', warningQueuedOn: null, deletionDay: null })
+        .where(eq(accounts.id, child));
+      running = night();
+      await expect.poll(() => lockWaits(context.db), { timeout: 4_000 }).toBe(1);
+    });
+    await running;
+    expect(await isThere(child)).toBe(true);
+  });
+
+  it('stays while no e-mail about it was sent, or nobody guards it', async () => {
+    const robin = await unused('2026-10-08');
+    const child = await mia([robin]);
+    // Still managed at 18: no birth date and no guardians any more, and no address yet.
+    const grown = await mia([]);
+    await context.db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, grown));
+    // As if someone was told of that one, too.
+    const told = { warningQueuedOn: '2026-09-07', deletionDay: '2026-10-08' };
+    await context.db.update(accounts).set(told).where(eq(accounts.id, grown));
+    await night();
+    expect(await waiting()).toEqual([child]);
+    await deliver({ arrives: false });
+    pass(60);
+    expect(await night()).toMatchObject([{ event: 'inactive-accounts.not-warned' }]);
+    expect(await isThere(child)).toBe(true);
+    expect(await isThere(grown)).toBe(true);
+    // Nor is someone told who guards it no more.
+    await context.db.delete(accountEmails);
+    pass(7);
+    await night();
+    const [row] = await context.db.select().from(accountEmails);
+    await passToGuardians({ db: context.db, queue }, row?.id ?? '');
+    await context.db.delete(accountGuardians).where(eq(accountGuardians.childId, child));
+    expect(await mail()).toEqual([]);
+  });
+
+  it('keeps its guardian, who is never inactive while it is used', async () => {
+    const [robin, alone] = [await unused(), await unused()];
+    const child = await mia([robin], '2024-10-09');
+    await night();
+    expect(await waiting()).toEqual([alone.id]);
+    await context.db.delete(accountEmails);
+    // Once the child doesn't use it either, both go, the child's account first.
+    pass(1);
+    await night();
+    expect((await waiting()).sort()).toEqual([child, robin.id].sort());
+    await deliver();
+    pass(31);
+    await night();
+    expect(await isThere(child)).toBe(false);
+    expect(await isThere(robin.id)).toBe(false);
+  });
+
+  it('goes before its guardian, whichever of them was told first, and every one they guard', async () => {
+    const robin = await unused();
+    const [mias, bens] = [await mia([robin]), await mia([robin])];
+    await night();
+    await deliver();
+    // As if the e-mail about Ben's account was sent a day later than the others.
+    await context.db
+      .update(accounts)
+      .set({ deletionDay: '2026-11-09' })
+      .where(eq(accounts.id, bens));
+    pass(31);
+    await night();
+    expect(await isThere(mias)).toBe(false);
+    expect(await isThere(bens)).toBe(true);
+    expect(await isThere(robin.id)).toBe(true);
+    pass(1);
+    await night();
+    expect(await isThere(bens)).toBe(false);
+    expect(await isThere(robin.id)).toBe(false);
+  });
+
+  it('counts a guardian’s warning no more once the child used it', async () => {
+    const robin = await unused();
+    const child = await mia([robin]);
+    await night();
+    await deliver();
+    await useAccount(context, child);
+    pass(31);
+    await night();
+    expect(await isThere(robin.id)).toBe(true);
+    // 24 months after the child's last use, the guardian is warned anew, not deleted.
+    pass(731);
+    await night();
+    expect(await isThere(robin.id)).toBe(true);
+    expect((await waiting()).sort()).toEqual([child, robin.id].sort());
+  });
+
+  it('is the child’s own like an adult’s once it is, but their profile stays', async () => {
+    const head = await unused('2026-10-08');
+    const householdId = await founding(head.email);
+    const kim = await unused();
+    const birthDate = '2012-03-02';
+    await context.db.update(accounts).set({ birthDate }).where(eq(accounts.id, kim.id));
+    await inHousehold(context.db, householdId, (tx) =>
+      tx
+        .insert(members)
+        .values({ householdId, name: 'Kim', role: 'child', birthDate, accountId: kim.id }),
+    );
+    await night();
+    expect(await deliver()).toMatchObject([
+      { kind: 'account-inactive', to: kim.email, child: true },
+    ]);
+    pass(31);
+    await night();
+    expect(await isThere(kim.id)).toBe(false);
+    const profiles = await inHousehold(context.db, householdId, (tx) =>
+      tx.select().from(members).where(eq(members.role, 'child')),
+    );
+    expect(profiles).toMatchObject([{ name: 'Kim', accountId: null, leftAt: null }]);
   });
 });

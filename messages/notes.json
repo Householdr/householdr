@@ -5834,6 +5834,10 @@
     "note": "What deleting the account does in the person's households, in the account-inactive e-mail. “Former member” is how the household's history shows them.",
     "needsReview": ["nl"]
   },
+  "email.account-inactive.profile": {
+    "note": "In the account-inactive e-mail to a child with an account of their own, in place of email.account-inactive.households: a child's profile stays when the account goes.",
+    "needsReview": ["nl"]
+  },
   "email.account-inactive.keep": {
     "note": "How to keep the account, in the account-inactive e-mail. Signing in before that day is enough. {day} as in its subject.",
     "needsReview": ["nl"]
@@ -5844,6 +5848,26 @@
   },
   "email.account-inactive.nothing": {
     "note": "Last line of the account-inactive e-mail: someone who doesn't want the account has nothing to do.",
+    "needsReview": ["nl"]
+  },
+  "email.child-inactive.subject": {
+    "note": "Subject of the e-mail to each parent or guardian of a child's account that wasn't used for 24 months (ADR-0033). It never says which child. {day} is a date with its year, such as 12 October 2028.",
+    "needsReview": ["nl"]
+  },
+  "email.child-inactive.done": {
+    "note": "First paragraph of the child-inactive e-mail: why it came and when it is deleted. {day} as in its subject.",
+    "needsReview": ["nl"]
+  },
+  "email.child-inactive.profile": {
+    "note": "What stays when the child's account is deleted, in the child-inactive e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-inactive.keep": {
+    "note": "How to keep the child's account, in the child-inactive e-mail, above a link to children.title. Only the child using the account keeps it. {day} as in its subject.",
+    "needsReview": ["nl"]
+  },
+  "email.child-inactive.nothing": {
+    "note": "Last line of the child-inactive e-mail.",
     "needsReview": ["nl"]
   },
   "email.household-inactive.subject": {
