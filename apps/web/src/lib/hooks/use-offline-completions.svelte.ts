@@ -84,14 +84,15 @@ export function useOfflineCompletions(
 
   const flush = async () => {
     if (sending || !navigator.onLine) return;
-    const waiting = [...queue].filter(([, { state }]) => state === 'waiting');
+    const waiting = [...queue.keys()].filter(waits);
     if (waiting.length === 0) return;
     sending = true;
     const done: string[] = [];
     const not: Refused[] = [];
-    for (const [occurrence, entry] of waiting) {
-      // Taken back while an earlier one was sent.
-      if (!queue.has(occurrence)) continue;
+    for (const occurrence of waiting) {
+      // As it is now: taken back while an earlier one was sent, or marked done again by others.
+      const entry = queue.get(occurrence);
+      if (!entry) continue;
       queue.set(occurrence, { ...entry, state: 'sending' });
       const result = await send(entry);
       if (result === null) {

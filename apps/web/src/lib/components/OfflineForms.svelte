@@ -10,7 +10,7 @@
   let { stopped }: { stopped: Stopped | null } = $props();
 </script>
 
-<div bind:this={bar} aria-live="polite" class="bottom-0 mx-auto w-full max-w-lg px-4 roomy:sticky">
+<div aria-live="polite" class="bottom-0 mx-auto w-full max-w-lg px-4 roomy:sticky">
   {#key stopped}
     {#if stopped}
       <p
