@@ -1,7 +1,6 @@
 import { invitationPasskeyOptions } from '@householdr/auth';
 import { error } from '@sveltejs/kit';
-import { authContext } from '#lib/server/auth.js';
-import { invitationCookie } from '#lib/server/invitation-link.js';
+import { invitationContext, invitationCookie } from '#lib/server/invitation-link.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { RequestHandler } from './$types';
@@ -17,7 +16,7 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies }) =>
   requireSameOrigin(request, url);
   const body: unknown = await request.json().catch(() => null);
   const result = await invitationPasskeyOptions(
-    await authContext(),
+    await invitationContext(locals),
     cookies.get(signUpCookie.name),
     cookies.get(invitationCookie.name),
     body,

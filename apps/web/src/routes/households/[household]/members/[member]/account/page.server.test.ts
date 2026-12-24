@@ -92,7 +92,8 @@ const founded = async (minutesAgo = 1) => {
   const sam = await account('sam');
   const joined = await acceptInvitation({ ...test.context, queue }, sam.id, invited.token);
   if (!joined.ok) throw new Error(`Not joined: ${joined.error}`);
-  const locals = { session, membership: { householdId, member: head } };
+  const flags = { 'children-accounts': false };
+  const locals = { flags, session, membership: { householdId, member: head } };
   return { locals, params: { household: householdId, member: added.memberId }, sam };
 };
 

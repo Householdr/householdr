@@ -191,8 +191,8 @@ type CorrectProfileResult =
  * While another guardian of a child has a say, only an adult is made of them, at 18 by the birth date
  * kept; anything else is refused (ADR-0029). A birth date corrected to 18 or older makes the profile
  * an adult's too. An adult has no birth date (§2). A profile made a child's needs one, with the head's
- * consent as when adding a child (ADR-0010 §9), and its invitation link goes, which only adults have
- * (§5). One made an adult's ends its guardianship, of which the other guardians in the household are
+ * consent as when adding a child (ADR-0010 §9), and its invitation link goes, which was made for an
+ * adult (§5). One made an adult's ends its guardianship, of which the other guardians in the household are
  * told, and keeps its consent records: proof kept as long as the profile (ADR-0012 §5). The default
  * share the role and age give changes from the next unpublished plan (ADR-0001 §4).
  *

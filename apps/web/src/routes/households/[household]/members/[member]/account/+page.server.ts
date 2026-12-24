@@ -13,7 +13,8 @@ import type { Actions, PageServerLoad } from './$types';
 /** The account a head may unlink, or whose holder they may invite again (ADR-0010 §5, §8). */
 export const load = (async ({ locals, params }) => {
   const context = await signInContext(locals);
-  const result = await accountToUnlink(context, { member: params.member });
+  const children = locals.flags['children-accounts'];
+  const result = await accountToUnlink({ ...context, children }, { member: params.member });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
   const { household, name, account, invitable, invitationExpiresAt, confirm, logged } = result;
   const invited = invitationExpiresAt !== null;
@@ -46,7 +47,11 @@ export const actions = {
   invite: async ({ locals, params, url }) => {
     const context = await signInContext(locals);
     const { counterKey } = await authContext();
-    const result = await inviteAgain({ ...context, counterKey }, { member: params.member });
+    const children = locals.flags['children-accounts'];
+    const result = await inviteAgain(
+      { ...context, counterKey, children },
+      { member: params.member },
+    );
     if (!result.ok && result.error === 'later') return fail(429, { later: true });
     if (!result.ok) refused(result.error, params);
     const link = new URL(`/invitations/${result.token}`, url).href;

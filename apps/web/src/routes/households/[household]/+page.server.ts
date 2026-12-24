@@ -40,7 +40,8 @@ const memberIn = async (request: Request) => {
  */
 export const load = (async ({ locals, url }) => {
   const context = await householdContext(locals);
-  const result = await viewHousehold(context);
+  const children = locals.flags['children-accounts'];
+  const result = await viewHousehold({ ...context, children });
   if (!result.ok) error(403);
   const now = context.clock.now();
   const { firstPlan } = result;
@@ -124,8 +125,9 @@ export const actions = {
   invite: async ({ locals, request, url }) => {
     const context = await householdContext(locals);
     const { counterKey } = await authContext();
+    const children = locals.flags['children-accounts'];
     const member = await memberIn(request);
-    const result = await invite({ ...context, counterKey }, { member });
+    const result = await invite({ ...context, counterKey, children }, { member });
     if (result.ok) {
       const link = new URL(`/invitations/${result.token}`, url).href;
       // Drawn from plain values on the page, for a phone in the same room (ADR-0010 §5).

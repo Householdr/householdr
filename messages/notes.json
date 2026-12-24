@@ -1151,11 +1151,19 @@
     "needsReview": ["nl"]
   },
   "invitation.not-allowed": {
-    "note": "Why accepting didn't work: the account's e-mail address isn't confirmed yet.",
+    "note": "Why accepting didn't work: the reader is a child whose guardians manage their account, so it has no address of its own (ADR-0010 §7). take-over.title is the heading on the security page.",
     "needsReview": ["nl"]
   },
   "invitation.for-an-adult": {
     "note": "Why accepting didn't work: a child's account, for a profile that is an adult's.",
+    "needsReview": ["nl"]
+  },
+  "invitation.for-a-child": {
+    "note": "Why accepting didn't work: an adult's account, for a child's profile. A parent may have opened the link to try it. {profile} is the child's name.",
+    "needsReview": ["nl"]
+  },
+  "invitation.birth-date": {
+    "note": "Why accepting didn't work: a child's own account whose birth date isn't the one the profile has. Neither date is shown.",
     "needsReview": ["nl"]
   },
   "invitation.expired": {
@@ -5671,7 +5679,7 @@
     "needsReview": ["nl"]
   },
   "child.consent-age": {
-    "note": "On a child's profile, and where a guardian approves a child's device, for a child who has reached the age from which their country lets them consent themselves (ADR-0010 §9). To change once a child can take over an account or be invited. {name} is the child's name.",
+    "note": "On a child's profile, and where a guardian approves a child's device, for a child who has reached the age from which their country lets them consent themselves (ADR-0010 §9). The invitation is on the household's page (household.invite). {name} is the child's name.",
     "needsReview": ["nl"]
   },
   "approve-device.childs": {
@@ -5879,7 +5887,7 @@
     "needsReview": ["nl"]
   },
   "email.child-took-over.subject": {
-    "note": "Subject of the e-mail to every parent or guardian of a child who took over their account. It never says which child.",
+    "note": "Subject of the e-mail to every parent or guardian of a child who took over their account, or joined a household with an account of their own. It never says which child.",
     "needsReview": ["nl"]
   },
   "email.child-took-over.done": {

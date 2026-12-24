@@ -1,8 +1,7 @@
 import { joinWithPasskey } from '@householdr/auth';
 import { error } from '@sveltejs/kit';
-import { authContext } from '#lib/server/auth.js';
 import { clientOf, keepBrowser } from '#lib/server/client.js';
-import { invitationCookie } from '#lib/server/invitation-link.js';
+import { invitationContext, invitationCookie } from '#lib/server/invitation-link.js';
 import { requireSameOrigin } from '#lib/server/same-origin.js';
 import { signUpCookie } from '#lib/server/sign-up-link.js';
 import type { RequestHandler } from './$types';
@@ -18,7 +17,7 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies, getC
   const body: unknown = await request.json().catch(() => null);
   const client = clientOf({ request, cookies, getClientAddress });
   const result = await joinWithPasskey(
-    await authContext(),
+    await invitationContext(locals),
     cookies.get(signUpCookie.name),
     cookies.get(invitationCookie.name),
     request.headers,

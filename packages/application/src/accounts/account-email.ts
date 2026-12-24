@@ -14,7 +14,7 @@ export async function queueAccountEmail(
   tx: Transaction,
   queue: JobQueue,
   accountId: string,
-  kind: Extract<AccountEmailKind, 'account-unlinked' | 'child-removed'>,
+  kind: Extract<AccountEmailKind, 'account-unlinked' | 'child-removed' | 'child-took-over'>,
 ) {
   const [email] = await tx
     .insert(accountEmails)

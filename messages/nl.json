@@ -372,8 +372,10 @@
   "invitation.accept": "Aansluiten bij het huishouden",
   "invitation.failed": "Aansluiten is niet gelukt",
   "invitation.member": "Je bent al lid van {household}.",
-  "invitation.not-allowed": "Bevestig eerst je e-mailadres: dat is nodig om bij een huishouden aan te sluiten.",
+  "invitation.not-allowed": "Je ouders of voogden beheren dit account nog. Ben je oud genoeg, maak er dan op de beveiligingspagina je eigen account van en open deze link opnieuw.",
   "invitation.for-an-adult": "Deze uitnodiging is voor een volwassene, en je account is dat van een kind. Vraag wie je uitnodigde om je profiel in hun huishouden na te kijken.",
+  "invitation.for-a-child": "Deze uitnodiging is voor {profile}, om mee te doen met een eigen account. Open de link op het eigen apparaat van {profile}.",
+  "invitation.birth-date": "De geboortedatum van je account is niet die in dit huishouden. Vraag een hoofd van het huishouden om die daar na te kijken.",
   "invitation.expired": "Deze uitnodiging is verlopen of al gebruikt. Vraag wie je uitnodigde om een nieuwe link.",
   "invitation.create-account": "Nieuw hier? Maak een account aan",
   "invitation.confirmed": "Je e-mailadres {email} is bevestigd. Maak je account aan om aan te sluiten.",
@@ -1930,7 +1932,7 @@
   "how-it-works.child-privacy": "De app bewaart dingen zoals je naam, je verjaardag, je taken en je antwoorden. Iedereen thuis kan de planning zien en wat jij deed. Er is geen reclame.",
   "how-it-works.child-install": "Wil je herinneringen? Vraag een volwassene om Householdr op je beginscherm te zetten.",
   "approve-device.no-consent": "Vink het vakje aan om akkoord te gaan met een eigen apparaat en account voor het kind. Anders kan het apparaat niet worden goedgekeurd.",
-  "child.consent-age": "{name} is oud genoeg om zelf akkoord te gaan met een account, dus een ouder of voogd kan dat niet meer in hun plaats doen. Accounts die kinderen zelf aanmaken, heeft Householdr niet. Het profiel van {name} blijft zoals het is.",
+  "child.consent-age": "{name} is oud genoeg om zelf akkoord te gaan met een account, dus een ouder of voogd kan dat niet meer in hun plaats doen. Nodig {name} uit op de pagina van je huishouden: met die link maakt {name} een eigen account.",
   "approve-device.childs": "Dit apparaat vroeg om een ouder, om een kind te laten inloggen. Alleen een ouder of voogd van dat kind in Householdr kan het goedkeuren. Is het je eigen apparaat? Kies er dan “Inloggen met een ander apparaat” op.",
   "children.page-title": "De apparaten van je kinderen · Householdr",
   "children.title": "De apparaten van je kinderen",
@@ -1992,6 +1994,6 @@
   "reset.first-passkey-intro": "Met een passkey log je in met je vingerafdruk, je gezicht of de pincode van je apparaat. Voeg er op dit apparaat een toe en log er dan mee in.",
   "reset.first-passkey-unsupported": "Deze browser kan geen passkey maken. Kies een wachtwoord.",
   "email.child-took-over.subject": "Je kind beheert het eigen Householdr-account nu zelf",
-  "email.child-took-over.done": "Een kind van wie je het Householdr-account beheerde, heeft het overgenomen met een eigen e-mailadres. Het kind beheert de apparaten, passkeys en meldingen nu zelf. Je kunt er geen apparaten meer voor goedkeuren of zien.",
-  "email.child-took-over.not-you": "Vraag je kind of het dit zelf deed. Zo niet, laat het dan meteen weten aan wie deze Householdr beheert."
+  "email.child-took-over.done": "Je kind heeft nu een eigen Householdr-account, met een eigen e-mailadres. Het kind beheert de apparaten, passkeys en meldingen zelf, dus je kunt er geen apparaten voor goedkeuren of zien.",
+  "email.child-took-over.not-you": "Vraag je kind of het dit zelf deed. Zo niet, vraag dan een hoofd van het huishouden om het account los te koppelen, en laat het meteen weten aan wie deze Householdr beheert."
 }

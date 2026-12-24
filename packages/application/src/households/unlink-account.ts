@@ -14,8 +14,9 @@ import * as v from 'valibot';
 import { asMember, profile } from '../availability/whose';
 import { planningOf } from '../plans/planning';
 import { endAccountLink } from './account-link';
+import { consentAgeColumns } from './consent-age';
 import { isCurrentMember } from './former-members';
-import { countInvitation, makeInvitation, type InvitingContext } from './invitations';
+import { countInvitation, isInvitable, makeInvitation, type InvitingContext } from './invitations';
 import { whom, type RemovingContext } from './remove-member';
 
 // A head ends the link between an account and a member's profile (ADR-0010 §5, §8; ADR-0030 §3): at
@@ -60,7 +61,10 @@ type AccountToUnlinkResult =
        * managed account, whose generated one is never shown (§7, clarification).
        */
       account: { name: string; email: string | null };
-      /** Whether an adult: only adults are invited (ADR-0010 §5). */
+      /**
+       * Whether they may be invited again: an adult, or a child from the consent age whose account is
+       * their own (ADR-0010 §8, clarification).
+       */
       invitable: boolean;
       /** Until when a link to invite them again works, if there is one. */
       invitationExpiresAt: Temporal.Instant | null;
@@ -73,7 +77,7 @@ type AccountToUnlinkResult =
 
 /** The member whose account a head may unlink, or whom they may invite again. */
 export async function accountToUnlink(
-  context: RemovingContext,
+  context: RemovingContext & Pick<InvitingContext, 'children'>,
   input: unknown,
 ): Promise<AccountToUnlinkResult> {
   return inHousehold(
@@ -102,7 +106,7 @@ export async function accountToUnlink(
         household: household.name,
         name: member.name,
         account,
-        invitable: member.role === 'adult',
+        invitable: await mayInviteAgain(tx, context, member),
         // A link that has expired is as good as none.
         invitationExpiresAt:
           expiresAt && Temporal.Instant.compare(expiresAt, context.clock.now()) > 0
@@ -137,6 +141,24 @@ export async function unlinkAccount(
   });
 }
 
+/**
+ * Whether `member` may be invited again (ADR-0010 §8, clarification). Not a child with a managed
+ * account: a guardian approves a device for it instead.
+ */
+async function mayInviteAgain(
+  tx: Transaction,
+  context: RemovingContext & Pick<InvitingContext, 'children'>,
+  member: { id: string },
+) {
+  const [row] = await tx
+    .select({ role: members.role, managed: accounts.managed, ...consentAgeColumns })
+    .from(members)
+    .innerJoin(households, eq(households.id, members.householdId))
+    .innerJoin(accounts, eq(accounts.id, members.accountId))
+    .where(eq(members.id, member.id));
+  return row !== undefined && !row.managed && isInvitable(context, row);
+}
+
 type InviteAgainResult =
   /** The link's token, shown to the head once: only its hash is kept. */
   | { ok: true; token: string; expiresAt: Temporal.Instant }
@@ -146,7 +168,7 @@ type InviteAgainResult =
   | { ok: false; error: 'later' };
 
 /**
- * A head invites an adult again who can't get back into their account (ADR-0010 §8): a link as any
+ * A head invites someone again who can't get back into their account (ADR-0010 §8): a link as any
  * other, which replaces the one before. Their account stays linked until another accepts it
  * (ADR-0030 §3).
  */
@@ -157,7 +179,8 @@ export async function inviteAgain(
   return inHousehold(context.db, context.householdId, async (tx): Promise<InviteAgainResult> => {
     const found = await unlinkable(tx, context, input);
     if (!found.ok) return found;
-    if (found.member.role !== 'adult') return { ok: false, error: 'not-allowed' };
+    if (!(await mayInviteAgain(tx, context, found.member)))
+      return { ok: false, error: 'not-allowed' };
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     if (!(await countInvitation(tx, context))) return { ok: false, error: 'later' };
     return {

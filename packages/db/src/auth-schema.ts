@@ -451,7 +451,10 @@ export type AccountEmailKind =
   | 'data-export-ready'
   | 'device-approved'
   | 'new-browser'
-  /** To a guardian, that a child took over the managed account they looked after (ADR-0010 §7). */
+  /**
+   * To a guardian, that a child now runs an account of their own: they took over the managed one, or
+   * joined with one (ADR-0010 §5, §7).
+   */
   | 'child-took-over'
   /** To a guardian, that a head removed the child from a household (ADR-0010 §10). */
   | 'child-removed'

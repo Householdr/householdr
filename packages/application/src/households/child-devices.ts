@@ -4,18 +4,20 @@ import {
   accounts,
   households,
   inHousehold,
+  invitations,
   members,
   parentalConsents,
   profileGuardians,
   type Transaction,
 } from '@householdr/db';
-import { can, hasConsentAgeOn, householdDate } from '@householdr/domain';
+import { can } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
+import { consentAgeColumns, hasConsentAge } from './consent-age';
 import type { HouseholdsContext } from './context';
 import { isCurrentMember } from './former-members';
-import type { ConsentingContext } from './parental-consent';
+import { linkConsents, type ConsentingContext } from './parental-consent';
 import { hasHeadPowers } from './sign-in-methods';
 
 /** The children whose devices an account may sign in (ADR-0010 §4, §7), by name. */
@@ -57,27 +59,6 @@ export async function managedChildrenOf(
     .innerJoin(accounts, eq(accounts.id, accountGuardians.childId))
     .where(and(eq(accountGuardians.guardianId, account), accounts.managed));
   return children.sort(byName);
-}
-
-/** What tells whether a child with only a profile has the consent age. */
-const consentAgeColumns = {
-  birthDate: members.birthDate,
-  country: households.country,
-  timeZone: households.timeZone,
-};
-
-/**
- * Whether a child has the consent age in their household, by its country and its date (ADR-0010 §9).
- * A child with only a profile is in no other household as far as the app knows, so no other country
- * counts.
- */
-function hasConsentAge(
-  clock: Clock,
-  child: { birthDate: string | null; country: string; timeZone: string },
-) {
-  if (child.birthDate === null) throw new Error('A child has a birth date.');
-  const today = householdDate(clock.now(), child.timeZone);
-  return hasConsentAgeOn(Temporal.PlainDate.from(child.birthDate), today, child.country);
 }
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
@@ -206,16 +187,13 @@ export async function setUpManagedAccount(
       text: consentText.text,
       language: consentText.language,
     });
-    // Not those of an account that was unlinked from the profile, which keeps them (§10). Those of an
-    // account that was deleted are the profile's again, so they do go to the new one.
-    await own
-      .update(parentalConsents)
-      .set({ childAccountId: accountId })
-      .where(and(eq(parentalConsents.memberId, member), isNull(parentalConsents.childAccountId)));
+    await linkConsents(own, member, accountId);
     await own
       .update(members)
       .set({ accountId, hadAccount: true, version: sql`${members.version} + 1` })
       .where(eq(members.id, member));
+    // One made while the household's country let the child be invited (§9).
+    await own.delete(invitations).where(eq(invitations.memberId, member));
     return { ok: true, accountId } as const;
   });
 }

@@ -276,6 +276,18 @@ Rules:
 > instance: the e-mail says so, with the contact for reports where there is one. Like removing a member,
 > it is in the activity log once the household has started.
 
+> **Clarification (2026-12-24):** a **child** is invited from the consent age (§9), by a head as for an
+> adult, and makes an account of their own: with their own address, consent and acceptance of the terms.
+> It gets the profile's birth date, and isn't managed (§7).
+>
+> - The age is **checked again when the child accepts**, by the birth date and the country of that
+>   moment. For a child who is too young by then, the link no longer works.
+> - An **adult's account** can't accept a child's invitation, nor a child's account an adult's. A child
+>   who already has an account of their own can, if its birth date is the profile's. Otherwise the page
+>   asks them to have a head check it, without showing either date.
+> - A child whose account is their own can be **invited again** (§8). For a managed account, a guardian
+>   approves a device again.
+
 ### 6. Sessions
 
 - Server-side sessions in a secure, `HttpOnly`, `SameSite=Lax` cookie, valid for **30 days** and
@@ -346,9 +358,7 @@ A child can take part in three ways, in increasing independence:
   > when it was last used: that would show when the child was online
   > ([ADR-0018](0018-household-safety.md) §3).
 
-  > **Not built yet (2026-12-24):** an **invitation** for a child from the consent age (§5). Until then,
-  > such a child without an account has a profile only, which the app tells their guardian. A child
-  > can't **delete their own account** (§10) in the app yet either.
+  > **Not built yet (2026-12-24):** a child can't **delete their own account** (§10) in the app yet.
 
 - A **family device** (a shared tablet) can hold the sessions of several children; switching between
   them is a tap. By approving a shared device, the guardian accepts that the children on it can open
@@ -462,6 +472,12 @@ A child can take part in three ways, in increasing independence:
   > account to that household's profile. The profile's own guardianship ends there: whoever held it
   > and doesn't guard the account can be invited as a co-guardian. The profile's consent record
   > stays with it.
+
+  > **Clarification (2026-12-24):** a child who **joins with an account of their own** (§5) gets no
+  > guardians on it, as after taking one over (§7). The profile keeps its guardians, with their say
+  > (§10), and its consent records are linked to the account. Each of those guardians gets the e-mail
+  > that a take-over sends, without the address. This replaces what the clarification of 2026-10-08
+  > says of the guardianship moving to such an account.
 
   > **Clarification (2026-12-23):** the guardianship of a profile without an account **ends when the
   > profile becomes an adult's** ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)).
