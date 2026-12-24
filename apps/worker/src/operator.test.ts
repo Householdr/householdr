@@ -1,4 +1,5 @@
 import { agreeToDeletion, createHousehold, membership } from '@householdr/application';
+import { signInWithPassword } from '@householdr/auth';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { operate } from './operator';
@@ -130,6 +131,38 @@ describe('the operator’s commands', () => {
       lines: [since, 'Closed. It is deleted in 14 days.'],
     });
     expect(await run(closing)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
+  });
+
+  it('sign everyone out once confirmed, and never for one account alone (ADR-0017 §11)', async () => {
+    const { email, household } = await head();
+    const signedIn = await signInWithPassword(
+      test.context,
+      { email, password: 'correct horse' },
+      { address: '192.0.2.1', userAgent: null },
+    );
+    expect(signedIn).toMatchObject({ ok: true });
+    const all = 'sign-out-everyone';
+    const usage = { ok: false, lines: [expect.stringMatching(/^Usage:/) as string] };
+    for (const one of [`--email ${email}`, `--household ${household}`, '--show-name', email]) {
+      expect(await run(`${all} ${one} --confirm`)).toEqual(usage);
+    }
+    expect(await run(all)).toEqual({
+      ok: true,
+      lines: [
+        'Would sign out: everyone',
+        'Sessions: 1, requests to sign in a new device: 0',
+        'Nothing has changed. Add --confirm to do it.',
+      ],
+    });
+    const ended = (count: number) => ({
+      ok: true,
+      lines: [
+        'Signed out: everyone',
+        `Sessions: ${String(count)}, requests to sign in a new device: 0`,
+      ],
+    });
+    expect(await run(`${all} --confirm`)).toEqual(ended(1));
+    expect(await run(`${all} --confirm`)).toEqual(ended(0));
   });
 
   it('take an account by its id as by its address, but not by both', async () => {

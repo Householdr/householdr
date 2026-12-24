@@ -102,5 +102,6 @@ export {
   type SessionsContext,
   type SignOutDeviceResult,
 } from './sessions';
+export { signOutEveryone } from './sign-out-everyone';
 export { deleteForSuspended, exportForSuspended, leaveForSuspended } from './suspended-rights';
 export { deleteOldSuspensions, isSuspended, liftSuspension, suspendAccount } from './suspension';

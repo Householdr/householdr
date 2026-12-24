@@ -1,6 +1,6 @@
-// The operator's commands (ADR-0018 §2, §8, clarifications), run by hand in the worker's container:
-// docs/self-hosting.md says how. They print ids and counts, never a name or an address (SEC-3), but
-// for `data`, whose file is for the person themselves (ADR-0012 §6).
+// The operator's commands (ADR-0018 §2, §8, clarifications; ADR-0017 §11), run by hand in the
+// worker's container: docs/self-hosting.md says how. They print ids and counts, never a name or an
+// address (SEC-3), but for `data`, whose file is for the person themselves (ADR-0012 §6).
 import { parseArgs, promisify } from 'node:util';
 import { systemClock } from '@householdr/adapters';
 import {
@@ -15,6 +15,7 @@ import {
   exportForSuspended,
   leaveForSuspended,
   liftSuspension,
+  signOutEveryone,
   suspendAccount,
 } from '@householdr/auth';
 import { templateName } from './template-names';
@@ -27,8 +28,9 @@ const usage = `Usage:
   leave <suspended account> --household <id> [--show-name] [--confirm]
   delete <suspended account> [--show-name] [--confirm]
   data <suspended account>
+  sign-out-everyone [--confirm]
 <account> is --account <id> or --email <address>, one of the two.
-Without --confirm, suspend, close, leave and delete only show what they would do.`;
+Without --confirm, suspend, close, leave, delete and sign-out-everyone only show what they would do.`;
 
 /** What a command prints, and whether it did what was asked. */
 interface Answer {
@@ -89,6 +91,7 @@ export async function operate(context: OperatorContext, args: string[]): Promise
   }
   if (command === 'close') return close(context, values);
   if (command === 'leave' || command === 'delete') return end(context, command, values);
+  if (command === 'sign-out-everyone') return signOutAll(context, values);
   if (command === 'data') {
     const result = await exportForSuspended({ ...context, templateName }, values);
     return result.ok
@@ -111,6 +114,23 @@ async function close(
       confirm
         ? 'Closed. It is deleted in 14 days.'
         : `Nothing has changed. Add --confirm to close it${result.closed ? ' for good' : ''}: it is deleted 14 days later.`,
+    ],
+  };
+}
+
+/** Signs everyone out (ADR-0017 §11), so it refuses whatever names one account or household. */
+async function signOutAll(
+  context: OperatorContext,
+  { confirm, 'show-name': showName, ...named }: { confirm: boolean; 'show-name': boolean },
+): Promise<Answer> {
+  if (showName || Object.values(named).some((value) => value !== undefined)) return refused(usage);
+  const { sessions, deviceRequests } = await signOutEveryone(context, { preview: !confirm });
+  return {
+    ok: true,
+    lines: [
+      `${confirm ? 'Signed out' : 'Would sign out'}: everyone`,
+      `Sessions: ${String(sessions)}, requests to sign in a new device: ${String(deviceRequests)}`,
+      ...(confirm ? [] : ['Nothing has changed. Add --confirm to do it.']),
     ],
   };
 }

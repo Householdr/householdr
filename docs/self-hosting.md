@@ -295,6 +295,36 @@ about it, so tell them when it is done.
 The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
 to the account's address, and then delete it.
 
+## Signing everyone out
+
+When you can't tell whose session someone else may have, such as after a break-in on the server, you can
+end every session of everyone ([ADR-0017](adr/0017-security-baseline.md) §11). For one account,
+[suspend it](#suspending-an-account) instead. This only shows how many it would end:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js sign-out-everyone
+```
+
+Add `--confirm` to do it. Everyone is signed out on every device at once, and a device that was waiting
+to be signed in from another one has to ask again. Push notifications stop on every device until its
+holder turns them on there again. Nobody gets an e-mail about it. Passwords, passkeys and two-factor
+stay as they are, so everyone signs in as before, and so does anyone who knows someone's password.
+
+### Changing the session secret
+
+`SESSION_SECRET` signs the cookies of the sessions. Change it when it may have got out: put a new one
+from `openssl rand -base64 32` in `.env`, and restart:
+
+```sh
+docker compose up -d
+```
+
+Everyone then has to sign in again, as their cookies don't count any more. The sessions themselves
+stay in the database, and their devices keep getting push notifications, so run
+`sign-out-everyone --confirm` as well. The secret also keys what the app recognises browsers by and
+counts attempts under: those counts start again, and at their next sign-in people get an e-mail about a
+new browser. Two-factor has [keys of its own](#changing-a-two-factor-key).
+
 ## Changing who guards a child
 
 A head can't correct or delete a child's profile while another guardian has a say, and may come to you
