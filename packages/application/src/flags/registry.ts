@@ -46,17 +46,17 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'household-deletion': {
+  'availability-patterns': {
     kind: 'release',
     description:
-      'Deleting a household by its heads: starting, confirming and cancelling it, and the notice to the other heads (ADR-0012 §6).',
+      'When members are usually at home, for co-parented children and weekend members (ADR-0005 §2, clarification): the page that sets it, and the days away it gives on the page of who is away.',
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'household-baseline': {
+  'household-deletion': {
     kind: 'release',
     description:
-      'Heads say how hard a task is for the household, on the page that changes it (ADR-0003 §3c).',
+      'Deleting a household by its heads: starting, confirming, cancelling and restoring it, and the notices to the other heads (ADR-0012 §6).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

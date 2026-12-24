@@ -1,6 +1,7 @@
 import {
   absences,
   assignments,
+  availabilityPatterns,
   completionCredits,
   completions,
   inHousehold,
@@ -170,7 +171,7 @@ export async function settlePlanWeek(
       .update(completionCredits)
       .set({ approval: null })
       .where(eq(completionCredits.approval, 'late'));
-    // A former member's absences, times they couldn't and temporary shares were kept for the
+    // A former member's pattern, absences, times they couldn't and temporary shares were kept for the
     // settlement of the week they left only: no later week counts them (ADR-0005 §4, clarification).
     const weekEnd = new Date(week.end.toZonedDateTime(calendar.timeZone).epochMilliseconds);
     const formerByNow = tx
@@ -178,6 +179,9 @@ export async function settlePlanWeek(
       .from(members)
       .where(lt(members.leftAt, weekEnd));
     await tx.delete(absences).where(inArray(absences.memberId, formerByNow));
+    await tx
+      .delete(availabilityPatterns)
+      .where(inArray(availabilityPatterns.memberId, formerByNow));
     await tx.delete(unavailabilities).where(inArray(unavailabilities.memberId, formerByNow));
     await tx.delete(temporaryShares).where(inArray(temporaryShares.memberId, formerByNow));
     await dropDeletedShares(tx, planning, now);

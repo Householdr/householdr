@@ -30,8 +30,18 @@ export {
   isAvailableDuring,
   type Absence,
   type Availability,
-  type AvailabilityPattern,
+  type DatedPattern,
 } from './availability/availability';
+export {
+  datedPattern,
+  fortnightStarts,
+  homePatternProblem,
+  nextTimesHere,
+  placedFrom,
+  wholeDaysAway,
+  type HomePattern,
+  type HomePatternProblem,
+} from './availability/home-pattern';
 export { plannableDays, unplannableEnds, type AbsenceEnd } from './availability/planned-absence';
 export {
   suddenUnavailability,

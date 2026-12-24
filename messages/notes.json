@@ -1926,6 +1926,174 @@
     "note": "Legend of the form where a head plans time when the whole household is away.",
     "needsReview": ["nl"]
   },
+  "pattern.page-title": {
+    "note": "Page title of the page that sets when a member is usually at home. {title} is its heading, pattern.title or pattern.title-you.",
+    "needsReview": ["nl"]
+  },
+  "pattern.title-you": {
+    "note": "Heading of the page that sets when the reader is usually at home, and the link to it on the page of who is away. “Here” is in the household's home.",
+    "needsReview": ["nl"]
+  },
+  "pattern.title": {
+    "note": "As pattern.title-you, for a child or a member without an account, whom a head sets it for. {name} is their name.",
+    "needsReview": ["nl"]
+  },
+  "pattern.intro": {
+    "note": "Introduction of the page that sets when a member is usually at home (ADR-0005 §2, clarification).",
+    "needsReview": ["nl"]
+  },
+  "pattern.seen-you": {
+    "note": "Who sees what the reader sets here (ADR-0018 §3). “This pattern” is when they are usually at home.",
+    "needsReview": ["nl"]
+  },
+  "pattern.seen-child": {
+    "note": "As pattern.seen-you, for a child with an account of their own: heads manage when a child is usually at home (ADR-0018 §4).",
+    "needsReview": ["nl"]
+  },
+  "pattern.seen": {
+    "note": "Who sees what a head sets here for {name}, a child or a member without an account (ADR-0018 §3). Heads are the members who run the household.",
+    "needsReview": ["nl"]
+  },
+  "pattern.now": {
+    "note": "Heading above the pattern that counts now, on the page that sets when a member is usually at home.",
+    "needsReview": ["nl"]
+  },
+  "pattern.always": {
+    "note": "The member has no pattern, so they count as at home all the time, apart from days away.",
+    "needsReview": ["nl"]
+  },
+  "pattern.next": {
+    "note": "Before the list of the next times the member is at home, each from a day and time to a day and time.",
+    "needsReview": ["nl"]
+  },
+  "pattern.remove": {
+    "note": "Button: removes when the member is usually at home, so that they count as at home all the time again.",
+    "needsReview": ["nl"]
+  },
+  "pattern.kind": {
+    "note": "Label of the choice between the three shapes that follow: the same days each week, a stretch each week, a stretch every other week.",
+    "needsReview": ["nl"]
+  },
+  "pattern.kind-days": {
+    "note": "Choice: at home on some weekdays, between two times.",
+    "needsReview": ["nl"]
+  },
+  "pattern.kind-week": {
+    "note": "Choice: at home once a week without a break, such as from Friday evening to Sunday evening.",
+    "needsReview": ["nl"]
+  },
+  "pattern.kind-fortnight": {
+    "note": "Choice: at home once every two weeks without a break, such as a child with two homes from Friday to Friday.",
+    "needsReview": ["nl"]
+  },
+  "pattern.on": {
+    "note": "Label of the weekdays, each with a checkbox, someone is at home on.",
+    "needsReview": ["nl"]
+  },
+  "pattern.from-day": {
+    "note": "Label of the weekday a stretch at home starts on, above a list of weekdays.",
+    "needsReview": ["nl"]
+  },
+  "pattern.start": {
+    "note": "Label of a date field: a day on which one of the stretches at home, every other week, starts. It says which weeks they are.",
+    "needsReview": ["nl"]
+  },
+  "pattern.start-hint": {
+    "note": "Hint under pattern.start.",
+    "needsReview": ["nl"]
+  },
+  "pattern.from": {
+    "note": "Label of the time of day someone comes home.",
+    "needsReview": ["nl"]
+  },
+  "pattern.to-day": {
+    "note": "Label of the weekday a stretch at home ends on, above a list of weekdays.",
+    "needsReview": ["nl"]
+  },
+  "pattern.to": {
+    "note": "Label of the time of day someone leaves.",
+    "needsReview": ["nl"]
+  },
+  "pattern.to-hint": {
+    "note": "Hint under pattern.to, for the choice of the same days every week: until a time that isn't later than when they come home, they stay overnight.",
+    "needsReview": ["nl"]
+  },
+  "pattern.preview": {
+    "note": "Button: shows the choice in words with the next times it has the member at home, without saving.",
+    "needsReview": ["nl"]
+  },
+  "pattern.set": {
+    "note": "Button: saves when the member is usually at home.",
+    "needsReview": ["nl"]
+  },
+  "pattern.set-done": {
+    "note": "Status message after saving when a member is usually at home.",
+    "needsReview": ["nl"]
+  },
+  "pattern.removed": {
+    "note": "Status message after pattern.remove: they count as at home all the time again.",
+    "needsReview": ["nl"]
+  },
+  "pattern.failed": {
+    "note": "Heading of the error message when when-someone-is-usually-here couldn't be saved or shown.",
+    "needsReview": ["nl"]
+  },
+  "pattern.conflict": {
+    "note": "Error message: someone else saved a change to the same member's pattern after the reader opened the page. “Now” is the section pattern.now above the form.",
+    "needsReview": ["nl"]
+  },
+  "pattern.invalid-kind": {
+    "note": "Error message at pattern.kind.",
+    "needsReview": ["nl"]
+  },
+  "pattern.invalid-days": {
+    "note": "Error message at the weekdays of pattern.on.",
+    "needsReview": ["nl"]
+  },
+  "pattern.invalid-day": {
+    "note": "Error message at a list of weekdays.",
+    "needsReview": ["nl"]
+  },
+  "pattern.invalid-start": {
+    "note": "Error message at pattern.start.",
+    "needsReview": ["nl"]
+  },
+  "pattern.invalid-time": {
+    "note": "Error message at pattern.from.",
+    "needsReview": ["nl"]
+  },
+  "pattern.invalid-to": {
+    "note": "Error message at pattern.to: no time was given, or with it the member would be at home all the time, which needs no pattern.",
+    "needsReview": ["nl"]
+  },
+  "pattern.back": {
+    "note": "Link back to the page of who is away; as its title, availability.title.",
+    "needsReview": ["nl"]
+  },
+  "pattern.days": {
+    "note": "When someone is usually at home, in words. {days} is a list of weekdays, {from} and {to} times of day.",
+    "needsReview": ["nl"]
+  },
+  "pattern.nights": {
+    "note": "As pattern.days, when they stay overnight.",
+    "needsReview": ["nl"]
+  },
+  "pattern.whole-days": {
+    "note": "As pattern.days, for whole days.",
+    "needsReview": ["nl"]
+  },
+  "pattern.week": {
+    "note": "When someone is usually at home, in words, such as “Every week, from Friday 18:00 to Sunday 18:00.”",
+    "needsReview": ["nl"]
+  },
+  "pattern.fortnight": {
+    "note": "As pattern.week, every two weeks.",
+    "needsReview": ["nl"]
+  },
+  "availability.usually-away": {
+    "note": "On the page of who is away, under a member's name: the whole days they usually aren't at home, by the pattern set for them (ADR-0005 §2). {days} is a list of dates and ranges of dates. Everyone in the household sees it.",
+    "needsReview": ["nl"]
+  },
   "availability.cant-legend": {
     "note": "Legend of the form, under a member's name, where they say they can't today (ADR-0005 §3): for yourself, or as a head for a child or a member without an account.",
     "needsReview": ["nl"]
@@ -2472,6 +2640,10 @@
   },
   "activity.absence-removed": {
     "note": "Activity log entry, after the household started: a head removed days away planned for {subject}, a member without an account. {actor} and {subject} are names, or “a former member”. Never the days. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' when the reader did it to themselves, 'themselves' when {actor} did it to themselves, '*' otherwise (ADR-0018 §5, clarification).",
+    "needsReview": ["nl"]
+  },
+  "activity.pattern-changed": {
+    "note": "Activity log entry, after the household started: a head set, changed or removed when {subject}, a member without an account, is normally at home, acting for them (ADR-0005 §2, ADR-0018 §5). {actor} and {subject} are names, or “a former member”. Never the days or times.",
     "needsReview": ["nl"]
   },
   "activity.unavailable-reported": {
@@ -6048,6 +6220,50 @@
   },
   "activity.approval-changed": {
     "note": "Activity log entry: a head turned approval of the completed tasks of {subject}, a child, on or off (ADR-0006 §4). While it is on, what they did counts in their balance only once a head approved it. {actor} and {subject} are names, or “a former member”. It doesn't say on or off. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' and 'themselves' when someone did it to themselves, which doesn't happen, '*' otherwise (ADR-0018 §5, clarification).",
+    "needsReview": ["nl"]
+  },
+  "home.closed-title": {
+    "note": "Heading on the start page above the closed households the reader can restore (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "home.deleted-on": {
+    "note": "Under a closed household’s name. {day} is a date with its weekday.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.page-title": {
+    "note": "Browser tab title of the page of a closed household. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.title": {
+    "note": "Heading of that page, for the heads who agreed to delete the household (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "restore-household.intro": {
+    "note": "{day} is a date with its weekday.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.after": {
+    "note": "What restoring does.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.submit": {
+    "note": "The button.",
+    "needsReview": ["nl"]
+  },
+  "restore-household.two-factors": {
+    "note": "In place of the button, for a head without two factors (ADR-0010 §3).",
+    "needsReview": ["nl"]
+  },
+  "household.restored": {
+    "note": "Status message on the household’s page right after a head restored it.",
+    "needsReview": ["nl"]
+  },
+  "notifications.deletion-restored": {
+    "note": "Notification to the other heads, in the list, as a push and in the morning e-mail (ADR-0012 §6, ADR-0014 §2).",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-restored": {
+    "note": "Activity log entry (ADR-0012 §6, ADR-0018 §5).",
     "needsReview": ["nl"]
   }
 }
