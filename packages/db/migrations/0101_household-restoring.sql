@@ -11,5 +11,5 @@ ALTER TABLE "activity_log" ADD CONSTRAINT "activity_log_action" CHECK ("activity
         'swap.answered', 'profile.corrected', 'member.promoted',
         'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
         'deletion.started', 'deletion.confirmed', 'deletion.cancelled',
-        'deletion.restored'));--> statement-breakpoint
+        'deletion.restored', 'approval.changed', 'pattern.changed'));--> statement-breakpoint
 ALTER TABLE "notifications" ADD CONSTRAINT "notifications_kind" CHECK ("notifications"."kind" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'deletion.restored', 'reminder.due'));

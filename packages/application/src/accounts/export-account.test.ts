@@ -143,7 +143,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'the household’s settings, not the person’s',
   },
   'public.members': {
-    in: 'name role birth_date share_percent joined_at left_at shows_name named_head agreed_to_delete corrected_before_start first_round_over',
+    in: 'name role birth_date share_percent joined_at left_at shows_name named_head agreed_to_delete corrected_before_start first_round_over needs_approval',
     out: 'id household_id account_id former_account_id had_account unlinked_at reminders_email_after version',
     why: 'ids, that they had this account, when an earlier one was unlinked, what the worker has still to do, and how updates are made',
   },
@@ -164,6 +164,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
   },
   'public.share_changes': {
     in: 'from_week percent',
+    out: 'id household_id member_id',
+    why: 'ids',
+  },
+  'public.availability_patterns': {
+    in: 'kind days start to_day from_time to_time first_day last_day',
     out: 'id household_id member_id',
     why: 'ids',
   },
@@ -189,7 +194,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'ids',
   },
   'public.completion_credits': {
-    in: 'member_id points',
+    in: 'member_id points approval',
     out: 'id household_id completion_id',
     why: 'ids',
   },
@@ -478,6 +483,12 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
     await h.share(h.alex, 60);
     await h.temporaryShare(h.alex, '2026-11-02', '2026-11-08', 30);
     await h.absent(h.alex, '2026-12-24', '2026-12-26');
+    const evening = Temporal.PlainTime.from('18:00');
+    await h.usually(
+      h.alex,
+      { kind: 'week', fromDay: 5, from: evening, toDay: 7, to: evening },
+      '2026-10-08',
+    );
     const windows = await h.sinceLastDone('Windows', 45, { count: 3, unit: 'weeks' }, '2026-10-12');
     await h.oneOff('Fix the shelf', 30, '2026-10-20', { deadline: '2026-10-22' });
     await h.inIt(async (tx) => {
@@ -536,6 +547,18 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         changes: [{ fromWeek: '2026-10-12', percent: 60 }],
         temporary: [{ firstDay: '2026-11-02', lastDay: '2026-11-08', percent: 30 }],
       },
+      patterns: [
+        {
+          kind: 'week',
+          days: [5],
+          start: null,
+          toDay: 7,
+          fromTime: '18:00:00',
+          toTime: '18:00:00',
+          firstDay: '2026-10-08',
+          lastDay: null,
+        },
+      ],
       absences: [{ firstDay: '2026-12-24', lastDay: '2026-12-26' }],
       unavailable: [{ firstDay: '2026-10-08', lastDay: '2026-10-08' }],
       headProposals: [{ from: { name: 'Robin' }, to: { me: true }, stepsDown: true }],
@@ -799,6 +822,8 @@ describe('a household in the export (ADR-0012 §6, clarification)', () => {
         loggedBy: { me: true },
         doneBy: [{ name: 'Robin' }],
         points: null,
+        // Whether a head still has to approve it isn't theirs to know either.
+        waitsForApproval: null,
       },
     ]);
     expect(membership?.burdens).toMatchObject({ answers: [] });

@@ -1,6 +1,7 @@
 import {
   absences,
   activityLog,
+  availabilityPatterns,
   awayPeriods,
   inHousehold,
   members,
@@ -13,16 +14,18 @@ import {
   plannableDays,
   unavailableDays,
   unplannableEnds,
+  wholeDaysAway,
   type Absence,
   type AbsenceEnd,
   type Role,
 } from '@householdr/domain';
-import { and, asc, eq, gt, gte } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNull, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import { changeLog } from '../households/change-log';
 import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from '../plans/planning';
+import { storedPattern } from './stored-pattern';
 import { asMember, memberOf, profile, today } from './whose';
 
 /** A field of the form that adds an absence, as a refusal names it. */
@@ -178,6 +181,11 @@ export interface MemberAvailability {
   /** Their current and upcoming absences, by first day. */
   absences: AbsenceView[];
   /**
+   * The whole days in the next four weeks their pattern has them away, never its days or times
+   * (ADR-0005 §2, ADR-0018 §3, clarifications).
+   */
+  usuallyAway: Absence[];
+  /**
    * The last day of their "I can't today", while it lasts: its days, never when it was said
    * (ADR-0005 §3, clarification).
    */
@@ -236,6 +244,15 @@ export async function viewAvailability(context: HouseholdContext): Promise<ViewA
       .from(absences)
       .where(notOver(date))
       .orderBy(asc(absences.firstDay), asc(absences.lastDay), asc(absences.id));
+    const patterns = await tx
+      .select()
+      .from(availabilityPatterns)
+      .where(
+        or(
+          isNull(availabilityPatterns.lastDay),
+          gte(availabilityPatterns.lastDay, date.toString()),
+        ),
+      );
     const now = context.clock.now();
     const cannot = await tx
       .select({ memberId: unavailabilities.memberId, endsAt: unavailabilities.endsAt })
@@ -276,6 +293,14 @@ export async function viewAvailability(context: HouseholdContext): Promise<ViewA
             from: Temporal.PlainDate.from(absence.firstDay),
             to: Temporal.PlainDate.from(absence.lastDay),
           })),
+        usuallyAway: wholeDaysAway(
+          patterns
+            .filter((pattern) => pattern.memberId === row.id)
+            .map((pattern) => storedPattern(pattern, date)),
+          date,
+          28,
+          calendar,
+        ),
         unavailableUntil: lastDayOf(row.id),
         mayManage: can(context.member, { action: 'availability.manage', member: asMember(row) }),
       })),

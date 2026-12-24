@@ -80,6 +80,8 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
         return m['activity.unavailable-reported'](toWhom);
       case 'unavailable.ended':
         return m['activity.unavailable-ended'](toWhom);
+      case 'pattern.changed':
+        return m['activity.pattern-changed'](toWhom);
       // That it happened, never the days (ADR-0018 §5, clarification).
       case 'away.added':
         return m['activity.away-added']({ who, actor });
@@ -112,6 +114,8 @@ export function useActivity(data: () => { locale: string; entries: ActivityEntry
       // Whose, never by how much or why (ADR-0018 §5).
       case 'balance.corrected':
         return m['activity.balance-corrected'](toWhom);
+      case 'approval.changed':
+        return m['activity.approval-changed'](toWhom);
       // The task by its name, which every member sees in the task list (ADR-0018 §5, clarification).
       case 'one-off.added':
         return m['activity.one-off-added']({ who, actor, task: entry.task ?? '' });

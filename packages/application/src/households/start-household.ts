@@ -2,6 +2,7 @@ import {
   absences,
   activityLog,
   announceChange,
+  availabilityPatterns,
   households,
   inHousehold,
   members,
@@ -178,10 +179,17 @@ async function setBeforeStart(tx: Transaction): Promise<SetBeforeStart> {
     .select({ id: absences.id })
     .from(absences)
     .where(eq(absences.memberId, members.id));
+  const pattern = tx
+    .select({ id: availabilityPatterns.id })
+    .from(availabilityPatterns)
+    // Not one that was removed again: it ended.
+    .where(
+      and(eq(availabilityPatterns.memberId, members.id), isNull(availabilityPatterns.lastDay)),
+    );
   const daysAway = await tx
     .select({ id: members.id })
     .from(members)
-    .where(and(isNull(members.accountId), exists(absence)))
+    .where(and(isNull(members.accountId), or(exists(absence), exists(pattern))))
     .orderBy(asc(members.id));
   // Not one removed again since; the mark has done its work for anyone.
   const corrected = await tx

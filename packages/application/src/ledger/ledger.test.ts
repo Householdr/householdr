@@ -306,6 +306,21 @@ describe('settlePlanWeek (ADR-0002 §1, §7)', () => {
     expect(changed.Robin).toBeCloseTo(-112, 9);
   });
 
+  it('counts the days a member is usually here as they were, a change from its own day (ADR-0005 §2)', async () => {
+    const time = (iso: string) => Temporal.PlainTime.from(iso);
+    const h = await household();
+    // Until Wednesday always here; from Thursday, only on Mondays to Wednesdays: 3 days of 7.
+    await h.usually(
+      h.alex,
+      { kind: 'days', days: [1, 2, 3], from: time('00:00'), to: time('00:00') },
+      '2026-10-15',
+    );
+    await settle(h);
+    const changed = await changes(h);
+    expect(changed.Alex).toBeCloseTo(-48, 9);
+    expect(changed.Robin).toBeCloseTo(-112, 9);
+  });
+
   it('counts a task carried over but done before the next week began in its own week only', async () => {
     const h = await plannedHousehold(db);
     // Every other Wednesday from 14 October: week 2's draft, on Saturday, carries it over.

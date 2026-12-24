@@ -50,13 +50,13 @@ export const load = (async ({ locals, url, cookies }) => {
   const { firstPlan } = result;
   // The first round of the comparison game: their own until they finish or skip it, and those of
   // children without an account, for heads (ADR-0007 §4).
-  const rounds = locals.flags['first-comparisons'] ? await firstRounds(context) : null;
+  const rounds = await firstRounds(context);
   return {
     name: result.name,
     live: ['household'] satisfies ChangeType[],
     members: result.members.map(({ invitationExpiresAt, ...member }) => ({
       ...member,
-      firstRound: rounds?.children.find(({ child }) => child === member.id) ?? null,
+      firstRound: rounds.children.find(({ child }) => child === member.id) ?? null,
       invitationDaysLeft: invitationExpiresAt ? daysUntil(now, invitationExpiresAt) : null,
     })),
     mayAddMembers: result.mayAddMembers,
@@ -91,7 +91,7 @@ export const load = (async ({ locals, url, cookies }) => {
     // Right after a head restored it (ADR-0012 §6).
     restored: url.searchParams.has('restored'),
     you: context.member.id,
-    firstRound: rounds?.offered ?? false,
+    firstRound: rounds.offered,
     // Null for a child, and without entries: the page then has no link to them (ADR-0032).
     whatsNew:
       locals.session &&

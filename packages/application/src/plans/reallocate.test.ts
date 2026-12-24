@@ -178,6 +178,20 @@ describe('re-allocation when a member can’t (ADR-0005 §3)', () => {
     expect(await h.plan(week)).toEqual(before);
   });
 
+  it('gives nothing to someone who normally isn’t here then (ADR-0005 §2)', async () => {
+    const h = await published();
+    const time = (iso: string) => Temporal.PlainTime.from(iso);
+    // Robin is here on Mondays only, and it is Thursday.
+    await h.usually(
+      h.robin,
+      { kind: 'days', days: [1], from: time('00:00'), to: time('00:00') },
+      '2026-10-01',
+    );
+    const before = await h.plan(week);
+    expect(await cant(h, '2026-10-11')).toEqual({ ok: true });
+    expect(await h.plan(week)).toEqual(before);
+  });
+
   it('moves nothing in a plan that isn’t published yet, or another week’s', async () => {
     const h = await plannedHousehold(db, { started: week, startedNow: true });
     await h.task('Dishes', 20, 'daily', '2026-10-08');

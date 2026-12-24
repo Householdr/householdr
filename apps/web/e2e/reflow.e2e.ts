@@ -30,7 +30,6 @@ for (const [language, locale] of [
       'two-factor': true,
       walkthrough: true,
       'push-notifications': true,
-      'first-comparisons': true,
     });
     await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: locale, url: baseURL }]);
     await accounts.addSecondFactor(account.email);
