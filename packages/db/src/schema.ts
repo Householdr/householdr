@@ -92,8 +92,9 @@ export const households = pgTable(
      */
     setupStep: smallint().$type<SetupStep>().notNull().default(2),
     /**
-     * When it closed, as the last adult with an account left: nobody can open it any more, and
-     * nothing is planned or sent for it (ADR-0018 §2, clarification). None while it is open.
+     * When it closed, as the last adult with an account left or all its heads agreed to delete it:
+     * nobody can open it any more, and nothing is planned or sent for it (ADR-0018 §2, ADR-0012 §6,
+     * clarifications). None while it is open.
      */
     closedAt: timestamp({ withTimezone: true }),
     /** When plans are drafted and published: hours before the week starts (ADR-0006 §2). */
@@ -204,6 +205,12 @@ export const members = pgTable(
      */
     namedHead: boolean().notNull().default(false),
     /**
+     * Whether this head agreed to delete the household: it closes once every head it has now did
+     * (ADR-0012 §6, clarification). It stays while the household is closed, for those who can restore
+     * it, and goes once the deletion is cancelled or they are no longer head.
+     */
+    agreedToDelete: boolean().notNull().default(false),
+    /**
      * From when their next morning e-mail may list the day's reminders (ADR-0014 §5,
      * clarification): the start of the day after the last was decided, or a few minutes on if it
      * failed; none until the first is planned, nor while reminders aren't released. Never when one
@@ -249,6 +256,11 @@ export const members = pgTable(
     check(
       'members_named_head',
       sql`not ${t.namedHead} or (${t.role} = 'head' and ${t.leftAt} is null)`,
+    ),
+    // Only a current head agrees to delete the household.
+    check(
+      'members_agreed_to_delete',
+      sql`not ${t.agreedToDelete} or (${t.role} = 'head' and ${t.leftAt} is null)`,
     ),
   ],
 );
@@ -563,7 +575,11 @@ export type ActivityAction =
    */
   | 'swap.proposed'
   /** A head accepted or declined a swap for its subject, a profile without an account. */
-  | 'swap.answered';
+  | 'swap.answered'
+  /** A head started deleting the household, confirmed it, or cancelled it (ADR-0012 §6). */
+  | 'deletion.started'
+  | 'deletion.confirmed'
+  | 'deletion.cancelled';
 
 /** The actions whose entries name the task they were about, by its name (ADR-0018 §5). */
 const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given',
@@ -685,7 +701,7 @@ export const activityLog = pgTable(
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
         'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
-        'approval.changed')`,
+        'deletion.started', 'deletion.confirmed', 'deletion.cancelled', 'approval.changed')`,
     ),
     // The actions about a task name it, and only they.
     check(
@@ -1247,6 +1263,11 @@ export const assignments = pgTable(
     memberId: uuid(),
     /** Points: the task's minutes times the member's burden (ADR-0001 §5). */
     cost: doublePrecision(),
+    /**
+     * Once swapped, the cost it had before its first swap, which is still what the week's settlement
+     * charges: swaps don't change what anyone owes (ADR-0002 §1, §5). Shown to nobody.
+     */
+    chargedCost: doublePrecision(),
     reason: text().$type<Reason>(),
     unassignedCause: text().$type<UnassignedCause>(),
     /**
@@ -1295,6 +1316,7 @@ export const assignments = pgTable(
           and ${t.unassignedCause} is not null)`,
     ),
     check('assignments_cost', sql`${t.cost} >= 0`),
+    check('assignments_charged_cost', sql`${t.chargedCost} >= 0`),
     check(
       'assignments_reason',
       sql`${t.reason} in ('bound', 'assigned by head', 'linked', 'only eligible member',
@@ -1647,7 +1669,7 @@ export const notifications = pgTable(
       .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'reminder.due')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'reminder.due')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
     // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,
