@@ -167,7 +167,7 @@
                 checked={choice.checked}
                 class="size-5 shrink-0 accent-primary"
               />
-              <span class="wrap-break-word">{choice.name}</span>
+              <span class="min-w-0 wrap-break-word">{choice.name}</span>
             </label>
           {/each}
         </fieldset>
@@ -234,7 +234,7 @@
                 required
                 class="size-5 shrink-0 accent-primary"
               />
-              <span class="wrap-break-word">{choice.name}</span>
+              <span class="min-w-0 wrap-break-word">{choice.name}</span>
             </label>
           {/each}
         </fieldset>

@@ -22,6 +22,7 @@ for (const [language, locale] of [
   }) => {
     // Some forty pages.
     test.slow();
+    // Add a new release flag here, so its pages are checked too.
     await forceFlags(context, baseURL, {
       'sign-in': true,
       onboarding: true,
@@ -36,7 +37,8 @@ for (const [language, locale] of [
     const started = await accounts.addHousehold(account.email, 'Elm Street');
     const other = { ...account, email: `other-${account.email}` };
     await accounts.add(other);
-    await accounts.addMember(other.email, started, 'Noor');
+    // A name that can't wrap between words, wherever the pages show it.
+    await accounts.addMember(other.email, started, 'Vandenbrouckevanhoutte');
     for (const id of [setup, started]) await accounts.addProfile(id, 'Alex');
     await accounts.addTask(started, {
       name: 'Vuilnisbakken buitenzetten',

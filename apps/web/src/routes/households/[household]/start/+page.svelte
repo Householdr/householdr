@@ -57,7 +57,7 @@
                 aria-describedby="{option.id}-hint"
                 class="size-5 shrink-0 accent-primary"
               />
-              <span class="wrap-break-word">{option.label}</span>
+              <span class="min-w-0 wrap-break-word">{option.label}</span>
             </label>
             <p id="{option.id}-hint" class="ps-8 text-sm text-muted-foreground">{option.hint}</p>
           </div>

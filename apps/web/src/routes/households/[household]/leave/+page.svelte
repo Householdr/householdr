@@ -63,7 +63,7 @@
                 checked={successor === option.value}
                 class="size-5 shrink-0 accent-primary"
               />
-              <span class="wrap-break-word">{option.label}</span>
+              <span class="min-w-0 wrap-break-word">{option.label}</span>
             </label>
           {/each}
           <p class="mt-2 text-sm text-muted-foreground">{leave.naming}</p>
@@ -87,7 +87,7 @@
                 checked={chosen === option.value}
                 class="size-5 shrink-0 accent-primary"
               />
-              <span class="wrap-break-word">{option.label}</span>
+              <span class="min-w-0 wrap-break-word">{option.label}</span>
             </label>
           {/each}
           <p id="shown-as-hint" class="mt-2 text-sm text-muted-foreground">
