@@ -1,4 +1,5 @@
 import { clockTime } from '#lib/intl.js';
+import { managedChannelChoices } from '@householdr/domain';
 import { m } from '#lib/paraglide/messages.js';
 import type {
   ChannelChoice,
@@ -76,9 +77,15 @@ export function useNotificationSettings(locale: string) {
     emailFallback: m['notification-settings.invalid-fallback'],
   };
 
+  /** The same, for a child's managed account, which gets no e-mail (ADR-0014 §3). */
+  const childsChannels = channels.filter(({ value }) =>
+    managedChannelChoices.some((choice) => choice === value),
+  );
+
   return {
     categories,
     channels,
+    childsChannels,
     /** A channel in words, such as “Only in the app”. */
     channelName: (choice: ChannelChoice) => channelNames[choice](),
     /** A time of day, `HH:MM`, such as “21:30” or “9:30 PM”. */

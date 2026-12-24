@@ -190,6 +190,11 @@ messages, re-engagement nudges ("we miss you"), and promotional **push** notific
 > **e-mail fallback** (§5) is on until the member turns it off. **Push** is turned on and off for
 > the device in hand on the same page, where the browser can (§7, clarification).
 
+> **Clarification (2026-12-24):** for a child's **managed account**, everything starts as **only in
+> the app**. A guardian chooses push or only the app for each category a child can get, and the quiet
+> hours, on a page of their own; every guardian of the child can. **Push on a device** is still turned
+> on and off on that device, by the child too, as only its browser can.
+
 ### 4. Timing: quiet hours and limits
 
 - **Quiet hours**, default **21:30 to 07:30**, adjustable per member. Push notifications that fall

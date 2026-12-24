@@ -107,6 +107,13 @@
         </ul>
       {/if}
       <p role="status" class="empty:-mb-4">{children.statusOf(child.id)}</p>
+      <a
+        href={resolve('/children/[child]/notifications', { child: child.id })}
+        aria-describedby="child-{child.id}"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['notification-settings.title']()}
+      </a>
     </section>
   {/each}
 

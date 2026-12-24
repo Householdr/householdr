@@ -39,6 +39,11 @@ export type AccountAction =
   /** ADR-0014 §3, ADR-0010 §7. */
   | 'account.notifications'
   /**
+   * Turn push on or off for the device in hand, which only whoever holds it can, a child too
+   * (ADR-0014 §3, §7, clarifications).
+   */
+  | 'device.push'
+  /**
    * Download the account's data (ADR-0012 §6, ADR-0018 §2). Nobody downloads a managed account's: it
    * says more than its guardians may see (ADR-0012 §6, clarification).
    */
@@ -66,6 +71,7 @@ export function canForAccount(who: SignedIn, action: AccountAction, account: Acc
     case 'account.passkeys':
       return self || forManaged;
     case 'account.details':
+    case 'device.push':
       return self;
     case 'account.signIn':
     case 'account.export':
