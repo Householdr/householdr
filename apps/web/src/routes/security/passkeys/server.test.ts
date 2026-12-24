@@ -50,7 +50,7 @@ const on = {
   'first-comparisons': false,
   'household-deletion': false,
   'household-baseline': false,
-  'live-updates': false,
+  'live-updates': true,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,

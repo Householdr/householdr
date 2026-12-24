@@ -52,7 +52,7 @@ const on = {
   'first-comparisons': false,
   'household-deletion': false,
   'household-baseline': false,
-  'live-updates': false,
+  'live-updates': true,
 };
 let next = 0;
 

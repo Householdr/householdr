@@ -5650,6 +5650,26 @@
     "note": "For children, under a heading that says it is about iPhones and iPads.",
     "needsReview": ["nl"]
   },
+  "live.done": {
+    "note": "Announced to screen readers only, on the open plan, when someone else marks a task done. {task} is its name, {doers} one or more names, or “you” when someone marked it done for the reader.",
+    "needsReview": ["nl"]
+  },
+  "live.done-several": {
+    "note": "As live.done, for several tasks at once, so {count} is always 2 or more.",
+    "needsReview": ["nl"]
+  },
+  "live.plan-changed": {
+    "note": "Announced to screen readers only, on the open plan, when a plan was published, or tasks changed hands, were added or went. Never what, why or whose doing it was (ADR-0019 §1).",
+    "needsReview": ["nl"]
+  },
+  "live.waiting": {
+    "note": "In a bar at the bottom of an open page, while someone fills in a form on it, has a choice open or has the pointer on a list, when something on it changed or may have (ADR-0019 §4).",
+    "needsReview": ["nl"]
+  },
+  "live.load": {
+    "note": "Button in that bar, which loads the page anew without what was filled in.",
+    "needsReview": ["nl"]
+  },
   "correct-balance.page-title": {
     "note": "Browser tab title of the page where a head corrects a member's balance (ADR-0002 §7). Householdr is the product name, not translated.",
     "needsReview": ["nl"]
