@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import {
   accountExport,
   agreeToDeletion,
@@ -65,6 +66,7 @@ const respond = (
   cookies: Record<string, string> = {},
   route: string | null = '/',
   params: Record<string, string> = {},
+  set = vi.fn(),
 ) => {
   const request = new Request('https://householdr.example.org/', { headers });
   return hook({
@@ -74,7 +76,7 @@ const respond = (
       route: { id: route },
       params,
       locals,
-      cookies: { get: (name: string) => cookies[name], set: vi.fn() },
+      cookies: { get: (name: string) => cookies[name], set },
     } as unknown as RequestEvent,
     resolve: async (_event, options?: ResolveOptions) => {
       const html = (await options?.transformPageChunk?.({ html: page, done: true })) ?? page;
@@ -288,6 +290,41 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     expect(locals.session).toBeNull();
   });
 
+  it('sets the cookie again once a day while a session is used, and clears it once it ended (ADR-0010 §6)', async () => {
+    const [email, password] = ['alex@example.org', 'correct horse battery staple'];
+    await createTestAccount(test.context.auth, { email, password });
+    const client = { address: '192.0.2.1', userAgent: null };
+    const result = await signInWithPassword(test.context, { email, password }, client);
+    const cookie = result.ok ? result.cookies[0] : undefined;
+    if (!cookie) throw new Error('Not signed in');
+    const locals = {} as App.Locals;
+    const cookiesSet = async () => {
+      const set = vi.fn();
+      const received = { [sessionCookie]: cookie.value };
+      await respond(authenticate, { cookie: sent(cookie) }, locals, received, '/', {}, set);
+      return set.mock.calls;
+    };
+    expect(await cookiesSet()).toEqual([]);
+    const { $client } = test.context.db;
+    const { id } = locals.session ?? {};
+    // As if it was last extended two days ago.
+    await $client.query(
+      "update auth.sessions set expires_at = expires_at - interval '2 days' where id = $1",
+      [id],
+    );
+    const days30 = 30 * 24 * 60 * 60;
+    expect(await cookiesSet()).toEqual([
+      [sessionCookie, cookie.value, expect.objectContaining({ maxAge: days30, path: '/' })],
+    ]);
+    await $client.query('delete from auth.sessions where id = $1', [id]);
+    expect(await cookiesSet()).toContainEqual([
+      sessionCookie,
+      '',
+      expect.objectContaining({ maxAge: 0, path: '/' }),
+    ]);
+    expect(locals.session).toBeNull();
+  });
+
   it('is no one without a cookie, or with one that isn’t a session', async () => {
     const locals = {} as App.Locals;
     await respond(authenticate, {}, locals);
@@ -315,21 +352,7 @@ describe('the guard (ADR-0017 §2)', () => {
   };
 
   it('sends a request without a session to the sign-in page, on every route but the open ones', async () => {
-    for (const route of [
-      '/security',
-      '/security/passkeys',
-      '/security/passkeys/confirm',
-      // A new address is confirmed by its own account, signed in.
-      '/change-email/[token]',
-      '/change-email',
-      // Only the account itself downloads its data (ADR-0012 §6, clarification).
-      '/account',
-      '/account/export',
-      '/paused',
-    ]) {
-      expect(await outcome(signedOut, route)).toBe('→ /sign-in');
-    }
-    for (const route of [
+    const open = [
       '/sign-in',
       '/sign-in/passkey/options',
       '/sign-in/passkey',
@@ -357,8 +380,16 @@ describe('the guard (ADR-0017 §2)', () => {
       '/unsubscribe/[token]',
       '/unsubscribe',
       '/.well-known/security.txt',
-    ]) {
-      expect(await outcome(signedOut, route)).toBe(200);
+    ];
+    // Every folder of the routes with a page or an endpoint, so a new one is asked for too.
+    const routes = readdirSync(new URL('./routes', import.meta.url), { recursive: true })
+      .map((file) => `/${String(file)}`)
+      .filter((file) => /\/\+(page|server)\.[^/]*$/.test(file))
+      .map((file) => file.replace(/\/\+[^/]*$/, '') || '/');
+    expect(routes).toEqual(expect.arrayContaining(open));
+    for (const route of routes) {
+      const expected = open.includes(route) ? 200 : '→ /sign-in';
+      expect(await outcome(signedOut, route), route).toBe(expected);
     }
   });
 

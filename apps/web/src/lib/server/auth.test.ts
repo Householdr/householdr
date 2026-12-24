@@ -60,6 +60,32 @@ describe('authContext (ADR-0008 §13)', () => {
     ).rejects.toThrow('Set TOTP_ENCRYPTION_KEY_CURRENT to a version in TOTP_ENCRYPTION_KEYS');
   });
 
+  it('looks new passwords up among leaked ones unless told not to (ADR-0010 §2)', async () => {
+    const { url, close } = await serverDatabase();
+    const settings = {
+      DATABASE_URL: url,
+      ORIGIN: 'https://householdr.example.org',
+      SESSION_SECRET: 'a-secret-of-at-least-32-characters',
+    };
+    try {
+      for (const [setting, looksUp] of [
+        [undefined, true],
+        ['true', true],
+        ['false', false],
+      ] as const) {
+        // The app keeps its first context: each setting starts the app anew.
+        vi.resetModules();
+        const app = await import('./auth');
+        const context = await app.authContext({ ...settings, BREACHED_PASSWORD_CHECK: setting });
+        expect(context.checkBreach !== undefined).toBe(looksUp);
+        await context.queue.stop();
+        await context.db.$client.end();
+      }
+    } finally {
+      await close();
+    }
+  });
+
   it('logs a connection that breaks and an error of the queue, and goes on (CODE-3)', async () => {
     const { url, close } = await serverDatabase();
     const name = crypto.randomUUID();
