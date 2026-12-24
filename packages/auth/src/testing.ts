@@ -140,8 +140,8 @@ export async function addTestChild(
   db: Database,
   householdId: string,
   guardians: readonly string[] = [],
+  birthDate = '2014-03-02',
 ) {
-  const birthDate = '2014-03-02';
   const accountId = await managedTestAccount(db, { birthDate, guardians });
   await inHousehold(db, householdId, (tx) =>
     tx.insert(members).values({ householdId, name: 'Mia', role: 'child', birthDate, accountId }),
@@ -425,7 +425,7 @@ export async function testAccounts(url: string) {
         .where(eq(accounts.email, guardian));
       if (!account) throw new Error('No such account');
       const child = household
-        ? await addTestChild(db, household, [account.id])
+        ? await addTestChild(db, household, [account.id], birthDate)
         : await managedTestAccount(db, { guardians: [account.id], birthDate });
       for (const browser of browsers) {
         const { session } = await testSessionOf(auth, child);
