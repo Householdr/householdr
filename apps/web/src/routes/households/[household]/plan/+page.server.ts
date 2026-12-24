@@ -132,6 +132,14 @@ const field = (form: FormData, name: string) => {
 };
 
 /**
+ * Refuses a completion kept while there was no connection, if someone else is signed in by the time
+ * it is sent: `by` is the member who made it (ADR-0019 §7, clarification).
+ */
+function madeBy(form: FormData, member: string) {
+  if (form.has('by') && field(form, 'by') !== member) error(403);
+}
+
+/**
  * What completing occurrence `occurrence` came to, for the page to show next to it. Whether to ask
  * the member how it was, which only this answer to their own form says (ADR-0003 §3b). Who did it
  * already, if someone did; whom its task's rules keep it from; why else it can't be done: closed,
@@ -285,6 +293,7 @@ export const actions = {
   complete: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
+    madeBy(form, context.member.id);
     const occurrence = field(form, 'occurrence');
     return completed(context, occurrence, await completeOccurrence(context, { occurrence }));
   },
@@ -293,6 +302,7 @@ export const actions = {
   completeBy: async ({ locals, request }) => {
     const context = await householdContext(locals);
     const form = await request.formData();
+    madeBy(form, context.member.id);
     const occurrence = field(form, 'occurrence');
     const doers = form.getAll('doer').filter((doer) => typeof doer === 'string');
     const result = await completeOccurrence(context, { occurrence, doers });

@@ -246,13 +246,13 @@
             </p>
           </div>
           {#if device.current}
-            <form method="POST" action="?/signOut" use:enhance>
+            <form method="POST" action="?/signOut" data-send-anyway use:enhance>
               <Button type="submit" variant="outline" aria-describedby="device-{device.id}">
                 {m['security.sign-out']()}
               </Button>
             </form>
           {:else}
-            <form method="POST" action="?/signOutDevice" use:enhance={keepFocus}>
+            <form method="POST" action="?/signOutDevice" data-send-anyway use:enhance={keepFocus}>
               <input type="hidden" name="session" value={device.id} />
               <Button type="submit" variant="outline" aria-describedby="device-{device.id}">
                 {m['security.sign-out']()}
@@ -263,7 +263,7 @@
       {/each}
     </ul>
     {#if data.devices.some((device) => !device.current)}
-      <form method="POST" action="?/signOutOthers" use:enhance={keepFocus}>
+      <form method="POST" action="?/signOutOthers" data-send-anyway use:enhance={keepFocus}>
         <Button type="submit" variant="outline">{m['security.sign-out-others']()}</Button>
       </form>
     {/if}

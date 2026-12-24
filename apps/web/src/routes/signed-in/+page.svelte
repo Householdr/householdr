@@ -22,7 +22,7 @@
   <section aria-labelledby="not-you" class="flex flex-col gap-4">
     <h2 id="not-you" class="text-lg font-semibold">{m['signed-in.not-you']()}</h2>
     <p>{m['signed-in.not-you-intro']()}</p>
-    <form method="POST" action={resolve('/security?/signOut')} use:enhance>
+    <form method="POST" action={resolve('/security?/signOut')} data-send-anyway use:enhance>
       <Button type="submit" variant="outline" class="w-full">{m['security.sign-out']()}</Button>
     </form>
   </section>

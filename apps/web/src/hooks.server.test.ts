@@ -180,6 +180,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
     await respond(flag, {}, locals);
     expect(locals.flags).toEqual({
       'child-approval': false,
+      'offline-completions': false,
       'live-updates': true,
       'push-notifications': true,
       'morning-email': true,
@@ -192,6 +193,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
     await respond(flag, {}, locals, { 'test-flags': 'reminders=off' });
     expect(locals.flags).toEqual({
       'child-approval': false,
+      'offline-completions': false,
       'live-updates': true,
       'push-notifications': true,
       'morning-email': true,

@@ -18,6 +18,7 @@
   let {
     item,
     submit,
+    takeBack,
     skipFeedback,
   }: {
     item: ShownItem;
@@ -26,6 +27,8 @@
      * that is there once it went through (UI-7).
      */
     submit?: (...targets: string[]) => SubmitFunction;
+    /** Takes back that `occurrence` was marked done without a connection, then moves the focus. */
+    takeBack: (occurrence: string, ...targets: string[]) => Promise<void>;
     /** Takes away the question how it was, then moves the focus as `submit` does (UI-7). */
     skipFeedback?: (completion: string, ...targets: string[]) => void;
   } = $props();
@@ -58,6 +61,7 @@
       <form
         method="POST"
         action={check.action === 'undo' ? '?/undo' : '?/complete'}
+        data-send-anyway={check.action === 'undo' ? undefined : ''}
         use:enhance={submit(...(check.action === 'undo' ? afterUndo : afterDone))}
       >
         <input type="hidden" name="occurrence" value={item.occurrence} />
@@ -148,6 +152,24 @@
     {/if}
   {/if}
 
+  {#if item.waiting}
+    {#if !item.waiting.sent}
+      <p class="font-medium wrap-break-word">{m['plan.waiting']()}</p>
+    {/if}
+    {#if item.waiting.undo}
+      <Button
+        id="{key}-undo"
+        type="button"
+        variant="outline"
+        class="self-start"
+        aria-label={item.waiting.undo}
+        onclick={() => takeBack(item.occurrence, ...afterUndo, `${key}-undo`)}
+      >
+        {m['plan.undo']()}
+      </Button>
+    {/if}
+  {/if}
+
   {#if item.feedback && submit}
     {@const { completion, question } = item.feedback}
     <!-- Optional, and only right after doing it: it is gone once the page is opened again
@@ -197,6 +219,7 @@
       <form
         method="POST"
         action="?/completeBy"
+        data-send-anyway
         use:enhance={submit(...afterDone)}
         class="flex flex-col gap-4 pt-2"
       >
