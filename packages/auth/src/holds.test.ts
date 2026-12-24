@@ -150,7 +150,7 @@ const changes: Record<string, () => Promise<Person & { change: () => Promise<{ o
 /** What an account holds of what the changes write. */
 const held = async (accountId: string) => {
   const { rows } = await context.db.$client.query<Record<string, unknown>>(
-    `select a.email, a.two_factor_enabled, c.password, t.secret, t.backup_codes, t.verified,
+    `select a.email, a.two_factor_enabled, c.password, t.secret, t.verified,
       array(select p.id from auth.passkeys p where p.user_id = a.id) as passkeys,
       array(select e.kind from auth.account_emails e where e.account_id = a.id) as emails,
       array(select v.id from auth.verifications v where v.purpose = 'email-change'
@@ -164,12 +164,20 @@ const held = async (accountId: string) => {
   return rows;
 };
 
+/** The recovery codes an account has left, as stored. */
+const codesOf = async (accountId: string) => {
+  const { rows } = await context.db.$client.query<{ hash: string }>(
+    'select hash from auth.recovery_codes where account_id = $1',
+    [accountId],
+  );
+  return rows.map(({ hash }) => hash);
+};
+
 describe.each(Object.entries(changes))('%s', (_, prepared) => {
   it('needs the session it was asked from until it is made', async () => {
     const { session, change } = await prepared();
     const before = await held(session.accountId);
-    // A recovery code given as the factor is used up whatever comes of the change.
-    const kept = (rows: typeof before) => rows.map((row) => ({ ...row, backup_codes: null }));
+    const codes = await codesOf(session.accountId);
     const ending = await context.db.$client.connect();
     let changing;
     try {
@@ -184,7 +192,11 @@ describe.each(Object.entries(changes))('%s', (_, prepared) => {
       ending.release(true);
     }
     expect(await changing).toMatchObject({ ok: false });
-    expect(kept(await held(session.accountId))).toEqual(kept(before));
+    expect(await held(session.accountId)).toEqual(before);
+    // At most one is gone: one given as the factor is used up whatever comes of the change.
+    const left = await codesOf(session.accountId);
+    expect(codes).toEqual(expect.arrayContaining(left));
+    expect(left.length).toBeGreaterThanOrEqual(codes.length - 1);
   });
 
   it('is made if the session stays after all', async () => {

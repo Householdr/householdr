@@ -169,8 +169,8 @@ describe('the shares page (ADR-0001 §4, ADR-0018 §4)', () => {
 });
 
 describe('temporary shares on the shares page (ADR-0001 §4, clarifications)', () => {
-  /** A week's days from a year on, which any test's today allows. */
-  const ahead = (days: number) => Temporal.Now.plainDateISO('Europe/Brussels').add({ days });
+  /** The day so many days after today: the test clock reads Thursday 8 October 2026. */
+  const ahead = (days: number) => Temporal.PlainDate.from('2026-10-08').add({ days });
 
   it('adds one and removes it, and says so', async () => {
     const head = await headOf();

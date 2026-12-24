@@ -81,6 +81,32 @@ const window = (h: PlannedHousehold, task: string, date: string, start: string, 
       .where(eq(assignments.occurrenceId, row.occurrence));
   });
 
+/** Adds Sam, an adult who joined before the plan was drafted, and returns their id. */
+const withSam = async (h: PlannedHousehold) => {
+  const [sam] = await h.inIt((tx) =>
+    tx
+      .insert(members)
+      .values({
+        householdId: h.householdId,
+        name: 'Sam',
+        role: 'adult',
+        joinedAt: new Date('2026-10-01T00:00:00Z'),
+      })
+      .returning({ id: members.id }),
+  );
+  if (!sam) throw new Error('No Sam');
+  return sam.id;
+};
+
+/** The points each member has in this week's plan, by name. */
+const loads = async (h: PlannedHousehold) => {
+  const points = new Map<string, number>();
+  for (const row of (await h.plan(week))?.rows ?? []) {
+    if (row.member) points.set(row.member, (points.get(row.member) ?? 0) + (row.cost ?? 0));
+  }
+  return Object.fromEntries(points);
+};
+
 const cant = (h: PlannedHousehold, lastDay: string) =>
   reportUnavailable(h.adult, { member: h.alex, lastDay });
 
@@ -204,18 +230,7 @@ describe('re-allocation when a member can’t (ADR-0005 §3)', () => {
 
   it('counts what everyone has in the plan already, by the allocator’s usual rule', async () => {
     const h = await published();
-    const [sam] = await h.inIt((tx) =>
-      tx
-        .insert(members)
-        .values({
-          householdId: h.householdId,
-          name: 'Sam',
-          role: 'adult',
-          joinedAt: new Date('2026-10-01T00:00:00Z'),
-        })
-        .returning({ id: members.id }),
-    );
-    if (!sam) throw new Error('No Sam');
+    await withSam(h);
     // Robin has the windows already; Sam, nothing.
     await h.inIt(async (tx) => {
       const plan = await h.plan(week);
@@ -227,12 +242,17 @@ describe('re-allocation when a member can’t (ADR-0005 §3)', () => {
         .where(eq(assignments.occurrenceId, windows.occurrence));
     });
     expect(await cant(h, '2026-10-11')).toEqual({ ok: true });
-    const loads = new Map<string, number>();
-    for (const row of (await h.plan(week))?.rows ?? []) {
-      if (row.member) loads.set(row.member, (loads.get(row.member) ?? 0) + (row.cost ?? 0));
-    }
     // 95 points between Robin and Sam, as evenly as whole tasks go.
-    expect(Object.fromEntries(loads)).toEqual({ Robin: 55, Sam: 40 });
+    expect(await loads(h)).toEqual({ Robin: 55, Sam: 40 });
+  });
+
+  it('gives more to a member who is behind, also after a correction (ADR-0002 §3)', async () => {
+    const h = await published();
+    await h.correction(await withSam(h), -200);
+    expect(await cant(h, '2026-10-11')).toEqual({ ok: true });
+    // The plan catches up on a quarter of 200 points, so Sam starts 50 below Robin: Sam gets three
+    // dishes of 20, up to 10 above, Robin the fourth, and Sam, 10 below again, the windows of 15.
+    expect(await loads(h)).toEqual({ Robin: 20, Sam: 75 });
   });
 
   it('gives nothing to someone who joined after the plan was drafted (ADR-0002 §1)', async () => {

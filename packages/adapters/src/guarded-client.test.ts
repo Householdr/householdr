@@ -6,7 +6,7 @@ import {
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { send, type Network, type OutboundRequest } from './guarded-client';
+import { guardedRequest, send, type Network, type OutboundRequest } from './guarded-client';
 import { isPublicAddress } from './public-address';
 
 // A local plain-HTTP server stands in for the internet: the tests swap https for http and let the
@@ -114,6 +114,16 @@ describe('guarded outbound requests (ADR-0017 §6)', () => {
     const result = await send(network({ isAllowed: isPublicAddress }), { url, maxBytes: 100 });
     expect(result).toEqual({ kind: 'failure', reason: 'private-address' });
   });
+
+  it.each(['https://127.0.0.1/', 'https://[::1]/'])(
+    'refuses the private address %s over the network the server uses',
+    async (url) => {
+      expect(await guardedRequest({ url, maxBytes: 100 })).toEqual({
+        kind: 'failure',
+        reason: 'private-address',
+      });
+    },
+  );
 
   describe('redirects', () => {
     function hops() {

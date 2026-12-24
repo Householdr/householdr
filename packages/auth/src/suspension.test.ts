@@ -8,15 +8,22 @@ import {
   verifications,
   type JobQueue,
 } from '@householdr/db';
-import { eq } from 'drizzle-orm';
+import { eq, like, or, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prepareAccountEmail, queueAccountEmail } from './account-emails';
 import type { Cookie } from './cookies';
+import { requestEmailChange } from './email-change';
 import { passkeyChallenge, signInWithPasskey } from './passkey-sign-in';
 import { requestPasswordReset } from './password-reset';
 import { currentSession, sessionCookie } from './sessions';
 import { signInWithPassword } from './sign-in';
-import { deleteOldSuspensions, isSuspended, liftSuspension, suspendAccount } from './suspension';
+import {
+  deleteOldSuspensions,
+  isSuspended,
+  liftSuspension,
+  suspendAccount,
+  useAccount,
+} from './suspension';
 import {
   addTestPasskey,
   createTestAccount,
@@ -83,15 +90,23 @@ const logOf = (id: string) =>
 describe('suspending an account (ADR-0018 §8, clarifications)', () => {
   it('ends its sessions, its links, its unsent e-mails and its data export', async () => {
     const { id, email } = await newAccount();
-    await signedIn(email);
+    const { session } = await signedIn(email);
     await requestPasswordReset(context, { email });
-    const [waiting] = await context.db
+    const change = { email: `new-${String(++next)}@example.org` };
+    await requestEmailChange(context, session, change, testPasswordFactor(password));
+    const waiting = await context.db
       .select({ id: accountEmails.id })
       .from(accountEmails)
-      .where(eq(accountEmails.kind, 'password-reset'));
-    expect(await prepareAccountEmail(context, waiting?.id ?? '')).not.toBeNull();
-    const links = () => context.db.select().from(verifications).where(eq(verifications.value, id));
-    expect(await links()).toHaveLength(1);
+      .where(eq(accountEmails.accountId, id));
+    for (const row of waiting) expect(await prepareAccountEmail(context, row.id)).not.toBeNull();
+    const links = async () =>
+      (
+        await context.db
+          .select({ purpose: verifications.purpose })
+          .from(verifications)
+          .where(or(eq(verifications.value, id), like(verifications.value, `${id} %`)))
+      ).map(({ purpose }) => purpose);
+    expect((await links()).sort()).toEqual(['email-change', 'password-reset']);
     const expiresAt = new Date(context.clock.now().add({ hours: 24 }).epochMilliseconds);
     await context.db.insert(dataExports).values({ accountId: id, file: '{}', expiresAt });
     expect(await suspend(email)).toEqual({ ok: true, accountId: id, effects: [] });
@@ -231,6 +246,15 @@ describe('lifting a suspension', () => {
     expect(await logOf(id)).toHaveLength(2);
   });
 
+  it('leaves no session behind, whenever it started', async () => {
+    const { id, email } = await newAccount();
+    await suspend(email);
+    await context.auth.api.signInEmail({ body: { email, password } });
+    expect(await sessionsOf(id)).toHaveLength(1);
+    expect(await liftSuspension(context, { email })).toMatchObject({ ok: true });
+    expect(await sessionsOf(id)).toEqual([]);
+  });
+
   it('refuses an account that isn’t suspended, or isn’t there', async () => {
     const { email } = await newAccount();
     expect(await liftSuspension(context, { email })).toEqual({
@@ -268,5 +292,57 @@ describe('the operator’s log (ADR-0012 §5, clarification)', () => {
     clock.advance({ hours: 1 });
     await deleteOldSuspensions(at);
     expect(await kept()).toEqual([open.id]);
+  });
+});
+
+describe('the day an account was last used (ADR-0012 §2, §5, clarifications)', () => {
+  const lastUsed = async (id: string) => {
+    const [row] = await context.db
+      .select({ on: accounts.lastUsedOn })
+      .from(accounts)
+      .where(eq(accounts.id, id));
+    return row?.on;
+  };
+  /** An account last used on 1 September 2026, on 8 October at 23:30 in UTC. */
+  const unused = async () => {
+    const { id, email } = await newAccount();
+    await context.db.update(accounts).set({ lastUsedOn: '2026-09-01' }).where(eq(accounts.id, id));
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T23:30:00Z'));
+    return { id, email, clock, using: { ...context, clock } };
+  };
+
+  it('is the day it is used, in UTC, written once', async () => {
+    const { id, clock, using } = await unused();
+    const { id: other } = await unused();
+    const written = async () => {
+      const [row] = await context.db
+        .select({ by: sql<string>`xmin::text` })
+        .from(accounts)
+        .where(eq(accounts.id, id));
+      return row?.by;
+    };
+    expect(await useAccount(using, id)).toBe(true);
+    expect(await lastUsed(id)).toBe('2026-10-08');
+    const first = await written();
+    expect(await useAccount(using, id)).toBe(true);
+    expect(await written()).toBe(first);
+    clock.advance({ minutes: 30 });
+    await Promise.all([useAccount(using, id), useAccount(using, id)]);
+    expect(await lastUsed(id)).toBe('2026-10-09');
+    expect(await lastUsed(other)).toBe('2026-09-01');
+  });
+
+  it('stays while it is suspended, and starts again when that ends', async () => {
+    const { id, email, clock, using } = await unused();
+    await suspend(email, false, using);
+    expect(await useAccount(using, id)).toBe(false);
+    expect(await lastUsed(id)).toBe('2026-09-01');
+    clock.advance({ hours: 90 * 24 });
+    await liftSuspension(using, { email });
+    expect(await lastUsed(id)).toBe('2027-01-06');
+  });
+
+  it('is of no account that is gone', async () => {
+    expect(await useAccount(context, crypto.randomUUID())).toBe(false);
   });
 });

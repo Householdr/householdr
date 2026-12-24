@@ -1,6 +1,6 @@
 import { activityLog, assignments, tasks, type Database } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
-import { eq, isNotNull } from 'drizzle-orm';
+import { eq, inArray, isNotNull } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
 import { householdActivity } from '../households/activity';
@@ -499,6 +499,25 @@ describe('a one-off added once its week has a plan (ADR-0006 §3)', () => {
     await added(h.adult, { ...shelf, duration: 10 });
     const [row] = (await h.plan(week1))?.rows.filter((r) => r.task === 'Fix the shelf') ?? [];
     expect(row?.member).toBe('Robin');
+  });
+
+  it('goes to a member who is behind first, also when they have more to do (ADR-0002 §3)', async () => {
+    const h = await published();
+    // Alex has four of the seven dishes, 80 points, and Robin three, 60.
+    const rows = (await h.plan(week1))?.rows ?? [];
+    const alexs = rows.slice(0, 4).map((row) => row.occurrence);
+    await h.inIt(async (tx) => {
+      await tx.update(assignments).set({ memberId: h.robin });
+      await tx
+        .update(assignments)
+        .set({ memberId: h.alex })
+        .where(inArray(assignments.occurrenceId, alexs));
+    });
+    await h.correction(h.alex, -200);
+    await added(h.adult, shelf);
+    const [row] = (await h.plan(week1))?.rows.filter((r) => r.task === 'Fix the shelf') ?? [];
+    // The plan catches up on a quarter of 200 points: 80 - 50 is less than 60.
+    expect(row).toMatchObject({ member: 'Alex', reason: 'catching up' });
   });
 
   it('is allocated into next week’s draft too, which moves on to a new version', async () => {

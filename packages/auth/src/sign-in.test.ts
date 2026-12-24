@@ -222,6 +222,17 @@ describe('the waits after failures (ADR-0010 §2, clarification)', () => {
     await emailFailures(6, account.email);
   });
 
+  it('count a failure until 24 hours after the last', async () => {
+    const { email } = await newAccount();
+    await emailFailures(6, email);
+    context.clock.advance({ hours: 23, seconds: 3599 });
+    expect(await signIn(email, 'wrong')).toMatchObject({ error: 'incorrect' });
+    // The 7th: it waits longer than the 6th did.
+    expect(await signIn(email, 'wrong')).toEqual({ ok: false, error: 'wait', until: later(2) });
+    context.clock.advance({ hours: 24 });
+    await emailFailures(6, email);
+  });
+
   it('start after 20 failures from an IP address, across e-mail addresses', async () => {
     await networkFailures(21);
     expect(await signIn('another@example.org', 'wrong')).toEqual({

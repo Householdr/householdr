@@ -13,6 +13,7 @@ import {
   households,
   startedHouseholds,
   swaps,
+  temporaryShares,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { and, asc, eq, isNull } from 'drizzle-orm';
@@ -242,7 +243,7 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     expect(change.get(h.alex)).toBeCloseTo((-80 * 2.75) / 98.75, 6);
   });
 
-  it('removes their answers, and their days away once no settlement needs them', async () => {
+  it('removes their answers, and their days away and temporary shares once no settlement needs them', async () => {
     const h = await published();
     const [harder, easier] = [
       await h.task('Windows', 15, 'weekly', '2026-10-09'),
@@ -269,6 +270,11 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
       '2026-10-01',
     );
     const patterns = () => h.inIt((tx) => tx.select().from(availabilityPatterns));
+    // One that counts this week, and one that starts later.
+    await h.temporaryShare(h.alex, '2026-10-07', '2026-10-14', 50);
+    await h.temporaryShare(h.alex, '2026-10-19', '2026-10-25', 50);
+    const shares = () =>
+      h.inIt((tx) => tx.select({ first: temporaryShares.firstDay }).from(temporaryShares));
     expect(await reportUnavailable(h.adult, { member: h.alex, lastDay: '2026-10-08' })).toEqual({
       ok: true,
     });
@@ -283,11 +289,13 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
     expect(await days()).toEqual([{ first: '2026-10-05' }, { first: '2026-10-08' }]);
     expect(await h.inIt((tx) => tx.select().from(unavailabilities))).toHaveLength(1);
     expect(await patterns()).toHaveLength(1);
+    expect(await shares()).toEqual([{ first: '2026-10-07' }]);
     h.clock.advance({ hours: 96 });
     await settlePlanWeek(h.scheduler, { week: thisWeek });
     expect(await days()).toEqual([]);
     expect(await h.inIt((tx) => tx.select().from(unavailabilities))).toEqual([]);
     expect(await patterns()).toEqual([]);
+    expect(await shares()).toEqual([]);
   });
 
   it('keeps the record of someone who added a one-off task, without other history', async () => {

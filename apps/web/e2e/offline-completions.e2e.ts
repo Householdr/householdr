@@ -381,6 +381,34 @@ test('a task whose answer is lost waits too', async ({ page, context, accounts, 
   await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
 });
 
+test('a task is sent soon, also when the first try after the connection is back fails', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await open(page, `/households/${id}/plan`);
+  await context.setOffline(true);
+  await box(page, 'Dishes').click();
+  await expect(itemOf(page, 'Dishes')).toContainText(waits);
+
+  // The browser says that there is a connection a moment before requests get through.
+  await page.route('**/plan?/complete', (route) => route.abort('internetdisconnected'), {
+    times: 1,
+  });
+  const failed = page.waitForEvent('requestfailed', (request) =>
+    request.url().endsWith('/plan?/complete'),
+  );
+  await context.setOffline(false);
+  await failed;
+  await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+});
+
 test('live updates load the plan only once nothing waits to be sent any more', async ({
   page,
   browser,

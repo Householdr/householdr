@@ -16,6 +16,7 @@ import {
 const zone = fc.constantFrom('Europe/Brussels', 'Europe/Lisbon', 'Europe/Helsinki', 'UTC');
 const minutes = fc.integer({ min: 0, max: 24 * 60 - 1 });
 const timeOf = (m: number) => Temporal.PlainTime.from({ hour: Math.floor(m / 60), minute: m % 60 });
+const minuteOf = ({ hour, minute }: Temporal.PlainTime) => hour * 60 + minute;
 const quiet = fc
   .tuple(minutes, minutes)
   .filter(([start, end]) => start !== end)
@@ -32,8 +33,11 @@ describe('pushTime invariants (ADR-0014 §4, clarification)', () => {
         const sent = pushTime(at, hours, timeZone);
         expect(Temporal.Instant.compare(sent, at)).toBeGreaterThanOrEqual(0);
         expect(sent.since(at).total('hours')).toBeLessThan(25);
-        // Sending then needs no more waiting.
-        expect(pushTime(sent, hours, timeZone)).toEqual(sent);
+        // By the clock on the wall there; quiet hours that pass midnight are two stretches.
+        const { hour, minute } = sent.toZonedDateTimeISO(timeZone);
+        const [now, start, end] = [hour * 60 + minute, minuteOf(hours.start), minuteOf(hours.end)];
+        const isQuiet = start < end ? now >= start && now < end : now >= start || now < end;
+        expect(isQuiet).toBe(false);
       }),
     );
   });

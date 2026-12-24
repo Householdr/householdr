@@ -1,14 +1,17 @@
 import type { JobQueue, Mail, Mailer } from '@householdr/application';
 import {
+  accountEmailSent,
   forgetAccountEmail,
   passToGuardians,
   prepareAccountEmail,
   type AccountEmail,
   type AccountEmailContext,
+  type Warning,
 } from '@householdr/auth';
 import { m } from './lib/paraglide/messages.js';
 import { baseLocale, type Locale } from './lib/paraglide/runtime.js';
 import { mail } from './mail';
+import { longDay } from './notification-text';
 
 /**
  * What delivering an account e-mail needs: with where the instance takes reports, if it says, for
@@ -37,11 +40,11 @@ export async function deliverAccountEmail(
     const email = await prepareAccountEmail(context, id);
     if (!email) return;
     await context.mailer.send(written(email, context.reportContact ?? null));
+    await accountEmailSent(context, id, email);
   } catch (error) {
     if (last) await forgetAccountEmail(context, id);
     throw error;
   }
-  await forgetAccountEmail(context, id);
 }
 
 /** What an e-mail says: its subject, and paragraphs, of which some may be links. */
@@ -226,9 +229,39 @@ function wayToOwnData(contact: string | null, say: { locale: Locale }) {
   return contact ? [own, { text: m['email.account-unlinked.ask']({}, say), link: contact }] : [own];
 }
 
+/**
+ * That the account, or the household, is deleted on a day, and how to keep it, without pressure
+ * (ADR-0012 §5).
+ */
+function warning(email: Warning, say: { locale: Locale }): Content {
+  const day = longDay(email.deletionDay, email.culture);
+  if (email.kind === 'account-inactive') {
+    return {
+      subject: m['email.account-inactive.subject']({ day }, say),
+      paragraphs: [
+        m['email.account-inactive.done']({ day }, say),
+        m['email.account-inactive.households']({}, say),
+        m['email.account-inactive.keep']({ day }, say),
+        { text: m['email.account-inactive.action']({}, say), link: email.keep },
+        m['email.account-inactive.nothing']({}, say),
+      ],
+    };
+  }
+  return {
+    subject: m['email.household-inactive.subject']({ day }, say),
+    paragraphs: [
+      m['email.household-inactive.done']({ household: email.name, day }, say),
+      m['email.household-inactive.keep']({ household: email.name, day }, say),
+      { text: m['email.household-inactive.action']({}, say), link: email.keep },
+      m['email.household-inactive.nothing']({}, say),
+    ],
+  };
+}
+
 /** What each account e-mail says, in `locale`, with where the instance takes reports, if it says. */
 function content(email: AccountEmail, locale: Locale, contact: string | null): Content {
   const say = { locale };
+  if ('deletionDay' in email) return warning(email, say);
   if (isAboutChild(email)) {
     const [subject, done, next] = aboutChildren[email.kind];
     return {

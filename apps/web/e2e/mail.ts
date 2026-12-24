@@ -33,7 +33,7 @@ export async function subjectsTo(address: string) {
 }
 
 /** The text of the e-mail to `address` with `subject`, waiting for it to arrive. */
-export async function mailTo(address: string, subject: string) {
+export async function mailTo(address: string, subject: string | RegExp) {
   let text: string | undefined;
   await expect
     .poll(
@@ -41,7 +41,9 @@ export async function mailTo(address: string, subject: string) {
         const { messages } = (await (await fetch(toAddress(address))).json()) as {
           messages: { ID: string; Subject: string }[];
         };
-        const found = messages.find((message) => message.Subject === subject);
+        const found = messages.find((message) =>
+          typeof subject === 'string' ? message.Subject === subject : subject.test(message.Subject),
+        );
         if (!found) return undefined;
         const message = (await (
           await fetch(`${mailServer.api}/api/v1/message/${found.ID}`)
@@ -49,7 +51,7 @@ export async function mailTo(address: string, subject: string) {
         text = message.Text;
         return text;
       },
-      { message: `An e-mail to ${address}: ${subject}`, timeout: 20_000 },
+      { message: `An e-mail to ${address}: ${String(subject)}`, timeout: 20_000 },
     )
     .toBeDefined();
   return text ?? '';
@@ -84,6 +86,20 @@ const emailChangeLinkPattern = /https?:\/\/\S+\/change-email\/\S+/;
 export async function emailChangeLink(address: string) {
   const text = await mailTo(address, 'Confirm your new e-mail address for Householdr');
   const link = emailChangeLinkPattern.exec(text)?.[0];
+  if (!link) throw new Error(`No link in: ${text}`);
+  return link;
+}
+
+/** A morning e-mail's subject, which names the household and the day. */
+const morningSubject = /: your morning e-mail for /;
+
+/** A link to stop e-mails, in an e-mail's text. */
+const unsubscribeLinkPattern = /https?:\/\/\S+\/unsubscribe\/\S+/;
+
+/** The link to stop e-mails in the morning e-mail to `address`, waiting for it to arrive. */
+export async function unsubscribeLink(address: string) {
+  const text = await mailTo(address, morningSubject);
+  const link = unsubscribeLinkPattern.exec(text)?.[0];
   if (!link) throw new Error(`No link in: ${text}`);
   return link;
 }

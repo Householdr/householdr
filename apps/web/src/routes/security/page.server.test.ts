@@ -83,6 +83,7 @@ const on = {
   'child-approval': false,
   'offline-completions': false,
   'live-updates': true,
+  'drag-in-draft': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
@@ -176,7 +177,8 @@ describe('the security page’s devices (ADR-0010 §6)', () => {
   });
 
   it('signs this device out, clears its cookie and goes to the sign-in page', async () => {
-    const session = await signedIn();
+    const session = await signedIn(2);
+    const [, other] = await devicesOf(session);
     const { thrown, set } = await submit('signOut', session);
     expect(isRedirect(thrown) && thrown.location).toBe('/sign-in');
     expect(set).toHaveBeenCalledExactlyOnceWith(
@@ -184,7 +186,10 @@ describe('the security page’s devices (ADR-0010 §6)', () => {
       '',
       expect.objectContaining({ maxAge: 0, path: '/' }),
     );
-    expect(await devicesOf(await signedIn())).toHaveLength(1);
+    // The account's other device lists only itself now.
+    const id = other?.id ?? '';
+    const left = await devicesOf({ ...session, id });
+    expect(left.map((device) => device.id)).toEqual([id]);
   });
 });
 

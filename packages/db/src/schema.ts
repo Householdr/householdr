@@ -104,6 +104,19 @@ export const households = pgTable(
      */
     deletionStoppedAt: timestamp({ withTimezone: true }),
     deletionStoodStill: integer().notNull().default(0),
+    /**
+     * The day, in UTC, a member with an account last opened it, or it went on after a pause: only to
+     * delete inactive households, and shown to nobody (ADR-0012 §2, §5, clarifications). A household
+     * from before this was kept starts with the day it was first kept.
+     */
+    lastOpenedOn: date()
+      .notNull()
+      .default(sql`(now() at time zone 'utc')::date`),
+    /**
+     * The day the e-mail that warns its heads of its deletion was last queued (ADR-0012 §5,
+     * clarification). It goes when the household is opened.
+     */
+    warningQueuedOn: date(),
     /** When plans are drafted and published: hours before the week starts (ADR-0006 §2). */
     draftHours: smallint().notNull().default(defaultPlanTimings.draft),
     publishHours: smallint().notNull().default(defaultPlanTimings.publish),
@@ -154,8 +167,9 @@ export const members = pgTable(
       .notNull()
       .references(() => households.id, { onDelete: 'cascade' }),
     /**
-     * As the household knows them; empty once a head deleted the profile, whose record then stays
-     * for the household's history alone (ADR-0012 §6).
+     * As the household knows them; empty once a head deleted the profile, or once a former member
+     * who shows as "Former member" has no account left that could change that. The record then stays
+     * for the household's history alone (ADR-0012 §5, §6).
      */
     name: text().notNull(),
     role: text().$type<Role>().notNull(),
@@ -236,6 +250,11 @@ export const members = pgTable(
     firstRoundOver: boolean().notNull().default(false),
     /** Whether a child's completions wait for a head to approve them (ADR-0006 §4). */
     needsApproval: boolean().notNull().default(false),
+    /**
+     * The day a head was told, by an e-mail that was sent, that the household is deleted as nobody
+     * opens it (ADR-0012 §5, clarification). It goes when the household is opened.
+     */
+    deletionDay: date(),
     /** For versioned updates (CODE-14, ADR-0023 §1). */
     version: integer().notNull().default(1),
   },
@@ -247,7 +266,7 @@ export const members = pgTable(
     index('members_former_account').on(t.formerAccountId),
     // What a row about a member refers to, so that it can only be about one of its own household.
     unique('members_household_member').on(t.householdId, t.id),
-    // Only a deleted profile has none: a former member who can never show under a name.
+    // Only a former member who can never show under a name has none.
     check('members_name', sql`${t.name} <> '' or (${t.leftAt} is not null and not ${t.showsName})`),
     check('members_role', sql`${t.role} in ('head', 'adult', 'child')`),
     check('members_birth_date', sql`(${t.role} = 'child') = (${t.birthDate} is not null)`),

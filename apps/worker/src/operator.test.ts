@@ -1,4 +1,5 @@
 import { agreeToDeletion, createHousehold, membership } from '@householdr/application';
+import { signInWithPassword } from '@householdr/auth';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { operate } from './operator';
@@ -132,6 +133,38 @@ describe('the operator’s commands', () => {
     expect(await run(closing)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
   });
 
+  it('sign everyone out once confirmed, and never for one account alone (ADR-0017 §11)', async () => {
+    const { email, household } = await head();
+    const signedIn = await signInWithPassword(
+      test.context,
+      { email, password: 'correct horse' },
+      { address: '192.0.2.1', userAgent: null },
+    );
+    expect(signedIn).toMatchObject({ ok: true });
+    const all = 'sign-out-everyone';
+    const usage = { ok: false, lines: [expect.stringMatching(/^Usage:/) as string] };
+    for (const one of [`--email ${email}`, `--household ${household}`, '--show-name', email]) {
+      expect(await run(`${all} ${one} --confirm`)).toEqual(usage);
+    }
+    expect(await run(all)).toEqual({
+      ok: true,
+      lines: [
+        'Would sign out: everyone',
+        'Sessions: 1, requests to sign in a new device: 0',
+        'Nothing has changed. Add --confirm to do it.',
+      ],
+    });
+    const ended = (count: number) => ({
+      ok: true,
+      lines: [
+        'Signed out: everyone',
+        `Sessions: ${String(count)}, requests to sign in a new device: 0`,
+      ],
+    });
+    expect(await run(`${all} --confirm`)).toEqual(ended(1));
+    expect(await run(`${all} --confirm`)).toEqual(ended(0));
+  });
+
   it('take an account by its id as by its address, but not by both', async () => {
     const { email, id, household } = await head();
     const why = '--reason lost-access --case 9 --confirm';
@@ -192,6 +225,46 @@ describe('the operator’s commands', () => {
       ok: true,
       lines: [`Deleted: account ${id}`],
     });
+  });
+
+  it.each([
+    ['leave shows them as a former member', '', false],
+    ['leave --show-name keeps their name', ' --show-name', true],
+  ])('%s in the household’s history (ADR-0012 §6)', async (_, flag, kept) => {
+    const { id, household } = await head();
+    const alex = await head();
+    /** Runs one statement under the household's row-level security. */
+    const inIt = async (statement: string, values: unknown[]) => {
+      const client = await test.context.db.$client.connect();
+      try {
+        await client.query('begin');
+        await client.query("select set_config('householdr.household_id', $1, true)", [household]);
+        const { rows } = await client.query<{ kept: boolean }>(statement, values);
+        await client.query('commit');
+        return rows;
+      } finally {
+        client.release();
+      }
+    };
+    const [robin] = await inIt('select id, shows_name as kept from members', []);
+    await inIt(
+      "insert into members (household_id, account_id, name, role) values ($1, $2, 'Alex', 'head')",
+      [household, alex.id],
+    );
+    // A published week with Robin in it, so the history keeps them when they leave.
+    await inIt(
+      `insert into plans (household_id, week_start, week_end, status, drafted_at, published_at)
+        values ($1, '2026-10-05', '2026-10-11', 'published', now(), now())`,
+      [household],
+    );
+    await run(`suspend --account ${id} --reason taken-over --case 10 --confirm`);
+    expect(await run(`leave --account ${id} --household ${household}${flag} --confirm`)).toEqual({
+      ok: true,
+      lines: [`Left: account ${id}`, `- ${household}: goes on`],
+    });
+    expect(
+      await inIt('select id, shows_name as kept from members where account_id is null', []),
+    ).toEqual([{ ...robin, kept }]);
   });
 
   it('say how they are typed when they can’t be read', async () => {

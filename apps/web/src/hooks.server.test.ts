@@ -1,4 +1,12 @@
-import { agreeToDeletion, createHousehold, membership } from '@householdr/application';
+import { readdirSync } from 'node:fs';
+import {
+  accountExport,
+  agreeToDeletion,
+  createHousehold,
+  membership,
+  utcDay,
+} from '@householdr/application';
+import { lastOpenedOn } from '@householdr/application/testing';
 import {
   liftSuspension,
   sessionCookie,
@@ -33,6 +41,21 @@ afterAll(() => test.close());
 
 const page = '<html lang="%paraglide.lang%"></html>';
 
+/**
+ * Runs `work` with the clock far on, given that day in UTC: later than today, the day the database
+ * gives new accounts and households, whenever this runs (TEST-2).
+ */
+const later = async (work: (day: string) => Promise<void>) => {
+  const { clock } = test.context;
+  const far = Temporal.Duration.from({ hours: 100 * 365 * 24 });
+  clock.advance(far);
+  try {
+    await work(utcDay(clock));
+  } finally {
+    clock.advance(far.negated());
+  }
+};
+
 // The hooks run one by one: SvelteKit's `sequence` needs the store of a running server.
 
 /** Runs `hook` on a request for a page, rendering `page` the way SvelteKit would. */
@@ -43,6 +66,7 @@ const respond = (
   cookies: Record<string, string> = {},
   route: string | null = '/',
   params: Record<string, string> = {},
+  set = vi.fn(),
 ) => {
   const request = new Request('https://householdr.example.org/', { headers });
   return hook({
@@ -52,7 +76,7 @@ const respond = (
       route: { id: route },
       params,
       locals,
-      cookies: { get: (name: string) => cookies[name], set: vi.fn() },
+      cookies: { get: (name: string) => cookies[name], set },
     } as unknown as RequestEvent,
     resolve: async (_event, options?: ResolveOptions) => {
       const html = (await options?.transformPageChunk?.({ html: page, done: true })) ?? page;
@@ -179,6 +203,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'child-approval': false,
       'offline-completions': false,
       'live-updates': true,
+      'drag-in-draft': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -199,6 +224,7 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       'child-approval': false,
       'offline-completions': false,
       'live-updates': true,
+      'drag-in-draft': false,
       'push-notifications': true,
       'morning-email': true,
       reminders: true,
@@ -233,6 +259,20 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     });
   });
 
+  it('keeps the day the account was last used (ADR-0012 §2, clarification)', async () => {
+    const [email, password] = ['kim@example.org', 'correct horse battery staple'];
+    const accountId = await createTestAccount(test.context.auth, { email, password });
+    const client = { address: '192.0.2.1', userAgent: null };
+    const result = await signInWithPassword(test.context, { email, password }, client);
+    const cookie = result.ok ? result.cookies[0] : undefined;
+    if (!cookie) throw new Error('Not signed in');
+    await later(async (day) => {
+      await respond(authenticate, { cookie: sent(cookie) }, {}, { [sessionCookie]: cookie.value });
+      const file = await accountExport({ ...test.context, templateName: String }, accountId);
+      expect(file?.account.lastUsedOn).toBe(day);
+    });
+  });
+
   it('is no one while the account is suspended (ADR-0018 §8, clarifications)', async () => {
     const [email, password] = ['sam@example.org', 'correct horse battery staple'];
     await createTestAccount(test.context.auth, { email, password });
@@ -249,6 +289,41 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
     const cookie = headers.getSetCookie()[0]?.split(';')[0] ?? '';
     const locals = {} as App.Locals;
     await respond(authenticate, { cookie }, locals, { [sessionCookie]: 'sent' });
+    expect(locals.session).toBeNull();
+  });
+
+  it('sets the cookie again once a day while a session is used, and clears it once it ended (ADR-0010 §6)', async () => {
+    const [email, password] = ['alex@example.org', 'correct horse battery staple'];
+    await createTestAccount(test.context.auth, { email, password });
+    const client = { address: '192.0.2.1', userAgent: null };
+    const result = await signInWithPassword(test.context, { email, password }, client);
+    const cookie = result.ok ? result.cookies[0] : undefined;
+    if (!cookie) throw new Error('Not signed in');
+    const locals = {} as App.Locals;
+    const cookiesSet = async () => {
+      const set = vi.fn();
+      const received = { [sessionCookie]: cookie.value };
+      await respond(authenticate, { cookie: sent(cookie) }, locals, received, '/', {}, set);
+      return set.mock.calls;
+    };
+    expect(await cookiesSet()).toEqual([]);
+    const { $client } = test.context.db;
+    const { id } = locals.session ?? {};
+    // As if it was last extended two days ago.
+    await $client.query(
+      "update auth.sessions set expires_at = expires_at - interval '2 days' where id = $1",
+      [id],
+    );
+    const days30 = 30 * 24 * 60 * 60;
+    expect(await cookiesSet()).toEqual([
+      [sessionCookie, cookie.value, expect.objectContaining({ maxAge: days30, path: '/' })],
+    ]);
+    await $client.query('delete from auth.sessions where id = $1', [id]);
+    expect(await cookiesSet()).toContainEqual([
+      sessionCookie,
+      '',
+      expect.objectContaining({ maxAge: 0, path: '/' }),
+    ]);
     expect(locals.session).toBeNull();
   });
 
@@ -279,21 +354,7 @@ describe('the guard (ADR-0017 §2)', () => {
   };
 
   it('sends a request without a session to the sign-in page, on every route but the open ones', async () => {
-    for (const route of [
-      '/security',
-      '/security/passkeys',
-      '/security/passkeys/confirm',
-      // A new address is confirmed by its own account, signed in.
-      '/change-email/[token]',
-      '/change-email',
-      // Only the account itself downloads its data (ADR-0012 §6, clarification).
-      '/account',
-      '/account/export',
-      '/paused',
-    ]) {
-      expect(await outcome(signedOut, route)).toBe('→ /sign-in');
-    }
-    for (const route of [
+    const open = [
       '/sign-in',
       '/sign-in/passkey/options',
       '/sign-in/passkey',
@@ -321,8 +382,16 @@ describe('the guard (ADR-0017 §2)', () => {
       '/unsubscribe/[token]',
       '/unsubscribe',
       '/.well-known/security.txt',
-    ]) {
-      expect(await outcome(signedOut, route)).toBe(200);
+    ];
+    // Every folder of the routes with a page or an endpoint, so a new one is asked for too.
+    const routes = readdirSync(new URL('./routes', import.meta.url), { recursive: true })
+      .map((file) => `/${String(file)}`)
+      .filter((file) => /\/\+(page|server)[@.][^/]*$/.test(file))
+      .map((file) => file.replace(/\/\+[^/]*$/, '') || '/');
+    expect(routes).toEqual(expect.arrayContaining(open));
+    for (const route of routes) {
+      const expected = open.includes(route) ? 200 : '→ /sign-in';
+      expect(await outcome(signedOut, route), route).toBe(expected);
     }
   });
 
@@ -369,6 +438,17 @@ describe('the guard (ADR-0017 §2)', () => {
       expect(locals.membership).toEqual({
         householdId: household,
         member: { id: member, role: 'head', hasAccount: true, twoFactor: false },
+      });
+    });
+
+    it('keeps the day a member last opened it (ADR-0012 §2, clarification)', async () => {
+      const { locals, household } = await founder();
+      const { locals: other } = await founder();
+      await later(async (day) => {
+        expect(await outcome(other, route, { household })).toBe(404);
+        expect(await lastOpenedOn(test.context.db, household)).not.toBe(day);
+        expect(await outcome(locals, route, { household })).toBe(200);
+        expect(await lastOpenedOn(test.context.db, household)).toBe(day);
       });
     });
 

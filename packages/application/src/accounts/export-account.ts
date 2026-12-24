@@ -108,6 +108,7 @@ async function aboutAccount(db: Database, account: string, now: Date) {
       // The number of the newest entry of What's new it has seen (ADR-0032).
       whatsNewSeen: row.whatsNewSeen,
       createdAt: row.createdAt,
+      lastUsedOn: row.lastUsedOn,
     },
     // The children whose accounts it guards; those with only a profile are with their household.
     guardianOf: await db
