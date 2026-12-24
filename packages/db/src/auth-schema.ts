@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -62,6 +63,14 @@ export const accounts = auth.table(
     waitsUntil: timestamp({ withTimezone: true }),
     /** The number of the newest entry of What's new the account has seen, 0 for none (ADR-0032). */
     whatsNewSeen: integer().notNull().default(0),
+    /**
+     * The day, in UTC, a session of the account was last started or used, or a suspension of it
+     * ended: only to delete inactive accounts, and in its own export (ADR-0012 §2, §5,
+     * clarifications). An account from before this was kept starts with the day it was first kept.
+     */
+    lastUsedOn: date()
+      .notNull()
+      .default(sql`(now() at time zone 'utc')::date`),
     /**
      * For versioned updates of what the person corrects themselves, such as their name (CODE-14,
      * ADR-0019 §5). The library's own updates leave it as it is.

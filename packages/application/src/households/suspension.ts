@@ -24,6 +24,7 @@ import type { Clock } from '../ports';
 import { cancelDeletion } from './closing';
 import { isCurrentMember } from './former-members';
 import { becomeAdult, becomeHead } from './head-proposals';
+import { keepOpened } from './last-opened';
 import { successors } from './succession';
 
 // What suspending an account, and lifting that, does in its households (ADR-0018 §8,
@@ -148,12 +149,15 @@ export async function resumeInHouseholds(
 /**
  * Settles the time household `householdId` was paused, if it is, right before someone can run it
  * again: its days count as the household being away, so no balance changes for them (ADR-0018 §8,
- * clarifications; `countAsAway`, `releasePassed`). It takes the planning lock, which its caller's
+ * clarifications; `countAsAway`, `releasePassed`), and its inactivity starts again (ADR-0012 §5,
+ * clarification). It takes the planning lock, which its caller's
  * change needs as well.
  */
 export async function endPause(tx: Transaction, householdId: string, clock: Clock) {
   const planning = await planningOf(tx, { lock: true });
-  if (!planning.firstWeek || !(await householdPaused(tx, householdId))) return;
+  if (!(await householdPaused(tx, householdId))) return;
+  await keepOpened(tx, clock);
+  if (!planning.firstWeek) return;
   const now = clock.now();
   const since = await pausedSince(tx);
   await countAsAway(tx, { householdId, planning, now }, since);

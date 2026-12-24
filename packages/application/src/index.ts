@@ -114,11 +114,12 @@ export {
   type InvitationContext,
   type OpenInvitation,
 } from './households/invitations';
+export { utcDay } from './households/last-opened';
 export {
   accountHouseholdList,
+  householdAccess,
   mayRemoveAccountPasskey,
   mayTurnOffTwoFactor,
-  isPaused,
   membership,
   viewHousehold,
   type AccountHousehold,

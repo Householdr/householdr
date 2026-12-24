@@ -104,6 +104,14 @@ export const households = pgTable(
      */
     deletionStoppedAt: timestamp({ withTimezone: true }),
     deletionStoodStill: integer().notNull().default(0),
+    /**
+     * The day, in UTC, a member with an account last opened it, or it went on after a pause: only to
+     * delete inactive households, and shown to nobody (ADR-0012 §2, §5, clarifications). A household
+     * from before this was kept starts with the day it was first kept.
+     */
+    lastOpenedOn: date()
+      .notNull()
+      .default(sql`(now() at time zone 'utc')::date`),
     /** When plans are drafted and published: hours before the week starts (ADR-0006 §2). */
     draftHours: smallint().notNull().default(defaultPlanTimings.draft),
     publishHours: smallint().notNull().default(defaultPlanTimings.publish),
