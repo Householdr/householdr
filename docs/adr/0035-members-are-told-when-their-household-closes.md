@@ -26,8 +26,8 @@ finds out when they next open the app, which can be after everything is gone.
 
 - **A day after a household closes, each member gets one e-mail**, except whoever's action closed it.
   It says that the household has closed, when it is deleted, and that they can download their data until
-  then, with a link to their account's page. After a deletion by its heads, it adds that a head can
-  still restore it, and that they then see it again when they sign in.
+  then, with a link to their account's page. Where a head can still restore it, it adds that, and that
+  they then see it again when they sign in.
 - **It doesn't say who closed it or why.** It goes out a day later, whatever the reason, so that leaving
   stays quiet (ADR-0018 §8).
 - **However it closes**: by a deletion, or because someone leaves, steps down or deletes their account,
@@ -51,4 +51,5 @@ Starting a deletion stays as it is: the heads are told, and the activity log sho
 ## Consequences
 
 - One more e-mail, once, a day after closing. That leaves 13 days to download the data.
-- Texts that say nobody gets a message change where someone's action closes a household.
+- Texts that say nobody gets a message change where someone's action closes a household, in the app and
+  in `docs/self-hosting.md`.
