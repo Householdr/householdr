@@ -135,6 +135,15 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     expect(html).toContain(`<a href="${link}">`);
   });
 
+  it('child-took-over: says what changed, and where to report it if it wasn’t the child', () => {
+    const contact = 'https://example.org/report';
+    const { text, html } = written({ kind: 'child-took-over', to }, contact);
+    expect(text).toContain('has taken it over, with an e-mail address of their own');
+    expect(text).toContain('tell whoever runs this Householdr right away');
+    expect(html).toContain(`<a href="${contact}">Report it</a>`);
+    expect(written({ kind: 'child-took-over', to }).html).not.toContain('<a ');
+  });
+
   it('go to each guardian, in place of the child', async () => {
     const { db } = test.context;
     const guardians = [await newAccount(), await newAccount()];

@@ -1,4 +1,4 @@
-import { accounts, passkeys, sessions, withdrawAttempt } from '@householdr/db';
+import { accounts, credentials, passkeys, sessions, withdrawAttempt } from '@householdr/db';
 import { isAPIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -19,14 +19,39 @@ import { knowOnlyThisBrowser } from './known-browsers';
 
 /**
  * Whether the reset link with `token` can also register a new passkey: it still works, and its
- * account has a passkey, which its holder may have lost (ADR-0010 §8).
+ * account has a passkey, which its holder may have lost, or no way to sign in at all, as after a
+ * child took it over (ADR-0010 §7, §8, clarifications).
  */
 export async function recoversPasskey(
   context: Pick<SignInContext, 'auth' | 'db' | 'clock'>,
   token: string | undefined,
 ): Promise<boolean> {
   const link = await linkAccount(context, token);
-  return link !== null && (await hasPasskey(context, link.accountId));
+  return link !== null && (await mayRegister(context, link.accountId));
+}
+
+/** Whether what the reset link with `token` makes is its account's first way to sign in. */
+export async function makesFirstWayIn(
+  context: Pick<SignInContext, 'auth' | 'db' | 'clock'>,
+  token: string | undefined,
+): Promise<boolean> {
+  const link = await linkAccount(context, token);
+  if (!link) return false;
+  return (
+    !(await hasPasskey(context, link.accountId)) && !(await hasPassword(context, link.accountId))
+  );
+}
+
+const mayRegister = async (context: Pick<SignInContext, 'db'>, accountId: string) =>
+  (await hasPasskey(context, accountId)) || !(await hasPassword(context, accountId));
+
+async function hasPassword({ db }: Pick<SignInContext, 'db'>, accountId: string) {
+  const [password] = await db
+    .select({ id: credentials.id })
+    .from(credentials)
+    .where(eq(credentials.userId, accountId))
+    .limit(1);
+  return password !== undefined;
 }
 
 async function hasPasskey({ db }: Pick<SignInContext, 'db'>, accountId: string) {
@@ -51,15 +76,16 @@ const recoveryChallengeValue = (accountId: string, token: string, code: boolean)
 type RecoveryOptionsResult =
   /** What the browser needs to make the passkey, and the cookie that keeps its challenge. */
   | ({ ok: true; options: unknown; cookies: Cookie[] } & NewCodes)
-  /** The link was used already, has expired, or never was one; or its account has no passkey. */
+  /** The link was used already, has expired, or never was one; or its account has only a password. */
   | { ok: false; error: 'expired' }
   | LinkCodeFailure;
 
 /**
- * Starts registering a new passkey with the token of a reset link, for someone who lost theirs
- * (ADR-0010 §8): a challenge for the browser, which works once and for five minutes, and only with
- * this link. If the account has two-factor on, it needs a code from the app or a recovery code
- * first, as a new password does, checked and counted in the same way. The link stays as it is.
+ * Starts registering a new passkey with the token of a reset link, for someone who lost theirs or has
+ * no way to sign in yet (ADR-0010 §8): a challenge for the browser, which works once and for five
+ * minutes, and only with this link. If the account has two-factor on, it needs a code from the app
+ * or a recovery code first, as a new password does, checked and counted in the same way. The link
+ * stays as it is.
  */
 export async function recoveryPasskeyOptions(
   context: PasskeysContext,
@@ -67,7 +93,7 @@ export async function recoveryPasskeyOptions(
   input: { code?: unknown },
 ): Promise<RecoveryOptionsResult> {
   const link = await linkAccount(context, token);
-  if (!token || !link || !(await hasPasskey(context, link.accountId))) {
+  if (!token || !link || !(await mayRegister(context, link.accountId))) {
     return { ok: false, error: 'expired' };
   }
   const { accountId } = link;

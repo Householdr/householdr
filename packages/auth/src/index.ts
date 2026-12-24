@@ -49,6 +49,7 @@ export { type Terms } from './passkey-sign-up';
 export {
   accountPasskeys,
   addPasskey,
+  approvedByGuardian,
   confirmAddingPasskey,
   confirmWithPassword,
   passkeyOptions,
@@ -58,6 +59,7 @@ export {
 } from './passkeys';
 export { accountAddress, accountHasPassword, accountLabel } from './account';
 export { confirmEmailChange, emailChangeAddress, requestEmailChange } from './email-change';
+export { requestTakeOver, takeOver } from './take-over';
 export { changePassword } from './password-change';
 export {
   passwordResetRequest,
@@ -68,7 +70,12 @@ export {
   type PasswordResetContext,
 } from './password-reset';
 export { recoverWithCode } from './code-recovery';
-export { recoverWithPasskey, recoversPasskey, recoveryPasskeyOptions } from './passkey-recovery';
+export {
+  recoverWithPasskey,
+  makesFirstWayIn,
+  recoversPasskey,
+  recoveryPasskeyOptions,
+} from './passkey-recovery';
 export {
   passwordSignIn,
   signInWithPassword,

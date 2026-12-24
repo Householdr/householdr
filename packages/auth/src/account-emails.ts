@@ -15,7 +15,7 @@ import {
   type Transaction,
   verifications,
 } from '@householdr/db';
-import { and, eq, inArray, like, lt } from 'drizzle-orm';
+import { and, eq, inArray, like, lt, ne } from 'drizzle-orm';
 import { createAuth, type Auth } from './auth';
 import type { CounterKey } from './counter-keys';
 import {
@@ -176,12 +176,14 @@ export async function prepareAccountEmail(
   if (!row) return null;
   const { kind, address, accountId, to } = row;
   if (kind === 'sign-up') return address ? signUpEmail(context, id, address) : null;
-  // Nothing is sent to a suspended account (ADR-0014 §2, clarification), nor to a managed one, which
-  // has no address of its own (ADR-0010 §7, clarification).
-  if (!to || !accountId || row.suspended) return null;
+  // Nothing is sent to a suspended account (ADR-0014 §2, clarification).
+  if (!accountId || row.suspended) return null;
+  // Also for a managed account, whose child takes it over with that address (ADR-0010 §7).
   if (kind === 'email-change') {
     return address ? emailChangeEmail(context, { id, accountId, email: address }) : null;
   }
+  // Nor to a managed one, which has no address of its own (ADR-0010 §7, clarification).
+  if (!to) return null;
   // To the previous address, which the account no longer has (ADR-0014 §2).
   if (kind === 'email-changed') return address ? { kind, to: address, account: accountId } : null;
   if (kind === 'data-export-ready') return { kind, to, link: `${origin(context.auth)}/account` };
@@ -208,7 +210,8 @@ const isGuardianEmail = (kind: AccountEmailKind): kind is GuardianEmailKind =>
  * Passes the account e-mail of the row `id` on to the guardians, if it is about a child's managed
  * account, which has no address of its own (ADR-0010 §7, ADR-0014 §2): each guardian gets one of
  * their own, tried again on its own, in place of the child's. It is done as the e-mail goes out, so
- * a change that holds the child's account never waits for a guardian's.
+ * a change that holds the child's account never waits for a guardian's. The link to take the account
+ * over is the child's, and stays.
  */
 export async function passToGuardians(
   { db, queue }: { db: Database; queue: JobQueue },
@@ -218,7 +221,13 @@ export async function passToGuardians(
     const managed = tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.managed, true));
     const [row] = await tx
       .delete(accountEmails)
-      .where(and(eq(accountEmails.id, id), inArray(accountEmails.accountId, managed)))
+      .where(
+        and(
+          eq(accountEmails.id, id),
+          inArray(accountEmails.accountId, managed),
+          ne(accountEmails.kind, 'email-change'),
+        ),
+      )
       .returning({ kind: accountEmails.kind, child: accountEmails.accountId });
     if (!row?.child) return;
     const kind = toGuardians[row.kind];
@@ -249,19 +258,25 @@ function resetEmail(context: AccountEmailContext, accountId: string) {
       .where(eq(accounts.id, accountId))
       .for('share');
     if (!account) return null;
-    const auth = createAuth({ db: tx, ...librarySettings(context.auth) });
-    const link: Link = { purpose: 'password-reset' };
-    // It lasts 30 minutes and works once (ADR-0010 §8).
-    await linkInTheMaking.run(link, () =>
-      auth.api.requestPasswordReset({ body: { email: account.email } }),
-    );
-    if (!link.token) throw new Error('The library made no reset link.');
+    const token = await resetToken(tx, context.auth, account.email);
     return {
       kind: 'password-reset',
       to: account.email,
-      link: `${origin(context.auth)}/reset-password/${link.token}`,
+      link: `${origin(context.auth)}/reset-password/${token}`,
     };
   });
+}
+
+/**
+ * The token of a new reset link for the account with the address `email`, made inside `tx`. It lasts
+ * 30 minutes and works once (ADR-0010 §8).
+ */
+export async function resetToken(tx: Transaction, auth: Auth, email: string): Promise<string> {
+  const library = createAuth({ db: tx, ...librarySettings(auth), clearExpired: false });
+  const link: Link = { purpose: 'password-reset' };
+  await linkInTheMaking.run(link, () => library.api.requestPasswordReset({ body: { email } }));
+  if (!link.token) throw new Error('The library made no reset link.');
+  return link.token;
 }
 
 /** How long a link to sign up works, from when it is sent (ADR-0010 §1, clarification). */

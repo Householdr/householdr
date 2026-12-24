@@ -5789,5 +5789,89 @@
   "email.child.stays": {
     "note": "In the e-mails to a child's guardians after the child was unlinked or removed, above a link to children.title.",
     "needsReview": ["nl"]
+  },
+  "take-over.page-title": {
+    "note": "Title of the page where a child confirms taking over the account their parents or guardians ran.",
+    "needsReview": ["nl"]
+  },
+  "take-over.title": {
+    "note": "Heading on a child’s security page and on the page that confirms it. The child is old enough by law to run the account.",
+    "needsReview": ["nl"]
+  },
+  "take-over.intro": {
+    "note": "On the child’s security page. The reader is a child of about 13 to 17.",
+    "needsReview": ["nl"]
+  },
+  "take-over.email": {
+    "note": "Label of the field.",
+    "needsReview": ["nl"]
+  },
+  "take-over.hint": {
+    "note": "Hint under the field.",
+    "needsReview": ["nl"]
+  },
+  "take-over.ask": {
+    "note": "A link to ask for the approval follows.",
+    "needsReview": ["nl"]
+  },
+  "take-over.sent": {
+    "note": "Status after asking. It never says whether the address has an account.",
+    "needsReview": ["nl"]
+  },
+  "take-over.confirm": {
+    "note": "On the page the link in the e-mail opens. A list of what changes follows.",
+    "needsReview": ["nl"]
+  },
+  "take-over.guardians": {
+    "note": "In the list of what changes.",
+    "needsReview": ["nl"]
+  },
+  "take-over.signed-out": {
+    "note": "In the list of what changes.",
+    "needsReview": ["nl"]
+  },
+  "take-over.next": {
+    "note": "In the list of what changes.",
+    "needsReview": ["nl"]
+  },
+  "take-over.submit": {
+    "note": "Button that makes the change.",
+    "needsReview": ["nl"]
+  },
+  "take-over.taken": {
+    "note": "After confirming, when someone else’s account got the address meanwhile.",
+    "needsReview": ["nl"]
+  },
+  "reset.first-page-title": {
+    "note": "Title of the page right after a child took over their account.",
+    "needsReview": ["nl"]
+  },
+  "reset.first-title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "reset.first-intro": {
+    "note": "“Forgot your password?” is the link on the sign-in page.",
+    "needsReview": ["nl"]
+  },
+  "reset.first-passkey-intro": {
+    "note": "Under the heading about a passkey, on that page.",
+    "needsReview": ["nl"]
+  },
+  "reset.first-passkey-unsupported": {
+    "note": "In place of the passkey form.",
+    "needsReview": ["nl"]
+  },
+  "email.child-took-over.subject": {
+    "note": "Subject of the e-mail to every parent or guardian of a child who took over their account. It never says which child.",
+    "needsReview": ["nl"]
+  },
+  "email.child-took-over.done": {
+    "note": "What changed, in that e-mail.",
+    "needsReview": ["nl"]
+  },
+  "email.child-took-over.not-you": {
+    "note": "What to do if it wasn’t the child. A link to report it can follow.",
+    "needsReview": ["nl"]
   }
 }

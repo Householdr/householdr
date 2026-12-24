@@ -31,6 +31,8 @@ export type AccountAction =
    * (ADR-0010 §2–§3, §7, ADR-0018 §2, ADR-0030 §1).
    */
   | 'account.signIn'
+  /** Take over their managed account from its guardians, from the consent age (ADR-0010 §7, §9). */
+  | 'account.takeOver'
   /**
    * Their own name and culture, which only they correct, a child with an account too (ADR-0012
    * §6, ADR-0010 §1).
@@ -73,6 +75,8 @@ export function canForAccount(who: SignedIn, action: AccountAction, account: Acc
     case 'account.details':
     case 'device.push':
       return self;
+    case 'account.takeOver':
+      return self && account.managed;
     case 'account.signIn':
     case 'account.export':
       return self && !account.managed;

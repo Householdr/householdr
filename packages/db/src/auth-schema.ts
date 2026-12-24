@@ -104,8 +104,8 @@ export const accounts = auth.table(
 /**
  * The guardians of a child's account: the accounts of the adults with parental responsibility
  * (ADR-0010 §9). It belongs to the account, not to a household, so it is the same in each of the
- * child's (ADR-0008 §9, clarification). The guardians of a profile without an account are in
- * `profile_guardians`.
+ * child's (ADR-0008 §9, clarification). It ends when the child takes the account over (§7). The
+ * guardians of a child's profile are in `profile_guardians`.
  */
 export const accountGuardians = auth.table(
   'account_guardians',
@@ -451,6 +451,8 @@ export type AccountEmailKind =
   | 'data-export-ready'
   | 'device-approved'
   | 'new-browser'
+  /** To a guardian, that a child took over the managed account they looked after (ADR-0010 §7). */
+  | 'child-took-over'
   /** To a guardian, about what happened to a child's managed account (ADR-0014 §2). */
   | GuardianEmailKind;
 
@@ -483,7 +485,7 @@ export const accountEmails = auth.table(
   (t) => [
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed', 'child-took-over')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to
