@@ -148,6 +148,15 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     expect(html).toContain(`<a href="${link}">`);
   });
 
+  it('guardians-asked: says that their answer is needed, not what is asked, who asks or of whom', () => {
+    const { subject, text, html } = written({ kind: 'guardians-asked', to, link });
+    expect(subject).toBe('Your answer is needed about your child’s Householdr account');
+    expect(text).toContain('Another parent or guardian');
+    expect(text).toContain('within 7 days. Without your answer, nothing changes');
+    expect(text).not.toMatch(/delet|birth/);
+    expect(html).toContain(`<a href="${link}">`);
+  });
+
   it('child-removed: says what happened, without a link', () => {
     const { subject, text, html } = written({ kind: 'child-removed', to });
     expect(subject).toBe('Your child was removed from a household in Householdr');

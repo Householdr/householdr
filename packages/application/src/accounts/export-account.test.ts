@@ -7,7 +7,10 @@ import {
   completionCredits,
   completions,
   credentials,
+  type Database,
   feedback,
+  guardianAnswers,
+  guardianRequests,
   headProposals,
   households,
   inHousehold,
@@ -28,7 +31,6 @@ import {
   unavailabilities,
   unsubscribeTokens,
   verifications,
-  type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq, sql } from 'drizzle-orm';
@@ -70,6 +72,16 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     in: 'child_id',
     out: 'guardian_id',
     why: 'an id: the account itself, or for a child another person’s',
+  },
+  'auth.guardian_requests': {
+    in: 'child_id asked_by kind birth_date created_at expires_at',
+    out: 'id',
+    why: 'an id',
+  },
+  'auth.guardian_answers': {
+    in: 'request_id guardian_id',
+    out: '',
+    why: 'all of it is in, as what the account agreed to',
   },
   'auth.credentials': {
     in: 'password',
@@ -450,6 +462,8 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         lastUsedOn: '2026-10-07',
       },
       guardianOf: [],
+      guardianRequests: [],
+      agreedTo: [],
       newEmailToConfirm: 'new@example.org',
       signIn: {
         password: true,
@@ -507,6 +521,30 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       guardianOf: [],
     });
     expect(JSON.stringify(own)).not.toContain('.invalid');
+  });
+
+  it('has what the account asked the other guardians, and what it agreed to (ADR-0033)', async () => {
+    const h = await plannedHousehold(db);
+    const [robin, alex] = [await accountOf(h, h.robin), await accountOf(h, h.alex)];
+    const mia = await managedTestAccount(db, { guardians: [robin, alex] });
+    const [request] = await db
+      .insert(guardianRequests)
+      .values({
+        ...{ childId: mia, askedBy: robin, kind: 'account.birth-date', birthDate: '2013-03-02' },
+        createdAt: new Date('2026-10-08T07:00:00Z'),
+        expiresAt: new Date('2026-10-15T07:00:00Z'),
+      })
+      .returning({ id: guardianRequests.id });
+    await db.insert(guardianAnswers).values({ requestId: request?.id ?? '', guardianId: alex });
+    const wish = { child: 'Mia', kind: 'account.birth-date', birthDate: '2013-03-02' };
+    expect(await exported(h, robin)).toMatchObject({
+      guardianRequests: [
+        { ...wish, askedAt: '2026-10-08T07:00:00.000Z', until: '2026-10-15T07:00:00.000Z' },
+      ],
+      agreedTo: [],
+    });
+    // Neither says who else has a say, nor who asked.
+    expect(await exported(h, alex)).toMatchObject({ guardianRequests: [], agreedTo: [wish] });
   });
 
   it('says of a child who agreed for them and which guardian approved each device, by name (ADR-0012 §2, §6)', async () => {

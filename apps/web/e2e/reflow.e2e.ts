@@ -111,6 +111,7 @@ for (const [language, locale] of [
     expect([...inStarted]).toContain('/households/…/approvals');
     expect([...inStarted]).toContain('/children/…/notifications');
     expect([...inStarted]).toContain('/children/…/delete');
+    expect([...inStarted]).toContain('/children/…/birth-date');
     expect([...inSetup]).toContain('/households/…/tasks/catalogue');
   });
 

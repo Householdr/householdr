@@ -799,9 +799,9 @@ describe('deleting a child’s account (ADR-0010 §10, clarification, ADR-0033)'
     const stranger = await accountOf(other, other.robin);
     const { account } = await mia(h, [robin]);
     const refused = { ok: false, error: 'not-allowed' };
-    const tries = async (guardian: string, expected: object) => {
+    const tries = async (guardian: string, expected: object, page = expected) => {
       const context = byGuardian(guardian, account);
-      expect(await accountDeletionOf(context)).toEqual(expected);
+      expect(await accountDeletionOf(context)).toEqual(page);
       const input = { shownAs: 'former member', expected: '', shownAgain: 2 };
       expect(await deleteAccount(context, input)).toEqual(expected);
       expect(await exists(account)).toBe(true);
@@ -820,8 +820,9 @@ describe('deleting a child’s account (ADR-0010 §10, clarification, ADR-0033)'
     // Every guardian has a say (ADR-0033).
     await withPasskey(alex);
     await db.insert(accountGuardians).values({ childId: account, guardianId: alex });
-    await tries(robin, { ok: false, error: 'guarded' });
-    await tries(alex, { ok: false, error: 'guarded' });
+    const guarded = { ok: false, error: 'guarded' };
+    await tries(robin, guarded, { ...guarded, unguardedElsewhere: false });
+    await tries(alex, guarded, { ...guarded, unguardedElsewhere: false });
     await db.delete(accountGuardians).where(eq(accountGuardians.guardianId, alex));
     // While the child's account is suspended, the operator does it (ADR-0018 §2).
     await db.insert(suspensions).values({

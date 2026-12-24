@@ -199,7 +199,7 @@ for (const javaScriptEnabled of [true, false]) {
       }
       await page.getByRole('button', { name: 'Delete Mia’s account' }).focus();
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL('/children?account=deleted');
+      await expect(page).toHaveURL('/children?changed=account-deleted');
       const status = page.getByRole('status').filter({ hasText: /./ });
       await expect(status).toHaveText('The account is deleted.');
       await expect(page.getByText('None of your children has a device')).toBeVisible();
@@ -227,5 +227,124 @@ test('deleting a child’s account asks to confirm it’s them after an old sign
   await page.getByRole('link', { name: 'Confirm it’s you' }).click();
   const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
   await expect(confirm).toContainText('Deleting a child’s account asks for a sign-in');
+  await expectAccessible(page, 'to confirm');
+});
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(`deciding together, ${javaScriptEnabled ? 'with' : 'without'} JavaScript`, () => {
+    test.use({ javaScriptEnabled });
+
+    test('two guardians change a child’s birth date, and delete the account (ADR-0033)', async ({
+      page,
+      context,
+      baseURL,
+      browser,
+      accounts,
+      account,
+    }) => {
+      const other = { ...account, email: `other-${account.email}` };
+      await accounts.add(other);
+      for (const { email } of [account, other]) await accounts.addSecondFactor(email);
+      await accounts.addChildAccount(account.email, [], { others: [other.email] });
+      await forceFlags(context, baseURL, flags);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await signIn(page, account, '/');
+      await page.goto('/children');
+      const second = await browser.newContext({ baseURL, javaScriptEnabled });
+      await forceFlags(second, baseURL, flags);
+      const theirs = await second.newPage();
+      await signIn(theirs, other, '/');
+      await theirs.goto('/children');
+      const status = page.getByRole('status').filter({ hasText: /./ });
+      const theirStatus = theirs.getByRole('status').filter({ hasText: /./ });
+
+      await page.getByRole('link', { name: 'Change the birth date' }).click();
+      await expect(page).toHaveTitle('Mia’s birth date · Householdr');
+      const date = page.getByLabel('Birth date');
+      await expect(date).toHaveValue('2014-03-02');
+      await date.fill('2001-03-02');
+      const ask = page.getByRole('button', { name: 'Ask the other parents or guardians' });
+      await ask.click();
+      await expect(
+        page.getByRole('link', { name: 'no later than today, and under 18' }),
+      ).toBeVisible();
+      await expect(date).toHaveValue('2001-03-02');
+      if (javaScriptEnabled) await expectAccessible(page, 'a birth date that is refused');
+      await date.fill('2013-03-02');
+      await ask.focus();
+      await page.keyboard.press('Enter');
+      await expect(status).toHaveText(
+        'The other parents or guardians get an e-mail asking if they agree.',
+      );
+      await expect(
+        page.getByText('You asked to change Mia’s birth date to 2 March 2013.'),
+      ).toBeVisible();
+      if (javaScriptEnabled) await expectAccessible(page, 'a request of one’s own');
+      await page.getByRole('link', { name: 'Delete the account' }).click();
+      await expect(page.getByText('already waiting for an answer')).toBeVisible();
+      await expect(ask).toHaveCount(0);
+
+      await theirs.reload();
+      const agree = theirs.getByRole('button', { name: 'I agree' });
+      await expect(agree).toHaveAccessibleDescription(/change Mia’s birth date to 2 March 2013/);
+      if (javaScriptEnabled) await expectAccessible(theirs, 'a request to answer');
+      await expect(
+        theirs.getByText('As soon as the last one does, it happens at once.'),
+      ).toBeVisible();
+      await expect(theirs.getByText('counts in every household Mia is in')).toBeVisible();
+      await agree.click();
+      await expect(theirStatus).toHaveText('The birth date is changed.');
+      if (javaScriptEnabled) {
+        const heading = theirs.getByRole('heading', { name: 'Your children’s devices' });
+        await expect(heading).toBeFocused();
+      }
+
+      // Withdrawn once, and then asked again.
+      for (const withdrawn of [true, false]) {
+        await page.goto('/children');
+        await page.getByRole('link', { name: 'Delete the account' }).click();
+        await expect(page.getByText('When everyone agrees, Mia is signed out')).toBeVisible();
+        if (javaScriptEnabled) await expectAccessible(page, 'asking to delete the account');
+        await ask.click();
+        await expect(page.getByText('You asked to delete Mia’s account.')).toBeVisible();
+        if (!withdrawn) break;
+        await page.getByRole('button', { name: 'Withdraw' }).click();
+        await expect(status).toHaveText('Withdrawn. Nothing changes.');
+      }
+      await theirs.reload();
+      await agree.click();
+      await expect(theirStatus).toHaveText('The account is deleted.');
+      await page.goto('/children');
+      await expect(page.getByText('None of your children has a device')).toBeVisible();
+      await second.close();
+    });
+  });
+}
+
+test('agreeing asks to confirm it’s them after an old sign-in', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  const other = { ...account, email: `other-${account.email}` };
+  await accounts.add(other);
+  for (const { email } of [account, other]) await accounts.addSecondFactor(email);
+  await accounts.addChildAccount(account.email, [], { others: [other.email] });
+  await forceFlags(context, baseURL, flags);
+  await signIn(page, account, '/');
+  await page.goto('/children');
+  await page.getByRole('link', { name: 'Delete the account' }).click();
+  await page.getByRole('button', { name: 'Ask the other parents or guardians' }).click();
+  await expect(page.getByText('You asked to delete Mia’s account.')).toBeVisible();
+  await context.clearCookies();
+  await forceFlags(context, baseURL, flags);
+  await signIn(page, other, '/');
+  await page.goto('/children');
+  await accounts.signedInLongAgo(other.email);
+  await page.getByRole('button', { name: 'I agree' }).click();
+  const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
+  await expect(confirm).toContainText('Deciding about a child’s account asks for a sign-in');
   await expectAccessible(page, 'to confirm');
 });

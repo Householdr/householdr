@@ -103,7 +103,9 @@ describe('deleting a child’s account', () => {
     });
     expect(await given(erase, robin, child)).toBe(400);
     expect(await isThere(robin, child)).toBe(true);
-    expect(await given(erase, robin, child, { expected })).toBe('/children?account=deleted');
+    expect(await given(erase, robin, child, { expected })).toBe(
+      '/children?changed=account-deleted',
+    );
     expect(await isThere(robin, child)).toBe(false);
     expect(await given(erase, robin, child, { expected })).toBe('/children');
     expect(await given(load, robin, child)).toBe(404);
@@ -153,6 +155,14 @@ describe('deleting a child’s account', () => {
       ...{ name: 'Mia', refused: null, households: [], unguardedElsewhere: true },
       ...{ confirm: false, expected: expect.any(String) as string },
     });
+    // Whoever asks the other guardians reads the same warning.
+    await context.db.$client.query(
+      'insert into auth.account_guardians (child_id, guardian_id) values ($1, $2)',
+      [child, (await adult()).accountId],
+    );
+    expect(await given(load, robin, child)).toMatchObject({
+      ...{ refused: 'all-agree', unguardedElsewhere: true },
+    });
   });
 
   it('is refused while the child’s account is suspended, as its page says (ADR-0018 §2)', async () => {
@@ -169,15 +179,34 @@ describe('deleting a child’s account', () => {
     expect(await isThere(robin, child)).toBe(true);
   });
 
-  it('is refused with another guardian, or after an old sign-in, as its page says', async () => {
+  it('asks the other guardians, one thing at a time, and deletes nothing yet (ADR-0033)', async () => {
     const [robin, sam] = [await adult(), await adult()];
     const child = await mia(robin, sam);
     const own = `/children/${child}/delete`;
-    const input = { expected: '', shownAgain: '2' };
-    expect(await given(load, robin, child)).toEqual({ name: 'Mia', refused: 'all-agree' });
-    expect(await given(erase, robin, child, input)).toBe(own);
+    const page = {
+      ...{ name: 'Mia', refused: 'all-agree', unguardedElsewhere: false },
+      ...{ asked: false, confirm: false },
+    };
+    expect(await given(load, robin, child)).toEqual(page);
+    expect(await given(erase, robin, child, { expected: '', shownAgain: '2' })).toBe(own);
+    later = 11;
+    expect(await given(load, robin, child)).toEqual({ ...page, confirm: true });
+    expect(await given(erase, robin, child, { ask: 'yes' })).toBe(own);
+    later = 0;
+    const asked = '/children?changed=request-asked';
+    expect(await given(erase, robin, child, { ask: 'yes' })).toBe(asked);
+    expect(await given(load, sam, child)).toEqual({ ...page, asked: true });
+    expect(await given(erase, sam, child, { ask: 'yes' })).toBe(own);
+    // Nobody to ask: a sole guardian does it themself.
+    const alone = await mia(robin);
+    expect(await given(erase, robin, alone, { ask: 'yes' })).toBe(`/children/${alone}/delete`);
     expect(await isThere(robin, child)).toBe(true);
+    expect(await isThere(robin, alone)).toBe(true);
+  });
 
+  it('is refused after an old sign-in, as its page says', async () => {
+    const robin = await adult();
+    const input = { expected: '', shownAgain: '2' };
     const alone = await mia(robin);
     later = 11;
     expect(await given(load, robin, alone)).toMatchObject({ confirm: true });

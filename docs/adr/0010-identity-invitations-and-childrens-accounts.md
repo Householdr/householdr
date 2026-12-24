@@ -597,8 +597,21 @@ A child can take part in three ways, in increasing independence:
 >   ([ADR-0018](0018-household-safety.md) §6).
 > - The operator deletes one without suspending it, once certain that every guardian agrees. While it
 >   **is** suspended, only the operator does (ADR-0018 §2, clarification).
-> - **Not built yet:** the request to the other guardians. While there is more than one, the page
->   refuses and names the operator.
+> - With **more than one guardian**, one asks and every other one agrees, in the app, with two factors
+>   and a recent sign-in. The last to agree carries it out, as whoever asked: so only while that person
+>   still could themself. Otherwise the request lapses.
+> - The others have **7 days**. One who doesn't agree ends the request, also after agreeing first, and
+>   whoever asked can withdraw it. There is **one request at a time** for a child.
+> - The page says that another guardian asks, and what, never who (ADR-0018 §6). The "yes" of someone
+>   who couldn't do it themself by then doesn't count. When an account is deleted, so are the requests it made
+>   and its answers; that carries no request out by itself.
+>
+> - Whoever asks for the deletion reads the same warning about households no guardian of the profile is
+>   in as a sole guardian does. The request itself doesn't say it.
+>
+> Changing the account's **birth date** goes the same way, and changes it in every household the child
+> is in, with the default share it gives. A date that makes the child 18 or older is refused: it would
+> end the guardianship, which can't be undone in the app. If the child really is, the operator helps.
 
 ## Alternatives considered
 

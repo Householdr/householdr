@@ -32,6 +32,7 @@ import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
 import { canForGuarded, canForOwnAccount } from './account';
 import { recoveryWait, type MayWait, type RecoveryWaits } from './recovery-wait';
+import { requestStands } from './guardian-requests';
 import { guardiansOf } from './take-over';
 
 // Deleting an account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications): one's own,
@@ -42,6 +43,8 @@ interface DeletionContext extends AccountContext, MayWait {
   clock: Clock;
   /** The guardian signed in, who asks it for a child's managed account; none for one's own. */
   guardian?: string;
+  /** The request by which the other guardians agreed, when there are any (ADR-0033). */
+  request?: string;
   /** Whether nobody asks, but the job that deletes inactive accounts, which warned of it (ADR-0012 §5). */
   inactive?: boolean;
   /** Whether who asks signed in, or confirmed it is them, in the last 10 minutes. */
@@ -75,7 +78,7 @@ type NotTheirs =
  * both ask this first, and the deletion again once it holds the account.
  */
 async function refusalOf(
-  { clock, account, guardian, byOperator, inactive }: DeletionContext,
+  { clock, account, guardian, request, byOperator, inactive }: DeletionContext,
   db: Database | Transaction,
 ): Promise<NotTheirs | null> {
   if (byOperator || inactive) return null;
@@ -90,6 +93,16 @@ async function refusalOf(
     .from(accounts)
     .where(eq(accounts.id, account));
   if (child?.suspended) return 'suspended';
+  if (request !== undefined) {
+    // Read here before the account is held, and once more after, which is the time that counts.
+    const stands = await db.transaction((tx) =>
+      requestStands({ db: tx, clock }, request, {
+        ...{ childId: account, kind: 'account.delete', birthDate: null },
+      }),
+    );
+    if (stands === 'lapsed') return 'not-allowed';
+    return stands === 'waiting' ? 'guarded' : null;
+  }
   return (await guardiansOf(db, account)).length > 1 ? 'guarded' : null;
 }
 
@@ -238,7 +251,10 @@ type AccountDeletionResult =
       /** What this says deleting does, which the page sends back. */
       expected: string;
     }
-  | { ok: false; error: NotTheirs };
+  | { ok: false; error: 'not-allowed' }
+  | { ok: false; error: 'suspended' }
+  /** The guardians decide together (ADR-0033); with what warns a sole guardian, for whoever asks. */
+  | { ok: false; error: 'guarded'; unguardedElsewhere: boolean };
 
 /**
  * What deleting the account does, for its page to say first (ADR-0010 §10, clarification):
@@ -248,15 +264,17 @@ type AccountDeletionResult =
 export async function accountDeletionOf(context: DeletionContext): Promise<AccountDeletionResult> {
   const { db, account, guardian } = context;
   const refusal = await refusalOf(context, db);
-  if (refusal) return { ok: false, error: refusal };
+  if (refusal && refusal !== 'guarded') return { ok: false, error: refusal };
   const effects: Effect[] = [];
   for (const id of await householdsOf(db, account)) {
     effects.push(await inHousehold(db, id, (tx) => effectIn(tx, id, account)));
   }
-  const guarded = await guardedIn(db, account, effects);
   // A guardian sees nothing of a household they aren't in (ADR-0018 §6).
   const theirs = guardian === undefined ? null : await accountHouseholds(db, guardian);
   const sees = ({ id }: Effect) => theirs?.includes(id) ?? true;
+  const unguardedElsewhere = effects.some((effect) => !sees(effect) && effect.staying?.unguarded);
+  if (refusal) return { ok: false, error: refusal, unguardedElsewhere };
+  const guarded = await guardedIn(db, account, effects);
   const byName = (a: string | null, b: string | null) =>
     a === null || b === null ? Number(a === null) - Number(b === null) : a.localeCompare(b);
   return {
@@ -268,7 +286,7 @@ export async function accountDeletionOf(context: DeletionContext): Promise<Accou
       .filter(sees)
       .flatMap(({ staying }) => staying ?? [])
       .sort((a, b) => byName(a.household, b.household)),
-    unguardedElsewhere: effects.some((effect) => !sees(effect) && effect.staying?.unguarded),
+    unguardedElsewhere,
     children: [
       ...effects.flatMap(({ ending, children }) =>
         children.map(({ name }) =>

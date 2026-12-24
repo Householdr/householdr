@@ -2052,7 +2052,7 @@
   "children.no-devices": "Op geen enkel apparaat ingelogd.",
   "children.passkeys-intro": "Een apparaat met een passkey kan zelf opnieuw inloggen. Is het kwijt? Log het dan uit en verwijder ook de passkey ervan.",
   "children.none": "Nog geen van je kinderen heeft een eigen apparaat in Householdr. Keur je het eerste goed, dan staat het hier.",
-  "children.two-factors": "Voeg eerst een passkey toe of zet tweestapsverificatie aan. Dan kun je de apparaten van je kinderen zien en uitloggen.",
+  "children.two-factors": "Voeg eerst een passkey toe of zet tweestapsverificatie aan. Dan kun je de apparaten van je kinderen zien en over hun account beslissen.",
   "security.children-intro": "De apparaten van je kinderen blijven ingelogd als je je eigen apparaten uitlogt. Heeft iemand anders je account gebruikt? Controleer ze dan ook.",
   "children.notifications-page-title": "Meldingen voor {name} · Householdr",
   "children.notifications-title": "Meldingen voor {name}",
@@ -2303,12 +2303,73 @@
   "child-deletion.intro": "{name} wordt meteen overal uitgelogd en kan niet meer inloggen. De passkeys, instellingen en meldingen worden verwijderd, en ook wat {name} zei over hoe zwaar taken zijn. Dit kun je niet ongedaan maken, en niemand krijgt er een e-mail over.",
   "child-deletion.stays": "Het profiel van {name} blijft in {household}, met de geschiedenis en het saldo. De hoofden daar doen voor {name} wat nodig is.",
   "child-deletion.unguarded-elsewhere": "{name} zit ook in een huishouden waar jij niet in zit. In Householdr zit geen ouder of voogd van het profiel van {name} daarin.",
-  "child-deletion.all-agree": "Elke ouder of voogd van dit account moet akkoord gaan: vraag aan wie deze Householdr beheert om het te verwijderen zodra dat zo is.",
   "child-deletion.by-operator": "Je kunt dit account hier op dit moment niet verwijderen. Vraag aan wie deze Householdr beheert om het te doen.",
   "child-deletion.changed": "Er is iets veranderd sinds je deze pagina opende, en dus ook wat er gebeurt als je het account verwijdert. Deze pagina klopt nu weer: kijk het na voordat je het account verwijdert.",
   "child-deletion.changed-last": "Er is opnieuw iets veranderd sinds je deze pagina opende, en dus ook wat er gebeurt als je het account verwijdert. Deze pagina klopt nu weer. Kijk het na: als je het account nu verwijdert, gaat dat door, ook als er nog eens iets verandert.",
   "children.delete-account": "Het account verwijderen",
   "children.account-deleted": "Het account is verwijderd.",
   "security.confirm-intro-child-account": "Het account van een kind verwijderen kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug.",
-  "security.confirmed-child-account": "Bevestigd. De komende 10 minuten kun je het account verwijderen zonder opnieuw te bevestigen. Ga daarvoor terug naar die pagina."
+  "security.confirmed-child-account": "Bevestigd. De komende 10 minuten kun je het account verwijderen zonder opnieuw te bevestigen. Ga daarvoor terug naar die pagina.",
+  "email.guardians-asked.subject": "Je antwoord is nodig over het Householdr-account van je kind",
+  "email.guardians-asked.done": "Een andere ouder of voogd vraagt iets over het account van je kind. Jullie beslissen daar samen over.",
+  "email.guardians-asked.answer": "Log in om te zien wat het is en antwoord binnen 7 dagen. Zonder je antwoord verandert er niets.",
+  "guardian-requests.title": "Samen beslissen",
+  "guardian-requests.how": "Elke ouder of voogd van het account moet akkoord gaan. Zodra de laatste akkoord gaat, gebeurt het meteen. Gaat iemand niet akkoord, of antwoordt iemand niet binnen 7 dagen, dan verandert er niets.",
+  "guardian-requests.deletes": "Als iedereen akkoord gaat, wordt {name} overal uitgelogd en kan {name} niet meer inloggen. De passkeys, instellingen en meldingen worden verwijderd, en ook wat {name} zei over hoe zwaar taken zijn. Het profiel blijft in elk huishouden. Dit kun je niet ongedaan maken.",
+  "guardian-requests.deletion": "Een andere ouder of voogd vraagt om het account van {name} te verwijderen.",
+  "guardian-requests.birth-date": "Een andere ouder of voogd vraagt om de geboortedatum van {name} te veranderen in {date}.",
+  "guardian-requests.own-deletion": "Je hebt gevraagd om het account van {name} te verwijderen.",
+  "guardian-requests.own-birth-date": "Je hebt gevraagd om de geboortedatum van {name} te veranderen in {date}.",
+  "guardian-requests.answer": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Je kunt nog {count} dag antwoorden.",
+        "countPlural=other": "Je kunt nog {count} dagen antwoorden."
+      }
+    }
+  ],
+  "guardian-requests.agreed": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Je bent akkoord gegaan. De anderen kunnen nog {count} dag antwoorden.",
+        "countPlural=other": "Je bent akkoord gegaan. De anderen kunnen nog {count} dagen antwoorden."
+      }
+    }
+  ],
+  "guardian-requests.own": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "De anderen kunnen nog {count} dag antwoorden. Gaat iemand niet akkoord, of is de tijd om, dan verdwijnt je vraag hier.",
+        "countPlural=other": "De anderen kunnen nog {count} dagen antwoorden. Gaat iemand niet akkoord, of is de tijd om, dan verdwijnt je vraag hier."
+      }
+    }
+  ],
+  "guardian-requests.agree": "Ik ga akkoord",
+  "guardian-requests.refuse": "Ik ga niet akkoord",
+  "guardian-requests.withdraw": "Intrekken",
+  "guardian-requests.ask": "Aan de andere ouders of voogden vragen",
+  "guardian-requests.one-at-a-time": "Er wacht al een vraag over dit account op antwoord. Je vindt die op de pagina met de apparaten van je kinderen. Daarna kun je iets nieuws vragen.",
+  "guardian-requests.not-asked": "Het is niet aan de anderen gevraagd",
+  "guardian-requests.later": "Je hebt vandaag al vaak iets gevraagd. Probeer het morgen opnieuw.",
+  "guardian-requests.asked": "De andere ouders of voogden krijgen een e-mail met de vraag of ze akkoord gaan.",
+  "guardian-requests.waiting": "Je bent akkoord gegaan. Het gebeurt zodra iedereen dat heeft gedaan.",
+  "guardian-requests.refused": "Je bent niet akkoord gegaan, dus er verandert niets.",
+  "guardian-requests.withdrawn": "Ingetrokken. Er verandert niets.",
+  "guardian-requests.lapsed": "Dit kan niet meer doorgaan, dus er is niets veranderd.",
+  "guardian-requests.gone": "Dit wacht niet meer op antwoord.",
+  "child-birth-date.link": "De geboortedatum veranderen",
+  "child-birth-date.page-title": "De geboortedatum van {name} · Householdr",
+  "child-birth-date.title": "De geboortedatum van {name}",
+  "child-birth-date.intro": "De geboortedatum telt in elk huishouden waar {name} in zit: voor het aandeel van {name}, en voor de taken die {name} kan krijgen.",
+  "child-birth-date.invalid": "Vul de geboortedatum in: niet later dan vandaag, en jonger dan 18 jaar. Is je kind echt 18 jaar of ouder? Vraag het dan aan wie deze Householdr beheert.",
+  "child-birth-date.by-operator": "Je kunt dit hier op dit moment niet veranderen. Vraag aan wie deze Householdr beheert om het te doen.",
+  "child-birth-date.changed": "De geboortedatum is veranderd.",
+  "security.confirm-intro-child-request": "Beslissen over het account van een kind kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug.",
+  "security.confirmed-child-request": "Bevestigd. De komende 10 minuten kun je over het account beslissen zonder opnieuw te bevestigen. Ga daarvoor terug naar die pagina."
 }

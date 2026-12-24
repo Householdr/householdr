@@ -1,3 +1,4 @@
+import { managedChildrenOf } from '@householdr/application';
 import { mayApproveDevices } from '@householdr/auth';
 import { error, redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
@@ -10,3 +11,13 @@ export async function guardian(locals: App.Locals) {
   if (!(await mayApproveDevices(context, locals.session))) error(403);
   return { context, session: locals.session, account: locals.session.accountId };
 }
+
+/**
+ * The child whose managed account `account` guards that a page is about, by the `id` in its address;
+ * undefined if they guard no such one.
+ */
+export const guardedChild = async (
+  context: Parameters<typeof managedChildrenOf>[0],
+  account: string,
+  id: string,
+) => (await managedChildrenOf(context, account)).find((child) => child.id === id);

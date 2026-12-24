@@ -209,6 +209,7 @@
     if (data.confirmFor === 'head-role') return m['security.confirmed-head']();
     if (data.confirmFor === 'delete-account') return m['security.confirmed-deletion']();
     if (data.confirmFor === 'delete-child-account') return m['security.confirmed-child-account']();
+    if (data.confirmFor === 'child-request') return m['security.confirmed-child-request']();
     if (data.confirmFor === 'delete-household') return m['security.confirmed-household']();
     if (data.confirmFor === 'unlink-account') return m['security.confirmed-unlink']();
     return '';
@@ -327,6 +328,8 @@
           {m['security.confirm-intro-deletion']()}
         {:else if data.confirmFor === 'delete-child-account'}
           {m['security.confirm-intro-child-account']()}
+        {:else if data.confirmFor === 'child-request'}
+          {m['security.confirm-intro-child-request']()}
         {:else if data.confirmFor === 'delete-household'}
           {m['security.confirm-intro-household']()}
         {:else if data.confirmFor === 'unlink-account'}

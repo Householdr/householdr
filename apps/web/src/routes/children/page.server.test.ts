@@ -1,4 +1,4 @@
-import type { JobQueue } from '@householdr/application';
+import { askGuardians, type JobQueue } from '@householdr/application';
 import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import type { PasskeysContext, Session } from '@householdr/auth';
 import {
@@ -112,6 +112,42 @@ describe('the devices of a guardian’s children', () => {
     const pending = await adult({ twoFactor: false });
     await mia(pending);
     expect(await given(load, pending)).toMatchObject({ children: [], guards: true });
+  });
+
+  it('come with what the guardians decide together, to answer or withdraw (ADR-0033)', async () => {
+    const [robin, sam] = [await adult(), await adult()];
+    for (const { id } of [robin, sam]) {
+      // Signed in here, not from another device, which would have to be confirmed first.
+      await context.db.$client.query('update auth.sessions set approved = false where id = $1', [
+        id,
+      ]);
+    }
+    const guardians = [robin.accountId, sam.accountId];
+    const child = await managedTestAccount(context.db, { guardians });
+    const ask = async () => {
+      const asking = { ...context, account: robin.accountId, recentSignIn: true };
+      expect(await askGuardians(asking, { kind: 'account.delete', child })).toEqual({ ok: true });
+      const page = (await given(load, robin)) as { requests: { id: string }[] };
+      return page.requests[0]?.id ?? '';
+    };
+    const first = await ask();
+    const shown = { id: first, child: 'Mia', kind: 'account.delete', birthDate: null, daysLeft: 7 };
+    expect(await given(load, robin)).toMatchObject({ requests: [{ ...shown, own: true }] });
+    expect(await given(load, sam)).toMatchObject({
+      requests: [{ ...shown, own: false, agreed: false }],
+    });
+    const gone = { status: 404, data: { done: 'request-gone' } };
+    const yes = { request: first, answer: 'yes' };
+    // Neither theirs to answer, nor to withdraw.
+    expect(await given(actions.answerRequest, robin, yes)).toMatchObject(gone);
+    expect(await given(actions.withdrawRequest, sam, yes)).toMatchObject(gone);
+    expect(await given(actions.withdrawRequest, robin, yes)).toEqual({ done: 'request-withdrawn' });
+    expect(await given(actions.answerRequest, sam, yes)).toMatchObject(gone);
+    const no = { request: await ask(), answer: 'no' };
+    expect(await given(actions.answerRequest, sam, no)).toEqual({ done: 'request-refused' });
+    const last = { request: await ask(), answer: 'yes' };
+    expect(await given(actions.answerRequest, sam, last)).toEqual({ done: 'account-deleted' });
+    expect(await given(load, sam)).toMatchObject({ children: [], requests: [] });
   });
 
   it('are linked from the guardian’s security page, once released (CODE-20)', async () => {

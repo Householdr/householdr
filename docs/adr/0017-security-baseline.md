@@ -195,6 +195,16 @@ A CSP violation during end-to-end tests fails the test (§10).
   >
   > The day is the 24 hours from the first link. Over the limit, the screen says to try again later,
   > and links made before keep working. A link the operator makes doesn't count.
+
+  > **Clarification (2026-12-24):** what a guardian asks a child's other guardians
+  > ([ADR-0033](0033-ending-a-childs-managed-account.md)) sends each of them an e-mail they can't turn
+  > off, so it has a limit, whatever is withdrawn:
+  >
+  > | What | Limit |
+  > |---|---|
+  > | Requests to a child's other guardians | 3 per account per day |
+  >
+  > The day is the 24 hours from the first one. Over it, the screen says to try again later.
 - **No user-written text goes into e-mails** to other people: an invitation e-mail says who invited
   you to which household and nothing more. That keeps our sending domain from carrying someone else's
   phishing message.

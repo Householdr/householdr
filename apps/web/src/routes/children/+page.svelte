@@ -10,9 +10,7 @@
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
-  const children = useChildren(
-    () => form?.done ?? (data.deleted ? ('account-deleted' as const) : undefined),
-  );
+  const children = useChildren(() => form?.done ?? data.changed ?? undefined);
 
   const signedIn = (days: number) =>
     days < 1 ? m['children.signed-in-today']() : m['children.signed-in-days']({ count: days });
@@ -51,8 +49,81 @@
 {/snippet}
 
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
-  <h1 class="text-2xl font-semibold">{m['children.title']()}</h1>
-  <p role="status" class="empty:-mb-6">{children.statusOf()}</p>
+  <h1 tabindex="-1" bind:this={children.headings['page']} class="text-2xl font-semibold">
+    {m['children.title']()}
+  </h1>
+  <p role="status" class="empty:-mb-6">{children.statusOf() || children.statusOf('requests')}</p>
+
+  {#if data.requests.length > 0}
+    <section aria-labelledby="requests" class="flex flex-col gap-4">
+      <h2
+        id="requests"
+        tabindex="-1"
+        bind:this={children.headings['requests']}
+        class="text-lg font-semibold"
+      >
+        {m['guardian-requests.title']()}
+      </h2>
+      <p>{m['guardian-requests.how']()}</p>
+      <ul class="flex flex-col divide-y rounded-lg border">
+        {#each data.requests as request (request.id)}
+          <li class="flex flex-col gap-3 p-4">
+            <div id="request-{request.id}" class="flex flex-col gap-1 wrap-anywhere">
+              <p class="font-medium">{children.asked(request, data.locale)}</p>
+              {#if request.kind === 'account.delete'}
+                <p>{m['guardian-requests.deletes']({ name: request.child })}</p>
+              {:else}
+                <p>{m['child-birth-date.intro']({ name: request.child })}</p>
+              {/if}
+              <p class="text-sm text-muted-foreground">
+                {#if request.own}
+                  {m['guardian-requests.own']({ count: request.daysLeft })}
+                {:else if request.agreed}
+                  {m['guardian-requests.agreed']({ count: request.daysLeft })}
+                {:else}
+                  {m['guardian-requests.answer']({ count: request.daysLeft })}
+                {/if}
+              </p>
+            </div>
+            <form
+              method="POST"
+              action={request.own ? '?/withdrawRequest' : '?/answerRequest'}
+              use:enhance={children.keepFocus('requests')}
+              class="flex flex-wrap gap-3"
+            >
+              <input type="hidden" name="request" value={request.id} />
+              {#if request.own}
+                <Button type="submit" variant="outline" aria-describedby="request-{request.id}">
+                  {m['guardian-requests.withdraw']()}
+                </Button>
+              {:else}
+                {#if !request.agreed}
+                  <Button
+                    type="submit"
+                    name="answer"
+                    value="yes"
+                    variant={request.kind === 'account.delete' ? 'destructive' : 'default'}
+                    aria-describedby="request-{request.id}"
+                  >
+                    {m['guardian-requests.agree']()}
+                  </Button>
+                {/if}
+                <Button
+                  type="submit"
+                  name="answer"
+                  value="no"
+                  variant="outline"
+                  aria-describedby="request-{request.id}"
+                >
+                  {m['guardian-requests.refuse']()}
+                </Button>
+              {/if}
+            </form>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
   {#if data.children.length > 0}
     <p>{m['children.intro']()}</p>
@@ -129,6 +200,13 @@
         class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['notification-settings.title']()}
+      </a>
+      <a
+        href={resolve('/children/[child]/birth-date', { child: child.id })}
+        aria-describedby="child-{child.id}"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['child-birth-date.link']()}
       </a>
       <a
         href={resolve('/children/[child]/delete', { child: child.id })}

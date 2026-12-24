@@ -14,6 +14,7 @@ import {
   deleteClosedHouseholds,
   deleteExpiredConsents,
   deleteExpiredExports,
+  deleteExpiredGuardianRequests,
   deleteExpiredInvitations,
   deleteExpiredNotifications,
   deleteExpiredUnsubscribeLinks,
@@ -180,6 +181,7 @@ export async function workQueues(context: WorkerContext) {
       () => deleteExpiredLinks(context),
       () => logDeleted('expired-unsubscribe-links', deleteExpiredUnsubscribeLinks(context)),
       () => logDeleted('expired-sessions', deleteExpiredSessions(context)),
+      () => logDeleted('expired-guardian-requests', deleteExpiredGuardianRequests(context)),
     );
   });
   // Like the other deletions, behind no flag (ADR-0012 §5, clarification).
