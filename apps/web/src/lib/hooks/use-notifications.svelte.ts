@@ -80,6 +80,10 @@ export function useNotifications(
         return m['notifications.guardianship-ended']({
           member: about.member ?? m['activity.former-member'](),
         });
+      case 'member.came-of-age':
+        return m['notifications.came-of-age']({
+          member: about.member ?? m['activity.former-member'](),
+        });
       case 'head.named':
         return m['notifications.head-named']();
       case 'head.proposed':

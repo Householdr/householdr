@@ -11,4 +11,4 @@ ALTER TABLE "activity_log" ADD CONSTRAINT "activity_log_action" CHECK ("activity
         'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
         'deletion.started', 'deletion.confirmed', 'deletion.cancelled'));--> statement-breakpoint
 ALTER TABLE "members" ADD CONSTRAINT "members_agreed_to_delete" CHECK (not "members"."agreed_to_delete" or ("members"."role" = 'head' and "members"."left_at" is null));--> statement-breakpoint
-ALTER TABLE "notifications" ADD CONSTRAINT "notifications_kind" CHECK ("notifications"."kind" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'deletion.started', 'reminder.due'));
+ALTER TABLE "notifications" ADD CONSTRAINT "notifications_kind" CHECK ("notifications"."kind" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'reminder.due'));

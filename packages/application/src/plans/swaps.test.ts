@@ -161,7 +161,8 @@ describe('swaps (ADR-0002 §5)', () => {
       return view.swaps;
     };
     const [alexs, robins] = [await seen(h.adult), await seen(h.head)];
-    // Robin finds the task offered harder than their own, every time they are asked.
+    // Robin finds the task offered harder than their own, every time they are asked, after the plan
+    // was published: so their own still costs what it does in the plan (ADR-0003 §4).
     await h.inIt((tx) =>
       tx.insert(comparisons).values(
         Array.from({ length: 5 }, () => ({
@@ -181,6 +182,7 @@ describe('swaps (ADR-0002 §5)', () => {
       householdBurdens(tx, Temporal.PlainDate.from('2026-10-14')),
     );
     const cost = (task: typeof given) => task.duration * burdenOf(task.id, h.robin);
+    expect(cost(taken)).not.toBe(taken.duration);
     expect(after).toEqual([
       {
         id: proposed.swapId,
@@ -188,7 +190,7 @@ describe('swaps (ADR-0002 §5)', () => {
         to: { id: h.robin, name: 'Robin' },
         give: give.id,
         take: take.id,
-        balance: { now: 0, after: wholePoints(cost(given) - cost(taken)) },
+        balance: { now: 0, after: wholePoints(cost(given) - taken.duration) },
         mayAnswer: true,
       },
     ]);

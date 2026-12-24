@@ -58,6 +58,7 @@ export {
 } from './households/suspension';
 export { closePausedHousehold, inviteHeadAgain } from './households/paused-households';
 export { deleteClosedHouseholds } from './households/closed-households';
+export { makeGrownChildrenAdults } from './households/coming-of-age';
 export { deleteExpiredConsents } from './households/expired-consents';
 export type { ProfileProblem } from './households/profile-fields';
 export { memberToRemove, removeMember } from './households/remove-member';

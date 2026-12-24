@@ -575,6 +575,7 @@ describe('the one-click unsubscribe (ADR-0014 §6, ADR-0017 §4, clarifications)
     expect(saved.channels).toEqual({
       'plan.drafted': 'app',
       head: 'push',
+      'came-of-age': 'push',
       'plan.published': 'push',
       reminders: 'push',
       'plan.changed': 'push',

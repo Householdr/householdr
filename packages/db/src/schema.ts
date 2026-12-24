@@ -1574,7 +1574,8 @@ export const notifications = pgTable(
      * For a notice that a member is no longer in the household, that member, whom it names as the
      * household's history does when it is read; none once their profile is deleted, when it says
      * "a former member" (ADR-0014 §2, ADR-0012 §6, clarifications). For a notice that a guardianship
-     * ended, the member whose profile became an adult's (ADR-0029).
+     * ended, the member whose profile became an adult's (ADR-0029), and for one that a child turned
+     * 18, that child (ADR-0010 §7).
      */
     subjectId: uuid().references(() => members.id, { onDelete: 'set null' }),
     /**
@@ -1643,7 +1644,7 @@ export const notifications = pgTable(
       .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'deletion.started', 'reminder.due')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'reminder.due')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
     // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,
@@ -1666,12 +1667,12 @@ export const notifications = pgTable(
       'notifications_given',
       sql`${t.given} is null or (jsonb_typeof(${t.given}) = 'object' and ${t.kind} in ('plan.published', 'plan.changed', 'swap.accepted'))`,
     ),
-    // Only a notice that a member is no longer in the household, or that a guardianship ended, names
-    // one, and both are in the list alone: never pushed or e-mailed, so that leaving stays quiet
-    // (ADR-0018 §8, ADR-0029).
+    // Only a notice that a member is no longer in the household, that a guardianship ended, or that a
+    // child turned 18, names one. The first two are in the list alone: never pushed or e-mailed, so
+    // that leaving stays quiet (ADR-0018 §8, ADR-0029).
     check(
       'notifications_subject_id',
-      sql`${t.kind} in ('membership.ended', 'guardianship.ended') or ${t.subjectId} is null`,
+      sql`${t.kind} in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or ${t.subjectId} is null`,
     ),
     check(
       'notifications_in_app_only',

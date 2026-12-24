@@ -6,8 +6,8 @@ import type { Role } from '../permissions/household';
  * changed, a swap is proposed, accepted, declined, or closed as it no longer applies, a member is
  * no longer in the household, as they left or were removed, the household's last head named an
  * adult head as they left, a head proposed an adult as head, a child's profile became an adult's,
- * which ends its guardianship (ADR-0029), a head started deleting the household (ADR-0012 §6), or
- * fixed tasks of a member's are due soon.
+ * which ends its guardianship (ADR-0029), a child turned 18 (ADR-0010 §7), a head started deleting
+ * the household (ADR-0012 §6), or fixed tasks of a member's are due soon.
  */
 export type NotificationKind =
   | 'plan.drafted'
@@ -20,6 +20,7 @@ export type NotificationKind =
   | 'membership.ended'
   | 'head.named'
   | 'guardianship.ended'
+  | 'member.came-of-age'
   | 'head.proposed'
   | 'deletion.started'
   | 'reminder.due';
@@ -67,7 +68,7 @@ export type NotificationEvent =
       member: string;
     }
   | {
-      kind: 'guardianship.ended';
+      kind: 'guardianship.ended' | 'member.came-of-age';
       /** The members who were the profile's guardians. */
       guardians: ReadonlySet<string>;
     };
@@ -77,10 +78,9 @@ export type NotificationEvent =
  * ready for review, each member with an occurrence in a published plan, each member whose plan
  * changed, the member a swap is proposed to, the member who proposed it once it is answered or
  * closed, heads for a member no longer in the household or its deletion, the adult named or proposed
- * as head, and
- * the guardians of a child's profile that became an adult's. Only members with an account, who can
- * read it, and never `actor`, whose own action it was: a head who removed the member, or started the
- * deletion.
+ * as head, and the guardians of a child's profile that became an adult's, with the heads if it did by
+ * turning 18. Only members with an account, who can read it, and never `actor`, whose own action it
+ * was: a head who removed the member, or started the deletion.
  */
 export function recipients(
   event: NotificationEvent,
@@ -108,6 +108,8 @@ export function recipients(
         return member.id === event.member;
       case 'guardianship.ended':
         return event.guardians.has(member.id);
+      case 'member.came-of-age':
+        return member.role === 'head' || event.guardians.has(member.id);
     }
   };
   return members
