@@ -1,4 +1,4 @@
-import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
+import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // A guardian's page of their children's devices (ADR-0010 §7, ADR-0018 §6).
 
@@ -116,4 +116,51 @@ test('signing a child’s device out is never held back, unlike removing its pas
   await expect(page.getByRole('button', { name: 'Remove' })).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByText('Not signed in on any device.')).toBeVisible();
+});
+
+test('two children of one name are told apart by their household, also as a device is approved', async ({
+  page,
+  context,
+  baseURL,
+  browser,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await accounts.addSecondFactor(account.email);
+  const [ash, oak] = [
+    await accounts.addHousehold(account.email, 'Ash Lane'),
+    await accounts.addHousehold(account.email, 'Oak Road'),
+  ];
+  await accounts.addChildAccount(account.email, ['Firefox'], { household: ash });
+  await accounts.addChildAccount(account.email, ['Chrome'], { household: oak });
+  await signIn(page, account, '/');
+  await page.goto('/children');
+  const inAsh = page.getByRole('region', { name: 'Mia Ash Lane' });
+  await expect(inAsh).toContainText('Firefox on Android');
+  const inOak = page.getByRole('region', { name: 'Mia Oak Road' });
+  await expect(inOak).toContainText('Chrome on Android');
+  const signOut = inOak.getByRole('button', { name: 'Sign out' });
+  await expect(signOut).toHaveAccessibleDescription(/^Mia Oak Road Chrome on Android/);
+  await expectAccessible(page, 'two children of one name');
+
+  const phone = await deviceOf(browser, 'phone', flags);
+  const theirs = await phone.newPage();
+  await theirs.goto('/sign-in/device?child');
+  await theirs.getByRole('button', { name: 'Show a code' }).click();
+  const code = (await theirs.getByRole('code').textContent()) ?? '';
+  await page.goto('/approve-device');
+  await page.getByLabel('Code on the new device').fill(code);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('radio', { name: 'Mia Ash Lane' })).toBeVisible();
+  await expectAccessible(page, 'choosing between them');
+  await page.getByRole('radio', { name: 'Mia Oak Road' }).check();
+  await page.getByRole('button', { name: 'Approve this device' }).click();
+  await expect(page.getByText('shows the child’s name')).toBeVisible();
+  await expect(theirs.getByText('the account of Mia')).toBeVisible({ timeout: 15_000 });
+  await page.goto('/children');
+  await expect(inOak.getByRole('button', { name: 'Sign out' })).toHaveCount(2);
+  await expect(inAsh.getByRole('button', { name: 'Sign out' })).toHaveCount(1);
+  await phone.close();
 });

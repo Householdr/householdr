@@ -1,4 +1,4 @@
-import { canForGuarded, managedChildrenOf } from '@householdr/application';
+import { canForGuarded, managedChildrenInHouseholds } from '@householdr/application';
 import { passkeys, sessions, type JobQueue, type Transaction } from '@householdr/db';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -20,6 +20,8 @@ interface ChildsDevice {
 export interface GuardedChild {
   id: string;
   name: string;
+  /** The names of the households the child is in with this guardian. */
+  households: string[];
   devices: ChildsDevice[];
   passkeys: ChildsDevice[];
 }
@@ -35,7 +37,7 @@ export async function guardedChildren(
   guardian: string,
 ): Promise<GuardedChild[]> {
   const { db, clock } = context;
-  const children = await managedChildrenOf(context, guardian);
+  const children = await managedChildrenInHouseholds(context, guardian);
   const now = new Date(clock.now().epochMilliseconds);
   const shown = await Promise.all(
     children.map(async (child) => {

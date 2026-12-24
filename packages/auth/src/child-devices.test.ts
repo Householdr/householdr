@@ -369,7 +369,7 @@ describe('who may sign in a child’s device (TEST-4, ADR-0010 §4, §9)', () =>
     // There is an account now, so the profile makes no other.
     await refused(robin.session, mia);
     expect(await childrenToSignIn(context, robin.id)).toEqual({
-      accounts: [{ id: child, name: 'Mia' }],
+      accounts: [{ id: child, name: 'Mia', households: ['Ash Lane'] }],
       profiles: [],
       ofAge: [],
     });

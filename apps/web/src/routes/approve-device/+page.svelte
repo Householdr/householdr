@@ -165,7 +165,7 @@
               {@render choice('own', 'account-own', m['approve-device.me'](), data.account)}
             {/if}
             {#each data.children.accounts as child (child.value)}
-              {@render choice(child.value, child.value, child.name)}
+              {@render choice(child.value, child.value, child.name, child.household)}
             {/each}
             {#each data.children.profiles as child (child.value)}
               {@render choice(child.value, child.value, child.name, child.household, true)}

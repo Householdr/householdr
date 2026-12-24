@@ -241,7 +241,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const after = await outcome(() => load(device.event('/approve-device?approved=child')));
     expect(after).toMatchObject({
       approved: 'child',
-      children: { accounts: [{ name: 'Mia' }], profiles: [] },
+      children: { accounts: [{ name: 'Mia', household: 'Ash Lane' }], profiles: [] },
     });
     expect(await polled(asking.device)).toBe('signed-in');
     // The sentence that was on the page is kept, in its language.

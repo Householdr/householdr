@@ -356,7 +356,9 @@ A child can take part in three ways, in increasing independence:
 
   > **Clarification (2026-12-24):** a guardian sees when each of the child's devices **signed in**, not
   > when it was last used: that would show when the child was online
-  > ([ADR-0018](0018-household-safety.md) §3).
+  > ([ADR-0018](0018-household-safety.md) §3). Beside the child's name stand the names of the
+  > households the two are in together, which tells apart two children of one name. A household the
+  > guardian isn't in isn't named.
 
   > **Not built yet (2026-12-24):** a child can't **delete their own account** (§10) in the app yet.
 

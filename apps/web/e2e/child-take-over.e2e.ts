@@ -63,7 +63,7 @@ for (const javaScriptEnabled of [true, false]) {
       await forceFlags(context, baseURL, flags);
       await accounts.addSecondFactor(account.email);
       const birthDate = Temporal.Now.plainDateISO().subtract({ years: 16, days: 1 }).toString();
-      await accounts.addChildAccount(account.email, [], birthDate);
+      await accounts.addChildAccount(account.email, [], { birthDate });
 
       const phone = await deviceOf(browser, 'phone', flags, { javaScriptEnabled });
       const theirs = await phone.newPage();

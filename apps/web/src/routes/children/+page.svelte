@@ -4,7 +4,9 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { deviceName } from '#lib/device-name.js';
   import { useChildren } from '#lib/hooks/use-children.svelte.js';
+  import { listOf } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
+  import { getLocale } from '#lib/paraglide/runtime.js';
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
@@ -75,6 +77,12 @@
         class="text-lg font-semibold wrap-anywhere"
       >
         {child.name}
+        <!-- In the heading, which names what is below it: it tells two children of one name apart. -->
+        {#if child.households.length > 0}
+          <span class="block text-sm font-normal text-muted-foreground">
+            {listOf(child.households, getLocale())}
+          </span>
+        {/if}
       </h2>
       <h3 id="devices-{child.id}" class="font-semibold">{m['security.devices']()}</h3>
       {#if child.devices.length > 0}

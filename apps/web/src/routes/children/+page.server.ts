@@ -13,15 +13,15 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * The children whose account the guardian runs, with their devices and passkeys (ADR-0010 §7,
- * ADR-0018 §6). Only of the account: nothing of a household is on it.
+ * ADR-0018 §6). Only of the account: of the households they share, it has just the name.
  */
 export const load = (async ({ locals }) => {
   const { context, account } = await guardian(locals);
   const now = context.clock.now();
   const children = await guardedChildren(context, account);
   return {
-    children: children.map(({ id, name, devices, passkeys }) => ({
-      ...{ id, name },
+    children: children.map(({ id, name, households, devices, passkeys }) => ({
+      ...{ id, name, households },
       devices: devices.map(({ since, ...device }) => ({ ...device, days: daysSince(now, since) })),
       passkeys: passkeys.map(({ since, ...key }) => ({ ...key, days: daysSince(now, since) })),
     })),

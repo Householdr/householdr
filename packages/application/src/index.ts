@@ -159,6 +159,7 @@ export {
 } from './accounts/take-over';
 export {
   childrenToSignIn,
+  managedChildrenInHouseholds,
   managedChildrenOf,
   setUpManagedAccount,
   type ChildrenToSignIn,
