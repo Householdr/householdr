@@ -1,4 +1,11 @@
-import { accounts, members, notifications, profileGuardians, type Database } from '@householdr/db';
+import {
+  accountGuardians,
+  accounts,
+  members,
+  notifications,
+  profileGuardians,
+  type Database,
+} from '@householdr/db';
 import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -6,6 +13,7 @@ import { householdNotifications } from '../notifications/household-notifications
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { managedTestAccount } from '../testing';
 import { householdActivity } from './activity';
 import { correctProfile } from './correct-profile';
 import { deleteProfile, profileToDelete } from './delete-profile';
@@ -77,7 +85,10 @@ const guarded = async (birthDate = '2016-03-01') => {
 };
 type Guarded = Awaited<ReturnType<typeof guarded>>;
 
-const correct = (h: Guarded, sent: { name?: string; role?: string; birthDate?: string }) =>
+const correct = (
+  h: Guarded,
+  sent: { name?: string; role?: string; birthDate?: string; version?: number },
+) =>
   correctProfile(
     { ...h.head, consentText },
     {
@@ -237,6 +248,45 @@ describe('another guardian’s say in a child’s profile (ADR-0029)', () => {
       tx.delete(profileGuardians).where(eq(profileGuardians.accountId, h.alexAccount)),
     );
     await expectNoSay(h);
+  });
+});
+
+describe('the guardians of a child whose account is unlinked (ADR-0010 §10)', () => {
+  /** Kim with a managed account, guarded by Robin, Alex and someone in no household with them. */
+  const withAccount = async () => {
+    const h = await guarded();
+    const [outsider] = await db
+      .insert(accounts)
+      .values({ name: 'Pat', email: `pat-${h.householdId}@example.org`, culture: 'en-BE' })
+      .returning({ id: accounts.id });
+    if (!outsider) throw new Error('No account');
+    const inside = [await accountOf(h, h.robin), h.alexAccount];
+    const account = await managedTestAccount(db, { guardians: [...inside, outsider.id] });
+    await h.inIt(async (tx) => {
+      await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, h.kim));
+      await tx.update(members).set({ accountId: account }).where(eq(members.id, h.kim));
+    });
+    return { ...h, account, inside };
+  };
+  const unlink = (h: Guarded) => unlinkAccount({ ...h.head, queue }, { member: h.kim });
+  const guarding = async (h: Guarded) =>
+    (await guardians(h)).map(({ accountId }) => accountId).sort();
+
+  it('guard the profile again if they belong to the household, and the account as before', async () => {
+    const h = await withAccount();
+    expect(await unlink(h)).toEqual({ ok: true });
+    expect(await guarding(h)).toEqual(h.inside.sort());
+    const ofAccount = eq(accountGuardians.childId, h.account);
+    expect(await db.$count(accountGuardians, ofAccount)).toBe(3);
+    // So one of them can't change or delete it alone (ADR-0029).
+    expect(await correct(h, { birthDate: '2015-03-01', version: 2 })).toEqual(refused);
+  });
+
+  it('don’t include one who left the household before', async () => {
+    const h = await withAccount();
+    expect(await leaveHousehold(h.adult, { shownAs: 'name' })).toEqual({ ok: true });
+    expect(await unlink(h)).toEqual({ ok: true });
+    expect(await guarding(h)).toEqual([await accountOf(h, h.robin)]);
   });
 });
 

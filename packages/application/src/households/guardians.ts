@@ -31,6 +31,30 @@ export async function childrenGuardedBy(tx: Transaction, guardian: string): Prom
 }
 
 /**
+ * Makes the guardians of the account that child profile `child` is linked to guard the profile too,
+ * where they are members of its household, as guarding the account no longer covers it (ADR-0010 §10,
+ * clarifications). One in no household with the child doesn't get it back. Its caller holds the
+ * household's lock, so nobody joins or leaves meanwhile, and does this while the link is still there.
+ */
+export async function returnGuardians(
+  tx: Transaction,
+  { householdId, child }: { householdId: string; child: string },
+) {
+  const guardian = alias(members, 'guardian');
+  const here = await tx
+    .select({ accountId: accountGuardians.guardianId })
+    .from(members)
+    .innerJoin(accountGuardians, eq(accountGuardians.childId, members.accountId))
+    .innerJoin(guardian, eq(guardian.accountId, accountGuardians.guardianId))
+    .where(and(eq(members.id, child), eq(members.role, 'child')));
+  if (here.length === 0) return;
+  await tx
+    .insert(profileGuardians)
+    .values(here.map(({ accountId }) => ({ householdId, memberId: child, accountId })))
+    .onConflictDoNothing();
+}
+
+/**
  * Whether another guardian of child profile `child` than member `actor` has a say in changes to it
  * (ADR-0029): every guardian has, except one who left the household themself. Their last membership
  * tells: they left if it ended and the activity log doesn't show that a head removed them (ADR-0018

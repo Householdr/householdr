@@ -4,6 +4,7 @@ import {
   childrenToSignIn,
   createHousehold,
   membership,
+  unlinkAccount,
 } from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import {
@@ -227,6 +228,25 @@ describe('setting up a child’s first device (ADR-0010 §7, §9)', () => {
       .from(accountEmails)
       .where(eq(accountEmails.accountId, child));
     expect(mails).toEqual([{ kind: 'device-approved' }]);
+  });
+
+  it('makes another once that account is unlinked, which keeps its own consents (§10)', async () => {
+    const { robin, householdId, memberId, mia, child } = await withTablet();
+    const member = await membership(context, robin.id, householdId);
+    if (!member) throw new Error('No member');
+    const { db, clock } = context;
+    const unlinking = { db, clock, queue, householdId, member, recentSignIn: true };
+    expect(await unlinkAccount(unlinking, { member: memberId })).toEqual({ ok: true });
+    const { device } = await ask(robin.session);
+    const input = { device, account: mia, consent };
+    expect(await approveDevice(context, robin.session, input, phone)).toEqual({ ok: true });
+    const accountsNow = (await childrenOf(robin.id)).map(({ id }) => id);
+    expect(accountsNow).toHaveLength(2);
+    const consents = await inHousehold(db, householdId, (tx) =>
+      tx.select({ account: parentalConsents.childAccountId }).from(parentalConsents),
+    );
+    const newer = accountsNow.find((id) => id !== child);
+    expect(consents.map(({ account }) => account).sort()).toEqual([child, child, newer].sort());
   });
 
   it('needs someone chosen, and the consent', async () => {

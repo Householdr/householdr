@@ -499,6 +499,12 @@ A child can take part in three ways, in increasing independence:
 > Heads get only the in-app notice that a member left
 > ([ADR-0014](0014-notifications-and-reminders.md) §2).
 
+> **Clarification (2026-12-24):** when a head **unlinks** a child's account (§5), the profile gets
+> its guardians back by the same rule: the account's guardians who belong to that household guard the
+> profile there again, and have their say in changes to it
+> ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)). They keep guarding the account
+> too, which still exists. Its consent record stays with the account.
+
 ## Alternatives considered
 
 - **Magic links or e-mail codes as a sign-in method.** Convenient, but they make the mailbox the only

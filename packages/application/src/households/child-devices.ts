@@ -207,10 +207,11 @@ export async function setUpManagedAccount(
       text: consentText.text,
       language: consentText.language,
     });
+    // Not those of an account that was unlinked from the profile, which keeps them (§10).
     await own
       .update(parentalConsents)
       .set({ childAccountId: accountId })
-      .where(eq(parentalConsents.memberId, member));
+      .where(and(eq(parentalConsents.memberId, member), isNull(parentalConsents.childAccountId)));
     await own
       .update(members)
       .set({ accountId, hadAccount: true, version: sql`${members.version} + 1` })

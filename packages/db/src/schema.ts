@@ -288,8 +288,9 @@ export const invitations = pgTable(
 
 /**
  * The guardians of a child's profile, while the child has no account: at first the head who added
- * it (ADR-0010 §9, clarification). Once the child has an account, guardianship moves to it. A
- * guardianship ends with the profile, or with the guardian's account.
+ * it (ADR-0010 §9, clarification). Once the child has an account, guardianship moves to it, and it
+ * comes back when that account is unlinked (§10, clarification). A guardianship ends with the
+ * profile, or with the guardian's account.
  */
 export const profileGuardians = pgTable(
   'profile_guardians',
