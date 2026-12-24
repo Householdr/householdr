@@ -83,9 +83,8 @@ The head does not set burden per member, because they cannot see per-member esti
 be overriding a perception they cannot see.
 
 > **Clarification (2026-12-24):** the head sets the factor of §4's clarification on the page that
-> changes a task, from **0.2 to 5 in steps of 0.1**; a task keeps its seed until then. The page shows
-> the household's own number and nothing about members' answers, not even whether there are any. Like
-> any burden change, it counts from the next plan generated.
+> changes a task, from **0.2 to 5 in steps of 0.1**; a task keeps its seed until then. Like any burden
+> change, it counts from the next plan generated.
 
 ### 4. Fitting
 

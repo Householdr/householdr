@@ -58,7 +58,8 @@ const baselineInput = v.object({
  * any time that week or at set times (§4, clarification). Its minimum age, constraints and link
  * are replaced by those sent, for members and other tasks of the household (ADR-0001 §3, §7, with
  * their clarifications). How hard it is for the household moves where every member's estimate
- * starts, from the next plan on, and none of their own answers (ADR-0003 §3c). Saved
+ * starts, and none of their own answers (ADR-0003 §3c): it counts from the next plan on, and for
+ * whatever goes to someone else in the current one, as any burden change does. Saved
  * unchanged, the task keeps its version. Without a name, a template's copy keeps following its
  * template's (ADR-0016 §6); with one, that is its name from then on. A task with a name of its own
  * needs one, so a form loaded while it still followed its template hears of the new name (ADR-0019

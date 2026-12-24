@@ -13,7 +13,8 @@ import { taskNameOf } from '../tasks/task-name';
 /**
  * The household's tasks as burden estimates see them (ADR-0003 §1–§2): every recurring task still
  * in it, by name, starting at its stored prior (its template's seed burden when it was added if it
- * is a template's copy, or 1.0 if it is the household's own; §2, clarification; ADR-0007 §4, §6),
+ * is a template's copy, or 1.0 if it is the household's own, until a head changes it; §2,
+ * clarification, §3c; ADR-0007 §4, §6),
  * weighted by how often it occurs in the next 12 months from `today` (ADR-0004 §7). One-off tasks
  * come and go and aren't compared, so their burden stays 1.0 (ADR-0003 §3a, clarification).
  */

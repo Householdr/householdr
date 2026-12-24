@@ -150,7 +150,7 @@
   <FieldProblem id="duration-problem" problem={problemOf('duration')} />
 </div>
 {#if values.burden !== undefined}
-  <!-- Never beside what members think of it, nor whether they said so (ADR-0003 §5). -->
+  <!-- The household's baseline (ADR-0003 §3c). -->
   <div class="flex flex-col gap-2">
     <Label for="burden">{m['tasks.burden']()}</Label>
     <Input

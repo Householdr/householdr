@@ -25,7 +25,9 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('link', { name: 'Edit Windows' }).click();
       const field = page.getByLabel('How hard it is for your household');
       await expect(field).toHaveValue('1');
-      await expect(field).toHaveAccessibleDescription(/^1 is an average task, 2 is twice as hard/);
+      await expect(field).toHaveAccessibleDescription(
+        /^Apart from how long it takes: 1 is an average task/,
+      );
       if (javaScriptEnabled) await expectAccessible(page, 'the task');
 
       await field.fill('1.5');

@@ -1963,6 +1963,6 @@
   "whats-new.marker": "New",
   "whats-new.unread": "(not read yet)",
   "tasks.burden": "How hard it is for your household",
-  "tasks.burden-hint": "1 is an average task, 2 is twice as hard and 0.5 half as hard. Everyone starts from this, from the next plan on. If members say what is hard for them, that changes it for themselves only, and nobody else sees it.",
+  "tasks.burden-hint": "Apart from how long it takes: 1 is an average task, 2 is twice as hard and 0.5 half as hard. Members’ own answers still count for themselves. A change counts from the next plan.",
   "tasks.invalid-burden": "Enter how hard it is, from 0.2 to 5, with one decimal at most."
 }

@@ -5755,7 +5755,7 @@
     "needsReview": ["nl"]
   },
   "tasks.burden-hint": {
-    "note": "Hint under the field tasks.burden. It always shows the same, whether or not members answered anything, as heads can't see that (ADR-0003 §5).",
+    "note": "Hint under the field tasks.burden. A task's length is counted separately, so the number leaves it out (ADR-0001 \u00a75).",
     "needsReview": ["nl"]
   },
   "tasks.invalid-burden": {

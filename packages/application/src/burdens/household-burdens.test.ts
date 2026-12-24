@@ -109,7 +109,7 @@ describe('householdBurdens (ADR-0003 §1–§4)', () => {
         answeredAt: new Date('2026-10-08T08:00:00Z'),
       }),
     );
-    // The page a head sets it on is the same, whether anyone answered or not (§5).
+    // What the page a head sets it on loads doesn't depend on anyone's answers.
     expect(await editor()).toBe(unanswered);
 
     const before = await ratios();

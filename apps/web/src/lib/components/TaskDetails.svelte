@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dayText, listOf, minutesText } from '#lib/intl.js';
+  import { dayText, factorText, listOf, minutesText } from '#lib/intl.js';
   import { m } from '#lib/paraglide/messages.js';
   import { duenessWords, howOften, onMissWords, windowWords } from '#lib/task-words.js';
   import type { ScheduleData } from '#lib/task-schedule.js';
@@ -77,7 +77,7 @@
   <dd>{minutesText(task.duration, locale)}</dd>
   {#if full && task.burden !== undefined}
     <dt class="text-muted-foreground">{m['tasks.burden']()}</dt>
-    <dd>{new Intl.NumberFormat(locale).format(task.burden)}</dd>
+    <dd>{factorText(task.burden, locale)}</dd>
   {/if}
   {#if full && task.start}
     <dt class="text-muted-foreground">{m['tasks.start']()}</dt>

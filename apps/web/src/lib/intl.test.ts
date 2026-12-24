@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { clockTime, dayText, dayTime, formattingLocale, fullDay, timeZoneName } from './intl';
+import {
+  clockTime,
+  dayText,
+  dayTime,
+  factorText,
+  formattingLocale,
+  fullDay,
+  timeZoneName,
+} from './intl';
 
 // 8 October 2026, 10:00 in Brussels.
 const at = Date.UTC(2026, 9, 8, 8);
@@ -24,6 +32,12 @@ describe('the locale values are written in (ADR-0008 §6)', () => {
     expect(dayText('2026-10-08', formattingLocale('en', 'nl-BE'))).toBe('8 October 2026');
     expect(dayText('2026-10-08', formattingLocale('en', 'en-US'))).toBe('October 8, 2026');
     expect(dayText('2026-10-08', formattingLocale('nl', 'nl-BE'))).toBe('8 oktober 2026');
+  });
+
+  it('writes a factor with the culture’s decimal mark, such as how hard a task is (ADR-0003 §3c)', () => {
+    expect(factorText(1.5, 'en-GB')).toBe('1.5');
+    expect(factorText(1.5, 'nl-BE')).toBe('1,5');
+    expect(factorText(2, 'nl-BE')).toBe('2');
   });
 
   it('writes a time of day with the culture’s clock, such as quiet hours (ADR-0014 §4)', () => {
