@@ -1,7 +1,11 @@
 # ADR-0014: Notifications and reminders
 
 - **Status:** Accepted; in §8 and the consequences, that *What's new* is written in the operator console
-  and isn't on a self-hosted instance is superseded by [ADR-0032](0032-whats-new-ships-with-the-app.md)
+  and isn't on a self-hosted instance is superseded by [ADR-0032](0032-whats-new-ships-with-the-app.md);
+  in §2 (clarification of 2026-12-22), that leaving or deleting an account sends other members nothing,
+  when it closes the household, is superseded by
+  [ADR-0035](0035-members-are-told-when-their-household-closes.md), which adds *Household closed* to
+  the list
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0005](0005-membership-and-availability.md) §5,

@@ -10,5 +10,6 @@ export async function signInContext(locals: App.Locals) {
   if (!locals.membership || !locals.session) error(404);
   const context = await authContext();
   const recentSignIn = await signedInRecently(context, locals.session);
-  return { db: context.db, clock: context.clock, ...locals.membership, recentSignIn };
+  const { db, clock, queue } = context;
+  return { db, clock, queue, ...locals.membership, recentSignIn };
 }

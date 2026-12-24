@@ -8,7 +8,7 @@ import {
   membership,
   showsAgain,
 } from '@householdr/application';
-import type { GuardianRequestKind, Transaction } from '@householdr/db';
+import type { GuardianRequestKind, JobQueue, Transaction } from '@householdr/db';
 import { holdForDeletion } from './account-deletion';
 import { signedInRecently } from './passkeys';
 import type { Session, SessionsContext } from './sessions';
@@ -33,11 +33,11 @@ export type AnswerRequestResult =
  * kept first, so should that fail, whoever agreed can agree again.
  */
 export async function answerRequest(
-  context: SessionsContext,
+  context: SessionsContext & { queue: JobQueue },
   session: Session,
   input: unknown,
 ): Promise<AnswerRequestResult> {
-  const { db, clock } = context;
+  const { db, clock, queue } = context;
   const recentSignIn = await signedInRecently(context, session);
   const answer = await answerGuardians(
     { db, clock, account: session.accountId, recentSignIn },
@@ -46,7 +46,7 @@ export async function answerRequest(
   if (!answer.ok) return answer;
   if (answer.refused) return { ok: true, done: 'refused' };
   const { id, kind } = answer.request;
-  const result = await carryOut({ db, clock }, answer.request);
+  const result = await carryOut({ db, clock, queue }, answer.request);
   if (result.ok) return { ok: true, done: kind };
   if (result.error === 'guarded') return { ok: true, done: 'waiting' };
   // Withdrawn, refused or carried out at that very moment, or it can't be any more.
@@ -57,7 +57,7 @@ type Request = Extract<Awaited<ReturnType<typeof answerGuardians>>, { refused: f
 
 /** Does what `request` asks as the one who asked, if every other guardian agreed by now. */
 async function carryOut(
-  { db, clock }: Pick<SessionsContext, 'db' | 'clock'>,
+  { db, clock, queue }: Pick<SessionsContext, 'db' | 'clock'> & { queue: JobQueue },
   request: Request,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   // Whoever asked confirmed it is them when they did, if doing it takes that.
@@ -71,6 +71,7 @@ async function carryOut(
     return deleteAccount(
       {
         ...byGuardian,
+        queue,
         account: childId,
         holdAccount: (tx: Transaction) =>
           // Whether it still stands is asked as soon as the account is held.

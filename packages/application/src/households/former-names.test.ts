@@ -75,7 +75,7 @@ describe('deleteFormerNames (ADR-0012 §5, clarification)', () => {
     await former(ash, 'Max', { leftAt: null });
     await former(birch, 'Noa');
     // Closed, but its heads can still restore it.
-    await birch.inIt((tx) => closeHousehold(tx, birch.clock.now()));
+    await birch.inIt((tx) => closeHousehold(tx, birch.clock.now(), null));
 
     expect(await deleteFormerNames(work(ash))).toBe(2);
     expect(await namesIn(ash)).toEqual(['', 'Alex', 'Kim', 'Lou', 'Max', 'Pat', 'Robin']);
@@ -115,7 +115,7 @@ describe('deleteFormerNames (ADR-0012 §5, clarification)', () => {
       await h.inIt((tx) => tx.select().from(members).where(eq(members.id, memberId))),
     ).toMatchObject([{ name: '', role: 'adult', birthDate: null, leftAt }]);
     // Nor does it keep the household from being deleted.
-    await h.inIt((tx) => closeHousehold(tx, h.clock.now()));
+    await h.inIt((tx) => closeHousehold(tx, h.clock.now(), null));
     h.clock.advance({ hours: 14 * 24, seconds: 1 });
     await deleteClosedHouseholds(work(h));
     expect(await h.inIt((tx) => tx.select().from(members).where(eq(members.id, memberId)))).toEqual(

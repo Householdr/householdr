@@ -8,7 +8,11 @@
   superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §5, for a guardian of a
   managed account in use, that an account without a sign-in for 24 months is deleted, and in §6
   (clarification of 2026-10-08) and §7, that a guardian alone can change a managed account's birth
-  date or delete it, are superseded by [ADR-0033](0033-ending-a-childs-managed-account.md)
+  date or delete it, are superseded by [ADR-0033](0033-ending-a-childs-managed-account.md); in Context
+  and §3, that heads see a household average is superseded by [ADR-0034](0034-no-household-average.md);
+  for a household that closes, that other members aren't told and nothing is sent (§6, clarification of
+  2026-12-22), and which e-mails a child gets (§7, clarification of 2026-10-08), are superseded by
+  [ADR-0035](0035-members-are-told-when-their-household-closes.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §4 (no reasons for shares),
@@ -207,6 +211,11 @@ touches it, and how people exercise their rights.
 >
 > **Requests for a data export** are one more thing the rate-limit counters count per account
 > ([ADR-0017](0017-security-baseline.md) §5, clarification), kept and forgotten as the others are.
+
+> **Clarification (2026-12-24):** the worker's job for the e-mail that a household has closed
+> ([ADR-0035](0035-members-are-told-when-their-household-closes.md)) holds only the household's and the
+> member's ids and the moment it closed, while it waits a day. Whoever closed it has no such job.
+> Finished, it is deleted as those above.
 
 > **Clarification (2026-12-23):** a **rate-limit counter** also counts the invitation links a
 > household's heads make ([ADR-0017](0017-security-baseline.md) §5, clarification), under a keyed

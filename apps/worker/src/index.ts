@@ -42,6 +42,7 @@ import {
 } from '@householdr/auth';
 import { deliverAccountEmail, type DeliveryContext } from './account-emails';
 import { serveHealth } from './health';
+import { deliverClosedEmail } from './household-closed-emails';
 import { deliverMorningEmail, tickEmails, type MorningEmailsContext } from './morning-emails';
 import {
   closeScheduledOccurrences,
@@ -277,6 +278,9 @@ export async function workQueues(context: WorkerContext) {
   });
   await queue.work<Jobs['same-day-email']>('same-day-email', promptly, async (jobs) => {
     for (const job of jobs) await deliverSameDayEmail(context, job.data);
+  });
+  await queue.work<Jobs['household-closed-email']>('household-closed-email', async (jobs) => {
+    for (const job of jobs) await deliverClosedEmail(context, job.data);
   });
   await queue.work<Jobs['plan-tick']>('plan-tick', async () => {
     const work = { ...context, queue, logger: stdoutLogger() };

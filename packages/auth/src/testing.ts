@@ -163,6 +163,22 @@ export async function addTestChild(
   return accountId;
 }
 
+/** Adds a child who has made their account their own (ADR-0010 §7), at `email`, to a household. */
+export async function addTestChildOfTheirOwn(
+  auth: Auth,
+  db: Database,
+  householdId: string,
+  { name, email }: { name: string; email: string },
+) {
+  const password = randomBytes(16).toString('base64');
+  const accountId = await createTestAccount(auth, { email, password });
+  await inHousehold(db, householdId, (tx) =>
+    tx
+      .insert(members)
+      .values({ householdId, name, role: 'child', birthDate: '2014-03-02', accountId }),
+  );
+}
+
 export { breakConnections, idleQueue, startTestQueue } from '@householdr/db/testing';
 
 /**

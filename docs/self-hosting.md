@@ -296,7 +296,9 @@ profile and its account count once, and a child in two households twice. Tell th
 and that a deleted account can't be brought back. If they agreed to the use of a child's data, that is
 kept as proof, with their name and address. Ask how the households' history should show them: as
 "Former member", or under their name with `--show-name`. Nobody gets an e-mail about it, so tell them
-when it is done.
+when it is done. Only if it closes a household do its other members with an account get one, a day
+later: that the household has closed, not who closed it or why
+([ADR-0035](adr/0035-members-are-told-when-their-household-closes.md)).
 
 The file holds everything about the account, and `umask 077` lets only you read it. Hand it over in a
 way only they can open, not by e-mail to the account's address, and then delete it. For every file, note

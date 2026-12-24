@@ -156,12 +156,12 @@ export async function removeChildsPasskey(
  * (ADR-0033): the use case decides whether they may, and a sign-in of theirs has to be recent.
  */
 export async function deletionByGuardian(
-  { db, clock }: SessionsContext,
+  { db, clock, queue }: SessionsContext & { queue: JobQueue },
   session: Session,
   child: string,
 ) {
   return {
-    ...{ db, clock, account: child, guardian: session.accountId },
+    ...{ db, clock, queue, account: child, guardian: session.accountId },
     recentSignIn: await signedInRecently({ db, clock }, session),
     holdAccount: (tx: Transaction) =>
       holdForDeletion(tx, {

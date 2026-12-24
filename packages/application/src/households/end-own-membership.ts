@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { notifyHeadRole, notifyMembershipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
-import { closeHousehold, closesWithout, isClosed } from './closing';
+import { closeHousehold, closesWithout, isClosed, type TellingContext } from './closing';
 import { endMembership } from './end-membership';
 import { isCurrentMember } from './former-members';
 import { becomeHead } from './head-proposals';
@@ -61,7 +61,8 @@ export async function leavingOutcome(tx: Transaction, self: { id: string; role: 
  * with an account longest in the household; with none, the household closes. It also closes when
  * every other head agreed to delete it (ADR-0012 §6, clarification). In one closed already, only the
  * membership ends. Only its heads are told, in the app, that the membership ended, and an adult they
- * named head that they are (ADR-0014 §2, clarification).
+ * named head that they are (ADR-0014 §2, clarification); of a household that closes, its other
+ * members a day later, not by whom (ADR-0035).
  *
  * `tx` is in that household (`inHousehold`), and its caller has locked none of the household's rows
  * before, as this takes the planning lock first and then the member's row (`planningOf`). A refusal
@@ -69,7 +70,7 @@ export async function leavingOutcome(tx: Transaction, self: { id: string; role: 
  */
 export async function endOwnMembership(
   tx: Transaction,
-  { householdId, clock }: { householdId: string; clock: Clock },
+  { householdId, clock, queue }: { householdId: string; clock: Clock } & TellingContext,
   memberId: string,
   { showsName, successor, expected }: OwnEnding,
 ): Promise<EndOwnMembershipResult> {
@@ -100,7 +101,7 @@ export async function endOwnMembership(
   });
   const closed = outcome === 'closes' || outcome === 'agreed';
   // In one closed already, this clears what closing clears, and keeps the moment it closed.
-  if (closed || (await isClosed(tx))) await closeHousehold(tx, now);
+  if (closed || (await isClosed(tx))) await closeHousehold(tx, now, { queue, by: self.id });
   if (outcome === 'closes') return { ok: true, closed: true };
   if (next) await becomeHead(tx, next.id, { named: next.named });
   // To the heads it has now, the one who just took the role included.

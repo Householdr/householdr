@@ -31,7 +31,7 @@ import { householdActivity } from './activity';
 import { managedTestAccount } from '../testing';
 import { endOwnMembership } from './end-own-membership';
 import { leaveHousehold, leaveOptions } from './leave';
-import { membership, viewHousehold, type HouseholdContext } from './membership';
+import { membership, viewHousehold } from './membership';
 import { removeMember } from './remove-member';
 
 // Leaving (ADR-0005 §4, ADR-0018 §2, §8, with their clarifications), on a real database (TEST-11)
@@ -75,7 +75,7 @@ const alexRow = async (h: PlannedHousehold) => {
 };
 
 /** Leaves from a page opened just before. */
-const leave = async (context: HouseholdContext, shownAs = 'former member') => {
+const leave = async (context: Parameters<typeof leaveHousehold>[0], shownAs = 'former member') => {
   const options = await leaveOptions(context);
   return leaveHousehold(context, { shownAs, expected: options.ok ? options.expected : '' });
 };

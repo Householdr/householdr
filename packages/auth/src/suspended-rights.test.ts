@@ -12,10 +12,11 @@ import {
   plans,
   profileGuardians,
   suspensions,
+  type JobQueue,
   type Transaction,
 } from '@householdr/db';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { deleteByOperator, exportByOperator, leaveForSuspended } from './suspended-rights';
 import { liftSuspension, suspendAccount } from './suspension';
 import { addTestChild, createTestAccount, testSignInContext } from './testing';
@@ -236,6 +237,38 @@ describe('deleting a suspended account', () => {
       ok: true,
       households: [{ closes: true }],
     });
+  });
+
+  it.each([
+    ['leaving', leaveForSuspended],
+    ['deleting the account', deleteByOperator],
+  ])('tells the others of a household that %s closes (ADR-0035)', async (_, ends) => {
+    const h = await ashLane();
+    await addTestChild(context.db, h.householdId);
+    await suspend(h.robin.id);
+    await suspend(h.sam.id);
+    const send = vi.fn((name: string, job: object) => Promise.resolve(`${name} ${typeof job}`));
+    const queue = { send } as unknown as JobQueue;
+    const { householdId: household } = h;
+    await ends({ ...context, queue }, { account: h.sam.id, household }, now);
+    await ends(
+      { ...context, queue },
+      { account: h.robin.id, household },
+      { ...now, preview: true },
+    );
+    expect(send).not.toHaveBeenCalled();
+    await ends({ ...context, queue }, { account: h.robin.id, household }, now);
+    const mia = (await h.people()).find(({ name }) => name === 'Mia');
+    expect(send.mock.calls.map(([name, job]) => [name, job])).toEqual([
+      [
+        'household-closed-email',
+        {
+          household,
+          member: mia?.id,
+          closedAt: context.clock.now().toString({ smallestUnit: 'millisecond' }),
+        },
+      ],
+    ]);
   });
 
   it('leaves the day a household was closed as it was', async () => {

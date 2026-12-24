@@ -10,7 +10,9 @@
   the old account and, where the link undoes a recovery, that the other passkeys and the password
   stay, and in §3 and §4, for 7 days after a recovery with a code, what can be done at once, are
   superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §10, that a guardian alone can
-  delete a managed account is superseded by [ADR-0033](0033-ending-a-childs-managed-account.md)
+  delete a managed account is superseded by [ADR-0033](0033-ending-a-childs-managed-account.md), and
+  (clarification of 2026-12-22) that leaving or deleting an account sends other members nothing, when it
+  closes the household, by [ADR-0035](0035-members-are-told-when-their-household-closes.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (roles, children),
@@ -497,7 +499,8 @@ A child can take part in three ways, in increasing independence:
   > - Whoever accepts is an adult with two factors and a recent sign-in, and gives a **consent of their
   >   own**, stored as below. Before signing in, the link doesn't say which child it is about.
   > - They become a guardian of the account **and of every profile linked to it**, also one the child left
-  >   behind in a household they were removed from. Stepping down goes the same way, over all of them. The last guardian can't step down.
+  >   behind in a household they were removed from. Stepping down goes the same way, over all of them.
+  >   The last guardian can't step down.
   > - A new guardian ends what was still being asked about the child, and clears the warning that the
   >   account isn't used ([ADR-0033](0033-ending-a-childs-managed-account.md)), so they are told first.
   > - Stepping down also takes a recent sign-in, and waits after a recovery, but works without two

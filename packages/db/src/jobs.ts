@@ -83,6 +83,11 @@ export interface Jobs {
    */
   'same-day-email': { household: string; notification: string };
   /**
+   * The e-mail that tells a member their household closed, a day later: the household's id, the
+   * member's, and the moment it closed (ADR-0035).
+   */
+  'household-closed-email': { household: string; member: string; closedAt: string };
+  /**
    * Queues the plan steps that are due, and writes the reminders that are, household by household:
    * carries nothing (ADR-0008 §10, ADR-0014 §7).
    */
@@ -169,6 +174,13 @@ const queues: Record<QueueName, Parameters<PgBoss['createQueue']>[1]> = {
   // One job for a notification's same-day e-mail at a time, by its key; one that fails is queued
   // again by a later tick, while it is still due.
   'same-day-email': { policy: 'exclusive', retryLimit: 0, deleteAfterSeconds: sentJobsKept },
+  // A failed send is tried again as an account e-mail's is (ADR-0014 §7).
+  'household-closed-email': {
+    retryLimit: 10,
+    retryDelay: 60,
+    retryBackoff: true,
+    deleteAfterSeconds: sentJobsKept,
+  },
   // One tick at a time; a failed one waits for the next.
   'plan-tick': { policy: 'exclusive', retryLimit: 0 },
   // One job for a household's week at a time, by its key (ADR-0008 §10); a failed one is queued
@@ -333,18 +345,23 @@ export function jobQueue(
 /** The job queue, as `jobQueue` makes it. */
 export type JobQueue = PgBoss;
 
-/** Queues a job inside `tx`, the transaction of the change that causes it (ADR-0008 §10). */
+/**
+ * Queues a job inside `tx`, the transaction of the change that causes it (ADR-0008 §10), to run as
+ * soon as it can, or not before `from`.
+ */
 export async function queueJob<Q extends QueueName>(
   queue: JobQueue,
   tx: Transaction,
   name: Q,
   data: Jobs[Q],
+  from?: Temporal.Instant,
 ) {
   const key = keys[name]?.(data);
   // pg-boss's statements run in `tx`, so the job commits or rolls back with the change.
   await queue.send(name, data, {
     db: fromDrizzle(tx, sql),
     ...(key === undefined ? {} : { singletonKey: key }),
+    ...(from === undefined ? {} : { startAfter: new Date(from.epochMilliseconds) }),
   });
 }
 

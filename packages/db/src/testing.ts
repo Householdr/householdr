@@ -91,8 +91,6 @@ export async function testDatabase({ migrated = true } = {}) {
   };
 }
 
-/** Takes jobs and does none; tests of what is sent start a real queue (`startTestQueue`). */
-export const idleQueue = { send: () => Promise.resolve(null) } as unknown as JobQueue;
 /**
  * What the database at `url` announces as changed (`announceChange`), for tests of what does and
  * what doesn't (ADR-0019 §2). `during` runs `work` and gives what it announced, by type, with the
@@ -131,6 +129,9 @@ export async function announcements(url: string) {
     close: () => client.end(),
   };
 }
+
+/** Takes jobs and does none; tests of what is sent start a real queue (`startTestQueue`). */
+export const idleQueue = { send: () => Promise.resolve(null) } as unknown as JobQueue;
 
 /** The job queue over `db`, started; an error outside any job fails the test run. */
 export const startTestQueue = (db: Database) =>

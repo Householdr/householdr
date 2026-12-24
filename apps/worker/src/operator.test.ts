@@ -19,6 +19,7 @@ const run = (line: string) =>
     {
       db: test.context.db,
       clock: test.context.clock,
+      queue: test.context.queue,
       origin: 'https://householdr.example.org',
     },
     line.split(' '),
@@ -126,11 +127,11 @@ describe('the operator’s commands', () => {
 
   it('close for good a household its head deleted, once its 14 days stand still', async () => {
     const { email, id, household } = await head();
-    const { db, clock } = test.context;
+    const { db, clock, queue } = test.context;
     const member = await membership({ db, clock }, id, household);
     if (!member) throw new Error('No member.');
     const robin = {
-      ...{ db, clock, householdId: household, recentSignIn: true },
+      ...{ db, clock, queue, householdId: household, recentSignIn: true },
       member: { ...member, twoFactor: true },
     };
     expect(await agreeToDeletion(robin, { step: 'start-closes' })).toMatchObject({ closed: true });

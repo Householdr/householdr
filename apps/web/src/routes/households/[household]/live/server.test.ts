@@ -100,9 +100,9 @@ const household = async () => {
       flags: { 'live-updates': true },
     };
   };
-  const { db, clock } = test.context;
+  const { db, clock, queue } = test.context;
   const robin = await as(accountId);
-  const context = { db, clock, ...robin.membership, recentSignIn: true };
+  const context = { db, clock, queue, ...robin.membership, recentSignIn: true };
   return { email, robin, mia: await as(child), context };
 };
 

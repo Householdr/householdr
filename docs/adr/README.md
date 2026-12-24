@@ -4,22 +4,22 @@
 |---|---|---|
 | [0001](0001-domain-model-and-weekly-allocation.md) | Domain model and weekly allocation | Accepted |
 | [0002](0002-balance-ledger.md) | Balance ledger — deficits, credit and swaps | Accepted |
-| [0003](0003-burden-estimation.md) | Burden estimation — global seed, implicit ratings and the comparison game | Accepted |
+| [0003](0003-burden-estimation.md) | Burden estimation — global seed, implicit ratings and the comparison game | Accepted, superseded in part by 0034 |
 | [0004](0004-recurrence-schedules.md) | Recurrence schedules | Accepted |
 | [0005](0005-membership-and-availability.md) | Membership and availability | Accepted |
 | [0006](0006-plan-lifecycle-and-completion.md) | Plan lifecycle and completion | Accepted |
 | [0007](0007-onboarding.md) | Onboarding a new household | Accepted |
 | [0008](0008-tech-stack.md) | Tech stack and engineering principles | Accepted |
 | [0009](0009-development-workflow-and-releases.md) | Development workflow, CI/CD and releases | Accepted, superseded in part by 0024 and 0027 |
-| [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028, 0029, 0030 and 0033 |
+| [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028, 0029, 0030, 0033 and 0035 |
 | [0011](0011-accessibility-and-responsive-baseline.md) | Accessibility and responsive-first baseline | Accepted |
-| [0012](0012-privacy-and-data-protection.md) | Privacy and data protection | Accepted, superseded in part by 0029, 0030 and 0033 |
+| [0012](0012-privacy-and-data-protection.md) | Privacy and data protection | Accepted, superseded in part by 0029, 0030, 0033, 0034 and 0035 |
 | [0013](0013-monetisation.md) | Monetisation (public copy; billing operations private) | Draft |
-| [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032 |
+| [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032 and 0035 |
 | [0015](0015-feature-flags-and-experiments.md) | Feature flags, segments and experiments (public copy; how our Flipt runs is private) | Accepted, superseded in part by 0032 |
 | [0016](0016-localisation.md) | Localisation | Accepted, superseded in part by 0032 |
 | [0017](0017-security-baseline.md) | Security baseline | Accepted, superseded in part by 0031 |
-| [0018](0018-household-safety.md) | Safety inside the household | Accepted, superseded in part by 0029 and 0030 |
+| [0018](0018-household-safety.md) | Safety inside the household | Accepted, superseded in part by 0029, 0030 and 0035 |
 | [0019](0019-live-updates-and-concurrent-edits.md) | Live updates and concurrent edits | Accepted |
 | 0020 | Hosting and operations | Private |
 | [0021](0021-self-hosted-edition.md) | A source-available, self-hostable core | Accepted, superseded in part by 0024 |
@@ -35,6 +35,8 @@
 | [0031](0031-the-proxy-limits-requests-in-general.md) | The proxy limits requests in general | Accepted |
 | [0032](0032-whats-new-ships-with-the-app.md) | What's new ships with the app | Accepted |
 | [0033](0033-ending-a-childs-managed-account.md) | Ending a child's managed account | Accepted |
+| [0034](0034-no-household-average.md) | No household average of how hard tasks are | Accepted |
+| [0035](0035-members-are-told-when-their-household-closes.md) | Members are told when their household closes | Accepted |
 
 ## Planned
 

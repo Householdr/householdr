@@ -19,6 +19,11 @@
   ([ADR-0011](../adr/0011-accessibility-and-responsive-baseline.md) §8). Every variant of an experiment
   gets the same.
 - **TEST-6 — A bug fix starts with a failing test** that reproduces it.
+- **TEST-12 — A new test has been seen to fail.** Put the mistake it is meant to catch in the code, see
+  the test fail for that reason, and take the mistake out again.
+- **TEST-13 — What connects the rules is tested too**: that a setting is passed on with its real value,
+  that a job calls every part it is made of, and that a rule repeated in a second place holds there as
+  well.
 - **TEST-7 — Never skip, disable or weaken a test to get green.** A flaky test is a bug to fix, not to
   retry.
 - **TEST-8 — Test data is invented.** No real names, e-mail addresses or household data, in tests,

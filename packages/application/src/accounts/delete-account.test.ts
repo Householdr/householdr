@@ -17,7 +17,7 @@ import {
   type Database,
   type Transaction,
 } from '@householdr/db';
-import { startTestQueue, testDatabase } from '@householdr/db/testing';
+import { idleQueue, startTestQueue, testDatabase } from '@householdr/db/testing';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { completeOccurrence } from '../completions/complete-occurrence';
@@ -108,6 +108,7 @@ const guards = (h: PlannedHousehold, memberId: string, account: string, consents
 const contextOf = (account: string, recentSignIn = true) => ({
   db,
   clock,
+  queue: idleQueue,
   account,
   recentSignIn,
   // As the authentication package holds it, but for what waits to be sent.

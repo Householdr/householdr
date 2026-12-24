@@ -14,7 +14,6 @@ import {
   tasks,
   temporaryShares,
   type Database,
-  type JobQueue,
 } from '@householdr/db';
 import { idleQueue } from '@householdr/db/testing';
 import type { HomePattern } from '@householdr/domain';
@@ -22,6 +21,7 @@ import { eq, sql } from 'drizzle-orm';
 import { accountOf } from '../accounts/account';
 import { patternColumns } from '../availability/stored-pattern';
 import { createHousehold } from '../households/create-household';
+import type { TellingContext } from '../households/closing';
 import type { InvitingContext } from '../households/invitations';
 import { membership, type HouseholdContext } from '../households/membership';
 import { addTask } from '../tasks/add-task';
@@ -95,11 +95,11 @@ export async function plannedHousehold(
   const clock = settableClock(Temporal.Instant.from('2026-10-08T08:00:00Z'));
   const as = async (
     accountId: string,
-  ): Promise<HouseholdContext & InvitingContext & { queue: JobQueue }> => {
+  ): Promise<HouseholdContext & InvitingContext & TellingContext> => {
     const member = await membership({ db, clock }, accountId, householdId);
     if (!member) throw new Error('Not a member');
     const counterKey = (kind: string, household: string) => `${kind} ${household}`;
-    return { db, clock, householdId, member, counterKey, queue: idleQueue };
+    return { db, clock, queue: idleQueue, householdId, member, counterKey };
   };
   const head = await as(robin);
   const adult = await as(alex);

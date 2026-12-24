@@ -314,9 +314,10 @@ type StepDownGuardianResult =
 
 /**
  * Ends the guardianship of `account` over a child, which only they themself can do, while another
- * guardian remains (ADR-0010 §9, ADR-0018 §6): of the child's account, and of its profiles (`profilesOf`). The consent they gave is kept, as proof. What they asked the others, their
- * answers and the link they made go too, and so does what a guardian asked who is the only one now.
- * Every guardian is e-mailed, whoever stepped down too.
+ * guardian remains (ADR-0010 §9, ADR-0018 §6): of the child's account, and of its profiles (`profilesOf`).
+ * The consent they gave is kept, as proof. What they asked the others, their answers and the link they
+ * made go too, and so does what a guardian asked who is the only one now. Every guardian is e-mailed,
+ * whoever stepped down too.
  */
 export async function stepDownAsGuardian(
   { db, clock, account, recentSignIn, queue }: ByGuardian & { queue: JobQueue },

@@ -61,9 +61,10 @@ export async function deleteInactiveAccounts(
 }
 
 /** What deleting account `id` takes: nobody is signed in, so what counts is that it is still due. */
-const deleting = ({ db, clock }: InactiveContext, id: string) => ({
+const deleting = ({ db, clock, queue }: InactiveContext & { queue: JobQueue }, id: string) => ({
   db,
   clock,
+  queue,
   account: id,
   // The warning and its 30 days stand in for a recent sign-in, and for the guardians' say.
   recentSignIn: true,
@@ -120,7 +121,7 @@ async function warn(context: InactiveContext & { queue: JobQueue }, id: string) 
   });
 }
 
-async function erase(context: InactiveContext, id: string) {
+async function erase(context: InactiveContext & { queue: JobQueue }, id: string) {
   const result = await deleteAccount(deleting(context, id), {
     shownAs: 'former member',
     // There is no page that said what it does, so it does whatever it does by now.

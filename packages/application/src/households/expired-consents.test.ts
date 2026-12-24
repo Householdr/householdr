@@ -136,7 +136,10 @@ describe('deleteExpiredConsents (ADR-0012 §5, clarifications)', () => {
       await tx.select().from(accounts).where(eq(accounts.id, account)).for('update');
       return 'held' as const;
     };
-    const context = { db, clock: h.clock, account, recentSignIn: true, holdAccount };
+    const context = {
+      ...{ db, clock: h.clock, queue: idleQueue },
+      ...{ account, recentSignIn: true, holdAccount },
+    };
     const input = { shownAs: 'former member', expected: '', shownAgain: 2 };
     expect(await deleteAccount(context, input)).toEqual({ ok: true });
   };

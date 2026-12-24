@@ -42,8 +42,8 @@ afterAll(() => close());
 
 /** Signed in in the last 10 minutes, or not. */
 const recently = (context: HouseholdContext, recentSignIn = true) => ({
-  ...context,
   queue: idleQueue,
+  ...context,
   recentSignIn,
 });
 
@@ -65,10 +65,10 @@ const addPasskey = async (account: string) => {
 };
 
 /** `account`'s membership of `h` as the guard finds it now. */
-const as = async (h: PlannedHousehold, account: string): Promise<HouseholdContext> => {
+const as = async (h: PlannedHousehold, account: string) => {
   const member = await membership({ db, clock: h.clock }, account, h.householdId);
   if (!member) throw new Error('Not a member');
-  return { db, clock: h.clock, householdId: h.householdId, member };
+  return { db, clock: h.clock, queue: idleQueue, householdId: h.householdId, member };
 };
 
 /** Robin, the only head, and Alex and Sam, adults with an account; each account by name. */

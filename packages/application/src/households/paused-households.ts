@@ -125,7 +125,8 @@ export async function closePausedHousehold(
   if (closed) return closed;
   return whilePaused(context, household, async (tx) => {
     const since = await pausedSince(tx);
-    if (!preview) await closeHousehold(tx, context.clock.now());
+    // Nobody is told (ADR-0035).
+    if (!preview) await closeHousehold(tx, context.clock.now(), null);
     return { ok: true, since, closed: false } as const;
   });
 }

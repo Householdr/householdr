@@ -6,7 +6,7 @@ import {
   type Database,
   type JobQueue,
 } from '@householdr/db';
-import { startTestQueue, testDatabase } from '@householdr/db/testing';
+import { idleQueue, startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { accountToUnlink } from '../households/unlink-account';
@@ -113,7 +113,7 @@ describe('what a managed account may do itself (TEST-4, ADR-0010 §7)', () => {
   it('isn’t deleted by the child (ADR-0010 §10)', async () => {
     const account = await managedTestAccount(db);
     const holdAccount = () => Promise.resolve('held' as const);
-    const context = { db, clock, account, recentSignIn: true, holdAccount };
+    const context = { db, clock, queue: idleQueue, account, recentSignIn: true, holdAccount };
     expect(await accountDeletionOf(context)).toEqual(notAllowed);
     const sent = { shownAs: 'name', expected: '' };
     expect(await deleteAccount(context, sent)).toEqual(notAllowed);
