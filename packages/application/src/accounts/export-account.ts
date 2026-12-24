@@ -3,7 +3,6 @@ import {
   accountGuardians,
   accountHouseholds,
   accounts,
-  childConsentHouseholds,
   credentials,
   inHousehold,
   passkeys,
@@ -20,7 +19,7 @@ import { and, asc, eq, gt, isNotNull, like } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { savedOf } from '../notifications/preferences';
 import type { Clock } from '../ports';
-import { consentsForChild, householdExport, type TemplateName } from './export-household';
+import { householdExport, type TemplateName } from './export-household';
 
 /** What building an export needs. */
 export interface ExportContext {
@@ -135,7 +134,6 @@ async function aboutAccount(db: Database, account: string, now: Date) {
       .innerJoin(accounts, eq(accounts.id, accountGuardians.childId))
       .where(eq(accountGuardians.guardianId, account))
       .orderBy(asc(accounts.name)),
-    consentsForMe: await consentsFor(db, account),
     newEmailToConfirm: await newAddress(db, account, now),
     signIn: {
       password: password !== undefined,
@@ -198,18 +196,6 @@ async function aboutAccount(db: Database, account: string, now: Date) {
     pushesSentAt: pushes.map(({ at }) => at),
     unsubscribeLinksUntil: unsubscribeLinks.map(({ until }) => until),
   };
-}
-
-/**
- * The consents given for the child whose account this is, or was, by when each was given (ADR-0012
- * §6, clarification), whether or not the child is still in the household it was given in.
- */
-async function consentsFor(db: Database, account: string) {
-  const consents = [];
-  for (const id of await childConsentHouseholds(db, account)) {
-    consents.push(...(await inHousehold(db, id, (tx) => consentsForChild(tx, account))));
-  }
-  return consents.sort((a, b) => a.givenAt.getTime() - b.givenAt.getTime());
 }
 
 /**

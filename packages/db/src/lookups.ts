@@ -82,14 +82,14 @@ export async function deletedProfileHouseholds(db: Database): Promise<string[]> 
 
 /**
  * The ids of the households with a consent record for the child's account `accountId`, found before
- * one is set, for its export and as that account is deleted (ADR-0012 §5, §6, ADR-0008 §9,
- * clarifications). Read each one with `inHousehold`, as usual; the household itself may be gone.
+ * one is set, as that account is deleted (ADR-0012 §5, ADR-0008 §9, clarifications). Read each one
+ * with `inHousehold`, as usual; the household itself may be gone.
  */
 export async function childConsentHouseholds(
-  db: Database | Transaction,
+  tx: Transaction,
   accountId: string,
 ): Promise<string[]> {
-  const { rows } = await db.execute<{ id: string }>(
+  const { rows } = await tx.execute<{ id: string }>(
     sql`select child_consent_households(${accountId}::uuid) as id`,
   );
   return rows.map((row) => row.id);

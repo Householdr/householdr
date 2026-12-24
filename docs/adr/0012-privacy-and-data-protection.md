@@ -580,13 +580,16 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > **Clarification (2026-12-24):** the file about an account that is a **child's**, or was, also holds
 > what others did for the child with it, while that is kept (§5):
 >
-> - The **consents given for them**: the text, its language, when it was given and by whom.
-> - Which **guardian approved each device** (§2, clarification).
+> - The **consents given for them**, in each household the account is in or was in: the text, its
+>   language, the day, and who gave it as the file shows others there (clarification of 2026-12-23).
+>   An account that was unlinked has nothing of that household any more, so not these either. The
+>   record of a deleted profile, and the name of someone whose account is deleted, are kept as proof
+>   only (§2, clarification) and stay out.
+> - Which **guardian approved each device** (§2, clarification), by name also where they share no
+>   household with the child, as an exception to the clarification of 2026-12-23: it is about the
+>   account, not a household.
 >
-> Both name that person, also where they share no household with the child, and hold no e-mail
-> address. Once that person's account is deleted, the file no longer names them: what a consent
-> record then keeps is proof only (§2, clarification). While the account is managed, only the file a
-> guardian asks for has this (above), with the days; afterwards, *Download my data* does.
+> Neither has an e-mail address.
 
 > **Clarification (2026-12-22):** **deleting a household** goes in steps:
 >

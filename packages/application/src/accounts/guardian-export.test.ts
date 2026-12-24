@@ -132,7 +132,6 @@ describe('the file about a child for a guardian (ADR-0012 §3, §6)', () => {
         birthDate: '2014-03-02',
         createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) as string,
       },
-      consentsForMe: [{ givenAt: day, givenBy: 'robin', text: 'I agree.', language: 'en' }],
       signIn: {
         passkeys: [
           {
@@ -150,6 +149,9 @@ describe('the file about a child for a guardian (ADR-0012 §3, §6)', () => {
       households: [
         {
           name: 'Ash Lane',
+          consentsForMe: [
+            { givenOn: day, givenBy: { name: 'Robin' }, text: 'I agree.', language: 'en' },
+          ],
           memberships: [
             {
               name: 'Mia',

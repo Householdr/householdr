@@ -450,7 +450,6 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
         lastUsedOn: '2026-10-07',
       },
       guardianOf: [],
-      consentsForMe: [],
       newEmailToConfirm: 'new@example.org',
       signIn: {
         password: true,
@@ -537,38 +536,57 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       ...{ accountId: mia, kind: 'device-approval', approvedBy: alex, occurredAt: new Date(at) },
       ...{ browser: 'Safari', system: 'iPadOS' },
     });
-    const said = {
-      consentsForMe: [{ givenAt: at, givenBy: 'robin', text: 'Yes.', language: 'en' }],
-      deviceApprovals: [
-        { at, ipAddress: null, browser: 'Safari', system: 'iPadOS', approvedBy: 'alex' },
-      ],
-    };
-    expect(await exported(h, mia)).toMatchObject(said);
-    // The same once the account is the child's own, also after the profile is unlinked from it.
+    const deviceApprovals = [
+      { at, ipAddress: null, browser: 'Safari', system: 'iPadOS', approvedBy: 'alex' },
+    ];
+    // Given by someone else, so on the household's day (ADR-0018 §3).
+    const given = { givenOn: '2026-10-08', text: 'Yes.', language: 'en' };
+    const said = (givenBy: object) => ({
+      deviceApprovals,
+      households: [{ consentsForMe: [{ ...given, givenBy }] }],
+    });
+    expect(await exported(h, mia)).toMatchObject(said({ name: 'Robin' }));
+    // It is about the child: neither guardian's own file has it so.
+    expect(await exported(h, robin)).toMatchObject({
+      ...{ deviceApprovals: [], households: [{ consentsForMe: [] }] },
+    });
+    // The same once the account is the child's own, with no address but theirs.
     await db
       .update(accounts)
       .set({ managed: false, email: `mia-${mia}@example.net` })
       .where(eq(accounts.id, mia));
-    await h.inIt((tx) =>
-      tx.update(members).set({ accountId: null }).where(eq(members.accountId, mia)),
-    );
     const own = await exported(h, mia);
-    expect(own).toMatchObject({ ...said, households: [] });
-    // Of the addresses only the child's own.
+    expect(own).toMatchObject(said({ name: 'Robin' }));
     expect(JSON.stringify(own)).not.toContain('example.org');
-    // It is about the child: neither guardian's own file has it so.
-    expect(await exported(h, robin)).toMatchObject({ consentsForMe: [], deviceApprovals: [] });
 
     // Whose account is deleted isn't named any more: that is kept as proof only (§2).
+    const deleted = { givenBy: null, giverName: 'robin', giverEmail: 'robin@example.org' };
+    await h.inIt((tx) =>
+      tx.update(parentalConsents).set(deleted).where(eq(parentalConsents.givenBy, robin)),
+    );
+    expect(await exported(h, mia)).toMatchObject(said({ formerMember: true }));
     await h.inIt((tx) =>
       tx
         .update(parentalConsents)
-        .set({ givenBy: null, giverName: 'robin', giverEmail: 'robin@example.org' })
-        .where(eq(parentalConsents.givenBy, robin)),
+        .set({ givenBy: robin, giverName: null, giverEmail: null })
+        .where(eq(parentalConsents.childAccountId, mia)),
     );
-    const later = await exported(h, mia);
-    expect(later).toMatchObject({ consentsForMe: [{ givenAt: at, givenBy: null }] });
-    expect(JSON.stringify(later)).not.toMatch(/robin/);
+
+    // Without names once the child is out of the household, as everyone there (§6).
+    const mias = eq(members.id, miaHere?.id ?? '');
+    await h.inIt((tx) =>
+      tx
+        .update(members)
+        .set({ accountId: null, formerAccountId: mia, hadAccount: true, leftAt: new Date(at) })
+        .where(mias),
+    );
+    expect(await exported(h, mia)).toMatchObject(said({ member: true }));
+
+    // Nothing of it once the account is unlinked from the profile (ADR-0010 §5).
+    await h.inIt((tx) =>
+      tx.update(members).set({ formerAccountId: null, leftAt: null }).where(mias),
+    );
+    expect(await exported(h, mia)).toMatchObject({ deviceApprovals, households: [] });
   });
 
   it('is nothing for an account that is gone', async () => {
@@ -1346,6 +1364,7 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     });
     const answersFor = (child: object) => ({
       guardianOf: [child],
+      consentsForMe: [],
       consentsGiven: [
         { child, givenAt: '2026-10-08T08:00:00.000Z', text: 'I agree.', language: 'en' },
       ],
@@ -1397,6 +1416,7 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     expect(file.households).toMatchObject([
       {
         guardianOf: [],
+        consentsForMe: [],
         consentsGiven: [
           {
             child: { formerMember: true },
@@ -1477,6 +1497,7 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
       name: null,
       memberships: [],
       guardianOf: [],
+      consentsForMe: [],
       consentsGiven: [
         {
           child: { member: true },
