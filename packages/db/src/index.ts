@@ -38,4 +38,5 @@ export {
 export { passes, refusedBy } from './refusals';
 export { atVersion, nextVersion } from './versioned';
 export * from './auth-schema';
+export * from './guardian-schema';
 export * from './schema';

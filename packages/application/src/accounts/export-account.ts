@@ -4,8 +4,6 @@ import {
   accountHouseholds,
   accounts,
   credentials,
-  guardianAnswers,
-  guardianRequests,
   inHousehold,
   passkeys,
   pushSubscriptions,
@@ -21,6 +19,7 @@ import { and, asc, eq, gt, isNotNull, like } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { savedOf } from '../notifications/preferences';
 import type { Clock } from '../ports';
+import { requestsToExport } from './guardian-requests';
 import { householdExport, type TemplateName } from './export-household';
 
 /** What building an export needs. */
@@ -137,29 +136,7 @@ async function aboutAccount(db: Database, account: string, now: Date) {
       .where(eq(accountGuardians.guardianId, account))
       .orderBy(asc(accounts.name)),
     // What it asked the other guardians of a child, and what it agreed to (ADR-0033).
-    guardianRequests: await db
-      .select({
-        child: accounts.name,
-        kind: guardianRequests.kind,
-        birthDate: guardianRequests.birthDate,
-        askedAt: guardianRequests.createdAt,
-        until: guardianRequests.expiresAt,
-      })
-      .from(guardianRequests)
-      .innerJoin(accounts, eq(accounts.id, guardianRequests.childId))
-      .where(eq(guardianRequests.askedBy, account))
-      .orderBy(asc(guardianRequests.createdAt)),
-    agreedTo: await db
-      .select({
-        child: accounts.name,
-        kind: guardianRequests.kind,
-        birthDate: guardianRequests.birthDate,
-      })
-      .from(guardianAnswers)
-      .innerJoin(guardianRequests, eq(guardianRequests.id, guardianAnswers.requestId))
-      .innerJoin(accounts, eq(accounts.id, guardianRequests.childId))
-      .where(eq(guardianAnswers.guardianId, account))
-      .orderBy(asc(guardianRequests.createdAt)),
+    ...(await requestsToExport(db, account)),
     newEmailToConfirm: await newAddress(db, account, now),
     signIn: {
       password: password !== undefined,

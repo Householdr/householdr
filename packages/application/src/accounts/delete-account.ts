@@ -32,7 +32,7 @@ import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
 import { canForGuarded, canForOwnAccount } from './account';
 import { recoveryWait, type MayWait, type RecoveryWaits } from './recovery-wait';
-import { requestStands } from './guardian-requests';
+import { accountWish, requestStands } from './guardian-requests';
 import { guardiansOf } from './take-over';
 
 // Deleting an account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications): one's own,
@@ -96,9 +96,7 @@ async function refusalOf(
   if (request !== undefined) {
     // Read here before the account is held, and once more after, which is the time that counts.
     const stands = await db.transaction((tx) =>
-      requestStands({ db: tx, clock }, request, {
-        ...{ childId: account, kind: 'account.delete', birthDate: null },
-      }),
+      requestStands({ db: tx, clock }, request, accountWish(account, 'account.delete')),
     );
     if (stands === 'lapsed') return 'not-allowed';
     return stands === 'waiting' ? 'guarded' : null;

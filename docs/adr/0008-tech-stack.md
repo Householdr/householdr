@@ -247,6 +247,11 @@ subject.
   > checks that every table in `public` is household-owned (CODE-17) and pins the list of `auth`
   > tables, so a new table can't land in `auth` without review.
 
+  > **Clarification (2026-12-24):** what a child's guardians decide together is in `auth` too, also
+  > about a profile without an account
+  > ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)). A guardian answers it without
+  > being in that household. The child's name is read in the household, as usual.
+
   > **Clarification (2026-10-08):** code that has to find households before one is set (the worker's
   > per-household jobs, an account's list of households, data export, the consent age across a
   > child's households, an invitation by its token) calls a few database functions, created by

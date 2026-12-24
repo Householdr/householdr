@@ -69,8 +69,8 @@ export {
   type ClosedHousehold,
 } from './households/restore-household';
 export { stepDown, stepDownOptions } from './households/step-down';
-export { correctProfile, profileToCorrect } from './households/correct-profile';
-export { deleteProfile, profileToDelete } from './households/delete-profile';
+export { correctAsAgreed, correctProfile, profileToCorrect } from './households/correct-profile';
+export { askToDeleteProfile, deleteProfile, profileToDelete } from './households/delete-profile';
 export { resumeInHouseholds, suspendInHouseholds, type Suspended } from './households/suspension';
 export { closePausedHousehold, inviteHeadAgain } from './households/paused-households';
 export { deleteClosedHouseholds } from './households/closed-households';

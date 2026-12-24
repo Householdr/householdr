@@ -367,8 +367,8 @@ docker compose exec postgres psql --username postgres --dbname householdr --comm
 
 The first line must say `UPDATE 1`; the second counts the households. The default share the new age
 gives counts at once, for the week that runs too. Someone who is 18 or older becomes an adult by
-themselves within about an hour, and then has no guardians any more. Note the date, the id, who asked and what
-you saw.
+themselves within about an hour, and then has no guardians any more. Note the date, the id, who asked
+and what you saw.
 
 ## Signing everyone out
 
@@ -425,7 +425,8 @@ working. Two-factor has [keys of its own](#changing-a-two-factor-key).
 
 ## Changing who guards a child
 
-A head can't correct or delete a child's profile while another guardian has a say, and may come to you
+A head can't correct or delete a child's profile alone while another guardian has a say. They ask that
+guardian in the app, and may come to you when that doesn't help, or about a former member's profile
 ([ADR-0029](adr/0029-guardians-approve-changes-to-a-childs-profile.md)). A guardian keeps that say when
 a head removed them from the household, or while their account is suspended.
 

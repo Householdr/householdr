@@ -23,6 +23,7 @@ import { endAccountLink } from './account-link';
 import { consentAgeColumns, hasConsentAge } from './consent-age';
 import type { HouseholdContext } from './context';
 import { isCurrentMember } from './former-members';
+import { dropProfileRequests } from './guardians';
 import { isHeadNow } from './head-proposals';
 import { linkConsents } from './parental-consent';
 import { endPause, passHeadRole } from './suspension';
@@ -355,6 +356,8 @@ export async function acceptInvitation(
       .set({ accountId, hadAccount: true, version: sql`${members.version} + 1` })
       .where(eq(members.id, profile.id));
     await tx.delete(invitations).where(eq(invitations.memberId, profile.id));
+    // From now on, the profile is theirs.
+    await dropProfileRequests(tx, profile.id);
     if (profile.role === 'child') {
       if (created) {
         await tx

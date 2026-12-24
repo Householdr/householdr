@@ -1,32 +1,77 @@
 import {
+  accountDataHouseholds,
   accountGuardians,
   accounts,
   accountSuspended,
   countAllowed,
   guardianAnswers,
   guardianRequests,
+  inHousehold,
+  members,
   type Database,
   type GuardianRequestKind,
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
-import { householdDate } from '@householdr/domain';
-import { and, asc, eq, lte } from 'drizzle-orm';
+import { householdDate, isAdultOn } from '@householdr/domain';
+import { and, asc, eq, gt, inArray, lte, or, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
+import { guardiansWithASay } from '../households/guardians';
 import { childBirthDate } from '../households/profile-fields';
-import type { Clock } from '../ports';
 import { hasHeadPowers } from '../households/sign-in-methods';
+import type { Clock } from '../ports';
 import { canForGuarded } from './account';
 import { queueAccountEmail } from './account-email';
 import { guardiansOf } from './take-over';
 
-// What the guardians of a child's managed account decide together (ADR-0033): one asks, every other
-// one agrees, and the last to agree carries it out, as the one who asked. No answer means no.
+// What the guardians of a child decide together: about the child's managed account (ADR-0033), or
+// about a profile without one, which a head asks (ADR-0029). One asks, every other guardian agrees,
+// and the last to agree carries it out, as the one who asked. No answer means no.
 
 interface RequestsContext {
   db: Database;
   clock: Clock;
 }
+
+/** Reading or checking requests, also within a transaction. */
+interface ReadingContext {
+  db: Database | Transaction;
+  clock: Clock;
+}
+
+/** Who asks, and what sending the others an e-mail takes. */
+export interface Asker {
+  queue: JobQueue;
+  account: string;
+  counterKey: (kind: 'guardian-requests:day', account: string) => string;
+}
+
+type RequestRow = typeof guardianRequests.$inferSelect;
+
+/** What a request asks for, so that agreeing to one thing is no leave for another. */
+type Wish = Pick<
+  RequestRow,
+  'childId' | 'householdId' | 'memberId' | 'kind' | 'name' | 'birthDate'
+>;
+
+/** To delete managed account `childId`, or change its birth date. */
+export const accountWish = (
+  childId: string,
+  kind: 'account.delete' | 'account.birth-date',
+  birthDate: string | null = null,
+): Wish => ({ childId, kind, birthDate, householdId: null, memberId: null, name: null });
+
+/** To delete profile `memberId`, or correct it to `to`. */
+export const profileWish = (
+  profile: { householdId: string; memberId: string },
+  to?: { name: string; birthDate: string },
+): Wish => ({
+  ...profile,
+  childId: null,
+  kind: to ? 'profile.correct' : 'profile.delete',
+  name: to?.name ?? null,
+  birthDate: to?.birthDate ?? null,
+});
 
 /** How long the others have to answer (ADR-0033, clarification). */
 const requestTime = Temporal.Duration.from({ hours: 7 * 24 });
@@ -36,17 +81,16 @@ const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds
 const actionOf = {
   'account.delete': 'account.delete',
   'account.birth-date': 'account.birthDate',
-} as const satisfies Record<GuardianRequestKind, string>;
+} as const;
 
 /** Whether guardian `account` could do `kind` to `child` themself, but for the others' say. */
 async function couldThemself(
-  context: { db: Database | Transaction; clock: Clock },
+  context: ReadingContext,
   account: string,
-  kind: GuardianRequestKind,
+  kind: keyof typeof actionOf,
   child: string,
 ): Promise<boolean> {
-  const { db } = context;
-  if (await isSuspended(db, account)) return false;
+  if (await isSuspended(context.db, account)) return false;
   return canForGuarded(context, account, actionOf[kind], child);
 }
 
@@ -58,7 +102,45 @@ async function isSuspended(db: Database | Transaction, account: string): Promise
   return row?.suspended ?? false;
 }
 
-/** What a request asks for (CODE-12). */
+/**
+ * Whether `account` may decide about a child now: with two factors, and not while that waits after a
+ * recovery (ADR-0010 §3, ADR-0030 §2), nor while it is suspended (ADR-0018 §8).
+ */
+const canDecide = async (context: ReadingContext, account: string): Promise<boolean> =>
+  !(await isSuspended(context.db, account)) && (await hasHeadPowers(context, account));
+
+/** The accounts with a say in what is asked, that of whoever asked it included. */
+async function decidersOf(
+  db: Database | Transaction,
+  { childId, householdId, memberId }: Wish,
+): Promise<string[]> {
+  if (childId !== null) return guardiansOf(db, childId);
+  if (householdId === null || memberId === null) return [];
+  const guardians = await inHousehold(db, householdId, (tx) => guardiansWithASay(tx, memberId));
+  return guardians.map(({ account }) => account);
+}
+
+/** The child a request is about, as they are now. */
+async function childOf(
+  db: Database | Transaction,
+  { childId, householdId, memberId }: Wish,
+): Promise<{ name: string; birthDate: string | null } | undefined> {
+  const [child] =
+    householdId !== null && memberId !== null
+      ? await inHousehold(db, householdId, (tx) =>
+          tx
+            .select({ name: members.name, birthDate: members.birthDate })
+            .from(members)
+            .where(eq(members.id, memberId)),
+        )
+      : await db
+          .select({ name: accounts.name, birthDate: accounts.birthDate })
+          .from(accounts)
+          .where(eq(accounts.id, childId ?? ''));
+  return child;
+}
+
+/** What a request about an account asks for (CODE-12). */
 const asking = (today: Temporal.PlainDate) =>
   v.variant('kind', [
     v.object({ kind: v.literal('account.delete'), child: v.pipe(v.string(), v.uuid()) }),
@@ -80,7 +162,11 @@ export type AskGuardiansResult =
   /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
   | { ok: false; error: 'not-recent' }
   | { ok: false; error: 'invalid' }
-  /** Something is asked about this child already, by them or by another guardian. */
+  | NotAsked;
+
+/** Why nothing was asked, though they may. */
+export type NotAsked =
+  /** Something is asked about this child already, by them or by someone else. */
   | { ok: false; error: 'asked-already' }
   /** The account asked too often: try again later (ADR-0017 §5). */
   | { ok: false; error: 'later' };
@@ -88,27 +174,13 @@ export type AskGuardiansResult =
 /**
  * Guardian `account` asks the others to agree to delete a child's managed account, or to change its
  * birth date (ADR-0033). Each of them gets an e-mail that names nobody (ADR-0014 §2, clarification).
- * There is one request at a time for a child, so of two at once only one goes through. As each sends
- * e-mails, also after withdrawing one, an account asks at most 3 a day (SEC-9, ADR-0017 §5).
  */
 export async function askGuardians(
-  {
-    db,
-    clock,
-    queue,
-    account,
-    recentSignIn,
-    counterKey,
-  }: RequestsContext & {
-    queue: JobQueue;
-    account: string;
-    recentSignIn: boolean;
-    counterKey: (kind: 'guardian-requests:day', account: string) => string;
-  },
+  context: RequestsContext & Asker & { recentSignIn: boolean },
   input: unknown,
 ): Promise<AskGuardiansResult> {
-  const now = clock.now();
-  const parsed = v.safeParse(asking(householdDate(now, 'UTC')), input);
+  const { db, clock, account } = context;
+  const parsed = v.safeParse(asking(householdDate(clock.now(), 'UTC')), input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const { kind, child } = parsed.output;
   return db.transaction(async (tx): Promise<AskGuardiansResult> => {
@@ -118,41 +190,64 @@ export async function askGuardians(
       return { ok: false, error: 'not-allowed' };
     }
     if (await isSuspended(tx, child)) return { ok: false, error: 'suspended' };
-    const others = (await guardiansOf(tx, child)).filter((id) => id !== account).sort();
+    const others = (await guardiansOf(tx, child)).filter((id) => id !== account);
     if (others.length === 0) return { ok: false, error: 'alone' };
-    if (!recentSignIn) return { ok: false, error: 'not-recent' };
-    // One that is over, and that the job hasn't deleted yet.
-    await tx
-      .delete(guardianRequests)
-      .where(
-        and(eq(guardianRequests.childId, child), lte(guardianRequests.expiresAt, asDate(now))),
-      );
-    const day = Temporal.Duration.from({ hours: 24 });
-    const allowance = { key: counterKey('guardian-requests:day', account), max: 3, window: day };
-    if (!(await countAllowed(tx, [allowance], now))) return { ok: false, error: 'later' };
+    if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
     const { birthDate } = { birthDate: null, ...parsed.output };
-    const [asked] = await tx
-      .insert(guardianRequests)
-      .values({
-        ...{ childId: child, askedBy: account, kind, expiresAt: asDate(now.add(requestTime)) },
-        birthDate: birthDate?.toString() ?? null,
-      })
-      .onConflictDoNothing()
-      .returning({ id: guardianRequests.id });
-    if (!asked) return { ok: false, error: 'asked-already' };
-    for (const guardian of others) await queueAccountEmail(tx, queue, guardian, 'guardians-asked');
-    return { ok: true };
+    return askOthers(
+      { tx, clock },
+      context,
+      others,
+      accountWish(child, kind, birthDate?.toString()),
+    );
   });
 }
 
-/** A request about a child, as one of their guardians sees it. */
+/**
+ * Asks `others` to agree to `wish`, by an e-mail to each. The caller holds the child's account or
+ * profile. There is one request at a time for a child, so of two at once only one goes through. As
+ * each sends e-mails, also after withdrawing one, an account asks at most 3 a day (SEC-9, ADR-0017
+ * §5).
+ */
+export async function askOthers(
+  { tx, clock }: { tx: Transaction; clock: Clock },
+  { queue, account, counterKey }: Asker,
+  others: readonly string[],
+  wish: Wish,
+): Promise<{ ok: true } | NotAsked> {
+  const now = clock.now();
+  // One that is over, and that the job hasn't deleted yet.
+  const about =
+    wish.memberId === null
+      ? eq(guardianRequests.childId, wish.childId ?? '')
+      : eq(guardianRequests.memberId, wish.memberId);
+  await tx.delete(guardianRequests).where(and(about, lte(guardianRequests.expiresAt, asDate(now))));
+  const day = Temporal.Duration.from({ hours: 24 });
+  const allowance = { key: counterKey('guardian-requests:day', account), max: 3, window: day };
+  if (!(await countAllowed(tx, [allowance], now))) return { ok: false, error: 'later' };
+  const [asked] = await tx
+    .insert(guardianRequests)
+    .values({ ...wish, askedBy: account, expiresAt: asDate(now.add(requestTime)) })
+    .onConflictDoNothing()
+    .returning({ id: guardianRequests.id });
+  if (!asked) return { ok: false, error: 'asked-already' };
+  for (const guardian of others.toSorted()) {
+    await queueAccountEmail(tx, queue, guardian, 'guardians-asked');
+  }
+  return { ok: true };
+}
+
+/** A request about a child, as whoever asked it or has a say in it sees it. */
 export interface GuardianRequest {
   id: string;
-  /** The child's name, which every guardian of the account knows. */
   child: string;
   kind: GuardianRequestKind;
-  /** The new birth date, as `YYYY-MM-DD`, when that is what is asked. */
+  /** The new name, when that would change. */
+  name: string | null;
+  /** The new birth date, as `YYYY-MM-DD`, when that is asked; of a profile, when it would change. */
   birthDate: string | null;
+  /** Whether that date makes an adult of the child, which ends the guardianship (ADR-0029). */
+  adult: boolean;
   /** Whether they asked it themself, and can withdraw it. */
   own: boolean;
   /** Whether it waits for others only, as they agreed or asked it. */
@@ -162,109 +257,125 @@ export interface GuardianRequest {
 }
 
 /**
- * The requests about the children whose managed account `account` guards, the oldest first; none
- * without the powers of a guardian (ADR-0010 §3, ADR-0030 §2). It says that someone asks, not who: a
- * guardian knows the others only as such (ADR-0018 §6).
+ * The open requests that `account` asked or has a say in, the oldest first. Without a guardian's
+ * powers (ADR-0010 §3, ADR-0030 §2) it gets none, and `held` says that there are. A request says
+ * that someone asks, not who, nor in which household: a guardian needn't be in it (ADR-0018 §6).
  */
 export async function guardianRequestsFor(
   { db, clock }: RequestsContext,
   account: string,
-): Promise<GuardianRequest[]> {
-  if (!(await hasHeadPowers({ db, clock }, account))) return [];
+): Promise<{ requests: GuardianRequest[]; held: boolean }> {
+  const now = clock.now();
+  const guarded = db
+    .select({ id: accountGuardians.childId })
+    .from(accountGuardians)
+    .where(eq(accountGuardians.guardianId, account));
   const rows = await db
-    .select({ request: guardianRequests, child: accounts.name })
+    .select()
     .from(guardianRequests)
-    .innerJoin(accounts, eq(accounts.id, guardianRequests.childId))
-    .innerJoin(accountGuardians, eq(accountGuardians.childId, guardianRequests.childId))
-    .where(eq(accountGuardians.guardianId, account))
+    .where(
+      and(
+        gt(guardianRequests.expiresAt, asDate(now)),
+        or(
+          eq(guardianRequests.askedBy, account),
+          inArray(guardianRequests.childId, guarded),
+          // The profiles they guard are in these; which of them, each request tells.
+          inArray(guardianRequests.householdId, await accountDataHouseholds(db, account)),
+        ),
+      ),
+    )
     .orderBy(asc(guardianRequests.createdAt), asc(guardianRequests.id));
-  const now = clock.now().epochMilliseconds;
-  const open = rows.filter(({ request }) => request.expiresAt.getTime() > now);
-  return Promise.all(
-    open.map(async ({ request, child }) => {
-      const own = request.askedBy === account;
-      const missing = await missingFor({ db, clock }, request);
-      return {
-        ...{ id: request.id, child, kind: request.kind, birthDate: request.birthDate, own },
-        // When the last guardian to answer is gone, any of those who agreed carries it out.
-        agreed: own || (missing.size > 0 && !missing.has(account)),
-        until: Temporal.Instant.fromEpochMilliseconds(request.expiresAt.getTime()),
-      };
-    }),
-  );
+  const theirs: RequestRow[] = [];
+  for (const row of rows) {
+    if (row.askedBy === account || (await decidersOf(db, row)).includes(account)) theirs.push(row);
+  }
+  if (theirs.length === 0) return { requests: [], held: false };
+  if (!(await canDecide({ db, clock }, account))) return { requests: [], held: true };
+  const today = householdDate(now, 'UTC');
+  const requests: GuardianRequest[] = [];
+  for (const request of theirs) {
+    const child = await childOf(db, request);
+    // Gone since it was listed.
+    if (!child) continue;
+    const { id, kind, name } = request;
+    // Correcting a profile asks for both, so only what differs is a change.
+    const unchanged = kind === 'profile.correct' && request.birthDate === child.birthDate;
+    const birthDate = unchanged ? null : request.birthDate;
+    const own = request.askedBy === account;
+    const missing = await missingFor({ db, clock }, request);
+    requests.push({
+      ...{ id, child: child.name, kind, birthDate, own },
+      name: name === child.name ? null : name,
+      adult: birthDate !== null && isAdultOn(Temporal.PlainDate.from(birthDate), today),
+      // When the last guardian to answer is gone, any of those who agreed carries it out.
+      agreed: own || (missing.size > 0 && !missing.has(account)),
+      until: Temporal.Instant.fromEpochMilliseconds(request.expiresAt.getTime()),
+    });
+  }
+  return { requests, held: false };
 }
 
 /** The guardians there are now who still have to agree to `request`, besides who asked it. */
-async function missingFor(
-  context: { db: Database | Transaction; clock: Clock },
-  { id, childId, askedBy, kind }: typeof guardianRequests.$inferSelect,
-) {
+async function missingFor(context: ReadingContext, request: RequestRow) {
   const { db } = context;
-  const others = (await guardiansOf(db, childId)).filter((guardian) => guardian !== askedBy);
+  const missing = new Set(await decidersOf(db, request));
+  missing.delete(request.askedBy);
   const agreed = await db
     .select({ guardian: guardianAnswers.guardianId })
     .from(guardianAnswers)
-    .where(eq(guardianAnswers.requestId, id));
-  const missing = new Set(others);
+    .where(eq(guardianAnswers.requestId, request.id));
   for (const { guardian } of agreed) {
-    // As whoever asked: an answer counts while they could do it themself (ADR-0030 §2).
-    if (await couldThemself(context, guardian, kind, childId)) missing.delete(guardian);
+    // As whoever asked: an answer counts while they could still give it (ADR-0030 §2).
+    if (await canDecide(context, guardian)) missing.delete(guardian);
   }
   return missing;
 }
 
-/** What a request asks for, so that agreeing to one thing is no leave for another. */
-type Wish = Pick<typeof guardianRequests.$inferSelect, 'childId' | 'kind' | 'birthDate'>;
-
 /**
  * Where request `id` for exactly `wish` stands: whether every other guardian there is by now agreed,
- * and the one who asked could still do it themself (ADR-0033). It is held until `tx` ends, so nobody
- * withdraws or refuses it while it is carried out. The caller holds the child's account, so its
- * guardians stay the same.
+ * and the one who asked could still do it themself; for a profile, the use case that carries it out
+ * checks what a head may, as for anyone. It is held until `tx` ends, so nobody withdraws or refuses
+ * it while it is carried out. The caller holds the child's account, or their household and profile,
+ * so its guardians stay the same.
  */
 export async function requestStands(
   { db: tx, clock }: { db: Transaction; clock: Clock },
   id: string,
-  { childId: child, kind, birthDate }: Wish,
+  wish: Wish,
 ): Promise<'agreed' | 'waiting' | 'lapsed'> {
   const [request] = await tx
     .select()
     .from(guardianRequests)
-    .where(and(eq(guardianRequests.id, id), eq(guardianRequests.childId, child)))
+    .where(eq(guardianRequests.id, id))
     .for('update');
   if (!request || request.expiresAt.getTime() <= clock.now().epochMilliseconds) return 'lapsed';
-  if (request.kind !== kind || request.birthDate !== birthDate) return 'lapsed';
-  if (!(await couldThemself({ db: tx, clock }, request.askedBy, request.kind, child))) {
-    return 'lapsed';
-  }
+  const exactly = Object.keys(wish) as (keyof Wish)[];
+  if (exactly.some((what) => request[what] !== wish[what])) return 'lapsed';
+  const { childId, kind, askedBy } = request;
+  const could =
+    childId !== null && (kind === 'account.delete' || kind === 'account.birth-date')
+      ? await couldThemself({ db: tx, clock }, askedBy, kind, childId)
+      : await canDecide({ db: tx, clock }, askedBy);
+  if (!could) return 'lapsed';
   return (await missingFor({ db: tx, clock }, request)).size > 0 ? 'waiting' : 'agreed';
 }
 
 const which = v.object({ request: v.pipe(v.string(), v.uuid()) });
 const answering = v.object({ ...which.entries, answer: v.picklist(['yes', 'no']) });
 
-/** What there is to carry out, once an answer may have been the last. */
-interface AgreedRequest {
-  id: string;
-  child: string;
-  askedBy: string;
-  kind: GuardianRequestKind;
-  birthDate: string | null;
-}
-
 export type GuardianAnswerResult =
   /** They don't agree, which ends it. */
   | { ok: true; refused: true }
-  | { ok: true; refused: false; request: AgreedRequest }
+  | { ok: true; refused: false; request: RequestRow }
   /** Over, or none that is theirs to answer. */
   | { ok: false; error: 'not-found' }
   /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
   | { ok: false; error: 'not-recent' };
 
 /**
- * Guardian `account` answers a request of another guardian (ADR-0033). It takes the powers of a
- * guardian, which wait after a recovery (ADR-0010 §3, ADR-0030 §2), and agreeing a recent sign-in, as
- * doing it alone does. Agreeing twice counts once (CODE-19).
+ * Guardian `account` answers what someone else asked (ADR-0029, ADR-0033). It takes a guardian's
+ * powers, which wait after a recovery (ADR-0010 §3, ADR-0030 §2), and agreeing takes a recent sign-in
+ * where doing it alone does: for all but correcting a profile. Agreeing twice counts once (CODE-19).
  */
 export async function answerGuardians(
   {
@@ -286,20 +397,26 @@ export async function answerGuardians(
       .where(eq(guardianRequests.id, id))
       .for('update');
     if (!request || request.expiresAt.getTime() <= clock.now().epochMilliseconds) return gone;
-    const { childId: child, askedBy, kind, birthDate } = request;
-    if (askedBy === account || !(await couldThemself({ db: tx, clock }, account, kind, child))) {
+    const context = { db: tx, clock };
+    if (
+      request.askedBy === account ||
+      !(await decidersOf(tx, request)).includes(account) ||
+      !(await canDecide(context, account))
+    ) {
       return gone;
     }
     if (answer === 'no') {
       await tx.delete(guardianRequests).where(eq(guardianRequests.id, id));
       return { ok: true, refused: true };
     }
-    if (!recentSignIn) return { ok: false, error: 'not-recent' };
+    if (!recentSignIn && request.kind !== 'profile.correct') {
+      return { ok: false, error: 'not-recent' };
+    }
     await tx
       .insert(guardianAnswers)
       .values({ requestId: id, guardianId: account })
       .onConflictDoNothing();
-    return { ok: true, refused: false, request: { id, child, askedBy, kind, birthDate } };
+    return { ok: true, refused: false, request };
   });
 }
 
@@ -328,13 +445,51 @@ export async function dropRequest(db: Database | Transaction, id: string): Promi
   return dropped.length > 0;
 }
 
-/** Whether a request about `child` is open now, whoever asked it. */
-export async function isAsked({ db, clock }: RequestsContext, child: string): Promise<boolean> {
-  const [request] = await db
-    .select({ until: guardianRequests.expiresAt })
+/** Whether a request about managed account `child` is open now, whoever asked it. */
+export const isAsked = (context: ReadingContext, child: string) =>
+  isOpen(context, eq(guardianRequests.childId, child));
+
+/** Whether a request about profile `member` is open now, whoever asked it. */
+export const isAskedOfProfile = (context: ReadingContext, member: string) =>
+  isOpen(context, eq(guardianRequests.memberId, member));
+
+const isOpen = async ({ db, clock }: ReadingContext, about: SQL): Promise<boolean> =>
+  (await db.$count(
+    guardianRequests,
+    and(about, gt(guardianRequests.expiresAt, asDate(clock.now()))),
+  )) > 0;
+
+/** What `account` asked, and what it agreed to, that isn't over, for its export (ADR-0012 §6). */
+export async function requestsToExport(db: Database, account: string) {
+  const named = async (rows: RequestRow[]) => {
+    const found = [];
+    for (const row of rows) {
+      const child = await childOf(db, row);
+      if (child) found.push({ ...row, child: child.name });
+    }
+    return found;
+  };
+  const asked = await db
+    .select()
     .from(guardianRequests)
-    .where(eq(guardianRequests.childId, child));
-  return request !== undefined && request.until.getTime() > clock.now().epochMilliseconds;
+    .where(eq(guardianRequests.askedBy, account))
+    .orderBy(asc(guardianRequests.createdAt));
+  const answers = await db
+    .select({ request: guardianRequests })
+    .from(guardianAnswers)
+    .innerJoin(guardianRequests, eq(guardianRequests.id, guardianAnswers.requestId))
+    .where(eq(guardianAnswers.guardianId, account))
+    .orderBy(asc(guardianRequests.createdAt));
+  return {
+    guardianRequests: (await named(asked)).map(
+      ({ child, kind, name, birthDate, createdAt, expiresAt }) => ({
+        ...{ child, kind, name, birthDate, askedAt: createdAt, until: expiresAt },
+      }),
+    ),
+    agreedTo: (await named(answers.map(({ request }) => request))).map(
+      ({ child, kind, name, birthDate }) => ({ child, kind, name, birthDate }),
+    ),
+  };
 }
 
 /** Deletes the requests nobody answered in time (ADR-0012 §2, clarification), and says how many. */

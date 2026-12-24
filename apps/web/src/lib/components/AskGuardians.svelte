@@ -4,7 +4,7 @@
   import { m } from '#lib/paraglide/messages.js';
 
   /**
-   * How the guardians of a child's account decide something together (ADR-0033), above the form that
+   * How the guardians of a child decide something together (ADR-0029, ADR-0033), above the form that
    * asks the others: while something is asked already there is none, and after an old sign-in they
    * confirm it is them first (ADR-0010 §6).
    */

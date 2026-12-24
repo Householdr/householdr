@@ -17,6 +17,7 @@ import type { Clock } from '../ports';
 import { consentAgeColumns, hasConsentAge } from './consent-age';
 import type { HouseholdsContext } from './context';
 import { isCurrentMember } from './former-members';
+import { dropProfileRequests } from './guardians';
 import { linkConsents, type ConsentingContext } from './parental-consent';
 import { hasHeadPowers } from './sign-in-methods';
 
@@ -231,6 +232,8 @@ export async function setUpManagedAccount(
       .where(eq(members.id, member));
     // One made while the household's country let the child be invited (§9).
     await own.delete(invitations).where(eq(invitations.memberId, member));
+    // From now on, it is the account they decide about.
+    await dropProfileRequests(own, member);
     return { ok: true, accountId } as const;
   });
 }

@@ -141,57 +141,6 @@ export const accountGuardians = auth.table(
   ],
 );
 
-/** What the guardians of a child's managed account decide together (ADR-0033). */
-export type GuardianRequestKind = 'account.delete' | 'account.birth-date';
-
-/**
- * What a guardian asks the others to agree to, one at a time for a child (ADR-0033). It goes as soon
- * as it is over: carried out, refused, withdrawn or lapsed, or 7 days on (ADR-0012 §2).
- */
-export const guardianRequests = auth.table(
-  'guardian_requests',
-  {
-    id: key(),
-    childId: uuid()
-      .notNull()
-      .unique()
-      .references(() => accounts.id, { onDelete: 'cascade' }),
-    askedBy: uuid()
-      .notNull()
-      .references(() => accounts.id, { onDelete: 'cascade' }),
-    kind: text().$type<GuardianRequestKind>().notNull(),
-    /** The new birth date, when that is what is asked. */
-    birthDate: date(),
-    createdAt: createdAt(),
-    expiresAt: timestamp({ withTimezone: true }).notNull(),
-  },
-  (t) => [
-    index('guardian_requests_asked_by').on(t.askedBy),
-    check('guardian_requests_kind', sql`${t.kind} in ('account.delete', 'account.birth-date')`),
-    check(
-      'guardian_requests_birth_date',
-      sql`(${t.kind} = 'account.birth-date') = (${t.birthDate} is not null)`,
-    ),
-  ],
-);
-
-/** The guardians who agreed to a request so far. Who doesn't agree ends it, so that isn't kept. */
-export const guardianAnswers = auth.table(
-  'guardian_answers',
-  {
-    requestId: uuid()
-      .notNull()
-      .references(() => guardianRequests.id, { onDelete: 'cascade' }),
-    guardianId: uuid()
-      .notNull()
-      .references(() => accounts.id, { onDelete: 'cascade' }),
-  },
-  (t) => [
-    primaryKey({ columns: [t.requestId, t.guardianId] }),
-    index('guardian_answers_guardian').on(t.guardianId),
-  ],
-);
-
 /** Why the operator suspended an account: a fixed list, without free text (ADR-0012 §2). */
 export const suspensionReasons = ['taken-over', 'lost-access', 'misuse'] as const;
 export type SuspensionReason = (typeof suspensionReasons)[number];

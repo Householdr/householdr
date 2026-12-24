@@ -1,11 +1,17 @@
 import {
   accountOf,
   askGuardians,
+  askToDeleteProfile,
+  correctAsAgreed,
   correctBirthDate,
+  correctProfile,
   createHousehold,
   deleteAccount,
   deleteExpiredGuardianRequests,
+  deleteProfile,
   guardianRequestsFor,
+  membership,
+  removeMember,
   withdrawRequest,
 } from '@householdr/application';
 import { lockWaits, managedTestAccount } from '@householdr/application/testing';
@@ -19,6 +25,7 @@ import {
   inHousehold,
   members,
   passkeys,
+  profileGuardians,
   sessions,
   suspensions,
 } from '@householdr/db';
@@ -28,7 +35,7 @@ import { answerRequest } from './guardian-requests';
 import type { Session } from './sessions';
 import { createTestAccount, testSessionOf, testSignInContext } from './testing';
 
-// What the guardians of a child's managed account decide together (ADR-0033), on a real database
+// What the guardians of a child decide together (ADR-0029, ADR-0033), on a real database
 // (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
@@ -119,7 +126,22 @@ const suspend = (accountId: string) =>
 const lift = (account: string) =>
   test.context.db.delete(suspensions).where(eq(suspensions.accountId, account));
 
+/** The id of a household `head` founds. */
+const householdOf = async (head: string) => {
+  const { db } = test.context;
+  const created = await createHousehold(
+    { db, actor: { account: head, twoFactor: true }, account: await accountOf(db, head) },
+    {
+      ...{ name: 'Oak Road', headName: 'Head', country: 'BE', timeZone: 'Europe/Brussels' },
+      ...{ language: 'en', weekStartDay: 1, adult: true },
+    },
+  );
+  if (!created.ok) throw new Error('No household');
+  return created.householdId;
+};
+
 const deleted = { ok: true, done: 'account.delete' };
+const none = { requests: [], held: false };
 const waits = { ok: true, done: 'waiting' };
 const notFound = { ok: false, error: 'not-found' };
 const notAllowed = { ok: false, error: 'not-allowed' };
@@ -249,9 +271,10 @@ describe('askGuardians', () => {
     expect(await mailed(robin)).toEqual([]);
     const shown = {
       ...{ id: request, child: 'Mia', kind: 'account.delete', birthDate: null },
+      ...{ name: null, adult: false },
       until: clock.now().add({ hours: 168 }),
     };
-    const seen = (guardian: Guardian) => guardianRequestsFor(test.context, guardian.id);
+    const seen = async ({ id }: Guardian) => (await guardianRequestsFor(test.context, id)).requests;
     expect(await seen(robin)).toEqual([{ ...shown, own: true, agreed: true }]);
     expect(await seen(alex)).toEqual([{ ...shown, own: false, agreed: false }]);
     await answer(alex, request);
@@ -259,7 +282,7 @@ describe('askGuardians', () => {
     expect(await seen(sam)).toEqual([{ ...shown, own: false, agreed: false }]);
     // Nobody who doesn't guard Mia, the child included.
     expect(await seen(await adult())).toEqual([]);
-    expect(await guardianRequestsFor(test.context, child)).toEqual([]);
+    expect(await guardianRequestsFor(test.context, child)).toEqual(none);
   });
 
   it('refuses whoever couldn’t do it themself, or has nobody to ask (TEST-4)', async () => {
@@ -318,7 +341,7 @@ describe('askGuardians', () => {
       .update(guardianRequests)
       .set({ expiresAt: new Date(clock.now().epochMilliseconds) })
       .where(eq(guardianRequests.id, request));
-    expect(await guardianRequestsFor(test.context, alex.id)).toEqual([]);
+    expect(await guardianRequestsFor(test.context, alex.id)).toEqual(none);
     expect(await answer(alex, request)).toEqual(notFound);
     expect(await asked(alex, child)).not.toBe(request);
   });
@@ -370,7 +393,7 @@ describe('answerRequest', () => {
     await set(alex.id, recovering);
     expect(await answer(alex, request)).toEqual(notFound);
     expect(await answer(alex, request, 'no')).toEqual(notFound);
-    expect(await guardianRequestsFor(test.context, alex.id)).toEqual([]);
+    expect(await guardianRequestsFor(test.context, alex.id)).toEqual({ requests: [], held: true });
     expect(await exists(child)).toBe(true);
     expect((await requestOf(child))?.id).toBe(request);
   });
@@ -412,7 +435,9 @@ describe('answerRequest', () => {
     await db.delete(accounts).where(eq(accounts.id, sam.id));
     expect(await exists(child)).toBe(true);
     // Everyone left agreed, so whoever did can say so again to carry it out.
-    expect(await guardianRequestsFor(test.context, alex.id)).toMatchObject([{ agreed: false }]);
+    expect((await guardianRequestsFor(test.context, alex.id)).requests).toMatchObject([
+      { agreed: false },
+    ]);
     expect(await answer(alex, request)).toEqual(deleted);
   });
 });
@@ -424,17 +449,8 @@ describe('correctBirthDate', () => {
 
   /** A household `head` founds, with the profile of `child`, whose account is linked to it. */
   const householdWith = async (head: string, child: string) => {
-    const { db } = test.context;
-    const created = await createHousehold(
-      { db, actor: { account: head, twoFactor: true }, account: await accountOf(db, head) },
-      {
-        ...{ name: 'Oak Road', headName: 'Head', country: 'BE', timeZone: 'Europe/Brussels' },
-        ...{ language: 'en', weekStartDay: 1, adult: true },
-      },
-    );
-    if (!created.ok) throw new Error('No household');
-    const { householdId } = created;
-    await inHousehold(db, householdId, (tx) =>
+    const householdId = await householdOf(head);
+    await inHousehold(test.context.db, householdId, (tx) =>
       tx.insert(members).values({
         ...{ householdId, name: 'Mia', role: 'child', accountId: child },
         birthDate: '2014-03-02',
@@ -511,5 +527,294 @@ describe('correctBirthDate', () => {
     const input = { shownAs: 'former member', expected: '', shownAgain: 2 };
     expect(await deleteAccount(deleting, input)).toEqual(notAllowed);
     expect(await exists(child)).toBe(true);
+  });
+});
+
+describe('a child’s profile (ADR-0029)', () => {
+  /**
+   * Oak Road, which Robin heads, with the profile of Kim. Alex guards Kim and isn't in it, and so do
+   * the others of `guards`; Sam is a head there too.
+   */
+  const home = async ({ guards = [] }: { guards?: ('robin' | 'sam')[] } = {}) => {
+    const { db } = test.context;
+    const [robin, alex, sam] = [await adult(), await adult(), await adult()];
+    const householdId = await householdOf(robin.id);
+    const kim = await inHousehold(db, householdId, async (tx) => {
+      await tx
+        .insert(members)
+        .values({ householdId, name: 'Sam', role: 'head', accountId: sam.id, hadAccount: true });
+      const [child] = await tx
+        .insert(members)
+        .values({ householdId, name: 'Kim', role: 'child', birthDate: '2014-03-02' })
+        .returning({ id: members.id });
+      if (!child) throw new Error('No Kim');
+      const everyone = [alex, ...guards.map((name) => ({ robin, sam })[name])];
+      await tx
+        .insert(profileGuardians)
+        .values(everyone.map(({ id }) => ({ householdId, memberId: child.id, accountId: id })));
+      return child.id;
+    });
+    return { householdId, kim, robin, alex, sam };
+  };
+  type Home = Awaited<ReturnType<typeof home>>;
+
+  /** What `who` does in the household, as the member they are there now. */
+  const inIt = async ({ householdId }: Home, who: Guardian, recentSignIn = true) => {
+    const member = await membership(test.context, who.id, householdId);
+    if (!member) throw new Error('Not a member');
+    const asks = { ...test.context, account: who.id };
+    return { ...test.context, householdId, member, recentSignIn, asks };
+  };
+  const consentText = { text: 'I consent.', language: 'en' };
+  const correction = { name: 'Kim', role: 'child', birthDate: '2014-03-02', consent: false };
+
+  const profileOf = async ({ householdId, kim }: Home) => {
+    const [row] = await inHousehold(test.context.db, householdId, (tx) =>
+      tx
+        .select({ name: members.name, role: members.role, birthDate: members.birthDate })
+        .from(members)
+        .where(eq(members.id, kim)),
+    );
+    return row ?? null;
+  };
+  const guardsOf = ({ householdId, kim }: Home) =>
+    inHousehold(test.context.db, householdId, (tx) =>
+      tx.$count(profileGuardians, eq(profileGuardians.memberId, kim)),
+    );
+  const requestAbout = async ({ kim }: Home) => {
+    const [row] = await test.context.db
+      .select({ id: guardianRequests.id })
+      .from(guardianRequests)
+      .where(eq(guardianRequests.memberId, kim));
+    return row?.id ?? null;
+  };
+  const askToCorrect = async (h: Home, who: Guardian, to: Partial<typeof correction>) =>
+    correctProfile(
+      { ...(await inIt(h, who)), consentText },
+      { member: h.kim, ...correction, ...to, version: 1 },
+    );
+  const askToDelete = async (h: Home, who: Guardian, recentSignIn = true) =>
+    askToDeleteProfile(await inIt(h, who, recentSignIn), { member: h.kim });
+  /** Asks to call Kim Kimi, and returns the request's id. */
+  const toRename = async (h: Home) => {
+    expect(await askToCorrect(h, h.robin, { name: 'Kimi' })).toEqual({ ok: true, asked: true });
+    return (await requestAbout(h)) ?? '';
+  };
+  const kim = { name: 'Kim', role: 'child', birthDate: '2014-03-02' };
+  const corrected = { ok: true, done: 'profile.correct' };
+  const lapsed = { ok: false, error: 'lapsed' };
+
+  it('is corrected as a head asks, once every guardian agreed', async () => {
+    const h = await home({ guards: ['sam'] });
+    const { robin, alex, sam } = h;
+    // Robin guards nobody, so both others decide.
+    const to = { name: 'Kimi', birthDate: '2013-03-02' };
+    expect(await askToCorrect(h, robin, to)).toEqual({ ok: true, asked: true });
+    const request = (await requestAbout(h)) ?? '';
+    const shown = {
+      ...{ id: request, child: 'Kim', kind: 'profile.correct', ...to, adult: false },
+      until: test.context.clock.now().add({ hours: 168 }),
+    };
+    const seen = async ({ id }: Guardian) => (await guardianRequestsFor(test.context, id)).requests;
+    expect(await seen(robin)).toEqual([{ ...shown, own: true, agreed: true }]);
+    expect(await seen(alex)).toEqual([{ ...shown, own: false, agreed: false }]);
+    expect(await seen(await adult())).toEqual([]);
+    // Correcting takes no recent sign-in, and neither does agreeing to it.
+    await test.context.db
+      .update(sessions)
+      .set({ approved: true })
+      .where(eq(sessions.id, alex.session.id));
+    expect(await answer(alex, request)).toEqual(waits);
+    expect(await profileOf(h)).toEqual(kim);
+    expect(await answer(sam, request)).toEqual(corrected);
+    expect(await profileOf(h)).toEqual({ ...kim, ...to });
+    expect(await requestAbout(h)).toBeNull();
+  });
+
+  it('becomes an adult’s with a birth date of 18 or older, which ends the guardianship', async () => {
+    const h = await home();
+    expect(await askToCorrect(h, h.robin, { birthDate: '2008-10-08' })).toEqual({
+      ...{ ok: true, asked: true },
+    });
+    const request = (await requestAbout(h)) ?? '';
+    expect((await guardianRequestsFor(test.context, h.alex.id)).requests).toMatchObject([
+      { name: null, birthDate: '2008-10-08', adult: true },
+    ]);
+    expect(await answer(h.alex, request)).toEqual(corrected);
+    expect(await profileOf(h)).toEqual({ name: 'Kim', role: 'adult', birthDate: null });
+    expect(await guardsOf(h)).toBe(0);
+  });
+
+  it('is deleted once every guardian agreed, with a recent sign-in from each', async () => {
+    const h = await home();
+    const notRecent = { ok: false, error: 'not-recent' };
+    expect(await askToDelete(h, h.robin, false)).toEqual(notRecent);
+    expect(await askToDelete(h, h.robin)).toEqual({ ok: true });
+    const request = (await requestAbout(h)) ?? '';
+    const approved = (value: boolean) =>
+      test.context.db
+        .update(sessions)
+        .set({ approved: value })
+        .where(eq(sessions.id, h.alex.session.id));
+    await approved(true);
+    expect(await answer(h.alex, request)).toEqual(notRecent);
+    await approved(false);
+    expect(await answer(h.alex, request)).toEqual({ ok: true, done: 'profile.delete' });
+    expect(await profileOf(h)).toBeNull();
+    expect(await requestAbout(h)).toBeNull();
+  });
+
+  it('is asked by a head only, one thing at a time, and answered by who has a say (TEST-4)', async () => {
+    const h = await home({ guards: ['robin'] });
+    const { householdId, robin, alex, sam } = h;
+    const { db } = test.context;
+    const other = await home();
+    // A head of another household finds nobody there.
+    const elsewhere = { ...(await inIt(other, other.robin)), consentText };
+    expect(await askToDeleteProfile(elsewhere, { member: h.kim })).toEqual(notFound);
+    expect(await correctProfile(elsewhere, { member: h.kim, ...correction, version: 1 })).toEqual(
+      notFound,
+    );
+    const change = (role: 'head' | 'adult') =>
+      inHousehold(db, householdId, (tx) =>
+        tx.update(members).set({ role }).where(eq(members.accountId, sam.id)),
+      );
+    await change('adult');
+    expect(await askToDelete(h, sam)).toEqual(notAllowed);
+    expect(await askToCorrect(h, sam, { name: 'Kimi' })).toEqual(notAllowed);
+    await change('head');
+    const request = await toRename(h);
+    const already = { ok: false, error: 'asked-already' };
+    expect(await askToDelete(h, sam)).toEqual(already);
+    expect(await askToCorrect(h, sam, { name: 'Kimmy' })).toEqual(already);
+    // Neither who asked, nor a head who guards nobody, nor the other household's guardian.
+    for (const nobody of [robin, sam, other.alex]) {
+      expect(await answer(nobody, request)).toEqual(notFound);
+    }
+    await recover(alex.id);
+    expect(await answer(alex, request)).toEqual(notFound);
+    expect(await guardianRequestsFor(test.context, alex.id)).toEqual({ requests: [], held: true });
+    await set(alex.id, recovered);
+    expect(await answer(alex, request, 'no')).toEqual({ ok: true, done: 'refused' });
+    expect(await profileOf(h)).toEqual(kim);
+    // Where nobody else has a say, there is nobody to ask.
+    await inHousehold(db, householdId, (tx) =>
+      tx.delete(profileGuardians).where(eq(profileGuardians.accountId, alex.id)),
+    );
+    expect(await askToDelete(h, robin)).toEqual({ ok: false, error: 'alone' });
+  });
+
+  it.each<[string, (h: Home) => Promise<unknown>]>([
+    [
+      'is no head any more',
+      ({ householdId, robin }) =>
+        inHousehold(test.context.db, householdId, (tx) =>
+          tx.update(members).set({ role: 'adult' }).where(eq(members.accountId, robin.id)),
+        ),
+    ],
+    ['is suspended', ({ robin }) => suspend(robin.id)],
+    ['got back in with a recovery code', ({ robin }) => recover(robin.id)],
+    [
+      'can’t open the household, which closed',
+      ({ householdId }) =>
+        inHousehold(test.context.db, householdId, (tx) =>
+          tx.update(allHouseholds).set({ closedAt: new Date('2026-10-08T07:30:00Z') }),
+        ),
+    ],
+  ])('stays as it is when whoever asked %s', async (_, happens) => {
+    const h = await home();
+    const request = await toRename(h);
+    await happens(h);
+    expect(await answer(h.alex, request)).toEqual(lapsed);
+    expect(await profileOf(h)).toEqual(kim);
+    expect(await requestAbout(h)).toBeNull();
+  });
+
+  it('doesn’t count the “yes” of someone who got back in with a recovery code since', async () => {
+    const h = await home({ guards: ['sam'] });
+    const request = await toRename(h);
+    expect(await answer(h.alex, request)).toEqual(waits);
+    await recover(h.alex.id);
+    expect(await answer(h.sam, request)).toEqual(waits);
+    expect(await profileOf(h)).toEqual(kim);
+  });
+
+  it('isn’t asked about any more once the child or whoever asked leaves', async () => {
+    for (const leaver of ['kim', 'robin'] as const) {
+      const h = await home();
+      await toRename(h);
+      const [member] = await inHousehold(test.context.db, h.householdId, (tx) =>
+        tx.select({ id: members.id }).from(members).where(eq(members.accountId, h.robin.id)),
+      );
+      // A head removes nobody who is a head, so Robin stepped down first.
+      await inHousehold(test.context.db, h.householdId, (tx) =>
+        tx.update(members).set({ role: 'adult' }).where(eq(members.accountId, h.robin.id)),
+      );
+      const id = leaver === 'kim' ? h.kim : member?.id;
+      expect(await removeMember(await inIt(h, h.sam), { member: id })).toMatchObject({ ok: true });
+      expect(await requestAbout(h)).toBeNull();
+    }
+  });
+
+  it('is no leave to delete it when it is asked to be corrected', async () => {
+    const h = await home();
+    const request = await toRename(h);
+    await test.context.db
+      .insert(guardianAnswers)
+      .values({ requestId: request, guardianId: h.alex.id });
+    const deleting = { ...(await inIt(h, h.robin)), request };
+    expect(await deleteProfile(deleting, { member: h.kim })).toEqual(notAllowed);
+    const other = { member: h.kim, name: 'Kimmy', birthDate: '2014-03-02' };
+    expect(await correctAsAgreed(deleting, other)).toEqual(notAllowed);
+    expect(await profileOf(h)).toEqual(kim);
+  });
+
+  describe('at the same moment (TEST-10)', () => {
+    /** Lets Alex agree while the household is held, and does `change` before it goes on. */
+    const meanwhile = async (h: Home, request: string, change: () => Promise<unknown>) => {
+      const { db } = test.context;
+      const results = await inHousehold(db, h.householdId, async (tx) => {
+        await tx.select().from(allHouseholds).for('update');
+        const answering = answer(h.alex, request);
+        await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+        await change();
+        return [answering];
+      });
+      return results[0];
+    };
+
+    it('is corrected once for two last answers', async () => {
+      const h = await home({ guards: ['sam'] });
+      const request = await toRename(h);
+      const results = await Promise.all([answer(h.alex, request), answer(h.sam, request)]);
+      expect(results).toContainEqual(corrected);
+      for (const result of results) expect([corrected, waits, notFound]).toContainEqual(result);
+      expect(await profileOf(h)).toEqual({ ...kim, name: 'Kimi' });
+    });
+
+    it('stays as it is when the request is withdrawn before it is carried out', async () => {
+      const h = await home();
+      const request = await toRename(h);
+      const result = await meanwhile(h, request, () =>
+        withdrawRequest(test.context, h.robin.id, { request }),
+      );
+      expect(result).toEqual(notFound);
+      expect(await profileOf(h)).toEqual(kim);
+    });
+
+    it('waits for a guardian who joins as the last one answers', async () => {
+      const h = await home();
+      const request = await toRename(h);
+      const result = await meanwhile(h, request, () =>
+        inHousehold(test.context.db, h.householdId, (tx) =>
+          tx.insert(profileGuardians).values({
+            ...{ householdId: h.householdId, memberId: h.kim, accountId: h.sam.id },
+          }),
+        ),
+      );
+      expect(result).toEqual(waits);
+      expect(await profileOf(h)).toEqual(kim);
+      expect(await answer(h.sam, request)).toEqual(corrected);
+    });
   });
 });

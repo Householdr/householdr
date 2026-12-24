@@ -72,8 +72,14 @@
               <p class="font-medium">{children.asked(request, data.locale)}</p>
               {#if request.kind === 'account.delete'}
                 <p>{m['guardian-requests.deletes']({ name: request.child })}</p>
-              {:else}
+              {:else if request.kind === 'account.birth-date'}
                 <p>{m['child-birth-date.intro']({ name: request.child })}</p>
+              {:else if request.kind === 'profile.delete'}
+                <p>{m['guardian-requests.deletes-profile']({ name: request.child })}</p>
+              {:else}
+                {#each children.corrections(request, data.locale) as correction (correction)}
+                  <p>{correction}</p>
+                {/each}
               {/if}
               <p class="text-sm text-muted-foreground">
                 {#if request.own}
@@ -102,7 +108,9 @@
                     type="submit"
                     name="answer"
                     value="yes"
-                    variant={request.kind === 'account.delete' ? 'destructive' : 'default'}
+                    variant={request.kind === 'account.delete' || request.kind === 'profile.delete'
+                      ? 'destructive'
+                      : 'default'}
                     aria-describedby="request-{request.id}"
                   >
                     {m['guardian-requests.agree']()}
@@ -137,7 +145,7 @@
     >
       {m['security.title']()}
     </a>
-  {:else}
+  {:else if data.requests.length === 0}
     <p>{m['children.none']()}</p>
   {/if}
 

@@ -1,6 +1,7 @@
 import {
   accountEmails,
   accountGuardians,
+  guardianRequests,
   accounts,
   households,
   inHousehold,
@@ -157,11 +158,17 @@ describe('inviting a child (ADR-0010 §1, §5)', () => {
     );
     const token = await linkFor(h);
     const mia = await newAccount();
+    await db.insert(guardianRequests).values({
+      ...{ householdId: householdId, memberId: h.mia, askedBy: h.account },
+      ...{ kind: 'profile.delete', expiresAt: new Date('2027-01-01T00:00:00Z') },
+    });
     expect(await acceptInvitation(h.head, mia, token, { created: true })).toEqual({
       ok: true,
       householdId: h.head.householdId,
     });
     expect(await linked(h)).toBe(mia);
+    // The profile is theirs from now on, so what was asked about it is over (ADR-0029).
+    expect(await db.$count(guardianRequests, eq(guardianRequests.memberId, h.mia))).toBe(0);
     const [account] = await db.select().from(accounts).where(eq(accounts.id, mia));
     expect(account).toMatchObject({ managed: false, birthDate: thirteen });
     const own = { db, clock: h.head.clock, account: mia, terms: null };

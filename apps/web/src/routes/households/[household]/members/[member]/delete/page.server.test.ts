@@ -84,6 +84,7 @@ const founded = async (minutesAgo = 1) => {
   if (!sam.ok) throw new Error('No Sam');
   const locals = {
     session,
+    flags: { 'children-accounts': false },
     membership: { householdId, member: head },
   };
   return { locals, householdId, sam: sam.memberId };
@@ -108,11 +109,14 @@ const opened = async (locals: object, member: string) => {
 };
 
 /** Sends the deletion; a redirect comes back as where it goes. */
-const deleted = async (locals: object, household: string, member: string) => {
+const deleted = async (locals: object, household: string, member: string, sent = {}) => {
+  const request = new Request('https://householdr.example.org/', {
+    method: 'POST',
+    body: new URLSearchParams(sent),
+  });
+  const event = { locals, params: { household, member }, request };
   try {
-    return await actions.default({ locals, params: { household, member } } as unknown as Parameters<
-      typeof actions.default
-    >[0]);
+    return await actions.default(event as unknown as Parameters<typeof actions.default>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     if (isRedirect(thrown)) return { status: thrown.status, location: thrown.location };
@@ -131,6 +135,7 @@ describe('deleting a profile (ADR-0012 §6)', () => {
       guarded: false,
       confirm: false,
       logged: false,
+      ...{ asks: false, asked: false },
     });
     expect(await deleted(locals, householdId, sam)).toEqual({
       status: 303,
@@ -219,5 +224,13 @@ describe('deleting a profile (ADR-0012 §6)', () => {
       location: `/households/${householdId}/members/${kim.memberId}/delete`,
     });
     expect(await opened(locals, kim.memberId)).toMatchObject({ name: 'Kim' });
+    // Once released, they can be asked to agree.
+    const released = { ...locals, flags: { 'children-accounts': true } };
+    const page = { name: 'Kim', guarded: true, asks: true };
+    expect(await opened(released, kim.memberId)).toMatchObject({ ...page, asked: false });
+    expect(await deleted(released, householdId, kim.memberId, { ask: 'yes' })).toEqual({
+      ...{ status: 303, location: '/children?changed=request-asked' },
+    });
+    expect(await opened(released, kim.memberId)).toMatchObject({ ...page, asked: true });
   });
 });
