@@ -145,9 +145,9 @@ export interface ManagedAccountContext extends Pick<ConsentingContext, 'clock' |
 /**
  * Makes the managed account of a child who has only a profile, as part of `tx`, which approves the
  * child's first device (ADR-0010 §7): by a guardian of the profile who is a head of its household and
- * consents, for a child below the consent age (§9). The profile's guardians guard the account too, and
- * its consent records move to it, with this new consent. The household is locked first, then the profile, then the
- * guardians' accounts by id, so of two guardians at once only one makes it.
+ * consents, for a child below the consent age (§9). The profile's guardians guard the account too,
+ * and its consent records move to it, with this new consent. The household is locked first, then the
+ * profile, then the guardians' accounts by id, so of two guardians at once only one makes it.
  */
 export async function setUpManagedAccount(
   tx: Transaction,

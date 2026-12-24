@@ -5,7 +5,7 @@ import {
   profileGuardians,
   type Transaction,
 } from '@householdr/db';
-import { and, eq, gte, notExists, or, sql } from 'drizzle-orm';
+import { and, eq, gte, or, sql } from 'drizzle-orm';
 import { alias, union } from 'drizzle-orm/pg-core';
 
 /**
@@ -34,19 +34,14 @@ export async function childrenGuardedBy(tx: Transaction, guardian: string): Prom
  * Whether another guardian of child profile `child` than member `actor` has a say in changes to it
  * (ADR-0029): every guardian has, except one who left the household themself. Their last membership
  * tells: they left if it ended and the activity log doesn't show that a head removed them (ADR-0018
- * §5), or unlinked an account since, which the log doesn't say whose it was, only that it wasn't a
- * child's (ADR-0010 §10, clarification). One without a membership
- * here, now or before, keeps their say, as does one whose account a head unlinked.
+ * §5), or unlinked an account since, other than this child's, which the log doesn't say whose it
+ * was. One without a membership here, now or before, keeps their say, as does one whose account a
+ * head unlinked.
  */
 export async function anotherGuardianHasASay(
   tx: Transaction,
   { child, actor }: { child: string; actor: string },
 ): Promise<boolean> {
-  const minor = alias(members, 'minor');
-  const childs = tx
-    .select({ id: minor.id })
-    .from(minor)
-    .where(and(eq(minor.id, activityLog.subjectId), eq(minor.role, 'child')));
   const memberships = await tx
     .select({
       account: profileGuardians.accountId,
@@ -69,7 +64,7 @@ export async function anotherGuardianHasASay(
         and(
           eq(activityLog.action, 'account.unlinked'),
           gte(activityLog.at, members.leftAt),
-          notExists(childs),
+          sql`${activityLog.subjectId} is distinct from ${child}`,
         ),
       ),
     )

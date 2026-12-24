@@ -111,7 +111,8 @@ const kimNow = async (h: Guarded) => {
   );
   return row;
 };
-const guardians = (h: Guarded) => h.inIt((tx) => tx.select().from(profileGuardians));
+const guardians = (h: Guarded) =>
+  h.inIt((tx) => tx.select().from(profileGuardians).where(eq(profileGuardians.memberId, h.kim)));
 
 const refused = { ok: false, error: 'guarded' };
 
@@ -231,6 +232,12 @@ describe('another guardian’s say in a child’s profile (ADR-0029)', () => {
     returned.clock.advance({ hours: 1 });
     const unlinked = await unlinkAccount({ ...returned.head, queue }, { member: member.id });
     expect(unlinked).toEqual({ ok: true });
+    await expectASay(returned);
+
+    // Also once the profile that account had is made a child's.
+    const profile = { member: member.id, name: 'Alex', role: 'child', birthDate: '2016-03-01' };
+    const sent = { ...profile, consent: true, version: 2 };
+    expect(await correctProfile({ ...returned.head, consentText }, sent)).toEqual({ ok: true });
     await expectASay(returned);
   });
 
