@@ -61,8 +61,12 @@ describe('how the app works (ADR-0007 §5)', () => {
     );
     if (!result.ok) throw new Error(`No household: ${result.error}`);
     const mia = await addTestChild(test.context.db, result.householdId);
-    expect(await opened(robin)).toEqual({ child: false, privacy: null, push: false });
-    expect(await opened(mia)).toEqual({ child: true, privacy: null, push: false });
+    expect(await opened(robin)).toEqual({
+      ...{ child: false, homes: 1, managed: false, privacy: null, push: false },
+    });
+    expect(await opened(mia)).toEqual({
+      ...{ child: true, homes: 1, managed: true, privacy: null, push: false },
+    });
   });
 
   it('has the point on iPhones and iPads only where the instance offers push', async () => {
