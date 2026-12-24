@@ -75,9 +75,10 @@ async function refusal(url: string): Promise<'gone' | 'off' | 'busy'> {
  * Keeps an open page of household `household` as it is now (ADR-0019 §1, §3, §4): it holds one
  * stream, which says only that something changed, and loads the page again when that is of a kind the
  * page shows, by its data's `live`. It waits while a form is being filled in, is on its way or didn't
- * go through, a choice is open, a finger or button is down, something is dragged, or the pointer is
- * on a list that may get another order; `waiting` then says so. It never moves the focus or the
- * scroll position. `said` tells what others changed, for the live region.
+ * go through, a choice is open, a task marked done still waits to be sent, a finger or button is
+ * down, something is dragged, or the pointer is on a list that may get another order; `waiting` then
+ * says so. It never moves the focus or the scroll position. `said` tells what others changed, for the
+ * live region.
  */
 export function useLiveUpdates(household: () => string) {
   let waiting = $state(false);
@@ -133,6 +134,8 @@ export function useLiveUpdates(household: () => string) {
       editing() ||
       sent?.isConnected === true ||
       document.querySelector('main details[open] form') !== null ||
+      // A load that fails would lose what waits to be sent (ADR-0019 §7).
+      document.querySelector('main[data-unsent]') !== null ||
       // A touch leaves `:hover` behind; only a mouse rests on a list, or on the bar that says so.
       (matchMedia('(hover: hover)').matches &&
         document.querySelector(

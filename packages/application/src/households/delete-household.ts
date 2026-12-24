@@ -140,7 +140,11 @@ export async function agreeToDeletion(
       const closed = step === 'start-closes' || step === 'confirm-closes';
       if (closed) await closeHousehold(tx, at);
       else if (!started) {
-        await notifyDeletion(tx, { householdId: context.householdId, at, actor: self.id });
+        await notifyDeletion(tx, 'deletion.started', {
+          householdId: context.householdId,
+          at,
+          actor: self.id,
+        });
       }
       return { ok: true, closed };
     },

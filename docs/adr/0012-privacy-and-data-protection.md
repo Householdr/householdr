@@ -269,6 +269,18 @@ touches it, and how people exercise their rights.
 > nobody, and as an exception to §6, it isn't in *Download my data*: it is about whoever had the task
 > before, not about the member who has it.
 
+> **Clarification (2026-12-24):** a child's **member record** also keeps whether a head approves their
+> completions, and a **completion** whether it still waits for that
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4, clarification). They are membership data and
+> chore records, and in the child's export. Who approved one, and when, isn't kept.
+
+> **Clarification (2026-12-24):** to warn of deleting what is inactive (§5), an **account** and a
+> **household** also keep the day the warning was last queued, and the account and each **head's**
+> record the day its e-mail said the deletion is. An account e-mail about a household keeps which one
+> while it waits. All of it is on the basis of the contract (b), for this alone. It is shown to nobody,
+> and forgotten as soon as the account is used or the household opened. As an exception to §6, it isn't
+> in *Download my data*: asking for that uses the account, and the e-mail itself told them.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -395,6 +407,39 @@ by the fewest people possible, and every such access is logged with its reason.
 > **Clarification (2026-12-23):** a **browser that signed in** (§2, clarification) is kept for **1 year**
 > after its last sign-in to the account, or until the account is deleted, or recovered from another
 > browser ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §8).
+
+> **Clarification (2026-12-24):** the days an account was last used and a household was last opened
+> (§2, clarification) are days in **UTC**. When a **suspension** ends, the account's inactivity
+> starts again from that day, and when a **pause** ends, so does the household's. That is how these
+> periods stand still meanwhile ([ADR-0018](0018-household-safety.md) §8, clarification): the 24
+> months never count a day on which nobody could sign in or open the household. **Restoring** a
+> household counts as opening it.
+
+> **Clarification (2026-12-24):** how what is **inactive** is warned of and deleted:
+>
+> - The e-mail names the **day** of the deletion: the first one after 30 whole days, in UTC. The job
+>   runs after noon in UTC, when that day has begun in every time zone. The day
+>   counts only once the e-mail was handed over to be sent. Nothing is deleted without one, however
+>   long that takes: a warning that wasn't sent is tried again after a week, with its own 30 days, and
+>   the operator's log says how many weren't, never whose.
+> - A **household** is deleted when a head it has **then** was warned, on the last day any of its heads
+>   was told. When the head role passed to someone else meanwhile, the new head is warned first.
+> - A **paused** or **closed** household and a **suspended** account are neither warned of nor deleted
+>   this way.
+> - A **child's own account** isn't yet either: deleting one isn't built yet
+>   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10).
+
+> **Clarification (2026-12-24):** a **session** is deleted once it has expired, as nobody can use it any
+> more.
+
+> **Clarification (2026-12-24):** the **name of a former member** who shows as "Former member" is deleted
+> once no account can change that any more: at once when their account is deleted (§6), and otherwise
+> within a day. Until then it stays, as the choice stays theirs
+> ([ADR-0018](0018-household-safety.md) §2, clarification). A profile that never had an account keeps
+> its name until a head deletes it (§6, clarification). With the name goes what deleting a profile
+> takes: a child's **birth date** and guardians, their notifications, and the shares kept for them once
+> the weeks they were in are settled. A **consent record** about them then keeps the name and birth
+> date, and its year starts.
 
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
@@ -543,6 +588,17 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > - The activity log shows only a head's own starting, confirming, cancelling and restoring. A
 >   deletion that ends in another way gives no entry.
 
+> **Clarification (2026-12-24):** what follows for **restoring** a household:
+>
+> - It needs two factors, and waits after a recovery with a code
+>   ([ADR-0030](0030-recovery-codes-for-every-account.md) §2).
+> - Restored on the day it closed, it goes on where it was. After longer, a week without a published
+>   plan isn't planned any more, as after a pause ([ADR-0018](0018-household-safety.md) §8,
+>   clarification).
+> - Once every head who can restore it is suspended, the 14 days stand still until one of them can act
+>   as head again, or the operator closes it for good, as a paused household
+>   ([ADR-0030](0030-recovery-codes-for-every-account.md) §4): it is deleted 14 days later.
+
 ### 7. Children
 
 - The least data of anyone: a name or nickname, a birth date, and their chore records.
@@ -569,6 +625,9 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 | **Browser push services** (Apple, Google, Mozilla) | A push endpoint and the timing of messages; the content is end-to-end encrypted (RFC 8291) | Payloads kept short; no push for children's managed accounts unless a guardian turns it on |
 | **Have I Been Pwned** | The first 5 characters of a password hash, nothing else | Not personal data ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §2) |
 | **GitHub** | Source code and container images | No personal data in either ([ADR-0009](0009-development-workflow-and-releases.md) §11) |
+
+> **Clarification (2026-12-24):** the **browser push services** are those of
+> [ADR-0017](0017-security-baseline.md) §6, so Microsoft's too.
 
 No other third party receives personal data. Error reporting and monitoring, when added, are
 self-hosted or EU-hosted, and scrub personal data before anything leaves the application.

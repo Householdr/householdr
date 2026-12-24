@@ -46,24 +46,10 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'first-comparisons': {
+  'child-approval': {
     kind: 'release',
     description:
-      'The first round of the comparison game, offered to each member once their household has started (ADR-0007 §4).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'household-deletion': {
-    kind: 'release',
-    description:
-      'Deleting a household by its heads: starting, confirming and cancelling it, and the notice to the other heads (ADR-0012 §6).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'household-baseline': {
-    kind: 'release',
-    description:
-      'Heads say how hard a task is for the household, on the page that changes it (ADR-0003 §3c).',
+      'Heads turn approval of a child’s completions on or off, see what waits and approve it (ADR-0006 §4, clarifications), with its notification and its category on the settings page (ADR-0014 §2). It stays off until children have accounts.',
     owner: 'Jens',
     expires: '2027-03-31',
   },
@@ -84,6 +70,13 @@ export const flags = {
     description:
       'Reminders of fixed tasks to whoever has them, as their window opens and 1 hour before it closes, around quiet hours (ADR-0014 §2, §4, §7, clarifications), in the list and by push, with their category on the settings page. With morning-email, the morning e-mail lists the day’s for whoever gets them by e-mail (§5). While it is off, none is written, those written before and the category aren’t shown, and a push queued or held until then is dropped for good. A reminder due meanwhile comes once the switch is on again, if its task’s window is still open.',
     owner: 'Jens',
+  },
+  'offline-completions': {
+    kind: 'release',
+    description:
+      'Marking tasks done on the open plan while there is no connection: they are kept in that page’s memory and sent once there is one (ADR-0019 §7, clarification). Every other form then says that it wasn’t sent, and keeps what was entered.',
+    owner: 'Jens',
+    expires: '2027-03-31',
   },
   'live-updates': {
     kind: 'kill-switch',

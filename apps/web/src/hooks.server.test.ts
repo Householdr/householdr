@@ -1,4 +1,11 @@
-import { createHousehold, membership } from '@householdr/application';
+import {
+  accountExport,
+  agreeToDeletion,
+  createHousehold,
+  membership,
+  utcDay,
+} from '@householdr/application';
+import { lastOpenedOn } from '@householdr/application/testing';
 import {
   liftSuspension,
   sessionCookie,
@@ -32,6 +39,21 @@ beforeAll(async () => {
 afterAll(() => test.close());
 
 const page = '<html lang="%paraglide.lang%"></html>';
+
+/**
+ * Runs `work` with the clock far on, given that day in UTC: later than today, the day the database
+ * gives new accounts and households, whenever this runs (TEST-2).
+ */
+const later = async (work: (day: string) => Promise<void>) => {
+  const { clock } = test.context;
+  const far = Temporal.Duration.from({ hours: 100 * 365 * 24 });
+  clock.advance(far);
+  try {
+    await work(utcDay(clock));
+  } finally {
+    clock.advance(far.negated());
+  }
+};
 
 // The hooks run one by one: SvelteKit's `sequence` needs the store of a running server.
 
@@ -175,9 +197,8 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       passkeys: false,
       'two-factor': false,
       walkthrough: false,
-      'first-comparisons': false,
-      'household-deletion': false,
-      'household-baseline': false,
+      'child-approval': false,
+      'offline-completions': false,
       'live-updates': true,
       'drag-in-draft': false,
       'push-notifications': true,
@@ -196,9 +217,8 @@ describe('the flags of a request (ADR-0015 §3)', () => {
       passkeys: false,
       'two-factor': false,
       walkthrough: false,
-      'first-comparisons': false,
-      'household-deletion': false,
-      'household-baseline': false,
+      'child-approval': false,
+      'offline-completions': false,
       'live-updates': true,
       'drag-in-draft': false,
       'push-notifications': true,
@@ -232,6 +252,20 @@ describe('who a request is signed in as (ADR-0010 §6)', () => {
       id: expect.any(String) as string,
       accountId,
       culture: 'en-BE',
+    });
+  });
+
+  it('keeps the day the account was last used (ADR-0012 §2, clarification)', async () => {
+    const [email, password] = ['kim@example.org', 'correct horse battery staple'];
+    const accountId = await createTestAccount(test.context.auth, { email, password });
+    const client = { address: '192.0.2.1', userAgent: null };
+    const result = await signInWithPassword(test.context, { email, password }, client);
+    const cookie = result.ok ? result.cookies[0] : undefined;
+    if (!cookie) throw new Error('Not signed in');
+    await later(async (day) => {
+      await respond(authenticate, { cookie: sent(cookie) }, {}, { [sessionCookie]: cookie.value });
+      const file = await accountExport({ ...test.context, templateName: String }, accountId);
+      expect(file?.account.lastUsedOn).toBe(day);
     });
   });
 
@@ -374,6 +408,17 @@ describe('the guard (ADR-0017 §2)', () => {
       });
     });
 
+    it('keeps the day a member last opened it (ADR-0012 §2, clarification)', async () => {
+      const { locals, household } = await founder();
+      const { locals: other } = await founder();
+      await later(async (day) => {
+        expect(await outcome(other, route, { household })).toBe(404);
+        expect(await lastOpenedOn(test.context.db, household)).not.toBe(day);
+        expect(await outcome(locals, route, { household })).toBe(200);
+        expect(await lastOpenedOn(test.context.db, household)).toBe(day);
+      });
+    });
+
     it('is not found for anyone else, whether or not the household exists', async () => {
       const { household } = await founder();
       const { locals } = await founder();
@@ -381,6 +426,21 @@ describe('the guard (ADR-0017 §2)', () => {
       expect(await outcome(locals, route, { household: crypto.randomUUID() })).toBe(404);
       expect(await outcome(locals, route, { household: 'not-a-household' })).toBe(404);
       expect(locals.membership).toBeNull();
+    });
+
+    it('sends the head of a closed household to the page that restores it (ADR-0012 §6)', async () => {
+      const { locals, household, member } = await founder();
+      const { locals: other } = await founder();
+      const context = {
+        ...test.context,
+        householdId: household,
+        member: { id: member, role: 'head' as const, hasAccount: true, twoFactor: true },
+        recentSignIn: true,
+      };
+      const closing = await agreeToDeletion(context, { step: 'start-closes' });
+      expect(closing).toEqual({ ok: true, closed: true });
+      expect(await outcome(locals, route, { household })).toBe(`→ /closed-households/${household}`);
+      expect(await outcome(other, route, { household })).toBe(404);
     });
 
     it('sends a child of a paused household to the page that says so (ADR-0018 §8)', async () => {

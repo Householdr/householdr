@@ -17,6 +17,7 @@ export const notificationCategories = [
   'plan.changed',
   'swaps',
   'plan.drafted',
+  'approvals',
   'head',
   'came-of-age',
 ] as const;
@@ -26,12 +27,14 @@ export type NotificationCategory = (typeof notificationCategories)[number];
  * The kinds whose channels the member doesn't choose, with the catalogue's (ADR-0014 §2, §3): that
  * a member is no longer in the household is in heads' lists only, never pushed or e-mailed, so
  * that leaving stays quiet (ADR-0018 §8), and so is the end of a guardianship in the guardians' (§2,
- * clarification); that the household is being deleted always reaches its heads.
+ * clarification); that a head started deleting the household or restored
+ * it always reaches the other heads.
  */
 const fixedChannels = {
   'membership.ended': 'app',
   'guardianship.ended': 'app',
   'deletion.started': 'push-and-email',
+  'deletion.restored': 'push-and-email',
 } as const satisfies Partial<Record<NotificationKind, ChannelChoice>>;
 
 const isFixed = (kind: NotificationKind): kind is keyof typeof fixedChannels =>
@@ -54,6 +57,7 @@ const categories: Readonly<Record<ChosenKind, NotificationCategory>> = {
   'swap.accepted': 'swaps',
   'swap.declined': 'swaps',
   'swap.closed': 'swaps',
+  'completion.waiting': 'approvals',
   // The row of being asked to become head, or named head (ADR-0014 §2).
   'head.named': 'head',
   'head.proposed': 'head',
@@ -70,6 +74,7 @@ const defaultChannels: Readonly<Record<NotificationCategory, ChannelChoice>> = {
   'plan.changed': 'push',
   swaps: 'push',
   'plan.drafted': 'push',
+  approvals: 'push',
   head: 'push',
   'came-of-age': 'push',
 };

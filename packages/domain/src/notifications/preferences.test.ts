@@ -22,6 +22,7 @@ describe('defaultPreferences (ADR-0014 §2–§5)', () => {
       'plan.changed': 'push',
       swaps: 'push',
       'plan.drafted': 'push',
+      approvals: 'push',
       head: 'push',
       'came-of-age': 'push',
     });
@@ -43,6 +44,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
     expect(categoryOf('head.named')).toBe('head');
     expect(categoryOf('head.proposed')).toBe('head');
     expect(categoryOf('member.came-of-age')).toBe('came-of-age');
+    expect(categoryOf('completion.waiting')).toBe('approvals');
     expect(categoryOf('reminder.due')).toBe('reminders');
   });
 
@@ -52,10 +54,11 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
     expect(isChosen('plan.changed')).toBe(true);
   });
 
-  it('always pushes and e-mails that the household is being deleted (ADR-0012 §6)', () => {
+  it('always pushes and e-mails that the household is being deleted or restored (ADR-0012 §6)', () => {
     const { channels } = defaultPreferences;
     expect(isChosen('deletion.started')).toBe(false);
     expect(choiceFor('deletion.started', { ...channels, head: 'app' })).toBe('push-and-email');
+    expect(choiceFor('deletion.restored', { ...channels, head: 'app' })).toBe('push-and-email');
     expect(choiceFor('membership.ended', channels)).toBe('app');
     expect(choiceFor('head.named', { ...channels, head: 'email' })).toBe('email');
   });
@@ -67,6 +70,7 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
       'plan.changed',
       'swaps',
       'plan.drafted',
+      'approvals',
       'head',
       'came-of-age',
     ]);
@@ -84,6 +88,7 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
       'plan.changed': 'push-and-email',
       swaps: 'push',
       'plan.drafted': 'app',
+      approvals: 'app',
       head: 'email',
       'came-of-age': 'app',
     } as const;
@@ -97,6 +102,7 @@ describe('channelsWith (ADR-0014 §3, clarification)', () => {
       'plan.changed': 'push',
       swaps: 'push',
       'plan.drafted': 'push',
+      approvals: 'push',
       head: 'push',
       'came-of-age': 'push',
     });
@@ -126,6 +132,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
         'plan.changed': 'email',
         swaps: 'push',
         'plan.drafted': 'email',
+        approvals: 'email',
         head: 'push-and-email',
         'came-of-age': 'email',
       } as const,
@@ -139,6 +146,7 @@ describe('withoutEmail (ADR-0014 §6, clarification)', () => {
         'plan.changed': 'app',
         swaps: 'push',
         'plan.drafted': 'app',
+        approvals: 'app',
         head: 'push',
         'came-of-age': 'app',
       },

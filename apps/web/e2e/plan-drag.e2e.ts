@@ -152,6 +152,60 @@ test.describe('a draft with Robin, a head, and Alex', () => {
     await expect(page.getByRole('button', { name: 'Load again' })).toHaveCount(0);
   });
 
+  test('a task someone else moved during the drag stays where they put it (ADR-0019 §5)', async ({
+    page,
+    context,
+    accounts,
+  }) => {
+    await accounts.draftNextWeek(id);
+    const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
+    await page.goto(`/households/${id}/plan`);
+    await stream;
+    if (!(await hasMouse(page))) return;
+    const elsewhere = await context.newPage();
+    await elsewhere.goto(`/households/${id}/plan`);
+    await page.bringToFront();
+    await holdOver(page, tasksOf(page, 'Robin (you)'), listOf(page, 'Alex'));
+    const theirs = tasksOf(elsewhere, 'Robin (you)');
+    await theirs.getByText('Move to someone else').click();
+    await theirs.getByRole('radio', { name: 'Alex' }).check();
+    await theirs.getByRole('button', { name: /^Move/ }).click();
+    await expect(tasksOf(elsewhere, 'Alex')).toContainText('Vacuum');
+    // The open page still shows the task where the drag began.
+    await expect(tasksOf(page, 'Robin (you)')).toHaveCount(1);
+    await page.mouse.up();
+    await expect(page.getByRole('region', { name: 'Moving it didn’t work' })).toBeFocused();
+    await expect(tasksOf(page, 'Alex')).toContainText('Vacuum');
+    await expect(tasksOf(page, 'Robin (you)')).toHaveCount(0);
+  });
+
+  test('a drop without a connection isn’t sent, and says so (ADR-0019 §7)', async ({
+    page,
+    context,
+    baseURL,
+    accounts,
+  }) => {
+    await forceFlags(context, baseURL, { ...flags, 'offline-completions': true });
+    await accounts.draftNextWeek(id);
+    // Live updates load the page once more as it opens; a connection lost then ends in an error.
+    const loaded = page.waitForResponse((response) => response.url().includes('/plan/__data.json'));
+    await page.goto(`/households/${id}/plan`);
+    await (await loaded).finished();
+    if (!(await hasMouse(page))) return;
+    const robins = tasksOf(page, 'Robin (you)');
+    await context.setOffline(true);
+    await holdOver(page, robins, listOf(page, 'Alex'));
+    await page.mouse.up();
+    await expect(page.getByText('There’s no connection, so this wasn’t sent.')).toBeVisible();
+    await expect(robins).toHaveCount(1);
+    await expect(listOf(page, 'Alex')).toHaveCSS('outline-style', 'none');
+
+    await context.setOffline(false);
+    await holdOver(page, robins, listOf(page, 'Alex'));
+    await page.mouse.up();
+    await expect(tasksOf(page, 'Alex')).toContainText('Vacuum');
+  });
+
   test('a drag whose task leaves the page is over with the next move', async ({
     page,
     accounts,

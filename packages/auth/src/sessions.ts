@@ -1,6 +1,6 @@
 import type { Clock } from '@householdr/application';
 import { accountSuspended, deviceRequests, sessions, type Database } from '@householdr/db';
-import { and, eq, gt, isNull, ne } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, ne } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
@@ -155,4 +155,16 @@ export async function signOut(context: SessionsContext, session: Session): Promi
       options: { path: '/', maxAge: 0, secure: true, httpOnly: true, sameSite: 'lax' },
     },
   ];
+}
+
+/**
+ * Deletes the sessions that expired, and returns how many (ADR-0012 §5, clarification): nobody can use
+ * one any more. The push subscriptions made in one go with it, as when it is signed out. One extended
+ * meanwhile stays. Runs twice harmlessly.
+ */
+export async function deleteExpiredSessions({ db, clock }: SessionsContext): Promise<number> {
+  const { rowCount } = await db
+    .delete(sessions)
+    .where(lte(sessions.expiresAt, new Date(clock.now().epochMilliseconds)));
+  return rowCount ?? 0;
 }

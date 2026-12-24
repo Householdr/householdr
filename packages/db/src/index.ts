@@ -19,12 +19,14 @@ export {
   householdPaused,
   invitationHousehold,
   openHouseholds,
+  unopenedHouseholds,
   startedHouseholds,
 } from './lookups';
 export { migrate } from './migrate';
 export {
   countAllowed,
   countAttempt,
+  deleteForgottenCounts,
   forgetCount,
   withdrawAttempt,
   type Allowance,

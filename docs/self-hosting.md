@@ -91,8 +91,9 @@ docker run --rm ghcr.io/householdr/householdr-web:X.Y.Z -e "
 ```
 
 Put both lines in `.env`, with `VAPID_SUBJECT` set to an address where push services can reach you,
-such as `mailto:admin@example.org`. Keep the same keys for as long as the instance runs: new keys
-end every device's push subscription.
+such as `mailto:admin@example.org`. Keep the same keys for as long as the instance runs, unless the
+private one may have got out: with new keys, push notifications reach no device until its holder turns
+them off and on again there.
 
 ## 3. Start it
 
@@ -260,6 +261,20 @@ you close it.
 docker compose exec worker /nodejs/bin/node build/operator.js close --household <id>
 ```
 
+**A household its heads deleted** can be restored by them for 14 days. Those days stand still while
+every head who can restore it is suspended, until one of them can act as head again
+([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). This lists the households whose days stand
+still, to go through every month:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select id, deletion_stopped_at from households
+  where closed_at is not null and deletion_stopped_at is not null order by deletion_stopped_at"
+```
+
+Close one for good with `close`, as above, after the same 6 or 9 months. Its heads can't restore it
+any more then, and it is deleted 14 days later.
+
 **Someone who is suspended** can't leave a household, delete their account or download their data in the
 app, but can ask you to ([ADR-0018](adr/0018-household-safety.md) §2). Do it once you are certain who
 asks, within a month ([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). These refuse an account
@@ -280,6 +295,59 @@ about it, so tell them when it is done.
 
 The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
 to the account's address, and then delete it.
+
+## Signing everyone out
+
+When you can't tell whose session someone else may have, you can end every session of everyone
+([ADR-0017](adr/0017-security-baseline.md) §11). For one account, [suspend it](#suspending-an-account)
+instead. After a break-in on the server, first follow the steps [below](#after-a-break-in). This only
+shows how many it would end:
+
+```sh
+docker compose exec worker /nodejs/bin/node build/operator.js sign-out-everyone
+```
+
+Add `--confirm` to do it. Everyone is signed out on every device at once, and a device that was waiting
+to be signed in from another one has to ask again. Links to reset a password stop working: whoever
+needs one asks for a new one. Push notifications stop on every device until its holder turns them on
+there again. Nobody gets an e-mail about it. Passwords, passkeys, two-factor and recovery codes stay as
+they are, so everyone signs in as before, and so does anyone who knows someone's password.
+
+### After a break-in
+
+In this order:
+
+1. **Close the way in**, or whatever you replace next leaks again.
+2. **Replace the secrets** in `.env`, then run `docker compose up -d`:
+   - `SESSION_SECRET`: a [new one](#changing-the-session-secret). Everyone has to sign in again.
+   - The three database passwords: [in the database first](#changing-a-database-password), then in
+     `.env`.
+   - `SMTP_PASSWORD`: at your e-mail provider first, then in `.env`.
+   - The two-factor key: [add a new one](#changing-a-two-factor-key) and **keep the old one**, so
+     everyone's codes keep working. If you remove the old one, everyone who set two-factor up with it
+     can't sign in with their password any more, only with a passkey or by a recovery code.
+   - The VAPID keys: [a new pair](#vapid-keys-for-push-notifications). Push notifications then reach
+     no device until its holder turns them on, off and on again there.
+3. **Sign everyone out**: `sign-out-everyone --confirm`, as above.
+4. **Tell everyone** to choose a new password, remove passkeys they don't recognise and make new
+   recovery codes. Whoever has two-factor on turns it off and on again: until then, their app keeps
+   the secret that the old key encrypted.
+
+### Changing the session secret
+
+`SESSION_SECRET` signs the cookies of the sessions. Change it when it may have got out: put a new one
+from `openssl rand -base64 32` in `.env`, and restart:
+
+```sh
+docker compose up -d
+```
+
+Everyone then has to sign in again, as their cookies don't count any more. The sessions themselves
+stay in the database, and their devices keep getting push notifications, so run
+`sign-out-everyone --confirm` as well. The secret also keys what the app recognises browsers by and
+counts attempts under: those counts start again, and at their next sign-in people get an e-mail about a
+new browser. A sign-in under way has to start again, but links in e-mails and recovery codes keep
+working. Two-factor has [keys of its own](#changing-a-two-factor-key).
 
 ## Changing who guards a child
 
@@ -365,14 +433,26 @@ off.
 
 Restoring replaces the whole database with the one in the dump, tables a newer release added
 included. These commands stop the app and the worker first, so nothing is connected to it, and
-start everything again only if the restore succeeded:
+start everything again only if the restore succeeded. Before that, they forget the warnings that an
+account or household is deleted because nobody used it: someone may have come back since the dump.
+Whoever is still away is warned again, with 30 new days:
 
 ```sh
 docker compose stop web worker &&
   docker compose exec -T postgres pg_restore --username postgres --dbname postgres --clean --if-exists --create --exit-on-error < householdr.dump &&
+  docker compose exec -T postgres psql --username postgres --dbname householdr --set ON_ERROR_STOP=1 --command '
+    do $$ begin
+      update auth.accounts set warning_queued_on = null, deletion_day = null;
+      update households set warning_queued_on = null;
+      update members set deletion_day = null;
+    exception when undefined_column then null; -- A dump from before there were any.
+    end $$' &&
   docker compose up -d
 ```
 
 If the restore fails, it stops at the first error and leaves the database half restored, so `web`
 and `worker` stay stopped. Fix the cause, such as a damaged or incomplete dump, and run the same
 commands again: the restore drops the database and creates it anew each time.
+
+A dump also brings back the sessions that were in it: after restoring one from before you
+[signed everyone out](#signing-everyone-out), do that again.

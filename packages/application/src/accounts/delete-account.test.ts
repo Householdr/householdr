@@ -207,8 +207,32 @@ describe('deleteAccount (ADR-0010 §10, clarification)', () => {
       }),
     );
     expect(await erase(alex)).toEqual({ ok: true });
-    expect(await memberOf(ash, ash.alex)).toMatchObject({ showsName: true, formerAccountId: null });
+    expect(await memberOf(ash, ash.alex)).toMatchObject({
+      ...{ name: 'Alex', showsName: true, formerAccountId: null },
+    });
     expect(await memberOf(birch, there)).toMatchObject({ showsName: false });
+  });
+
+  it('deletes the name wherever they show as “Former member”, at once (ADR-0012 §5, clarification)', async () => {
+    const [ash, birch] = [await published(), await published()];
+    const alex = await accountOf(ash, ash.alex);
+    const there = await add(birch, 'Lex', alex);
+    await birch.inIt((tx) =>
+      tx.insert(ledgerEntries).values({
+        householdId: birch.householdId,
+        memberId: there,
+        kind: 'settlement',
+        week,
+        change: 5,
+        at: new Date('2026-10-08T08:00:00Z'),
+      }),
+    );
+    // One household they left before, and one they are in.
+    expect(await leaveHousehold(ash.adult, { shownAs: 'former member' })).toEqual({ ok: true });
+    expect(await memberOf(ash, ash.alex)).toMatchObject({ name: 'Alex', formerAccountId: alex });
+    expect(await erase(alex)).toEqual({ ok: true });
+    expect(await memberOf(ash, ash.alex)).toMatchObject({ name: '', showsName: false });
+    expect(await memberOf(birch, there)).toMatchObject({ name: '', showsName: false });
   });
 
   it('leaves it known that they had an account, so no head deletes their profile (ADR-0012 §6)', async () => {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { enhance, type SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import FieldProblem from '#lib/components/FieldProblem.svelte';
@@ -31,8 +31,9 @@
   /** The name of the member `id`, for the messages about their invitation. */
   const nameOf = (id: string) => data.members.find((member) => member.id === id)?.name ?? '';
 
-  /** What the last change to an invitation did, for the status message (UI-12). */
+  /** That it was just restored, or what the last change to an invitation did, for the status (UI-12). */
   const invitationStatus = $derived.by(() => {
+    if (data.restored && !form) return m['household.restored']();
     if (data.removed && !form) return m['household.removed']();
     if (data.unlinked && !form) return m['household.unlinked']();
     if (form?.revoked) return m['household.revoked']({ name: nameOf(form.revoked) });
@@ -40,6 +41,16 @@
     if (form?.notInvited) return m['household.not-invitable']();
     return '';
   });
+
+  let membersHeading = $state<HTMLElement>();
+  // After a refusal the page loads again, as without JavaScript (CODE-13): the member may have joined
+  // in the meantime. The button is gone then, so the focus goes to the list's heading (UI-7).
+  const invite: SubmitFunction =
+    () =>
+    async ({ result, update }) => {
+      await update({ refreshAll: true });
+      if (result.status === 404) membersHeading?.focus();
+    };
 
   const proposals = useHeadProposals(
     () => ({ ...data, form }),
@@ -265,7 +276,9 @@
   {/if}
 
   <section aria-labelledby="members" class="flex flex-col gap-4">
-    <h2 id="members" class="text-lg font-semibold">{m['household.members']()}</h2>
+    <h2 id="members" tabindex="-1" bind:this={membersHeading} class="text-lg font-semibold">
+      {m['household.members']()}
+    </h2>
     <p role="status" class="wrap-break-word empty:hidden">{invitationStatus}</p>
     <ul aria-labelledby="members" class="flex flex-col divide-y rounded-lg border">
       {#each data.members as member (member.id)}
@@ -380,7 +393,7 @@
               </p>
             {/if}
             <div class="flex flex-wrap gap-2">
-              <form method="POST" action="?/invite" use:enhance>
+              <form method="POST" action="?/invite" use:enhance={invite}>
                 <input type="hidden" name="member" value={member.id} />
                 <Button type="submit" variant="outline">
                   {member.invitationDaysLeft === null
@@ -521,6 +534,15 @@
     >
       {m['household.notifications']()}
     </a>
+    <!-- Only for a household with a child that has started: nothing is done before (ADR-0006 §4). -->
+    {#if data.mayApprove}
+      <a
+        href={resolve('/households/[household]/approvals', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['approvals.title']()}
+      </a>
+    {/if}
     {#if data.mayChangeSettings}
       <a
         href={resolve('/households/[household]/settings', params)}

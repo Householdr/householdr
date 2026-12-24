@@ -30,8 +30,18 @@ export {
   isAvailableDuring,
   type Absence,
   type Availability,
-  type AvailabilityPattern,
+  type DatedPattern,
 } from './availability/availability';
+export {
+  datedPattern,
+  fortnightStarts,
+  homePatternProblem,
+  nextTimesHere,
+  placedFrom,
+  wholeDaysAway,
+  type HomePattern,
+  type HomePatternProblem,
+} from './availability/home-pattern';
 export { plannableDays, unplannableEnds, type AbsenceEnd } from './availability/planned-absence';
 export {
   suddenUnavailability,
@@ -45,6 +55,7 @@ export {
   type BurdenTask,
   type Evidence,
 } from './burdens/estimate';
+export { asksFeedback } from './burdens/feedback';
 export { firstRound } from './burdens/first-round';
 export { inRandomOrder, nextPair } from './burdens/next-pair';
 export {
@@ -67,6 +78,7 @@ export {
   timeZonesOf,
   type Country,
 } from './households/countries';
+export { inactivityDays } from './households/inactivity';
 export { householdDate } from './households/date';
 export { supportServiceIn, type SupportService } from './households/support-services';
 export { isAdultOn } from './members/age';
@@ -94,7 +106,7 @@ export {
   gatheredAt,
   netChanges,
   isTooLate,
-  joinsChanges,
+  joinsGathering,
   mornings,
   pushTime,
   readyAt,

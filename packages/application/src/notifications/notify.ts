@@ -8,7 +8,7 @@ import {
 } from '@householdr/db';
 import {
   gatheredAt,
-  joinsChanges,
+  joinsGathering,
   mayNeedSameDay,
   netChanges,
   recipients,
@@ -16,13 +16,25 @@ import {
   type NotificationEvent,
 } from '@householdr/domain';
 import { and, desc, eq, inArray, min } from 'drizzle-orm';
+import { hasHeadPowers } from '../households/sign-in-methods';
 
 /** A notification about a plan: what happened, to the plan of which week, and in which swap. */
 interface PlanNotification {
-  /** Never one about a member, a membership, a guardianship or the household, which have no plan. */
+  /**
+   * Never one about a member, a membership, a guardianship, the household or approval, which have
+   * no plan.
+   */
   event: Exclude<
     NotificationEvent,
-    { kind: 'membership.ended' | 'guardianship.ended' | 'member.came-of-age' | 'deletion.started' }
+    {
+      kind:
+        | 'membership.ended'
+        | 'guardianship.ended'
+        | 'member.came-of-age'
+        | 'deletion.started'
+        | 'deletion.restored'
+        | 'completion.waiting';
+    }
   >;
   /** The first day of the plan's week. */
   week: Temporal.PlainDate;
@@ -219,26 +231,69 @@ export async function notifyHeadRole(
 }
 
 /**
- * Writes inside `tx` that head `actor` started deleting the household at `at`, to its other heads
- * (ADR-0012 §6, ADR-0014 §2). Its push is due at once and it is in their next morning e-mail,
- * whatever they chose.
+ * Writes inside `tx` that head `actor` started deleting the household at `at`, or restored it, to
+ * its other heads (ADR-0012 §6, ADR-0014 §2). Its push is due at once and it is in their next
+ * morning e-mail, whatever they chose.
  */
 export async function notifyDeletion(
   tx: Transaction,
+  kind: 'deletion.started' | 'deletion.restored',
   { householdId, at, actor }: { householdId: string; at: Temporal.Instant; actor: string },
 ) {
-  const told = recipients({ kind: 'deletion.started' }, await notifiable(tx), actor);
+  const told = recipients({ kind }, await notifiable(tx), actor);
   if (told.length === 0) return;
   await tx.insert(notifications).values(
     told.map((memberId) => ({
       householdId,
       memberId,
-      kind: 'deletion.started' as const,
+      kind,
       at: new Date(at.epochMilliseconds),
       pushAfter: new Date(at.epochMilliseconds),
       emailAfter: new Date(at.epochMilliseconds),
     })),
   );
+}
+
+/**
+ * Writes inside `tx` that something a child did waits for approval (ADR-0014 §2, ADR-0006 §4,
+ * clarifications): to the heads who can approve it, whose account has a head's powers (ADR-0010 §3),
+ * never `actor`, who logged it. What comes within an hour of a head's last such notification is
+ * gathered in that one, whose push goes out when the hour is over. It says only that something
+ * waits; the page it leads to shows what. `at` is the completion's own moment, by which
+ * `closedQuestions` finds what a notification told of. Its caller holds the household's planning
+ * lock, so two at the same moment make one.
+ */
+export async function notifyWaiting(
+  tx: Transaction,
+  { householdId, at, actor }: { householdId: string; at: Temporal.Instant; actor: string },
+) {
+  const told = recipients({ kind: 'completion.waiting' }, await notifiable(tx), actor);
+  if (told.length === 0) return;
+  const heads = await tx
+    .select({ id: members.id, account: members.accountId })
+    .from(members)
+    .where(inArray(members.id, told));
+  const due = new Date(gatheredAt('completion.waiting', at).epochMilliseconds);
+  for (const { id, account } of heads) {
+    if (account === null || !(await hasHeadPowers({ db: tx, clock: { now: () => at } }, account)))
+      continue;
+    const [last] = await tx
+      .select({ at: notifications.at })
+      .from(notifications)
+      .where(and(eq(notifications.memberId, id), eq(notifications.kind, 'completion.waiting')))
+      .orderBy(desc(notifications.at))
+      .limit(1);
+    const first = last && Temporal.Instant.fromEpochMilliseconds(last.at.getTime());
+    if (first && joinsGathering('completion.waiting', first, at)) continue;
+    await tx.insert(notifications).values({
+      householdId,
+      memberId: id,
+      kind: 'completion.waiting',
+      at: new Date(at.epochMilliseconds),
+      pushAfter: due,
+      emailAfter: due,
+    });
+  }
 }
 
 /** An assignment of a published plan that changed for a member: given to them, or taken off them. */
@@ -292,7 +347,8 @@ export async function notifyPlanChanged(
       .orderBy(desc(notifications.at))
       .limit(1)
       .for('update');
-    if (open && joinsChanges(Temporal.Instant.fromEpochMilliseconds(open.at.getTime()), at)) {
+    const first = open && Temporal.Instant.fromEpochMilliseconds(open.at.getTime());
+    if (first && joinsGathering('plan.changed', first, at)) {
       const gathered = open.changed ?? [];
       const counts = memberId === actor ? ids.filter((id) => gathered.includes(id)) : ids;
       if (counts.length === 0) continue;
@@ -301,19 +357,19 @@ export async function notifyPlanChanged(
         await tx.delete(notifications).where(eq(notifications.id, open.id));
         continue;
       }
-      const first = await earliestWeek(tx, net);
+      const earliest = await earliestWeek(tx, net);
       // What it gave them, as this change leaves it: one of these taken off them isn't, any more.
       const before = Object.entries(open.given ?? {}).filter(([id]) => !counts.includes(id));
       const now = Object.entries(gave.get(memberId) ?? {}).filter(([id]) => counts.includes(id));
       const given = Object.fromEntries([...before, ...now].filter(([id]) => net.includes(id)));
       await tx
         .update(notifications)
-        .set({ changed: net, given, ...(first === null ? {} : { week: first }) })
+        .set({ changed: net, given, ...(earliest === null ? {} : { week: earliest }) })
         .where(eq(notifications.id, open.id));
       continue;
     }
     if (memberId === actor) continue;
-    const due = new Date(gatheredAt(at).epochMilliseconds);
+    const due = new Date(gatheredAt('plan.changed', at).epochMilliseconds);
     await tx.insert(notifications).values({
       householdId,
       memberId,

@@ -47,6 +47,11 @@ export interface PlanCompletion {
   doers: Named[];
   /** Who logged it, one of them or someone on their behalf; none if it was its only doer. */
   loggedBy: Named | null;
+  /**
+   * Whether it waits for a head's approval, for the child who did it and heads who can approve it;
+   * for anyone else it is simply done (ADR-0006 §4, ADR-0018 §4).
+   */
+  waits: boolean;
   /** Whether the member viewing may undo it now: within its plan week (ADR-0006 §4). */
   mayUndo: boolean;
 }
@@ -278,6 +283,11 @@ export async function viewPlan(context: HouseholdContext): Promise<ViewPlanResul
             : null,
         doers: done.doers.map(nameOf),
         loggedBy: done.doers.every((id) => id === loggedBy) ? null : nameOf(loggedBy),
+        waits: done.waiting.some(
+          (id) =>
+            id === context.member.id ||
+            can(context.member, { action: 'completion.approve', member: asMember(id) }),
+        ),
         mayUndo: can(context.member, {
           action: 'completion.undo',
           loggedBy,
@@ -411,7 +421,11 @@ async function completionsOf(tx: Transaction, occurrenceIds: string[]) {
     .innerJoin(plans, eq(plans.id, completions.planId))
     .where(inArray(completions.occurrenceId, occurrenceIds));
   const credits = await tx
-    .select({ completion: completionCredits.completionId, member: completionCredits.memberId })
+    .select({
+      completion: completionCredits.completionId,
+      member: completionCredits.memberId,
+      approval: completionCredits.approval,
+    })
     .from(completionCredits)
     .innerJoin(members, eq(members.id, completionCredits.memberId))
     .where(
@@ -422,10 +436,14 @@ async function completionsOf(tx: Transaction, occurrenceIds: string[]) {
     )
     .orderBy(...byShownName());
   return new Map(
-    rows.map((row): [string, Completed] => [
-      row.occurrence,
-      { ...row, doers: credits.filter((c) => c.completion === row.id).map((c) => c.member) },
-    ]),
+    rows.map((row): [string, Completed] => {
+      const own = credits.filter((credit) => credit.completion === row.id);
+      const waiting = own.filter((credit) => credit.approval === 'pending');
+      return [
+        row.occurrence,
+        { ...row, doers: own.map((c) => c.member), waiting: waiting.map((c) => c.member) },
+      ];
+    }),
   );
 }
 
@@ -436,6 +454,8 @@ interface Completed {
   loggedBy: string;
   /** Whom it credits, by id, by name. */
   doers: string[];
+  /** Those of them for whom it waits for approval, by id. */
+  waiting: string[];
   /** The plan week it was done in, as `YYYY-MM-DD`. */
   weekStart: string;
   weekEnd: string;

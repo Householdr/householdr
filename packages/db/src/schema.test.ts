@@ -16,6 +16,7 @@ import {
   absences,
   areas,
   assignments,
+  availabilityPatterns,
   awayPeriods,
   comparisons,
   households,
@@ -84,6 +85,10 @@ describe('households', () => {
       startedNow: false,
       setupStep: 2,
       closedAt: null,
+      deletionStoppedAt: null,
+      deletionStoodStill: 0,
+      lastOpenedOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as string,
+      warningQueuedOn: null,
       draftHours: 48,
       publishHours: 12,
       rebalance: 'normal',
@@ -964,6 +969,93 @@ describe('absences (ADR-0005 §2)', () => {
     const other = await away({ firstDay: '2026-10-12', lastDay: '2026-10-16' });
     await inHousehold(db, other, (tx) => tx.delete(households));
     expect(await daysOf(other)).toEqual([]);
+  });
+});
+
+describe('availability_patterns (ADR-0005 §2, clarification)', () => {
+  type Row = Omit<typeof availabilityPatterns.$inferInsert, 'id' | 'householdId' | 'memberId'>;
+  const times = { fromTime: '18:00', toTime: '18:00', firstDay: '2026-10-08' };
+  const days: Row = { ...times, kind: 'days', days: [1, 5] };
+  const week: Row = { ...times, kind: 'week', days: [5], toDay: 7 };
+  const fortnight: Row = { ...times, kind: 'fortnight', days: [], start: '2026-10-09', toDay: 5 };
+
+  /** A household with one member, Robin, and `rows` as their patterns. Returns its id. */
+  const usually = async (...rows: Row[]) => {
+    const id = newId();
+    await inHousehold(db, id, async (tx) => {
+      await tx.insert(households).values(household(id));
+      const [robin] = await tx
+        .insert(members)
+        .values({ householdId: id, name: 'Robin', role: 'head' })
+        .returning({ id: members.id });
+      if (!robin) throw new Error('No member');
+      const own = { householdId: id, memberId: robin.id };
+      for (const row of rows) await tx.insert(availabilityPatterns).values({ ...own, ...row });
+    });
+    return id;
+  };
+  const storedIn = (id: string) =>
+    inHousehold(db, id, (tx) => tx.select().from(availabilityPatterns));
+
+  it('have exactly what their shape needs', async () => {
+    for (const row of [days, week, fortnight]) {
+      expect(await storedIn(await usually(row))).toHaveLength(1);
+    }
+    const broken: Row[] = [
+      { ...days, days: [] },
+      { ...days, days: [0 as 7] },
+      { ...days, toDay: 5 },
+      { ...days, start: '2026-10-09' },
+      { ...week, days: [5, 6] },
+      { ...week, toDay: null },
+      { ...week, toDay: 8 as 7 },
+      { ...week, start: '2026-10-09' },
+      { ...fortnight, start: null },
+      { ...fortnight, toDay: null },
+      { ...fortnight, days: [5] },
+      { ...days, kind: 'month' as 'week' },
+    ];
+    for (const row of broken) {
+      expect(await refusal(usually(row))).toBe('availability_patterns_shape');
+    }
+  });
+
+  it('are one at a time, after those that ended', async () => {
+    const ended = { ...days, lastDay: '2026-10-08' };
+    expect(await storedIn(await usually(ended, ended, week))).toHaveLength(3);
+    expect(await refusal(usually(days, week))).toBe('availability_patterns_current');
+    expect(await refusal(usually({ ...days, lastDay: '2026-10-07' }))).toBe(
+      'availability_patterns_dates',
+    );
+  });
+
+  it('store no reason, place or name (ADR-0012 §2, ADR-0018 §3)', async () => {
+    const { rows } = await db.execute<{ name: string }>(sql`
+      select column_name as name from information_schema.columns
+      where table_schema = 'public' and table_name = 'availability_patterns'
+      order by ordinal_position`);
+    expect(rows.map((r) => r.name)).toEqual([
+      'id',
+      'household_id',
+      'member_id',
+      'kind',
+      'days',
+      'start',
+      'to_day',
+      'from_time',
+      'to_time',
+      'first_day',
+      'last_day',
+    ]);
+  });
+
+  it('go with their member’s profile, and with their household', async () => {
+    const id = await usually(week);
+    await inHousehold(db, id, (tx) => tx.delete(members));
+    expect(await storedIn(id)).toEqual([]);
+    const other = await usually(week);
+    await inHousehold(db, other, (tx) => tx.delete(households));
+    expect(await storedIn(other)).toEqual([]);
   });
 });
 

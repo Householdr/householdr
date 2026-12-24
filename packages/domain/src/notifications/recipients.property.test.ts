@@ -29,6 +29,7 @@ const event: fc.Arbitrary<NotificationEvent> = fc.oneof(
     from: id,
   }),
   fc.constant({ kind: 'membership.ended' as const }),
+  fc.constant({ kind: 'completion.waiting' as const }),
   id.map((member) => ({ kind: 'head.named' as const, member })),
   fc
     .subarray(['a', 'b', 'c', 'd', 'e', 'f'])
@@ -38,6 +39,7 @@ const event: fc.Arbitrary<NotificationEvent> = fc.oneof(
     .map((ids) => ({ kind: 'member.came-of-age' as const, guardians: new Set(ids) })),
   id.map((member) => ({ kind: 'head.proposed' as const, member })),
   fc.constant({ kind: 'deletion.started' as const }),
+  fc.constant({ kind: 'deletion.restored' as const }),
 );
 const actor = fc.option(id, { nil: undefined });
 

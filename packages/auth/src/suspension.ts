@@ -3,6 +3,7 @@ import {
   isAccountNamed,
   resumeInHouseholds,
   suspendInHouseholds,
+  utcDay,
   type Clock,
   type SuspensionEffect,
 } from '@householdr/application';
@@ -18,7 +19,7 @@ import {
   type Database,
   type Transaction,
 } from '@householdr/db';
-import { and, eq, isNull, lte } from 'drizzle-orm';
+import { and, eq, isNull, lt, lte } from 'drizzle-orm';
 import * as v from 'valibot';
 import { forgetEmailChanges } from './account-emails';
 import { holdAccount } from './holds';
@@ -27,6 +28,9 @@ import { holdAccount } from './holds';
 
 /** How long a suspension stays in the operator's log after it ended (ADR-0012 §5, clarification). */
 const kept = Temporal.Duration.from({ hours: 365 * 24 });
+
+/** What an account that is used forgets: any warning that it would be deleted (ADR-0012 §5). */
+const unwarned = { warningQueuedOn: null, deletionDay: null };
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 
@@ -156,6 +160,11 @@ export async function liftSuspension(
         .update(suspensions)
         .set({ endedAt: asDate(clock.now()) })
         .where(and(eq(suspensions.accountId, found.id), isNull(suspensions.endedAt)));
+      // Its inactivity starts again (ADR-0012 §5, clarification).
+      await tx
+        .update(accounts)
+        .set({ lastUsedOn: utcDay(clock), ...unwarned })
+        .where(eq(accounts.id, found.id));
       // None is left but one that started just as it was suspended.
       await tx.delete(sessions).where(eq(sessions.userId, found.id));
     });
@@ -164,9 +173,27 @@ export async function liftSuspension(
 }
 
 /**
- * Whether the account is suspended (ADR-0018 §8, clarifications). Every request asks, so not even a
- * session that started just as the account was suspended can be used.
+ * Whether a session of the account can be used now, as every request with one asks: not while it is
+ * suspended, so not even one that started just as it was (ADR-0018 §8, clarifications). If it can,
+ * keeps that the account was used today, once a day (ADR-0012 §2, clarification).
  */
+export async function useAccount({ db, clock }: SuspensionContext, accountId: string) {
+  const [account] = await db
+    .select({ suspended: accountSuspended(accounts.id), lastUsedOn: accounts.lastUsedOn })
+    .from(accounts)
+    .where(eq(accounts.id, accountId));
+  if (!account || account.suspended) return false;
+  const today = utcDay(clock);
+  if (account.lastUsedOn < today) {
+    await db
+      .update(accounts)
+      .set({ lastUsedOn: today, ...unwarned })
+      .where(and(eq(accounts.id, accountId), lt(accounts.lastUsedOn, today)));
+  }
+  return true;
+}
+
+/** Whether the account is suspended (ADR-0018 §8, clarifications). */
 export async function isSuspended(db: Database | Transaction, accountId: string) {
   const [account] = await db
     .select({ suspended: accountSuspended(accounts.id) })

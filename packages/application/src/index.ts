@@ -21,6 +21,7 @@ export {
 } from './households/activity';
 export { answerComparison } from './burdens/answer-comparison';
 export { comparisonGame, type ComparedTask } from './burdens/comparison-game';
+export { feedbackAsked, giveFeedback } from './burdens/feedback';
 export {
   answerFirstRound,
   firstRounds,
@@ -38,6 +39,13 @@ export {
   type HouseholdAway,
   type MemberAvailability,
 } from './availability/absences';
+export {
+  previewPattern,
+  removePattern,
+  setPattern,
+  viewPattern,
+  type PatternField,
+} from './availability/patterns';
 export { endUnavailable, reportUnavailable } from './availability/unavailability';
 export { addAdult } from './households/add-adult';
 export { addChild, type NewChildProblem } from './households/add-child';
@@ -54,6 +62,12 @@ export {
   cancelHouseholdDeletion,
   householdDeletionOf,
 } from './households/delete-household';
+export {
+  closedHouseholdOf,
+  closedHouseholdsOf,
+  restoreHousehold,
+  type ClosedHousehold,
+} from './households/restore-household';
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
 export { deleteProfile, profileToDelete } from './households/delete-profile';
@@ -66,6 +80,8 @@ export { closePausedHousehold, inviteHeadAgain } from './households/paused-house
 export { deleteClosedHouseholds } from './households/closed-households';
 export { makeGrownChildrenAdults } from './households/coming-of-age';
 export { deleteExpiredConsents } from './households/expired-consents';
+export { deleteExpiredInvitations } from './households/expired-invitations';
+export { deleteFormerNames } from './households/former-names';
 export type { ProfileProblem } from './households/profile-fields';
 export { memberToRemove, removeMember } from './households/remove-member';
 export { name as nameField } from './households/name';
@@ -98,11 +114,17 @@ export {
   type InvitationContext,
   type OpenInvitation,
 } from './households/invitations';
+export { inactivityOn, utcDay } from './households/last-opened';
+export {
+  deleteInactiveHouseholds,
+  householdWarned,
+  householdWarning,
+} from './households/inactive-households';
 export {
   accountHouseholdList,
+  householdAccess,
   mayRemoveAccountPasskey,
   mayTurnOffTwoFactor,
-  isPaused,
   membership,
   viewHousehold,
   type AccountHousehold,
@@ -110,13 +132,19 @@ export {
   type HouseholdMember,
   type HouseholdsContext,
 } from './households/membership';
+export { approveCompletion, setApproval } from './completions/approval';
+export { viewApprovals } from './completions/view-approvals';
 export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
 export { householdBalances, type BalanceChange, type MemberBalance } from './ledger/balances';
 export { balanceToCorrect, correctBalance, type CorrectionField } from './ledger/correct-balance';
 export { settlePlanWeek } from './ledger/settle-plan-week';
 export { deleteExpiredNotifications, forgetListedReminders } from './notifications/expired';
-export { unsubscribe, unsubscribeLinkWorks } from './notifications/unsubscribe';
+export {
+  deleteExpiredUnsubscribeLinks,
+  unsubscribe,
+  unsubscribeLinkWorks,
+} from './notifications/unsubscribe';
 export { type NotificationAbout, type PlanDays, type TaskWindow } from './notifications/about';
 // The page a notification leads to, which the worker's push and the web app's list both need.
 export { leadsTo } from '@householdr/domain';

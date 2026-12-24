@@ -1,4 +1,5 @@
-import { createHousehold } from '@householdr/application';
+import { agreeToDeletion, createHousehold, membership } from '@householdr/application';
+import { signInWithPassword } from '@householdr/auth';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { operate } from './operator';
@@ -102,6 +103,66 @@ describe('the operator’s commands', () => {
       lines: [since, 'Closed. It is deleted in 14 days.'],
     });
     expect(await run(closing)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
+  });
+
+  it('close for good a household its head deleted, once its 14 days stand still', async () => {
+    const { email, id, household } = await head();
+    const { db, clock } = test.context;
+    const member = await membership({ db, clock }, id, household);
+    if (!member) throw new Error('No member.');
+    const robin = {
+      ...{ db, clock, householdId: household, recentSignIn: true },
+      member: { ...member, twoFactor: true },
+    };
+    expect(await agreeToDeletion(robin, { step: 'start-closes' })).toMatchObject({ closed: true });
+    const closing = `close --household ${household}`;
+    expect(await run(closing)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
+    await run(`suspend --email ${email} --reason lost-access --case 10 --confirm`);
+    const since = expect.stringMatching(/^Closed, and its 14 days stand still since 2/) as string;
+    expect(await run(closing)).toEqual({
+      ok: true,
+      lines: [
+        since,
+        'Nothing has changed. Add --confirm to close it for good: it is deleted 14 days later.',
+      ],
+    });
+    expect(await run(`${closing} --confirm`)).toEqual({
+      ok: true,
+      lines: [since, 'Closed. It is deleted in 14 days.'],
+    });
+    expect(await run(closing)).toEqual({ ok: false, lines: ['Refused: not-paused'] });
+  });
+
+  it('sign everyone out once confirmed, and never for one account alone (ADR-0017 §11)', async () => {
+    const { email, household } = await head();
+    const signedIn = await signInWithPassword(
+      test.context,
+      { email, password: 'correct horse' },
+      { address: '192.0.2.1', userAgent: null },
+    );
+    expect(signedIn).toMatchObject({ ok: true });
+    const all = 'sign-out-everyone';
+    const usage = { ok: false, lines: [expect.stringMatching(/^Usage:/) as string] };
+    for (const one of [`--email ${email}`, `--household ${household}`, '--show-name', email]) {
+      expect(await run(`${all} ${one} --confirm`)).toEqual(usage);
+    }
+    expect(await run(all)).toEqual({
+      ok: true,
+      lines: [
+        'Would sign out: everyone',
+        'Sessions: 1, requests to sign in a new device: 0',
+        'Nothing has changed. Add --confirm to do it.',
+      ],
+    });
+    const ended = (count: number) => ({
+      ok: true,
+      lines: [
+        'Signed out: everyone',
+        `Sessions: ${String(count)}, requests to sign in a new device: 0`,
+      ],
+    });
+    expect(await run(`${all} --confirm`)).toEqual(ended(1));
+    expect(await run(`${all} --confirm`)).toEqual(ended(0));
   });
 
   it('take an account by its id as by its address, but not by both', async () => {
