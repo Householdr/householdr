@@ -23,7 +23,8 @@ export function useChildren(done: () => keyof typeof statuses | undefined) {
     () =>
     async ({ update }) => {
       changed = child;
-      await update();
+      // Also after a refusal: another guardian may have signed the device out just before.
+      await update({ refreshAll: true });
       headings[child]?.focus();
     };
 

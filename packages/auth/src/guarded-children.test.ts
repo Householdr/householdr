@@ -1,4 +1,4 @@
-import { managedTestAccount } from '@householdr/application/testing';
+import { lockWaits, managedTestAccount } from '@householdr/application/testing';
 import { accountGuardians, accounts, passkeys, sessions } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -82,6 +82,26 @@ describe('guardedChildren (ADR-0010 §7, ADR-0018 §6)', () => {
     ];
     expect(await guardedChildren(test.context, robin)).toEqual(expected);
     expect(await guardedChildren(test.context, alex)).toEqual(expected);
+  });
+
+  it('waits for 7 days after a guardian got back in with a recovery code (ADR-0030 §2)', async () => {
+    const { db, clock } = test.context;
+    const robin = await adult();
+    const { child, session, passkey } = await mia(robin);
+    const waitUntil = (until: Temporal.Instant) =>
+      db
+        .update(accounts)
+        .set({
+          recoveredAt: new Date(until.subtract({ hours: 7 * 24 }).epochMilliseconds),
+          waitsUntil: new Date(until.epochMilliseconds),
+        })
+        .where(eq(accounts.id, robin));
+    await waitUntil(clock.now().add({ hours: 1 }));
+    expect(await guardedChildren(test.context, robin)).toEqual([]);
+    expect(await signOutChildsDevice(test.context, robin, { child, session })).toEqual(notAllowed);
+    expect(await removeChildsPasskey(test.context, robin, { child, passkey })).toEqual(notAllowed);
+    await waitUntil(clock.now());
+    expect(await guardedChildren(test.context, robin)).toHaveLength(1);
   });
 
   it('shows only the children they guard, by name, and no session that expired', async () => {
@@ -176,8 +196,7 @@ describe('what a guardian takes away', () => {
     await db.transaction(async (tx) => {
       await tx.select().from(accounts).where(eq(accounts.id, child)).for('update');
       result = signOutChildsDevice(test.context, robin, { child, session });
-      // Long enough for it to reach the account and wait there.
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
       await tx.delete(accountGuardians).where(eq(accountGuardians.childId, child));
     });
     expect(await result).toEqual(notAllowed);
