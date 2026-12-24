@@ -5,6 +5,7 @@ import {
   members,
   nextVersion,
   openHouseholds,
+  profileGuardians,
   type Transaction,
 } from '@householdr/db';
 import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm';
@@ -18,8 +19,9 @@ import { detachConsents } from './parental-consent';
  * and whom nobody can show by name any more: they had an account, and none is kept that could change
  * the choice (ADR-0012 §5, ADR-0018 §2, clarifications). One who never had an account keeps it until
  * a head deletes the profile (ADR-0012 §6, clarification). Without its name a profile counts as
- * deleted, so a consent record about it is detached with the name, and its year starts. Returns how
- * many names went. Its caller holds the household, as its lock comes before a member's.
+ * deleted, so a consent record about it is detached with the name, and its year starts, and a child's
+ * guardians have nothing left to guard. Returns how many names went. Its caller holds the household,
+ * as its lock comes before a member's.
  */
 export async function forgetFormerNames(
   tx: Transaction,
@@ -45,6 +47,7 @@ export async function forgetFormerNames(
       .update(members)
       .set({ name: '', version: nextVersion(members) })
       .where(eq(members.id, id));
+    await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, id));
   }
   return forgotten.length;
 }

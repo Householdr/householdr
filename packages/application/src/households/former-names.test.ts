@@ -1,4 +1,10 @@
-import { accounts, members, parentalConsents, type Database } from '@householdr/db';
+import {
+  accounts,
+  members,
+  parentalConsents,
+  profileGuardians,
+  type Database,
+} from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -71,17 +77,21 @@ describe('deleteFormerNames (ADR-0012 §5, clarification)', () => {
     expect(await deleteFormerNames(work(ash))).toBe(0);
   });
 
-  it('leaves the name in the consent record about them, whose year starts', async () => {
+  it('leaves a child’s name in their consent record, whose year starts, and ends its guardianship', async () => {
     const h = await plannedHousehold(db);
     const [account] = await db
       .insert(accounts)
       .values({ name: 'Bo', email: 'bo@example.org', culture: 'en-BE' })
       .returning({ id: accounts.id });
     if (!account) throw new Error('No account');
-    const memberId = await former(h, 'Sam');
+    const memberId = await former(h, 'Sam', { role: 'child', birthDate: '2016-03-01' });
+    const { householdId } = h;
+    await h.inIt((tx) =>
+      tx.insert(profileGuardians).values({ householdId, memberId, accountId: account.id }),
+    );
     await h.inIt((tx) =>
       tx.insert(parentalConsents).values({
-        ...{ householdId: h.householdId, memberId, givenBy: account.id },
+        ...{ householdId, memberId, givenBy: account.id },
         ...{ givenAt: leftAt, text: 'I consent.', language: 'en' },
       }),
     );
@@ -89,11 +99,12 @@ describe('deleteFormerNames (ADR-0012 §5, clarification)', () => {
     const consent = {
       memberId: null,
       childName: 'Sam',
-      childBirthDate: null,
+      childBirthDate: '2016-03-01',
       profileDeletedAt: new Date(h.clock.now().epochMilliseconds),
     };
     const consents = () => h.inIt((tx) => tx.select().from(parentalConsents));
     expect(await consents()).toMatchObject([consent]);
+    expect(await h.inIt((tx) => tx.select().from(profileGuardians))).toEqual([]);
     // Nor does it keep the household from being deleted.
     await h.inIt((tx) => closeHousehold(tx, h.clock.now()));
     h.clock.advance({ hours: 14 * 24, seconds: 1 });
