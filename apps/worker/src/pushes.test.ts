@@ -244,6 +244,12 @@ describe('pushContent (ADR-0014 §6, clarification)', () => {
       body: 'You were asked to become head of the household.',
       path: '/households/h-1',
     });
+    // The household's deletion waits for them, whoever started it.
+    expect(pushContent({ ...push, about: { kind: 'deletion.started' } }, 'h-1')).toEqual({
+      title: 'Ash Lane',
+      body: 'A head has started deleting the household. It closes only once every head has agreed, and any head can cancel it.',
+      path: '/households/h-1',
+    });
   });
 
   it('says how many of the member’s tasks changed, never why', () => {
