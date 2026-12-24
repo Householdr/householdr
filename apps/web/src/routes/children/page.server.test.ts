@@ -1,0 +1,127 @@
+import type { JobQueue } from '@householdr/application';
+import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
+import type { PasskeysContext, Session } from '@householdr/auth';
+import {
+  createTestAccount,
+  startTestQueue,
+  testSessionOf,
+  testSignInContext,
+} from '@householdr/auth/testing';
+import { isHttpError, isRedirect } from '@sveltejs/kit';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { load as security } from '../security/+page.server';
+import { actions, load } from './+page.server';
+
+// The guardian's page of their children's devices (ADR-0010 §7, ADR-0018 §6), against a real
+// database (TEST-11).
+
+let test: Awaited<ReturnType<typeof testSignInContext>>;
+let queue: JobQueue;
+let context: PasskeysContext;
+vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(context) }));
+beforeAll(async () => {
+  test = await testSignInContext();
+  queue = await startTestQueue(test.context.db);
+  context = { ...test.context, queue, logger: recordingLogger() };
+});
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await test.close();
+});
+
+const released = { 'sign-in': true, 'children-accounts': true };
+let next = 0;
+
+/** An adult signed in, with two factors unless said otherwise. */
+const adult = async ({ twoFactor = true } = {}) => {
+  const email = `guardian-${String(++next)}@example.org`;
+  const id = await createTestAccount(context.auth, { email, password: 'correct horse battery' });
+  if (twoFactor) {
+    await context.db.$client.query(
+      `insert into auth.passkeys (id, user_id, public_key, credential_id, counter, device_type, backed_up)
+       values (gen_random_uuid(), $1, 'a-key', $2, 0, 'singleDevice', false)`,
+      [id, email],
+    );
+  }
+  return (await testSessionOf(context.auth, id)).session;
+};
+
+/** What a route gives `session`, sending `fields` as a form, or the status or address it ends in. */
+const given = async (
+  route: (event: never) => unknown,
+  session: Session | null,
+  fields: Record<string, string> = {},
+  flags: Record<string, boolean> = released,
+) => {
+  const body = new FormData();
+  for (const [name, value] of Object.entries(fields)) body.set(name, value);
+  const url = new URL('https://householdr.example.org/children');
+  const request = new Request(url, { method: 'POST', body });
+  try {
+    return await route({ locals: { flags, session }, url, request } as never);
+  } catch (thrown) {
+    if (isHttpError(thrown)) return thrown.status;
+    if (isRedirect(thrown)) return thrown.location;
+    throw thrown;
+  }
+};
+
+/** Mia, guarded by `guardian`, signed in on one device. */
+const mia = async (guardian: Session) => {
+  const child = await managedTestAccount(context.db, { guardians: [guardian.accountId] });
+  const { session } = await testSessionOf(context.auth, child);
+  return { child, session };
+};
+
+interface Shown {
+  children: { passkeys: { id: string }[] }[];
+}
+
+describe('the devices of a guardian’s children', () => {
+  it('are shown, signed out and lose their passkey', async () => {
+    const robin = await adult();
+    const { child, session } = await mia(robin);
+    const page = await given(load, robin);
+    expect(page).toMatchObject({
+      children: [{ id: child, name: 'Mia', devices: [{ id: session.id }] }],
+      ...{ guards: true, waitDays: null },
+    });
+    const passkey = (page as Shown).children[0]?.passkeys[0]?.id ?? '';
+    const device = { child, session: session.id };
+    expect(await given(actions.signOutDevice, robin, device)).toEqual({ done: 'signed-out' });
+    expect(await given(actions.signOutDevice, robin, device)).toMatchObject({
+      ...{ status: 404, data: { done: 'not-found' } },
+    });
+    const key = { child, passkey };
+    expect(await given(actions.removePasskey, robin, key)).toEqual({ done: 'passkey-removed' });
+    expect(await given(actions.removePasskey, robin, key)).toMatchObject({
+      ...{ status: 404, data: { done: 'passkey-not-found' } },
+    });
+    expect(await given(load, robin)).toMatchObject({ children: [{ devices: [], passkeys: [] }] });
+  });
+
+  it('are nobody else’s, and wait for two factors (TEST-4)', async () => {
+    const robin = await adult();
+    const { child, session } = await mia(robin);
+    const device = { child, session: session.id };
+    const other = await adult();
+    expect(await given(load, other)).toMatchObject({ children: [], guards: false });
+    expect(await given(actions.signOutDevice, other, device)).toBe(403);
+    expect(await given(load, session)).toBe(403);
+    expect(await given(load, null)).toBe('/sign-in');
+    const pending = await adult({ twoFactor: false });
+    await mia(pending);
+    expect(await given(load, pending)).toMatchObject({ children: [], guards: true });
+  });
+
+  it('are linked from the guardian’s security page, once released (CODE-20)', async () => {
+    const robin = await adult();
+    await mia(robin);
+    expect(await given(security, robin)).toMatchObject({ guards: true });
+    expect(await given(security, await adult())).toMatchObject({ guards: false });
+    const off = { ...released, 'children-accounts': false };
+    expect(await given(security, robin, {}, off)).toMatchObject({ guards: false });
+    expect(await given(load, robin, {}, off)).toBe(404);
+    expect(await given(actions.signOutDevice, robin, {}, off)).toBe(404);
+  });
+});

@@ -340,6 +340,10 @@ A child can take part in three ways, in increasing independence:
   > without another factor: the approval is the guardian's say. After that, one of the account's
   > passkeys confirms it, or a guardian approves the device again.
 
+  > **Clarification (2026-12-24):** a guardian sees when each of the child's devices **signed in**, not
+  > when it was last used: that would show when the child was online
+  > ([ADR-0018](0018-household-safety.md) §3).
+
   > **Not built yet (2026-12-24):** the **consent age** (§9) isn't checked when a managed account is
   > made. That check comes with taking the account over (below).
 

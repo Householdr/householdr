@@ -275,6 +275,16 @@
         {m['security.approve-device']()}
       </a>
     {/if}
+    {#if data.guards}
+      <p id="children-devices">{m['security.children-intro']()}</p>
+      <a
+        href={resolve('/children')}
+        aria-describedby="children-devices"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['children.title']()}
+      </a>
+    {/if}
   </section>
 
   <!-- Where confirming it's you can be asked: takes no room while empty, but stays in place to be
