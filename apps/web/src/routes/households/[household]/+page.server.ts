@@ -58,6 +58,8 @@ export const load = (async ({ locals, url, cookies }) => {
     mayStart: result.mayStart,
     namedHead: result.namedHead,
     askedAsHead: result.askedAsHead,
+    // Shown only while its flag is on (CODE-20).
+    deletion: locals.flags['household-deletion'] ? result.deletion : null,
     mayStepDown: result.mayStepDown,
     needsTwoFactors: result.needsTwoFactors,
     // A head's powers wait after a recovery with a code (ADR-0030 §2).

@@ -112,7 +112,8 @@ will then be closed.
 
 > **Clarification (2026-12-23):** when leaving **closes the household**, the leave page doesn't ask
 > how its history should show the person: nobody can open it any more. They show as "Former member",
-> as anyone does until they pick their name.
+> as anyone does until they pick their name. It does ask when the other heads can still **restore**
+> the household ([ADR-0012](0012-privacy-and-data-protection.md) §6, clarifications).
 
 > **Clarification (2026-12-23):** nobody **in the household** can prevent or undo these. While the
 > operator has **suspended** an account (§8), whatever the reason, the app refuses them to that

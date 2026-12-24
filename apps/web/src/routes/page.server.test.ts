@@ -78,8 +78,13 @@ describe('the start page (ADR-0005 §1)', () => {
         { id: birch, name: 'Birch Court', role: 'head', settingUp: true },
       ],
       left: false,
+      closed: false,
     });
-    expect(await opened(await newAccount())).toEqual({ households: [], left: false });
+    expect(await opened(await newAccount())).toEqual({
+      households: [],
+      left: false,
+      closed: false,
+    });
   });
 
   it('says so right after leaving a household, instead of going to the one left', async () => {
@@ -88,6 +93,17 @@ describe('the start page (ADR-0005 §1)', () => {
     expect(await opened(robin, true, '?left')).toEqual({
       households: [{ id, name: 'Ash Lane', role: 'head', settingUp: true }],
       left: true,
+      closed: false,
+    });
+  });
+
+  it('says so right after closing one, instead of going to the one left (ADR-0012 §6)', async () => {
+    const robin = await newAccount();
+    const id = await household(robin, 'Ash Lane');
+    expect(await opened(robin, true, '?closed')).toEqual({
+      households: [{ id, name: 'Ash Lane', role: 'head', settingUp: true }],
+      left: false,
+      closed: true,
     });
   });
 
