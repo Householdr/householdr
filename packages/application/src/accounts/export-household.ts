@@ -255,7 +255,8 @@ export async function householdExport(
   const parts = [];
   for (const member of memberships) parts.push(await membershipExport(tx, context, member));
   return {
-    // Not of a household it only guards a child in, and was never in itself (ADR-0018 §6).
+    // Not of a household it was never a member of, nor of one that keeps no membership of theirs any more
+    // (ADR-0012 §6, clarification).
     name: memberships.length > 0 ? household.name : null,
     memberships: parts,
     guardianOf: guarded.map(({ child }) => context.person(child)),

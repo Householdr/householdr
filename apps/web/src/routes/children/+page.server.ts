@@ -1,6 +1,7 @@
 import {
   guardianRequestsFor,
   guardiansFor,
+  isLastGuardian,
   managedChildrenOf,
   withdrawRequest,
 } from '@householdr/application';
@@ -36,6 +37,14 @@ export const load = (async ({ locals, url }) => {
   const children = await guardedChildren(context, account);
   // Everyone who guards each child sees the others (ADR-0018 §6, clarification).
   const guardians = await Promise.all(children.map(({ id }) => guardiansFor(context, account, id)));
+  const guarded = await managedChildrenOf(context, account);
+  const waitDays = await recoveryWaitDays(locals);
+  // Without two factors they can't act for a child, but still step down (ADR-0010 §9, clarification).
+  const canStop = [];
+  if (children.length === 0 && !waitDays) {
+    for (const child of guarded)
+      if (!(await isLastGuardian(context, child.id))) canStop.push(child);
+  }
   const { requests, held } = await guardianRequestsFor(context, account);
   return {
     children: children.map(({ id, name, households, devices, passkeys }, index) => ({
@@ -53,8 +62,9 @@ export const load = (async ({ locals, url }) => {
     changed: changes.find((change) => change === url.searchParams.get('changed')) ?? null,
     // Children they guard, or requests, but can't act for now: without two factors, or after a
     // recovery (ADR-0010 §3, ADR-0030 §2).
-    guards: held || (await managedChildrenOf(context, account)).length > 0,
-    waitDays: await recoveryWaitDays(locals),
+    guards: held || guarded.length > 0,
+    canStop,
+    waitDays,
   };
 }) satisfies PageServerLoad;
 

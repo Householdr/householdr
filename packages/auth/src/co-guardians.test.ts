@@ -197,6 +197,31 @@ describe('a co-guardian (ADR-0010 §9)', () => {
     expect(await openGuardianInvitation(test.context, alex, token)).toBeNull();
   });
 
+  it('guards a profile the child left behind too, but not one unlinked from the account', async () => {
+    const { db, clock } = test.context;
+    const home = await family();
+    const { robin, child, householdId, mia } = home;
+    const profile = (values: Partial<typeof members.$inferInsert>) =>
+      inHousehold(db, householdId, (tx) =>
+        tx.update(members).set(values).where(eq(members.id, mia)),
+      );
+    const [alex, sam] = [await adult('Alex'), await adult('Sam')];
+    // Removed from the household: the profile keeps which account it had.
+    const leftAt = new Date(clock.now().epochMilliseconds);
+    await profile({ accountId: null, formerAccountId: child, leftAt });
+    expect(await accept(alex, await linkOf(robin, child))).toEqual({ ok: true });
+    expect(await guardsOfProfile(home)).toEqual([robin, alex].toSorted());
+    expect(await stepDown(robin, child)).toEqual({ ok: true });
+    expect(await guardsOfProfile(home)).toEqual([alex]);
+    // Unlinked, and linked to another account since: neither reaches it.
+    const other = await managedTestAccount(db, { guardians: [alex] });
+    await profile({ accountId: other, formerAccountId: null, leftAt: null });
+    expect(await accept(sam, await linkOf(alex, child))).toEqual({ ok: true });
+    expect(await guardsOfProfile(home)).toEqual([alex]);
+    expect(await stepDown(alex, child)).toEqual({ ok: true });
+    expect(await guardsOfProfile(home)).toEqual([alex]);
+  });
+
   it('learns nothing of a household they aren’t in (ADR-0018 §6)', async () => {
     const { robin, child } = await family();
     const alex = await adult('Alex');
@@ -289,6 +314,10 @@ describe('a co-guardian (ADR-0010 §9)', () => {
     await set(robin, waiting());
     await gone(third);
     await set(robin, { waitsUntil: null, recoveredAt: null });
+    expect(await guardianInvitationWorks(test.context, third)).toBe(true);
+    await suspend(robin);
+    await gone(third);
+    await db.delete(suspensions).where(eq(suspensions.accountId, robin));
     expect(await guardianInvitationWorks(test.context, third)).toBe(true);
     // Once the child runs the account themself, or it is suspended.
     await set(child, { managed: false });

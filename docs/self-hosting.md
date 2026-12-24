@@ -495,6 +495,34 @@ Ask the new guardian to look through **Your children** right away, to sign out t
 and remove the passkeys they don't recognise. They need a passkey or two-factor authentication for
 that. A child who has made the account their own has no guardians on it, only on their profile.
 
+### Ending one while another guardian remains
+
+On the same evidence, and only while another guardian remains, you can delete someone's guardianship
+instead of moving it, such as when a guardian doesn't know who joined. For the account:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  delete from auth.account_guardians g
+  where child_id = '<account of the child>' and guardian_id = '<account of the guardian who stops>'
+  and exists (select from auth.account_guardians o
+    where o.child_id = g.child_id and o.guardian_id <> g.guardian_id)"
+```
+
+And for each profile of the child that they guard, as listed above:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  delete from profile_guardians g
+  where member_id = '<profile of the child>' and account_id = '<account of the guardian who stops>'
+  and exists (select from profile_guardians o
+    where o.member_id = g.member_id and o.account_id <> g.account_id)"
+```
+
+Each must say `DELETE 1`. `DELETE 0` means that they don't guard it, or that nobody else does: then move
+it instead. A link they made for another guardian stops working by itself. Ask the remaining guardians
+to look through **Your children** right away, to sign out the devices and remove the passkeys they don't
+recognise.
+
 ### When the child has no guardian left
 
 Then there is nothing to move. On the same evidence, add the new guardian. This lists the children

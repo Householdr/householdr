@@ -25,6 +25,10 @@
         return undefined;
     }
   });
+  /** Whether they can never accept it, so what it is to doesn't matter. */
+  const notForThem = $derived(
+    data.invitation?.problem === 'already' || data.invitation?.problem === 'for-an-adult',
+  );
   const noConsent = $derived(form?.consent ? m['guardian-invitation.no-consent']() : undefined);
 </script>
 
@@ -67,9 +71,11 @@
         />
       {/if}
     {/key}
-    <p class="wrap-anywhere">{m['guardian-invitation.intro']({ name: child })}</p>
-    <p>{m['co-guardians.together']()}</p>
-    <p>{m['guardian-invitation.seen']()}</p>
+    {#if !notForThem}
+      <p class="wrap-anywhere">{m['guardian-invitation.intro']({ name: child })}</p>
+      <p>{m['co-guardians.together']()}</p>
+      <p>{m['guardian-invitation.seen']()}</p>
+    {/if}
     {#if problem}
       <p class="font-medium wrap-anywhere">{problem}</p>
       {#if data.invitation.problem === 'two-factors'}

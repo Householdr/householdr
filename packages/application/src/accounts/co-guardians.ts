@@ -240,7 +240,7 @@ type AcceptGuardianResult =
 
 /**
  * Makes `account` a guardian of the child whose link's `token` they hold, with their own consent
- * (ADR-0010 §9), and uses the link up: of the child's account, and of every profile linked to it.
+ * (ADR-0010 §9), and uses the link up: of the child's account, and of its profiles (`profilesOf`).
  * Every guardian is e-mailed, the new one too. A warning that the account is deleted unused is
  * forgotten, so the new guardian gets one first (ADR-0033). What the guardians were deciding ends, as
  * they decide together with the new one from now on.
@@ -278,15 +278,12 @@ export async function acceptGuardianInvitation(
     const profiles: string[] = [];
     for (const householdId of homes) {
       await inHousehold(tx, householdId, async (own) => {
-        const linked = await own
-          .select({ memberId: members.id })
-          .from(members)
-          .where(eq(members.accountId, child));
-        if (linked.length === 0) return;
-        profiles.push(...linked.map(({ memberId }) => memberId));
+        const theirs = await profilesOf(own, child);
+        if (theirs.length === 0) return;
+        profiles.push(...theirs);
         await own
           .insert(profileGuardians)
-          .values(linked.map(({ memberId }) => ({ householdId, memberId, accountId: account })))
+          .values(theirs.map((memberId) => ({ householdId, memberId, accountId: account })))
           .onConflictDoNothing();
       });
     }
@@ -317,8 +314,7 @@ type StepDownGuardianResult =
 
 /**
  * Ends the guardianship of `account` over a child, which only they themself can do, while another
- * guardian remains (ADR-0010 §9, ADR-0018 §6): of the child's account, and of every profile that is
- * or was linked to it. The consent they gave is kept, as proof. What they asked the others, their
+ * guardian remains (ADR-0010 §9, ADR-0018 §6): of the child's account, and of its profiles (`profilesOf`). The consent they gave is kept, as proof. What they asked the others, their
  * answers and the link they made go too, and so does what a guardian asked who is the only one now.
  * Every guardian is e-mailed, whoever stepped down too.
  */
@@ -348,16 +344,15 @@ export async function stepDownAsGuardian(
     const profiles: string[] = [];
     for (const householdId of homes) {
       await inHousehold(tx, householdId, async (own) => {
-        const theirs = await own
-          .select({ id: members.id })
-          .from(members)
-          .where(or(eq(members.accountId, child), eq(members.formerAccountId, child)));
-        const ids = theirs.map(({ id }) => id);
-        profiles.push(...ids);
+        const theirs = await profilesOf(own, child);
+        profiles.push(...theirs);
         await own
           .delete(profileGuardians)
           .where(
-            and(eq(profileGuardians.accountId, account), inArray(profileGuardians.memberId, ids)),
+            and(
+              eq(profileGuardians.accountId, account),
+              inArray(profileGuardians.memberId, theirs),
+            ),
           );
       });
     }
@@ -373,6 +368,19 @@ export async function stepDownAsGuardian(
     await tellAll(tx, queue, guardians, 'guardian-left');
     return { ok: true };
   });
+}
+
+/**
+ * The profiles that are guarded with the account of `child` in a household: the one linked to it, and
+ * those it had when the child left (ADR-0010 §9). Not one that was unlinked from it: that is no longer
+ * the account's, and may be linked to another.
+ */
+async function profilesOf(own: Transaction, child: string): Promise<string[]> {
+  const theirs = await own
+    .select({ id: members.id })
+    .from(members)
+    .where(or(eq(members.accountId, child), eq(members.formerAccountId, child)));
+  return theirs.map(({ id }) => id);
 }
 
 /**

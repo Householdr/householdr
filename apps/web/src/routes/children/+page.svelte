@@ -149,6 +149,14 @@
     >
       {m['security.title']()}
     </a>
+    {#each data.canStop as child (child.id)}
+      <a
+        href={resolve('/children/[child]/step-down', { child: child.id })}
+        class="flex min-h-11 items-center self-start wrap-anywhere underline underline-offset-4"
+      >
+        {m['stop-guarding.title']({ name: child.name })}
+      </a>
+    {/each}
   {:else if data.requests.length === 0}
     <p>{m['children.none']()}</p>
   {/if}
@@ -222,6 +230,13 @@
         {m['notification-settings.title']()}
       </a>
       <a
+        href={resolve('/children/[child]/guardians', { child: child.id })}
+        aria-describedby="child-{child.id}"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['co-guardians.invite-title']()}
+      </a>
+      <a
         href={resolve('/children/[child]/birth-date', { child: child.id })}
         aria-describedby="child-{child.id}"
         class="flex min-h-11 items-center self-start underline underline-offset-4"
@@ -234,13 +249,6 @@
         class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['children.delete-account']()}
-      </a>
-      <a
-        href={resolve('/children/[child]/guardians', { child: child.id })}
-        aria-describedby="child-{child.id}"
-        class="flex min-h-11 items-center self-start underline underline-offset-4"
-      >
-        {m['co-guardians.invite-title']()}
       </a>
       {#if child.guardians.length > 1}
         <a

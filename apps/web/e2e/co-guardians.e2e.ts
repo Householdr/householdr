@@ -104,3 +104,25 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
+
+test('a guardian without two factors finds the way to step down', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  const other = { ...account, email: `other-${account.email}` };
+  await accounts.add(other);
+  await accounts.addChildAccount(account.email, ['Firefox'], { others: [other.email] });
+  await forceFlags(context, baseURL, flags);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await signIn(page, account, '/');
+  await page.goto('/children');
+  await expect(page.getByRole('heading', { name: 'Mia' })).toHaveCount(0);
+  await expectFits(page, 'without two factors');
+  await page.getByRole('link', { name: 'Stop looking after Mia’s account' }).click();
+  await page.getByRole('button', { name: 'Stop looking after the account' }).click();
+  const status = page.getByRole('status').filter({ hasText: /./ });
+  await expect(status).toHaveText('You no longer look after the account.');
+});

@@ -496,8 +496,8 @@ A child can take part in three ways, in increasing independence:
   >   managed, and it isn't suspended. Any guardian can revoke it.
   > - Whoever accepts is an adult with two factors and a recent sign-in, and gives a **consent of their
   >   own**, stored as below. Before signing in, the link doesn't say which child it is about.
-  > - They become a guardian of the account **and of every profile linked to it**. Stepping down goes the
-  >   same way, over all of them. The last guardian can't step down.
+  > - They become a guardian of the account **and of every profile linked to it**, also one the child left
+  >   behind in a household they were removed from. Stepping down goes the same way, over all of them. The last guardian can't step down.
   > - A new guardian ends what was still being asked about the child, and clears the warning that the
   >   account isn't used ([ADR-0033](0033-ending-a-childs-managed-account.md)), so they are told first.
   > - Stepping down also takes a recent sign-in, and waits after a recovery, but works without two

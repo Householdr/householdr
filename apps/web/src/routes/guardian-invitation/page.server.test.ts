@@ -1,5 +1,5 @@
 import { accountOf, createHousehold, type JobQueue } from '@householdr/application';
-import { recordingLogger } from '@householdr/application/testing';
+import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import type { PasskeysContext, Session } from '@householdr/auth';
 import {
   addTestChild,
@@ -203,6 +203,26 @@ describe('a co-guardian', () => {
     const theirs = browserOf(robin);
     expect(await theirs.given(guardiansPage.load, { child })).toMatchObject({ confirm: true });
     expect(await theirs.given(invite, { child })).toBe(`/children/${child}/guardians`);
+  });
+
+  it('can stop without two factors, and finds the way there (ADR-0010 §9)', async () => {
+    const [robin, pending] = [await adult(), await adult({ twoFactor: false })];
+    const child = await mia(robin);
+    const theirs = browserOf(pending);
+    const guard = 'insert into auth.account_guardians (child_id, guardian_id) values ($1, $2)';
+    await context.db.$client.query(guard, [child, pending.accountId]);
+    // Their name and nothing more, and none with whom they are alone.
+    const alone = await managedTestAccount(context.db, { guardians: [pending.accountId] });
+    const page = await theirs.given(children);
+    expect(page).toMatchObject({
+      children: [],
+      guards: true,
+      canStop: [{ id: child, name: 'Mia' }],
+    });
+    expect(JSON.stringify(page)).not.toContain(alone);
+    expect(await browserOf(robin).given(children)).toMatchObject({ canStop: [] });
+    expect(await theirs.given(stepDown, { child })).toBe('/children?changed=guardian-left');
+    expect(await theirs.given(children)).toMatchObject({ guards: true, canStop: [] });
   });
 
   it('is nobody else’s to invite, and not there before its release (TEST-4, CODE-20)', async () => {

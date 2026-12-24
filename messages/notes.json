@@ -7118,7 +7118,7 @@
   },
   "guardian-invitation.intro": { "note": "What the invitation is to.", "needsReview": ["nl"] },
   "guardian-invitation.seen": {
-    "note": "What the others learn of whoever accepts.",
+    "note": "What the others learn of whoever accepts, that they can stop again, and what to do if they don’t know who sent the link: the page can’t say who invites them.",
     "needsReview": ["nl"]
   },
   "guardian-invitation.accept": { "note": "Button.", "needsReview": ["nl"] },
