@@ -453,6 +453,8 @@ export type AccountEmailKind =
   | 'new-browser'
   /** To a guardian, that a child took over the managed account they looked after (ADR-0010 §7). */
   | 'child-took-over'
+  /** To a guardian, that a head removed the child from a household (ADR-0010 §10). */
+  | 'child-removed'
   /** To a guardian, about what happened to a child's managed account (ADR-0014 §2). */
   | GuardianEmailKind;
 
@@ -462,8 +464,7 @@ export type GuardianEmailKind =
   | 'child-passkey-added'
   | 'child-passkey-removed'
   | 'child-new-browser'
-  | 'child-unlinked'
-  | 'child-removed';
+  | 'child-unlinked';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
 export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;

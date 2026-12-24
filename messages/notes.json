@@ -1155,7 +1155,7 @@
     "needsReview": ["nl"]
   },
   "invitation.for-an-adult": {
-    "note": "Why accepting didn't work: a child's own account, for a profile that is an adult's.",
+    "note": "Why accepting didn't work: a child's account, for a profile that is an adult's.",
     "needsReview": ["nl"]
   },
   "invitation.expired": {
@@ -5791,7 +5791,7 @@
     "needsReview": ["nl"]
   },
   "email.child.stays": {
-    "note": "In the e-mails to a child's guardians after the child was unlinked or removed, above a link to children.title.",
+    "note": "In the e-mails to a child's guardians after the child was unlinked, above a link to children.title, or removed, without a link.",
     "needsReview": ["nl"]
   },
   "take-over.page-title": {

@@ -193,7 +193,7 @@ export async function prepareAccountEmail(
 }
 
 /** What the guardians are e-mailed for each e-mail about a child's managed account. */
-const toGuardians: Partial<Record<AccountEmailKind, GuardianEmailKind>> = {
+const toGuardians: Partial<Record<AccountEmailKind, GuardianEmailKind | 'child-removed'>> = {
   'device-approved': 'child-device-approved',
   'passkey-added': 'child-passkey-added',
   'passkey-removed': 'child-passkey-removed',
@@ -203,8 +203,9 @@ const toGuardians: Partial<Record<AccountEmailKind, GuardianEmailKind>> = {
 };
 
 const guardianEmails = new Set<AccountEmailKind>(Object.values(toGuardians));
+/** Whether it links to the guardians' page: not that a child was removed, which changes no device. */
 const isGuardianEmail = (kind: AccountEmailKind): kind is GuardianEmailKind =>
-  guardianEmails.has(kind);
+  kind !== 'child-removed' && guardianEmails.has(kind);
 
 /**
  * Passes the account e-mail of the row `id` on to the guardians, if it is about a child's managed
