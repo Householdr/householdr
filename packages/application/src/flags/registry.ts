@@ -74,7 +74,7 @@ export const flags = {
   'offline-completions': {
     kind: 'release',
     description:
-      'Marking tasks done on the open plan while there is no connection: they are kept in that page’s memory and sent once there is one (ADR-0019 §7, clarification).',
+      'Marking tasks done on the open plan while there is no connection: they are kept in that page’s memory and sent once there is one (ADR-0019 §7, clarification). Every other form then says that it wasn’t sent, and keeps what was entered.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

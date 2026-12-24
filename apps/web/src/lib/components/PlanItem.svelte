@@ -61,6 +61,7 @@
       <form
         method="POST"
         action={check.action === 'undo' ? '?/undo' : '?/complete'}
+        data-send-anyway={check.action === 'undo' ? undefined : ''}
         use:enhance={submit(...(check.action === 'undo' ? afterUndo : afterDone))}
       >
         <input type="hidden" name="occurrence" value={item.occurrence} />
@@ -218,6 +219,7 @@
       <form
         method="POST"
         action="?/completeBy"
+        data-send-anyway
         use:enhance={submit(...afterDone)}
         class="flex flex-col gap-4 pt-2"
       >

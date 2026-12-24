@@ -75,7 +75,7 @@
 @custom-variant roomy (@media (min-width: 20rem) and (min-height: 30rem));
 
 /* What gets the focus stays clear of the bar at the bottom while it is there (UI-7). */
-html:has([data-live-waiting]) {
+html:has([data-live-waiting], [data-not-sent]) {
   @variant roomy {
     scroll-padding-bottom: 10rem;
   }

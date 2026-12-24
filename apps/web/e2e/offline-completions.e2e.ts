@@ -217,7 +217,8 @@ test('nothing takes the plan away silently while a task waits', async ({
   await box(page, 'Vacuum').click();
   await expect(itemOf(page, 'Vacuum')).toContainText(/Done today .*by you/);
   await open(page, `/households/${id}/plan`);
-  await context.setOffline(true);
+  // No answer comes, though the browser thinks there is a connection.
+  await page.route(/\/plan\?\/(complete|undo)$/, (route) => route.abort());
   await box(page, 'Dishes').click();
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
 
@@ -225,6 +226,17 @@ test('nothing takes the plan away silently while a task waits', async ({
   await box(page, 'Vacuum').click();
   await expect(page.getByRole('region', { name: 'That may not have gone through' })).toBeFocused();
   await expect(box(page, 'Vacuum')).toBeChecked();
+  await expect(itemOf(page, 'Dishes')).toContainText(waits);
+
+  // Without a connection it isn’t even sent.
+  await context.setOffline(true);
+  await box(page, 'Vacuum').click();
+  const said = page.getByText('There’s no connection, so this wasn’t sent.');
+  await expect(said).toBeInViewport();
+  // It goes once another form is let through: the task that waits, taken back and marked again.
+  await box(page, 'Dishes').click();
+  await expect(said).toHaveCount(0);
+  await box(page, 'Dishes').click();
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
 
   // A link in the app: it asks first, and staying keeps the task.
@@ -239,6 +251,7 @@ test('nothing takes the plan away silently while a task waits', async ({
   await expect(itemOf(page, 'Dishes')).toContainText(waits);
 
   // Once it is sent, nothing is asked any more.
+  await page.unroute(/\/plan\?\/(complete|undo)$/);
   await context.setOffline(false);
   await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
   await back.click();
@@ -426,4 +439,104 @@ test('while the feature is off, nothing is kept', async ({
   await context.setOffline(true);
   await box(page, 'Dishes').click();
   await expect(page.getByText(waits)).toHaveCount(0);
+});
+
+test('any other form says that there is no connection, and keeps what was entered', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await open(page, `/households/${id}/settings`);
+  const name = page.getByLabel('Household name');
+  await name.fill('Elm Lane');
+  await context.setOffline(true);
+  await name.press('Enter');
+  const said = page.getByText('There’s no connection, so this wasn’t sent.');
+  await expect(said).toBeInViewport();
+  await expect(name).toHaveValue('Elm Lane');
+  await expect(name).toBeFocused();
+  await expectAccessible(page, 'a form without a connection');
+
+  // Each attempt says it again (UI-12), and the page stays where it is.
+  const before = await said.elementHandle();
+  const top = await page.evaluate(() => window.scrollY);
+  await name.press('Enter');
+  await expect.poll(() => before.evaluate((element) => element.isConnected)).toBe(false);
+  await expect(said).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBe(top);
+
+  // A button at the bottom of the window moves clear of the message once it is pressed (UI-7).
+  await page.setViewportSize({ width: 320, height: 640 });
+  const save = page.getByRole('button', { name: 'Save the settings' });
+  await save.evaluate((button) => {
+    window.scrollBy(0, button.getBoundingClientRect().bottom - window.innerHeight);
+    button.focus({ preventScroll: true });
+  });
+  await page.keyboard.press('Enter');
+  await expect
+    .poll(async () => {
+      const [button, bar] = [await save.boundingBox(), await said.boundingBox()];
+      return button && bar && button.y + button.height <= bar.y;
+    })
+    .toBe(true);
+  await expect(save).toBeInViewport({ ratio: 1 });
+
+  // At 320 px, and where there is no room for a bar, it is still in view once it is said (UI-7).
+  await page.setViewportSize({ width: 320, height: 400 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await context.setOffline(false);
+  await expect(said).toHaveCount(0);
+  await context.setOffline(true);
+  await name.press('Enter');
+  await expect(said).toBeInViewport();
+  await context.setOffline(false);
+  await name.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+  await expect(name).toHaveValue('Elm Lane');
+});
+
+test('signing out is never held back, and forms are sent as ever without the feature', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  // The browser says that there is no connection, while there is one.
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'onLine', { get: () => false });
+  });
+  const said = page.getByText('There’s no connection, so this wasn’t sent.');
+  await page.goto(`/households/${id}/settings`);
+  await page.getByLabel('Household name').press('Enter');
+  await expect(said).toBeVisible();
+
+  await forceFlags(context, baseURL, { ...flags, 'offline-completions': false });
+  await page.reload();
+  await page.getByLabel('Household name').press('Enter');
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+
+  await forceFlags(context, baseURL, flags);
+  // Gone with the page it was about, as links still work here.
+  await page.goto(`/households/${id}/settings`);
+  await page.getByLabel('Household name').press('Enter');
+  await expect(said).toBeVisible();
+  await page.getByRole('link', { name: 'Back to the household' }).click();
+  await expect(page).toHaveURL(new RegExp(`/households/${id}$`));
+  await expect(said).toHaveCount(0);
+
+  for (const from of ['/security', '/signed-in']) {
+    await page.goto(from);
+    await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
+    await expect(page).toHaveURL(/\/sign-in/);
+    if (from === '/security') await signIn(page, account, `/households/${id}`);
+  }
 });
