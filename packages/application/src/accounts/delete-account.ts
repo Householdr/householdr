@@ -42,6 +42,8 @@ interface DeletionContext extends AccountContext, MayWait {
   clock: Clock;
   /** The guardian signed in, who asks it for a child's managed account; none for one's own. */
   guardian?: string;
+  /** Whether nobody asks, but the job that deletes inactive accounts, which warned of it (ADR-0012 §5). */
+  inactive?: boolean;
   /** Whether who asks signed in, or confirmed it is them, in the last 10 minutes. */
   recentSignIn: boolean;
 }
@@ -67,15 +69,16 @@ type NotTheirs =
  * Why who asks may not delete the account, or null if they may: everyone their own, a child too
  * (ADR-0018 §2, ADR-0010 §10), and a managed one only its sole guardian (ADR-0033), with two factors
  * and not while that waits after a recovery (ADR-0010 §3, ADR-0030 §2), nor while the child's account
- * is suspended. The operator is certain who asks, and of the guardians' documents (ADR-0018 §6).
+ * is suspended. The operator is certain who asks, and of the guardians' documents (ADR-0018 §6), and
+ * an inactive account asks nobody's leave.
  * Whatever else refuses an account's deletion as a whole belongs here: the page and the deletion
  * both ask this first, and the deletion again once it holds the account.
  */
 async function refusalOf(
-  { clock, account, guardian, byOperator }: DeletionContext,
+  { clock, account, guardian, byOperator, inactive }: DeletionContext,
   db: Database | Transaction,
 ): Promise<NotTheirs | null> {
-  if (byOperator) return null;
+  if (byOperator || inactive) return null;
   if (guardian === undefined) {
     return (await canForOwnAccount(db, account, 'account.delete')) ? null : 'not-allowed';
   }

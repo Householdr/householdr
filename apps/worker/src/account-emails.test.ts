@@ -465,7 +465,10 @@ describe('the e-mails that warn of a deletion (ADR-0012 §5)', () => {
 
   it('say what is deleted, on which day and how to keep the account', () => {
     const keep = 'https://householdr.example.org/sign-in';
-    const email = { kind: 'account-inactive' as const, ...about, culture: 'en-BE', keep };
+    const email = {
+      ...{ kind: 'account-inactive' as const, ...about, culture: 'en-BE', keep },
+      child: false,
+    };
     const { to, subject, text, html } = written(email);
     expect(to).toBe('robin@example.org');
     expect(subject).toBe('Your Householdr account will be deleted on 8 November 2028');
@@ -474,6 +477,23 @@ describe('the e-mails that warn of a deletion (ADR-0012 §5)', () => {
     expect(text).toContain(`Sign in:\n${keep}`);
     expect(text).toContain('you don’t have to do anything');
     expect(html).toContain(`<a href="${keep}">Sign in</a>`);
+    expect(text).toContain('it then shows you as “Former member”');
+    // A child stays (ADR-0010 §10).
+    const ofChild = written({ ...email, child: true }).text;
+    expect(ofChild).toContain('your profile stays there with its history, without an account');
+    expect(ofChild).not.toContain('Former member');
+  });
+
+  it('tell a guardian when a child’s account goes and how it stays, not whose it is', () => {
+    const keep = 'https://householdr.example.org/children';
+    const email = written({ kind: 'child-inactive', ...about, culture: 'en-BE', keep });
+    expect(email.subject).toBe(
+      'Your child’s Householdr account will be deleted on 8 November 2028',
+    );
+    expect(email.text).toContain('hasn’t been used for 24 months');
+    expect(email.text).toContain('Then have the child open Householdr with it before 8 November');
+    expect(email.text).toContain(`Your children’s devices:\n${keep}`);
+    expect(email.text).not.toContain('an-account');
   });
 
   it('name the household, and say who can keep it, with the day as the account writes it', () => {

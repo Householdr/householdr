@@ -292,10 +292,11 @@ touches it, and how people exercise their rights.
 
 > **Clarification (2026-12-24):** to warn of deleting what is inactive (§5), an **account** and a
 > **household** also keep the day the warning was last queued, and the account and each **head's**
-> record the day its e-mail said the deletion is. An account e-mail about a household keeps which one
-> while it waits. All of it is on the basis of the contract (b), for this alone. It is shown to nobody,
-> and forgotten as soon as the account is used or the household opened. As an exception to §6, it isn't
-> in *Download my data*: asking for that uses the account, and the e-mail itself told them.
+> record the day its e-mail said the deletion is. An account e-mail about a household, or about an
+> unused account of a child, keeps which one while it waits. All of it is on the basis of the contract
+> (b), for this alone. It is shown to nobody, and forgotten as soon as the account is used or the
+> household opened. As an exception to §6, it isn't in *Download my data*: asking for that uses the
+> account, and the e-mail itself told them.
 
 What is deliberately **not** stored:
 
@@ -442,10 +443,14 @@ by the fewest people possible, and every such access is logged with its reason.
 >   was told. When the head role passed to someone else meanwhile, the new head is warned first.
 > - A **paused** or **closed** household and a **suspended** account are neither warned of nor deleted
 >   this way.
-> - A **managed account** without a guardian isn't either, as at 18 until it has an address of its own:
->   there is nobody to warn ([ADR-0033](0033-ending-a-childs-managed-account.md)).
-> - Not built yet: deleting a **child's own account** or a managed account **with** a guardian this way,
->   and leaving out a guardian of one that is in use (ADR-0033). Until then neither is deleted this way.
+> - A **child's own account** goes like an adult's, but their profile stays
+>   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10).
+> - For a **managed account**, each guardian gets the e-mail, and of guardians told on different days
+>   the last day counts ([ADR-0033](0033-ending-a-childs-managed-account.md)). Without a guardian, as at
+>   18 until it has an address of its own, there is nobody to warn, so it is neither warned of nor
+>   deleted this way.
+> - The guardian of a managed account that was used in the last 24 months isn't inactive. A warning
+>   from before the child used it counts no more.
 
 > **Clarification (2026-12-24):** a **session** is deleted once it has expired, as nobody can use it any
 > more.

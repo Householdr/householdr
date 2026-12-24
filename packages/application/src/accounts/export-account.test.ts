@@ -137,7 +137,7 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'an id and secrets',
   },
   'auth.account_emails': {
-    out: 'id kind account_id email household_id created_at',
+    out: 'id kind account_id email household_id child_id created_at',
     why: 'e-mails on their way, deleted once they are sent',
   },
   'auth.rate_limits': {

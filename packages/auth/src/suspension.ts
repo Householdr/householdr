@@ -30,7 +30,7 @@ import { holdAccount } from './holds';
 const kept = Temporal.Duration.from({ hours: 365 * 24 });
 
 /** What an account that is used forgets: any warning that it would be deleted (ADR-0012 §5). */
-const unwarned = { warningQueuedOn: null, deletionDay: null };
+export const unwarned = { warningQueuedOn: null, deletionDay: null };
 
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 

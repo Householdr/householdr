@@ -1,5 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { householdWarned, householdWarning, type Clock } from '@householdr/application';
+import {
+  guardiansOf,
+  householdWarned,
+  householdWarning,
+  type Clock,
+} from '@householdr/application';
 import {
   accountEmails,
   accountGuardians,
@@ -87,7 +92,17 @@ export type Warning = {
   deletionDay: string;
   keep: string;
 } & (
-  { kind: 'account-inactive' } | { kind: 'household-inactive'; household: string; name: string }
+  | {
+      kind: 'account-inactive';
+      /** Whether it is a child's own, whose profile stays in its households (ADR-0010 §10). */
+      child: boolean;
+    }
+  /**
+   * To a guardian, of child's managed account `account`. It names neither the child nor a household
+   * (ADR-0033).
+   */
+  | { kind: 'child-inactive' }
+  | { kind: 'household-inactive'; household: string; name: string }
 );
 
 /**
@@ -121,7 +136,12 @@ export function queueAccountEmail(
   accountId: string,
   kind: Exclude<
     AccountEmailKind,
-    'sign-up' | 'email-change' | 'email-changed' | 'household-inactive' | GuardianEmailKind
+    | 'sign-up'
+    | 'email-change'
+    | 'email-changed'
+    | 'household-inactive'
+    | 'child-inactive'
+    | GuardianEmailKind
   >,
 ) {
   return queueEmail(tx, queue, { kind, accountId });
@@ -188,16 +208,18 @@ export async function prepareAccountEmail(
       kind: accountEmails.kind,
       address: accountEmails.email,
       household: accountEmails.householdId,
+      child: accountEmails.childId,
       accountId: accounts.id,
       to: ownAddress,
       culture: accounts.culture,
+      birthDate: accounts.birthDate,
       suspended: accountSuspended(accounts.id),
     })
     .from(accountEmails)
     .leftJoin(accounts, eq(accounts.id, accountEmails.accountId))
     .where(eq(accountEmails.id, id));
   if (!row) return null;
-  const { kind, address, accountId, to, culture, household } = row;
+  const { kind, address, accountId, to, culture, household, child } = row;
   if (kind === 'sign-up') return address ? signUpEmail(context, id, address) : null;
   // Nothing is sent to a suspended account (ADR-0014 §2, clarification).
   if (!accountId || row.suspended) return null;
@@ -210,7 +232,16 @@ export async function prepareAccountEmail(
   if (kind === 'account-inactive') {
     const deletionDay = await accountWarning(context, accountId);
     const keep = `${origin(context.auth)}/sign-in`;
-    return deletionDay ? { kind, to, account: accountId, culture, deletionDay, keep } : null;
+    if (!deletionDay) return null;
+    const ofChild = row.birthDate !== null;
+    return { kind, to, account: accountId, culture, deletionDay, keep, child: ofChild };
+  }
+  if (kind === 'child-inactive') {
+    // Not to someone who isn't its guardian any more.
+    if (!child || !(await guardiansOf(context.db, child)).includes(accountId)) return null;
+    const deletionDay = await accountWarning(context, child);
+    const keep = `${origin(context.auth)}/children`;
+    return deletionDay ? { kind, to, account: child, culture, deletionDay, keep } : null;
   }
   if (kind === 'household-inactive') {
     const about = household && (await householdWarning(context, { household, account: accountId }));
@@ -227,13 +258,16 @@ export async function prepareAccountEmail(
 }
 
 /** What the guardians are e-mailed for each e-mail about a child's managed account. */
-const toGuardians: Partial<Record<AccountEmailKind, GuardianEmailKind | 'child-removed'>> = {
+const toGuardians: Partial<
+  Record<AccountEmailKind, GuardianEmailKind | 'child-removed' | 'child-inactive'>
+> = {
   'device-approved': 'child-device-approved',
   'passkey-added': 'child-passkey-added',
   'passkey-removed': 'child-passkey-removed',
   'new-browser': 'child-new-browser',
   'account-unlinked': 'child-unlinked',
   'child-removed': 'child-removed',
+  'account-inactive': 'child-inactive',
 };
 
 const guardianEmails = new Set<AccountEmailKind>(Object.values(toGuardians));
@@ -274,7 +308,9 @@ export async function passToGuardians(
           .orderBy(accountGuardians.guardianId)
       : [];
     for (const guardian of guardians) {
-      if (kind) await queueEmail(tx, queue, { kind, accountId: guardian.id });
+      // Only the warning needs to know which child it is about, to say when and whether it still is.
+      const about = kind === 'child-inactive' ? { childId: row.child } : {};
+      if (kind) await queueEmail(tx, queue, { kind, accountId: guardian.id, ...about });
     }
   });
 }
@@ -438,7 +474,7 @@ export async function accountEmailSent(
   id: string,
   email: AccountEmail,
 ) {
-  if (email.kind === 'account-inactive') {
+  if (email.kind === 'account-inactive' || email.kind === 'child-inactive') {
     await accountWarned(context, email.account, email.deletionDay);
   } else if (email.kind === 'household-inactive') {
     await householdWarned(context, email, email.deletionDay);
