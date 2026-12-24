@@ -5,6 +5,7 @@
   import PlanWeek from '#lib/components/PlanWeek.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import { usePlan } from '#lib/hooks/use-plan.svelte.js';
+  import { useTaskDrag } from '#lib/hooks/use-task-drag.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
@@ -14,6 +15,7 @@
     () => data,
     () => form,
   );
+  const drag = useTaskDrag(() => data.flags['drag-in-draft']);
   /** Each week's heading, which takes the focus once publishing takes its button with it. */
   const headings = $state<Record<string, HTMLElement | undefined>>({});
 
@@ -113,6 +115,7 @@
         attempt={form}
         publish={plan.publishThenFocus(() => headings[week.id])}
         submit={plan.thenFocus}
+        {drag}
       />
     </section>
   {/each}

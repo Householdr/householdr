@@ -10,6 +10,7 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'two-factor': false,
     walkthrough: false,
     'live-updates': true,
+    'drag-in-draft': false,
     'push-notifications': true,
     'morning-email': true,
     reminders: true,

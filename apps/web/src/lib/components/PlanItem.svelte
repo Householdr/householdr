@@ -6,18 +6,21 @@
   import PastDay from '#lib/components/PastDay.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
   import type { ShownItem } from '#lib/hooks/use-plan.svelte.js';
+  import { moveFormId } from '#lib/hooks/use-task-drag.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
+  import type { Attachment } from 'svelte/attachments';
 
   /**
    * A task in a week's plan: its day, its points for the reader, and why (ADR-0007 §5); once done,
    * by whom, on which day, and undoing it; while it can be, choosing who did it (ADR-0006 §4). The
    * reader's own task has a box at the end of its name that ticks it done with one tap, or unticks
    * it to undo it. A head can give it to someone else while it can be moved (ADR-0006 §2–§3), and
-   * whoever may offers it in a swap (ADR-0002 §5).
+   * whoever may offers it in a swap (ADR-0002 §5). In a draft, a head can drag it by its dots too.
    */
   let {
     item,
     submit,
+    handle,
   }: {
     item: ShownItem;
     /**
@@ -25,6 +28,8 @@
      * that is there once it went through (UI-7).
      */
     submit?: (...targets: string[]) => SubmitFunction;
+    /** What makes the dots drag it, while it can be dragged. */
+    handle?: Attachment<HTMLElement> | undefined;
   } = $props();
 
   const { key } = $derived(item);
@@ -94,6 +99,23 @@
           </span>
         </button>
       </form>
+    {/if}
+    {#if handle}
+      <!-- For a mouse only; every other way in is “Move to someone else” below (UI-7, UI-11). -->
+      <span
+        {@attach handle}
+        draggable="true"
+        aria-hidden="true"
+        data-drag
+        class="-me-2 -mt-2.5 flex size-11 shrink-0 cursor-grab items-center justify-center text-muted-foreground"
+      >
+        <svg viewBox="0 0 16 16" class="size-5" fill="currentColor">
+          {#each [4, 8, 12] as y (y)}
+            <circle cx="5.5" cy={y} r="1.25" />
+            <circle cx="10.5" cy={y} r="1.25" />
+          {/each}
+        </svg>
+      </span>
     {/if}
   </div>
   <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
@@ -214,7 +236,9 @@
           </Button>
         </form>
       {/if}
+      <!-- Dropping the task on a member's list sends this form too (`useTaskDrag`). -->
       <form
+        id={moveFormId(key)}
         method="POST"
         action="?/move"
         use:enhance={submit(...afterMove)}
