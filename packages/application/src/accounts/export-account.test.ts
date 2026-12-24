@@ -83,6 +83,11 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     out: '',
     why: 'all of it is in, as what the account agreed to',
   },
+  'auth.guardian_invitations': {
+    in: 'child_id invited_by created_at expires_at',
+    out: 'token_hash',
+    why: 'the link’s token, of which only a hash is kept',
+  },
   'auth.credentials': {
     in: 'password',
     out: 'id account_id provider_id user_id access_token refresh_token id_token access_token_expires_at refresh_token_expires_at scope created_at updated_at',
@@ -464,6 +469,7 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       guardianOf: [],
       guardianRequests: [],
       agreedTo: [],
+      guardianInvitations: [],
       newEmailToConfirm: 'new@example.org',
       signIn: {
         password: true,
@@ -608,12 +614,13 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
     expect(own).toMatchObject(said({ name: 'Robin' }));
     expect(JSON.stringify(own)).not.toContain('example.org');
 
-    // Whose account is deleted isn't named any more: that is kept as proof only (§2).
+    // Whose account is deleted isn't named any more: that is kept as proof only (§2). Nothing tells
+    // whether they were ever in the household, as a co-guardian needn't be (ADR-0010 §9).
     const deleted = { givenBy: null, giverName: 'robin', giverEmail: 'robin@example.org' };
     await h.inIt((tx) =>
       tx.update(parentalConsents).set(deleted).where(eq(parentalConsents.givenBy, robin)),
     );
-    expect(await exported(h, mia)).toMatchObject(said({ formerMember: true }));
+    expect(await exported(h, mia)).toMatchObject(said({ otherGuardian: true }));
     await h.inIt((tx) =>
       tx
         .update(parentalConsents)
@@ -1429,10 +1436,11 @@ describe('children the account answers for (ADR-0010 §9, ADR-0012 §6, clarific
     expect(both.guardianOf).toEqual([{ name: 'Mia' }]);
     expect(both.households).toMatchObject([answersFor({ name: 'Kim' })]);
 
-    // Leaving before there was any history deletes their profile, yet they still answer for Kim.
+    // Leaving before there was any history deletes their profile, yet they still answer for Kim. As
+    // for a guardian who was never in it, the household isn't named (ADR-0018 §6).
     await leaveHousehold(h.head, { shownAs: 'former member', expected: h.alex });
     expect((await exported(h, robin)).households).toEqual([
-      { name: 'Ash Lane', memberships: [], ...answersFor({ member: true }) },
+      { name: null, memberships: [], ...answersFor({ member: true }) },
     ]);
   });
 

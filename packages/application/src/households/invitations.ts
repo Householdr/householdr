@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from 'node:crypto';
 import {
   accounts,
   countAllowed,
@@ -25,11 +24,9 @@ import type { HouseholdContext } from './context';
 import { isCurrentMember } from './former-members';
 import { dropProfileRequests } from './guardians';
 import { isHeadNow } from './head-proposals';
+import { hashOf, linkLifetime, linkToken, newToken } from './link-token';
 import { linkConsents } from './parental-consent';
 import { endPause, passHeadRole } from './suspension';
-
-/** How long an invitation link works (ADR-0010 §5). */
-const linkLifetime = { hours: 7 * 24 } as const;
 
 /** Whether children are invited too, from the consent age: it has a release flag (CODE-20). */
 export interface InvitingChildren {
@@ -84,12 +81,6 @@ export const countInvitation = (
     [{ key: counterKey('invitations:day', householdId), ...invitationsAllowed }],
     clock.now(),
   );
-
-/** The hash of a link's token, which is all the database keeps of it (SEC-7). */
-const hashOf = (token: string) => createHash('sha256').update(token).digest('base64url');
-
-/** A token from a link: 32 random bytes in base64url, so 43 characters (CODE-12). */
-const linkToken = v.pipe(v.string(), v.regex(/^[\w-]{43}$/));
 
 /** Which profile a head invites, or whose link they revoke (CODE-12). */
 const whom = v.object({ member: v.pipe(v.string(), v.uuid()) });
@@ -150,7 +141,7 @@ export async function makeInvitation(
   memberId: string,
   { invitedAgainBy = null, byOperator = false }: InvitedAgain = {},
 ) {
-  const token = randomBytes(32).toString('base64url');
+  const token = newToken();
   const expiresAt = clock.now().add(linkLifetime);
   const link = {
     tokenHash: hashOf(token),

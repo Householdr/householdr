@@ -39,7 +39,12 @@ const shown: Shown<AccountExport> = {
   households: {
     name: true,
     // Who agreed for the child there (ADR-0012 §6, clarification).
-    consentsForMe: { givenOn: true, givenBy: person, text: true, language: true },
+    consentsForMe: {
+      givenOn: true,
+      givenBy: { ...person, otherGuardian: true },
+      text: true,
+      language: true,
+    },
     memberships: {
       name: true,
       role: true,

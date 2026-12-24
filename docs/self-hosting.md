@@ -330,7 +330,7 @@ this way has no guardians any more: they can ask for their own file, with `data 
 
 ### Deleting a child's account
 
-A child's guardians delete the account in the app, on **Your children's devices**: a sole guardian at
+A child's guardians delete the account in the app, on **Your children**: a sole guardian at
 once, and with more than one, once every one of them agreed there
 ([ADR-0033](adr/0033-ending-a-childs-managed-account.md)). They come to you when one of them can't
 answer, such as a guardian who can't use their own account. This lists everyone who guards it:
@@ -425,6 +425,11 @@ working. Two-factor has [keys of its own](#changing-a-two-factor-key).
 
 ## Changing who guards a child
 
+For a child with an account, the guardians do this themselves in the app, on **Your children**: each can
+invite another guardian, and step down while another remains
+([ADR-0010](adr/0010-identity-invitations-and-childrens-accounts.md) §9). Nobody can remove someone else
+there. The rest of this section is for when that isn't enough.
+
 A head can't correct or delete a child's profile alone while another guardian has a say. They ask that
 guardian in the app, and may come to you when that doesn't help, or about a former member's profile
 ([ADR-0029](adr/0029-guardians-approve-changes-to-a-childs-profile.md)). A guardian keeps that say when
@@ -486,7 +491,7 @@ docker compose exec postgres psql --username postgres --dbname householdr --comm
 
 Here too it must say `UPDATE 1`. After an error about a duplicate, delete that one row instead, with
 `delete from auth.account_guardians` and the same `where`. The child stays signed in on their devices.
-Ask the new guardian to look through **Your children's devices** right away, to sign out the devices
+Ask the new guardian to look through **Your children** right away, to sign out the devices
 and remove the passkeys they don't recognise. They need a passkey or two-factor authentication for
 that. A child who has made the account their own has no guardians on it, only on their profile.
 

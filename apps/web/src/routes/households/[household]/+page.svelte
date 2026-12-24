@@ -11,6 +11,7 @@
   import { Label } from '#lib/components/ui/label/index.js';
   import { useHeadProposals } from '#lib/hooks/use-head-proposals.svelte.js';
   import { dayAndTime, weekDay } from '#lib/intl.js';
+  import { memberLink } from '#lib/invitation-words.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { NewChildProblem, Role } from '@householdr/application';
   import { setupStepCount } from '@householdr/domain';
@@ -384,8 +385,7 @@
               <InvitationLink
                 link={form.link}
                 qr={form.qr}
-                name={member.name}
-                household={data.name}
+                words={memberLink({ name: member.name, household: data.name })}
               />
             {:else if member.invitationDaysLeft !== null}
               <p class="text-sm">

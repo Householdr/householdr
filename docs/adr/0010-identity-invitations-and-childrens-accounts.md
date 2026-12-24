@@ -487,8 +487,22 @@ A child can take part in three ways, in increasing independence:
   adult as co-guardian (the other parent, possibly in another household) with the same kind of link
   as §5.
 
-  > **Not built yet (2026-12-24):** inviting a co-guardian, and stepping down as a guardian. An
-  > account has the guardians its profile had when it was made.
+  > **Clarification (2026-12-24):** a co-guardian is invited to a child's **managed account**, on the
+  > page of the guardian's children. A profile without an account keeps the guardians it has.
+  >
+  > - Any guardian makes the link, with two factors and a recent sign-in, and not for 7 days after a
+  >   recovery with a code ([ADR-0030](0030-recovery-codes-for-every-account.md) §2). There is one per
+  >   child, for 7 days, once. It works only while whoever made it could still make it, the account is
+  >   managed, and it isn't suspended. Any guardian can revoke it.
+  > - Whoever accepts is an adult with two factors and a recent sign-in, and gives a **consent of their
+  >   own**, stored as below. Before signing in, the link doesn't say which child it is about.
+  > - They become a guardian of the account **and of every profile linked to it**. Stepping down goes the
+  >   same way, over all of them. The last guardian can't step down.
+  > - A new guardian ends what was still being asked about the child, and clears the warning that the
+  >   account isn't used ([ADR-0033](0033-ending-a-childs-managed-account.md)), so they are told first.
+  > - Stepping down also takes a recent sign-in, and waits after a recovery, but works without two
+  >   factors ([ADR-0018](0018-household-safety.md) §6). What they asked, agreed to and the link they made
+  >   go with it, and what the only guardian left had asked. The consent they gave is kept, as proof.
 
 - **Consent**: when creating a child's profile, and again when setting up a managed account, the head
   confirms that they hold parental responsibility and consent to the child's use of the service. The
@@ -588,7 +602,7 @@ A child can take part in three ways, in increasing independence:
 > **Clarification (2026-12-24):** deleting a **managed** account, by
 > [ADR-0033](0033-ending-a-childs-managed-account.md):
 >
-> - Its sole guardian deletes it from the page of their children's devices, with two factors and a
+> - Its sole guardian deletes it from the page with their children, with two factors and a
 >   recent sign-in (§3, §6), and not for 7 days after a recovery with a code
 >   ([ADR-0030](0030-recovery-codes-for-every-account.md) §2).
 > - The account's guardians keep guarding the profile in each household they are a member of: whoever

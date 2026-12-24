@@ -6,17 +6,21 @@ import {
   profileGuardians,
   type Transaction,
 } from '@householdr/db';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { HouseholdContext } from './context';
+
+/**
+ * The sentence someone ticks to consent, exactly as the page shows it, and the language it is in:
+ * kept with the consent (ADR-0010 §9). The words are the page's; use cases have none (CODE-26).
+ */
+export interface ConsentText {
+  text: string;
+  language: string;
+}
 
 /** What a head consenting to a child's use of the service needs (ADR-0010 §9). */
 export interface ConsentingContext extends HouseholdContext {
-  /**
-   * The sentence the head ticks to consent, exactly as the page shows it, and the language it is
-   * in: kept with the consent (ADR-0010 §9). The words are the page's; use cases have none
-   * (CODE-26).
-   */
-  consentText: { text: string; language: string };
+  consentText: ConsentText;
 }
 
 /**
@@ -41,6 +45,45 @@ export async function keepConsent(tx: Transaction, context: ConsentingContext, m
     text: consentText.text,
     language: consentText.language,
   });
+}
+
+/**
+ * Keeps that `account`, who becomes a guardian of managed account `child`, consents too (ADR-0010 §9,
+ * clarification): beside the latest consent there is for that account, with the profile it is about,
+ * or the name of the one that is gone. Someone needn't be in that household, and never sees it.
+ */
+export async function keepGuardiansConsent(
+  tx: Transaction,
+  given: { child: string; account: string; consentText: ConsentText; now: Temporal.Instant },
+) {
+  const { child, account, consentText, now } = given;
+  const found = [];
+  for (const id of (await childConsentHouseholds(tx, child)).toSorted()) {
+    const [latest] = await inHousehold(tx, id, (own) =>
+      own
+        .select({
+          householdId: parentalConsents.householdId,
+          memberId: parentalConsents.memberId,
+          childName: parentalConsents.childName,
+          childBirthDate: parentalConsents.childBirthDate,
+          profileDeletedAt: parentalConsents.profileDeletedAt,
+        })
+        .from(parentalConsents)
+        .where(eq(parentalConsents.childAccountId, child))
+        .orderBy(desc(parentalConsents.givenAt), parentalConsents.id)
+        .limit(1),
+    );
+    if (latest) found.push(latest);
+  }
+  // Rather of a profile that is still there.
+  const beside = found.find(({ memberId }) => memberId !== null) ?? found[0];
+  if (!beside) throw new Error('A managed account without a consent.');
+  await inHousehold(tx, beside.householdId, (own) =>
+    own.insert(parentalConsents).values({
+      ...{ ...beside, childAccountId: child, givenBy: account },
+      ...{ givenAt: new Date(now.epochMilliseconds), ...consentText },
+    }),
+  );
 }
 
 /**

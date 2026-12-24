@@ -14,7 +14,7 @@ import {
   type JobQueue,
   type Transaction,
 } from '@householdr/db';
-import { householdDate, isAdultOn } from '@householdr/domain';
+import { householdDate, isAdultOn, type AccountAction } from '@householdr/domain';
 import { and, asc, eq, gt, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
 import { guardiansWithASay } from '../households/guardians';
@@ -84,15 +84,15 @@ const actionOf = {
   'account.birth-date': 'account.birthDate',
 } as const;
 
-/** Whether guardian `account` could do `kind` to `child` themself, but for the others' say. */
-async function couldThemself(
+/** Whether guardian `account` could do `action` for `child` themself, but for the others' say. */
+export async function couldThemself(
   context: ReadingContext,
   account: string,
-  kind: keyof typeof actionOf,
+  action: AccountAction,
   child: string,
 ): Promise<boolean> {
   if (await isSuspended(context.db, account)) return false;
-  return canForGuarded(context, account, actionOf[kind], child);
+  return canForGuarded(context, account, action, child);
 }
 
 async function isSuspended(db: Database | Transaction, account: string): Promise<boolean> {
@@ -204,7 +204,7 @@ export async function askGuardians(
   return db.transaction(async (tx): Promise<AskGuardiansResult> => {
     // Held before a request about it, as deleting it does, so its guardians stay the same.
     await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, child)).for('share');
-    if (!(await couldThemself({ db: tx, clock }, account, kind, child))) {
+    if (!(await couldThemself({ db: tx, clock }, account, actionOf[kind], child))) {
       return { ok: false, error: 'not-allowed' };
     }
     if (await isSuspended(tx, child)) return { ok: false, error: 'suspended' };
@@ -380,7 +380,7 @@ export async function requestStands(
   const { childId, kind, askedBy } = request;
   const could =
     childId !== null && (kind === 'account.delete' || kind === 'account.birth-date')
-      ? await couldThemself({ db: tx, clock }, askedBy, kind, childId)
+      ? await couldThemself({ db: tx, clock }, askedBy, actionOf[kind], childId)
       : await canDecide({ db: tx, clock }, askedBy);
   if (!could) return 'lapsed';
   return (await missingFor({ db: tx, clock }, request)).size > 0 ? 'waiting' : 'agreed';
@@ -469,6 +469,41 @@ export async function dropRequest(db: Database | Transaction, id: string): Promi
     .where(eq(guardianRequests.id, id))
     .returning({ id: guardianRequests.id });
   return dropped.length > 0;
+}
+
+/** What requests are about: a child's managed account, and its profiles. */
+interface AboutChild {
+  child: string;
+  profiles: readonly string[];
+}
+
+const aboutChild = ({ child, profiles }: AboutChild) =>
+  or(eq(guardianRequests.childId, child), inArray(guardianRequests.memberId, [...profiles]));
+
+/**
+ * Drops what is asked about managed account `child` and about its `profiles`, by whoever asked it, or
+ * only by `askedBy`. The caller holds the account and the profiles' households.
+ */
+export async function dropRequestsAbout(
+  tx: Transaction,
+  about: AboutChild,
+  askedBy?: readonly string[],
+) {
+  const asked = askedBy && inArray(guardianRequests.askedBy, [...askedBy]);
+  await tx.delete(guardianRequests).where(and(aboutChild(about), asked));
+}
+
+/** Takes back what `account` agreed to about a child it stops guarding, as `dropRequestsAbout`. */
+export async function dropAnswersOf(tx: Transaction, account: string, about: AboutChild) {
+  const requests = tx
+    .select({ id: guardianRequests.id })
+    .from(guardianRequests)
+    .where(aboutChild(about));
+  await tx
+    .delete(guardianAnswers)
+    .where(
+      and(eq(guardianAnswers.guardianId, account), inArray(guardianAnswers.requestId, requests)),
+    );
 }
 
 /** Whether a request about managed account `child` is open now, whoever asked it. */

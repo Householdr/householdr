@@ -5,22 +5,21 @@
   import { Label } from '#lib/components/ui/label/index.js';
   import { useCopy } from '#lib/hooks/use-copy.svelte.js';
   import { useShare } from '#lib/hooks/use-share.svelte.js';
+  import type { InvitationWords } from '#lib/invitation-words.js';
   import { m } from '#lib/paraglide/messages.js';
 
   /**
-   * An invitation `link` for `name`, shown to the head who made it, this once: to share, to copy,
-   * and as a QR code for when both are in the same room (ADR-0010 §5).
+   * An invitation `link`, shown to whoever made it, this once: to share, to copy, and as a QR code for
+   * when both are in the same room (ADR-0010 §5). Its `words` say whom it is for.
    */
   let {
     link,
     qr,
-    name,
-    household,
+    words,
   }: {
     link: string;
     qr: { size: number; path: string } | undefined;
-    name: string;
-    household: string;
+    words: InvitationWords;
   } = $props();
 
   const id = $props.id();
@@ -29,18 +28,18 @@
 </script>
 
 <div class="flex flex-col gap-2">
-  <Label for="link-{id}">{m['household.link']({ name })}</Label>
+  <Label for="link-{id}">{words.label}</Label>
   <Input id="link-{id}" readonly value={link} aria-describedby="link-help-{id}" />
   <p id="link-help-{id}" class="text-sm text-muted-foreground">
-    {m['household.link-help']({ name })}
+    {words.help}
   </p>
   {#if sharing.supported}
     <Button
       type="button"
       onclick={() =>
         sharing.share({
-          title: m['household.share-title']({ household }),
-          text: m['household.share-text']({ household }),
+          title: words.shareTitle,
+          text: words.shareText,
           url: link,
         })}
     >
@@ -55,8 +54,8 @@
   <p role="status" class="text-sm empty:hidden">
     {clipboard.copied === link ? m['household.copied']() : ''}
   </p>
-  <p class="text-sm">{m['household.qr-help']({ name })}</p>
+  <p class="text-sm">{words.qrHelp}</p>
   {#if qr}
-    <QrCode size={qr.size} path={qr.path} label={m['household.qr']({ name })} />
+    <QrCode size={qr.size} path={qr.path} label={words.qr} />
   {/if}
 </div>

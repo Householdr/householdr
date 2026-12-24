@@ -1,4 +1,9 @@
-import { guardianRequestsFor, managedChildrenOf, withdrawRequest } from '@householdr/application';
+import {
+  guardianRequestsFor,
+  guardiansFor,
+  managedChildrenOf,
+  withdrawRequest,
+} from '@householdr/application';
 import {
   answerRequest,
   guardedChildren,
@@ -13,7 +18,13 @@ import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** What the pages about one child say here once it is done. */
-const changes = ['account-deleted', 'birth-date-changed', 'request-asked'] as const;
+const changes = [
+  'account-deleted',
+  'birth-date-changed',
+  'request-asked',
+  'guardian-joined',
+  'guardian-left',
+] as const;
 
 /**
  * The children whose account the guardian runs, with their devices and passkeys (ADR-0010 §7,
@@ -23,10 +34,12 @@ export const load = (async ({ locals, url }) => {
   const { context, account } = await guardian(locals);
   const now = context.clock.now();
   const children = await guardedChildren(context, account);
+  // Everyone who guards each child sees the others (ADR-0018 §6, clarification).
+  const guardians = await Promise.all(children.map(({ id }) => guardiansFor(context, account, id)));
   const { requests, held } = await guardianRequestsFor(context, account);
   return {
-    children: children.map(({ id, name, households, devices, passkeys }) => ({
-      ...{ id, name, households },
+    children: children.map(({ id, name, households, devices, passkeys }, index) => ({
+      ...{ id, name, households, guardians: guardians[index]?.guardians ?? [] },
       devices: devices.map(({ since, ...device }) => ({ ...device, days: daysSince(now, since) })),
       passkeys: passkeys.map(({ since, ...key }) => ({ ...key, days: daysSince(now, since) })),
     })),

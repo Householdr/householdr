@@ -250,7 +250,8 @@ subject.
   > **Clarification (2026-12-24):** what a child's guardians decide together is in `auth` too, also
   > about a profile without an account
   > ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)). A guardian answers it without
-  > being in that household. The child's name is read in the household, as usual.
+  > being in that household. The child's name is read in the household, as usual. The invitation for a
+  > co-guardian is there as well ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9).
 
   > **Clarification (2026-10-08):** code that has to find households before one is set (the worker's
   > per-household jobs, an account's list of households, data export, the consent age across a

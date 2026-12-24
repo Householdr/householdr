@@ -3,6 +3,7 @@
   import { resolve } from '$app/paths';
   import InvitationLink from '#lib/components/InvitationLink.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { memberLink } from '#lib/invitation-words.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
@@ -52,8 +53,7 @@
           <InvitationLink
             link={form.link}
             qr={form.qr}
-            name={data.name}
-            household={data.household}
+            words={memberLink({ name: data.name, household: data.household })}
           />
         {:else if data.invited}
           <p>{m['unlink.waiting']()}</p>

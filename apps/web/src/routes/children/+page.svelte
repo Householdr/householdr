@@ -169,6 +169,14 @@
           </span>
         {/if}
       </h2>
+      <p class="wrap-anywhere">
+        {m['co-guardians.are']({
+          names: listOf(
+            child.guardians.map(({ name, me }) => (me ? m['co-guardians.me']({ name }) : name)),
+            getLocale(),
+          ),
+        })}
+      </p>
       <h3 id="devices-{child.id}" class="font-semibold">{m['security.devices']()}</h3>
       {#if child.devices.length > 0}
         <ul
@@ -227,6 +235,22 @@
       >
         {m['children.delete-account']()}
       </a>
+      <a
+        href={resolve('/children/[child]/guardians', { child: child.id })}
+        aria-describedby="child-{child.id}"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['co-guardians.invite-title']()}
+      </a>
+      {#if child.guardians.length > 1}
+        <a
+          href={resolve('/children/[child]/step-down', { child: child.id })}
+          aria-describedby="child-{child.id}"
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['stop-guarding.submit']()}
+        </a>
+      {/if}
     </section>
   {/each}
 

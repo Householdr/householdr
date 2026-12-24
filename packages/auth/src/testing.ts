@@ -35,6 +35,7 @@ import {
   households,
   inHousehold,
   members,
+  parentalConsents,
   notificationPreferences,
   notifications,
   passkeys,
@@ -147,9 +148,18 @@ export async function addTestChild(
   birthDate = '2014-03-02',
 ) {
   const accountId = await managedTestAccount(db, { birthDate, guardians });
-  await inHousehold(db, householdId, (tx) =>
-    tx.insert(members).values({ householdId, name: 'Mia', role: 'child', birthDate, accountId }),
-  );
+  await inHousehold(db, householdId, async (tx) => {
+    const [profile] = await tx
+      .insert(members)
+      .values({ householdId, name: 'Mia', role: 'child', birthDate, accountId })
+      .returning({ id: members.id });
+    const [givenBy] = guardians;
+    if (!profile || givenBy === undefined) return;
+    await tx.insert(parentalConsents).values({
+      ...{ householdId, memberId: profile.id, childAccountId: accountId, givenBy },
+      ...{ givenAt: new Date(), text: 'I agree.', language: 'en' },
+    });
+  });
   return accountId;
 }
 

@@ -165,6 +165,17 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     expect(html).not.toContain('<a ');
   });
 
+  it.each([
+    ['guardian-joined', 'Someone just accepted an invitation', 'Sign in to see who it is'],
+    ['guardian-left', 'just stopped looking after', 'ask another parent or guardian to invite you'],
+  ] as const)('%s: says what changed, not who it was or of whom', (kind, done, next) => {
+    const { subject, text } = written({ kind, to, link });
+    expect(text).toContain(done);
+    expect(text).toContain(next);
+    expect(text).toContain(`Your children:\n${link}`);
+    expect(subject + text).not.toContain('{');
+  });
+
   it('child-took-over: says what changed, and where to report it if it wasn’t the child', () => {
     const contact = 'https://example.org/report';
     const { text, html } = written({ kind: 'child-took-over', to }, contact);
@@ -501,7 +512,7 @@ describe('the e-mails that warn of a deletion (ADR-0012 §5)', () => {
     );
     expect(email.text).toContain('hasn’t been used for 24 months');
     expect(email.text).toContain('Then have the child open Householdr with it before 8 November');
-    expect(email.text).toContain(`Your children’s devices:\n${keep}`);
+    expect(email.text).toContain(`Your children:\n${keep}`);
     expect(email.text).not.toContain('an-account');
   });
 
