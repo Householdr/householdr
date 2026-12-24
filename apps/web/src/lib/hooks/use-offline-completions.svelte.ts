@@ -8,6 +8,12 @@ import { m } from '#lib/paraglide/messages.js';
 /** How often to try again while the browser thinks there is a connection, in milliseconds. */
 const tryAgain = 30_000;
 
+/**
+ * How soon to try again once the browser says there is a connection, in milliseconds: it may say so a
+ * moment before requests get through.
+ */
+const tryAgainOnline = 2000;
+
 /** A task someone marked done while there was no connection. */
 interface Waiting {
   /** Its name, in case it is gone from the plan by the time it is sent. */
@@ -129,10 +135,17 @@ export function useOfflineCompletions(
   $effect(() => {
     const listening = new AbortController();
     const { signal } = listening;
-    window.addEventListener('online', () => void flush(), { signal });
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const online = () => {
+      void flush();
+      clearTimeout(again);
+      again = setTimeout(() => void flush(), tryAgainOnline);
+    };
+    window.addEventListener('online', online, { signal });
     document.addEventListener('visibilitychange', () => void flush(), { signal });
     const trying = setInterval(() => void flush(), tryAgain);
     return () => {
+      clearTimeout(again);
       clearInterval(trying);
       listening.abort();
     };
