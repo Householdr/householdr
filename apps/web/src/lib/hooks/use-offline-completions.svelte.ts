@@ -123,9 +123,8 @@ export function useOfflineCompletions(
     },
     /** Whether tasks marked done are kept at all while they can't be sent. */
     keeps: () => page().flags['offline-completions'],
-    /** Keeps `body`, sent to `action`, which marks `task` done. */
-    keep: async (task: string, action: URL, body: FormData) => {
-      const occurrence = String(body.get('occurrence'));
+    /** Keeps `body`, sent to `action`, which marks `occurrence` of `task` done. */
+    keep: async (occurrence: string, task: string, action: URL, body: FormData) => {
       // Someone else may have signed in by the time it is sent; it isn't theirs.
       body.set('by', page().you);
       queue.set(occurrence, { task, action, body, state: 'waiting' });

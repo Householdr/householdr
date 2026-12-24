@@ -733,7 +733,8 @@ export function usePlan(
       (...targets: string[]): SubmitFunction =>
       ({ action, formData, cancel }) => {
         const marksDone = ['?/complete', '?/completeBy'].includes(action.search);
-        const occurrence = String(formData.get('occurrence'));
+        const sent = formData.get('occurrence');
+        const occurrence = typeof sent === 'string' ? sent : '';
         const keep = async () => {
           const task = itemOf(occurrence)?.task ?? '';
           // Nobody chosen is a problem to solve now, as the server would say.
@@ -746,7 +747,7 @@ export function usePlan(
             });
             return;
           }
-          await offline.keep(task, action, formData);
+          await offline.keep(occurrence, task, action, formData);
           await focusFirst(targets);
         };
         if (marksDone && offline.has(occurrence)) {
