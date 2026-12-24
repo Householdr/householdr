@@ -226,6 +226,55 @@ test('once sent, a task no longer says that it waits, also before the plan loads
   await expect(box(page, 'Dishes')).toBeFocused();
 });
 
+test('a task marked done again while an earlier one is sent goes as it was chosen last', async ({
+  page,
+  context,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, alex.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  await context.setOffline(true);
+  await box(page, 'Dishes').click();
+  await box(page, 'Vacuum').click();
+  await expect(page.getByText(waits)).toHaveCount(2);
+
+  // The first is on its way until `arrive`.
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route('**/plan?/complete', async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  const sending = page.waitForRequest('**/plan?/complete');
+  await context.setOffline(false);
+  await sending;
+
+  // Meanwhile Vacuum is taken back, and marked done by Alex, which gets no answer.
+  await page.route('**/plan?/completeBy', (route) => route.abort());
+  await box(page, 'Vacuum').click();
+  const vacuum = itemOf(page, 'Vacuum');
+  await vacuum.getByText('Done together, or by someone else?').click();
+  await vacuum.getByRole('checkbox', { name: 'Robin (you)' }).uncheck();
+  await vacuum.getByRole('checkbox', { name: 'Alex' }).check();
+  await vacuum.getByRole('button', { name: /^Mark as done: Vacuum, / }).click();
+  await expect(vacuum).toContainText(waits);
+
+  await page.unroute('**/plan?/completeBy');
+  arrive();
+  await expect(vacuum).toContainText('Done today by Alex.');
+  await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
+});
+
 test('without live updates, the plan loads once a task is sent', async ({
   page,
   context,
