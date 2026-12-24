@@ -30,7 +30,6 @@ for (const [language, locale] of [
       'two-factor': true,
       walkthrough: true,
       'push-notifications': true,
-      'completion-feedback': true,
       'child-approval': true,
     });
     await context.addCookies([{ name: 'PARAGLIDE_LOCALE', value: locale, url: baseURL }]);

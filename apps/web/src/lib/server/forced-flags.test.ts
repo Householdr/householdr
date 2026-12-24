@@ -11,7 +11,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     walkthrough: false,
     'child-approval': false,
     'live-updates': true,
-    'completion-feedback': false,
     'push-notifications': true,
     'morning-email': true,
     reminders: true,

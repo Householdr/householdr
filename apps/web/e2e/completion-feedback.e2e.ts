@@ -1,10 +1,9 @@
 import type { Locator } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
-// How a task was, asked of whoever just did it (ADR-0003 §3b), behind the completion-feedback flag
-// (CODE-20).
+// How a task was, asked of whoever just did it (ADR-0003 §3b).
 
-const flags = { 'sign-in': true, onboarding: true, 'completion-feedback': true };
+const flags = { 'sign-in': true, onboarding: true };
 
 /** Ticks the task off, and unticks it to do so again, until the question comes: half are drawn. */
 const untilAsked = async (item: Locator, status: Locator) => {

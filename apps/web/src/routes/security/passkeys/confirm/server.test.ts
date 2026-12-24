@@ -50,7 +50,6 @@ const on = {
   'two-factor': false,
   walkthrough: false,
   'live-updates': true,
-  'completion-feedback': false,
 };
 let next = 0;
 

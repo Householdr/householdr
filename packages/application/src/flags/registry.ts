@@ -46,13 +46,6 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'completion-feedback': {
-    kind: 'release',
-    description:
-      'Asking whoever just did a task how it was for them, now and then (ADR-0003 §3b, clarification).',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
   'child-approval': {
     kind: 'release',
     description:
