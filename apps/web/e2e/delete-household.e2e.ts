@@ -142,7 +142,7 @@ test('after an old sign-in, the head confirms it’s them first', async ({
   const confirm = page.getByRole('region', { name: 'Confirm it’s you' });
   await expect(confirm).toContainText('Deleting a household asks for a sign-in');
   await confirm.getByLabel('Password').fill(account.password);
-  await confirm.getByRole('button', { name: 'Confirm' }).click();
+  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page).toHaveURL('/security?confirm=delete-household&confirmed');
   await expect(
     page.getByRole('status').filter({ hasText: 'you can agree to delete a household' }),
