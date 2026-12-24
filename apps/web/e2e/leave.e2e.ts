@@ -249,7 +249,7 @@ test('a head beside another head is told what any member is, and isn’t asked w
   await expect(page.getByRole('group', { name: 'Who becomes head?' })).toHaveCount(0);
 });
 
-test('the last adult with an account is told that leaving closes the household, and tells nobody', async ({
+test('the last adult with an account is told that leaving closes the household', async ({
   page,
   accounts,
   account,
