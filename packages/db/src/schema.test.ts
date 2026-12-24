@@ -1147,6 +1147,17 @@ describe('accounts and sessions (ADR-0010)', () => {
     ).toMatchObject([{ kind: 'device-approval', approvedBy: null }]);
   });
 
+  it('needs no address for a device approval, only for a sign-in (ADR-0012 §2)', async () => {
+    const [account] = await addAccount();
+    if (!account) throw new Error('No account');
+    const record = (kind: 'sign-in' | 'device-approval') =>
+      db
+        .insert(securityRecords)
+        .values({ kind, accountId: account.id, occurredAt: new Date('2026-10-08T08:00:00Z') });
+    expect(await refusal(record('sign-in'))).toBe('security_records_ip_address');
+    expect(await refusal(record('device-approval'))).toBeUndefined();
+  });
+
   it('keeps one account per e-mail address (ADR-0010 §1)', async () => {
     expect(await refusal(addAccount({ email: 'kim@example.org' }))).toBeUndefined();
     expect(await refusal(addAccount({ email: 'kim@example.org' }))).toBe('accounts_email_unique');

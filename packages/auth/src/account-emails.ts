@@ -2,18 +2,20 @@ import { randomBytes } from 'node:crypto';
 import type { Clock } from '@householdr/application';
 import {
   accountEmails,
+  accountGuardians,
   accounts,
   accountSuspended,
   ownAddress,
   queueJob,
   type AccountEmailKind,
   type Database,
+  type GuardianEmailKind,
   type JobQueue,
   type LinkKind,
   type Transaction,
   verifications,
 } from '@householdr/db';
-import { and, eq, like, lt } from 'drizzle-orm';
+import { and, eq, inArray, like, lt } from 'drizzle-orm';
 import { createAuth, type Auth } from './auth';
 import type { CounterKey } from './counter-keys';
 import {
@@ -48,9 +50,17 @@ export type AccountEmail =
    * (ADR-0010 §8), a passkey, two-factor or its recovery codes (§2).
    */
   | {
-      kind: Exclude<AccountEmailKind, LinkKind | 'email-changed' | 'data-export-ready'>;
+      kind: Exclude<
+        AccountEmailKind,
+        LinkKind | 'email-changed' | 'data-export-ready' | GuardianEmailKind
+      >;
       to: string;
     }
+  /**
+   * What happened to a child's managed account, to one of its guardians, with a link to the page of
+   * their children's devices. It names neither the child nor a household (ADR-0014 §2).
+   */
+  | { kind: GuardianEmailKind; to: string; link: string }
   /**
    * The same of the e-mail address, to the previous one, with the account's id as the reference to
    * report it with (ADR-0028 §2, clarification).
@@ -83,12 +93,15 @@ async function queueEmail(
   return written.id;
 }
 
-/** Queues an account e-mail to `accountId` inside `tx` (ADR-0014 §7, clarification). */
+/**
+ * Queues an account e-mail to `accountId` inside `tx` (ADR-0014 §7, clarification). One about a
+ * managed account goes to its guardians (`passToGuardians`).
+ */
 export function queueAccountEmail(
   tx: Transaction,
   queue: JobQueue,
   accountId: string,
-  kind: Exclude<AccountEmailKind, 'sign-up' | 'email-change' | 'email-changed'>,
+  kind: Exclude<AccountEmailKind, 'sign-up' | 'email-change' | 'email-changed' | GuardianEmailKind>,
 ) {
   return queueEmail(tx, queue, { kind, accountId });
 }
@@ -173,7 +186,53 @@ export async function prepareAccountEmail(
   if (kind === 'email-changed') return address ? { kind, to: address, account: accountId } : null;
   if (kind === 'data-export-ready') return { kind, to, link: `${origin(context.auth)}/account` };
   if (kind === 'password-reset') return resetEmail(context, accountId);
+  if (isGuardianEmail(kind)) return { kind, to, link: `${origin(context.auth)}/children` };
   return { kind, to };
+}
+
+/** What the guardians are e-mailed for each e-mail about a child's managed account. */
+const toGuardians: Partial<Record<AccountEmailKind, GuardianEmailKind>> = {
+  'device-approved': 'child-device-approved',
+  'passkey-added': 'child-passkey-added',
+  'passkey-removed': 'child-passkey-removed',
+  'new-browser': 'child-new-browser',
+  'account-unlinked': 'child-unlinked',
+  'child-removed': 'child-removed',
+};
+
+const guardianEmails = new Set<AccountEmailKind>(Object.values(toGuardians));
+const isGuardianEmail = (kind: AccountEmailKind): kind is GuardianEmailKind =>
+  guardianEmails.has(kind);
+
+/**
+ * Passes the account e-mail of the row `id` on to the guardians, if it is about a child's managed
+ * account, which has no address of its own (ADR-0010 §7, ADR-0014 §2): each guardian gets one of
+ * their own, tried again on its own, in place of the child's. It is done as the e-mail goes out, so
+ * a change that holds the child's account never waits for a guardian's.
+ */
+export async function passToGuardians(
+  { db, queue }: { db: Database; queue: JobQueue },
+  id: string,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const managed = tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.managed, true));
+    const [row] = await tx
+      .delete(accountEmails)
+      .where(and(eq(accountEmails.id, id), inArray(accountEmails.accountId, managed)))
+      .returning({ kind: accountEmails.kind, child: accountEmails.accountId });
+    if (!row?.child) return;
+    const kind = toGuardians[row.kind];
+    const guardians = kind
+      ? await tx
+          .select({ id: accountGuardians.guardianId })
+          .from(accountGuardians)
+          .where(eq(accountGuardians.childId, row.child))
+          .orderBy(accountGuardians.guardianId)
+      : [];
+    for (const guardian of guardians) {
+      if (kind) await queueEmail(tx, queue, { kind, accountId: guardian.id });
+    }
+  });
 }
 
 /**

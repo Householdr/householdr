@@ -331,8 +331,8 @@ export async function approveDevice(
     const result = await whileSignedIn(context, session, async (tx, hold) => {
       const accountId = await accountChosen(tx, context, session, choice.output, consent);
       const own = accountId === session.accountId;
-      // A managed account has no mailbox (§7, clarification).
-      if (own) await queueAccountEmail(tx, context.queue, accountId, 'device-approved');
+      // For a child's, every guardian is told (ADR-0018 §6).
+      await queueAccountEmail(tx, context.queue, accountId, 'device-approved');
       await hold();
       const [device] = await tx
         .update(deviceRequests)

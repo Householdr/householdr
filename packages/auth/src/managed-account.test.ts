@@ -9,7 +9,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { accountAddress, accountLabel } from './account';
-import { prepareAccountEmail, queueAccountEmail } from './account-emails';
+import { passToGuardians, prepareAccountEmail, queueAccountEmail } from './account-emails';
 import { approveDevice, askedToSignIn, askToSignIn, findAskingDevice } from './device-sign-in';
 import { requestEmailChange } from './email-change';
 import { checkFactor } from './factor';
@@ -17,7 +17,13 @@ import { hashOf } from './links';
 import { passkeyOptions } from './passkeys';
 import { changePassword } from './password-change';
 import { requestPasswordReset } from './password-reset';
-import { startTestQueue, testPasswordFactor, testSessionOf, testSignInContext } from './testing';
+import {
+  createTestAccount,
+  startTestQueue,
+  testPasswordFactor,
+  testSessionOf,
+  testSignInContext,
+} from './testing';
 import { replaceRecoveryCodes, startTwoFactor, type TwoFactorContext } from './two-factor';
 
 // What a child's managed account can't do, and that its generated address is never mailed or shown
@@ -129,5 +135,57 @@ describe('a managed account (ADR-0010 §7)', () => {
       const email = await context.db.transaction((tx) => queueAccountEmail(tx, queue, id, kind));
       expect(await prepareAccountEmail(context, email)).toBeNull();
     }
+  });
+
+  it('has its guardians e-mailed instead, each once, without its name (ADR-0014 §2)', async () => {
+    const { db, auth } = context;
+    const guardian = () =>
+      createTestAccount(auth, {
+        email: `guardian-${crypto.randomUUID()}@example.org`,
+        password: 'correct horse battery staple',
+      });
+    const [robin, alex] = [await guardian(), await guardian()];
+    const id = await managedTestAccount(db, { guardians: [robin, alex] });
+    const passed = {
+      'device-approved': 'child-device-approved',
+      'passkey-added': 'child-passkey-added',
+      'passkey-removed': 'child-passkey-removed',
+      'new-browser': 'child-new-browser',
+      'account-unlinked': 'child-unlinked',
+    } as const;
+    for (const kind of Object.keys(passed) as (keyof typeof passed)[]) {
+      const email = await db.transaction((tx) => queueAccountEmail(tx, queue, id, kind));
+      await passToGuardians(context, email);
+      // A second try finds nothing left to pass on.
+      await passToGuardians(context, email);
+      expect(await emailsTo(id)).toBe(0);
+      for (const to of [robin, alex]) {
+        const rows = await db.select().from(accountEmails).where(eq(accountEmails.accountId, to));
+        expect(rows.map((row) => row.kind)).toEqual([passed[kind]]);
+        const prepared = await prepareAccountEmail(context, rows[0]?.id ?? '');
+        expect(prepared).toEqual({
+          kind: passed[kind],
+          to: expect.stringContaining('guardian-') as string,
+          link: 'https://householdr.example.org/children',
+        });
+        await db.delete(accountEmails).where(eq(accountEmails.accountId, to));
+      }
+    }
+  });
+
+  it('passes on nothing that isn’t about a managed account, nor what guardians don’t get', async () => {
+    const { db, auth } = context;
+    const robin = await createTestAccount(auth, {
+      email: `guardian-${crypto.randomUUID()}@example.org`,
+      password: 'correct horse battery staple',
+    });
+    const id = await managedTestAccount(db, { guardians: [robin] });
+    const send = (to: string, kind: 'new-browser' | 'password-reset') =>
+      db.transaction((tx) => queueAccountEmail(tx, queue, to, kind));
+    await passToGuardians(context, await send(id, 'password-reset'));
+    expect([await emailsTo(id), await emailsTo(robin)]).toEqual([0, 0]);
+    await passToGuardians(context, await send(robin, 'new-browser'));
+    const rows = await db.select().from(accountEmails).where(eq(accountEmails.accountId, robin));
+    expect(rows.map(({ kind }) => kind)).toEqual(['new-browser']);
   });
 });

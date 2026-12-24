@@ -1,5 +1,5 @@
 import { lockWaits, managedTestAccount } from '@householdr/application/testing';
-import { accountGuardians, accounts, passkeys, sessions } from '@householdr/db';
+import { accountEmails, accountGuardians, accounts, passkeys, sessions } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -147,6 +147,12 @@ describe('what a guardian takes away', () => {
       ok: true,
     });
     expect(await left(child)).toEqual([0, 0]);
+    // For its guardians, who hear of the passkey (ADR-0014 §2); signing out e-mails nobody.
+    const mails = await test.context.db
+      .select({ kind: accountEmails.kind })
+      .from(accountEmails)
+      .where(eq(accountEmails.accountId, child));
+    expect(mails).toEqual([{ kind: 'passkey-removed' }]);
     expect(await signOutChildsDevice(test.context, robin, { child, session })).toEqual(notFound);
     expect(await removeChildsPasskey(test.context, robin, { child, passkey })).toEqual(notFound);
   });

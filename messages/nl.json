@@ -1953,5 +1953,19 @@
   "children.notifications-title": "Meldingen voor {name}",
   "children.notifications-intro": "Kies wat Householdr naar de apparaten van je kind stuurt. Elk apparaat heeft ook zijn eigen schakelaar voor push, bij “Meldingsinstellingen”. Andere ouders of voogden van je kind kunnen dit ook wijzigen.",
   "notification-settings.by-guardian": "Een ouder of voogd kiest waarvan je meldingen krijgt. Je kunt push op dit apparaat zelf aan- of uitzetten.",
-  "notification-settings.push-unavailable-child": "Pushmeldingen zijn niet ingesteld op deze server. Je vindt je meldingen in de app."
+  "notification-settings.push-unavailable-child": "Pushmeldingen zijn niet ingesteld op deze server. Je vindt je meldingen in de app.",
+  "email.child-device-approved.subject": "Een nieuw apparaat kan inloggen op het Householdr-account van je kind",
+  "email.child-device-approved.done": "Jij of een andere ouder of voogd heeft net een nieuw apparaat goedgekeurd voor een kind van wie je het Householdr-account beheert.",
+  "email.child-passkey-added.subject": "Er is een passkey toegevoegd aan het Householdr-account van je kind",
+  "email.child-passkey-added.done": "Er is net een passkey toegevoegd aan het Householdr-account van een kind van wie je het account beheert. Het apparaat waarop die staat, kan er zelf mee inloggen.",
+  "email.child-passkey-removed.subject": "Er is een passkey verwijderd van het Householdr-account van je kind",
+  "email.child-passkey-removed.done": "Er is net een passkey verwijderd van het Householdr-account van een kind van wie je het account beheert. Inloggen kan er niet meer mee.",
+  "email.child-new-browser.subject": "Nieuwe login op het Householdr-account van je kind",
+  "email.child-new-browser.done": "Er is net met een passkey ingelogd op het Householdr-account van een kind van wie je het account beheert, in een browser die we niet herkennen. Een privévenster of een browser waarvan de cookies gewist zijn, telt ook als nieuw.",
+  "email.child-unlinked.subject": "Het Householdr-account van je kind is losgekoppeld van een huishouden",
+  "email.child-unlinked.done": "Het account van een kind van wie je het account beheert, is net losgekoppeld van het profiel van dat kind in een huishouden. Het kind ziet dat huishouden niet meer.",
+  "email.child-removed.subject": "Je kind is verwijderd uit een huishouden in Householdr",
+  "email.child-removed.done": "Een hoofd van een huishouden heeft net een kind verwijderd van wie je het Householdr-account beheert. Het kind ziet dat huishouden niet meer.",
+  "email.child.not-you": "Was jij het niet, en ook geen andere ouder of voogd of je kind zelf? Log dan de apparaten uit die je niet herkent en verwijder hun passkeys.",
+  "email.child.stays": "Het account, de apparaten en de andere huishoudens van het kind blijven zoals ze zijn."
 }

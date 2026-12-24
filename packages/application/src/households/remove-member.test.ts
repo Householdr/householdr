@@ -1,4 +1,5 @@
 import {
+  accountEmails,
   accounts,
   activityLog,
   assignments,
@@ -11,7 +12,7 @@ import {
   tasks,
   type Database,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { startTestQueue, testDatabase } from '@householdr/db/testing';
 import { desc, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
@@ -31,10 +32,15 @@ import { memberToRemove, removeMember } from './remove-member';
 
 let db: Database;
 let close: () => Promise<void>;
+let queue: Awaited<ReturnType<typeof startTestQueue>>;
 beforeAll(async () => {
   ({ db, close } = await testDatabase());
+  queue = await startTestQueue(db);
 });
-afterAll(() => close());
+afterAll(async () => {
+  await queue.stop({ graceful: false });
+  await close();
+});
 
 // The household's clock reads Thursday 8 October 2026, 10:00 in Brussels; weeks start on Mondays.
 const thisWeek = '2026-10-05';
@@ -51,6 +57,7 @@ async function started() {
 
 const recently = (context: HouseholdContext, recentSignIn = true) => ({
   ...context,
+  queue,
   recentSignIn,
 });
 
@@ -285,6 +292,24 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
     expect(log.ok && log.entries.map((e) => [e.action, e.subject])).toEqual([
       ['member.removed', null],
     ]);
+  });
+
+  it('e-mails about a child with a managed account, and about nobody else (ADR-0014 §2)', async () => {
+    const h = await started();
+    const child = await managedTestAccount(db);
+    const [kim, lee] = [await profile(h, 'Kim', true), await profile(h, 'Lee', true)];
+    await h.inIt((tx) => tx.update(members).set({ accountId: child }).where(eq(members.id, kim)));
+    const mails = () =>
+      db.select({ kind: accountEmails.kind, to: accountEmails.accountId }).from(accountEmails);
+    const old = { ...recently(h.head), recentSignIn: false };
+    expect(await removeMember(old, { member: kim })).toMatchObject({ ok: false });
+    for (const member of [h.alex, lee]) {
+      expect(await removeMember(recently(h.head), { member })).toEqual({ ok: true });
+    }
+    expect(await mails()).toEqual([]);
+    expect(await removeMember(recently(h.head), { member: kim })).toEqual({ ok: true });
+    // The worker passes it on to the child's guardians.
+    expect(await mails()).toEqual([{ kind: 'child-removed', to: child }]);
   });
 
   it('keeps the record of a guardian of a child with an account, who has nothing else to keep', async () => {

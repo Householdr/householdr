@@ -290,8 +290,11 @@ export const securityRecords = auth.table(
       .references(() => accounts.id, { onDelete: 'cascade' }),
     kind: text().$type<SecurityRecordKind>().notNull().default('sign-in'),
     occurredAt: timestamp({ withTimezone: true }).notNull(),
-    /** Kept here only: a session has none (ADR-0012 §2, clarification). */
-    ipAddress: text().notNull(),
+    /**
+     * Kept here only: a session has none (ADR-0012 §2, clarification). None for a guardian's approval,
+     * which doesn't need it.
+     */
+    ipAddress: text(),
     /** The browser and operating system that signed in or was approved, by name. */
     browser: text(),
     system: text(),
@@ -306,6 +309,10 @@ export const securityRecords = auth.table(
     check(
       'security_records_approved_by',
       sql`${t.approvedBy} is null or ${t.kind} = 'device-approval'`,
+    ),
+    check(
+      'security_records_ip_address',
+      sql`${t.ipAddress} is not null or ${t.kind} = 'device-approval'`,
     ),
     index('security_records_approved_by').on(t.approvedBy),
     index('security_records_account').on(t.accountId, t.occurredAt),
@@ -443,7 +450,18 @@ export type AccountEmailKind =
   | 'account-unlinked'
   | 'data-export-ready'
   | 'device-approved'
-  | 'new-browser';
+  | 'new-browser'
+  /** To a guardian, about what happened to a child's managed account (ADR-0014 §2). */
+  | GuardianEmailKind;
+
+/** What a guardian is e-mailed about a child's managed account (ADR-0014 §2, clarification). */
+export type GuardianEmailKind =
+  | 'child-device-approved'
+  | 'child-passkey-added'
+  | 'child-passkey-removed'
+  | 'child-new-browser'
+  | 'child-unlinked'
+  | 'child-removed';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
 export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;
@@ -465,7 +483,7 @@ export const accountEmails = auth.table(
   (t) => [
     check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'child-device-approved', 'child-passkey-added', 'child-passkey-removed', 'child-new-browser', 'child-unlinked', 'child-removed')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to

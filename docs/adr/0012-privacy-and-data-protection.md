@@ -92,6 +92,9 @@ touches it, and how people exercise their rights.
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §6). The IP address of a sign-in
 > is kept only in the security records, for their 90 days (§5).
 
+> **Clarification (2026-12-24):** the record of a device that a **guardian** approved for a child's
+> managed account says who approved it, when, and which device, but no IP address, which isn't needed.
+
 > **Clarification (2026-10-08):** **rate-limit counters** ([ADR-0017](0017-security-baseline.md)
 > §5, clarification) hold a keyed hash of an e-mail address or IP address, a count and when it
 > changed, never the address itself. They protect accounts and keep our e-mail from being abused,

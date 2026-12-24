@@ -2,6 +2,7 @@
 export {
   deleteOldAccountEmails,
   forgetAccountEmail,
+  passToGuardians,
   prepareAccountEmail,
   type AccountEmail,
   type AccountEmailContext,
