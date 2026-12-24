@@ -19,10 +19,10 @@ import { and, desc, eq, inArray, min } from 'drizzle-orm';
 
 /** A notification about a plan: what happened, to the plan of which week, and in which swap. */
 interface PlanNotification {
-  /** Never one about a member, a membership or a guardianship, which have no plan. */
+  /** Never one about a member, a membership, a guardianship or the household, which have no plan. */
   event: Exclude<
     NotificationEvent,
-    { kind: 'membership.ended' | 'guardianship.ended' | 'member.came-of-age' }
+    { kind: 'membership.ended' | 'guardianship.ended' | 'member.came-of-age' | 'deletion.started' }
   >;
   /** The first day of the plan's week. */
   week: Temporal.PlainDate;
@@ -211,6 +211,29 @@ export async function notifyHeadRole(
       householdId,
       memberId,
       kind: event.kind,
+      at: new Date(at.epochMilliseconds),
+      pushAfter: new Date(at.epochMilliseconds),
+      emailAfter: new Date(at.epochMilliseconds),
+    })),
+  );
+}
+
+/**
+ * Writes inside `tx` that head `actor` started deleting the household at `at`, to its other heads
+ * (ADR-0012 §6, ADR-0014 §2). Its push is due at once and it is in their next morning e-mail,
+ * whatever they chose.
+ */
+export async function notifyDeletion(
+  tx: Transaction,
+  { householdId, at, actor }: { householdId: string; at: Temporal.Instant; actor: string },
+) {
+  const told = recipients({ kind: 'deletion.started' }, await notifiable(tx), actor);
+  if (told.length === 0) return;
+  await tx.insert(notifications).values(
+    told.map((memberId) => ({
+      householdId,
+      memberId,
+      kind: 'deletion.started' as const,
       at: new Date(at.epochMilliseconds),
       pushAfter: new Date(at.epochMilliseconds),
       emailAfter: new Date(at.epochMilliseconds),

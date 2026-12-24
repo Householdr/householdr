@@ -1970,5 +1970,68 @@
   "whats-new.title": "What’s new",
   "whats-new.page-title": "What’s new · Householdr",
   "whats-new.marker": "New",
-  "whats-new.unread": "(not read yet)"
+  "whats-new.unread": "(not read yet)",
+  "settings.delete": "Delete the household",
+  "household-deletion.page-title": "Delete {household} · Householdr",
+  "household-deletion.title": "Delete {household}",
+  "household-deletion.intro": "The household closes for every member: nobody can open it any more, and nothing is planned for it. Everyone’s own account stays.",
+  "household-deletion.after": "For 14 days after that, its heads can restore it as it was. Then it is deleted with everything in it: its tasks, plans, balances and history. Only the record of an agreement given for a child is kept, for a year.",
+  "household-deletion.only-head": "You’re the only head, so the household closes at once.",
+  "household-deletion.last-to-agree": "Every other head has agreed, so the household closes as soon as you agree too.",
+  "household-deletion.others": "It only closes once every other head agrees too. That means: {heads}. Until then, the household works as before, and any head can cancel this.",
+  "household-deletion.asked": "A head has started deleting the household. It closes once you agree, and so does every head who hasn’t yet. Besides you, that means: {heads}. Until then, the household works as before, and any head can cancel this.",
+  "household-deletion.waits": "You’ve agreed. The household closes once every other head agrees too. Still to agree: {heads}. Until then, it works as before, and any head can cancel this.",
+  "household-deletion.told": "The other heads are told, by push and e-mail. Other members aren’t, but the activity log shows every member that you started it.",
+  "household-deletion.untold": "Other members get no message about it.",
+  "household-deletion.start": "Start deleting the household",
+  "household-deletion.start-closes": "Delete the household",
+  "household-deletion.confirm": "Agree to delete the household",
+  "household-deletion.confirm-closes": "Agree and close the household",
+  "household-deletion.cancel": "Cancel the deletion",
+  "household-deletion.agreed": "You agreed to delete the household.",
+  "household-deletion.cancelled": "The deletion is cancelled. The household goes on.",
+  "household-deletion.failed": "Nothing was done",
+  "household-deletion.changed": "Something changed since you opened this page: another head did something about deleting the household, or the household has other heads. This page is up to date again. Check it before you go on.",
+  "household.deletion-title": "The household is being deleted",
+  "household.deletion-asked": "A head has started deleting the household. It closes only once every head has agreed. You haven’t yet.",
+  "household.deletion-agreed": "You’ve agreed. It closes once every other head has too.",
+  "household.deletion-link": "Agree or cancel",
+  "home.closed": "The household is closed. Its heads can restore it for 14 days.",
+  "leave.intro-agreed": "You leave at once, without giving a reason. Every other head has agreed to delete the household, so it closes when you leave: nobody can open it any more, and it is deleted 14 days later, unless one of those heads restores it. Its history then shows you as you choose here.",
+  "step-down.closes": "Every other head has agreed to delete the household, so it closes when you step down: nobody can open it any more, and it is deleted 14 days later, unless one of those heads restores it. To stop that, cancel the deletion on the household’s page first.",
+  "step-down.submit-closes": "Step down and close the household",
+  "account-deletion.agreed": "You leave {household}, and it closes, as every other head has agreed to delete it: nobody can open it any more, and it is deleted 14 days later, unless one of those heads restores it.",
+  "notifications.deletion-started": "A head has started deleting the household. It closes only once every head has agreed, and any head can cancel it.",
+  "activity.deletion-started": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You started deleting the household.",
+        "who=*": "{actor} started deleting the household."
+      }
+    }
+  ],
+  "activity.deletion-confirmed": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You agreed to delete the household.",
+        "who=*": "{actor} agreed to delete the household."
+      }
+    }
+  ],
+  "activity.deletion-cancelled": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You cancelled deleting the household.",
+        "who=*": "{actor} cancelled deleting the household."
+      }
+    }
+  ],
+  "security.confirm-intro-household": "Deleting a household asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back to your household.",
+  "security.confirmed-household": "Confirmed. For the next 10 minutes, you can agree to delete a household without confirming again. Go back to your household to do that."
 }

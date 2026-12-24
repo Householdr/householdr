@@ -169,6 +169,15 @@
     <Button type="submit" class="w-full">{m['settings.save']()}</Button>
   </form>
 
+  {#if data.mayDelete}
+    <a
+      href={resolve('/households/[household]/delete', params)}
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
+    >
+      {m['settings.delete']()}
+    </a>
+  {/if}
+
   <a href={resolve('/households/[household]', params)} class="underline underline-offset-4">
     {m['settings.back']()}
   </a>

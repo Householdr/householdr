@@ -31,6 +31,8 @@ export const actions = {
     const [expected, successor] = [sent(form.get('expected')), sent(form.get('successor'))];
     const result = await stepDown(context, { expected, successor });
     const household = `/households/${params.household}`;
+    // Stepping down closed it, so it can't be opened any more (ADR-0012 §6, clarification).
+    if (result.ok && result.closed) redirect(303, '/?closed');
     if (result.ok) redirect(303, `${household}?${result.waits ? 'proposed' : 'stepped-down'}`);
     if (result.error === 'not-allowed') error(403);
     // After a recovery with a code, the page says how long it waits (ADR-0030 §2).
