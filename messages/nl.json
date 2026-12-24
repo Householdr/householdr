@@ -1926,9 +1926,9 @@
   "email.account-inactive.action": "Inloggen",
   "email.account-inactive.nothing": "Heb je het niet meer nodig? Dan hoef je niets te doen.",
   "email.household-inactive.subject": "Een huishouden in Householdr wordt verwijderd op {day}",
-  "email.household-inactive.done": "“{household}” is 24 maanden niet geopend. Huishoudens die niet gebruikt worden, bewaren we niet. Daarom wordt het verwijderd op {day}, met alles erin: de taken, planningen, saldo’s en geschiedenis. Alleen een akkoord dat iemand voor een kind gaf, bewaren we nog een jaar als bewijs. Ieders eigen account blijft.",
-  "email.household-inactive.keep": "Wil je het houden? Open het dan vóór {day}. Elk lid met een account kan dat doen.",
-  "email.household-inactive.action": "Open het huishouden",
+  "email.household-inactive.done": "“{household}” is 24 maanden niet geopend. Huishoudens die niet gebruikt worden, bewaren we niet. Daarom wordt het verwijderd op {day}, met alles erin: de taken, planningen, saldo’s en geschiedenis. Alleen een akkoord dat iemand voor een kind gaf, bewaren we nog een jaar als bewijs. Hiermee wordt niemands account verwijderd.",
+  "email.household-inactive.keep": "Wil je het houden? Log dan in en open “{household}” vóór {day}. Elk lid met een account kan dat doen.",
+  "email.household-inactive.action": "Inloggen en het huishouden openen",
   "email.household-inactive.nothing": "Heeft niemand het nog nodig? Dan hoef je niets te doen.",
   "activity.account-unlinked": [
     {

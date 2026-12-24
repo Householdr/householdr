@@ -5767,15 +5767,15 @@
     "needsReview": ["nl"]
   },
   "email.household-inactive.done": {
-    "note": "First paragraph of the household-inactive e-mail: why it came, what is deleted and when. It says nothing about who did or didn't open it (ADR-0018 §3). {household} is its name, {day} as in its subject.",
+    "note": "First paragraph of the household-inactive e-mail: why it came, what is deleted and when. It says nothing about who did or didn't open it (ADR-0018 §3). Its last sentence must stay true beside the account-inactive e-mail, which the same person can get that day. {household} is its name, {day} as in its subject.",
     "needsReview": ["nl"]
   },
   "email.household-inactive.keep": {
-    "note": "How to keep the household, in the household-inactive e-mail. {day} as in its subject.",
+    "note": "How to keep the household, in the household-inactive e-mail. Signing in alone isn't enough: someone in several households then sees a list, so it names the one to open. {household} is its name, {day} as in its subject.",
     "needsReview": ["nl"]
   },
   "email.household-inactive.action": {
-    "note": "Text of the link to the household in the household-inactive e-mail.",
+    "note": "Text of the link to the household in the household-inactive e-mail. Whoever is signed out signs in first.",
     "needsReview": ["nl"]
   },
   "email.household-inactive.nothing": {

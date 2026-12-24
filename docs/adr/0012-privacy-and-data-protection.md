@@ -417,7 +417,8 @@ by the fewest people possible, and every such access is logged with its reason.
 
 > **Clarification (2026-12-24):** how what is **inactive** is warned of and deleted:
 >
-> - The e-mail names the **day** of the deletion: the first one after 30 whole days, in UTC. That day
+> - The e-mail names the **day** of the deletion: the first one after 30 whole days, in UTC. The job
+>   runs after noon in UTC, when that day has begun in every time zone. The day
 >   counts only once the e-mail was handed over to be sent. Nothing is deleted without one, however
 >   long that takes: a warning that wasn't sent is tried again after a week, with its own 30 days, and
 >   the operator's log says how many weren't, never whose.

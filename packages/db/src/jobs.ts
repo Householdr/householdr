@@ -203,8 +203,9 @@ const schedules: Partial<Record<QueueName, string>> = {
   'expired-consents': '11 4 * * *',
   // Every night, off the other deletions.
   'closed-households': '29 4 * * *',
-  // Every night, off the other deletions.
-  inactivity: '7 5 * * *',
+  // Every day just after noon in UTC, not at night: only then has the day that the warnings name begun
+  // in every time zone, so nobody who still has until that day finds everything gone (ADR-0012 §5).
+  inactivity: '7 12 * * *',
   // Every hour, just after it begins, so soon after midnight in most time zones.
   'coming-of-age': '3 * * * *',
   // Every night, off the other deletions.

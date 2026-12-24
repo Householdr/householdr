@@ -416,8 +416,11 @@ describe('the e-mails that warn of a deletion (ADR-0012 §5)', () => {
     });
     expect(subject).toBe('A household in Householdr will be deleted on November 8, 2028');
     expect(text).toContain('“Ash Lane” hasn’t been opened for 24 months.');
+    expect(text).toContain('Then sign in and open “Ash Lane” before November 8, 2028.');
     expect(text).toContain('Any member with an account can do that.');
-    expect(text).toContain('Open the household:\nhttps://householdr.example.org/households/');
+    expect(text).toContain(
+      'Sign in and open the household:\nhttps://householdr.example.org/households/',
+    );
   });
 });
 

@@ -1926,9 +1926,9 @@
   "email.account-inactive.action": "Sign in",
   "email.account-inactive.nothing": "If you don’t need it any more, you don’t have to do anything.",
   "email.household-inactive.subject": "A household in Householdr will be deleted on {day}",
-  "email.household-inactive.done": "“{household}” hasn’t been opened for 24 months. We don’t keep households that aren’t used, so it will be deleted on {day}, with everything in it: its tasks, plans, balances and history. Only the record of an agreement given for a child is kept, for a year. Everyone’s own account stays.",
-  "email.household-inactive.keep": "Do you want to keep it? Then open it before {day}. Any member with an account can do that.",
-  "email.household-inactive.action": "Open the household",
+  "email.household-inactive.done": "“{household}” hasn’t been opened for 24 months. We don’t keep households that aren’t used, so it will be deleted on {day}, with everything in it: its tasks, plans, balances and history. Only the record of an agreement given for a child is kept, for a year. This doesn’t delete anyone’s account.",
+  "email.household-inactive.keep": "Do you want to keep it? Then sign in and open “{household}” before {day}. Any member with an account can do that.",
+  "email.household-inactive.action": "Sign in and open the household",
   "email.household-inactive.nothing": "If nobody needs it any more, you don’t have to do anything.",
   "activity.account-unlinked": [
     {

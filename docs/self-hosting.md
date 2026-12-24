@@ -379,11 +379,20 @@ off.
 
 Restoring replaces the whole database with the one in the dump, tables a newer release added
 included. These commands stop the app and the worker first, so nothing is connected to it, and
-start everything again only if the restore succeeded:
+start everything again only if the restore succeeded. Before that, they forget the warnings that an
+account or household is deleted because nobody used it: someone may have come back since the dump.
+Whoever is still away is warned again, with 30 new days:
 
 ```sh
 docker compose stop web worker &&
   docker compose exec -T postgres pg_restore --username postgres --dbname postgres --clean --if-exists --create --exit-on-error < householdr.dump &&
+  docker compose exec -T postgres psql --username postgres --dbname householdr --set ON_ERROR_STOP=1 --command '
+    do $$ begin
+      update auth.accounts set warning_queued_on = null, deletion_day = null;
+      update households set warning_queued_on = null;
+      update members set deletion_day = null;
+    exception when undefined_column then null; -- A dump from before there were any.
+    end $$' &&
   docker compose up -d
 ```
 

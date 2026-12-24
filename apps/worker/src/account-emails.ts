@@ -200,7 +200,7 @@ function warning(email: Warning, say: { locale: Locale }): Content {
     subject: m['email.household-inactive.subject']({ day }, say),
     paragraphs: [
       m['email.household-inactive.done']({ household: email.name, day }, say),
-      m['email.household-inactive.keep']({ day }, say),
+      m['email.household-inactive.keep']({ household: email.name, day }, say),
       { text: m['email.household-inactive.action']({}, say), link: email.keep },
       m['email.household-inactive.nothing']({}, say),
     ],

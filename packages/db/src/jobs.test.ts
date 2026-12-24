@@ -125,7 +125,7 @@ describe('the job queue', () => {
     await expect(migrate(owner, 'householdr_test_app')).resolves.toBeUndefined();
   });
 
-  it('sends a job to delete expired notifications (ADR-0014 §7), consent records and security records (ADR-0012 §5) and closed households (ADR-0012 §6), and one for inactive accounts and households (ADR-0012 §5), every night, expired sign-up links and old account e-mails (ADR-0012 §5) and push times (ADR-0014 §4) every hour, one for the children who turn 18 (ADR-0010 §7) every hour, expired data exports (ADR-0012 §5) every 5 minutes, and the plans’, pushes’ and morning e-mails’ ticks every minute (ADR-0008 §10, ADR-0014 §5, §7)', async () => {
+  it('sends a job to delete expired notifications (ADR-0014 §7), consent records and security records (ADR-0012 §5) and closed households (ADR-0012 §6) every night, one for inactive accounts and households (ADR-0012 §5) every day just after noon, expired sign-up links and old account e-mails (ADR-0012 §5) and push times (ADR-0014 §4) every hour, one for the children who turn 18 (ADR-0010 §7) every hour, expired data exports (ADR-0012 §5) every 5 minutes, and the plans’, pushes’ and morning e-mails’ ticks every minute (ADR-0008 §10, ADR-0014 §5, §7)', async () => {
     const schedules = await queue.getSchedules();
     expect(schedules.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
       expect.objectContaining({ name: 'closed-households', cron: '29 4 * * *' }),
@@ -139,7 +139,7 @@ describe('the job queue', () => {
       expect.objectContaining({ name: 'expired-pushes', cron: '53 * * * *' }),
       expect.objectContaining({ name: 'expired-security-records', cron: '47 4 * * *' }),
       expect.objectContaining({ name: 'expired-sign-up-links', cron: '23 * * * *' }),
-      expect.objectContaining({ name: 'inactivity', cron: '7 5 * * *' }),
+      expect.objectContaining({ name: 'inactivity', cron: '7 12 * * *' }),
       expect.objectContaining({ name: 'plan-tick', cron: '* * * * *' }),
       expect.objectContaining({ name: 'push-tick', cron: '* * * * *' }),
     ]);
