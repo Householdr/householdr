@@ -15,6 +15,7 @@ import { planningOf, type Planning } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
 import { basisOf, shareColumns, type ShareRow } from '../shares/member-share';
 import { keepDefaultShare } from '../shares/share-changes';
+import { isClosed } from './closing';
 import type { HouseholdsContext } from './context';
 import { eachHousehold } from './each-household';
 
@@ -36,7 +37,8 @@ export async function makeGrownChildrenAdults(
 }
 
 /**
- * Makes an adult of every child of household `householdId` who is 18 or older, unless it is paused.
+ * Makes an adult of every child of household `householdId` who is 18 or older, unless it is closed or
+ * paused.
  * It looks first without the lock, so that a household with nobody to change never waits for it.
  */
 export async function makeGrownAdultsIn(
@@ -47,7 +49,8 @@ export async function makeGrownAdultsIn(
     const seen = await grownChildren(tx, await planningOf(tx), context.clock.now());
     if (seen.length === 0) return;
     const planning = await planningOf(tx, { lock: true });
-    if (await householdPaused(tx, householdId)) return;
+    // It may have closed since it was listed.
+    if ((await isClosed(tx)) || (await householdPaused(tx, householdId))) return;
     const now = context.clock.now();
     for (const child of await grownChildren(tx, planning, now, { lock: true })) {
       await comeOfAge(tx, planning, now, { householdId, child });

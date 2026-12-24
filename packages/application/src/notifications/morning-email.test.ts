@@ -18,6 +18,7 @@ import { testDatabase, startTestQueue } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
+import { agreeToDeletion } from '../households/delete-household';
 import { leaveHousehold } from '../households/leave';
 import { answerHeadRole } from '../households/succession';
 import { moveAssignment } from '../plans/move-assignment';
@@ -313,6 +314,38 @@ describe('prepareMorningEmail (ADR-0014 §3, §5, clarification)', () => {
       answered.h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')),
     );
     expect(await prepareMorningEmail(answered.context, answered.job)).toBeNull();
+  });
+
+  it('e-mails that a head started deleting the household whatever they chose, until they agreed', async () => {
+    const starting = async () => {
+      const made = await household();
+      const { h, account } = made;
+      await choose(account, { channels: { head: 'app' }, emailFallback: false });
+      h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-12T08:00:00Z')));
+      await h.inIt(async (tx) => {
+        await tx.update(members).set({ role: 'head' }).where(eq(members.id, h.alex));
+        // Sam, a third head, so that the household stays open when Robin agrees.
+        await tx.insert(members).values({ householdId: h.householdId, name: 'Sam', role: 'head' });
+      });
+      const member = { ...h.adult.member, role: 'head' as const, twoFactor: true };
+      const alex = { ...h.adult, member, recentSignIn: true };
+      expect((await agreeToDeletion(alex, { step: 'start' })).ok).toBe(true);
+      const flags = settableFlags({ 'household-deletion': true });
+      return { ...made, context: { ...made.context, flags } };
+    };
+    const nextMorning = ({ h }: { h: PlannedHousehold }) => {
+      h.clock.advance(h.clock.now().until(Temporal.Instant.from('2026-10-13T05:30:00Z')));
+    };
+    const told = await starting();
+    nextMorning(told);
+    expect(await prepareMorningEmail(told.context, told.job)).toMatchObject({
+      notifications: [{ kind: 'deletion.started' }],
+    });
+    const agreed = await starting();
+    const robin = { ...agreed.h.head, recentSignIn: true };
+    expect(await agreeToDeletion(robin, { step: 'confirm' })).toEqual({ ok: true, closed: false });
+    nextMorning(agreed);
+    expect(await prepareMorningEmail(agreed.context, agreed.job)).toBeNull();
   });
 
   it('sends nothing to a suspended account, also not after that is lifted (§2, clarification)', async () => {

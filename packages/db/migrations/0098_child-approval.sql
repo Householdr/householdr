@@ -10,7 +10,7 @@ ALTER TABLE "activity_log" ADD CONSTRAINT "activity_log_action" CHECK ("activity
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
         'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
-        'approval.changed'));--> statement-breakpoint
+        'deletion.started', 'deletion.confirmed', 'deletion.cancelled', 'approval.changed'));--> statement-breakpoint
 ALTER TABLE "activity_log" ADD CONSTRAINT "activity_log_subject" CHECK ("activity_log"."subject_id" is null or "activity_log"."action" in ('completion.logged', 'completion.undone', 'completion.picked-up',
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',

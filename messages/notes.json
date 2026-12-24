@@ -2190,10 +2190,6 @@
     "note": "Under a task that is done, when whoever marked it done wasn't the only one who did it: who marked it done, by name or 'you' (ADR-0002, Consequences).",
     "needsReview": ["nl"]
   },
-  "plan.waits": {
-    "note": "Under a task that is done, for the child who did it and for the heads who can approve it: it doesn't count yet (ADR-0006 §4). Others see only that it is done.",
-    "needsReview": ["nl"]
-  },
   "plan.undo": {
     "note": "Button under someone else's task that is done, which marks it as not done again. Shown to whoever marked it done, those who did it, and heads, until the end of the week (ADR-0006 §4). The reader's own task unticks its box instead.",
     "needsReview": ["nl"]
@@ -2482,10 +2478,6 @@
     "note": "A notification for the adult whom a household's last head named head as they left: they are head from that moment, and the household's page asks whether they take it on (ADR-0014 §2, ADR-0018 §2, ADR-0010 §3, clarifications). Worded as the household page's own question (household.named-head), but without asking, as the only adult with an account can't decline. Pushed, or e-mailed. A link to the household's page.",
     "needsReview": ["nl"]
   },
-  "notifications.completion-waiting": {
-    "note": "A notification for heads: something a child did waits for approval (ADR-0014 §2, ADR-0006 §4). It gathers an hour of them, so it gives no number and names nobody. Pushed, or e-mailed if they chose that. A link to the page where they approve them.",
-    "needsReview": ["nl"]
-  },
   "notifications.reminder": {
     "note": "A reminder of one or more fixed tasks of the reader's, as their window opens or an hour before it closes (ADR-0014 §4). {tasks} is a list of notifications.reminder-task, such as “Bin out (by Tuesday 07:00) and Bottles (by Tuesday 07:00)”. Also a push, read on a lock screen: short, what to do and by when, with no guilt or urgency. A link to the plan.",
     "needsReview": ["nl"]
@@ -2612,14 +2604,6 @@
   },
   "notification-settings.plan-drafted-who": {
     "note": "Under “A draft plan is ready to check”: who gets it. Every account sees it, so the choice holds once they become a head (ADR-0014 §3, clarification).",
-    "needsReview": ["nl"]
-  },
-  "notification-settings.approvals": {
-    "note": "A category of notification the account chooses a channel for: something a child did waits for a head's approval (ADR-0014 §2, ADR-0006 §4).",
-    "needsReview": ["nl"]
-  },
-  "notification-settings.approvals-who": {
-    "note": "Under “A child’s task waits for approval”: who gets it, and how often at most.",
     "needsReview": ["nl"]
   },
   "notification-settings.head": {
@@ -5762,6 +5746,190 @@
     "note": "The same, when that head left and didn't choose to appear under their name (ADR-0018 §2).",
     "needsReview": ["nl"]
   },
+  "activity.balance-corrected": {
+    "note": "Activity log: a head corrected a member's balance, or their own (ADR-0018 §5). Never by how much or why.",
+    "needsReview": ["nl"]
+  },
+  "whats-new.title": {
+    "note": "Title of the page with new features and improvements, and the link to it on a household's page. Adults only, read when they choose (ADR-0032, ADR-0014 §8).",
+    "needsReview": ["nl"]
+  },
+  "whats-new.page-title": {
+    "note": "Browser title of the page with new features and improvements.",
+    "needsReview": ["nl"]
+  },
+  "whats-new.marker": {
+    "note": "Small marker next to the link “What’s new” (whats-new.title) while there is an entry they haven't seen. Screen readers get whats-new.unread instead.",
+    "needsReview": ["nl"]
+  },
+  "whats-new.unread": {
+    "note": "For screen readers only, right after the link's text “What’s new” (whats-new.title), in place of the marker “New” (whats-new.marker).",
+    "needsReview": ["nl"]
+  },
+  "settings.delete": {
+    "note": "Link on the page with the household’s settings, to the page where its heads delete it (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.page-title": {
+    "note": "Browser tab title of the page where heads delete the household (ADR-0012 §6). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.intro": {
+    "note": "What deleting a household does.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.after": {
+    "note": "What happens after the household closed. The agreement is a parent’s consent to a child’s profile (ADR-0012 §5).",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.only-head": {
+    "note": "When it closes, for the only head, who hasn’t agreed yet.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.last-to-agree": {
+    "note": "When it closes, for the last head to agree.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.others": {
+    "note": "When it closes, before anyone started deleting it. {heads} is a list of names, or one name.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.asked": {
+    "note": "For a head who hasn’t agreed yet, while others haven’t either. {heads} is a list of names, or one name.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.waits": {
+    "note": "For a head who agreed, while others haven’t. {heads} is a list of names, or one name.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.told": {
+    "note": "Above the button that starts deleting the household, when there are other heads.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.untold": {
+    "note": "Above the button that agrees to deleting the household, or that deletes it at once.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.start": {
+    "note": "Button that starts it: the other heads have to agree first.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.start-closes": {
+    "note": "Button for the only head: the household closes at once.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.confirm": {
+    "note": "Button for a head who agrees, while others still have to.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.confirm-closes": {
+    "note": "Button for the last head to agree: the household closes at once.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.cancel": {
+    "note": "Button for any head, while other heads still have to agree.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.agreed": {
+    "note": "Status message right after a head started or confirmed it, while others still have to agree.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.cancelled": {
+    "note": "Status message right after a head cancelled it.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.failed": {
+    "note": "Heading of the message when agreeing or starting didn’t go through.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.changed": {
+    "note": "Under that heading.",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-title": {
+    "note": "Heading on the household’s page, for its heads, while deleting it waits for other heads (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-asked": {
+    "note": "Under that heading, for a head who hasn’t agreed.",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-agreed": {
+    "note": "Under that heading, for a head who agreed.",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-link": {
+    "note": "Link to the page where a head agrees to the deletion or cancels it.",
+    "needsReview": ["nl"]
+  },
+  "home.closed": {
+    "note": "Status message on the start page, right after a head closed the household: by deleting it, or by stepping down when every other head had agreed.",
+    "needsReview": ["nl"]
+  },
+  "leave.intro-agreed": {
+    "note": "On the page for leaving a household, for a head who hasn’t agreed to delete it while every other head has (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "step-down.closes": {
+    "note": "On the page for stepping down as head, for a head who hasn’t agreed to delete the household while every other head has (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "step-down.submit-closes": {
+    "note": "The button in that case.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.agreed": {
+    "note": "On the page to delete an account: what happens to one of its households.",
+    "needsReview": ["nl"]
+  },
+  "notifications.deletion-started": {
+    "note": "Notification to the other heads, in the list, as a push and in the morning e-mail (ADR-0012 §6, ADR-0014 §2).",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-started": {
+    "note": "Activity log entry (ADR-0012 §6, ADR-0018 §5).",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-confirmed": {
+    "note": "Activity log entry: another head started it.",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-cancelled": {
+    "note": "Activity log entry: the household stays.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-household": {
+    "note": "On the security page, when a head was sent there from the page to delete the household.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-household": {
+    "note": "Status message after that.",
+    "needsReview": ["nl"]
+  },
+  "activity.approval-changed": {
+    "note": "Activity log entry: a head turned approval of the completed tasks of {subject}, a child, on or off (ADR-0006 §4). While it is on, what they did counts in their balance only once a head approved it. {actor} and {subject} are names, or “a former member”. It doesn't say on or off. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' and 'themselves' when someone did it to themselves, which doesn't happen, '*' otherwise (ADR-0018 §5, clarification).",
+    "needsReview": ["nl"]
+  },
+  "plan.waits": {
+    "note": "Under a task that is done, for the child who did it and for the heads who can approve it: it doesn't count yet (ADR-0006 §4). Others see only that it is done.",
+    "needsReview": ["nl"]
+  },
+  "notifications.completion-waiting": {
+    "note": "A notification for heads: something a child did waits for approval (ADR-0014 §2, ADR-0006 §4). It gathers an hour of them, so it gives no number and names nobody. Pushed, or e-mailed if they chose that. A link to the page where they approve them.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.approvals": {
+    "note": "A category of notification the account chooses a channel for: something a child did waits for a head's approval (ADR-0014 §2, ADR-0006 §4).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.approvals-who": {
+    "note": "Under “A child’s task waits for approval”: who gets it, and how often at most.",
+    "needsReview": ["nl"]
+  },
   "approvals.page-title": {
     "note": "Browser tab title of the page where heads approve what children did (ADR-0006 §4). Householdr is the product name, not translated.",
     "needsReview": ["nl"]
@@ -5868,30 +6036,6 @@
   },
   "approvals.week-over": {
     "note": "Why, when Not done comes after the end of the task's week.",
-    "needsReview": ["nl"]
-  },
-  "activity.balance-corrected": {
-    "note": "Activity log: a head corrected a member's balance, or their own (ADR-0018 §5). Never by how much or why.",
-    "needsReview": ["nl"]
-  },
-  "whats-new.title": {
-    "note": "Title of the page with new features and improvements, and the link to it on a household's page. Adults only, read when they choose (ADR-0032, ADR-0014 §8).",
-    "needsReview": ["nl"]
-  },
-  "whats-new.page-title": {
-    "note": "Browser title of the page with new features and improvements.",
-    "needsReview": ["nl"]
-  },
-  "whats-new.marker": {
-    "note": "Small marker next to the link “What’s new” (whats-new.title) while there is an entry they haven't seen. Screen readers get whats-new.unread instead.",
-    "needsReview": ["nl"]
-  },
-  "whats-new.unread": {
-    "note": "For screen readers only, right after the link's text “What’s new” (whats-new.title), in place of the marker “New” (whats-new.marker).",
-    "needsReview": ["nl"]
-  },
-  "activity.approval-changed": {
-    "note": "Activity log entry: a head turned approval of the completed tasks of {subject}, a child, on or off (ADR-0006 §4). While it is on, what they did counts in their balance only once a head approved it. {actor} and {subject} are names, or “a former member”. It doesn't say on or off. {who} picks the wording: 'you' when the reader did it, 'to-you' when it was done to the reader, 'yourself' and 'themselves' when someone did it to themselves, which doesn't happen, '*' otherwise (ADR-0018 §5, clarification).",
     "needsReview": ["nl"]
   }
 }

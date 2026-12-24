@@ -14,6 +14,7 @@ import {
 import { joinsGathering, type NotificationKind } from '@householdr/domain';
 import { and, eq, inArray, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
+import { headsToAgree } from '../households/closing';
 import { shownName } from '../households/former-members';
 import { taskNameOf, type TaskName } from '../tasks/task-name';
 
@@ -41,8 +42,9 @@ export type TaskWindow = TaskName & { start: Temporal.Instant; end: Temporal.Ins
  * does, none for a former member who didn't choose their name (ADR-0014 §2, clarification), and so
  * does the end of a guardianship the member whose profile became an adult's (ADR-0029), and turning
  * 18 who did (ADR-0010 §7). Being named or proposed as head needs nothing more: the reader is who
- * was. Nor does what waits for approval, which the page it leads to shows. A reminder names the
- * reader's tasks to do, soonest due first, and by when: none if they were removed since.
+ * was, and neither does the household's deletion, which its page tells more of, nor what waits for
+ * approval, which the page it leads to shows. A reminder names the reader's tasks to do, soonest
+ * due first, and by when: none if they were removed since.
  */
 export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDateTime> =
   | { kind: 'plan.drafted' | 'plan.published'; week: PlanDays<Day> }
@@ -54,7 +56,7 @@ export type NotificationAbout<Day = Temporal.PlainDate, Time = Temporal.PlainDat
       kind: 'membership.ended' | 'guardianship.ended' | 'member.came-of-age';
       member: string | null;
     }
-  | { kind: 'head.named' | 'head.proposed' | 'completion.waiting' }
+  | { kind: 'head.named' | 'head.proposed' | 'deletion.started' | 'completion.waiting' }
   | { kind: 'reminder.due'; tasks: RemindedTask<Time>[] };
 
 /** What a swap's notification is about. */
@@ -147,9 +149,10 @@ async function swapsOf(tx: Transaction, ids: string[]): Promise<Map<string, Swap
  * dropped, as a reminder's is once its task is done or its window closed (ADR-0014 §4,
  * clarification): a swap offer that has closed since, answered or no longer applying for whatever
  * reason, in which a leave overnight would otherwise show (ADR-0018 §8); and a naming as head that
- * its member has since taken on or declined, or left; a proposal as head that is no longer open;
- * and what children did, once nothing it told of still waits for approval (ADR-0006 §4). The list
- * keeps them, and an offer says it no longer applies when opened (§2, clarification).
+ * its member has since taken on or declined, or left; a proposal as head that is no longer open; the
+ * household's deletion once it was cancelled, or its reader agreed; and what children did, once
+ * nothing it told of still waits for approval (ADR-0006 §4). The list keeps them, and an offer says
+ * it no longer applies when opened (§2, clarification).
  */
 export async function closedQuestions(
   tx: Transaction,
@@ -204,6 +207,11 @@ export async function closedQuestions(
     const open = await tx.select({ member: headProposals.memberId }).from(headProposals);
     const asked = new Set(open.map(({ member }) => member));
     for (const { id, memberId } of proposals) if (!asked.has(memberId)) closed.add(id);
+  }
+  const deletions = rows.filter(({ kind }) => kind === 'deletion.started');
+  if (deletions.length > 0) {
+    const waitsFor = await headsToAgree(tx);
+    for (const { id, memberId } of deletions) if (!waitsFor.has(memberId)) closed.add(id);
   }
   const waiting = rows.filter(({ kind }) => kind === 'completion.waiting');
   if (waiting.length > 0) {
@@ -277,6 +285,7 @@ export async function aboutEach<Row extends Stored>(
       }
       case 'head.named':
       case 'head.proposed':
+      case 'deletion.started':
       case 'completion.waiting':
         return { ...row, about: { kind } };
       case 'reminder.due': {

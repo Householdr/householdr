@@ -88,6 +88,8 @@ export function useNotifications(
         return m['notifications.head-named']();
       case 'head.proposed':
         return m['notifications.head-proposed']();
+      case 'deletion.started':
+        return m['notifications.deletion-started']();
       case 'completion.waiting':
         return m['notifications.completion-waiting']();
       case 'reminder.due': {
