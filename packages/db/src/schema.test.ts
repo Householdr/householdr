@@ -1299,6 +1299,9 @@ describe('notifications (ADR-0014 §7)', () => {
     expect(await refusal(add(n, { ...guarded, pushAfter: new Date() }))).toBe(
       'notifications_in_app_only',
     );
+    // That a child turned 18 names them too, and its push and e-mail may go (ADR-0014 §2).
+    const grown = { ...ended, kind: 'member.came-of-age' as const, pushAfter: new Date() };
+    expect(await refusal(add(n, { ...grown, emailAfter: new Date() }))).toBeUndefined();
     // Being named head is about no plan either, and its push and e-mail may go.
     const named = { kind: 'head.named' as const, week: null, pushAfter: new Date() };
     expect(await refusal(add(n, { ...named, emailAfter: new Date() }))).toBeUndefined();
@@ -1378,6 +1381,7 @@ describe('notification_preferences (ADR-0014 §3, clarifications)', () => {
     expect(await refusal(save({ channels: {} }))).toBeUndefined();
     expect(await refusal(save({ channels: { head: 'email' } }))).toBeUndefined();
     expect(await refusal(save({ channels: { reminders: 'app' } }))).toBeUndefined();
+    expect(await refusal(save({ channels: { 'came-of-age': 'app' } }))).toBeUndefined();
     const unknown = { 'plan.lost': 'push' } as Preferences['channels'];
     expect(await refusal(save({ channels: unknown }))).toBe('notification_preferences_channels');
     const wrong = { 'plan.published': 'sms' } as unknown as Preferences['channels'];

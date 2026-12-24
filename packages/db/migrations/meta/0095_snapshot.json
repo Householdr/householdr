@@ -1,5 +1,5 @@
 {
-  "id": "ccc5c8d7-5310-463b-8da7-897e0df89a6d",
+  "id": "e919bd4a-8d38-4121-9a3b-56ef08f39b7c",
   "prevId": "646f7fb2-0b9c-44f0-86c0-f7cbcc645e3d",
   "version": "7",
   "dialect": "postgresql",
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -1870,13 +1870,6 @@
           "notNull": true,
           "default": false
         },
-        "agreed_to_delete": {
-          "name": "agreed_to_delete",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "reminders_email_after": {
           "name": "reminders_email_after",
           "type": "timestamp with time zone",
@@ -2045,10 +2038,6 @@
         "members_named_head": {
           "name": "members_named_head",
           "value": "not \"members\".\"named_head\" or (\"members\".\"role\" = 'head' and \"members\".\"left_at\" is null)"
-        },
-        "members_agreed_to_delete": {
-          "name": "members_agreed_to_delete",
-          "value": "not \"members\".\"agreed_to_delete\" or (\"members\".\"role\" = 'head' and \"members\".\"left_at\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -2342,7 +2331,7 @@
       "checkConstraints": {
         "notifications_kind": {
           "name": "notifications_kind",
-          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'deletion.started', 'reminder.due')"
+          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'reminder.due')"
         },
         "notifications_week": {
           "name": "notifications_week",
@@ -2366,7 +2355,7 @@
         },
         "notifications_subject_id": {
           "name": "notifications_subject_id",
-          "value": "\"notifications\".\"kind\" in ('membership.ended', 'guardianship.ended') or \"notifications\".\"subject_id\" is null"
+          "value": "\"notifications\".\"kind\" in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or \"notifications\".\"subject_id\" is null"
         },
         "notifications_in_app_only": {
           "name": "notifications_in_app_only",
@@ -4892,7 +4881,7 @@
       "checkConstraints": {
         "notification_preferences_channels": {
           "name": "notification_preferences_channels",
-          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
+          "value": "jsonb_typeof(\"auth\".\"notification_preferences\".\"channels\") = 'object'\n        and \"auth\".\"notification_preferences\".\"channels\" - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head', 'came-of-age'] = '{}'::jsonb\n        and not jsonb_path_exists(\"auth\".\"notification_preferences\".\"channels\", '$.* ? (!(@ == \"push-and-email\" || @ == \"push\" || @ == \"email\" || @ == \"app\"))')"
         },
         "notification_preferences_quiet_hours": {
           "name": "notification_preferences_quiet_hours",

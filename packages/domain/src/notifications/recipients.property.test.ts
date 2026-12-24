@@ -33,6 +33,9 @@ const event: fc.Arbitrary<NotificationEvent> = fc.oneof(
   fc
     .subarray(['a', 'b', 'c', 'd', 'e', 'f'])
     .map((ids) => ({ kind: 'guardianship.ended' as const, guardians: new Set(ids) })),
+  fc
+    .subarray(['a', 'b', 'c', 'd', 'e', 'f'])
+    .map((ids) => ({ kind: 'member.came-of-age' as const, guardians: new Set(ids) })),
   id.map((member) => ({ kind: 'head.proposed' as const, member })),
   fc.constant({ kind: 'deletion.started' as const }),
   fc.constant({ kind: 'deletion.restored' as const }),

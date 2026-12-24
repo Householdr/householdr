@@ -148,7 +148,8 @@ export async function resumeInHouseholds(
 /**
  * Settles the time household `householdId` was paused, if it is, right before someone can run it
  * again: its days count as the household being away, so no balance changes for them (ADR-0018 §8,
- * clarifications; `countAsAway`). It takes the planning lock, which its caller's change needs as well.
+ * clarifications; `countAsAway`). It takes the planning lock, which its caller's change needs as
+ * well.
  */
 export async function endPause(tx: Transaction, householdId: string, clock: Clock) {
   const planning = await planningOf(tx, { lock: true });

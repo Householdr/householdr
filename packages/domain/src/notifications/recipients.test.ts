@@ -68,6 +68,12 @@ describe('recipients (ADR-0014 §2)', () => {
     }
   });
 
+  it('tells the heads and the guardians, each once, that a child turned 18', () => {
+    const guardians = new Set(['robin', 'alex']);
+    const event = { kind: 'member.came-of-age', guardians } as const;
+    expect(recipients(event, household, undefined).sort()).toEqual(['alex', 'robin', 'sam']);
+  });
+
   it('tells only the adult a head asks to become head', () => {
     expect(recipients({ kind: 'head.proposed', member: 'alex' }, household, undefined)).toEqual([
       'alex',

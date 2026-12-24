@@ -30,6 +30,7 @@ const formValues = ({ channels, quietHours, emailFallback, version }: SavedPrefe
   swaps: channels.swaps,
   'plan.drafted': channels['plan.drafted'],
   head: channels.head,
+  'came-of-age': channels['came-of-age'],
   quietStart: quietHours.start.toString({ smallestUnit: 'minute' }),
   quietEnd: quietHours.end.toString({ smallestUnit: 'minute' }),
   emailFallback,
@@ -68,6 +69,7 @@ export const actions = {
       swaps: text(form.get('swaps')),
       'plan.drafted': text(form.get('plan.drafted')),
       head: text(form.get('head')),
+      'came-of-age': text(form.get('came-of-age')),
       quietStart: text(form.get('quietStart')),
       quietEnd: text(form.get('quietEnd')),
       // A ticked checkbox sends `on`; one left empty sends nothing.
