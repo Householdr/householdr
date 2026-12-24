@@ -47,7 +47,7 @@ describe('deleteExpiredInvitations (ADR-0012 §5)', () => {
     const later = await invited(ash, 'Kim', before.add({ seconds: 1 }));
     const works = await invited(ash, 'Lou', now.add(week));
     await invited(birch, 'Noa', before);
-    await birch.inIt((tx) => closeHousehold(tx, now));
+    await birch.inIt((tx) => closeHousehold(tx, now, null));
 
     const work = { db, clock: ash.clock, logger: recordingLogger() };
     expect(await deleteExpiredInvitations(work)).toBe(2);

@@ -9,7 +9,7 @@ import {
   type Clock,
   type TemplateName,
 } from '@householdr/application';
-import { accountHouseholds, type Database } from '@householdr/db';
+import { accountHouseholds, type Database, type JobQueue } from '@householdr/db';
 import * as v from 'valibot';
 import { holdForDeletion } from './account-deletion';
 import { theAccount } from './suspension';
@@ -21,6 +21,11 @@ import { theAccount } from './suspension';
 interface RightsContext {
   db: Database;
   clock: Clock;
+}
+
+/** What ending a membership needs besides: a household that closes tells its members (ADR-0035). */
+interface EndingContext extends RightsContext {
+  queue: JobQueue;
 }
 
 interface Ending {
@@ -86,7 +91,7 @@ async function leaving({ db, clock }: RightsContext, account: string, household:
 
 /** Leaves the household in `input` for the suspended account it names. */
 export async function leaveForSuspended(
-  context: RightsContext,
+  context: EndingContext,
   input: { account?: string; email?: string; household?: string },
   { shownAs, preview }: Ending,
 ): Promise<EndingResult> {
@@ -110,7 +115,7 @@ export async function leaveForSuspended(
 
 /** Deletes the suspended account that `input` names. */
 export async function deleteForSuspended(
-  context: RightsContext,
+  context: EndingContext,
   input: unknown,
   { shownAs, preview }: Ending,
 ): Promise<EndingResult> {

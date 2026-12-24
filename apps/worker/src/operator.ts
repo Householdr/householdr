@@ -7,8 +7,10 @@ import {
   closePausedHousehold,
   connect,
   inviteHeadAgain,
+  jobQueue,
   type Clock,
   type Database,
+  type JobQueue,
 } from '@householdr/application';
 import {
   deleteForSuspended,
@@ -40,11 +42,15 @@ interface Answer {
 
 const refused = (...lines: string[]): Answer => ({ ok: false, lines });
 
-/** What the commands need: `origin` is the app's own address, for the links they make. */
+/**
+ * What the commands need: `origin` is the app's own address, for the links they make, and `queue` tells
+ * the members of a household that closes (ADR-0035).
+ */
 interface OperatorContext {
   db: Database;
   clock: Clock;
   origin: string;
+  queue: JobQueue;
 }
 
 /** Runs the command in `args`, as typed after the program's name. */
@@ -210,14 +216,17 @@ async function main(args: string[], env: Record<string, string | undefined>) {
   const origin = env.ORIGIN;
   if (!url || !origin) throw new Error('Set DATABASE_URL and ORIGIN (.env.example).');
   const { db, close } = await connect(url, () => undefined);
+  const queue = jobQueue(db, { onError: () => undefined });
   try {
-    const answer = await operate({ db, clock: systemClock, origin }, args);
+    await queue.start();
+    const answer = await operate({ db, clock: systemClock, origin, queue }, args);
     // A refusal apart, so that it never ends up in the file `data` is sent to.
     const output = answer.ok ? process.stdout : process.stderr;
     // Fails when it can't be written, so that part of a file never passes for all of it.
     await promisify<string>(output.write.bind(output))(`${answer.lines.join('\n')}\n`);
     return answer.ok;
   } finally {
+    await queue.stop({ graceful: false });
     await close();
   }
 }

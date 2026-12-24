@@ -3091,7 +3091,7 @@
     "needsReview": ["nl"]
   },
   "leave.intro-closes": {
-    "note": "The same for the last adult with an account, under the warning that leaving closes the household (leave.last-adult): nobody is sent or shown any message (ADR-0018 §2, clarification).",
+    "note": "The same for the last adult with an account, under the warning that leaving closes the household (leave.last-adult), with who is told of that (ADR-0035).",
     "needsReview": ["nl"]
   },
   "leave.history": {
@@ -5784,6 +5784,26 @@
   },
   "email.household-inactive.nothing": {
     "note": "Last line of the household-inactive e-mail: if the household isn't needed, there is nothing to do.",
+    "needsReview": ["nl"]
+  },
+  "email.household-closed.subject": {
+    "note": "Subject of the e-mail that tells a member their household closed, a day later (ADR-0035). Without the household's name, as an e-mail can show on a locked screen.",
+    "needsReview": ["nl"]
+  },
+  "email.household-closed.done": {
+    "note": "First paragraph of the household-closed e-mail. Never who closed it or why. Plain enough for a child of 13. {household} is its name, {day} the day it is deleted, such as “12 October 2026”.",
+    "needsReview": ["nl"]
+  },
+  "email.household-closed.data": {
+    "note": "Second paragraph of the household-closed e-mail. “Until then” is the day in the first.",
+    "needsReview": ["nl"]
+  },
+  "email.household-closed.action": {
+    "note": "Link in the household-closed e-mail, to the page of the member's own account.",
+    "needsReview": ["nl"]
+  },
+  "email.household-closed.restorable": {
+    "note": "Last paragraph of the household-closed e-mail, only where a head can still restore the household. “That day” is the day in the first paragraph.",
     "needsReview": ["nl"]
   },
   "activity.account-unlinked": {

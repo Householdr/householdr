@@ -261,7 +261,7 @@ test('the last adult with an account is told that leaving closes the household, 
     page.getByText('You’re the only adult with an account in the household'),
   ).toBeVisible();
   await expect(
-    page.getByText('without giving a reason. Nobody gets a message about it.'),
+    page.getByText('an e-mail saying that the household has closed, but not who closed it or why.'),
   ).toBeVisible();
   await expect(page.getByText('You can’t undo this.')).toBeVisible();
   await expect(page.getByText('notice in the app')).toHaveCount(0);

@@ -5,7 +5,7 @@ import * as v from 'valibot';
 import { memberWaits, type RecoveryWaits } from '../accounts/recovery-wait';
 import { notifyHeadRole } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
-import { closeHousehold, closesWithout } from './closing';
+import { closeHousehold, closesWithout, type TellingContext } from './closing';
 import { becomeAdult, isHeadNow } from './head-proposals';
 import type { RemovingContext } from './remove-member';
 import { isLastHead, successors } from './succession';
@@ -96,7 +96,10 @@ type StepDownResult =
  * head asked before. It needs a recent sign-in, as handing over the role does (ADR-0010 §6), and
  * isn't logged, as it takes power from nobody else.
  */
-export async function stepDown(context: RemovingContext, input: unknown): Promise<StepDownResult> {
+export async function stepDown(
+  context: RemovingContext & TellingContext,
+  input: unknown,
+): Promise<StepDownResult> {
   const self = context.member;
   if (!can(self, { action: 'member.stepDown', member: self })) {
     return { ok: false, error: 'not-allowed' };
@@ -116,7 +119,7 @@ export async function stepDown(context: RemovingContext, input: unknown): Promis
     if (outcome !== 'successor') {
       await becomeAdult(tx, self.id);
       if (outcome === 'at once') return { ok: true, waits: false };
-      await closeHousehold(tx, context.clock.now());
+      await closeHousehold(tx, context.clock.now(), { queue: context.queue, by: self.id });
       return { ok: true, waits: false, closed: true };
     }
     if (!self.twoFactor) return { ok: false, error: 'not-allowed' };

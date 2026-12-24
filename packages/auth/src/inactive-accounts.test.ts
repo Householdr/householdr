@@ -8,6 +8,7 @@ import {
   members,
   plans,
   type JobQueue,
+  type Jobs,
 } from '@householdr/db';
 import { eq, isNotNull } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -276,6 +277,7 @@ describe('deleting an unused account (ADR-0012 §5, clarifications)', () => {
   it('closes a household nobody else can open, and one that fails keeps no other waiting', async () => {
     const [robin, noor] = [await unused(), await unused()];
     const householdId = await founding(robin.email);
+    await addTestChild(context.auth, context.db, householdId);
     const broken = await founding(noor.email);
     await inHousehold(context.db, broken, (tx) =>
       tx.update(households).set({ timeZone: 'Nowhere/None' }),
@@ -288,5 +290,9 @@ describe('deleting an unused account (ADR-0012 §5, clarifications)', () => {
     expect(await isThere(robin.id)).toBe(false);
     const [row] = await inHousehold(context.db, householdId, (tx) => tx.select().from(households));
     expect(row?.closedAt).not.toBeNull();
+    // Mia, a child in it, is told a day later (ADR-0035).
+    const telling = await queue.findJobs<Jobs['household-closed-email']>('household-closed-email');
+    const closedAt = row?.closedAt?.toISOString();
+    expect(telling.map(({ data }) => data)).toMatchObject([{ household: householdId, closedAt }]);
   });
 });

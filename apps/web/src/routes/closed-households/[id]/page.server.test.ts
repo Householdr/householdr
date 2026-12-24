@@ -23,7 +23,7 @@ const newAccount = () =>
 
 /** Ash Lane, closed by its only head, whose account has two factors unless told otherwise. */
 const closed = async (twoFactor = true) => {
-  const { db, clock } = test.context;
+  const { db, clock, queue } = test.context;
   const accountId = await newAccount();
   const created = await createHousehold(
     {
@@ -46,7 +46,7 @@ const closed = async (twoFactor = true) => {
   const member = await membership(test.context, accountId, householdId);
   if (!member) throw new Error('Not a member');
   const head = { ...member, twoFactor: true };
-  const context = { db, clock, householdId, member: head, recentSignIn: true };
+  const context = { db, clock, queue, householdId, member: head, recentSignIn: true };
   expect(await agreeToDeletion(context, { step: 'start-closes' })).toMatchObject({ closed: true });
   await db.$client.query('update auth.accounts set two_factor_enabled = $1 where id = $2', [
     twoFactor,

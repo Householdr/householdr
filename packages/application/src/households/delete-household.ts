@@ -11,7 +11,7 @@ import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { notifyDeletion } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
-import { cancelDeletion, closeHousehold, headsOf, isClosed } from './closing';
+import { cancelDeletion, closeHousehold, headsOf, isClosed, type TellingContext } from './closing';
 import type { HouseholdContext } from './context';
 import { isHeadNow } from './head-proposals';
 import type { RemovingContext } from './remove-member';
@@ -118,7 +118,7 @@ type AgreeToDeletionResult =
  * nothing. Agreeing again changes nothing (CODE-19).
  */
 export async function agreeToDeletion(
-  context: RemovingContext,
+  context: RemovingContext & TellingContext,
   input: unknown,
 ): Promise<AgreeToDeletionResult> {
   const self = context.member;
@@ -138,7 +138,7 @@ export async function agreeToDeletion(
       await log(tx, context, started ? 'deletion.confirmed' : 'deletion.started');
       const at = context.clock.now();
       const closed = step === 'start-closes' || step === 'confirm-closes';
-      if (closed) await closeHousehold(tx, at);
+      if (closed) await closeHousehold(tx, at, { queue: context.queue, by: self.id });
       else if (!started) {
         await notifyDeletion(tx, 'deletion.started', {
           householdId: context.householdId,

@@ -78,6 +78,10 @@ export {
 } from './households/suspension';
 export { closePausedHousehold, inviteHeadAgain } from './households/paused-households';
 export { deleteClosedHouseholds } from './households/closed-households';
+export {
+  householdClosedEmail,
+  type HouseholdClosedEmail,
+} from './households/household-closed-email';
 export { makeGrownChildrenAdults } from './households/coming-of-age';
 export { deleteExpiredConsents } from './households/expired-consents';
 export { deleteExpiredInvitations } from './households/expired-invitations';
