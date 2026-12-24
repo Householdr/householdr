@@ -175,7 +175,7 @@ for (const javaScriptEnabled of [true, false]) {
       account,
     }, testInfo) => {
       const { id, link } = await inviteKim(page, accounts, account);
-      // A page that follows what others change would show who joined by itself (ADR-0019 §1).
+      // Live updates are off, so nothing loads the page in between and shows who joined (ADR-0019 §1).
       await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
       await page.goto(`/households/${id}`);
       const sam = { email: `${testInfo.testId}-sam@example.org`, password };

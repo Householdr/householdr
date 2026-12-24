@@ -50,7 +50,7 @@
         text: m['recovery-codes.continue'](),
       }}
     />
-  {:else if data.invitation}
+  {:else if data.invitation && form?.error !== 'expired'}
     <h1 class="text-2xl font-semibold wrap-break-word">
       {m['invitation.title']({ household: data.invitation.household })}
     </h1>

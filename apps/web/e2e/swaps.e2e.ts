@@ -100,7 +100,7 @@ for (const javaScriptEnabled of [true, false]) {
       accounts,
       account,
     }, testInfo) => {
-      // A page that follows what others change would drop the swap by itself (ADR-0019 §1).
+      // Live updates are off, so nothing loads the page in between and drops the swap (ADR-0019 §1).
       await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
