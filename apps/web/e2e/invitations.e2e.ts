@@ -251,7 +251,7 @@ test('a child from the consent age joins with an account of their own, and their
   await accounts.add(other);
   const theirs = await someoneElse(browser);
   await forceFlags(theirs.context(), baseURL, withChildren);
-  await signIn(theirs, other);
+  await signIn(theirs, other, '/');
   await theirs.goto(link);
   await theirs.getByRole('button', { name: 'Join the household' }).click();
   const summary = theirs.getByRole('region', { name: 'Joining didn’t work' });
