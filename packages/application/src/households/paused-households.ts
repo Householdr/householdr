@@ -12,7 +12,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import * as v from 'valibot';
 import { accountNamed, isAccountNamed } from '../accounts/named-account';
 import type { Clock } from '../ports';
-import { closeHousehold } from './end-own-membership';
+import { closeHousehold } from './closing';
 import { makeInvitation } from './invitations';
 import { pausedSince } from './suspension';
 

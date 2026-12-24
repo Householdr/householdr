@@ -14,7 +14,7 @@ import { householdNotifications } from '../notifications/household-notifications
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { recordingLogger, settableClock } from '../testing';
+import { lockWaits, recordingLogger, settableClock } from '../testing';
 import { makeGrownChildrenAdults } from './coming-of-age';
 import { correctProfile } from './correct-profile';
 
@@ -253,6 +253,18 @@ describe('a child who turns 18 at the same moment as something else (TEST-10)', 
     await Promise.all([run('2026-10-08T08:00:00Z'), run('2026-10-08T08:00:00Z')]);
     expect(await kimNow(h)).toEqual(adult);
     expect(await told(h)).toHaveLength(2);
+  });
+
+  it('stays as they are when the household closes', async () => {
+    const h = await withKim('2008-10-08');
+    let running!: Promise<unknown>;
+    await h.inIt(async (tx) => {
+      await tx.update(households).set({ closedAt: new Date('2026-10-08T08:00:00Z') });
+      running = run('2026-10-08T08:00:00Z');
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+    });
+    await running;
+    expect(await kimNow(h)).toEqual(child('2008-10-08'));
   });
 
   it('becomes an adult once when a head makes the change too', async () => {

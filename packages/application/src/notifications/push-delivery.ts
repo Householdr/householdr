@@ -17,8 +17,7 @@ import {
 import {
   channelsFor,
   isTooLate,
-  categoryOf,
-  isChosen,
+  choiceFor,
   pushTime,
   reminderPush,
   type QuietHours,
@@ -169,9 +168,7 @@ export async function preparePush(
     if (
       !context.pushOffered ||
       !context.flags.isOn('push-notifications') ||
-      !isReleased(row.kind, context.flags) ||
-      // One the catalogue keeps in the app is never pushed (ADR-0018 §8).
-      !isChosen(row.kind)
+      !isReleased(row.kind, context.flags)
     ) {
       await noPush(tx, job.notification);
       return null;
@@ -179,7 +176,7 @@ export async function preparePush(
     const preferences = await savedOf(tx, row.account);
     const targets = await workingPush(tx, row.account, now);
     const { push } = channelsFor(row.kind, {
-      choice: preferences.channels[categoryOf(row.kind)],
+      choice: choiceFor(row.kind, preferences.channels),
       child: row.role === 'child',
       hasPush: targets.length > 0,
       emailFallback: preferences.emailFallback,

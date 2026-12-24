@@ -22,6 +22,8 @@ interface LeaveData {
   name: string;
   /** For the last head, who can become head, longest in the household first; null otherwise. */
   successors: { id: string; name: string }[] | null;
+  /** What leaving does to the household, as `leaveOptions` says it. */
+  expected: string;
   support: SupportService | null;
 }
 
@@ -57,7 +59,8 @@ export function useLeave(data: () => LeaveData) {
     ];
   });
   const intro = $derived.by(() => {
-    const list = data().successors;
+    const { successors: list, expected } = data();
+    if (expected === 'agreed') return m['leave.intro-agreed']();
     if (!list) return m['leave.intro']();
     return list.length === 0 ? m['leave.intro-closes']() : m['leave.intro-last-head']();
   });
@@ -94,6 +97,13 @@ export function useLeave(data: () => LeaveData) {
      */
     get closes() {
       return data().successors?.length === 0;
+    },
+    /**
+     * Whether leaving closes the household as every other head agreed to delete it, who can still
+     * restore it (ADR-0012 §6, clarification).
+     */
+    get agreed() {
+      return data().expected === 'agreed';
     },
     /** What leaving does, and who gets to know of it. */
     get intro() {

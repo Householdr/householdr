@@ -13,7 +13,7 @@ const problems: Record<StepDownProblem, () => string> = {
 
 /** What the page for stepping down needs from its data. */
 interface StepDownData {
-  expected: 'at once' | 'successor';
+  expected: 'at once' | 'closes' | 'successor';
   successors: { id: string; name: string }[];
   needsTwoFactors: boolean;
   confirm: boolean;

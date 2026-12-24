@@ -19,6 +19,7 @@ import { householdDate, planWeek } from '@householdr/domain';
 import { and, eq, gt, isNull, lte, max, ne, sql } from 'drizzle-orm';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
+import { cancelDeletion } from './closing';
 import { isCurrentMember } from './former-members';
 import { becomeAdult, becomeHead } from './head-proposals';
 import { successors } from './succession';
@@ -70,8 +71,8 @@ export async function passHeadRole(tx: Transaction, householdId: string, clock: 
 
 /**
  * What suspending `accountId`, which its caller did in `tx`, does in its households (ADR-0018 §8,
- * clarifications): the head role passes on, and the open invitations of each household it headed or
- * that is paused now stop working.
+ * clarifications): a deletion of a household it heads is cancelled, the head role passes on, and the
+ * open invitations of each household it headed or that is paused now stop working.
  */
 export async function suspendInHouseholds(
   tx: Transaction,
@@ -93,6 +94,9 @@ export async function suspendInHouseholds(
           .select({ role: members.role })
           .from(members)
           .where(eq(members.accountId, accountId));
+        // Only what a head does closes a household, so the others start again (ADR-0012 §6,
+        // clarification).
+        if (self?.role === 'head') await cancelDeletion(inIt);
         const newHead = await passHeadRole(inIt, household, clock);
         const paused = await householdPaused(inIt, household);
         if (paused || self?.role === 'head') await inIt.delete(invitations);
@@ -165,6 +169,7 @@ export async function endPause(tx: Transaction, householdId: string, clock: Cloc
     .set({
       memberId: null,
       cost: null,
+      chargedCost: null,
       reason: null,
       unassignedCause: 'nobody eligible',
       version: sql`${assignments.version} + 1`,

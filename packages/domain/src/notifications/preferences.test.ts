@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   areQuietHours,
   categoryOf,
+  choiceFor,
   channelsWith,
   defaultPreferences,
   isChosen,
@@ -49,6 +50,14 @@ describe('categoryOf (ADR-0014 §2, §3)', () => {
     expect(isChosen('membership.ended')).toBe(false);
     expect(isChosen('guardianship.ended')).toBe(false);
     expect(isChosen('plan.changed')).toBe(true);
+  });
+
+  it('always pushes and e-mails that the household is being deleted (ADR-0012 §6)', () => {
+    const { channels } = defaultPreferences;
+    expect(isChosen('deletion.started')).toBe(false);
+    expect(choiceFor('deletion.started', { ...channels, head: 'app' })).toBe('push-and-email');
+    expect(choiceFor('membership.ended', channels)).toBe('app');
+    expect(choiceFor('head.named', { ...channels, head: 'email' })).toBe('email');
   });
 
   it('lists every category with a default, in the catalogue’s order', () => {
