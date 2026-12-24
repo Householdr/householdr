@@ -5669,5 +5669,45 @@
   "approve-device.childs": {
     "note": "In place of the button that approves, for someone who can approve for no child, when a child's device asked (ADR-0010 §4). The quoted words are those of the link on the sign-in page.",
     "needsReview": ["nl"]
+  },
+  "children.page-title": {
+    "note": "Page title of a guardian's page with their children's devices and passkeys.",
+    "needsReview": ["nl"]
+  },
+  "children.title": {
+    "note": "Heading of that page, and the link to it on the security page.",
+    "needsReview": ["nl"]
+  },
+  "children.intro": {
+    "note": "Above the children, each with their devices and passkeys (ADR-0018 §6).",
+    "needsReview": ["nl"]
+  },
+  "children.signed-in-today": {
+    "note": "Below a child's device: when it signed in, never when it was last used.",
+    "needsReview": ["nl"]
+  },
+  "children.signed-in-days": {
+    "note": "Below a child's device: when it signed in, never when it was last used.",
+    "needsReview": ["nl"]
+  },
+  "children.no-devices": {
+    "note": "For a child who has an account but no device signed in.",
+    "needsReview": ["nl"]
+  },
+  "children.passkeys-intro": {
+    "note": "Above a child's passkeys, for a guardian.",
+    "needsReview": ["nl"]
+  },
+  "children.none": {
+    "note": "For someone who guards no child with an account.",
+    "needsReview": ["nl"]
+  },
+  "children.two-factors": {
+    "note": "For a guardian whose account has no two factors (ADR-0010 §3), above a link to the security page.",
+    "needsReview": ["nl"]
+  },
+  "security.children-intro": {
+    "note": "On the security page of a guardian, above the link to children.title. Also advice after a recovery.",
+    "needsReview": ["nl"]
   }
 }

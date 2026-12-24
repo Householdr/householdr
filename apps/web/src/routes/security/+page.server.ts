@@ -1,3 +1,4 @@
+import { managedChildrenOf } from '@householdr/application';
 import {
   accountAddress,
   accountHasPassword,
@@ -26,6 +27,7 @@ import {
 import { error, fail, redirect } from '@sveltejs/kit';
 import { addingPasskeyCookie } from '#lib/server/adding-passkey.js';
 import { authContext } from '#lib/server/auth.js';
+import { daysSince } from '#lib/server/days-since.js';
 import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
 import { passkeysSession } from '#lib/server/passkeys.js';
 import { qrCode } from '#lib/server/qr-code.js';
@@ -60,10 +62,6 @@ function formSession(locals: App.Locals): Session {
   if (!locals.session) error(401);
   return locals.session;
 }
-
-/** Whole days since `then`, so the page needs no time zone. */
-const daysSince = (now: Temporal.Instant, then: Temporal.Instant) =>
-  Math.floor(now.since(then).total('hours') / 24);
 
 /** The account's passkeys as the page lists them, named after their device (ADR-0010 §2). */
 const listed = (passkeys: Awaited<ReturnType<typeof accountPasskeys>>, now: Temporal.Instant) =>
@@ -110,6 +108,10 @@ export const load = (async ({ locals, url }) => {
     passkeys,
     // A managed account's guardians approve its devices (ADR-0010 §7).
     mayApprove: await mayApproveDevices(context, session),
+    // Whether they guard children with an account, whose devices have a page of their own.
+    guards:
+      locals.flags['children-accounts'] &&
+      (await managedChildrenOf(context, session.accountId)).length > 0,
     // Whether the account has a password to change, or can add one (ADR-0010 §2), and the address
     // it signs in with, for password managers to save it under (UI-14); no address of a managed
     // account, which has neither (§7).

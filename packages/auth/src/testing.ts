@@ -407,6 +407,25 @@ export async function testAccounts(url: string) {
           .values({ householdId, memberId: child.id, accountId: account.id });
       });
     },
+    /**
+     * Makes the managed account of a child, Mia, guarded by the account at `guardian` (ADR-0010 §7),
+     * with a passkey, and signs it in on a device named `browser` on Android for each of `browsers`.
+     */
+    addChildAccount: async (guardian: string, browsers: readonly string[]) => {
+      const [account] = await db
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(eq(accounts.email, guardian));
+      if (!account) throw new Error('No such account');
+      const child = await managedTestAccount(db, { guardians: [account.id] });
+      for (const browser of browsers) {
+        const { session } = await testSessionOf(auth, child);
+        await db
+          .update(sessions)
+          .set({ browser, system: 'Android' })
+          .where(eq(sessions.id, session.id));
+      }
+    },
     /** Sets the share of the account at `email` in household `householdId`, in percent. */
     setShare: async (householdId: string, email: string, percent: number) => {
       const account = db

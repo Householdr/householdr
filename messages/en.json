@@ -1929,5 +1929,24 @@
   "how-it-works.child-privacy": "The app keeps things like your name, your birthday, your tasks and your answers. Everyone at home can see the plan and what you did. There are no ads.",
   "how-it-works.child-install": "Want reminders? Ask a grown-up to put Householdr on your home screen.",
   "approve-device.no-consent": "Tick the box to agree to the child’s own device and account. Without it, the device can’t be approved.",
-  "approve-device.childs": "This device asked for a parent, to sign in a child. Only a parent or guardian of that child in Householdr can approve it. Is it your own device? Then choose “Sign in with another device” on it."
+  "approve-device.childs": "This device asked for a parent, to sign in a child. Only a parent or guardian of that child in Householdr can approve it. Is it your own device? Then choose “Sign in with another device” on it.",
+  "children.page-title": "Your children’s devices · Householdr",
+  "children.title": "Your children’s devices",
+  "children.intro": "Every parent or guardian of a child sees the same devices here, and can sign them out.",
+  "children.signed-in-today": "Signed in in the last 24 hours",
+  "children.signed-in-days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Signed in {count} day ago",
+        "countPlural=other": "Signed in {count} days ago"
+      }
+    }
+  ],
+  "children.no-devices": "Not signed in on any device.",
+  "children.passkeys-intro": "A device with a passkey can sign in again by itself. Is it lost? Sign it out, and remove its passkey too.",
+  "children.none": "None of your children has a device of their own in Householdr yet. When you approve their first one, it shows here.",
+  "children.two-factors": "To see your children’s devices and sign them out, first add a passkey or turn on two-factor authentication.",
+  "security.children-intro": "Your children’s devices stay signed in when you sign out your own. If someone else used your account, check those too."
 }

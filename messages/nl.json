@@ -1929,5 +1929,24 @@
   "how-it-works.child-privacy": "De app bewaart dingen zoals je naam, je verjaardag, je taken en je antwoorden. Iedereen thuis kan de planning zien en wat jij deed. Er is geen reclame.",
   "how-it-works.child-install": "Wil je herinneringen? Vraag een volwassene om Householdr op je beginscherm te zetten.",
   "approve-device.no-consent": "Vink het vakje aan om akkoord te gaan met een eigen apparaat en account voor het kind. Anders kan het apparaat niet worden goedgekeurd.",
-  "approve-device.childs": "Dit apparaat vroeg om een ouder, om een kind te laten inloggen. Alleen een ouder of voogd van dat kind in Householdr kan het goedkeuren. Is het je eigen apparaat? Kies er dan “Inloggen met een ander apparaat” op."
+  "approve-device.childs": "Dit apparaat vroeg om een ouder, om een kind te laten inloggen. Alleen een ouder of voogd van dat kind in Householdr kan het goedkeuren. Is het je eigen apparaat? Kies er dan “Inloggen met een ander apparaat” op.",
+  "children.page-title": "De apparaten van je kinderen · Householdr",
+  "children.title": "De apparaten van je kinderen",
+  "children.intro": "Elke ouder of voogd van een kind ziet hier dezelfde apparaten en kan ze uitloggen.",
+  "children.signed-in-today": "Ingelogd in de laatste 24 uur",
+  "children.signed-in-days": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} dag geleden ingelogd",
+        "countPlural=other": "{count} dagen geleden ingelogd"
+      }
+    }
+  ],
+  "children.no-devices": "Op geen enkel apparaat ingelogd.",
+  "children.passkeys-intro": "Een apparaat met een passkey kan zelf opnieuw inloggen. Is het kwijt? Log het dan uit en verwijder ook de passkey ervan.",
+  "children.none": "Nog geen van je kinderen heeft een eigen apparaat in Householdr. Keur je het eerste goed, dan staat het hier.",
+  "children.two-factors": "Voeg eerst een passkey toe of zet tweestapsverificatie aan. Dan kun je de apparaten van je kinderen zien en uitloggen.",
+  "security.children-intro": "De apparaten van je kinderen blijven ingelogd als je je eigen apparaten uitlogt. Heeft iemand anders je account gebruikt? Controleer ze dan ook."
 }

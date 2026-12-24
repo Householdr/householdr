@@ -35,6 +35,24 @@ const withoutAccount = and(
 );
 
 /**
+ * The children whose managed account `account` guards (ADR-0010 §9), by name, whether or not it may
+ * act for them now, which waits for two factors (§3).
+ */
+export async function managedChildrenOf(
+  { db }: Pick<HouseholdsContext, 'db'>,
+  account: string,
+): Promise<{ id: string; name: string }[]> {
+  const children = await db
+    .select({ id: accounts.id, name: accounts.name })
+    .from(accountGuardians)
+    .innerJoin(accounts, eq(accounts.id, accountGuardians.childId))
+    .where(and(eq(accountGuardians.guardianId, account), accounts.managed));
+  return children.sort(byName);
+}
+
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+
+/**
  * The children `account` may sign a device in for: none without two factors, or for 7 days after a
  * recovery with a code (ADR-0010 §3, ADR-0030 §2).
  */
@@ -43,11 +61,7 @@ export async function childrenToSignIn(
   account: string,
 ): Promise<ChildrenToSignIn> {
   if (!(await hasHeadPowers(context, account))) return { accounts: [], profiles: [] };
-  const guarded = await context.db
-    .select({ id: accounts.id, name: accounts.name })
-    .from(accountGuardians)
-    .innerJoin(accounts, eq(accounts.id, accountGuardians.childId))
-    .where(and(eq(accountGuardians.guardianId, account), accounts.managed));
+  const guarded = await managedChildrenOf(context, account);
   const profiles = await Promise.all(
     (await accountHouseholds(context.db, account)).map((household) =>
       inHousehold(context.db, household, async (tx) => {
@@ -66,8 +80,7 @@ export async function childrenToSignIn(
       }),
     ),
   );
-  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-  return { accounts: guarded.sort(byName), profiles: profiles.flat().sort(byName) };
+  return { accounts: guarded, profiles: profiles.flat().sort(byName) };
 }
 
 /** The member `account` is a head as in the household of `tx`, unless that is closed. */

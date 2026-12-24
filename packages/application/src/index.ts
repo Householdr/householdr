@@ -122,6 +122,7 @@ export { accountNamed, isAccountNamed } from './accounts/named-account';
 export { accountOf, canForGuarded, canForOwnAccount } from './accounts/account';
 export {
   childrenToSignIn,
+  managedChildrenOf,
   setUpManagedAccount,
   type ChildrenToSignIn,
   type ManagedAccountContext,

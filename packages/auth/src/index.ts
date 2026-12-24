@@ -35,6 +35,12 @@ export {
   findAskingDevice,
   type AskingDevice,
 } from './device-sign-in';
+export {
+  guardedChildren,
+  removeChildsPasskey,
+  signOutChildsDevice,
+  type GuardedChangeResult,
+} from './guarded-children';
 export { forgetOldBrowsers } from './known-browsers';
 export { factorChallenge, type Factor, type FactorChange, type FactorFailure } from './factor';
 export { confirmWithPasskey, passkeyChallenge, signInWithPasskey } from './passkey-sign-in';

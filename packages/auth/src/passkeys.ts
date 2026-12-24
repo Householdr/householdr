@@ -307,7 +307,7 @@ export async function addPasskey(
 }
 
 /** What the form to remove a passkey sends (CODE-12). */
-const passkeyToRemove = v.object({ passkey: v.pipe(v.string(), v.uuid()) });
+export const passkeyToRemove = v.object({ passkey: v.pipe(v.string(), v.uuid()) });
 
 type RemovePasskeyResult =
   | { ok: true }
