@@ -97,6 +97,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
       own: true,
       deletable: false,
       deviceToSetUp: false,
+      hasConsentAge: false,
     });
     expect(await sent(locals, robin, { name: 'Rob', version: '1' })).toEqual({ saved: true });
     expect(await opened(locals, robin)).toMatchObject({ profile: { name: 'Rob', version: 2 } });
@@ -136,9 +137,24 @@ describe('correcting a profile (ADR-0012 §6)', () => {
       { name: 'Kim', birthDate: '2016-03-01', consent: true },
     );
     if (!kim.ok) throw new Error('No Kim');
+    const ofAge = clock
+      .now()
+      .toZonedDateTimeISO('UTC')
+      .subtract({ years: 17 })
+      .toPlainDate()
+      .toString();
     const released = { ...locals, flags: { 'children-accounts': true } };
     expect(await opened(released, kim.memberId)).toMatchObject({ deviceToSetUp: true });
     expect(await opened(released, sam)).toMatchObject({ deviceToSetUp: false });
+    // From the consent age, it says why not (§9).
+    const lee = await addChild(
+      { db, clock, ...locals.membership, consentText: { text: 'I agree.', language: 'en' } },
+      { name: 'Lee', birthDate: ofAge, consent: true },
+    );
+    if (!lee.ok) throw new Error('No Lee');
+    const nothingToSetUp = { deviceToSetUp: false, hasConsentAge: true };
+    expect(await opened(released, lee.memberId)).toMatchObject(nothingToSetUp);
+    expect(await opened(locals, lee.memberId)).toMatchObject({ hasConsentAge: false });
     expect(await opened(locals, kim.memberId)).toMatchObject({ deviceToSetUp: false });
     await guardedByAnother(householdId, kim.memberId);
     expect(await opened(released, kim.memberId)).toMatchObject({ deviceToSetUp: false });

@@ -28,18 +28,23 @@ async function approver(locals: App.Locals) {
 /** Whose device was approved, for what the page says then. */
 const approvedFor = ['own', 'child'] as const;
 
-/** The children the approver may choose, each with what the form sends for them; null for none. */
+/**
+ * The children the approver may choose, each with what the form sends for them, null for none; and
+ * the names of those who have the consent age, so nobody makes an account for them (ADR-0010 §9).
+ */
 async function childrenOf(locals: App.Locals, { accountId }: Session) {
-  if (!locals.flags['children-accounts']) return null;
-  const { accounts, profiles } = await childrenToSignIn(await authContext(), accountId);
-  if (accounts.length + profiles.length === 0) return null;
-  return {
+  if (!locals.flags['children-accounts']) return { children: null, ofAge: [] };
+  const { accounts, profiles, ofAge } = await childrenToSignIn(await authContext(), accountId);
+  const names = ofAge.map(({ name }) => name);
+  if (accounts.length + profiles.length === 0) return { children: null, ofAge: names };
+  const children = {
     accounts: accounts.map(({ id, name }) => ({ value: `child:${id}`, name })),
     // These get their account with it, with the approver's consent (ADR-0010 §9).
     profiles: profiles.map(({ household, householdName, member, name }) => ({
       ...{ value: `profile:${household}:${member}`, name, household: householdName },
     })),
   };
+  return { children, ofAge: names };
 }
 
 /** The device that waits with the code in the cookie, from the link or typed on the page, if any. */
@@ -70,7 +75,7 @@ export const load = (async (event) => {
   return {
     ...(await asking(event)),
     account: await accountLabel(context, session),
-    children: await childrenOf(event.locals, session),
+    ...(await childrenOf(event.locals, session)),
     // An older sign-in confirms it's you first (ADR-0010 §6).
     confirm: !(await signedInRecently(context, session)),
     waitDays: await recoveryWaitDays(event.locals),

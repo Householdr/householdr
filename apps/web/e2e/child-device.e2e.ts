@@ -17,6 +17,20 @@ const flags = {
   'children-accounts': true,
 };
 
+/** Whether nothing sticks out of the right side of `shown`, with text at both sizes. */
+const fits = async (shown: Page, state: string) => {
+  for (const size of ['100%', '200%']) {
+    const [content, width] = await shown.evaluate((fontSize) => {
+      const root = document.documentElement;
+      root.style.fontSize = fontSize;
+      const widths = [root.scrollWidth, root.clientWidth] as const;
+      root.style.fontSize = '';
+      return widths;
+    }, size);
+    expect(content, `${state}, text at ${size}`).toBeLessThanOrEqual(width);
+  }
+};
+
 for (const javaScriptEnabled of [true, false]) {
   test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
     test.use({ javaScriptEnabled });
@@ -113,6 +127,44 @@ test('someone who guards no child can’t approve a child’s device, and reads 
   await tablet.close();
 });
 
+test('a guardian reads why there is no account to make for a child of the consent age (§9, UI-7)', async ({
+  page,
+  context,
+  baseURL,
+  browser,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const birthDate = Temporal.Now.plainDateISO().subtract({ years: 16 }).toString();
+  await accounts.addChild(id, 'Noa', birthDate, account.email);
+  const why = page.getByText('Noa is old enough to decide about an account themselves');
+
+  await page.setViewportSize({ width: 320, height: 800 });
+  await signIn(page, account, `/households/${id}`);
+  await page.getByRole('link', { name: 'Correct Noa’s profile' }).click();
+  await expect(why).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Set up a device' })).toHaveCount(0);
+  await expectAccessible(page, 'the profile of a child of the consent age');
+  await fits(page, 'the profile of a child of the consent age');
+
+  const tablet = await deviceOf(browser, 'tablet', flags);
+  const asking = await tablet.newPage();
+  await asking.goto('/sign-in/device?child');
+  await asking.getByRole('button', { name: 'Show a code' }).click();
+  const code = (await asking.getByRole('code').textContent()) ?? '';
+  await page.goto('/approve-device');
+  await page.getByLabel('Code on the new device').fill(code);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(why).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve this device' })).toHaveCount(0);
+  await expectAccessible(page, 'approving for a child of the consent age');
+  await fits(page, 'approving for a child of the consent age');
+  await tablet.close();
+});
+
 test('nothing of it shows while it isn’t released (CODE-20)', async ({
   page,
   context,
@@ -140,19 +192,6 @@ test('works with the keyboard only, and fits 320 px, also with text at 200% (UI-
   accounts,
   account,
 }) => {
-  /** Whether nothing sticks out of the right side of `shown`, with text at both sizes. */
-  const fits = async (shown: Page, state: string) => {
-    for (const size of ['100%', '200%']) {
-      const [content, width] = await shown.evaluate((fontSize) => {
-        const root = document.documentElement;
-        root.style.fontSize = fontSize;
-        const widths = [root.scrollWidth, root.clientWidth] as const;
-        root.style.fontSize = '';
-        return widths;
-      }, size);
-      expect(content, `${state}, text at ${size}`).toBeLessThanOrEqual(width);
-    }
-  };
   await forceFlags(context, baseURL, flags);
   await page.setViewportSize({ width: 320, height: 800 });
   await accounts.addSecondFactor(account.email);

@@ -68,6 +68,7 @@ export {
 export { householdDate } from './households/date';
 export { supportServiceIn, type SupportService } from './households/support-services';
 export { isAdultOn } from './members/age';
+export { hasConsentAgeOn } from './members/consent-age';
 export { headCandidates, type HeadCandidate } from './members/succession';
 export {
   areQuietHours,

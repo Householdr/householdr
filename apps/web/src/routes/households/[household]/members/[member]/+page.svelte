@@ -235,6 +235,8 @@
     >
       {m['profile.set-up-device']({ name: data.profile.name })}
     </a>
+  {:else if data.hasConsentAge}
+    <p class="wrap-break-word">{m['child.consent-age']({ name: data.profile.name })}</p>
   {/if}
 
   {#if data.deletable}

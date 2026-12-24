@@ -9,7 +9,7 @@ import {
   profileGuardians,
   type Transaction,
 } from '@householdr/db';
-import { can } from '@householdr/domain';
+import { can, hasConsentAgeOn, householdDate } from '@householdr/domain';
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { planningOf } from '../plans/planning';
 import type { Clock } from '../ports';
@@ -23,7 +23,16 @@ export interface ChildrenToSignIn {
   /** Those with a managed account it guards. */
   accounts: { id: string; name: string }[];
   /** Those with only a profile, whose account the first approval makes (`setUpManagedAccount`). */
-  profiles: { household: string; householdName: string; member: string; name: string }[];
+  profiles: ChildProfile[];
+  /** Those with only a profile who have the consent age, so nobody makes an account for them (§9). */
+  ofAge: ChildProfile[];
+}
+
+interface ChildProfile {
+  household: string;
+  householdName: string;
+  member: string;
+  name: string;
 }
 
 /** A child's profile without an account, which one can be made for. */
@@ -50,6 +59,27 @@ export async function managedChildrenOf(
   return children.sort(byName);
 }
 
+/** What tells whether a child with only a profile has the consent age. */
+const consentAgeColumns = {
+  birthDate: members.birthDate,
+  country: households.country,
+  timeZone: households.timeZone,
+};
+
+/**
+ * Whether a child has the consent age in their household, by its country and its date (ADR-0010 §9).
+ * A child with only a profile is in no other household as far as the app knows, so no other country
+ * counts.
+ */
+function hasConsentAge(
+  clock: Clock,
+  child: { birthDate: string | null; country: string; timeZone: string },
+) {
+  if (child.birthDate === null) throw new Error('A child has a birth date.');
+  const today = householdDate(clock.now(), child.timeZone);
+  return hasConsentAgeOn(Temporal.PlainDate.from(child.birthDate), today, [child.country]);
+}
+
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
 /**
@@ -60,14 +90,15 @@ export async function childrenToSignIn(
   context: HouseholdsContext & { clock: Clock },
   account: string,
 ): Promise<ChildrenToSignIn> {
-  if (!(await hasHeadPowers(context, account))) return { accounts: [], profiles: [] };
+  if (!(await hasHeadPowers(context, account))) return { accounts: [], profiles: [], ofAge: [] };
   const guarded = await managedChildrenOf(context, account);
-  const profiles = await Promise.all(
+  const found = await Promise.all(
     (await accountHouseholds(context.db, account)).map((household) =>
       inHousehold(context.db, household, async (tx) => {
         if ((await headIn(tx, account)) === undefined) return [];
-        return tx
+        const children = await tx
           .select({
+            ...consentAgeColumns,
             household: members.householdId,
             householdName: households.name,
             member: members.id,
@@ -77,10 +108,20 @@ export async function childrenToSignIn(
           .innerJoin(households, eq(households.id, members.householdId))
           .innerJoin(profileGuardians, eq(profileGuardians.memberId, members.id))
           .where(and(eq(profileGuardians.accountId, account), withoutAccount));
+        return children.map(({ birthDate, country, timeZone, ...profile }) => ({
+          profile,
+          ofAge: hasConsentAge(context.clock, { birthDate, country, timeZone }),
+        }));
       }),
     ),
   );
-  return { accounts: guarded, profiles: profiles.flat().sort(byName) };
+  const those = (ofAge: boolean) =>
+    found
+      .flat()
+      .filter((child) => child.ofAge === ofAge)
+      .map(({ profile }) => profile)
+      .sort(byName);
+  return { accounts: guarded, profiles: those(false), ofAge: those(true) };
 }
 
 /** The member `account` is a head as in the household of `tx`, unless that is closed. */
@@ -104,9 +145,9 @@ export interface ManagedAccountContext extends Pick<ConsentingContext, 'clock' |
 /**
  * Makes the managed account of a child who has only a profile, as part of `tx`, which approves the
  * child's first device (ADR-0010 §7): by a guardian of the profile who is a head of its household and
- * consents (§9). The profile's guardians and consent records move to the account, with this new
- * consent. The household is locked first, then the profile, then the guardians' accounts by id, so
- * of two guardians at once only one makes it.
+ * consents, for a child below the consent age (§9). The profile's guardians and consent records move
+ * to the account, with this new consent. The household is locked first, then the profile, then the
+ * guardians' accounts by id, so of two guardians at once only one makes it.
  */
 export async function setUpManagedAccount(
   tx: Transaction,
@@ -125,11 +166,12 @@ export async function setUpManagedAccount(
     const actor = { id: head, role: 'head', hasAccount: true, twoFactor } as const;
     if (!can(actor, { action: 'household.invite' })) return refused;
     const [child] = await own
-      .select({ name: members.name, birthDate: members.birthDate })
+      .select({ name: members.name, ...consentAgeColumns })
       .from(members)
+      .innerJoin(households, eq(households.id, members.householdId))
       .where(and(eq(members.id, member), withoutAccount))
-      .for('update');
-    if (!child) return refused;
+      .for('update', { of: members });
+    if (!child || hasConsentAge(clock, child)) return refused;
     const guards = await own
       .select({ account: profileGuardians.accountId })
       .from(profileGuardians)

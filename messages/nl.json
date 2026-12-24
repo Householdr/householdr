@@ -1929,6 +1929,7 @@
   "how-it-works.child-privacy": "De app bewaart dingen zoals je naam, je verjaardag, je taken en je antwoorden. Iedereen thuis kan de planning zien en wat jij deed. Er is geen reclame.",
   "how-it-works.child-install": "Wil je herinneringen? Vraag een volwassene om Householdr op je beginscherm te zetten.",
   "approve-device.no-consent": "Vink het vakje aan om akkoord te gaan met een eigen apparaat en account voor het kind. Anders kan het apparaat niet worden goedgekeurd.",
+  "child.consent-age": "{name} is oud genoeg om zelf over een account te beslissen, dus een ouder of voogd kan er geen meer instellen. Zo’n account voor kinderen heeft Householdr nog niet. Het profiel van {name} blijft zoals het is.",
   "approve-device.childs": "Dit apparaat vroeg om een ouder, om een kind te laten inloggen. Alleen een ouder of voogd van dat kind in Householdr kan het goedkeuren. Is het je eigen apparaat? Kies er dan “Inloggen met een ander apparaat” op.",
   "children.page-title": "De apparaten van je kinderen · Householdr",
   "children.title": "De apparaten van je kinderen",

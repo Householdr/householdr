@@ -22,12 +22,15 @@ export const load = (async ({ locals, params }) => {
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
   const { household, profile, details, own, deletable } = result;
   // Whether a guardian can set up the child's own device from here (ADR-0010 §7).
-  const { profiles } =
+  const { profiles, ofAge } =
     locals.flags['children-accounts'] && locals.session
       ? await childrenToSignIn(context, locals.session.accountId)
-      : { profiles: [] };
-  const deviceToSetUp = profiles.some(({ member }) => member === params.member);
-  return { household, profile, details, own, deletable, deviceToSetUp };
+      : { profiles: [], ofAge: [] };
+  const isThisChild = ({ member }: { member: string }) => member === params.member;
+  const deviceToSetUp = profiles.some(isThisChild);
+  // Or why not: from the consent age, nobody makes an account for them (§9).
+  const hasConsentAge = ofAge.some(isThisChild);
+  return { household, profile, details, own, deletable, deviceToSetUp, hasConsentAge };
 }) satisfies PageServerLoad;
 
 const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : '');
