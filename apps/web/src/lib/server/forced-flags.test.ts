@@ -12,7 +12,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     'first-comparisons': false,
     'household-deletion': false,
     'live-updates': false,
-    'completion-feedback': false,
     'push-notifications': true,
     'morning-email': true,
     reminders: true,

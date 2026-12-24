@@ -9,6 +9,7 @@ import {
   publishPlan,
   undoCompletion,
   viewPlan,
+  type HouseholdContext,
   type PlanCompletion,
   type WeekPlan,
 } from '@householdr/application';
@@ -127,15 +128,13 @@ const field = (form: FormData, name: string) => {
  * gone, or not in this week's plan.
  */
 async function completed(
-  locals: App.Locals,
+  context: HouseholdContext,
   occurrence: string,
   result: Awaited<ReturnType<typeof completeOccurrence>>,
 ) {
   if (result.ok) {
     const { completionId } = result;
-    const ask =
-      locals.flags['completion-feedback'] &&
-      (await feedbackAsked(await householdContext(locals), completionId));
+    const ask = await feedbackAsked(context, completionId);
     return { occurrence, completed: true, ...(ask && { ask: completionId }) };
   }
   if (result.error === 'not-allowed') error(403);
@@ -258,7 +257,6 @@ export const actions = {
 
   // How a task was for the member who just did it (ADR-0003 §3b).
   feedback: async ({ locals, request }) => {
-    if (!locals.flags['completion-feedback']) error(404);
     const context = await householdContext(locals);
     const form = await request.formData();
     const occurrence = field(form, 'occurrence');
@@ -278,7 +276,7 @@ export const actions = {
     const context = await householdContext(locals);
     const form = await request.formData();
     const occurrence = field(form, 'occurrence');
-    return completed(locals, occurrence, await completeOccurrence(context, { occurrence }));
+    return completed(context, occurrence, await completeOccurrence(context, { occurrence }));
   },
 
   // Done by the members chosen: on someone's behalf, picked up, or together (ADR-0006 §4).
@@ -292,7 +290,7 @@ export const actions = {
     if (!result.ok && result.error === 'invalid' && doers.length === 0) {
       return fail(400, { occurrence, problem: 'no-doers' as const });
     }
-    return completed(locals, occurrence, result);
+    return completed(context, occurrence, result);
   },
 
   // Undone within its week by whoever logged it, a member it credits, or a head (ADR-0006 §4).

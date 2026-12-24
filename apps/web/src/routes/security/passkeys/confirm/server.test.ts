@@ -52,7 +52,6 @@ const on = {
   'first-comparisons': false,
   'household-deletion': false,
   'live-updates': false,
-  'completion-feedback': false,
 };
 let next = 0;
 

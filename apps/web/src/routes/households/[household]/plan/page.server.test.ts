@@ -458,12 +458,16 @@ describe('a task that isn’t for someone, by its rules (ADR-0001 §3, §7)', ()
 describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
   it('lets a member mark their own done with one tap, and undo it', async () => {
     const { head } = await published();
-    const locals = { membership: head, flags: {} };
+    const locals = { membership: head };
     const [item] = await itemsOf(locals, 'Robin');
     if (!item) throw new Error('Nothing for Robin');
     expect(item).toMatchObject({ completable: true, completion: null });
     const { occurrence } = item;
-    expect(await send('complete', locals, { occurrence })).toEqual({ occurrence, completed: true });
+    // Now and then it asks how the task was too (ADR-0003 §3b).
+    expect(await send('complete', locals, { occurrence })).toMatchObject({
+      occurrence,
+      completed: true,
+    });
     const [done] = await itemsOf(locals, 'Robin');
     expect(done).toMatchObject({
       occurrence,
@@ -495,7 +499,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
 
   it('lets a member mark done whom they choose, and shows others the day only', async () => {
     const { head, kim } = await published();
-    const locals = { membership: head, flags: {} };
+    const locals = { membership: head };
     const [item] = await itemsOf(locals, 'Kim');
     if (!item) throw new Error('Nothing for Kim');
     const { occurrence } = item;
@@ -537,7 +541,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
 
   it('says who did it already, when someone else marked it done first (ADR-0019 §6)', async () => {
     const { head } = await published();
-    const locals = { membership: head, flags: {} };
+    const locals = { membership: head };
     const [item] = await itemsOf(locals, 'Robin');
     if (!item) throw new Error('Nothing for Robin');
     const { occurrence } = item;
@@ -550,11 +554,11 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
       { occurrence },
     );
     // The same member, the same completion: changing nothing.
-    expect(refused).toEqual({ occurrence, completed: true });
+    expect(refused).toMatchObject({ occurrence, completed: true });
     const kimFirst = await published();
     const [kims] = await itemsOf({ membership: kimFirst.head }, 'Kim');
     if (!kims) throw new Error('Nothing for Kim');
-    const kimsLocals = { membership: kimFirst.head, flags: {} };
+    const kimsLocals = { membership: kimFirst.head };
     await send('completeBy', kimsLocals, { occurrence: kims.occurrence, doer: [kimFirst.kim] });
     const taken = await send('complete', kimsLocals, { occurrence: kims.occurrence });
     expect(isActionFailure(taken) && taken).toMatchObject({
@@ -596,33 +600,31 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
 });
 
 describe('how a task was, after doing it (ADR-0003 §3b)', () => {
-  const on = { 'completion-feedback': true };
   /**
    * Marks Robin's dishes done, and undoes and does it again until the question comes, as about half
-   * are drawn, `times` at most. Returns the completion asked about, if any.
+   * are drawn: 40 times at most. Returns the completion asked about.
    */
-  const askedWithin = async (times: number, locals: object, occurrence: string) => {
-    for (let i = 0; i < times; i++) {
+  const untilAsked = async (locals: object, occurrence: string) => {
+    for (let i = 0; i < 40; i++) {
       const result = await send('complete', locals, { occurrence });
       const ask = typeof result === 'object' && 'ask' in result ? result.ask : undefined;
       if (ask) return ask;
       const done = (await itemsOf(locals, 'Robin')).find((item) => item.occurrence === occurrence);
       await send('undo', locals, { occurrence, completion: done?.completion?.id ?? '' });
     }
-    return null;
+    throw new Error('Never asked');
   };
-  const robins = async (flags: object) => {
+  const robins = async () => {
     const { head } = await published();
-    const locals = { membership: head, flags };
+    const locals = { membership: head };
     const [item] = await itemsOf(locals, 'Robin');
     if (!item) throw new Error('Nothing for Robin');
     return { locals, occurrence: item.occurrence };
   };
 
   it('asks whoever just did it, in the answer to their form only, and saves what they say', async () => {
-    const { locals, occurrence } = await robins(on);
-    const completion = await askedWithin(40, locals, occurrence);
-    if (!completion) throw new Error('Never asked');
+    const { locals, occurrence } = await robins();
+    const completion = await untilAsked(locals, occurrence);
     // The page itself says nothing of it, to them or to anyone.
     expect(JSON.stringify(await opened(locals))).not.toMatch(/"ask"|feedback/i);
     const fields = { occurrence, completion, answer: 'harder' };
@@ -637,16 +639,10 @@ describe('how a task was, after doing it (ADR-0003 §3b)', () => {
     });
   });
 
-  it('is not there while the flag is off (CODE-20)', async () => {
-    const { locals, occurrence } = await robins({});
-    expect(await askedWithin(8, locals, occurrence)).toBeNull();
-    expect(await send('feedback', locals, { occurrence })).toBe(404);
-  });
-
   it('is forbidden to a profile, and not found outside a household', async () => {
     const { head } = await published();
     const profile = { ...head, member: { ...head.member, hasAccount: false } };
-    expect(await send('feedback', { membership: profile, flags: on }, {})).toBe(403);
-    expect(await send('feedback', { membership: null, flags: on }, {})).toBe(404);
+    expect(await send('feedback', { membership: profile }, {})).toBe(403);
+    expect(await send('feedback', { membership: null }, {})).toBe(404);
   });
 });

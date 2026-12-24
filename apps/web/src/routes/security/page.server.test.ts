@@ -81,7 +81,6 @@ const on = {
   'first-comparisons': false,
   'household-deletion': false,
   'live-updates': false,
-  'completion-feedback': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,
