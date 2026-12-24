@@ -10,8 +10,8 @@ import type { Actions, PageServerLoad } from './$types';
  */
 async function householdContext(locals: App.Locals) {
   if (!locals.membership) error(404);
-  const { db, clock } = await authContext();
-  return { db, clock, ...locals.membership };
+  const { db, clock, queue } = await authContext();
+  return { db, clock, queue, ...locals.membership };
 }
 
 /** What the member is asked before they leave, and the support line (ADR-0018 §2, §8). */

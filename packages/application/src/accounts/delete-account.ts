@@ -17,6 +17,7 @@ import { canForAccount } from '@householdr/domain';
 import { and, asc, eq, inArray, ne, notExists } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import * as v from 'valibot';
+import type { TellingContext } from '../households/closing';
 import { endOwnMembership, leavingOutcome } from '../households/end-own-membership';
 import { forgetFormerNames } from '../households/former-names';
 import type { AccountContext } from '../notifications/preferences';
@@ -31,7 +32,7 @@ interface DeletionContext extends AccountContext {
   recentSignIn: boolean;
 }
 
-interface DeletingContext extends DeletionContext, MayWait {
+interface DeletingContext extends DeletionContext, MayWait, TellingContext {
   clock: Clock;
   /**
    * Drops the account's e-mails and links that wait, and holds the account until `tx` ends, unless
@@ -253,8 +254,9 @@ class Refused extends Error {
  * and e-mail address instead of the account (ADR-0012 §2, clarification). The households keep their
  * records, under the choice made here for those it is in, and before for those it had left; where
  * that is "Former member", the name goes too. Nothing
- * is logged, nobody gets an e-mail, and only heads are told, in the app, that a member left. Sent
- * twice, it goes through twice (CODE-19).
+ * is logged, and only heads are told, in the app, that a member left; the members of a household that
+ * closes get an e-mail a day later, that it closed (ADR-0035). Sent twice, it goes through twice
+ * (CODE-19).
  *
  * It takes the households first, one after another by id, each as its planning lock does (`planningOf`),
  * and then the account, as everything that needs both does. Nothing others do at the same time may
@@ -300,14 +302,14 @@ const longestPause = 200;
 
 async function erase(
   tx: Transaction,
-  { account, clock, holdAccount }: DeletingContext,
+  { account, clock, queue, holdAccount }: DeletingContext,
   { showsName, expected }: { showsName: boolean; expected: string | null },
 ) {
   const ids = await householdsOf(tx, account);
   const effects: Effect[] = [];
   for (const id of ids) {
     const effect = await inHousehold(tx, id, (own) =>
-      endIn(own, { householdId: id, clock }, account, showsName),
+      endIn(own, { householdId: id, clock, queue }, account, showsName),
     );
     if (effect) effects.push(effect);
   }
@@ -340,7 +342,7 @@ async function erase(
  */
 async function endIn(
   tx: Transaction,
-  household: { householdId: string; clock: Clock },
+  household: { householdId: string; clock: Clock } & TellingContext,
   account: string,
   showsName: boolean,
 ): Promise<Effect | null> {

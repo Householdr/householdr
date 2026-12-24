@@ -199,6 +199,11 @@ touches it, and how people exercise their rights.
 > **Requests for a data export** are one more thing the rate-limit counters count per account
 > ([ADR-0017](0017-security-baseline.md) §5, clarification), kept and forgotten as the others are.
 
+> **Clarification (2026-12-24):** the worker's job for the e-mail that a household has closed
+> ([ADR-0035](0035-members-are-told-when-their-household-closes.md)) holds only the household's and the
+> member's ids and the moment it closed, while it waits a day. Whoever closed it has no such job.
+> Finished, it is deleted as those above.
+
 > **Clarification (2026-12-23):** a **rate-limit counter** also counts the invitation links a
 > household's heads make ([ADR-0017](0017-security-baseline.md) §5, clarification), under a keyed
 > hash of the household's id. It is kept and forgotten as the others are.

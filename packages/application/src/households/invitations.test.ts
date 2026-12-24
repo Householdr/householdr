@@ -7,7 +7,7 @@ import {
   passkeys,
   type Database,
 } from '@householdr/db';
-import { startTestQueue, testDatabase } from '@householdr/db/testing';
+import { idleQueue, startTestQueue, testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planningOf } from '../plans/planning';
@@ -81,7 +81,10 @@ const household = async () => {
   const member = await membership({ db, clock }, account, created.householdId);
   if (!member) throw new Error('Not a member');
   const counterKey = (kind: string, of: string) => `${kind} ${of}`;
-  const head = { db, clock, householdId: created.householdId, member, counterKey };
+  const head = {
+    ...{ db, clock, queue: idleQueue },
+    ...{ householdId: created.householdId, member, counterKey },
+  };
   const kim = await addAdult(head, { name: 'Kim' });
   if (!kim.ok) throw new Error('No profile');
   return { head, account, kim: kim.memberId, clock };

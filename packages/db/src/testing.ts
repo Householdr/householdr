@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import pg from 'pg';
 import { changesChannel } from './changes';
 import { database, refuseBypass, type Database } from './connection';
-import { jobQueue } from './jobs';
+import { jobQueue, type JobQueue } from './jobs';
 import { migrate } from './migrate';
 
 /**
@@ -129,6 +129,9 @@ export async function announcements(url: string) {
     close: () => client.end(),
   };
 }
+
+/** Takes jobs and does none; tests of what is sent start a real queue (`startTestQueue`). */
+export const idleQueue = { send: () => Promise.resolve(null) } as unknown as JobQueue;
 
 /** The job queue over `db`, started; an error outside any job fails the test run. */
 export const startTestQueue = (db: Database) =>

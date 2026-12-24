@@ -3,10 +3,12 @@ import {
   households,
   members,
   occurrences,
+  queueJob,
   suspensions,
+  type JobQueue,
   type Transaction,
 } from '@householdr/db';
-import { and, eq, isNotNull, isNull, max } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, max, ne } from 'drizzle-orm';
 import type { Clock } from '../ports';
 import { isCurrentMember } from './former-members';
 import { hasHeadPowers } from './sign-in-methods';
@@ -126,15 +128,42 @@ export async function standsStillSince(
   return stoppedAt;
 }
 
+/** How long after a household closes its members are told (ADR-0035). */
+const toldAfter = Temporal.Duration.from({ hours: 24 });
+
+/** What closing a household needs to tell its members. */
+export interface TellingContext {
+  queue: JobQueue;
+}
+
 /**
  * Closes the household: nobody opens it any more, and it is deleted 14 days later (ADR-0018 §2,
- * ADR-0012 §6). One closed already keeps the moment it was.
+ * ADR-0012 §6). A day later its members are told by e-mail, except the member `by` whose action
+ * closed it (ADR-0035): each has a job of their own, so one that fails holds back no other, and
+ * whether they get it is decided as it runs (`householdClosedEmail`). With `tell` null, nobody is.
+ * One closed already keeps the moment it was, and tells nobody again.
  */
-export async function closeHousehold(tx: Transaction, now: Temporal.Instant) {
-  await tx
+export async function closeHousehold(
+  tx: Transaction,
+  now: Temporal.Instant,
+  tell: (TellingContext & { by: string }) | null,
+) {
+  const closedAt = new Date(now.epochMilliseconds);
+  const [closed] = await tx
     .update(households)
-    .set({ closedAt: new Date(now.epochMilliseconds) })
-    .where(isNull(households.closedAt));
+    .set({ closedAt })
+    .where(isNull(households.closedAt))
+    .returning({ id: households.id });
+  if (closed && tell) {
+    const others = await tx
+      .select({ id: members.id })
+      .from(members)
+      .where(and(isCurrentMember, ne(members.id, tell.by)));
+    for (const { id } of others) {
+      const job = { household: closed.id, member: id, closedAt: closedAt.toISOString() };
+      await queueJob(tell.queue, tx, 'household-closed-email', job, now.add(toldAfter));
+    }
+  }
   // The clean-up of what the morning e-mails' lists keep visits it no more (ADR-0012 §1).
   await tx.update(occurrences).set({ listedFor: null }).where(isNotNull(occurrences.listedFor));
   await tx.update(assignments).set({ unlistedOn: null }).where(isNotNull(assignments.unlistedOn));
