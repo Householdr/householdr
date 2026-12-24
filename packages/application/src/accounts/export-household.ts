@@ -75,6 +75,9 @@ const toNobody: ReadonlySet<ActivityAction> = new Set<ActivityAction>([
   'household.started',
   'away.added',
   'away.removed',
+  'deletion.started',
+  'deletion.confirmed',
+  'deletion.cancelled',
   'one-off.added',
   'one-off.removed',
 ]);
@@ -214,9 +217,11 @@ async function membershipExport(tx: Transaction, context: Household, member: Mem
     leftOn: member.leftAt && context.day(member.leftAt),
     shownAs: former && !member.showsName ? ('former member' as const) : ('name' as const),
     namedHeadByLastHead: member.namedHead,
+    agreedToDeleteHousehold: member.agreedToDelete,
     headProposals: await headProposalsOf(tx, context, id),
     // Until the household starts, when the start entry lists it (ADR-0018 §5, clarification).
     correctedBeforeStart: member.correctedBeforeStart,
+    firstRoundOver: member.firstRoundOver,
     share: await shareOf(tx, member),
     ...(await availabilityOf(tx, context, id)),
     constraints: (

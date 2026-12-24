@@ -124,7 +124,7 @@
   {#if data.mayAddOneOffs}
     <a
       href={resolve('/households/[household]/tasks#add-one-off', params)}
-      class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['plan.add-one-off']()}
     </a>
@@ -132,7 +132,7 @@
 
   <a
     href={resolve('/households/[household]', params)}
-    class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['plan.back']({ household: data.household })}
   </a>

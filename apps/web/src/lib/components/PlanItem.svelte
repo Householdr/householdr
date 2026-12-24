@@ -48,8 +48,12 @@
   const afterSwap = $derived([`${key}-swap-summary`]);
 </script>
 
-<li class="flex flex-col gap-2 p-4">
-  <div class="flex items-start justify-between gap-3">
+<li class="@container flex flex-col gap-2 p-4">
+  <!-- Side by side only where there is room: with large text on a small screen, the button goes below
+       the name, and each value below its label (UI-16). -->
+  <div
+    class="flex flex-col @min-[14rem]:flex-row @min-[14rem]:items-start @min-[14rem]:justify-between @min-[14rem]:gap-3"
+  >
     <span class="min-w-0 font-medium wrap-break-word">{item.task}</span>
     {#if item.check && submit}
       {@const check = item.check}
@@ -75,7 +79,7 @@
           aria-checked={check.checked}
           aria-label={check.label}
           disabled={check.action === null}
-          class="-me-2 -mt-2.5 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default disabled:opacity-70"
+          class="-ms-2 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:cursor-default disabled:opacity-70 @min-[14rem]:ms-0 @min-[14rem]:-me-2 @min-[14rem]:-mt-2.5"
         >
           {m['plan.done-button']()}
           <span
@@ -107,7 +111,7 @@
         draggable="true"
         aria-hidden="true"
         data-drag
-        class="-me-2 -mt-2.5 flex size-11 shrink-0 cursor-grab items-center justify-center text-muted-foreground"
+        class="-ms-3 flex size-11 shrink-0 cursor-grab items-center justify-center text-muted-foreground @min-[14rem]:ms-0 @min-[14rem]:-me-2 @min-[14rem]:-mt-2.5"
       >
         <svg viewBox="0 0 16 16" class="size-5" fill="currentColor">
           {#each [4, 8, 12] as y (y)}
@@ -118,7 +122,7 @@
       </span>
     {/if}
   </div>
-  <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+  <dl class="grid grid-cols-1 gap-x-3 gap-y-1 text-sm @min-[14rem]:grid-cols-[auto_minmax(0,1fr)]">
     <dt class="text-muted-foreground">{m['plan.day']()}</dt>
     <dd>
       {#if item.anyDay}
@@ -191,7 +195,7 @@
                 checked={choice.checked}
                 class="size-5 shrink-0 accent-primary"
               />
-              <span class="wrap-break-word">{choice.name}</span>
+              <span class="min-w-0 wrap-break-word">{choice.name}</span>
             </label>
           {/each}
         </fieldset>
@@ -260,7 +264,7 @@
                 required
                 class="size-5 shrink-0 accent-primary"
               />
-              <span class="wrap-break-word">{choice.name}</span>
+              <span class="min-w-0 wrap-break-word">{choice.name}</span>
             </label>
           {/each}
         </fieldset>

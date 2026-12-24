@@ -22,6 +22,12 @@ export {
 export { answerComparison } from './burdens/answer-comparison';
 export { comparisonGame, type ComparedTask } from './burdens/comparison-game';
 export {
+  answerFirstRound,
+  firstRounds,
+  skipFirstRound,
+  viewFirstRound,
+} from './burdens/first-round';
+export {
   addAbsence,
   addAwayPeriod,
   removeAbsence,
@@ -43,6 +49,11 @@ export {
   proposeHead,
   withdrawHeadProposal,
 } from './households/propose-head';
+export {
+  agreeToDeletion,
+  cancelHouseholdDeletion,
+  householdDeletionOf,
+} from './households/delete-household';
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
 export { deleteProfile, profileToDelete } from './households/delete-profile';

@@ -205,49 +205,56 @@ const holdLoad = async (page: Page) => {
   return { loading: page.waitForRequest('**/__data.json*'), answer };
 };
 
-const failures: Record<string, (route: Route) => Promise<void>> = {
-  'the connection is lost': (route) => route.abort('internetdisconnected'),
-  'the server can’t answer': (route) => route.fulfill({ status: 503, body: 'Busy' }),
-  'the page’s data can’t be read': (route) =>
-    route.fulfill({
-      contentType: 'text/sveltekit-data',
-      body: '{"type":"data","nodes":[null,{"type":"error","error":{"status":500,"message":"Internal Error"}}]}\n',
-    }),
-};
-for (const [why, fail] of Object.entries(failures)) {
-  test(`a page stays as it is when loading it again fails, as ${why}, and tries again`, async ({
-    page,
-    accounts,
-    account,
-  }) => {
-    await accounts.addSecondFactor(account.email);
-    const id = await accounts.addHousehold(account.email, 'Ash Lane');
-    await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
-    await signIn(page, account, `/households/${id}`);
-    const { loading, answer } = await holdLoad(page);
-    await page.clock.install();
-    await page.goto(`/households/${id}/settings`);
-    await loading;
-    await mark(page);
-    const name = page.getByLabel('Household name');
-    await name.fill('Elm Lane');
-    const failed = page.waitForEvent('requestfinished', isLoad).catch(() => undefined);
-    const lost = page.waitForEvent('requestfailed', isLoad).catch(() => undefined);
-    answer(fail);
-    await Promise.race([failed, lost]);
+test('a page whose stream is gone stays as it is, and loads again once the stream is back', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.setShare(id, account.email, 100);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
 
-    // It tries again after a minute at most, over a new stream, once the form isn't in use.
-    await page.getByRole('button', { name: 'Save the settings' }).focus();
-    await expect(name).toHaveValue('Elm Lane');
-    const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
-    await page.clock.runFor(61_000);
-    expect((await stream).status()).toBe(200);
-    await page.clock.runFor(2000);
-    await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
-    await expect(name).toHaveValue('Elm Lane');
-    await expectKept(page);
+  // The first stream opens once a choice is open, so its load waits, and then the server goes down.
+  let open = () => {};
+  const chosen = new Promise<void>((resolve) => (open = resolve));
+  let restart = () => {};
+  const up = new Promise<void>((resolve) => (restart = resolve));
+  let streams = 0;
+  let isUp = false;
+  await page.route('**/live', async (route) => {
+    streams += 1;
+    if (streams === 1) {
+      await chosen;
+      await route.fulfill({ contentType: 'text/event-stream', body: 'retry: 100\n\n' });
+      return;
+    }
+    await up;
+    await route.continue();
   });
-}
+  await page.route('**/__data.json*', (route) => (isUp ? route.continue() : route.abort()));
+  await page.goto(`/households/${id}/plan`);
+  await mark(page);
+  const summary = page.getByText('Done together, or by someone else?');
+  await summary.click();
+  open();
+  await expect.poll(() => streams).toBe(2);
+
+  await summary.click();
+  await page.mouse.move(0, 0);
+  // Longer than it takes to look whether the page is free.
+  await page.waitForTimeout(2500);
+  await expect(summary).toBeVisible();
+  await expectKept(page);
+
+  await accounts.draftNextWeek(id);
+  isUp = true;
+  restart();
+  await expect(page.getByRole('heading', { name: 'Next week' })).toBeVisible();
+  await expectKept(page);
+});
 
 test('what was entered while the page loaded again doesn’t come back once its form went through', async ({
   page,
@@ -272,6 +279,66 @@ test('what was entered while the page loaded again doesn’t come back once its 
   await settled(page);
   await expect(name).toHaveValue('Elm Lane');
 });
+
+test('someone who was added during a slow load doesn’t come back into the emptied form', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  // Two loads, answered in turn: the one after opening the page, and the one after adding someone.
+  const answers: (() => void)[] = [];
+  await signIn(page, account, `/households/${id}`);
+  await page.route('**/__data.json*', async (route) => {
+    await new Promise<void>((resolve) => answers.push(resolve));
+    await route.continue();
+  });
+  await page.reload();
+  await expect.poll(() => answers.length).toBe(1);
+  const add = page.locator('form[action="?/addAdult"]');
+  const name = add.getByLabel('Name');
+  await name.fill('Sam');
+  await add.getByRole('button').click();
+  await expect.poll(() => answers.length).toBe(2);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  answers[0]?.();
+  await first;
+  await settled(page);
+  await expect(name).toHaveValue('');
+  answers[1]?.();
+  await expect(page.getByRole('status').filter({ hasText: 'Sam' })).toBeVisible();
+  await expect(name).toHaveValue('');
+});
+
+for (const change of ['name', 'country'] as const) {
+  test(`saving only another ${change} leaves the other settings as they were`, async ({
+    page,
+    accounts,
+    account,
+  }) => {
+    await accounts.addSecondFactor(account.email);
+    const id = await accounts.addHousehold(account.email, 'Ash Lane');
+    await signIn(page, account, `/households/${id}`);
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    const name = page.getByLabel('Household name');
+    const country = page.getByLabel('Country').locator('option:checked');
+    const zone = page.getByLabel('Time zone');
+    const language = page.getByLabel('Language').locator('option:checked');
+    await expect(name).toHaveValue('Ash Lane');
+    const spoken = await language.textContent();
+    if (change === 'name') await name.fill('Elm Lane');
+    else await page.getByLabel('Country').selectOption({ label: 'Netherlands' });
+    await page.getByRole('button', { name: 'Save the settings' }).click();
+    await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+    // Also after the load that follows the change.
+    await settled(page);
+    await expect(name).toHaveValue(change === 'name' ? 'Elm Lane' : 'Ash Lane');
+    await expect(country).toHaveText(change === 'name' ? 'Belgium' : 'Netherlands');
+    await expect(zone).toHaveValue(change === 'name' ? 'Europe/Brussels' : 'Europe/Amsterdam');
+    await expect(language).toHaveText(spoken ?? '');
+  });
+}
 
 const chosenLast = [
   { last: 'Spain', zone: 'Europe/Madrid' },

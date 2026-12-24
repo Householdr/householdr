@@ -1766,6 +1766,86 @@
     "note": "Link from the comparison game back to the household's page. {household} is the household's name.",
     "needsReview": ["nl"]
   },
+  "first-round.offer": {
+    "note": "On the household's page, under the heading comparisons.title: offers a new member a first round of about ten questions about which of two tasks is harder. Children read it too, so keep it simple. Later means through the link comparisons.title, as this isn't offered again.",
+    "needsReview": ["nl"]
+  },
+  "first-round.start": {
+    "note": "Button that starts the first round of questions about which of two tasks is harder.",
+    "needsReview": ["nl"]
+  },
+  "first-round.skip": {
+    "note": "Button beside 'Answer the questions'. The questions aren't offered again after it.",
+    "needsReview": ["nl"]
+  },
+  "first-round.intro": {
+    "note": "Above the first round's question and its two buttons with tasks. Children read it too, so keep it simple.",
+    "needsReview": ["nl"]
+  },
+  "first-round.progress": {
+    "note": "How far someone is in the first round: {question} is a number from 1, {questions} how many there are, at most 10.",
+    "needsReview": ["nl"]
+  },
+  "first-round.skip-rest": {
+    "note": "Button that ends the first round early. What was answered stays. The button above it, 'Skip this one', skips only this question.",
+    "needsReview": ["nl"]
+  },
+  "first-round.done-title": {
+    "note": "Heading once someone answered the last question of their first round. Children read it too.",
+    "needsReview": ["nl"]
+  },
+  "first-round.done": {
+    "note": "Below 'That's it, thank you!'. Never say what was answered.",
+    "needsReview": ["nl"]
+  },
+  "first-round.more": {
+    "note": "Link from the end of the first round to the page comparisons.title, where someone can go on for as long as they like.",
+    "needsReview": ["nl"]
+  },
+  "first-round.child-start": {
+    "note": "Link for a head, below a child without an account, to the page first-round.hand-over-title. {name} is the child's name.",
+    "needsReview": ["nl"]
+  },
+  "first-round.child-done": {
+    "note": "Below a child's name, for heads: the child did the first round of questions about which task is harder. Heads never see the answers.",
+    "needsReview": ["nl"]
+  },
+  "first-round.hand-over-page-title": {
+    "note": "Browser tab title. {name} is a child's name. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "first-round.hand-over-title": {
+    "note": "Heading of the page where a head gives their phone or tablet to a child without an account, for a few questions.",
+    "needsReview": ["nl"]
+  },
+  "first-round.hand-over": {
+    "note": "Explains to a head what happens when they hand the device to the child {name}. No pronoun for the child.",
+    "needsReview": ["nl"]
+  },
+  "first-round.hand-over-start": {
+    "note": "Button for the head: the next page is for the child.",
+    "needsReview": ["nl"]
+  },
+  "first-round.child-page-title": {
+    "note": "Browser tab title of the questions a child answers on a head's device. Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "first-round.child-title": {
+    "note": "Heading of the questions a child answers on a head's device. Children read it, so keep it simple.",
+    "needsReview": ["nl"]
+  },
+  "first-round.stop": {
+    "note": "Button with which a child stops answering the questions early.",
+    "needsReview": ["nl"]
+  },
+  "first-round.give-back": {
+    "note": "Below 'That's it, thank you!', for a child who answered the questions on a head's device.",
+    "needsReview": ["nl"]
+  },
+  "first-round.have-back": {
+    "note": "Button for the head, once the child gave the device back. It leads to the household's page.",
+    "needsReview": ["nl"]
+  },
   "availability.page-title": {
     "note": "Browser tab title of the page that shows who in the household is away when. Householdr is the product name, not translated.",
     "needsReview": ["nl"]
@@ -5788,6 +5868,162 @@
   },
   "whats-new.unread": {
     "note": "For screen readers only, right after the link's text “What’s new” (whats-new.title), in place of the marker “New” (whats-new.marker).",
+    "needsReview": ["nl"]
+  },
+  "settings.delete": {
+    "note": "Link on the page with the household’s settings, to the page where its heads delete it (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.page-title": {
+    "note": "Browser tab title of the page where heads delete the household (ADR-0012 §6). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.title": {
+    "note": "Heading of that page.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.intro": {
+    "note": "What deleting a household does.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.after": {
+    "note": "What happens after the household closed. The agreement is a parent’s consent to a child’s profile (ADR-0012 §5).",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.only-head": {
+    "note": "When it closes, for the only head, who hasn’t agreed yet.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.last-to-agree": {
+    "note": "When it closes, for the last head to agree.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.others": {
+    "note": "When it closes, before anyone started deleting it. {heads} is a list of names, or one name.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.asked": {
+    "note": "For a head who hasn’t agreed yet, while others haven’t either. {heads} is a list of names, or one name.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.waits": {
+    "note": "For a head who agreed, while others haven’t. {heads} is a list of names, or one name.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.told": {
+    "note": "Above the button that starts deleting the household, when there are other heads.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.untold": {
+    "note": "Above the button that agrees to deleting the household, or that deletes it at once.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.start": {
+    "note": "Button that starts it: the other heads have to agree first.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.start-closes": {
+    "note": "Button for the only head: the household closes at once.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.confirm": {
+    "note": "Button for a head who agrees, while others still have to.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.confirm-closes": {
+    "note": "Button for the last head to agree: the household closes at once.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.cancel": {
+    "note": "Button for any head, while other heads still have to agree.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.agreed": {
+    "note": "Status message right after a head started or confirmed it, while others still have to agree.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.cancelled": {
+    "note": "Status message right after a head cancelled it.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.failed": {
+    "note": "Heading of the message when agreeing or starting didn’t go through.",
+    "needsReview": ["nl"]
+  },
+  "household-deletion.changed": {
+    "note": "Under that heading.",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-title": {
+    "note": "Heading on the household’s page, for its heads, while deleting it waits for other heads (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-asked": {
+    "note": "Under that heading, for a head who hasn’t agreed.",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-agreed": {
+    "note": "Under that heading, for a head who agreed.",
+    "needsReview": ["nl"]
+  },
+  "household.deletion-link": {
+    "note": "Link to the page where a head agrees to the deletion or cancels it.",
+    "needsReview": ["nl"]
+  },
+  "home.closed": {
+    "note": "Status message on the start page, right after a head closed the household: by deleting it, or by stepping down when every other head had agreed.",
+    "needsReview": ["nl"]
+  },
+  "leave.intro-agreed": {
+    "note": "On the page for leaving a household, for a head who hasn’t agreed to delete it while every other head has (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "step-down.closes": {
+    "note": "On the page for stepping down as head, for a head who hasn’t agreed to delete the household while every other head has (ADR-0012 §6).",
+    "needsReview": ["nl"]
+  },
+  "step-down.submit-closes": {
+    "note": "The button in that case.",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.agreed": {
+    "note": "On the page to delete an account: what happens to one of its households.",
+    "needsReview": ["nl"]
+  },
+  "notifications.deletion-started": {
+    "note": "Notification to the other heads, in the list, as a push and in the morning e-mail (ADR-0012 §6, ADR-0014 §2).",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-started": {
+    "note": "Activity log entry (ADR-0012 §6, ADR-0018 §5).",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-confirmed": {
+    "note": "Activity log entry: another head started it.",
+    "needsReview": ["nl"]
+  },
+  "activity.deletion-cancelled": {
+    "note": "Activity log entry: the household stays.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-household": {
+    "note": "On the security page, when a head was sent there from the page to delete the household.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-household": {
+    "note": "Status message after that.",
+    "needsReview": ["nl"]
+  },
+  "tasks.burden": {
+    "note": "Label of a number field on the page where a head changes a task (ADR-0003 §3c): a factor, 1 for an average task. Hard as in tiring or unpleasant, apart from how long it takes. Also its label in the task's details.",
+    "needsReview": ["nl"]
+  },
+  "tasks.burden-hint": {
+    "note": "Hint under the field tasks.burden. A task's length is counted separately, so the number leaves it out (ADR-0001 §5).",
+    "needsReview": ["nl"]
+  },
+  "tasks.invalid-burden": {
+    "note": "Why the field tasks.burden was refused. Write 0.2 with the decimal mark of the language.",
     "needsReview": ["nl"]
   }
 }

@@ -62,6 +62,10 @@ describe('recipients (ADR-0014 §2)', () => {
     ]);
   });
 
+  it('tells the other heads that one started deleting the household (ADR-0012 §6)', () => {
+    expect(recipients({ kind: 'deletion.started' }, household, 'robin')).toEqual(['sam']);
+  });
+
   it('tells the heads and the guardians, each once, that a child turned 18', () => {
     const guardians = new Set(['robin', 'alex']);
     const event = { kind: 'member.came-of-age', guardians } as const;

@@ -150,6 +150,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
           proposable: false,
           headProposal: null,
           unlinkable: false,
+          firstRound: null,
         },
       ],
       mayAddMembers: false,
@@ -158,6 +159,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       mayStart: false,
       namedHead: null,
       askedAsHead: null,
+      deletion: null,
       mayStepDown: true,
       // Robin signs in with a password alone in this test (ADR-0010 §3).
       needsTwoFactors: true,
@@ -169,6 +171,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       proposed: false,
       steppedDown: false,
       you: membership.member.id,
+      firstRound: false,
     });
   });
 

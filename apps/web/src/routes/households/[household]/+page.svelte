@@ -159,6 +159,25 @@
     </section>
   {/if}
 
+  <!-- A head started deleting the household: the others confirm it, or any of them cancels it
+       (ADR-0012 §6, clarification). -->
+  {#if data.deletion}
+    <section aria-labelledby="deletion" class="flex flex-col gap-2 rounded-lg border p-4">
+      <h2 id="deletion" class="text-lg font-semibold">{m['household.deletion-title']()}</h2>
+      <p>
+        {data.deletion.agreed ? m['household.deletion-agreed']() : m['household.deletion-asked']()}
+      </p>
+      {#if data.deletion.mayAct}
+        <a
+          href={resolve('/households/[household]/delete', params)}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['household.deletion-link']()}
+        </a>
+      {/if}
+    </section>
+  {/if}
+
   <!-- Head powers wait for two factors (ADR-0010 §3, ADR-0018 §2), and for 7 days after a recovery
        with a code (ADR-0030 §2). -->
   {#if data.needsTwoFactors && data.waitDays}
@@ -177,6 +196,24 @@
       >
         {m['household.two-factors-link']()}
       </a>
+    </section>
+  {/if}
+
+  <!-- Their first round of the comparison game, until they finish or skip it (ADR-0007 §4). -->
+  {#if data.firstRound}
+    <section aria-labelledby="first-round" class="flex flex-col gap-4 rounded-lg border p-4">
+      <h2 id="first-round" class="text-lg font-semibold">{m['comparisons.title']()}</h2>
+      <p>{m['first-round.offer']()}</p>
+      <Button href={resolve('/households/[household]/comparisons/first', params)} class="w-full">
+        {m['first-round.start']()}
+      </Button>
+      <form
+        method="POST"
+        action="{resolve('/households/[household]/comparisons/first', params)}?/skip"
+        use:enhance
+      >
+        <Button type="submit" variant="outline" class="w-full">{m['first-round.skip']()}</Button>
+      </form>
     </section>
   {/if}
 
@@ -255,11 +292,27 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {member.id === data.you
                 ? m['household.correct-own']()
                 : m['household.correct']({ name: member.name })}
+            </a>
+          {/if}
+
+          <!-- A child without an account plays on this device; heads see only that they did
+               (ADR-0007 §4). -->
+          {#if member.firstRound?.done}
+            <p class="text-sm">{m['first-round.child-done']()}</p>
+          {:else if member.firstRound}
+            <a
+              href={resolve('/households/[household]/members/[member]/comparisons', {
+                household: params.household,
+                member: member.id,
+              })}
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
+            >
+              {m['first-round.child-start']({ name: member.name })}
             </a>
           {/if}
 
@@ -269,7 +322,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['household.propose-head']({ name: member.name })}
             </a>
@@ -295,7 +348,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['household.account']({ name: member.name })}
             </a>
@@ -307,7 +360,7 @@
                 household: params.household,
                 member: member.id,
               })}
-              class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+              class="flex min-h-11 items-center self-start underline underline-offset-4"
             >
               {m['household.remove']({ name: member.name })}
             </a>
@@ -530,7 +583,7 @@
         {#if data.whatsNew === 'unread'}
           <span
             aria-hidden="true"
-            class="inline-block rounded-md bg-primary px-2 py-0.5 text-sm font-medium text-primary-foreground"
+            class="inline-block shrink-0 rounded-md bg-primary px-2 py-0.5 text-sm font-medium text-primary-foreground"
           >
             {m['whats-new.marker']()}
           </span>

@@ -46,6 +46,27 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'first-comparisons': {
+    kind: 'release',
+    description:
+      'The first round of the comparison game, offered to each member once their household has started (ADR-0007 §4).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'household-deletion': {
+    kind: 'release',
+    description:
+      'Deleting a household by its heads: starting, confirming and cancelling it, and the notice to the other heads (ADR-0012 §6).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
+  'household-baseline': {
+    kind: 'release',
+    description:
+      'Heads say how hard a task is for the household, on the page that changes it (ADR-0003 §3c).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'push-notifications': {
     kind: 'kill-switch',
     description:

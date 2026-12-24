@@ -1,10 +1,9 @@
-import { afterNavigate } from '$app/navigation';
+import { afterNavigate, refreshAll } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page } from '$app/state';
 import { tick } from 'svelte';
 import { completionsSaid } from '#lib/completions-said.js';
 import { keepEntered } from '#lib/entered.js';
-import { loadAgain } from '#lib/load-again.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { ChangeType } from '@householdr/application';
 
@@ -101,7 +100,10 @@ export function useLiveUpdates(household: () => string) {
   // What came of it. The page loads again with it, and moves the focus itself (UI-7).
   $effect(() => {
     if (page.form === null) return;
-    if (page.status < 400) edited = edited.filter((form) => form !== sent);
+    if (page.status < 400 && sent) {
+      edited = edited.filter((form) => form !== sent);
+      entered.forget(sent);
+    }
     sent = undefined;
   });
   afterNavigate(() => {
@@ -117,6 +119,8 @@ export function useLiveUpdates(household: () => string) {
     let loading = false;
     let pressed = false;
     let dragging = false;
+    /** Whether the server answered that the reader may no longer open the page. */
+    let gone = false;
     let hiddenAt = 0;
     let reconnecting: ReturnType<typeof setTimeout> | undefined;
     let closing: ReturnType<typeof setTimeout> | undefined;
@@ -135,17 +139,21 @@ export function useLiveUpdates(household: () => string) {
           reorders ? 'main li:hover, [data-live-waiting]:hover' : '[data-live-waiting]:hover',
         ) !== null);
 
+    /**
+     * Whether the page just heard from the server. Without that it stays as it is, as `refreshAll`
+     * puts an error in its place when it fails; the stream loads everything again once it is back.
+     * A server that keeps the stream open but can't load the page, or a connection lost during a load,
+     * still ends on an error page, as going to any page would.
+     */
+    const inTouch = () => navigator.onLine && (gone || source?.readyState === EventSource.OPEN);
+
     const load = async ({ said: worth }: Changes) => {
       const before = page.data;
       const path = focusPath();
       said = '';
       const during = keepEntered();
       entered = during;
-      if (!(await loadAgain())) {
-        // A new stream loads everything again: the one that comes back, or else this one.
-        if (source) reconnecting = setTimeout(connect, minute);
-        return;
-      }
+      await refreshAll();
       await tick();
       // The reader went to another page meanwhile, which has nothing to put back or to say.
       if (entered !== during) return;
@@ -158,8 +166,9 @@ export function useLiveUpdates(household: () => string) {
 
     const settle = () => {
       clearTimeout(looking);
-      if (!changes || loading) return;
-      if (!navigator.onLine || inUse(changes)) {
+      // A load may end after its page was left.
+      if (!changes || loading || listening.signal.aborted) return;
+      if (!inTouch() || inUse(changes)) {
         looking = setTimeout(() => {
           // Their own change needs no word, except in a form: they may have made it elsewhere.
           waiting =
@@ -214,6 +223,7 @@ export function useLiveUpdates(household: () => string) {
       if (stream !== source) return;
       if (why === 'busy') reconnecting = setTimeout(connect, minute);
       if (why === 'gone') {
+        gone = true;
         const unheard = { completion: false, plan: false };
         changed({ reorders: true, others: true, own: true, said: unheard });
       }
@@ -223,9 +233,9 @@ export function useLiveUpdates(household: () => string) {
     const connect = () => {
       clearTimeout(reconnecting);
       source?.close();
+      gone = false;
       source = new EventSource(url);
       source.onopen = () => {
-        clearTimeout(reconnecting);
         // Whatever was announced while there was no stream is lost, so everything loads again (§3).
         // So it does the first time, for the moment since the page itself loaded: nobody is using
         // that page yet, so it holds nothing back for that but a form.
@@ -269,6 +279,7 @@ export function useLiveUpdates(household: () => string) {
     listen('submit', ({ target }) => {
       if (target instanceof Element) sent = target;
     });
+    // A form that went through is emptied before its answer shows on the page.
     listen('reset', ({ target }) => {
       edited = edited.filter((form) => form !== target);
       entered.forget(target);
@@ -279,7 +290,6 @@ export function useLiveUpdates(household: () => string) {
         pressed = false;
       });
     }
-
     // Dragging ends the pointer's own events, though its button is still down.
     listen('dragstart', () => (dragging = true));
     // Nor does `dragend` come when what was dragged left the page: the next move tells it is over.
