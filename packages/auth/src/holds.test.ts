@@ -193,7 +193,7 @@ describe.each(Object.entries(changes))('%s', (_, prepared) => {
     }
     expect(await changing).toMatchObject({ ok: false });
     expect(await held(session.accountId)).toEqual(before);
-    // A recovery code given as the factor is used up whatever comes of the change, and no other.
+    // At most one is gone: one given as the factor is used up whatever comes of the change.
     const left = await codesOf(session.accountId);
     expect(codes).toEqual(expect.arrayContaining(left));
     expect(left.length).toBeGreaterThanOrEqual(codes.length - 1);

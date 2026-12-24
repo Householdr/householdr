@@ -228,47 +228,44 @@ describe('the operator’s commands', () => {
   });
 
   it.each([
-    ['', false],
-    [' --show-name', true],
-  ])(
-    'leave%s keeps their name in the household’s history: %s (ADR-0012 §6)',
-    async (flag, kept) => {
-      const { id, household } = await head();
-      const alex = await head();
-      /** Runs one statement under the household's row-level security. */
-      const inIt = async (statement: string, values: unknown[]) => {
-        const client = await test.context.db.$client.connect();
-        try {
-          await client.query('begin');
-          await client.query("select set_config('householdr.household_id', $1, true)", [household]);
-          const { rows } = await client.query<{ kept: boolean }>(statement, values);
-          await client.query('commit');
-          return rows;
-        } finally {
-          client.release();
-        }
-      };
-      const [robin] = await inIt('select id, shows_name as kept from members', []);
-      await inIt(
-        "insert into members (household_id, account_id, name, role) values ($1, $2, 'Alex', 'head')",
-        [household, alex.id],
-      );
-      // A published week with Robin in it, so the history keeps them when they leave.
-      await inIt(
-        `insert into plans (household_id, week_start, week_end, status, drafted_at, published_at)
+    ['leave shows them as a former member', '', false],
+    ['leave --show-name keeps their name', ' --show-name', true],
+  ])('%s in the household’s history (ADR-0012 §6)', async (_, flag, kept) => {
+    const { id, household } = await head();
+    const alex = await head();
+    /** Runs one statement under the household's row-level security. */
+    const inIt = async (statement: string, values: unknown[]) => {
+      const client = await test.context.db.$client.connect();
+      try {
+        await client.query('begin');
+        await client.query("select set_config('householdr.household_id', $1, true)", [household]);
+        const { rows } = await client.query<{ kept: boolean }>(statement, values);
+        await client.query('commit');
+        return rows;
+      } finally {
+        client.release();
+      }
+    };
+    const [robin] = await inIt('select id, shows_name as kept from members', []);
+    await inIt(
+      "insert into members (household_id, account_id, name, role) values ($1, $2, 'Alex', 'head')",
+      [household, alex.id],
+    );
+    // A published week with Robin in it, so the history keeps them when they leave.
+    await inIt(
+      `insert into plans (household_id, week_start, week_end, status, drafted_at, published_at)
         values ($1, '2026-10-05', '2026-10-11', 'published', now(), now())`,
-        [household],
-      );
-      await run(`suspend --account ${id} --reason taken-over --case 10 --confirm`);
-      expect(await run(`leave --account ${id} --household ${household}${flag} --confirm`)).toEqual({
-        ok: true,
-        lines: [`Left: account ${id}`, `- ${household}: goes on`],
-      });
-      expect(
-        await inIt('select id, shows_name as kept from members where account_id is null', []),
-      ).toEqual([{ ...robin, kept }]);
-    },
-  );
+      [household],
+    );
+    await run(`suspend --account ${id} --reason taken-over --case 10 --confirm`);
+    expect(await run(`leave --account ${id} --household ${household}${flag} --confirm`)).toEqual({
+      ok: true,
+      lines: [`Left: account ${id}`, `- ${household}: goes on`],
+    });
+    expect(
+      await inIt('select id, shows_name as kept from members where account_id is null', []),
+    ).toEqual([{ ...robin, kept }]);
+  });
 
   it('say how they are typed when they can’t be read', async () => {
     for (const line of ['', 'erase', 'suspend now', 'lift --everyone']) {

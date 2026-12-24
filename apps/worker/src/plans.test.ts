@@ -261,7 +261,7 @@ describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
   };
   const kept = (householdId: string) => inIt(householdId, 'select 1 from notifications');
 
-  it('is what the worker does with the scheduled job, whatever the flags, as well as forgetting what a list left out', async () => {
+  it('is what the worker does with the scheduled job, whatever the flags, with what a list left out', async () => {
     const clock = settableClock(Temporal.Instant.from(draftTime));
     const { householdId, head } = await started(test.context.db, clock);
     await addTask(head, {
@@ -276,8 +276,8 @@ describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
     await draftScheduledPlan(context, { household: householdId, week: '2026-10-12' });
     expect(await kept(householdId)).toBe(1);
     // The morning e-mail of Wednesday had no room for the vacuuming (ADR-0014 §5, clarification).
-    const leftOut = (statement: string) => inIt(householdId, statement);
-    expect(await leftOut("update assignments set unlisted_on = '2026-10-14'")).toBe(1);
+    const leaveOut = "update assignments set unlisted_on = '2026-10-14'";
+    expect(await inIt(householdId, leaveOut)).toBe(1);
     clock.advance({ hours: 91 * 24 });
     const queue = await workQueues({
       ...context,
@@ -291,7 +291,8 @@ describe('deleting expired notifications (ADR-0014 §7, clarification)', () => {
       // Draining runs the queue's jobs at once, without waiting out the worker's polls (TEST-2).
       expect(await queue.drain('expired-notifications')).toMatchObject({ failed: 0 });
       expect(await kept(householdId)).toBe(0);
-      expect(await leftOut('select 1 from assignments where unlisted_on is not null')).toBe(0);
+      const leftOut = 'select 1 from assignments where unlisted_on is not null';
+      expect(await inIt(householdId, leftOut)).toBe(0);
     } finally {
       await queue.stop({ graceful: false });
     }
