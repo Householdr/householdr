@@ -11,7 +11,7 @@ const problems: Record<DeletionProblem, () => string> = {
 
 /** What the page to delete the account needs from its data. */
 interface DeletionData {
-  households: { household: string; closes: boolean; nextHead: string | null }[];
+  households: { household: string; closes: boolean; agreed: boolean; nextHead: string | null }[];
   children: { name: string | null; household: string | null }[];
 }
 
@@ -23,8 +23,9 @@ interface DeletionData {
  */
 export function useAccountDeletion(data: () => DeletionData) {
   const households = $derived(
-    data().households.map(({ household, closes, nextHead }) => {
+    data().households.map(({ household, closes, agreed, nextHead }) => {
       if (closes) return m['account-deletion.closes']({ household });
+      if (agreed) return m['account-deletion.agreed']({ household });
       if (nextHead !== null) return m['account-deletion.passes']({ household, name: nextHead });
       return m['account-deletion.leaves']({ household });
     }),

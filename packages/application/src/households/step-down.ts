@@ -1,19 +1,28 @@
-import { headProposals, households, inHousehold } from '@householdr/db';
-import { can } from '@householdr/domain';
+import { headProposals, households, inHousehold, type Transaction } from '@householdr/db';
+import { can, type Member } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { memberWaits, type RecoveryWaits } from '../accounts/recovery-wait';
 import { notifyHeadRole } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
+import { closeHousehold, closesWithout } from './closing';
 import { becomeAdult, isHeadNow } from './head-proposals';
 import type { RemovingContext } from './remove-member';
 import { isLastHead, successors } from './succession';
 
 /**
- * What stepping down does: they stop being head `at once`, as another head remains, or once a
+ * What stepping down does: they stop being head `at once`, as another head remains, which `closes`
+ * the household if every other head agreed to delete it (ADR-0012 §6, clarification); or once a
  * `successor` they propose accepts, as the household's last head (ADR-0018 §4, clarification).
  */
-type Outcome = 'at once' | 'successor';
+const outcomes = ['at once', 'closes', 'successor'] as const;
+type Outcome = (typeof outcomes)[number];
+
+/** What stepping down does for head `self` now. */
+async function outcomeFor(tx: Transaction, self: Pick<Member, 'id' | 'role'>): Promise<Outcome> {
+  if (await isLastHead(tx, self)) return 'successor';
+  return (await closesWithout(tx, self.id)) ? 'closes' : 'at once';
+}
 
 type StepDownOptionsResult =
   | {
@@ -44,11 +53,12 @@ export async function stepDownOptions(context: RemovingContext): Promise<StepDow
       if (!(await isHeadNow(tx, self.id))) return { ok: false, error: 'not-allowed' };
       const [household] = await tx.select({ name: households.name }).from(households);
       if (!household) throw new Error('The household of a member is gone.');
-      const last = await isLastHead(tx, self);
+      const expected = await outcomeFor(tx, self);
+      const last = expected === 'successor';
       return {
         ok: true,
         household: household.name,
-        expected: last ? 'successor' : 'at once',
+        expected,
         successors: last ? await successors(tx, { suspended: 'left out' }) : [],
         needsTwoFactors: last && !self.twoFactor,
         confirm: !context.recentSignIn,
@@ -59,13 +69,13 @@ export async function stepDownOptions(context: RemovingContext): Promise<StepDow
 
 /** What stepping down sends (CODE-12): what the page said it does, and the last head's successor. */
 const steppingDown = v.object({
-  expected: v.picklist(['at once', 'successor']),
+  expected: v.picklist(outcomes),
   successor: v.optional(v.pipe(v.string(), v.uuid())),
 });
 
 type StepDownResult =
-  /** `waits` until the successor the last head proposed accepts. */
-  | { ok: true; waits: boolean }
+  /** `waits` until the successor the last head proposed accepts; `closed` if the household did. */
+  | { ok: true; waits: boolean; closed?: true }
   /** Not a head, or the last one, without the two factors proposing needs (ADR-0010 §3). */
   | { ok: false; error: 'not-allowed' }
   | RecoveryWaits
@@ -101,11 +111,13 @@ export async function stepDown(context: RemovingContext, input: unknown): Promis
     if (!(await isHeadNow(tx, self.id))) return { ok: false, error: 'not-allowed' };
     if (await memberWaits(tx, context.clock, self.id)) return { ok: false, error: 'recovery-wait' };
     if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
-    const outcome: Outcome = (await isLastHead(tx, self)) ? 'successor' : 'at once';
+    const outcome = await outcomeFor(tx, self);
     if (outcome !== expected) return { ok: false, error: 'changed' };
-    if (outcome === 'at once') {
+    if (outcome !== 'successor') {
       await becomeAdult(tx, self.id);
-      return { ok: true, waits: false };
+      if (outcome === 'at once') return { ok: true, waits: false };
+      await closeHousehold(tx, context.clock.now());
+      return { ok: true, waits: false, closed: true };
     }
     if (!self.twoFactor) return { ok: false, error: 'not-allowed' };
     const next = (await successors(tx, { suspended: 'left out' })).find(
