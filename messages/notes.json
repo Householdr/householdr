@@ -7229,5 +7229,61 @@
   "security.confirmed-child-request": {
     "note": "Status message after that.",
     "needsReview": ["nl"]
+  },
+  "profile.link-account": {
+    "note": "Link on a child’s profile page to link-account.title, for a head who looks after an account that isn’t in this household. It may be a brother’s or sister’s: never say that it is {name}’s.",
+    "needsReview": ["nl"]
+  },
+  "link-account.page-title": { "note": "Page title.", "needsReview": ["nl"] },
+  "link-account.title": {
+    "note": "Heading of the page where a parent or guardian links a child’s account to the child’s profile in this household. {name} is the name of the profile.",
+    "needsReview": ["nl"]
+  },
+  "link-account.intro": {
+    "note": "What linking is for. It never says that the child is in another household.",
+    "needsReview": ["nl"]
+  },
+  "link-account.stays": {
+    "note": "What linking changes, and what it doesn’t.",
+    "needsReview": ["nl"]
+  },
+  "link-account.devices": {
+    "note": "A warning, true for any child: it never says that the child is in another household.",
+    "needsReview": ["nl"]
+  },
+  "link-account.see-devices": {
+    "note": "Link below link-account.devices to the page of their children, which lists the signed-in devices.",
+    "needsReview": ["nl"]
+  },
+  "link-account.which": {
+    "note": "Above the accounts to choose from, each with the child’s name and the households they share with the reader.",
+    "needsReview": ["nl"]
+  },
+  "link-account.submit": { "note": "Button.", "needsReview": ["nl"] },
+  "link-account.failed": { "note": "Heading of an error.", "needsReview": ["nl"] },
+  "link-account.none": { "note": "Problem next to the choice.", "needsReview": ["nl"] },
+  "link-account.birth-date": {
+    "note": "Why it isn’t linked. A link to the account’s birth date follows; the page also links to the profile.",
+    "needsReview": ["nl"]
+  },
+  "link-account.guardians": {
+    "note": "Why it isn’t linked. {names} is a list of one or more names, or link-account.another. A link to invite them follows.",
+    "needsReview": ["nl"]
+  },
+  "link-account.another": {
+    "note": "In the list of link-account.guardians, once, in place of the names of those who aren’t in this household. One person or more.",
+    "needsReview": ["nl"]
+  },
+  "link-account.who": {
+    "note": "After link-account.guardians, when link-account.another is in its list.",
+    "needsReview": ["nl"]
+  },
+  "link-account.by-operator": {
+    "note": "Why it isn’t linked, without the reason.",
+    "needsReview": ["nl"]
+  },
+  "household.linked": {
+    "note": "Status on the household’s page after linking a child’s account.",
+    "needsReview": ["nl"]
   }
 }

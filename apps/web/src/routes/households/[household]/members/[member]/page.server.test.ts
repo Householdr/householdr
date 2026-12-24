@@ -96,6 +96,7 @@ describe('correcting a profile (ADR-0012 §6)', () => {
       details: false,
       own: true,
       deletable: false,
+      accountToLink: false,
       deviceToSetUp: false,
       hasConsentAge: false,
       ...{ guarded: false, asked: false },

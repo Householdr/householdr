@@ -1,4 +1,8 @@
-import { accountHouseholdList, closedHouseholdsOf } from '@householdr/application';
+import {
+  accountHouseholdList,
+  closedHouseholdsOf,
+  ownHouseholdToCreate,
+} from '@householdr/application';
 import { redirect } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import type { PageServerLoad } from './$types';
@@ -23,8 +27,11 @@ export const load = (async ({ locals, url }) => {
   if (only && households.length === 1 && restorable.length === 0 && !left && !closed) {
     redirect(303, `/households/${only.id}${only.settingUp ? '/setup' : ''}`);
   }
+  const starting = await ownHouseholdToCreate({ ...context, account: accountId });
   return {
     households,
+    // Not for a child, whose page to start one says no (ADR-0010 §1, clarification).
+    mayStart: starting.ok || starting.error !== 'not-allowed',
     restorable: restorable.map(({ id, name, deletedOn }) => ({
       ...{ id, name },
       deletedOn: deletedOn.toString(),
