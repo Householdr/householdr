@@ -100,7 +100,10 @@ export function useLiveUpdates(household: () => string) {
   // What came of it. The page loads again with it, and moves the focus itself (UI-7).
   $effect(() => {
     if (page.form === null) return;
-    if (page.status < 400) edited = edited.filter((form) => form !== sent);
+    if (page.status < 400 && sent) {
+      edited = edited.filter((form) => form !== sent);
+      entered.forget(sent);
+    }
     sent = undefined;
   });
   afterNavigate(() => {
@@ -161,7 +164,8 @@ export function useLiveUpdates(household: () => string) {
 
     const settle = () => {
       clearTimeout(looking);
-      if (!changes || loading) return;
+      // A load may end after its page was left.
+      if (!changes || loading || listening.signal.aborted) return;
       if (!inTouch() || inUse(changes)) {
         looking = setTimeout(() => {
           // Their own change needs no word, except in a form: they may have made it elsewhere.
@@ -273,6 +277,7 @@ export function useLiveUpdates(household: () => string) {
     listen('submit', ({ target }) => {
       if (target instanceof Element) sent = target;
     });
+    // A form that went through is emptied before its answer shows on the page.
     listen('reset', ({ target }) => {
       edited = edited.filter((form) => form !== target);
       entered.forget(target);

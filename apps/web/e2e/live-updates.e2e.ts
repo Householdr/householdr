@@ -280,6 +280,66 @@ test('what was entered while the page loaded again doesn’t come back once its 
   await expect(name).toHaveValue('Elm Lane');
 });
 
+test('someone who was added during a slow load doesn’t come back into the emptied form', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  // Two loads, answered in turn: the one after opening the page, and the one after adding someone.
+  const answers: (() => void)[] = [];
+  await signIn(page, account, `/households/${id}`);
+  await page.route('**/__data.json*', async (route) => {
+    await new Promise<void>((resolve) => answers.push(resolve));
+    await route.continue();
+  });
+  await page.reload();
+  await expect.poll(() => answers.length).toBe(1);
+  const add = page.locator('form[action="?/addAdult"]');
+  const name = add.getByLabel('Name');
+  await name.fill('Sam');
+  await add.getByRole('button').click();
+  await expect.poll(() => answers.length).toBe(2);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  answers[0]?.();
+  await first;
+  await settled(page);
+  await expect(name).toHaveValue('');
+  answers[1]?.();
+  await expect(page.getByRole('status').filter({ hasText: 'Sam' })).toBeVisible();
+  await expect(name).toHaveValue('');
+});
+
+for (const change of ['name', 'country'] as const) {
+  test(`saving only another ${change} leaves the other settings as they were`, async ({
+    page,
+    accounts,
+    account,
+  }) => {
+    await accounts.addSecondFactor(account.email);
+    const id = await accounts.addHousehold(account.email, 'Ash Lane');
+    await signIn(page, account, `/households/${id}`);
+    await page.getByRole('link', { name: 'Settings' }).click();
+    const name = page.getByLabel('Household name');
+    const country = page.getByLabel('Country').locator('option:checked');
+    const zone = page.getByLabel('Time zone');
+    const language = page.getByLabel('Language').locator('option:checked');
+    await expect(name).toHaveValue('Ash Lane');
+    const spoken = await language.textContent();
+    if (change === 'name') await name.fill('Elm Lane');
+    else await page.getByLabel('Country').selectOption({ label: 'Netherlands' });
+    await page.getByRole('button', { name: 'Save the settings' }).click();
+    await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+    // Also after the load that follows the change.
+    await settled(page);
+    await expect(name).toHaveValue(change === 'name' ? 'Elm Lane' : 'Ash Lane');
+    await expect(country).toHaveText(change === 'name' ? 'Belgium' : 'Netherlands');
+    await expect(zone).toHaveValue(change === 'name' ? 'Europe/Brussels' : 'Europe/Amsterdam');
+    await expect(language).toHaveText(spoken ?? '');
+  });
+}
+
 const chosenLast = [
   { last: 'Spain', zone: 'Europe/Madrid' },
   { last: 'Netherlands', zone: 'Europe/Amsterdam' },

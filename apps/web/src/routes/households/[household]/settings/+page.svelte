@@ -88,7 +88,15 @@
 
   <p role="status" class="empty:hidden">{form?.saved ? m['settings.saved']() : ''}</p>
 
-  <form method="POST" action="?/save" use:enhance class="flex flex-col gap-4">
+  <!-- Not reset once saved: it would lose the values that stayed the same. -->
+  <form
+    method="POST"
+    action="?/save"
+    use:enhance={() =>
+      ({ update }) =>
+        update({ reset: false })}
+    class="flex flex-col gap-4"
+  >
     <input type="hidden" name="version" value={values.version} />
     <div class="flex flex-col gap-2">
       <Label for="name">{m['household-setup.household-name']()}</Label>
