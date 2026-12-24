@@ -178,6 +178,32 @@ test.describe('a draft with Robin, a head, and Alex', () => {
   });
 });
 
+test('a draft with a long task name fits 320 px, also with text at 200% (UI-16)', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const name = 'Badezimmerspiegelschrankreinigung';
+  await accounts.addTask(id, { name, duration: 30, frequency: 'weekly' });
+  await accounts.draftNextWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`/households/${id}/plan`);
+  const task = nextWeek(page).getByRole('listitem').filter({ hasText: name });
+  await expect(task).toBeVisible();
+  await expect(handles(page)).toHaveCount((await hasMouse(page)) ? 1 : 0);
+  for (const size of ['200%', '100%']) {
+    const { scrollWidth, clientWidth } = await page.evaluate((fontSize) => {
+      const root = document.documentElement;
+      root.style.fontSize = fontSize;
+      return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth };
+    }, size);
+    expect(scrollWidth, `at ${size}`).toBe(clientWidth);
+  }
+});
+
 test('shows nothing of it while its flag is off, nor to a member who isn’t a head', async ({
   page,
   browser,
