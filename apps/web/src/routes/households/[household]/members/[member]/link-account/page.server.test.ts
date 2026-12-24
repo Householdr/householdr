@@ -122,7 +122,8 @@ describe('linking a child’s account to their profile (ADR-0010 §9)', () => {
     const alex = await adult();
     const home = await elmStreet(alex);
     expect(await given(profilePage, home)).toMatchObject({ accountToLink: false });
-    expect(await given(load, home)).toBe(404);
+    const household = `/households/${home.params.household}`;
+    expect(await given(load, home)).toBe(household);
     const child = await mia(alex);
     expect(await given(profilePage, home)).toMatchObject({ accountToLink: true });
     expect(await given(load, home)).toEqual({
@@ -131,9 +132,11 @@ describe('linking a child’s account to their profile (ADR-0010 §9)', () => {
         { id: child, name: 'Mia', households: [], guardians: [{ name: 'Robin', me: true }] },
       ],
     });
-    const done = `/households/${home.params.household}?linked`;
-    expect(await given(link, home, { child })).toBe(done);
-    expect(await given(load, home)).toBe(404);
+    expect(await given(link, home, { child })).toBe(`${household}?linked`);
+    // Going back leads on to the household, and so does sending it again, by way of this page.
+    expect(await given(load, home)).toBe(household);
+    const again = `${household}/members/${home.params.member}/link-account`;
+    expect(await given(link, home, { child })).toBe(again);
   });
 
   it('tells two children of one name apart by who looks after them', async () => {

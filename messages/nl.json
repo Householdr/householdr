@@ -2443,7 +2443,7 @@
   "email.guardian-left.again": "Gebeurde dit met jouw account, maar deed je het niet zelf? Verander dan hoe je inlogt en vraag een andere ouder of voogd om je opnieuw uit te nodigen.",
   "security.confirm-intro-child-request": "Beslissen over een kind kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug.",
   "security.confirmed-child-request": "Bevestigd. De komende 10 minuten kun je beslissen zonder opnieuw te bevestigen. Ga daarvoor terug naar die pagina.",
-  "profile.link-account": "Een account koppelen dat {name} al heeft",
+  "profile.link-account": "Een bestaand account aan {name} koppelen",
   "link-account.page-title": "Het account van {name} koppelen · {household} · Householdr",
   "link-account.title": "Het account van {name} koppelen",
   "link-account.intro": "In {household} heeft {name} alleen een profiel. Heeft {name} al een account dat jij beheert? Koppel het, dan kan {name} dit huishouden ermee openen.",
@@ -2454,9 +2454,10 @@
   "link-account.submit": "Dit account koppelen",
   "link-account.failed": "Het account is nog niet gekoppeld",
   "link-account.none": "Kies een account.",
-  "link-account.birth-date": "Dit account heeft een andere geboortedatum dan het profiel van {name} hier. Ga na of het om het juiste kind gaat en verbeter eerst een van de twee.",
-  "link-account.guardians": "Nog niet iedereen die over het profiel van {name} meebeslist, beheert ook dit account. Dit ontbreekt nog: {names}. Nodig hen eerst uit. Zodra ze hebben geaccepteerd, kun je het account koppelen.",
+  "link-account.birth-date": "Dit account heeft een andere geboortedatum dan het profiel van {name} hier. Ga na of het om het juiste kind gaat. Klopt de datum van het account niet? Corrigeer die hieronder. Klopt die van het profiel niet? Corrigeer dan het profiel.",
+  "link-account.guardians": "Nog niet iedereen die over het profiel van {name} meebeslist, beheert ook dit account. Nodig eerst uit: {names}. Is de uitnodiging geaccepteerd, dan kun je het account koppelen.",
   "link-account.another": "een andere ouder of voogd",
+  "link-account.who": "Weet je niet wie dat is? Vraag het aan wie deze Householdr beheert.",
   "link-account.by-operator": "Je kunt dit account hier nu niet koppelen. Vraag hulp aan wie deze Householdr beheert.",
   "household.linked": "Het account is gekoppeld."
 }

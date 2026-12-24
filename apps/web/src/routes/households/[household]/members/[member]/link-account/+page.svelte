@@ -34,20 +34,20 @@
           text: m['child-birth-date.title']({ name: chosen }),
         },
       };
-    if (form?.problem === 'guardians')
+    if (form?.problem === 'guardians') {
+      // Those without a name stand there once, with what to do when it isn't clear who they are.
+      const known = form.guardians.filter((guardian) => guardian !== null);
+      const unknown = known.length < form.guardians.length;
+      const names = unknown ? [...known, m['link-account.another']()] : known;
+      const message = m['link-account.guardians']({ name, names: listOf(names, data.locale) });
       return {
-        message: m['link-account.guardians']({
-          name,
-          names: listOf(
-            form.guardians.map((guardian) => guardian ?? m['link-account.another']()),
-            data.locale,
-          ),
-        }),
+        message: unknown ? `${message} ${m['link-account.who']()}` : message,
         link: {
           href: resolve('/children/[child]/guardians', { child: form.child }),
           text: m['co-guardians.invite-title'](),
         },
       };
+    }
     if (form?.problem === 'by-operator') return { message: m['link-account.by-operator']() };
     return undefined;
   });

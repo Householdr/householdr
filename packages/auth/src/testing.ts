@@ -419,14 +419,19 @@ export async function testAccounts(url: string) {
     },
     /**
      * Adds a child's profile named `name` to household `householdId`, born `birthDate` as
-     * `YYYY-MM-DD`, whose guardian is the account at `guardian` (ADR-0010 §1).
+     * `YYYY-MM-DD`, whose guardians are the accounts at `guardians` (ADR-0010 §1).
      */
-    addChild: async (householdId: string, name: string, birthDate: string, guardian: string) => {
-      const [account] = await db
+    addChild: async (
+      householdId: string,
+      name: string,
+      birthDate: string,
+      ...guardians: string[]
+    ) => {
+      const theirs = await db
         .select({ id: accounts.id })
         .from(accounts)
-        .where(eq(accounts.email, guardian));
-      if (!account) throw new Error('No such account');
+        .where(inArray(accounts.email, guardians));
+      if (theirs.length !== guardians.length) throw new Error('No such account');
       await inHousehold(db, householdId, async (tx) => {
         const [child] = await tx
           .insert(members)
@@ -435,7 +440,7 @@ export async function testAccounts(url: string) {
         if (!child) throw new Error('No child');
         await tx
           .insert(profileGuardians)
-          .values({ householdId, memberId: child.id, accountId: account.id });
+          .values(theirs.map(({ id }) => ({ householdId, memberId: child.id, accountId: id })));
       });
     },
     /**

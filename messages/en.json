@@ -2443,7 +2443,7 @@
   "email.guardian-left.again": "If it was your account but you didn’t do this, change how you sign in, and ask another parent or guardian to invite you again.",
   "security.confirm-intro-child-request": "Deciding about a child asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back.",
   "security.confirmed-child-request": "Confirmed. For the next 10 minutes, you can decide without confirming again. Go back to that page to do that.",
-  "profile.link-account": "Link an account that {name} already has",
+  "profile.link-account": "Link an existing account to {name}",
   "link-account.page-title": "Link {name}’s account · {household} · Householdr",
   "link-account.title": "Link {name}’s account",
   "link-account.intro": "In {household}, {name} only has a profile. Does {name} already have an account that you look after? Link it, and {name} can open this household with it.",
@@ -2454,9 +2454,10 @@
   "link-account.submit": "Link this account",
   "link-account.failed": "The account isn’t linked yet",
   "link-account.none": "Choose an account.",
-  "link-account.birth-date": "This account has another birth date than {name}’s profile here. Check that it’s the right child, and correct one of the two first.",
-  "link-account.guardians": "Not everyone who has a say about {name}’s profile looks after this account yet. Still missing: {names}. Invite them first. Once they’ve accepted, you can link the account.",
+  "link-account.birth-date": "This account has another birth date than {name}’s profile here. Check that it’s the right child. Is the account’s date wrong? Correct it below. Is it the profile’s? Then correct the profile.",
+  "link-account.guardians": "Not everyone who has a say about {name}’s profile looks after this account yet. Invite first: {names}. Once the invitation is accepted, you can link the account.",
   "link-account.another": "another parent or guardian",
+  "link-account.who": "Don’t know who that is? Ask whoever runs this Householdr.",
   "link-account.by-operator": "You can’t link this account here at the moment. Ask whoever runs this Householdr to help.",
   "household.linked": "The account is linked."
 }

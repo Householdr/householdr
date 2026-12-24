@@ -7231,7 +7231,7 @@
     "needsReview": ["nl"]
   },
   "profile.link-account": {
-    "note": "Link on a child’s profile page to link-account.title, for a head who looks after an account that isn’t in this household.",
+    "note": "Link on a child’s profile page to link-account.title, for a head who looks after an account that isn’t in this household. It may be a brother’s or sister’s: never say that it is {name}’s.",
     "needsReview": ["nl"]
   },
   "link-account.page-title": { "note": "Page title.", "needsReview": ["nl"] },
@@ -7271,7 +7271,11 @@
     "needsReview": ["nl"]
   },
   "link-account.another": {
-    "note": "In the list of link-account.guardians, in place of the name of someone who isn’t in this household.",
+    "note": "In the list of link-account.guardians, once, in place of the names of those who aren’t in this household. One person or more.",
+    "needsReview": ["nl"]
+  },
+  "link-account.who": {
+    "note": "After link-account.guardians, when link-account.another is in its list.",
     "needsReview": ["nl"]
   },
   "link-account.by-operator": {

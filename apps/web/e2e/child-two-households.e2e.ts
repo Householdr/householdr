@@ -75,7 +75,7 @@ for (const javaScriptEnabled of [true, false]) {
       await signIn(theirs, other, `/households/${elm}`);
       await theirs.getByRole('link', { name: 'Correct Mia’s profile' }).click();
       await expect(theirs.getByRole('link', { name: 'Set up a device for Mia' })).toBeVisible();
-      const toLink = theirs.getByRole('link', { name: 'Link an account that Mia already has' });
+      const toLink = theirs.getByRole('link', { name: 'Link an existing account to Mia' });
       await expect(toLink).toHaveCount(0);
       const profile = theirs.url();
       await page.goto('/children');
@@ -97,6 +97,9 @@ for (const javaScriptEnabled of [true, false]) {
       await theirs.getByRole('button', { name: 'Link this account' }).focus();
       await theirs.keyboard.press('Enter');
       await expect(status(theirs)).toHaveText('The account is linked.');
+      // Back on the page, there is nothing left to link.
+      await theirs.goto(`${profile}/link-account`);
+      await expect(theirs).toHaveURL(`/households/${elm}`);
 
       // Each parent reads the name of their own household only.
       for (const [parent, own, others] of [
@@ -142,7 +145,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.setViewportSize({ width: 320, height: 800 });
       await signIn(page, account, `/households/${id}`);
       await page.getByRole('link', { name: 'Correct Mia’s profile' }).click();
-      await page.getByRole('link', { name: 'Link an account that Mia already has' }).click();
+      await page.getByRole('link', { name: 'Link an existing account to Mia' }).click();
       const mia = page.getByRole('radio', { name: 'Mia' });
       await mia.check();
       await page.getByRole('button', { name: 'Link this account' }).click();
@@ -162,22 +165,23 @@ for (const javaScriptEnabled of [true, false]) {
       accounts,
       account,
     }) => {
-      const other = { ...account, email: `other-${account.email}` };
-      await accounts.add(other);
+      const others = ['other', 'third'].map((who) => `${who}-${account.email}`);
+      for (const email of others) await accounts.add({ ...account, email });
       await accounts.addSecondFactor(account.email);
       const birthDate = nineYearsAgo();
       await accounts.addChildAccount(account.email, [], { birthDate });
       const id = await accounts.addHousehold(account.email, 'Elm Street');
-      await accounts.addChild(id, 'Mia', birthDate, other.email);
+      await accounts.addChild(id, 'Mia', birthDate, ...others);
       await forceFlags(context, baseURL, flags);
       await page.setViewportSize({ width: 320, height: 800 });
       await signIn(page, account, `/households/${id}`);
       await page.getByRole('link', { name: 'Correct Mia’s profile' }).click();
-      await page.getByRole('link', { name: 'Link an account that Mia already has' }).click();
+      await page.getByRole('link', { name: 'Link an existing account to Mia' }).click();
       await page.getByRole('radio', { name: 'Mia' }).check();
       await page.getByRole('button', { name: 'Link this account' }).click();
       const summary = page.getByRole('region', { name: 'The account isn’t linked yet' });
-      await expect(summary).toContainText('Still missing: another parent or guardian.');
+      await expect(summary).toContainText('Invite first: another parent or guardian.');
+      await expect(summary).toContainText('Don’t know who that is?');
       if (javaScriptEnabled) await expectFits(page, 'someone is missing');
       await summary.getByRole('link', { name: 'Invite a parent or guardian' }).click();
       await expect(page).toHaveTitle('Mia’s parents or guardians · Householdr');

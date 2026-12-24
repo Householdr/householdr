@@ -13,10 +13,10 @@ function linkingContext(locals: App.Locals) {
 export const load = (async ({ locals, params }) => {
   const context = await linkingContext(locals);
   const result = await accountsToLink(context, { member: params.member });
-  if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
+  if (!result.ok && result.error === 'not-allowed') error(403);
+  // Nothing to link any more, as when they go back after linking: on to the household.
+  if (!result.ok || result.children.length === 0) redirect(303, `/households/${params.household}`);
   const { household, name, children, confirm } = result;
-  // Without an account to link, the profile doesn't lead here.
-  if (children.length === 0) error(404);
   // Who else looks after each, as the page of their children shows: it tells two of one name apart.
   const { accountId } = locals.session ?? error(404);
   const guardians = await Promise.all(
