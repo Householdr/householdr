@@ -26,7 +26,7 @@ beforeAll(async () => {
 });
 afterAll(() => test.close());
 
-const flags = { onboarding: true, 'first-comparisons': true };
+const flags = { onboarding: true };
 
 /** A started household's head, as the guard leaves them in the request, and its tasks' ids. */
 const founded = async (...names: string[]) => {
@@ -166,15 +166,12 @@ describe('the first round’s page (ADR-0007 §4)', () => {
     expect(await skip(profile)).toBe(403);
   });
 
-  it('isn’t there outside a household, or while its flag is off (CODE-20)', async () => {
-    const { locals, tasks } = await founded('Dishes', 'Ironing');
-    const off = { ...locals, flags: { ...flags, 'first-comparisons': false } };
-    for (const nowhere of [{ flags, membership: null }, off]) {
-      expect(await opened(nowhere)).toBe(404);
-      expect(await answer(nowhere, tasks, tasks[0] ?? '')).toBe(404);
-      expect(await skip(nowhere)).toBe(404);
-    }
-    expect(await offered(off)).toBe(false);
+  it('isn’t there outside a household', async () => {
+    const { tasks } = await founded('Dishes', 'Ironing');
+    const nowhere = { flags, membership: null };
+    expect(await opened(nowhere)).toBe(404);
+    expect(await answer(nowhere, tasks, tasks[0] ?? '')).toBe(404);
+    expect(await skip(nowhere)).toBe(404);
   });
 });
 
@@ -251,24 +248,21 @@ describe('the first round of a child without an account (ADR-0007 §4, ADR-0010 
     expect(await handedOver(locals, mia)).toBe('/households/x');
   });
 
-  it('is for heads only, of a member of theirs, while its flag is on', async () => {
+  it('is for heads only, of a member of theirs', async () => {
     const { locals, tasks, mia } = await withMia();
     const { membership: own } = locals;
     const adult = {
       ...locals,
       membership: { ...own, member: { ...own.member, role: 'adult' as const } },
     };
-    const off = { ...locals, flags: { ...flags, 'first-comparisons': false } };
     for (const [who, member, status] of [
       [adult, mia, 403],
       [locals, crypto.randomUUID(), 404],
-      [off, mia, 404],
     ] as const) {
       expect(await handedOver(who, member)).toBe(status);
       expect(await played(who, member)).toBe(status);
       expect(await answered(who, member, tasks)).toBe(status);
     }
     expect(await shown(adult, mia)).toBeNull();
-    expect(await shown(off, mia)).toBeNull();
   });
 });

@@ -9,7 +9,6 @@ describe('withForcedFlags (ADR-0015 §10)', () => {
     passkeys: false,
     'two-factor': false,
     walkthrough: false,
-    'first-comparisons': false,
     'household-deletion': false,
     'live-updates': false,
     'push-notifications': true,
