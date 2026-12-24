@@ -19,10 +19,10 @@
 
 ## Context
 
-A child's managed account can have two guardians, who may live apart. Every guardian already has a say
-in a change to the child's profile (ADR-0029, with one exception), but ADR-0010 lets one of them delete the child's account.
-And ADR-0012 deletes a guardian's account after 24 months without a sign-in, even while their child
-uses the app every day and needs them to approve a new device.
+A child's managed account can have two guardians, who may live apart. Every guardian already has a
+say in a change to the child's profile (ADR-0029, with one exception), but ADR-0010 lets one of them
+delete the child's account. And ADR-0012 deletes a guardian's account after 24 months without a
+sign-in, even while their child uses the app every day and needs them to approve a new device.
 
 ## Decision
 
