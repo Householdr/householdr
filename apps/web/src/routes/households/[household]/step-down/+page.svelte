@@ -27,7 +27,12 @@
   {/key}
 
   <p>{lastHead ? m['step-down.last-head']() : m['step-down.at-once']()}</p>
-  <p>{m['step-down.after']()}</p>
+  {#if data.expected === 'closes'}
+    <!-- Every other head agreed to delete the household (ADR-0012 §6, clarification). -->
+    <p class="font-medium">{m['step-down.closes']()}</p>
+  {:else}
+    <p>{m['step-down.after']()}</p>
+  {/if}
 
   {#if data.waitDays}
     <!-- After a recovery with a code (ADR-0030 §2). -->
@@ -76,7 +81,13 @@
         </fieldset>
       {/if}
       <Button type="submit" class="w-full">
-        {lastHead ? m['step-down.ask']() : m['step-down.submit']()}
+        {#if lastHead}
+          {m['step-down.ask']()}
+        {:else if data.expected === 'closes'}
+          {m['step-down.submit-closes']()}
+        {:else}
+          {m['step-down.submit']()}
+        {/if}
       </Button>
     </form>
   {/if}

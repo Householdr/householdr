@@ -37,11 +37,11 @@
   {/if}
   <p>{leave.intro}</p>
   <!-- Neither holds once the household is closed: no one is left to take work over or invite. -->
-  {#if !leave.closes}
+  {#if !leave.closes && !leave.agreed}
     <p>{m['leave.history']()}</p>
     <p>{m['leave.rejoin']()}</p>
   {/if}
-  {#if leave.closes && data.waitDays}
+  {#if (leave.closes || leave.agreed) && data.waitDays}
     <!-- Closing the household waits after a recovery with a code (ADR-0030 §2). -->
     <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>
   {:else}
@@ -96,7 +96,7 @@
         </fieldset>
       {/if}
       <Button type="submit" variant="destructive" class="w-full">
-        {leave.closes ? m['leave.submit-closes']() : m['leave.submit']()}
+        {leave.closes || leave.agreed ? m['leave.submit-closes']() : m['leave.submit']()}
       </Button>
     </form>
   {/if}

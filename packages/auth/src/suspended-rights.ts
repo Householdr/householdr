@@ -76,7 +76,7 @@ async function leaving({ db, clock }: RightsContext, account: string, household:
   const options = await leaveOptions({ db, clock, householdId: household, member });
   if (!options.ok) return null;
   const { expected } = options;
-  const closes = expected === 'closes';
+  const closes = expected === 'closes' || expected === 'agreed';
   return {
     member,
     expected,

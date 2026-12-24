@@ -112,6 +112,7 @@ export async function endMembership(
       sharePercent: null,
       showsName,
       namedHead: false,
+      agreedToDelete: false,
       remindersEmailAfter: null,
       version: sql`${members.version} + 1`,
     })
@@ -217,10 +218,10 @@ async function isGuardian(tx: Transaction, memberId: string) {
 
 /**
  * Whether member `memberId` has history to stay in as a former member (ADR-0005 §4,
- * clarification): an occurrence in a published plan, or a published plan of a week begun by
- * `today` that was drafted once they had joined, which the week's settlement counts them in; a
- * completion they did or logged; a ledger entry of theirs, or a correction they made; a consent
- * record; or a one-off task they added.
+ * clarification): an occurrence in a published plan, or in a draft whose week is over by `today`,
+ * which isn't made again; a published plan of a week begun by `today` that was drafted once they had
+ * joined, which the week's settlement counts them in; a completion they did or logged; a ledger
+ * entry of theirs, or a correction they made; a consent record; or a one-off task they added.
  */
 async function hasHistory(tx: Transaction, memberId: string, today: Temporal.PlainDate) {
   const [member] = await tx
@@ -234,7 +235,12 @@ async function hasHistory(tx: Transaction, memberId: string, today: Temporal.Pla
         .select({ id: assignments.id })
         .from(assignments)
         .innerJoin(plans, eq(plans.id, assignments.planId))
-        .where(and(eq(assignments.memberId, memberId), eq(plans.status, 'published')))
+        .where(
+          and(
+            eq(assignments.memberId, memberId),
+            or(eq(plans.status, 'published'), lte(plans.weekEnd, today.toString())),
+          ),
+        )
         .limit(1),
     () =>
       tx
