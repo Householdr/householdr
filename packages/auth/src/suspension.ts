@@ -123,7 +123,7 @@ export async function holdSuspension(tx: Transaction, accountId: string) {
   return open.length > 0;
 }
 
-/** The account the operator named, and whether it is suspended or managed. */
+/** The account the operator named, whether it is suspended or managed, and a child's birth date. */
 export async function theAccount(
   tx: Database | Transaction,
   named: Parameters<typeof isAccountNamed>[0],
@@ -133,6 +133,7 @@ export async function theAccount(
       id: accounts.id,
       suspended: accountSuspended(accounts.id),
       managed: accounts.managed,
+      birthDate: accounts.birthDate,
     })
     .from(accounts)
     .where(isAccountNamed(named));

@@ -27,7 +27,8 @@ const usage = `Usage:
   close --household <id> [--confirm]
   leave <suspended account> --household <id> [--show-name] [--confirm]
   delete <suspended account> [--show-name] [--confirm]
-  data <suspended or child's managed account>
+  data <suspended account>
+  data <child's managed account> --guardian <id of the account of the guardian who asks>
   sign-out-everyone [--confirm]
 <account> is --account <id> or --email <address>, one of the two.
 Without --confirm, suspend, close, leave, delete and sign-out-everyone only show what they would do.`;
@@ -60,6 +61,7 @@ export async function operate(context: OperatorContext, args: string[]): Promise
         reason: { type: 'string' },
         case: { type: 'string' },
         household: { type: 'string' },
+        guardian: { type: 'string' },
         'show-name': { type: 'boolean', default: false },
         confirm: { type: 'boolean', default: false },
       },

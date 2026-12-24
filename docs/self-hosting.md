@@ -285,6 +285,7 @@ that isn't suspended, as its holder does this in the app, except `data` for
 ```sh
 docker compose exec worker /nodejs/bin/node build/operator.js leave --account <id> --household <id>
 docker compose exec worker /nodejs/bin/node build/operator.js delete --account <id>
+umask 077
 docker compose exec -T worker /nodejs/bin/node build/operator.js data --account <id> > data.json
 ```
 
@@ -296,8 +297,9 @@ kept as proof, with their name and address. Ask how the households' history shou
 "Former member", or under their name with `--show-name`. Nobody gets an e-mail about it, so tell them
 when it is done.
 
-The file holds everything about the account. Hand it over in a way only they can open, not by e-mail
-to the account's address, and then delete it.
+The file holds everything about the account, and `umask 077` lets only you read it. Hand it over in a
+way only they can open, not by e-mail to the account's address, and then delete it. For every file, note
+the date, the account, who asked and why: the app keeps no record of it.
 
 ### The data of a child's account
 
@@ -307,16 +309,21 @@ certain that it is a guardian who asks, this lists the children whose accounts t
 
 ```sh
 docker compose exec postgres psql --username postgres --dbname householdr --command "
-  select c.id as account, c.name from auth.account_guardians g
+  select c.id as account, c.name, g.guardian_id as guardian from auth.account_guardians g
   join auth.accounts c on c.id = g.child_id join auth.accounts a on a.id = g.guardian_id
   where a.email = 'person@example.org'"
 ```
 
-`data --account <id>`, as above, then works without a suspension, and the child stays signed in. Look
-through the file before you hand it over, in the same way. If it has a household this guardian isn't
-in, take that one out: they see nothing of it in the app either
-([ADR-0018](adr/0018-household-safety.md) §6). Note the date, the account, who asked and why, as the
-app keeps no record of it.
+With both ids, this makes the file. The child's account needn't be suspended:
+
+```sh
+umask 077
+docker compose exec -T worker /nodejs/bin/node build/operator.js data --account <id> --guardian <id> > data.json
+```
+
+It holds what a guardian may see: not how hard the child finds each task, the points that show it, IP
+addresses or exact times, nor any household this guardian isn't in. Tell them so, and that the child can
+download everything once they have made the account their own. Hand the file over as above.
 
 ## Signing everyone out
 
@@ -431,14 +438,16 @@ docker compose exec postgres psql --username postgres --dbname householdr --comm
 
 Here too it must say `UPDATE 1`. After an error about a duplicate, delete that one row instead, with
 `delete from auth.account_guardians` and the same `where`. The child stays signed in on their devices.
-The new guardian needs a passkey or two-factor authentication to see those and sign them out, on the
-page **Your children's devices**. A child who has made the account their own has no guardians on it, only
-on their profile.
+Ask the new guardian to look through **Your children's devices** right away, to sign out the devices
+and remove the passkeys they don't recognise. They need a passkey or two-factor authentication for
+that. A child who has made the account their own has no guardians on it, only on their profile.
 
 ### Afterwards
 
-Note the date, the ids and which evidence you saw. The new guardian then makes the change in the app: to
-a profile as a head.
+Ask the new guardian whether they agree to the child using the account
+([ADR-0010](adr/0010-identity-invitations-and-childrens-accounts.md) §9). The records of who agreed
+before stay as they are, as proof. Note the date, the ids, which evidence you saw and their answer. The
+new guardian then makes the change in the app: to a profile as a head.
 
 ## Upgrading
 

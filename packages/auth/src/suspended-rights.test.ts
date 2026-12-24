@@ -286,35 +286,69 @@ describe('the data of a suspended account', () => {
 });
 
 describe('the data of a managed account (ADR-0012 §6, clarification)', () => {
-  it('is given without a suspension, and without an address, the child’s or a guardian’s', async () => {
+  const using = () => ({ ...context, templateName: () => 'Bins' });
+
+  it('is given for its guardian, suspended or not, as far as a guardian may see it', async () => {
     const h = await ashLane();
-    const account = await addTestChild(context.db, h.householdId, [h.robin.id]);
-    const using = { ...context, templateName: () => 'Bins' };
-    const result = await exportByOperator(using, { account });
-    expect(result).toMatchObject({
-      ok: true,
-      data: { account: { name: 'Mia', managed: true }, households: [{ name: 'Ash Lane' }] },
-    });
-    expect(JSON.stringify(result)).not.toContain('@');
+    const { id: guardian } = h.robin;
+    const account = await addTestChild(context.db, h.householdId, [guardian]);
+    for (const suspended of [false, true]) {
+      if (suspended) await suspend(account);
+      const result = await exportByOperator(using(), { account, guardian });
+      expect(result).toMatchObject({
+        ok: true,
+        data: { account: { name: 'Mia', managed: true }, households: [{ name: 'Ash Lane' }] },
+      });
+      expect(JSON.stringify(result)).not.toMatch(/@|burdens/);
+      // Never without saying for whom.
+      expect(await exportByOperator(using(), { account })).toEqual({
+        ok: false,
+        error: 'guardian-needed',
+      });
+    }
     expect(await context.db.$count(dataExports, eq(dataExports.accountId, account))).toBe(0);
     expect(await context.db.$count(accountEmails, eq(accountEmails.accountId, account))).toBe(0);
   });
 
-  it('isn’t given once the child has taken the account over, nor that of a guardian', async () => {
-    const h = await ashLane();
+  it('is refused for anyone who doesn’t guard it, also in the same household', async () => {
+    const [h, other] = [await ashLane(), await ashLane()];
     const account = await addTestChild(context.db, h.householdId, [h.robin.id]);
+    const refusal = { ok: false, error: 'not-guardian' };
+    for (const guardian of [h.sam.id, other.robin.id, account, 'Robin']) {
+      expect(await exportByOperator(using(), { account, guardian })).toEqual(refusal);
+    }
+    // Nor is an adult's for someone who says they are.
+    await suspend(h.sam.id);
+    const sams = { account: h.sam.id, guardian: h.robin.id };
+    expect(await exportByOperator(using(), sams)).toEqual(refusal);
+  });
+
+  it('is refused once the child has taken the account over', async () => {
+    const h = await ashLane();
+    const { id: guardian } = h.robin;
+    const account = await addTestChild(context.db, h.householdId, [guardian]);
     await context.db.delete(accountGuardians).where(eq(accountGuardians.childId, account));
     await context.db
       .update(accounts)
       .set({ managed: false, email: 'mia@example.org' })
       .where(eq(accounts.id, account));
-    const using = { ...context, templateName: () => 'Bins' };
-    for (const id of [account, h.robin.id]) {
-      expect(await exportByOperator(using, { account: id })).toEqual({
-        ok: false,
-        error: 'not-suspended',
-      });
-    }
+    expect(await exportByOperator(using(), { account, guardian })).toEqual({
+      ok: false,
+      error: 'not-guardian',
+    });
+    expect(await exportByOperator(using(), { account })).toEqual({
+      ok: false,
+      error: 'not-suspended',
+    });
+  });
+
+  it('is whole, and their own, for an adult whose account is still managed (ADR-0010 §7)', async () => {
+    const account = await managedTestAccount(context.db);
+    await context.db.update(accounts).set({ birthDate: null }).where(eq(accounts.id, account));
+    expect(await exportByOperator(using(), { account })).toMatchObject({
+      ok: true,
+      data: { account: { managed: true, email: null }, signIns: [] },
+    });
   });
 
   it('is all there is: leaving and deleting still need a suspension', async () => {

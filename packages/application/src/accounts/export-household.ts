@@ -98,9 +98,11 @@ interface Household {
    * When something happened. The exact time only of the account's `own`: a completion it is credited
    * for (ADR-0012 §6, clarification), or something only it can have done, about nobody else. Of
    * anything else the day, as it may tell when someone else did something, such as a head who acted
-   * for the member or published a plan (ADR-0018 §3).
+   * for the member or published a plan (ADR-0018 §3). For a guardian, always the day.
    */
   when: (at: Date, own: boolean) => Date | string;
+  /** Whether the exact times are left out, as the file is for a guardian (ADR-0012 §3). */
+  daysOnly: boolean;
   today: Temporal.PlainDate;
 }
 
@@ -125,12 +127,12 @@ async function consentsOf(tx: Transaction, account: string, person: Household['p
  * account's `own`, as `when` takes them.
  */
 function byDay<Entry>(
-  { day }: Household,
+  { day, daysOnly }: Household,
   entries: readonly { at: Date; own: boolean; entry: Entry }[],
 ): Entry[] {
   return entries
     .map(({ at, own, entry }) => {
-      const within = own ? `own ${at.toISOString()}` : `day ${JSON.stringify(entry)}`;
+      const within = own && !daysOnly ? `own ${at.toISOString()}` : `day ${JSON.stringify(entry)}`;
       return { entry, order: `${day(at)} ${within}` };
     })
     .sort((a, b) => (a.order < b.order ? -1 : Number(a.order > b.order)))
@@ -149,7 +151,8 @@ export async function householdExport(
     account,
     twoFactor,
     templateName,
-  }: { account: string; twoFactor: boolean; templateName: TemplateName },
+    daysOnly = false,
+  }: { account: string; twoFactor: boolean; templateName: TemplateName; daysOnly?: boolean },
   now: Temporal.Instant,
 ) {
   const [household] = await tx
@@ -190,7 +193,8 @@ export async function householdExport(
     },
     task: ({ name, template }) => name ?? templateName(template),
     day,
-    when: (at, exact) => (exact ? at : day(at)),
+    when: (at, exact) => (exact && !daysOnly ? at : day(at)),
+    daysOnly,
     today: householdDate(now, household.timeZone),
   };
   const guarded = await tx

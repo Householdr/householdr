@@ -184,6 +184,7 @@ export {
 } from './accounts/data-export';
 export { accountExport } from './accounts/export-account';
 export type { TemplateName } from './accounts/export-household';
+export { guardianExport } from './accounts/guardian-export';
 export {
   changeShownAs,
   formerHouseholdsOf,
