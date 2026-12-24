@@ -9,13 +9,17 @@ import { expect, expectAccessible, signIn, test } from './fixtures';
 // out a subscription of the test's own. The rest is real: our service worker's registration, and
 // what the server keeps.
 
+/** Where the stand-in for the browser keeps its subscription's key. */
+const held = 'e2e-push-subscription';
+
 /**
  * Stands in for a person allowing notifications when asked, and for the browser's push service,
- * with a subscription whose endpoint is `endpoint`.
+ * with a subscription whose endpoint is `endpoint`. The browser keeps the key it was made with, as
+ * `held` in its storage, and makes no second one with another key.
  */
 const withPushService = (page: Page, endpoint: string) =>
   page.addInitScript(
-    ({ address, keys }) => {
+    ({ address, keys, held }) => {
       const allowed = 'e2e-notifications-allowed';
       Object.defineProperty(Notification, 'permission', {
         get: () => (localStorage.getItem(allowed) ? 'granted' : 'default'),
@@ -24,10 +28,13 @@ const withPushService = (page: Page, endpoint: string) =>
         localStorage.setItem(allowed, 'yes');
         return Promise.resolve('granted');
       };
-      const held = 'e2e-push-subscription';
-      const subscription = () => ({
+      const subscription = (key: string) => ({
         endpoint: address,
         expirationTime: null,
+        options: {
+          userVisibleOnly: true,
+          applicationServerKey: Uint8Array.from(key.split(','), Number).buffer,
+        },
         toJSON: () => ({
           endpoint: address,
           expirationTime: null,
@@ -38,17 +45,25 @@ const withPushService = (page: Page, endpoint: string) =>
           return Promise.resolve(true);
         },
       });
-      PushManager.prototype.subscribe = function () {
-        localStorage.setItem(held, 'yes');
-        return Promise.resolve(subscription() as unknown as PushSubscription);
+      PushManager.prototype.subscribe = function (options) {
+        const made = options?.applicationServerKey;
+        if (!(made instanceof Uint8Array)) throw new Error('No key to subscribe with');
+        const key = String(made);
+        if ((localStorage.getItem(held) ?? key) !== key) {
+          return Promise.reject(new DOMException('Another key', 'InvalidStateError'));
+        }
+        localStorage.setItem(held, key);
+        return Promise.resolve(subscription(key) as unknown as PushSubscription);
       };
       PushManager.prototype.getSubscription = function () {
-        const found = localStorage.getItem(held) ? subscription() : null;
+        const key = localStorage.getItem(held);
+        const found = key ? subscription(key) : null;
         return Promise.resolve(found as unknown as PushSubscription | null);
       };
     },
     {
       address: endpoint,
+      held,
       // A browser's P-256 public key and 16-byte secret, of the test's own.
       keys: {
         p256dh: createECDH('prime256v1').generateKeys().toString('base64url'),
@@ -93,6 +108,35 @@ test('a member turns push on for this device, and off again', async ({
   await expect(section(page).getByRole('status')).toHaveText('Push is off for this device.');
   await page.reload();
   await expect(section(page).getByRole('status')).toHaveText('Push is off for this device.');
+});
+
+test('push from before the instance got new keys is off, and turning it on works again', async ({
+  page,
+  accounts,
+  account,
+}, testInfo) => {
+  await withPushService(page, `https://fcm.googleapis.com/fcm/send/${testInfo.testId}`);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto('/notification-settings');
+  const status = section(page).getByRole('status');
+  const turnOn = section(page).getByRole('button', { name: 'Turn on push for this device' });
+  await turnOn.click();
+  await expect(status).toHaveText('Push is on for this device.');
+  const madeWith = () => page.evaluate((name) => localStorage.getItem(name), held);
+  const current = await madeWith();
+
+  // As if it was made with the keys the instance had before.
+  await page.evaluate((name) => {
+    localStorage.setItem(name, '4,1,2,3');
+  }, held);
+  await page.reload();
+  await expect(status).toHaveText('Push is off for this device.');
+  await turnOn.click();
+  await expect(status).toHaveText('Push is on for this device.');
+  expect(await madeWith()).toBe(current);
+  await page.reload();
+  await expect(status).toHaveText('Push is on for this device.');
 });
 
 test('push on this device is off for another account signed in on it later', async ({

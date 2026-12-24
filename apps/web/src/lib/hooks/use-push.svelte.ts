@@ -19,6 +19,14 @@ const endpoint = '/notification-settings/push';
 const bytesOf = (key: string) =>
   Uint8Array.from(atob(key.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 
+/**
+ * Whether `subscription` was made with `publicKey`: the browser's push service takes a push only from
+ * the key it was made with, so one from before the instance got new keys gets nothing any more.
+ */
+const madeWith = ({ options }: PushSubscription, publicKey: string) =>
+  !options.applicationServerKey ||
+  String(new Uint8Array(options.applicationServerKey)) === String(bytesOf(publicKey));
+
 const send = (method: 'POST' | 'DELETE', body: unknown) =>
   fetch(endpoint, {
     method,
@@ -26,11 +34,18 @@ const send = (method: 'POST' | 'DELETE', body: unknown) =>
     body: JSON.stringify(body),
   });
 
+/** Ends a browser's subscription, here and on the server. */
+const end = async (subscription: PushSubscription) => {
+  await send('DELETE', { endpoint: subscription.endpoint });
+  await subscription.unsubscribe();
+};
+
 /**
  * Push on this device (ADR-0014 §7, clarification; ADR-0008 §7): whether it is on, and turning it
  * on or off. Only turning it on asks the browser's permission, from the person's own press. The
  * service worker is registered then, not before. A browser subscription this session doesn't hold,
- * such as another account's, counts as off.
+ * such as another account's, counts as off, and so does one made with another key than the instance's,
+ * which turning it on replaces.
  */
 export function usePush(push: () => Push | null) {
   let state = $state<PushState>('no-script');
@@ -46,8 +61,9 @@ export function usePush(push: () => Push | null) {
 
   // The browser's own state, which only exists once the page runs in it.
   $effect(() => {
-    const endpoints = push()?.endpoints;
-    if (!endpoints) return;
+    const offered = push();
+    if (!offered) return;
+    const { publicKey, endpoints } = offered;
     if (!supported()) {
       state = 'unsupported';
       return;
@@ -57,7 +73,8 @@ export function usePush(push: () => Push | null) {
       return;
     }
     void current().then((subscription) => {
-      state = subscription && endpoints.includes(subscription.endpoint) ? 'on' : 'off';
+      const held = subscription && endpoints.includes(subscription.endpoint);
+      state = held && madeWith(subscription, publicKey) ? 'on' : 'off';
     });
   });
 
@@ -76,8 +93,11 @@ export function usePush(push: () => Push | null) {
         type: import.meta.env.DEV ? 'module' : 'classic',
       });
       await navigator.serviceWorker.ready;
+      const existing = await registration.pushManager.getSubscription();
+      const usable = existing && madeWith(existing, publicKey) ? existing : null;
+      if (existing && !usable) await end(existing);
       const subscription =
-        (await registration.pushManager.getSubscription()) ??
+        usable ??
         (await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: bytesOf(publicKey),
@@ -95,10 +115,7 @@ export function usePush(push: () => Push | null) {
     busy = true;
     try {
       const subscription = await current();
-      if (subscription) {
-        await send('DELETE', { endpoint: subscription.endpoint });
-        await subscription.unsubscribe();
-      }
+      if (subscription) await end(subscription);
       state = 'off';
     } finally {
       busy = false;
