@@ -5,6 +5,7 @@ describe('leadsTo (ADR-0014 §6, clarification)', () => {
   it('leads one about the membership or the heads to the household’s page', () => {
     expect(leadsTo('membership.ended')).toBe('household');
     expect(leadsTo('guardianship.ended')).toBe('household');
+    expect(leadsTo('member.came-of-age')).toBe('household');
     expect(leadsTo('head.named')).toBe('household');
     expect(leadsTo('head.proposed')).toBe('household');
     expect(leadsTo('deletion.started')).toBe('household');

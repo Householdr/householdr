@@ -15,6 +15,7 @@ const pages: Record<NotificationKind, NotificationPage> = {
   'membership.ended': 'household',
   'head.named': 'household',
   'guardianship.ended': 'household',
+  'member.came-of-age': 'household',
   'head.proposed': 'household',
   'deletion.started': 'household',
   'deletion.restored': 'household',

@@ -33,6 +33,7 @@ const fallsBack: Readonly<Record<NotificationCategory, boolean>> = {
   swaps: true,
   'plan.drafted': false,
   head: true,
+  'came-of-age': false,
 };
 
 /** Whether `time` falls in `quiet`, from its start up to its end, across midnight too. */

@@ -19,11 +19,16 @@ import { and, desc, eq, inArray, min } from 'drizzle-orm';
 
 /** A notification about a plan: what happened, to the plan of which week, and in which swap. */
 interface PlanNotification {
-  /** Never one about the membership, a guardianship or the household, which have no plan. */
+  /** Never one about a member, a membership, a guardianship or the household, which have no plan. */
   event: Exclude<
     NotificationEvent,
     {
-      kind: 'membership.ended' | 'guardianship.ended' | 'deletion.started' | 'deletion.restored';
+      kind:
+        | 'membership.ended'
+        | 'guardianship.ended'
+        | 'member.came-of-age'
+        | 'deletion.started'
+        | 'deletion.restored';
     }
   >;
   /** The first day of the plan's week. */
@@ -133,13 +138,8 @@ export async function notifyGuardianshipEnded(
   { householdId, at, actor }: { householdId: string; at: Temporal.Instant; actor: string },
   member: string,
 ) {
-  const guardians = await tx
-    .select({ id: members.id })
-    .from(profileGuardians)
-    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
-    .where(eq(profileGuardians.memberId, member));
   const told = recipients(
-    { kind: 'guardianship.ended', guardians: new Set(guardians.map(({ id }) => id)) },
+    { kind: 'guardianship.ended', guardians: await guardiansOf(tx, member) },
     await notifiable(tx),
     actor,
   );
@@ -155,6 +155,49 @@ export async function notifyGuardianshipEnded(
       emailAfter: null,
     })),
   );
+}
+
+/**
+ * Writes inside `tx` that `member` turned 18 at `at`, so is an adult now (ADR-0010 §7): to the heads,
+ * and to the guardians in the household, whose guardianship of a profile ends with it (ADR-0029),
+ * once each. A head's push is due at once, and it is e-mailed if they chose that; a guardian who
+ * isn't a head has it in the list only (ADR-0014 §2, clarification). Its caller ends the
+ * guardianship after.
+ */
+export async function notifyCameOfAge(
+  tx: Transaction,
+  { householdId, at }: { householdId: string; at: Temporal.Instant },
+  member: string,
+) {
+  const household = await notifiable(tx);
+  const heads = new Set(household.filter(({ role }) => role === 'head').map(({ id }) => id));
+  const told = recipients(
+    { kind: 'member.came-of-age', guardians: await guardiansOf(tx, member) },
+    household,
+    undefined,
+  );
+  if (told.length === 0) return;
+  await tx.insert(notifications).values(
+    told.map((memberId) => ({
+      householdId,
+      memberId,
+      kind: 'member.came-of-age' as const,
+      at: new Date(at.epochMilliseconds),
+      subjectId: member,
+      pushAfter: heads.has(memberId) ? new Date(at.epochMilliseconds) : null,
+      emailAfter: heads.has(memberId) ? new Date(at.epochMilliseconds) : null,
+    })),
+  );
+}
+
+/** The members of the household who guard child profile `member`. */
+async function guardiansOf(tx: Transaction, member: string): Promise<Set<string>> {
+  const guardians = await tx
+    .select({ id: members.id })
+    .from(profileGuardians)
+    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
+    .where(eq(profileGuardians.memberId, member));
+  return new Set(guardians.map(({ id }) => id));
 }
 
 /**
