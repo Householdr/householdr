@@ -80,6 +80,7 @@ const on = {
   walkthrough: false,
   'household-deletion': false,
   'live-updates': true,
+  'completion-feedback': false,
   'push-notifications': true,
   'morning-email': true,
   reminders: true,

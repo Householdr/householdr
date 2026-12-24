@@ -2141,5 +2141,14 @@
         "who=*": "{actor} restored the household after it closed."
       }
     }
-  ]
+  ],
+  "plan.completed-ask": "{task} is marked done. If you like, say below it how hard it was.",
+  "plan.feedback-question": "How hard was “{task}” this time?",
+  "plan.feedback-private": "Only you see your answer. It counts from the next plan.",
+  "plan.feedback-easier": "Easier than usual",
+  "plan.feedback-usual": "As usual",
+  "plan.feedback-harder": "Harder than usual",
+  "plan.feedback-skip": "Skip",
+  "plan.feedback-saved": "Thanks, your answer is saved.",
+  "plan.feedback-gone": "“{task}” was undone or removed in the meantime."
 }

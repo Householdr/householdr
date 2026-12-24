@@ -6241,5 +6241,41 @@
   "activity.deletion-restored": {
     "note": "Activity log entry (ADR-0012 §6, ADR-0018 §5).",
     "needsReview": ["nl"]
+  },
+  "plan.completed-ask": {
+    "note": "Status after marking a task done, in place of plan.completed, when the question plan.feedback-question shows under the task. {task} is the task's name.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-question": {
+    "note": "Question under a task the reader just did, now and then, never required (ADR-0003 §3b). {task} is the task's name. The answers are plan.feedback-easier, plan.feedback-usual and plan.feedback-harder.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-private": {
+    "note": "Under plan.feedback-question. Nobody else in the household sees the answer or that it was asked, heads included (ADR-0003 §5). Published plans don't change (§4).",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-easier": {
+    "note": "Answer to plan.feedback-question: compared with what the task usually is for the reader.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-usual": {
+    "note": "Answer to plan.feedback-question: about as hard as the task usually is for the reader.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-harder": {
+    "note": "Answer to plan.feedback-question: compared with what the task usually is for the reader.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-skip": {
+    "note": "Button that takes the question plan.feedback-question away without answering. Nothing is kept of it.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-saved": {
+    "note": "Status after answering plan.feedback-question.",
+    "needsReview": ["nl"]
+  },
+  "plan.feedback-gone": {
+    "note": "Why the answer to plan.feedback-question wasn't saved, under the heading comparisons.not-saved: the task was undone or removed meanwhile. {task} is the task's name.",
+    "needsReview": ["nl"]
   }
 }
