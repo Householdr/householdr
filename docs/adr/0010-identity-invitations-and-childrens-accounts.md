@@ -434,7 +434,9 @@ A child can take part in three ways, in increasing independence:
 > devices for it, signs them out or chooses its notifications any more, and those stay as they were.
 > It keeps working where it is signed in. Its security page asks for an address of its own, with the
 > steps of taking the account over, whatever the country; no guardian is told of that. Someone who
-> can't get in any more, or has no passkey to confirm it with, is **invited again** by a head (§8).
+> can't get in any more, or has no passkey to confirm it with, is **invited again** by a head (§8). In
+> no household, the operator helps them by hand, once it is certain who asks, as for a suspended
+> account. Downloading the data and deleting the account wait for the address until then.
 > Until the address is confirmed, they can't become a head (§3), nor follow the last one
 > ([ADR-0018](0018-household-safety.md) §2): without another adult with an account, the household
 > closes when its last head leaves, and is paused when that head is suspended (ADR-0018 §8). A paused

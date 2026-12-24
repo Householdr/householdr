@@ -11,9 +11,14 @@ import {
   type Database,
 } from '@householdr/db';
 import { announcements, testDatabase } from '@householdr/db/testing';
+import { notificationCategories } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { householdNotifications } from '../notifications/household-notifications';
+import {
+  changeNotificationPreferences,
+  notificationPreferencesOf,
+} from '../notifications/preferences';
 import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
@@ -247,6 +252,15 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     const start = () =>
       ownHouseholdToCreate({ db, clock: h.clock, account: accountId, terms: null });
     expect(await start()).toMatchObject({ error: 'not-allowed' });
+    // What they chose to get notifications of stays as they chose it (ADR-0014 §3).
+    const own = { db, account: accountId };
+    const everywhere = notificationCategories.map((category) => [category, 'app']);
+    const choices = {
+      ...(Object.fromEntries(everywhere) as object),
+      ...{ quietStart: '20:00', quietEnd: '08:00', emailFallback: false, version: 0 },
+    };
+    expect(await changeNotificationPreferences(own, choices)).toEqual({ ok: true });
+    const chosen = await notificationPreferencesOf(own);
     await run('2026-10-07T21:59:59Z');
     expect(await birthDateOf(accountId)).toBe('2008-10-08');
     expect(await guardians(h)).toHaveLength(2);
@@ -254,6 +268,7 @@ describe('a child who turns 18 (ADR-0010 §7)', () => {
     expect(await kimNow(h)).toEqual(adult);
     expect(await guardians(h)).toEqual([]);
     expect(await birthDateOf(accountId)).toBeNull();
+    expect(await notificationPreferencesOf(own)).toEqual(chosen);
     // From now on they can start a household, once they sign in with two factors.
     expect(await start()).toMatchObject({ error: 'two-factors' });
   });

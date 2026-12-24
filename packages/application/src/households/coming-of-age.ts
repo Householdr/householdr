@@ -72,13 +72,17 @@ async function isChildSomewhere(db: HouseholdsContext['db'], id: string) {
 }
 
 /**
- * Makes account `id`, of a child who is 18, an adult's: its birth date goes, and nobody guards it any
- * more (ADR-0010 §7). One that was still managed works on where it is signed in, and is asked for an
- * address of its own. It holds the account as taking it over does.
+ * Makes account `id`, of a child who is 18, an adult's: its birth date goes (ADR-0010 §7). One that
+ * is still managed has no guardians any more either; it works on where it is signed in, and is asked
+ * for an address of its own. It holds the account as taking it over does.
  */
 async function endChildsAccount(tx: Transaction, id: string) {
-  await tx.update(accounts).set({ birthDate: null }).where(eq(accounts.id, id));
-  await endGuardianship(tx, id);
+  const [account] = await tx
+    .update(accounts)
+    .set({ birthDate: null })
+    .where(eq(accounts.id, id))
+    .returning({ managed: accounts.managed });
+  if (account?.managed) await endGuardianship(tx, id);
 }
 
 /**
@@ -123,11 +127,12 @@ async function grownChildren(
 
 /**
  * Makes an adult of `child`, who is 18: their birth date goes, as adults have none (ADR-0012 §2), and
- * so does the guardianship of their profile (ADR-0029). Their account loses both too. The weeks whose
- * plan is published keep the share they were planned with, and who does what in them stays (ADR-0001
- * §4). The heads and the guardians are told, unless the child is a former member (ADR-0014 §2,
- * clarification). What they did that waits for a head's approval is approved, and nobody is told of
- * that (ADR-0006 §4, clarification). Its caller holds the planning lock and the member's row.
+ * so does the guardianship of their profile (ADR-0029). Their account loses the date too. The weeks
+ * whose plan is published keep the share they were planned with, and who does what in them stays
+ * (ADR-0001 §4). The heads and the guardians are told, unless the child is a former member
+ * (ADR-0014 §2, clarification). What they did that waits for a head's approval is approved, and
+ * nobody is told of that (ADR-0006 §4, clarification). Its caller holds the planning lock and the
+ * member's row.
  */
 async function comeOfAge(
   tx: Transaction,
