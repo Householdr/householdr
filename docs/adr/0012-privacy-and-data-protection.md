@@ -589,7 +589,8 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >   household with the child, as an exception to the clarification of 2026-12-23: it is about the
 >   account, not a household.
 >
-> Neither has an e-mail address.
+> Neither has an e-mail address. The file a guardian asks for (above) has both too, with the days, and
+> the consents only of the households that guardian is in.
 
 > **Clarification (2026-12-22):** **deleting a household** goes in steps:
 >
