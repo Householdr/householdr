@@ -1,5 +1,12 @@
-import { members, parentalConsents, profileGuardians, type Transaction } from '@householdr/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import {
+  childConsentHouseholds,
+  inHousehold,
+  members,
+  parentalConsents,
+  profileGuardians,
+  type Transaction,
+} from '@householdr/db';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { HouseholdContext } from './context';
 
 /** What a head consenting to a child's use of the service needs (ADR-0010 §9). */
@@ -51,8 +58,8 @@ export const linkConsents = (tx: Transaction, memberId: string, childAccountId: 
 /**
  * Detaches the consent records of child profile `memberId`, or of every profile of household
  * `householdId` if none is given, which are deleted at `now`: they keep the child's name and birth
- * date instead, and their year starts (ADR-0012 §2, §5, clarifications). Its caller does it while the
- * profiles are still whole.
+ * date instead, and their year starts, unless the child still has the account they are for
+ * (ADR-0012 §2, §5, clarifications). Its caller does it while the profiles are still whole.
  */
 export async function detachConsents(
   tx: Transaction,
@@ -75,4 +82,25 @@ export async function detachConsents(
         memberId === undefined ? undefined : eq(members.id, memberId),
       ),
     );
+}
+
+/**
+ * Starts the year of the consent records for the child's account `childAccountId`, which is deleted
+ * at `now`, where the child's profile is gone already (ADR-0012 §5, clarification). Its caller
+ * holds the account, and does it before deleting that, as the records lose it then.
+ */
+export async function startYearOf(tx: Transaction, now: Temporal.Instant, childAccountId: string) {
+  for (const id of (await childConsentHouseholds(tx, childAccountId)).sort()) {
+    await inHousehold(tx, id, (own) =>
+      own
+        .update(parentalConsents)
+        .set({ profileDeletedAt: new Date(now.epochMilliseconds) })
+        .where(
+          and(
+            eq(parentalConsents.childAccountId, childAccountId),
+            isNotNull(parentalConsents.profileDeletedAt),
+          ),
+        ),
+    );
+  }
 }

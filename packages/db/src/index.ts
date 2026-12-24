@@ -13,6 +13,7 @@ export {
 export {
   accountDataHouseholds,
   accountHouseholds,
+  childConsentHouseholds,
   closedHouseholds,
   deletedProfileHouseholds,
   accountSuspended,

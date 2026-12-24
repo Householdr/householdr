@@ -18,6 +18,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import * as v from 'valibot';
 import { endOwnMembership, leavingOutcome } from '../households/end-own-membership';
 import { forgetFormerNames } from '../households/former-names';
+import { startYearOf } from '../households/parental-consent';
 import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
 import { canForOwnAccount } from './account';
@@ -323,6 +324,7 @@ async function erase(
   for (const id of ids) {
     await inHousehold(tx, id, (own) => detachGiver(own, account));
   }
+  await startYearOf(tx, clock.now(), account);
   // The rest of the account's rows go with it, and its link to the households it left.
   await tx.delete(accounts).where(eq(accounts.id, account));
   // With it goes who could still change how a household shows them (ADR-0012 §5, clarification).

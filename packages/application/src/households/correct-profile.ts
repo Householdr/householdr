@@ -195,8 +195,8 @@ type CorrectProfileResult =
  * consent as when adding a child (ADR-0010 §9), and its invitation link goes, which was made for an
  * adult (§5). One made an adult's ends its guardianship, of which the other guardians in the household
  * are told, approves what still waits for a head's approval (ADR-0006 §4, clarification), and keeps its
- * consent records: proof kept as long as the profile (ADR-0012 §5). The default share the role and
- * age give changes from the next unpublished plan (ADR-0001 §4).
+ * consent records: proof kept as long as the profile or the child's account (ADR-0012 §5). The
+ * default share the role and age give changes from the next unpublished plan (ADR-0001 §4).
  *
  * Once the household has started, a head's correction is in the activity log, without what it
  * changed (ADR-0018 §5); before, the start entry lists whose profile was corrected (§5,

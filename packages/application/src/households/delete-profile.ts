@@ -64,7 +64,7 @@ type ProfileToDeleteResult =
       household: string;
       /** Null for a former member, whom the household sees as "Former member" (ADR-0018 §2). */
       name: string | null;
-      /** Whether a parental consent record is kept for a year after (ADR-0012 §5). */
+      /** Whether a parental consent record outlives it (ADR-0012 §5). */
       consent: boolean;
       /** Whether that record keeps a birth date too: an adult's profile has none any more. */
       birthDate: boolean;
