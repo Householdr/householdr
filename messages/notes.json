@@ -6082,6 +6082,14 @@
     "note": "For children: the short version of the privacy policy.",
     "needsReview": ["nl"]
   },
+  "how-it-works.child-homes": {
+    "note": "For a child who is in more than one household, after how-it-works.child-privacy.",
+    "needsReview": ["nl"]
+  },
+  "how-it-works.child-managed": {
+    "note": "For a child whose account a parent or guardian manages (ADR-0010 §7). The last sentence is about take-over.title.",
+    "needsReview": ["nl"]
+  },
   "how-it-works.child-install": {
     "note": "For children, under a heading that says it is about iPhones and iPads.",
     "needsReview": ["nl"]
