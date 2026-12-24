@@ -64,7 +64,10 @@ const founded = async () => {
 
 const opened = async (locals: object, task: string) => {
   try {
-    return await load({ locals, params: { task } } as unknown as Parameters<typeof load>[0]);
+    return await load({
+      locals: { flags: {}, ...locals },
+      params: { task },
+    } as unknown as Parameters<typeof load>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -79,9 +82,11 @@ const saved = async (locals: object, task: string, fields: Record<string, string
   }
   const request = new Request('https://householdr.example.org/', { method: 'POST', body });
   try {
-    return await actions.save({ locals, params: { task }, request } as unknown as Parameters<
-      typeof actions.save
-    >[0]);
+    return await actions.save({
+      locals: { flags: {}, ...locals },
+      params: { task },
+      request,
+    } as unknown as Parameters<typeof actions.save>[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -326,5 +331,39 @@ describe('a task’s page (ADR-0001 §2)', () => {
   it('is not found outside a household', async () => {
     const { taskId } = await founded();
     expect(await opened({ membership: null }, taskId)).toBe(404);
+  });
+});
+
+describe('how hard a task is for the household, on its page (ADR-0003 §3c)', () => {
+  const on = { 'household-baseline': true };
+
+  it('shows a head the household’s number, and saves what they make of it', async () => {
+    const { membership, taskId } = await founded();
+    const locals = { membership, flags: on };
+    expect(await opened(locals, taskId)).toMatchObject({ task: { burden: 1 } });
+    expect(await saved(locals, taskId, { ...vacuum, version: '1', burden: '1.5' })).toEqual({
+      saved: true,
+    });
+    expect(await opened(locals, taskId)).toMatchObject({ task: { burden: 1.5, version: 2 } });
+    const refused = await saved(locals, taskId, { ...vacuum, version: '2', burden: '' });
+    expect(isActionFailure(refused) && refused).toMatchObject({
+      status: 400,
+      data: { invalid: ['burden'], values: { burden: '' } },
+    });
+    const late = await saved(locals, taskId, { ...vacuum, version: '1', burden: '3' });
+    expect(isActionFailure(late) && late).toMatchObject({
+      status: 409,
+      data: { conflict: { current: { burden: 1.5 } }, values: { burden: '3' } },
+    });
+  });
+
+  it('is neither shown nor saved while the flag is off (CODE-20)', async () => {
+    const { membership, taskId } = await founded();
+    const locals = { membership, flags: {} };
+    expect(await opened(locals, taskId)).toMatchObject({ task: { burden: undefined } });
+    await saved(locals, taskId, { ...vacuum, version: '1', burden: '1.5' });
+    expect(await opened({ membership, flags: on }, taskId)).toMatchObject({
+      task: { burden: 1, version: 1 },
+    });
   });
 });

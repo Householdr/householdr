@@ -78,7 +78,7 @@
             <input type="hidden" name="areaId" value={area.id} />
             <!-- The name as shown, so saving it unchanged keeps a catalogue area following it. -->
             <input type="hidden" name="shown-name" value={area.name} />
-            <Label for={id} class="wrap-break-word">{area.name}</Label>
+            <Label for={id}>{area.name}</Label>
             <Input
               {id}
               name="name"

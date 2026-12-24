@@ -130,6 +130,7 @@ describe('taskToEdit (ADR-0001 §2)', () => {
       id: taskId,
       name: 'Vacuum the living room',
       duration: 30,
+      burden: 1,
       frequency: 'weekly',
       start: '2026-10-12',
       onMiss: 'roll over',
@@ -281,6 +282,7 @@ describe('editTask (ADR-0001 §2, ADR-0019 §5)', () => {
       ...vacuum,
       id: taskId,
       name: 'Hoover',
+      burden: 1,
       version: 2,
       sharedWith: [],
       constraints: [],
@@ -534,6 +536,60 @@ describe('editTask to and from "since last done" (ADR-0004 §8)', () => {
       ok: false,
       error: 'conflict',
       current: { name: 'Stofzuigen', version: 3 },
+    });
+  });
+});
+
+describe('how hard a task is for the household (ADR-0003 §3c)', () => {
+  const burdenOf = async (head: Head, taskId: string) => {
+    const result = await taskToEdit(head, { taskId });
+    if (!result.ok) throw new Error(`Not found: ${result.error}`);
+    return { burden: result.task.burden, version: result.task.version };
+  };
+
+  it('is what a head says, and stays when the form doesn’t send it', async () => {
+    const head = await founded();
+    const taskId = await added(head);
+    expect(await editTask(head, { ...vacuum, taskId, version: 1, burden: 1.8 })).toEqual({
+      ok: true,
+    });
+    expect(await burdenOf(head, taskId)).toEqual({ burden: 1.8, version: 2 });
+    // Sent unchanged, there is nothing to save.
+    expect(await editTask(head, { ...vacuum, taskId, version: 2, burden: 1.8 })).toEqual({
+      ok: true,
+    });
+    expect(await burdenOf(head, taskId)).toEqual({ burden: 1.8, version: 2 });
+    await editTask(head, { ...vacuum, taskId, version: 2, duration: 45 });
+    expect(await burdenOf(head, taskId)).toEqual({ burden: 1.8, version: 3 });
+  });
+
+  it.each([0, 0.1, -1, 5.1, 1.25, Number.NaN, '2', null])('can’t be %j', async (burden) => {
+    const head = await founded();
+    const taskId = await added(head);
+    expect(await editTask(head, { ...vacuum, taskId, version: 1, burden })).toEqual({
+      ok: false,
+      error: 'invalid',
+      fields: ['burden'],
+    });
+    expect(await burdenOf(head, taskId)).toEqual({ burden: 1, version: 1 });
+  });
+
+  it('is only a head’s to say, from what they saw (ADR-0019 §5)', async () => {
+    const [head, other] = [await founded(), await founded()];
+    const taskId = await added(head);
+    const change = { ...vacuum, taskId, version: 1, burden: 2 };
+    for (const member of notHeads(head)) {
+      expect(await editTask({ ...head, member }, change)).toEqual({
+        ok: false,
+        error: 'not-allowed',
+      });
+    }
+    expect(await editTask(other, change)).toEqual({ ok: false, error: 'not-found' });
+    await editTask(head, change);
+    expect(await editTask(head, { ...change, burden: 3 })).toMatchObject({
+      ok: false,
+      error: 'conflict',
+      current: { burden: 2, version: 2 },
     });
   });
 });

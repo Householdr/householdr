@@ -9,6 +9,7 @@ import {
   publishPlan,
   undoCompletion,
   viewPlan,
+  type ChangeType,
   type HouseholdContext,
   type PlanCompletion,
   type WeekPlan,
@@ -112,6 +113,7 @@ export const load = (async ({ locals }) => {
     // From the plan, as from the tasks page.
     mayAddOneOffs: result.mayAddOneOffs,
     you: context.member.id,
+    live: ['completion', 'plan', 'draft', 'household'] satisfies ChangeType[],
   };
 }) satisfies PageServerLoad;
 

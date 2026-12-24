@@ -29,7 +29,7 @@
             href={notification.leadsTo === 'household'
               ? resolve('/households/[household]', params)
               : resolve('/households/[household]/plan', params)}
-            class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+            class="flex min-h-11 items-center self-start underline underline-offset-4"
           >
             {notification.said}
           </a>
