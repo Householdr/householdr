@@ -4,7 +4,7 @@
 |---|---|---|
 | [0001](0001-domain-model-and-weekly-allocation.md) | Domain model and weekly allocation | Accepted |
 | [0002](0002-balance-ledger.md) | Balance ledger — deficits, credit and swaps | Accepted |
-| [0003](0003-burden-estimation.md) | Burden estimation — global seed, implicit ratings and the comparison game | Accepted |
+| [0003](0003-burden-estimation.md) | Burden estimation — global seed, implicit ratings and the comparison game | Accepted, superseded in part by 0034 |
 | [0004](0004-recurrence-schedules.md) | Recurrence schedules | Accepted |
 | [0005](0005-membership-and-availability.md) | Membership and availability | Accepted |
 | [0006](0006-plan-lifecycle-and-completion.md) | Plan lifecycle and completion | Accepted |
@@ -13,7 +13,7 @@
 | [0009](0009-development-workflow-and-releases.md) | Development workflow, CI/CD and releases | Accepted, superseded in part by 0024 and 0027 |
 | [0010](0010-identity-invitations-and-childrens-accounts.md) | Identity, invitations and children's accounts | Accepted, superseded in part by 0028, 0029, 0030 and 0033 |
 | [0011](0011-accessibility-and-responsive-baseline.md) | Accessibility and responsive-first baseline | Accepted |
-| [0012](0012-privacy-and-data-protection.md) | Privacy and data protection | Accepted, superseded in part by 0029, 0030 and 0033 |
+| [0012](0012-privacy-and-data-protection.md) | Privacy and data protection | Accepted, superseded in part by 0029, 0030, 0033 and 0034 |
 | [0013](0013-monetisation.md) | Monetisation (public copy; billing operations private) | Draft |
 | [0014](0014-notifications-and-reminders.md) | Notifications and reminders | Accepted, superseded in part by 0032 |
 | [0015](0015-feature-flags-and-experiments.md) | Feature flags, segments and experiments (public copy; how our Flipt runs is private) | Accepted, superseded in part by 0032 |
@@ -35,6 +35,7 @@
 | [0031](0031-the-proxy-limits-requests-in-general.md) | The proxy limits requests in general | Accepted |
 | [0032](0032-whats-new-ships-with-the-app.md) | What's new ships with the app | Accepted |
 | [0033](0033-ending-a-childs-managed-account.md) | Ending a child's managed account | Accepted |
+| [0034](0034-no-household-average.md) | No household average of how hard tasks are | Accepted |
 
 ## Planned
 
