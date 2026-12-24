@@ -338,6 +338,46 @@ test('a head publishes only the draft they saw (ADR-0019 §5)', async ({
   await expectAccessible(page, 'publishing refused');
 });
 
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? 'with JavaScript' : 'without JavaScript (CODE-13)', () => {
+    test.use({ javaScriptEnabled });
+
+    test('a draft made again in the meantime is refused once, then publishes (ADR-0019 §5)', async ({
+      page,
+      context,
+      baseURL,
+      accounts,
+      account,
+    }) => {
+      // A page that follows what others change would show the new draft by itself (ADR-0019 §1).
+      await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await accounts.draftNextWeek(id);
+      await signIn(page, account, `/households/${id}`);
+      await openPlan(page, id);
+      const elsewhere = await context.newPage();
+      await elsewhere.goto(`/households/${id}/plan`);
+      await elsewhere.getByRole('button', { name: 'Draft it again' }).click();
+      await expect(
+        elsewhere.getByText('The draft is made again, with everyone in the household.'),
+      ).toBeVisible();
+
+      const week = page.getByRole('region', { name: /^Next week: / });
+      const publish = week.getByRole('button', { name: 'Publish now' });
+      await publish.click();
+      const summary = page.getByRole('region', { name: 'Publishing didn’t work' });
+      await expect(summary).toContainText('The draft changed since you opened it.');
+      if (javaScriptEnabled) await expect(summary).toBeFocused();
+      // The page now holds the draft as it is, so publishing again is enough.
+      await publish.click();
+      await expect(publish).toHaveCount(0);
+      await expect(summary).toHaveCount(0);
+      await expect(week.getByText(/^This is a draft/)).toHaveCount(0);
+    });
+  });
+}
+
 test('a household’s plan is not found for anyone outside it', async ({
   page,
   accounts,
