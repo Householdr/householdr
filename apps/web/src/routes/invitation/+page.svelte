@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from '$app/forms';
+  import { enhance, type SubmitFunction } from '$app/forms';
   import { resolve } from '$app/paths';
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import InvitationSignUp from '#lib/components/InvitationSignUp.svelte';
@@ -22,6 +22,16 @@
     if (form?.error === 'not-allowed') return m['invitation.not-allowed']();
     return undefined;
   });
+
+  let expired = $state<HTMLElement>();
+  // After a refusal the page loads again, as without JavaScript (CODE-13): a link that expired or was
+  // withdrawn in the meantime then shows as such, and that heading takes the focus (UI-7).
+  const accept: SubmitFunction =
+    () =>
+    async ({ update }) => {
+      await update({ refreshAll: true });
+      expired?.focus();
+    };
 </script>
 
 <svelte:head>
@@ -60,7 +70,7 @@
     </p>
 
     {#if data.signedIn}
-      <form method="POST" action="?/accept" use:enhance>
+      <form method="POST" action="?/accept" use:enhance={accept}>
         <Button type="submit" class="w-full">{m['invitation.accept']()}</Button>
       </form>
     {:else if data.signUp}
@@ -89,7 +99,9 @@
       </p>
     {/if}
   {:else}
-    <h1 class="text-2xl font-semibold">{m['invitation.title-expired']()}</h1>
+    <h1 tabindex="-1" bind:this={expired} class="text-2xl font-semibold">
+      {m['invitation.title-expired']()}
+    </h1>
     <p>{m['invitation.expired']()}</p>
   {/if}
 </main>

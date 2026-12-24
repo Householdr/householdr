@@ -297,6 +297,32 @@ for (const javaScriptEnabled of [true, false]) {
       }
     });
 
+    test('says so when the passkey was gone before it asked for a factor (UI-7, UI-12)', async ({
+      page,
+      context,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      await signInWithForm(page, account);
+      const elsewhere = await context.newPage();
+      await elsewhere.goto('/security');
+      const there = elsewhere.getByRole('region', { name: 'Passkeys' });
+      await there.getByRole('listitem').getByRole('button', { name: 'Remove' }).click();
+      const removing = there.getByRole('form', { name: /^Remove the passkey on / });
+      await removing.getByLabel('Your current password').fill(account.password);
+      await removing.getByRole('button', { name: 'Remove' }).click();
+      await expect(there.getByRole('status')).toHaveText('The passkey is removed.');
+
+      const here = page.getByRole('region', { name: 'Passkeys' });
+      await here.getByRole('listitem').getByRole('button', { name: 'Remove' }).click();
+      await expect(here.getByRole('status')).toHaveText('That passkey was already removed.');
+      await expect(here).toContainText('You have no passkeys yet.');
+      if (javaScriptEnabled) {
+        await expect(here.getByRole('heading', { name: 'Passkeys' })).toBeFocused();
+      }
+    });
+
     test('keeps a head’s last passkey without two-factor, and says why (ADR-0010 §3)', async ({
       page,
       accounts,

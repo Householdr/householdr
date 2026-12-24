@@ -72,7 +72,16 @@
               <p class="text-sm wrap-break-word">{swap.balance}</p>
             {/if}
             {#if swap.mayAnswer}
-              <form method="POST" action="?/answer" use:enhance class="flex flex-wrap gap-3">
+              <!-- Loads the page again after a refusal too, as without JavaScript: the swap may be
+                   answered already. The summary of why takes the focus. -->
+              <form
+                method="POST"
+                action="?/answer"
+                use:enhance={() =>
+                  ({ update }) =>
+                    update({ refreshAll: true })}
+                class="flex flex-wrap gap-3"
+              >
                 <input type="hidden" name="swap" value={swap.id} />
                 <Button
                   type="submit"

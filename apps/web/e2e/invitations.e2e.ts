@@ -135,6 +135,70 @@ for (const javaScriptEnabled of [true, false]) {
       await invitee.context().close();
     });
 
+    test('a link revoked while the invitation is open says so once it is accepted', async ({
+      page,
+      browser,
+      accounts,
+      account,
+    }, testInfo) => {
+      const { link } = await inviteKim(page, accounts, account);
+      const sam = { email: `${testInfo.testId}-sam@example.org`, password };
+      await accounts.add(sam);
+      const invitee = await someoneElse(browser, javaScriptEnabled);
+      await signIn(invitee, sam, '/');
+      await invitee.goto(link);
+      const join = invitee.getByRole('button', { name: 'Join the household' });
+      await expect(join).toBeVisible();
+      await page.reload();
+      await page.getByRole('button', { name: 'Revoke Kim’s link' }).click();
+      await expect(page.getByRole('status').first()).toHaveText(
+        'Kim’s link is revoked: it no longer works.',
+      );
+
+      await join.click();
+      await expect(
+        invitee.getByText('This invitation has expired or was used already.'),
+      ).toBeVisible();
+      await expect(join).toHaveCount(0);
+      if (javaScriptEnabled) {
+        await expect(invitee.getByRole('heading', { level: 1 })).toBeFocused();
+      }
+      await invitee.context().close();
+    });
+
+    test('a member who joined in the meantime can’t be invited, and the page says so', async ({
+      page,
+      context,
+      browser,
+      baseURL,
+      accounts,
+      account,
+    }, testInfo) => {
+      const { id, link } = await inviteKim(page, accounts, account);
+      // A page that follows what others change would show who joined by itself (ADR-0019 §1).
+      await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+      await page.goto(`/households/${id}`);
+      const sam = { email: `${testInfo.testId}-sam@example.org`, password };
+      await accounts.add(sam);
+      const invitee = await someoneElse(browser, javaScriptEnabled);
+      await signIn(invitee, sam, '/');
+      await invitee.goto(link);
+      await invitee.getByRole('button', { name: 'Join the household' }).click();
+      await expect(invitee).toHaveURL(`/households/${id}`);
+
+      const again = page.getByRole('button', { name: 'Make a new link for Kim' });
+      await again.click();
+      await expect(
+        page.getByText('That profile can’t be invited any more. It may have joined already.'),
+      ).toBeVisible();
+      await expect(again).toHaveCount(0);
+      await expect(membersOf(page).nth(1)).toContainText(`Joined as Robin, ${sam.email}`);
+      if (javaScriptEnabled) {
+        await expect(page.getByRole('heading', { name: 'Members', exact: true })).toBeFocused();
+      }
+      await invitee.context().close();
+    });
+
     test('says when the account is already a member', async ({ page, accounts, account }) => {
       const { link } = await inviteKim(page, accounts, account);
       await page.goto(link);

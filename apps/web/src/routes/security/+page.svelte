@@ -60,6 +60,13 @@
    */
   const withPasskey = $derived(data.factor.passkey && passkeys.supported);
 
+  /** The passkey whose removal asks for a factor (ADR-0028 §3), while it is still there. */
+  const removing = $derived(
+    form?.change === 'remove-passkey'
+      ? data.passkeys?.find((passkey) => passkey.id === form.passkey)
+      : undefined,
+  );
+
   /** What the last change to the passkeys did, for their status message (UI-12). */
   const passkeysStatus = $derived.by(() => {
     if (passkeys.outcome === 'added') return m['security.passkey-added']();
@@ -69,6 +76,8 @@
     if (passkeys.outcome === 'expired') return m['security.passkey-add-expired']();
     if (form?.done === 'passkey-removed') return m['security.passkey-removed']();
     if (form?.done === 'passkey-not-found') return m['security.passkey-not-found']();
+    // Asked to remove it, but it is gone, and the form that asks for a factor with it.
+    if (form?.change === 'remove-passkey' && !removing) return m['security.passkey-not-found']();
     return '';
   });
 
@@ -77,12 +86,6 @@
     form?.passkeys === 'head' ? m['security.passkey-head']() : undefined,
   );
 
-  /** The passkey whose removal asks for a factor (ADR-0028 §3), while it is still there. */
-  const removing = $derived(
-    form?.change === 'remove-passkey'
-      ? data.passkeys?.find((passkey) => passkey.id === form.passkey)
-      : undefined,
-  );
   const removeFactor = $derived(factorProblemOf('remove-passkey'));
 
   /**
