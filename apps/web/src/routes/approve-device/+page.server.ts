@@ -1,11 +1,15 @@
+import { childrenToSignIn } from '@householdr/application';
 import {
   accountLabel,
   approveDevice,
   findAskingDevice,
   mayApproveDevices,
   signedInRecently,
+  type Session,
 } from '@householdr/auth';
 import { error, fail, redirect, type RequestEvent } from '@sveltejs/kit';
+import { m } from '#lib/paraglide/messages.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
 import { authContext } from '#lib/server/auth.js';
 import { deviceCodeCookie } from '#lib/server/device-code.js';
 import { needsDeviceSignIn } from '#lib/server/device-sign-in.js';
@@ -19,6 +23,23 @@ async function approver(locals: App.Locals) {
   const context = await authContext();
   if (!(await mayApproveDevices(context, locals.session))) error(403);
   return { context, session: locals.session };
+}
+
+/** Whose device was approved, for what the page says then. */
+const approvedFor = ['own', 'child'] as const;
+
+/** The children the approver may choose, each with what the form sends for them; null for none. */
+async function childrenOf(locals: App.Locals, { accountId }: Session) {
+  if (!locals.flags['children-accounts']) return null;
+  const { accounts, profiles } = await childrenToSignIn(await authContext(), accountId);
+  if (accounts.length + profiles.length === 0) return null;
+  return {
+    accounts: accounts.map(({ id, name }) => ({ value: `child:${id}`, name })),
+    // These get their account with it, with the approver's consent (ADR-0010 §9).
+    profiles: profiles.map(({ household, householdName, member, name }) => ({
+      ...{ value: `profile:${household}:${member}`, name, household: householdName },
+    })),
+  };
 }
 
 /** The device that waits with the code in the cookie, from the link or typed on the page, if any. */
@@ -41,18 +62,19 @@ async function asking({ locals, cookies }: Pick<RequestEvent, 'locals' | 'cookie
 }
 
 /**
- * The device that asks, and the account it would be signed in to (ADR-0010 §4). Without one, the
- * page asks for the code.
+ * The device that asks, and the accounts it could be signed in to: the approver's own, or one of a
+ * child they are the guardian of (ADR-0010 §4, §7). Without a device, the page asks for the code.
  */
 export const load = (async (event) => {
   const { context, session } = await approver(event.locals);
   return {
     ...(await asking(event)),
     account: await accountLabel(context, session),
+    children: await childrenOf(event.locals, session),
     // An older sign-in confirms it's you first (ADR-0010 §6).
     confirm: !(await signedInRecently(context, session)),
     waitDays: await recoveryWaitDays(event.locals),
-    approved: event.url.searchParams.has('approved'),
+    approved: approvedFor.find((who) => who === event.url.searchParams.get('approved')) ?? null,
   };
 }) satisfies PageServerLoad;
 
@@ -69,19 +91,34 @@ export const actions = {
     cookies.set(deviceCodeCookie.name, found.device.code, deviceCodeCookie.options);
     redirect(303, '/approve-device');
   },
-  // Signs the device in to the approver's own account.
+  // Signs the device in to the account the approver chose: their own, or a child's.
   approve: async ({ locals, cookies, request, getClientAddress }) => {
     const { context, session } = await approver(locals);
-    const device = (await request.formData()).get('device');
+    const form = await request.formData();
+    const account = form.get('account');
+    const own = account === 'own';
+    // A child's while that is released (CODE-20).
+    if (!own && account !== null && !locals.flags['children-accounts']) error(403);
+    // The sentence the page showed beside the box, never words the browser sends (ADR-0010 §9).
+    const consent =
+      form.get('consent') === 'on'
+        ? { text: m['approve-device.consent'](), language: getLocale() }
+        : undefined;
     const client = { address: getClientAddress() };
-    const result = await approveDevice(context, session, { device }, client);
+    const input = { device: form.get('device'), account, consent };
+    const result = await approveDevice(context, session, input, client);
     // The page says to confirm it's them.
     if (!result.ok && result.error === 'confirm') redirect(303, '/approve-device');
     // After a recovery with a code, it says from when it works (ADR-0030 §2).
     if (!result.ok && result.error === 'recovery-wait') redirect(303, '/approve-device');
     if (!result.ok && result.error === 'not-allowed') error(403);
+    // What was chosen stays in the form (UI-10).
+    if (!result.ok && (result.error === 'account' || result.error === 'consent')) {
+      const chosen = typeof account === 'string' ? account : '';
+      return fail(400, { typed: '', error: result.error, chosen });
+    }
     cookies.delete(deviceCodeCookie.name, deviceCodeCookie.options);
     if (!result.ok) return fail(410, { typed: '', error: result.error });
-    redirect(303, '/approve-device?approved');
+    redirect(303, `/approve-device?approved=${own ? 'own' : 'child'}`);
   },
 } satisfies Actions;

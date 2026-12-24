@@ -352,7 +352,9 @@ describe('the 7 days after a recovery with a code (ADR-0030 §2)', () => {
     }
     expect(await startTwoFactor(context, session)).toEqual(waits);
     const device = { device: randomUUID() };
-    expect(await approveDevice(context, session, device, client)).toEqual(waits);
+    expect(await approveDevice(context, session, { ...device, account: 'own' }, client)).toEqual(
+      waits,
+    );
     await addTestPasskey(context, session, cookie, client, factor);
     expect(await checkFactor(context, session, 'password', factor)).toEqual({ ok: true });
     // Once they are over, it is as before.

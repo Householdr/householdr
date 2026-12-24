@@ -1,8 +1,8 @@
 import type { Clock } from '@householdr/application';
 import { deviceRequests, sessions, type Database } from '@householdr/db';
-import { and, eq, gt, isNull, ne } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne, or } from 'drizzle-orm';
 import * as v from 'valibot';
-import type { Auth } from './auth';
+import { forManagedSessions, type Auth } from './auth';
 import { cookiesFrom, type Cookie } from './cookies';
 import { holdAccount } from './holds';
 
@@ -20,20 +20,24 @@ export interface Session {
 /**
  * The session the request's cookies belong to, if it is still valid, and the cookies to set with
  * the response: a session in use is extended once a day, and one that ended is cleared
- * (ADR-0010 §6). The account's culture comes with the account the library looks up anyway.
+ * (ADR-0010 §6). The account's culture comes with the account the library looks up anyway. A managed
+ * account's session is then extended to 90 days, and the later cookie is the one that counts.
  */
 export async function currentSession(
   auth: Auth,
   headers: Headers,
 ): Promise<{ session: Session | null; cookies: Cookie[] }> {
   const { headers: set, response } = await auth.api.getSession({ headers, returnHeaders: true });
+  const longer = response?.user.managed
+    ? await forManagedSessions(auth).api.getSession({ headers, returnHeaders: true })
+    : null;
   return {
     session: response && {
       id: response.session.id,
       accountId: response.user.id,
       culture: response.user.culture,
     },
-    cookies: cookiesFrom(set),
+    cookies: [...cookiesFrom(set), ...(longer ? cookiesFrom(longer.headers) : [])],
   };
 }
 
@@ -109,15 +113,23 @@ export async function signOutDevice(
 
 /**
  * Signs every device of the account out except this one (ADR-0010 §6). An approval that a device
- * hasn't collected yet lapses with them (§4, clarification): the account is held, so none is
- * collected meanwhile.
+ * hasn't collected yet lapses with them (§4, clarification), also one this device gave for a child:
+ * the account is held, so none of its own is collected meanwhile.
  */
 export async function signOutOtherDevices(context: SessionsContext, session: Session) {
   await context.db.transaction(async (tx) => {
     await holdAccount(tx, session.accountId);
     await tx
       .delete(deviceRequests)
-      .where(and(eq(deviceRequests.accountId, session.accountId), isNull(deviceRequests.usedAt)));
+      .where(
+        and(
+          or(
+            eq(deviceRequests.accountId, session.accountId),
+            eq(deviceRequests.approvedBySession, session.id),
+          ),
+          isNull(deviceRequests.usedAt),
+        ),
+      );
     await tx
       .delete(sessions)
       .where(and(eq(sessions.userId, session.accountId), ne(sessions.id, session.id)));

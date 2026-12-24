@@ -659,6 +659,13 @@
       "when": 1798062510723,
       "tag": "0093_child-accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798074593454,
+      "tag": "0094_child-device-requests",
+      "breakpoints": true
     }
   ]
 }

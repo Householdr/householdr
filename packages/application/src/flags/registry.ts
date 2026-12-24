@@ -53,6 +53,13 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
+  'children-accounts': {
+    kind: 'release',
+    description:
+      'Children on their own device: a guardian sets up a child’s managed account by approving their device, and approves their devices from then on (ADR-0010 §4, §7, §9).',
+    owner: 'Jens',
+    expires: '2027-03-31',
+  },
   'push-notifications': {
     kind: 'kill-switch',
     description:

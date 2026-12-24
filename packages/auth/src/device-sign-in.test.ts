@@ -97,7 +97,7 @@ const found = async (session: Session, code: string) => {
 };
 
 const approve = async (session: Session, code: string) =>
-  approveDevice(context, session, { device: await found(session, code) }, phone);
+  approveDevice(context, session, { device: await found(session, code), account: 'own' }, phone);
 
 /** Makes a session look `minutes` old, by the context's clock. */
 const age = (session: Session, minutes: number) =>
@@ -187,6 +187,7 @@ describe('approving a device (ADR-0010 §4)', () => {
           browser: 'Firefox',
           system: 'Linux',
           askedAt: context.clock.now(),
+          forChild: false,
         },
       });
     }
@@ -260,8 +261,8 @@ describe('approving a device (ADR-0010 §4)', () => {
     const { code } = await ask();
     const ids = [await found(one.session, code), await found(two.session, code)];
     const results = await Promise.all([
-      approveDevice(context, one.session, { device: ids[0] }, phone),
-      approveDevice(context, two.session, { device: ids[1] }, phone),
+      approveDevice(context, one.session, { device: ids[0], account: 'own' }, phone),
+      approveDevice(context, two.session, { device: ids[1], account: 'own' }, phone),
     ]);
     expect(results.map(({ ok }) => ok).sort()).toEqual([false, true]);
     expect(results).toContainEqual({ ok: false, error: 'not-found' });
@@ -272,7 +273,7 @@ describe('approving a device (ADR-0010 §4)', () => {
     const { secret, code } = await ask();
     const device = await found(session, code);
     await age(session, 10);
-    expect(await approveDevice(context, session, { device }, phone)).toEqual({
+    expect(await approveDevice(context, session, { device, account: 'own' }, phone)).toEqual({
       ok: false,
       error: 'confirm',
     });
@@ -291,9 +292,15 @@ describe('approving a device (ADR-0010 §4)', () => {
     test.context.clock.advance({ minutes: 10 });
     await age(session, 0);
     const refused = { ok: false, error: 'not-found' };
-    expect(await approveDevice(context, session, { device }, phone)).toEqual(refused);
-    expect(await approveDevice(context, session, { device: 'made-up' }, phone)).toEqual(refused);
-    expect(await approveDevice(context, session, null, phone)).toEqual(refused);
+    expect(await approveDevice(context, session, { device, account: 'own' }, phone)).toEqual(
+      refused,
+    );
+    expect(
+      await approveDevice(context, session, { device: 'made-up', account: 'own' }, phone),
+    ).toEqual(refused);
+    expect(await approveDevice(context, session, { device: null, account: 'own' }, phone)).toEqual(
+      refused,
+    );
     const waiting = await context.db
       .select()
       .from(accountEmails)
@@ -307,12 +314,16 @@ describe('approving a device (ADR-0010 §4)', () => {
     const device = await found(session, code);
     const failing = vi.spyOn(queue, 'send').mockRejectedValueOnce(new Error('No queue'));
     try {
-      await expect(approveDevice(context, session, { device }, phone)).rejects.toThrow('No queue');
+      await expect(
+        approveDevice(context, session, { device, account: 'own' }, phone),
+      ).rejects.toThrow('No queue');
     } finally {
       failing.mockRestore();
     }
     expect(await collectSession(context, secret, laptop)).toMatchObject({ error: 'waiting' });
-    expect(await approveDevice(context, session, { device }, phone)).toEqual({ ok: true });
+    expect(await approveDevice(context, session, { device, account: 'own' }, phone)).toEqual({
+      ok: true,
+    });
     const rows = await context.db
       .select()
       .from(accountEmails)

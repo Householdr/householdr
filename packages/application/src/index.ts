@@ -119,7 +119,13 @@ export {
 } from './notifications/preferences';
 export { recoveryWait, recoveryWaitTime, type RecoveryWaits } from './accounts/recovery-wait';
 export { accountNamed, isAccountNamed } from './accounts/named-account';
-export { accountOf, canForOwnAccount } from './accounts/account';
+export { accountOf, canForGuarded, canForOwnAccount } from './accounts/account';
+export {
+  childrenToSignIn,
+  setUpManagedAccount,
+  type ChildrenToSignIn,
+  type ManagedAccountContext,
+} from './households/child-devices';
 export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';
 export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {

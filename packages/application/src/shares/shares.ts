@@ -1,16 +1,10 @@
-import {
-  atVersion,
-  inHousehold,
-  members,
-  nextVersion,
-  profileGuardians,
-  type Transaction,
-} from '@householdr/db';
+import { atVersion, inHousehold, members, nextVersion } from '@householdr/db';
 import { can, setShares, temporaryShareDays, type Role } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { changeLog } from '../households/change-log';
 import { isCurrentMember } from '../households/former-members';
+import { childrenGuardedBy } from '../households/guardians';
 import type { HouseholdContext } from '../households/membership';
 import { planningOf } from '../plans/planning';
 import { seen, shareColumns, sharesOf, thisWeek, type MemberShare } from './member-share';
@@ -28,16 +22,6 @@ type HouseholdSharesResult =
     }
   | { ok: false; error: 'not-allowed' };
 
-/** The members whose guardian the reader's account is, by id (ADR-0010 §1). */
-async function guardedBy(tx: Transaction, reader: string): Promise<Set<string>> {
-  const rows = await tx
-    .select({ memberId: profileGuardians.memberId })
-    .from(profileGuardians)
-    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
-    .where(eq(members.id, reader));
-  return new Set(rows.map((row) => row.memberId));
-}
-
 /**
  * The shares the reader may see: their own, every member's for a head, and their own children's
  * for a guardian (ADR-0018 §4, ADR-0012 §3), as they stand this plan week.
@@ -49,7 +33,7 @@ export async function householdShares(context: HouseholdContext): Promise<Househ
   return inHousehold(context.db, context.householdId, async (tx) => {
     const now = await thisWeek(tx, context);
     const rows = await tx.select(shareColumns).from(members).where(isCurrentMember);
-    const guarded = await guardedBy(tx, context.member.id);
+    const guarded = await childrenGuardedBy(tx, context.member.id);
     const visible = rows.filter((row) =>
       can(context.member, {
         action: 'share.view',

@@ -1,4 +1,10 @@
-import { type JobQueue } from '@householdr/application';
+import {
+  accountOf,
+  addChild,
+  createHousehold,
+  membership,
+  type JobQueue,
+} from '@householdr/application';
 import { recordingLogger } from '@householdr/application/testing';
 import {
   currentSession,
@@ -10,6 +16,7 @@ import {
 import { createTestAccount, startTestQueue, testSignInContext } from '@householdr/auth/testing';
 import { isActionFailure, isHttpError, isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { m } from '#lib/paraglide/messages.js';
 import { deviceCodeCookie } from '#lib/server/device-code.js';
 import { actions as ask, load as waiting } from '../sign-in/device/+page.server';
 import { POST as poll } from '../sign-in/device/session/+server';
@@ -105,11 +112,47 @@ const phone = async () => {
   return { device: new Device('192.0.2.1', session), email };
 };
 
-/** A laptop that shows a code. */
-const laptop = async () => {
-  const device = new Device('198.51.100.7');
-  expect(await outcome(() => ask.ask(device.event('/sign-in/device', {})))).toBe('/sign-in/device');
-  const shown = (await waiting(device.event('/sign-in/device'))) as {
+/** Makes the account of `email` a head with two factors, who added Mia, who has only a profile. */
+const childOf = async ({ email, session }: { email: string; session: Session }) => {
+  const { db, clock } = context;
+  const { accountId } = session;
+  await testPasskey(accountId, email);
+  const created = await createHousehold(
+    { db, actor: { account: accountId, twoFactor: true }, account: await accountOf(db, accountId) },
+    {
+      ...{ name: 'Ash Lane', headName: 'Robin', country: 'BE', timeZone: 'Europe/Brussels' },
+      ...{ language: 'en', weekStartDay: 1, adult: true },
+    },
+  );
+  if (!created.ok) throw new Error('No household');
+  const { householdId } = created;
+  const member = await membership(context, accountId, householdId);
+  if (!member) throw new Error('No member');
+  const consentText = { text: 'A profile', language: 'en' };
+  const birthDate = clock.now().toZonedDateTimeISO('UTC').toPlainDate().subtract({ years: 9 });
+  const added = await addChild(
+    { db, clock, householdId, member, consentText },
+    { name: 'Mia', birthDate: birthDate.toString(), consent: true },
+  );
+  if (!added.ok) throw new Error('No child');
+  return { householdId, mia: added.memberId };
+};
+
+/** Gives the account a second factor: a passkey that no device holds. */
+const testPasskey = (account: string, credential: string) =>
+  context.db.$client.query(
+    `insert into auth.passkeys (id, user_id, public_key, credential_id, counter, device_type, backed_up)
+     values (gen_random_uuid(), $1, 'a-key', $2, 0, 'singleDevice', false)`,
+    [account, credential],
+  );
+
+/** A laptop that shows a code, or a child's tablet that asks for a parent. */
+const laptop = async ({ child = false } = {}) => {
+  const flags = { ...on, 'children-accounts': child };
+  const device = new Device(child ? '203.0.113.9' : '198.51.100.7', null, flags);
+  const path = child ? '/sign-in/device?child' : '/sign-in/device';
+  expect(await outcome(() => ask.ask(device.event(path, {})))).toBe(path);
+  const shown = (await waiting(device.event(path))) as {
     asked: { code: string; qr: { size: number } } | null;
   };
   if (!shown.asked) throw new Error('No code.');
@@ -135,14 +178,16 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     const page = await outcome(() => load(approver.event('/approve-device')));
     expect(page).toMatchObject({
       device: { code: asking.code, browser: 'Firefox', minutesAgo: 0 },
-      ...{ problem: null, account: email, confirm: false, approved: false },
+      ...{ problem: null, account: email, confirm: false, approved: null, children: null },
     });
     // Opening the link approved nothing.
     expect(await polled(asking.device)).toBe('waiting');
     const { id } = (page as { device: { id: string } }).device;
     expect(
-      await outcome(() => actions.approve(approver.event('/approve-device', { device: id }))),
-    ).toBe('/approve-device?approved');
+      await outcome(() =>
+        actions.approve(approver.event('/approve-device', { device: id, account: 'own' })),
+      ),
+    ).toBe('/approve-device?approved=own');
     expect(approver.jar.has(deviceCodeCookie.name)).toBe(false);
     expect(await outcome(() => ask.collect(asking.device.event('/sign-in/device', {})))).toBe(
       '/signed-in',
@@ -155,6 +200,97 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
       account: email,
     });
     expect(await polled(asking.device)).toBe('expired');
+  });
+
+  it('signs in a child, chosen by their guardian, who is asked for consent the first time (§7)', async () => {
+    const guardian = await phone();
+    const flags = { ...on, 'children-accounts': true };
+    const own = guardian.device.session;
+    if (!own) throw new Error('Not signed in.');
+    const { householdId, mia } = await childOf({ email: guardian.email, session: own });
+    const device = new Device('192.0.2.1', own, flags);
+    const asking = await laptop({ child: true });
+    await outcome(() => link(device.event(`/approve-device/${asking.code}`)));
+    const page = (await outcome(() => load(device.event('/approve-device')))) as {
+      device: { id: string };
+    };
+    const value = `profile:${householdId}:${mia}`;
+    expect(page).toMatchObject({
+      children: { accounts: [], profiles: [{ value, name: 'Mia', household: 'Ash Lane' }] },
+    });
+    const approve = (fields: Record<string, string>, from = device) =>
+      outcome(() =>
+        actions.approve(from.event('/approve-device', { device: page.device.id, ...fields })),
+      );
+    expect(await approve({})).toEqual({
+      ...{ status: 400, typed: '', error: 'account', chosen: '' },
+    });
+    expect(await approve({ account: value })).toMatchObject({
+      ...{ status: 400, error: 'consent', chosen: value },
+    });
+    // Not while it isn't released (CODE-20).
+    expect(await approve({ account: value, consent: 'on' }, guardian.device)).toBe(403);
+    expect(await approve({ account: value, consent: 'on' })).toBe('/approve-device?approved=child');
+    const after = await outcome(() => load(device.event('/approve-device?approved=child')));
+    expect(after).toMatchObject({
+      approved: 'child',
+      children: { accounts: [{ name: 'Mia' }], profiles: [] },
+    });
+    expect(await polled(asking.device)).toBe('signed-in');
+    // The sentence that was on the page is kept, in its language.
+    const results: unknown = await context.db.$client.query(
+      `begin; select set_config('householdr.household_id', '${householdId}', true);
+       select text, language from parental_consents where text <> 'A profile'; commit`,
+    );
+    const consents = { rows: [{ text: m['approve-device.consent'](), language: 'en' }] };
+    expect(results).toMatchObject([{}, {}, consents, {}]);
+  });
+
+  it('offers someone who guards no child nothing for a device that asked for a parent (§4)', async () => {
+    const { device } = await phone();
+    const adult = new Device('192.0.2.1', device.session, { ...on, 'children-accounts': true });
+    const tablet = await laptop({ child: true });
+    // By the link of the QR code, and by the code typed.
+    await outcome(() => link(adult.event(`/approve-device/${tablet.code}`)));
+    const linked = await outcome(() => load(adult.event('/approve-device')));
+    expect(linked).toMatchObject({ device: { forChild: true }, children: null });
+    adult.jar.delete(deviceCodeCookie.name);
+    await outcome(() => actions.find(adult.event('/approve-device', { code: tablet.code })));
+    expect(await outcome(() => load(adult.event('/approve-device')))).toMatchObject(
+      linked as object,
+    );
+    const { id } = (linked as { device: { id: string } }).device;
+    const sent = { device: id, account: 'own' };
+    expect(await outcome(() => actions.approve(adult.event('/approve-device', sent)))).toBe(403);
+    expect(await polled(tablet.device)).toBe('waiting');
+  });
+
+  it('shows a device only a code of the kind its page asks for, so either way leads back', async () => {
+    const { device } = await laptop({ child: true });
+    const shown = (path: string) => waiting(device.event(path));
+    expect(await shown('/sign-in/device?child')).toMatchObject({ child: true, asked: {} });
+    expect(await shown('/sign-in/device')).toEqual({ child: false, asked: null });
+    await outcome(() => ask.ask(device.event('/sign-in/device', {})));
+    expect(await shown('/sign-in/device')).toMatchObject({ child: false, asked: {} });
+    expect(await shown('/sign-in/device?child')).toEqual({ child: true, asked: null });
+  });
+
+  it('asks for a parent on a child’s device, once that is released', async () => {
+    const at = (flags: Record<string, boolean>) => {
+      const device = new Device('203.0.113.9', null, flags);
+      return Promise.all([
+        outcome(() => waiting(device.event('/sign-in/device?child'))),
+        outcome(() => ask.ask(device.event('/sign-in/device?child', {}))),
+      ]);
+    };
+    expect(await at({ ...on, 'children-accounts': true })).toEqual([
+      { child: true, asked: null },
+      '/sign-in/device?child',
+    ]);
+    expect(await at({ ...on, 'children-accounts': false })).toEqual([
+      { child: false, asked: null },
+      '/sign-in/device',
+    ]);
   });
 
   it('keeps the code while someone signs in first', async () => {
@@ -188,7 +324,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     expect(await outcome(() => load(device.event('/approve-device')))).toMatchObject({
       ...{ device: null, problem: null },
     });
-    const gone = { device: '5f0c1f0e-0000-4000-8000-000000000000' };
+    const gone = { device: '5f0c1f0e-0000-4000-8000-000000000000', account: 'own' };
     expect(
       await outcome(() => actions.approve(device.event('/approve-device', gone))),
     ).toMatchObject({ status: 410, error: 'not-found' });
@@ -206,7 +342,9 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     expect(page).toMatchObject({ confirm: true, device: { code } });
     const { id } = (page as { device: { id: string } }).device;
     expect(
-      await outcome(() => actions.approve(device.event('/approve-device', { device: id }))),
+      await outcome(() =>
+        actions.approve(device.event('/approve-device', { device: id, account: 'own' })),
+      ),
     ).toBe('/approve-device');
     expect(device.jar.get(deviceCodeCookie.name)).toBe(code);
   });
@@ -225,7 +363,10 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
 
   it('shows no code to a browser that didn’t ask, and signs it in to nothing', async () => {
     const device = new Device('198.51.100.7');
-    expect(await outcome(() => waiting(device.event('/sign-in/device')))).toEqual({ asked: null });
+    expect(await outcome(() => waiting(device.event('/sign-in/device')))).toEqual({
+      child: false,
+      asked: null,
+    });
     expect(await polled(device)).toBe('expired');
     device.jar.set(deviceCookie, 'made-up');
     expect(await outcome(() => ask.collect(device.event('/sign-in/device', {})))).toMatchObject({

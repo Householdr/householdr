@@ -228,6 +228,15 @@
     <Button type="submit" class="w-full">{m['profile.save']()}</Button>
   </form>
 
+  {#if data.deviceToSetUp}
+    <a
+      href={resolve('/approve-device')}
+      class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+    >
+      {m['profile.set-up-device']({ name: data.profile.name })}
+    </a>
+  {/if}
+
   {#if data.deletable}
     <a
       href={resolve('/households/[household]/members/[member]/delete', params)}

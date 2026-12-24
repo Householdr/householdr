@@ -226,6 +226,8 @@ export const deviceRequests = auth.table(
     id: key(),
     deviceHash: text().notNull(),
     codeHash: text().notNull().unique(),
+    /** Asked for a child, so it never signs in to the approver's own account (ADR-0010 §4). */
+    forChild: boolean().notNull().default(false),
     /** The browser and operating system that asks, by name, as a session has them. */
     browser: text(),
     system: text(),
