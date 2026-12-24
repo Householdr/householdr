@@ -4,6 +4,7 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PlanWeek from '#lib/components/PlanWeek.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
+  import { useOfflineCompletions } from '#lib/hooks/use-offline-completions.svelte.js';
   import { usePlan } from '#lib/hooks/use-plan.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
@@ -13,6 +14,7 @@
   const plan = usePlan(
     () => data,
     () => form,
+    useOfflineCompletions(() => data),
   );
   /** Each week's heading, which takes the focus once publishing takes its button with it. */
   const headings = $state<Record<string, HTMLElement | undefined>>({});
@@ -42,7 +44,10 @@
   <title>{m['plan.page-title']({ household: data.household })}</title>
 </svelte:head>
 
-<main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
+<main
+  data-unsent={plan.unsent ? '' : undefined}
+  class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12"
+>
   <div class="flex flex-col gap-2">
     <h1 class="text-2xl font-semibold">{m['plan.title']()}</h1>
     <p>{m['plan.intro']()}</p>
@@ -53,6 +58,20 @@
   {:else}
     <p>{m['plan.none']()}</p>
   {/if}
+
+  <!-- What became of tasks marked done without a connection (ADR-0019 §7). -->
+  <div role="status" class="flex flex-col gap-2 empty:hidden">
+    <!-- By place, as two tasks of the same name say the same. -->
+    {#each plan.offlineSaid as said, place (place)}
+      <p class="wrap-break-word">{said}</p>
+    {/each}
+  </div>
+
+  {#key form}
+    {#if plan.unsure}
+      <ErrorSummary heading={m['plan.unsure-title']()} message={m['plan.unsure']()} />
+    {/if}
+  {/key}
 
   <!-- For a head who can approve what children did, while some of it waits (ADR-0006 §4). -->
   {#if data.mayPublish && plan.waits}
@@ -82,14 +101,10 @@
               <p class="text-sm wrap-break-word">{swap.balance}</p>
             {/if}
             {#if swap.mayAnswer}
-              <!-- Loads the page again after a refusal too, as without JavaScript: the swap may be
-                   answered already. The summary of why takes the focus. -->
               <form
                 method="POST"
                 action="?/answer"
-                use:enhance={() =>
-                  ({ update }) =>
-                    update({ refreshAll: true })}
+                use:enhance={plan.answer}
                 class="flex flex-wrap gap-3"
               >
                 <input type="hidden" name="swap" value={swap.id} />
@@ -132,6 +147,7 @@
         attempt={form}
         publish={plan.publishThenFocus(() => headings[week.id])}
         submit={plan.thenFocus}
+        takeBack={plan.takeBack}
         skipFeedback={plan.skipFeedback}
       />
     </section>
