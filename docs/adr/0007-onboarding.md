@@ -170,6 +170,20 @@ Week start may be days away. At step 7 the head chooses:
   rate applies ([ADR-0002](0002-balance-ledger.md) §3). A week that turns out uneven evens out through
   the ledger like any other; the estimates improve as evidence comes in.
 
+> **Clarification (2026-12-23):** the **calibration round** is the member's first ten answers in the
+> comparison game in that household, or as many as its tasks make pairs. It never asks the same pair
+> twice.
+>
+> - It is **offered on the household's page**, once the household has started and has two tasks to
+>   compare: before that, its head is still choosing the tasks. The first plan uses the seed values
+>   either way.
+> - It is offered until the member finishes or skips it, then never again by itself. Someone who
+>   leaves it halfway goes on where they were. The game itself stays available.
+> - All that is stored, besides the answers, is **that it is over**
+>   ([ADR-0012](0012-privacy-and-data-protection.md) §2, clarification). Whoever joins another
+>   household, or is linked to a profile whose earlier account was unlinked
+>   ([ADR-0030](0030-recovery-codes-for-every-account.md) §3), is offered it there as a new member.
+
 ### 5. Explaining the system
 
 Every member gets a short walkthrough on first login (skippable, and reachable later from help):
