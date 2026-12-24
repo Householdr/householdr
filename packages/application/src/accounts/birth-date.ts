@@ -20,6 +20,7 @@ import { basisOf, shareColumns } from '../shares/member-share';
 import { keepDefaultShare } from '../shares/share-changes';
 import { canForGuarded } from './account';
 import { accountWish, requestStands } from './guardian-requests';
+import { againIfJoined, Joined } from './joined';
 import { guardiansOf } from './take-over';
 
 // The birth date of a child's managed account, which its guardians keep, for all of the child's
@@ -64,12 +65,6 @@ export type CorrectBirthDateResult =
   /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
   | { ok: false; error: 'not-recent' };
 
-/** The account joined a household while its birth date was corrected, whose lock comes first. */
-class Joined extends Error {}
-
-/** How often it is tried again when the account joins a household meanwhile. */
-const attempts = 3;
-
 /**
  * Corrects the birth date of a child's managed account, and with it that of every profile linked to it
  * (ADR-0010 §1, clarification): its sole guardian at once, or once every other one agreed to
@@ -86,13 +81,7 @@ export async function correctBirthDate(
   if (!context.recentSignIn) return { ok: false, error: 'not-recent' };
   const { child } = parsed.output;
   const birthDate = parsed.output.birthDate.toString();
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await db.transaction((tx) => correct(tx, context, child, birthDate));
-    } catch (error) {
-      if (!(error instanceof Joined) || attempt === attempts) throw error;
-    }
-  }
+  return againIfJoined(db, (tx) => correct(tx, context, child, birthDate));
 }
 
 async function correct(
@@ -133,7 +122,7 @@ async function correct(
     if (stands === 'lapsed') return { ok: false, error: 'not-allowed' };
   }
   if ((await accountDataHouseholds(tx, child)).some((id) => !ids.includes(id))) {
-    throw new Joined('It joined a household meanwhile.');
+    throw new Joined();
   }
   // Whatever was asked of this child was asked about the date it had.
   await tx.delete(guardianRequests).where(eq(guardianRequests.childId, child));

@@ -26,7 +26,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { can, householdDate, type TemplateKey } from '@householdr/domain';
-import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { burdenTasks, memberBurdens } from '../burdens/household-burdens';
 import { isSinceUnlinked } from '../households/account-link';
@@ -127,7 +127,9 @@ async function consentsOf(tx: Transaction, account: string, person: Household['p
 /**
  * The consents given for the child whose account `account` is, about the profiles `own` it has or had
  * in the household, each on its day and with who gave it as the household shows them (ADR-0012 §6,
- * clarifications). What a record keeps once that person's account is deleted is shown to nobody (§2).
+ * clarifications): the account's, and those that stay with a profile it was linked to later (ADR-0010
+ * §9), which are no account's; never another account's. What a record keeps once that person's
+ * account is deleted is shown to nobody (§2).
  */
 async function consentsForMe(
   tx: Transaction,
@@ -145,7 +147,7 @@ async function consentsForMe(
     .from(parentalConsents)
     .where(
       and(
-        eq(parentalConsents.childAccountId, account),
+        or(eq(parentalConsents.childAccountId, account), isNull(parentalConsents.childAccountId)),
         inArray(parentalConsents.memberId, [...own]),
       ),
     )

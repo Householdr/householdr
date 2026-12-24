@@ -105,6 +105,7 @@ export {
 } from './households/create-own-household';
 export { finishSetupStep, setupProgress } from './households/setup-steps';
 export { startHousehold, startOptions } from './households/start-household';
+export { accountsToLink, linkManagedAccount } from './households/link-account';
 export { accountToUnlink, inviteAgain, unlinkAccount } from './households/unlink-account';
 export {
   acceptInvitation,
@@ -174,7 +175,6 @@ export {
   managedChildrenInHouseholds,
   managedChildrenOf,
   setUpManagedAccount,
-  type ChildrenToSignIn,
   type ManagedAccountContext,
 } from './households/child-devices';
 export { accountDetailsOf, changeAccountName, type AccountDetails } from './accounts/details';

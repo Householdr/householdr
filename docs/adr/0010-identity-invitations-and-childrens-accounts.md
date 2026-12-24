@@ -97,6 +97,9 @@ set no lower age. Below that age, a person with parental responsibility has to c
 > **start a household**, also once the child has taken it over and its address is verified (§7). The
 > birth date goes when they turn 18, and from then on they can.
 
+> **Clarification (2026-12-24):** a managed account is linked only to a profile with the **same birth
+> date** (§9). If they differ, one is corrected first.
+
 ### 2. Signing in
 
 | Method | Rules |
@@ -524,6 +527,15 @@ A child can take part in three ways, in increasing independence:
   > account to that household's profile. The profile's own guardianship ends there: whoever held it
   > and doesn't guard the account can be invited as a co-guardian. The profile's consent record
   > stays with it.
+
+  > **Clarification (2026-12-24):** the profile's own guardianship **doesn't end** when the account is
+  > linked (§10, clarification). Everyone with a say over the profile
+  > ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)) guards the account first, by a
+  > co-guardian's invitation. The account's guardians then guard the profile too. Linking takes a
+  > recent sign-in, and isn't possible for 7 days after a recovery with a code
+  > ([ADR-0030](0030-recovery-codes-for-every-account.md) §2). Nobody is told, and the activity log
+  > doesn't show it. This replaces what the clarification of 2026-10-08 says of the profile's
+  > guardianship ending, and of when its guardians are invited.
 
   > **Clarification (2026-12-24):** a child who **joins with an account of their own** (§5) gets no
   > guardians on it, as after taking one over (§7). The profile keeps its guardians, with their say

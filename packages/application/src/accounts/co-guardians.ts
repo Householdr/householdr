@@ -24,6 +24,7 @@ import type { Clock } from '../ports';
 import { accountOf, canForGuarded } from './account';
 import { queueAccountEmail } from './account-email';
 import { couldThemself, dropAnswersOf, dropRequestsAbout } from './guardian-requests';
+import { againIfJoined, Joined } from './joined';
 import { recoveryWait, type RecoveryWaits } from './recovery-wait';
 import { guardiansOf } from './take-over';
 
@@ -256,7 +257,7 @@ export async function acceptGuardianInvitation(
   }: ByGuardian & { queue: JobQueue; consentText: ConsentText },
   { token, consent }: { token: unknown; consent: unknown },
 ): Promise<AcceptGuardianResult> {
-  return db.transaction(async (tx): Promise<AcceptGuardianResult> => {
+  return againIfJoined(db, async (tx): Promise<AcceptGuardianResult> => {
     const context = { db: tx, clock };
     const found = await invitedTo(context, token);
     if (!found) return { ok: false, error: 'expired' };
@@ -326,7 +327,7 @@ export async function stepDownAsGuardian(
   const parsed = v.safeParse(whose, input);
   if (!parsed.success) return { ok: false, error: 'not-allowed' };
   const { child } = parsed.output;
-  return db.transaction(async (tx): Promise<StepDownGuardianResult> => {
+  return againIfJoined(db, async (tx): Promise<StepDownGuardianResult> => {
     const homes = await holdGuardians(tx, child, account);
     // Two factors aren't needed for it: a guardian can always step down (ADR-0018 §6).
     const who = { account, twoFactor: false };
@@ -388,11 +389,13 @@ async function profilesOf(own: Transaction, child: string): Promise<string[]> {
  * Holds what changing who guards `child` needs until `tx` ends: the households the child has or had a
  * profile in, by id, closed ones too as those can be restored, whose ids it gives; and then, by id, the
  * child's account, those of its guardians, and `account`. So nobody else changes it meanwhile, by
- * deleting an account either.
+ * deleting an account either. It throws `Joined` if the child joined another household before the
+ * account was held.
  */
 async function holdGuardians(tx: Transaction, child: string, account: string): Promise<string[]> {
+  const listed = (await accountDataHouseholds(tx, child)).toSorted();
   const homes: string[] = [];
-  for (const id of (await accountDataHouseholds(tx, child)).toSorted()) {
+  for (const id of listed) {
     const [held] = await inHousehold(tx, id, (own) =>
       own.select({ id: households.id }).from(households).for('no key update'),
     );
@@ -405,6 +408,9 @@ async function holdGuardians(tx: Transaction, child: string, account: string): P
     .where(inArray(accounts.id, [child, account, ...(await guardiansOf(tx, child))]))
     .orderBy(asc(accounts.id))
     .for('no key update');
+  if ((await accountDataHouseholds(tx, child)).some((id) => !listed.includes(id))) {
+    throw new Joined();
+  }
   return homes;
 }
 
