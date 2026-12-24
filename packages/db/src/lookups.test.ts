@@ -5,6 +5,7 @@ import { inHousehold, type Database } from './connection';
 import {
   accountDataHouseholds,
   accountHouseholds,
+  childConsentHouseholds,
   closedHouseholds,
   deletedProfileHouseholds,
   householdPaused,
@@ -247,6 +248,29 @@ describe('deletedProfileHouseholds (ADR-0012 §5, ADR-0008 §9, clarifications)'
   });
 });
 
+describe('childConsentHouseholds (ADR-0012 §5, ADR-0008 §9, clarifications)', () => {
+  it('finds the households with a consent record for the child’s account, once each, and no others', async () => {
+    const [robin, kim, other] = [await newAccount(), await newAccount(), await newAccount()];
+    const agreed = { givenBy: robin, givenAt: new Date(), text: 'I agree.', language: 'en' };
+    const consents = async (householdId: string, childAccountId: string | null) => {
+      const gone = { householdId, childName: 'Kim', profileDeletedAt: new Date(), childAccountId };
+      await inHousehold(db, householdId, (tx) =>
+        tx.insert(parentalConsents).values([
+          { ...agreed, ...gone },
+          { ...agreed, ...gone },
+        ]),
+      );
+      return householdId;
+    };
+    // The second household is gone, and only its records are left.
+    const theirs = [await consents(await newHousehold(), kim), await consents(newId(), kim)];
+    await consents(await newHousehold(), other);
+    await consents(await newHousehold(), null);
+    const found = await db.transaction((tx) => childConsentHouseholds(tx, kim));
+    expect(found.sort()).toEqual(theirs.sort());
+  });
+});
+
 describe('openHouseholds (ADR-0008 §9, §10, ADR-0014 §7)', () => {
   it('finds the households in setup and past it, and none closed', async () => {
     const inSetup = await newHousehold();
@@ -298,6 +322,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
     expect(rows.map((row) => row.name)).toEqual([
       'account_data_households',
       'account_households',
+      'child_consent_households',
       'closed_households',
       'deleted_profile_households',
       'invitation_household',
@@ -315,6 +340,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
     expect(rows.sort((a, b) => a.name.localeCompare(b.name))).toEqual([
       { name: 'account_data_households', result: 'SETOF uuid' },
       { name: 'account_households', result: 'SETOF uuid' },
+      { name: 'child_consent_households', result: 'SETOF uuid' },
       { name: 'closed_households', result: 'SETOF uuid' },
       { name: 'deleted_profile_households', result: 'SETOF uuid' },
       { name: 'invitation_household', result: 'SETOF uuid' },
