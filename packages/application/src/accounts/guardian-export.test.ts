@@ -2,6 +2,7 @@ import {
   accounts,
   comparisons,
   feedback,
+  ledgerEntries,
   completions,
   members,
   securityRecords,
@@ -82,6 +83,10 @@ async function miasFile() {
       ...{ householdId, memberId: h.alex, completionId: done?.id ?? '' },
       ...{ answer: 'harder', estimate: 1, answeredAt: at },
     });
+    // Shown in whole points, as every member sees it (ADR-0002 §6, clarification).
+    await tx.insert(ledgerEntries).values({
+      ...{ householdId, memberId: h.alex, kind: 'settlement', week: thisWeek, change: -20.4, at },
+    });
     await tx.insert(comparisons).values({
       ...{ householdId, memberId: h.alex, answeredAt: at },
       ...{ harderTaskId: dishes, easierTaskId: bins },
@@ -161,7 +166,7 @@ describe('the file about a child for a guardian (ADR-0012 §3, §6)', () => {
                   waitsForApproval: false,
                 },
               ],
-              ledger: [],
+              ledger: [{ kind: 'settlement', week: thisWeek, points: -20, postedAt: day }],
               activity: expect.any(Array) as unknown[],
             },
           ],
@@ -176,7 +181,15 @@ describe('the file about a child for a guardian (ADR-0012 §3, §6)', () => {
     // While the child's own has each of what is left out.
     const own = read(await accountExport(context, mia));
     const words = JSON.stringify(own);
-    for (const left of ['burdens', 'harder', 'points', '192.0.2.1', '07:13:21', 'Mia elsewhere']) {
+    for (const left of [
+      'burdens',
+      'harder',
+      '"points":20',
+      '192.0.2.1',
+      '07:13:21',
+      'Mia elsewhere',
+      '-20.4',
+    ]) {
       expect(words, left).toContain(left);
       expect(JSON.stringify(file), left).not.toContain(left);
     }

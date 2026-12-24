@@ -14,7 +14,7 @@ import {
 import { accountHouseholds, type Database } from '@householdr/db';
 import * as v from 'valibot';
 import { holdForDeletion } from './account-deletion';
-import { theAccount } from './suspension';
+import { isSuspended, theAccount } from './suspension';
 
 // What the operator does for someone whose account is suspended, once it is certain who asks: leave a
 // household, delete the account, or get its data (ADR-0018 §2, clarification), by the use cases the
@@ -157,7 +157,9 @@ type ExportRefusal =
   /** A child's managed account, whose data goes to a guardian: the operator says which. */
   | 'guardian-needed'
   /** That account doesn't guard this one, or this isn't a managed account. */
-  | 'not-guardian';
+  | 'not-guardian'
+  /** That guardian's own account is suspended, and guards nobody meanwhile (ADR-0018 §8). */
+  | 'guardian-suspended';
 
 type ExportResult = { ok: true; data: object } | { ok: false; error: ExportRefusal };
 
@@ -181,6 +183,7 @@ export async function exportByOperator(
   if (guardian !== undefined) {
     const guardians = childs ? await guardiansOf(context.db, account.id) : [];
     if (!guardians.includes(guardian)) return { ok: false, error: 'not-guardian' };
+    if (await isSuspended(context.db, guardian)) return { ok: false, error: 'guardian-suspended' };
   } else if (!account.suspended && !account.managed) {
     return { ok: false, error: 'not-suspended' };
   }

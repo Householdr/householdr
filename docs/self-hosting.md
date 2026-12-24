@@ -323,7 +323,9 @@ docker compose exec -T worker /nodejs/bin/node build/operator.js data --account 
 
 It holds what a guardian may see: not how hard the child finds each task, the points that show it, IP
 addresses or exact times, nor any household this guardian isn't in. Tell them so, and that the child can
-download everything once they have made the account their own. Hand the file over as above.
+download everything once they have made the account their own. Hand the file over as above. It is
+refused while the guardian's own account is suspended. Someone who is 18 and whose account is still run
+this way has no guardians any more: they can ask for their own file, with `data --account <id>` alone.
 
 ## Signing everyone out
 
@@ -441,6 +443,38 @@ Here too it must say `UPDATE 1`. After an error about a duplicate, delete that o
 Ask the new guardian to look through **Your children's devices** right away, to sign out the devices
 and remove the passkeys they don't recognise. They need a passkey or two-factor authentication for
 that. A child who has made the account their own has no guardians on it, only on their profile.
+
+### When the child has no guardian left
+
+Then there is nothing to move. On the same evidence, add the new guardian. This lists the children
+without one in the households they are in, with their account, if they have one:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select c.household_id as household, c.id as child, c.name, c.account_id as account from members c
+  join members m on m.household_id = c.household_id join auth.accounts a on a.id = m.account_id
+  where a.email = 'person@example.org' and c.role = 'child' and c.left_at is null
+  and not exists (select from profile_guardians g where g.member_id = c.id)"
+```
+
+This adds them to the profile, and must say `INSERT 0 1`:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  insert into profile_guardians (household_id, member_id, account_id)
+  select household_id, id, '<account of the new guardian>' from members
+  where id = '<profile of the child>' and role = 'child'"
+```
+
+And this to the account, if the child has one. `INSERT 0 0` means that the account is the child's own,
+and needs no guardian:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  insert into auth.account_guardians (child_id, guardian_id)
+  select id, '<account of the new guardian>' from auth.accounts
+  where id = '<account of the child>' and managed and birth_date is not null"
+```
 
 ### Afterwards
 

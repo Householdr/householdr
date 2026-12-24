@@ -323,6 +323,23 @@ describe('the data of a managed account (ADR-0012 §6, clarification)', () => {
     expect(await exportByOperator(using(), sams)).toEqual(refusal);
   });
 
+  it('waits while the guardian’s own account is suspended (ADR-0018 §8)', async () => {
+    const h = await ashLane();
+    const { id: guardian } = h.robin;
+    const account = await addTestChild(context.db, h.householdId, [guardian, h.sam.id]);
+    await suspend(guardian);
+    expect(await exportByOperator(using(), { account, guardian })).toEqual({
+      ok: false,
+      error: 'guardian-suspended',
+    });
+    // Neither does another guardian wait for it, nor a guardian whose suspension is lifted.
+    expect(await exportByOperator(using(), { account, guardian: h.sam.id })).toMatchObject({
+      ok: true,
+    });
+    await liftSuspension(context, { account: guardian });
+    expect(await exportByOperator(using(), { account, guardian })).toMatchObject({ ok: true });
+  });
+
   it('is refused once the child has taken the account over', async () => {
     const h = await ashLane();
     const { id: guardian } = h.robin;

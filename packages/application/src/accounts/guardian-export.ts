@@ -1,3 +1,4 @@
+import { wholePoints } from '@householdr/domain';
 import { exportOf, type ExportContext } from './export-account';
 
 // The file about a child's managed account that a guardian asks the operator for (ADR-0012 §6,
@@ -6,7 +7,7 @@ import { exportOf, type ExportContext } from './export-account';
 
 /**
  * What of `T` goes in: of an object the fields named, of a list the same of each entry. A moment goes
- * in as its day, unless it says `exact`.
+ * in as its day, unless it says `exact`, and points can go in as `whole points`.
  */
 type Shown<T> = T extends readonly (infer Entry)[]
   ? Shown<Entry>
@@ -16,7 +17,9 @@ type Shown<T> = T extends readonly (infer Entry)[]
       ? 'day' | 'exact'
       : T extends object
         ? { [Field in keyof T]?: Shown<T[Field]> }
-        : true;
+        : T extends number
+          ? true | 'whole points'
+          : true;
 
 type AccountExport = NonNullable<Awaited<ReturnType<typeof exportOf>>>;
 
@@ -75,8 +78,15 @@ const shown: Shown<AccountExport> = {
         doneBy: person,
         waitsForApproval: true,
       },
-      // The changes of the balance, which every member sees (ADR-0002 §6).
-      ledger: { kind: true, week: true, points: true, postedAt: 'day', by: person, reason: true },
+      // The changes of the balance, as every member sees them (ADR-0002 §6, clarification).
+      ledger: {
+        kind: true,
+        week: true,
+        points: 'whole points',
+        postedAt: 'day',
+        by: person,
+        reason: true,
+      },
       activity: {
         action: true,
         at: 'day',
@@ -93,6 +103,7 @@ const shown: Shown<AccountExport> = {
 function keep(value: unknown, spec: unknown): unknown {
   if (value === null || spec === true || spec === 'exact') return value;
   if (Array.isArray(value)) return value.map((entry) => keep(entry, spec));
+  if (spec === 'whole points') return wholePoints(value as number);
   if (spec === 'day') return value instanceof Date ? value.toISOString().slice(0, 10) : value;
   const from = value as Record<string, unknown>;
   return Object.fromEntries(
