@@ -1943,6 +1943,7 @@
   "live.done-several": "{count} tasks were marked done.",
   "live.plan-changed": "The plan changed.",
   "live.waiting": "This page may have changed. Anything you filled in stays until you load it again.",
+  "offline.not-sent": "There’s no connection, so this wasn’t sent. Anything you filled in stays here: send it again once there is one.",
   "live.load": "Load again",
   "correct-balance.page-title": "Correct {name}’s balance · Householdr",
   "correct-balance.title": "Correct {name}’s balance",

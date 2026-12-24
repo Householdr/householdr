@@ -1943,6 +1943,7 @@
   "live.done-several": "{count} taken zijn afgevinkt.",
   "live.plan-changed": "De planning is veranderd.",
   "live.waiting": "Deze pagina is misschien veranderd. Wat je eventueel hebt ingevuld, blijft staan tot je opnieuw laadt.",
+  "offline.not-sent": "Er is geen verbinding, dus dit is niet verstuurd. Wat je eventueel hebt ingevuld, blijft staan: verstuur het opnieuw zodra er weer verbinding is.",
   "live.load": "Opnieuw laden",
   "correct-balance.page-title": "Het saldo van {name} corrigeren · Householdr",
   "correct-balance.title": "Het saldo van {name} corrigeren",

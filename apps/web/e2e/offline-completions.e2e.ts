@@ -142,3 +142,37 @@ test('while the feature is off, nothing is kept', async ({
   await box(page, 'Dishes').click();
   await expect(page.getByText(waits)).toHaveCount(0);
 });
+
+test('any other form says that there is no connection, and keeps what was entered', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/settings`);
+  const name = page.getByLabel('Household name');
+  await name.fill('Elm Lane');
+  await context.setOffline(true);
+  await name.press('Enter');
+  const said = page.getByText('There’s no connection, so this wasn’t sent.');
+  await expect(said).toBeInViewport();
+  await expect(name).toHaveValue('Elm Lane');
+  await expect(name).toBeFocused();
+  await expectAccessible(page, 'a form without a connection');
+  // At 320 px, and where there is no room for a bar, it is still in view once it is said (UI-7).
+  await page.setViewportSize({ width: 320, height: 400 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await context.setOffline(false);
+  await expect(said).toHaveCount(0);
+  await context.setOffline(true);
+  await name.press('Enter');
+  await expect(said).toBeInViewport();
+  await context.setOffline(false);
+  await name.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+  await expect(name).toHaveValue('Elm Lane');
+});
