@@ -177,8 +177,12 @@ test('someone who turned 18 with a managed account gives it an address of their 
   await expect(theirs.getByRole('main')).toContainText('your own e-mail address first');
   await expectAccessible(theirs, 'the notification settings at 18');
   await fits(theirs, 'the notification settings at 18');
-
-  await theirs.goto('/security');
+  // The page of a paused household leads to where they can make it go on.
+  await theirs.goto('/paused');
+  await expectAccessible(theirs, 'a paused household at 18');
+  await fits(theirs, 'a paused household at 18');
+  await theirs.getByRole('link', { name: 'Security' }).click();
+  await expect(theirs).toHaveURL('/security');
   const section = theirs.getByRole('region', { name: 'Make this account your own' });
   await expect(section).toContainText('You’re 18');
   await expectAccessible(theirs, 'the security page at 18');

@@ -2273,7 +2273,7 @@
   "approvals.failed": "That didn’t work",
   "approvals.gone": "The task isn’t done any more: it was undone already.",
   "approvals.week-over": "The task can’t be opened again: its week is over.",
-  "take-over.intro-adult": "You’re 18, so your parents or guardians no longer manage this account. Give it your own e-mail address to run it yourself. Your household stays as it is.",
-  "take-over.no-passkey": "Without a passkey, you can’t confirm here that it’s you. Ask a head of your household to invite you again: you then make a new account and keep your place in the household.",
+  "take-over.intro-adult": "You’re 18, so your parents or guardians no longer manage this account. Give it your own e-mail address to run it yourself. Devices and passkeys added earlier keep working until you confirm that address, which signs them all out. Your household stays as it is.",
+  "take-over.no-passkey": "Without a passkey, you can’t confirm here that it’s you. Ask a head of your household to invite you again. Once you have the link, sign out on this device first and then open it: you make a new account and keep your place in the household. Are you in no household? Then ask whoever runs this Householdr for help.",
   "notification-settings.needs-address": "Give your account your own e-mail address first, on the security page. Then you choose here what you get notifications of. You can turn push on or off for this device."
 }
