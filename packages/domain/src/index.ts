@@ -84,6 +84,7 @@ export {
   areQuietHours,
   categoryOf,
   channelChoices,
+  choiceFor,
   channelsWith,
   defaultPreferences,
   isChosen,

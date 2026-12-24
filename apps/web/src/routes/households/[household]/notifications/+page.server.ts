@@ -15,6 +15,7 @@ function aboutData(about: NotificationAbout): NotificationAbout<string, string> 
     case 'member.came-of-age':
     case 'head.named':
     case 'head.proposed':
+    case 'deletion.started':
       return about;
     case 'reminder.due':
       return {

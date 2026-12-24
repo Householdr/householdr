@@ -48,6 +48,7 @@ const on = {
   'two-factor': false,
   walkthrough: false,
   'availability-patterns': false,
+  'household-deletion': false,
   'live-updates': false,
   'push-notifications': true,
   'morning-email': true,
