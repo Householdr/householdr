@@ -1,10 +1,10 @@
 import { completionCredits, members, type Transaction } from '@householdr/db';
-import { householdDate, planWeek } from '@householdr/domain';
-import { eq } from 'drizzle-orm';
-import { byShownName, shownName } from '../households/former-members';
+import { householdDate, planWeek, type Member } from '@householdr/domain';
+import { and, eq, inArray } from 'drizzle-orm';
+import { byShownName, isCurrentMember, shownName } from '../households/former-members';
 import { planningOf } from '../plans/planning';
 
-// What completing and undoing both read.
+// What completing, undoing and approving read.
 
 /**
  * The household's date at `now`, and the plan week it is in: the week whose published plan
@@ -38,4 +38,29 @@ export function creditedMembers(tx: Transaction, completionId: string) {
     .innerJoin(members, eq(members.id, completionCredits.memberId))
     .where(eq(completionCredits.completionId, completionId))
     .orderBy(...byShownName());
+}
+
+/**
+ * The current members among `ids`, as permissions see them, and whether a head approves what they do
+ * (ADR-0006 §4).
+ */
+export async function membersOf(
+  tx: Transaction,
+  ids: readonly string[],
+): Promise<(Member & { needsApproval: boolean })[]> {
+  const rows = await tx
+    .select({
+      id: members.id,
+      role: members.role,
+      accountId: members.accountId,
+      needsApproval: members.needsApproval,
+    })
+    .from(members)
+    .where(and(inArray(members.id, [...ids]), isCurrentMember));
+  // Their own second factor plays no part in what others may do for them.
+  return rows.map(({ accountId, ...row }) => ({
+    ...row,
+    hasAccount: accountId !== null,
+    twoFactor: false,
+  }));
 }

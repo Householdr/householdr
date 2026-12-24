@@ -3,9 +3,9 @@ import type { Page } from '@playwright/test';
 import { expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
 // The first round of the comparison game, offered on the household's page once it has started
-// (ADR-0007 §4), behind the first-comparisons flag (CODE-20).
+// (ADR-0007 §4).
 
-const flags = { 'sign-in': true, onboarding: true, 'first-comparisons': true };
+const flags = { 'sign-in': true, onboarding: true };
 const title = 'What’s hard for you';
 
 test.beforeEach(async ({ context, baseURL }) => {
@@ -94,15 +94,6 @@ test('fits a narrow screen with large text (UI-16)', async ({ page, accounts, ac
     );
     expect(overflow, path).toBe(0);
   }
-});
-
-test('isn’t there while its flag is off', async ({ page, context, baseURL, accounts, account }) => {
-  await forceFlags(context, baseURL, { ...flags, 'first-comparisons': false });
-  const id = await household(accounts, account.email);
-  await signIn(page, account, `/households/${id}`);
-  await expect(page.getByRole('link', { name: title })).toBeVisible();
-  await expect(offerOn(page)).toHaveCount(0);
-  expect((await page.goto(`/households/${id}/comparisons/first`))?.status()).toBe(404);
 });
 
 for (const javaScriptEnabled of [true, false]) {

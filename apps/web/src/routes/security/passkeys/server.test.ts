@@ -48,7 +48,6 @@ const on = {
   'two-factor': false,
   walkthrough: false,
   'offline-completions': false,
-  'first-comparisons': false,
   'household-deletion': false,
   'household-baseline': false,
   'live-updates': true,
