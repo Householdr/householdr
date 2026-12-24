@@ -19,9 +19,9 @@ export interface Jobs {
   /** Deletes the in-app notifications older than 90 days: carries nothing (ADR-0014 §7). */
   'expired-notifications': Record<string, never>;
   /**
-   * Deletes the consent records of profiles deleted a year ago, the invitations that expired a week
-   * ago and the names of former members nobody can show by name any more, every night: carries
-   * nothing (ADR-0012 §5, clarifications).
+   * Deletes the consent records whose child's profile and account were both gone a year ago, the
+   * invitations that expired a week ago and the names of former members nobody can show by name any
+   * more, every night: carries nothing (ADR-0012 §5, clarifications).
    */
   'expired-consents': Record<string, never>;
   /**

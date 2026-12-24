@@ -4415,7 +4415,7 @@
     "needsReview": ["nl"]
   },
   "delete-profile.consent": {
-    "note": "Shown if the profile has a parental consent record, which is kept for a year after the profile is deleted (ADR-0012 §2, §5, clarifications).",
+    "note": "Shown if the profile has a parental consent record, which is kept until a year after the child's profile and account, if they have one, are both deleted (ADR-0012 §2, §5, clarifications).",
     "needsReview": ["nl"]
   },
   "delete-profile.consent-name": {
@@ -6431,7 +6431,7 @@
     "needsReview": ["nl"]
   },
   "household-deletion.after": {
-    "note": "What happens after the household closed. The agreement is a parent’s consent to a child’s profile (ADR-0012 §5).",
+    "note": "What happens after the household closed. The agreement is a parent’s consent to a child’s profile, kept until a year after the profile and the child's account, if they have one, are both deleted (ADR-0012 §5).",
     "needsReview": ["nl"]
   },
   "household-deletion.only-head": {

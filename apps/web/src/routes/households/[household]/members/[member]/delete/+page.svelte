@@ -48,7 +48,7 @@
   <p>{words.intro}</p>
   <p>{words.history}</p>
   {#if data.consent}
-    <!-- The consent record outlives the profile for a year (ADR-0012 §2, §5). -->
+    <!-- The consent record outlives the profile (ADR-0012 §2, §5). -->
     <p>
       {words.consent}
     </p>
