@@ -549,7 +549,7 @@
         {#if data.whatsNew === 'unread'}
           <span
             aria-hidden="true"
-            class="inline-block rounded-md bg-primary px-2 py-0.5 text-sm font-medium text-primary-foreground"
+            class="inline-block shrink-0 rounded-md bg-primary px-2 py-0.5 text-sm font-medium text-primary-foreground"
           >
             {m['whats-new.marker']()}
           </span>
