@@ -5,6 +5,7 @@ import {
   homePatternProblem,
   householdDate,
   nextTimesHere,
+  placedFrom,
   weekdays,
   type Absence,
   type HomePattern,
@@ -140,7 +141,7 @@ export async function viewPattern(
       .where(eq(members.id, target.member.id));
     if (!profile) return { ok: false, error: 'not-found' };
     const row = await currentOf(tx, target.member.id);
-    const pattern = row && patternOf(row);
+    const pattern = row && placedFrom(patternOf(row), today);
     return {
       ok: true,
       name: profile.name,

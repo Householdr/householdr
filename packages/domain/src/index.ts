@@ -37,6 +37,7 @@ export {
   fortnightStarts,
   homePatternProblem,
   nextTimesHere,
+  placedFrom,
   wholeDaysAway,
   type HomePattern,
   type HomePatternProblem,
