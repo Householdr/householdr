@@ -67,9 +67,13 @@
       <p>{m['guardian-requests.how']()}</p>
       <ul class="flex flex-col divide-y rounded-lg border">
         {#each data.requests as request (request.id)}
+          {@const where = children.where(request)}
           <li class="flex flex-col gap-3 p-4">
             <div id="request-{request.id}" class="flex flex-col gap-1 wrap-anywhere">
               <p class="font-medium">{children.asked(request, data.locale)}</p>
+              {#if where}
+                <p>{where}</p>
+              {/if}
               {#if request.kind === 'account.delete'}
                 <p>{m['guardian-requests.deletes']({ name: request.child })}</p>
               {:else if request.kind === 'account.birth-date'}

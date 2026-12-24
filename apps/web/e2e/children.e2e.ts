@@ -263,7 +263,7 @@ for (const javaScriptEnabled of [true, false]) {
       const date = page.getByLabel('Birth date');
       await expect(date).toHaveValue('2014-03-02');
       await date.fill('2001-03-02');
-      const ask = page.getByRole('button', { name: 'Ask the other parents or guardians' });
+      const ask = page.getByRole('button', { name: 'Ask the others to agree' });
       await ask.click();
       await expect(
         page.getByRole('link', { name: 'no later than today, and under 18' }),
@@ -273,15 +273,14 @@ for (const javaScriptEnabled of [true, false]) {
       await date.fill('2013-03-02');
       await ask.focus();
       await page.keyboard.press('Enter');
-      await expect(status).toHaveText(
-        'The other parents or guardians get an e-mail asking if they agree.',
-      );
+      await expect(status).toHaveText('The others get an e-mail asking if they agree.');
       await expect(
         page.getByText('You asked to change Mia’s birth date to 2 March 2013.'),
       ).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'a request of one’s own');
       await page.getByRole('link', { name: 'Delete the account' }).click();
       await expect(page.getByText('already waiting for an answer')).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Your children’s devices' })).toBeVisible();
       await expect(ask).toHaveCount(0);
 
       await theirs.reload();
@@ -336,21 +335,22 @@ for (const javaScriptEnabled of [true, false]) {
       await forceFlags(context, baseURL, flags);
       await page.setViewportSize({ width: 320, height: 800 });
       await signIn(page, account, `/households/${id}`);
-      const ask = page.getByRole('button', { name: 'Ask the other parents or guardians' });
+      const ask = page.getByRole('button', { name: 'Ask the others to agree' });
       const status = page.getByRole('status').filter({ hasText: /./ });
 
       await page.getByRole('link', { name: 'Correct Kim’s profile' }).click();
-      await expect(page.getByText('Everyone who decides about this has to agree.')).toBeVisible();
+      await expect(
+        page.getByText('Every parent or guardian who decides about this has to agree.'),
+      ).toBeVisible();
       await page.getByLabel('Name').fill('Kimi');
       if (javaScriptEnabled) await expectAccessible(page, 'asking to correct a profile');
       await ask.focus();
       await page.keyboard.press('Enter');
-      await expect(status).toHaveText(
-        'The other parents or guardians get an e-mail asking if they agree.',
-      );
+      await expect(status).toHaveText('The others get an e-mail asking if they agree.');
       await expect(page.getByText('You asked to correct Kim’s profile.')).toBeVisible();
+      await expect(page.getByText('In Ash Lane')).toBeVisible();
       await expect(page.getByText('New name: Kimi')).toBeVisible();
-      await expect(page.getByText('New birth date')).toHaveCount(0);
+      await expect(page.getByText('Birth date:')).toHaveCount(0);
 
       const second = await browser.newContext({ baseURL, javaScriptEnabled });
       await forceFlags(second, baseURL, flags);
@@ -360,7 +360,9 @@ for (const javaScriptEnabled of [true, false]) {
       await theirs.goto('/security');
       await theirs.getByRole('link', { name: 'Your children’s devices' }).click();
       const agree = theirs.getByRole('button', { name: 'I agree' });
-      await expect(agree).toHaveAccessibleDescription(/correct Kim’s profile\. New name: Kimi/);
+      await expect(agree).toHaveAccessibleDescription(
+        /correct Kim’s profile\. In a household you’re not in New name: Kimi/,
+      );
       await expect(theirs.getByText('Ash Lane')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(theirs, 'a profile to decide about');
       await agree.click();
@@ -370,12 +372,15 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto(`/households/${id}`);
       await page.getByRole('link', { name: 'Correct Kimi’s profile' }).click();
       await page.getByRole('link', { name: 'Delete Kimi’s profile' }).click();
+      await expect(page.getByText('When everyone agrees, Kimi leaves the household')).toBeVisible();
+      await expect(page.getByText('leaves Ash Lane at once')).toHaveCount(0);
       if (javaScriptEnabled) await expectAccessible(page, 'asking to delete a profile');
       await ask.click();
       await expect(page.getByText('You asked to delete Kimi’s profile.')).toBeVisible();
       await page.goto(`/households/${id}`);
       await page.getByRole('link', { name: 'Correct Kimi’s profile' }).click();
       await expect(page.getByText('already waiting for an answer')).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Your children’s devices' })).toBeVisible();
       await expect(ask).toHaveCount(0);
       await theirs.reload();
       await agree.click();
@@ -402,7 +407,7 @@ test('agreeing asks to confirm it’s them after an old sign-in', async ({
   await signIn(page, account, '/');
   await page.goto('/children');
   await page.getByRole('link', { name: 'Delete the account' }).click();
-  await page.getByRole('button', { name: 'Ask the other parents or guardians' }).click();
+  await page.getByRole('button', { name: 'Ask the others to agree' }).click();
   await expect(page.getByText('You asked to delete Mia’s account.')).toBeVisible();
   await context.clearCookies();
   await forceFlags(context, baseURL, flags);

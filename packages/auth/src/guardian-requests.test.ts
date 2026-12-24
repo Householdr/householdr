@@ -271,7 +271,7 @@ describe('askGuardians', () => {
     expect(await mailed(robin)).toEqual([]);
     const shown = {
       ...{ id: request, child: 'Mia', kind: 'account.delete', birthDate: null },
-      ...{ name: null, adult: false },
+      ...{ name: null, household: null, oldBirthDate: null, adult: false },
       until: clock.now().add({ hours: 168 }),
     };
     const seen = async ({ id }: Guardian) => (await guardianRequestsFor(test.context, id)).requests;
@@ -613,11 +613,15 @@ describe('a child’s profile (ADR-0029)', () => {
     const request = (await requestAbout(h)) ?? '';
     const shown = {
       ...{ id: request, child: 'Kim', kind: 'profile.correct', ...to, adult: false },
+      oldBirthDate: '2014-03-02',
       until: test.context.clock.now().add({ hours: 168 }),
     };
     const seen = async ({ id }: Guardian) => (await guardianRequestsFor(test.context, id)).requests;
-    expect(await seen(robin)).toEqual([{ ...shown, own: true, agreed: true }]);
-    expect(await seen(alex)).toEqual([{ ...shown, own: false, agreed: false }]);
+    // Named to its members only, as Alex isn't in it (ADR-0018 §6).
+    const [here, elsewhere] = [{ household: 'Oak Road' }, { household: null }];
+    expect(await seen(robin)).toEqual([{ ...shown, ...here, own: true, agreed: true }]);
+    expect(await seen(sam)).toEqual([{ ...shown, ...here, own: false, agreed: false }]);
+    expect(await seen(alex)).toEqual([{ ...shown, ...elsewhere, own: false, agreed: false }]);
     expect(await seen(await adult())).toEqual([]);
     // Correcting takes no recent sign-in, and neither does agreeing to it.
     await test.context.db

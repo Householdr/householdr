@@ -6,6 +6,7 @@ import {
   countAllowed,
   guardianAnswers,
   guardianRequests,
+  households,
   inHousehold,
   members,
   type Database,
@@ -14,7 +15,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { householdDate, isAdultOn } from '@householdr/domain';
-import { and, asc, eq, gt, inArray, lte, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
 import { guardiansWithASay } from '../households/guardians';
 import { childBirthDate } from '../households/profile-fields';
@@ -120,21 +121,38 @@ async function decidersOf(
   return guardians.map(({ account }) => account);
 }
 
-/** The child a request is about, as they are now. */
+/**
+ * The child a request is about, as they are now, and for one about a profile the household's name,
+ * but only for `reader` who is a member there now: nobody else learns of it (ADR-0018 §6).
+ */
 async function childOf(
   db: Database | Transaction,
   { childId, householdId, memberId }: Wish,
-): Promise<{ name: string; birthDate: string | null } | undefined> {
+  reader: string,
+): Promise<{ name: string; birthDate: string | null; household: string | null } | undefined> {
   const [child] =
     householdId !== null && memberId !== null
-      ? await inHousehold(db, householdId, (tx) =>
-          tx
-            .select({ name: members.name, birthDate: members.birthDate })
+      ? await inHousehold(db, householdId, (tx) => {
+          const own = tx
+            .select({ name: households.name })
+            .from(households)
+            .innerJoin(members, eq(members.householdId, households.id))
+            .where(eq(members.accountId, reader));
+          return tx
+            .select({
+              name: members.name,
+              birthDate: members.birthDate,
+              household: sql<string | null>`(${own})`,
+            })
             .from(members)
-            .where(eq(members.id, memberId)),
-        )
+            .where(eq(members.id, memberId));
+        })
       : await db
-          .select({ name: accounts.name, birthDate: accounts.birthDate })
+          .select({
+            name: accounts.name,
+            birthDate: accounts.birthDate,
+            household: sql<null>`null`,
+          })
           .from(accounts)
           .where(eq(accounts.id, childId ?? ''));
   return child;
@@ -241,11 +259,18 @@ export async function askOthers(
 export interface GuardianRequest {
   id: string;
   child: string;
+  /**
+   * The household of the profile it is about, by name, or null when they aren't in it (ADR-0018 §6);
+   * null too of one about an account.
+   */
+  household: string | null;
   kind: GuardianRequestKind;
   /** The new name, when that would change. */
   name: string | null;
   /** The new birth date, as `YYYY-MM-DD`, when that is asked; of a profile, when it would change. */
   birthDate: string | null;
+  /** What a profile's birth date is now, when that would change. */
+  oldBirthDate: string | null;
   /** Whether that date makes an adult of the child, which ends the guardianship (ADR-0029). */
   adult: boolean;
   /** Whether they asked it themself, and can withdraw it. */
@@ -259,7 +284,7 @@ export interface GuardianRequest {
 /**
  * The open requests that `account` asked or has a say in, the oldest first. Without a guardian's
  * powers (ADR-0010 §3, ADR-0030 §2) it gets none, and `held` says that there are. A request says
- * that someone asks, not who, nor in which household: a guardian needn't be in it (ADR-0018 §6).
+ * that someone asks, not who, and names the household only to its members (ADR-0018 §6).
  */
 export async function guardianRequestsFor(
   { db, clock }: RequestsContext,
@@ -294,7 +319,7 @@ export async function guardianRequestsFor(
   const today = householdDate(now, 'UTC');
   const requests: GuardianRequest[] = [];
   for (const request of theirs) {
-    const child = await childOf(db, request);
+    const child = await childOf(db, request, account);
     // Gone since it was listed.
     if (!child) continue;
     const { id, kind, name } = request;
@@ -304,7 +329,8 @@ export async function guardianRequestsFor(
     const own = request.askedBy === account;
     const missing = await missingFor({ db, clock }, request);
     requests.push({
-      ...{ id, child: child.name, kind, birthDate, own },
+      ...{ id, child: child.name, household: child.household, kind, birthDate, own },
+      oldBirthDate: kind === 'profile.correct' && birthDate !== null ? child.birthDate : null,
       name: name === child.name ? null : name,
       adult: birthDate !== null && isAdultOn(Temporal.PlainDate.from(birthDate), today),
       // When the last guardian to answer is gone, any of those who agreed carries it out.
@@ -464,7 +490,7 @@ export async function requestsToExport(db: Database, account: string) {
   const named = async (rows: RequestRow[]) => {
     const found = [];
     for (const row of rows) {
-      const child = await childOf(db, row);
+      const child = await childOf(db, row, account);
       if (child) found.push({ ...row, child: child.name });
     }
     return found;

@@ -70,7 +70,8 @@ export const actions = {
       { member: params.member, ...values },
     );
     if (result.ok && result.asked) redirect(303, '/children?changed=request-asked');
-    if (result.ok) return { saved: true };
+    // Asking without a change asks nothing, and saves nothing.
+    if (result.ok) return { saved: !form.has('ask') };
     if (result.error === 'not-found') error(404);
     if (result.error === 'not-allowed') error(403);
     // What was entered stays in the form (UI-10).

@@ -57,8 +57,13 @@
     {/if}
   {/key}
 
-  <p>{words.intro}</p>
-  <p>{words.history}</p>
+  {#if data.asks && data.name !== null}
+    <!-- Nothing happens before the others agree (ADR-0029). -->
+    <p class="wrap-anywhere">{m['guardian-requests.deletes-profile']({ name: data.name })}</p>
+  {:else}
+    <p>{words.intro}</p>
+    <p>{words.history}</p>
+  {/if}
   {#if data.consent}
     <!-- The consent record outlives the profile (ADR-0012 §2, §5). -->
     <p>

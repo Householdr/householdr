@@ -74,20 +74,32 @@ export function useChildren(done: () => keyof typeof statuses | undefined) {
             : m['guardian-requests.correction']({ name });
       }
     },
+    /** Which profile a request is about, as a child can have one in each of two households. */
+    where: ({ kind, household }: Pick<GuardianRequest, 'kind' | 'household'>) => {
+      if (kind === 'account.delete' || kind === 'account.birth-date') return null;
+      return household === null
+        ? m['guardian-requests.in-another']()
+        : m['guardian-requests.in']({ household });
+    },
     /** What correcting a profile changes, in words. */
     corrections: (
       {
         child,
         name,
         birthDate,
+        oldBirthDate,
         adult,
-      }: Pick<GuardianRequest, 'child' | 'name' | 'birthDate' | 'adult'>,
+      }: Pick<GuardianRequest, 'child' | 'name' | 'birthDate' | 'oldBirthDate' | 'adult'>,
       locale: string,
     ) =>
       [
         name !== null && m['guardian-requests.new-name']({ name }),
         birthDate !== null &&
-          m['guardian-requests.new-birth-date']({ date: dayText(birthDate, locale) }),
+          oldBirthDate !== null &&
+          m['guardian-requests.new-birth-date']({
+            date: dayText(birthDate, locale),
+            old: dayText(oldBirthDate, locale),
+          }),
         birthDate !== null &&
           (adult
             ? m['guardian-requests.makes-adult']({ name: child })

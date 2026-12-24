@@ -15,6 +15,12 @@
 <p>{m['guardian-requests.how']()}</p>
 {#if asked}
   <p>{m['guardian-requests.one-at-a-time']()}</p>
+  <a
+    href={resolve('/children')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['children.title']()}
+  </a>
 {:else if confirm}
   <p>{m['remove.confirm']()}</p>
   <a

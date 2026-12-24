@@ -243,6 +243,9 @@ describe('correcting a profile (ADR-0012 §6)', () => {
       profile: { name: 'Kim' },
       ...{ guarded: true, asked: true },
     });
+    // Without a change, nothing is asked or saved, so the page says neither.
+    const unchanged = { ...fields, name: 'Kim', ask: 'yes' };
+    expect(await sent(released, kim.memberId, unchanged)).toEqual({ saved: false });
     // Again: the page says that something is asked already.
     await expect(asking()).rejects.toMatchObject({ status: 303 });
   });

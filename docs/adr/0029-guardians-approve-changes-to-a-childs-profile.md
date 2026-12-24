@@ -49,7 +49,8 @@ This is about a child's profile **without an account**.
 >   it. There is **one request at a time** for a child.
 > - A correction asks for the name and the birth date together, and the page shows what would change. A
 >   date that says 18 or older says that the profile becomes an adult's. The request never says who
->   asks, nor in which household.
+>   asks. It names the household to its members, and to any other guardian says that it is one they
+>   aren't in (ADR-0018 §6).
 > - Deleting takes a recent sign-in, from whoever asks and whoever agrees; correcting takes none, as it
 >   does for a head alone.
 > - The request goes when the child, or whoever asked, leaves the household, when the child gets an
