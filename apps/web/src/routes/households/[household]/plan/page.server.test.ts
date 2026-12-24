@@ -229,6 +229,34 @@ describe('a household’s plan page (ADR-0006 §2)', () => {
     expect(await tasks('nl')).toEqual(['Collect parcels', 'De oven poetsen']);
   });
 
+  it('puts a member’s tasks in order of day, whatever their names', async () => {
+    const head = await founded();
+    const { householdId } = head;
+    const { db, clock } = test.context;
+    for (const [name, start] of [
+      ['Air the beds', '2026-10-16'],
+      ['Water the plants', '2026-10-13'],
+    ] as const) {
+      const task = { name, start, duration: 30, frequency: 'weekly', onMiss: 'roll over' } as const;
+      const added = await addTask({ db, clock, ...head }, task);
+      if (!added.ok) throw new Error(`No task: ${added.error}`);
+    }
+    await startTestHousehold(db, householdId, '2026-10-12');
+    await draftPlan({ db, clock, householdId, member: 'scheduler' }, { week: '2026-10-12' });
+    expect(await opened({ membership: head })).toMatchObject({
+      nextWeek: {
+        members: [
+          {
+            assignments: [
+              { task: 'Water the plants', date: '2026-10-13' },
+              { task: 'Air the beds', date: '2026-10-16' },
+            ],
+          },
+        ],
+      },
+    });
+  });
+
   it('shows other members no draft, then the plan once a head publishes it', async () => {
     const head = await drafted();
     const adult = asAdult(head);

@@ -1,4 +1,9 @@
-import { createHousehold, membership, startHousehold } from '@householdr/application';
+import {
+  agreeToDeletion,
+  createHousehold,
+  membership,
+  startHousehold,
+} from '@householdr/application';
 import { createTestAccount, testSignInContext } from '@householdr/auth/testing';
 import { isRedirect } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -86,6 +91,24 @@ describe('the start page (ADR-0005 §1)', () => {
       restorable: [],
       left: false,
       closed: false,
+    });
+  });
+
+  it('lists the one household too while a closed one can be restored (ADR-0012 §6)', async () => {
+    const robin = await newAccount();
+    const ash = await household(robin, 'Ash Lane');
+    const birch = await household(robin, 'Birch Court');
+    const { db, clock } = test.context;
+    const member = await membership(test.context, robin, birch);
+    if (!member) throw new Error('Not a member');
+    const head = { ...member, twoFactor: true };
+    const context = { db, clock, householdId: birch, member: head, recentSignIn: true };
+    expect(await agreeToDeletion(context, { step: 'start-closes' })).toMatchObject({
+      closed: true,
+    });
+    expect(await opened(robin)).toMatchObject({
+      households: [{ id: ash }],
+      restorable: [{ id: birch, name: 'Birch Court' }],
     });
   });
 

@@ -83,17 +83,17 @@ const withPasskey = async () => {
 
 type Person = Awaited<ReturnType<typeof withPasskey>>;
 
-/** Calls `endpoint` for `person` with `cookies` and `body`, and returns what came of it. */
+/** Calls `endpoint` for `person` from `origin`, with `cookies` and `body`, and returns what came of it. */
 const call = async (
   endpoint: typeof start | typeof confirm,
   person: Person,
-  { cookies = [] as Sent[], body = {}, flags = on } = {},
+  { cookies = [] as Sent[], body = {}, flags = on, origin = site } = {},
 ) => {
   const set = vi.fn();
   const path =
     endpoint === start ? '/security/passkeys/confirm/options' : '/security/passkeys/confirm';
   const headers = new Headers({
-    origin: site,
+    origin,
     'user-agent': firefox,
     'content-type': 'application/json',
     cookie: [person.cookie, ...cookies]
@@ -124,6 +124,14 @@ describe('confirming it’s you with a passkey through the endpoints', () => {
     for (const endpoint of [start, confirm]) {
       const { thrown } = await call(endpoint, person, { flags: { ...on, passkeys: false } });
       expect(isHttpError(thrown, 404)).toBe(true);
+    }
+  });
+
+  it('refuse a request from another site (ADR-0017 §4)', async () => {
+    const person = await withPasskey();
+    for (const endpoint of [start, confirm]) {
+      const { thrown } = await call(endpoint, person, { origin: 'https://elsewhere.example.org' });
+      expect(isHttpError(thrown, 403)).toBe(true);
     }
   });
 
