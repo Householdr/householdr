@@ -5110,6 +5110,10 @@
     "note": "Warning, which doesn’t stop the deletion: a child, by name, in a household by name, left without a guardian (ADR-0010 §10, clarification).",
     "needsReview": ["nl"]
   },
+  "account-deletion.unguarded-account": {
+    "note": "The same warning for a child’s account, by the child’s name, when no profile of the child that only this person guards is named above (ADR-0010 §9, §10).",
+    "needsReview": ["nl"]
+  },
   "account-deletion.unguarded-elsewhere": {
     "note": "The same warning for one or more children in a household the person isn’t in, whose names they don’t see (ADR-0018 §6).",
     "needsReview": ["nl"]

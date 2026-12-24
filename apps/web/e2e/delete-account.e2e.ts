@@ -98,7 +98,7 @@ for (const javaScriptEnabled of [true, false]) {
   });
 }
 
-test('names the household of each child left without a guardian, also of the same name', async ({
+test('names each child left without a guardian, with their household or by their account', async ({
   page,
   accounts,
   account,
@@ -107,6 +107,7 @@ test('names the household of each child left without a guardian, also of the sam
     const id = await accounts.addHousehold(account.email, name);
     await accounts.addChild(id, 'Kim', '2016-03-01', account.email);
   }
+  await accounts.addChildAccount(account.email, []);
   await signIn(page, account, '/');
   // From the account page, so that the browser makes the page itself.
   await page.goto('/account');
@@ -115,6 +116,8 @@ test('names the household of each child left without a guardian, also of the sam
     const warning = `Kim in ${name} will have no guardian any more: you’re the only one.`;
     await expect(page.getByText(warning)).toBeVisible();
   }
+  const ofAccount = 'Mia’s account will have no guardian any more: you’re the only one.';
+  await expect(page.getByText(ofAccount)).toBeVisible();
   await expectAccessible(page, 'children without a guardian');
   await submit(page).click();
   await expect(page).toHaveURL('/sign-in?account=deleted');

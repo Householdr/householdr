@@ -71,11 +71,7 @@ export {
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
 export { deleteProfile, profileToDelete } from './households/delete-profile';
-export {
-  resumeInHouseholds,
-  suspendInHouseholds,
-  type SuspensionEffect,
-} from './households/suspension';
+export { resumeInHouseholds, suspendInHouseholds, type Suspended } from './households/suspension';
 export { closePausedHousehold, inviteHeadAgain } from './households/paused-households';
 export { deleteClosedHouseholds } from './households/closed-households';
 export { makeGrownChildrenAdults } from './households/coming-of-age';

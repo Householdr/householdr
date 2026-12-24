@@ -1,5 +1,5 @@
 import { closePausedHousehold, createHousehold } from '@householdr/application';
-import { lockWaits } from '@householdr/application/testing';
+import { lockWaits, managedTestAccount } from '@householdr/application/testing';
 import {
   accountEmails,
   accounts,
@@ -189,13 +189,15 @@ describe('deleting a suspended account', () => {
         .insert(profileGuardians)
         .values({ householdId, memberId: mia?.id ?? '', accountId: h.robin.id });
     });
+    // Another child, whose account Robin alone guards.
+    await managedTestAccount(context.db, { guardians: [h.robin.id] });
     await suspend(h.robin.id);
     const { email } = h.robin;
     const result = {
       ok: true,
       accountId: h.robin.id,
       households: [{ household: h.householdId, closes: false, newHead: null }],
-      unguarded: 1,
+      unguarded: 2,
     };
     expect(await deleteForSuspended(context, { email }, { ...now, preview: true })).toEqual(result);
     expect(await isThere(h.robin.id)).toBe(true);

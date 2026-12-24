@@ -13,11 +13,15 @@ import {
   type Database,
   type Transaction,
 } from '@householdr/db';
-import { and, asc, eq, inArray, ne, notExists } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { and, eq, inArray } from 'drizzle-orm';
 import * as v from 'valibot';
 import { endOwnMembership, leavingOutcome } from '../households/end-own-membership';
 import { forgetFormerNames } from '../households/former-names';
+import {
+  accountsOnlyGuardedBy,
+  profilesOnlyGuardedBy,
+  type OnlyGuarded,
+} from '../households/guardians';
 import { startYearOf } from '../households/parental-consent';
 import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
@@ -64,9 +68,12 @@ interface EndingMembership {
   nextHead: string | null;
 }
 
-/** A child's profile that only this account guards. */
+/** A child whose profile or account only this account guards. */
 interface UnguardedChild {
-  /** Neither in a household the account isn't in, which it sees nothing of (ADR-0018 §6). */
+  /**
+   * Neither for a profile in a household the account isn't in, which it sees nothing of (ADR-0018
+   * §6); no household for a child's account without such a profile.
+   */
   name: string | null;
   household: string | null;
 }
@@ -78,7 +85,8 @@ interface Effect {
   ending: EndingMembership | null;
   /** What ending that membership does to the household (`leavingOutcome`). */
   outcome: string;
-  children: UnguardedChild[];
+  /** The children there with a profile that only the account guards. */
+  children: OnlyGuarded[];
   /** Whether the account agreed there to a child's profile. */
   agreed: boolean;
   /** All of it in one line, to tell whether it changed since the page showed it. */
@@ -96,25 +104,7 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
   const { outcome, candidates } = self
     ? await leavingOutcome(tx, self)
     : { outcome: '', candidates: null };
-  const others = alias(profileGuardians, 'others');
-  const alone = await tx
-    .select({ id: members.id, name: members.name })
-    .from(profileGuardians)
-    .innerJoin(members, eq(members.id, profileGuardians.memberId))
-    .where(
-      and(
-        eq(profileGuardians.accountId, account),
-        notExists(
-          tx
-            .select({ id: others.id })
-            .from(others)
-            .where(
-              and(eq(others.memberId, profileGuardians.memberId), ne(others.accountId, account)),
-            ),
-        ),
-      ),
-    )
-    .orderBy(asc(members.name), asc(members.id));
+  const alone = await profilesOnlyGuardedBy(tx, account);
   const [agreement] = await tx
     .select({ id: parentalConsents.id })
     .from(parentalConsents)
@@ -131,9 +121,7 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
         }
       : null,
     outcome,
-    children: alone.map(({ name }) =>
-      self ? { name, household: self.household } : { name: null, household: null },
-    ),
+    children: alone,
     agreed: agreement !== undefined,
     says: [household, self ? `in:${outcome}` : 'out', ...alone.map(({ id }) => id).sort()].join(
       ' ',
@@ -142,19 +130,30 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
 }
 
 /**
- * What `effects` come to, for the page to send back. Only what they say matters: a household the
- * account has left, where nothing happens, isn't in it. Hashed, as it is only compared, so the page
- * holds no ids of others; and so on one line, as a browser sends line ends otherwise than given.
+ * What `effects`, and the children's `guarded` accounts that only this one guards, come to, for the
+ * page to send back. Only what they say matters: a household the account has left, where nothing
+ * happens, isn't in it. Hashed, as it is only compared, so the page holds no ids of others; and so on
+ * one line, as a browser sends line ends otherwise than given.
  */
-const expectedOf = (effects: readonly Effect[]) =>
+const expectedOf = (effects: readonly Effect[], guarded: readonly { id: string }[]) =>
   createHash('sha256')
     .update(
-      effects
-        .filter(({ self, children }) => self !== null || children.length > 0)
-        .map(({ says }) => says)
-        .join(','),
+      [
+        ...effects
+          .filter(({ self, children }) => self !== null || children.length > 0)
+          .map(({ says }) => says),
+        ...guarded.map(({ id }) => id).sort(),
+      ].join(','),
     )
     .digest('base64url');
+
+/** The children's accounts that only `account` guards, besides the profiles of `effects`. */
+const guardedIn = (db: Database | Transaction, account: string, effects: readonly Effect[]) =>
+  accountsOnlyGuardedBy(
+    db,
+    account,
+    effects.flatMap(({ children }) => children),
+  );
 
 /** The households something of the account's is in, in the order deleting it takes them in. */
 const householdsOf = async (db: Database | Transaction, account: string) =>
@@ -191,6 +190,7 @@ export async function accountDeletionOf(context: DeletionContext): Promise<Accou
   }
   if (effects.some(({ self }) => self?.role === 'child'))
     return { ok: false, error: 'not-allowed' };
+  const guarded = await guardedIn(db, account, effects);
   const byName = (a: string | null, b: string | null) =>
     a === null || b === null ? Number(a === null) - Number(b === null) : a.localeCompare(b);
   return {
@@ -198,10 +198,17 @@ export async function accountDeletionOf(context: DeletionContext): Promise<Accou
     households: effects
       .flatMap(({ ending }) => ending ?? [])
       .sort((a, b) => byName(a.household, b.household)),
-    children: effects.flatMap(({ children }) => children).sort((a, b) => byName(a.name, b.name)),
+    children: [
+      ...effects.flatMap(({ ending, children }) =>
+        children.map(({ name }) =>
+          ending ? { name, household: ending.household } : { name: null, household: null },
+        ),
+      ),
+      ...guarded.map(({ name }) => ({ name, household: null })),
+    ].sort((a, b) => byName(a.name, b.name)),
     agreed: effects.some(({ agreed }) => agreed),
     confirm: !context.recentSignIn,
-    expected: expectedOf(effects),
+    expected: expectedOf(effects, guarded),
   };
 }
 
@@ -317,7 +324,8 @@ async function erase(
   // said either.
   const now = await householdsOf(tx, account);
   const joined = now.some((id) => !ids.includes(id));
-  if (expected !== null && (joined || expectedOf(effects) !== expected)) {
+  const guarded = await guardedIn(tx, account, effects);
+  if (expected !== null && (joined || expectedOf(effects, guarded) !== expected)) {
     throw new Refused('changed');
   }
   if (joined) throw new Joined('It joined a household meanwhile.');

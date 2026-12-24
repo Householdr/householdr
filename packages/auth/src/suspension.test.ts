@@ -109,7 +109,12 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
     expect((await links()).sort()).toEqual(['email-change', 'password-reset']);
     const expiresAt = new Date(context.clock.now().add({ hours: 24 }).epochMilliseconds);
     await context.db.insert(dataExports).values({ accountId: id, file: '{}', expiresAt });
-    expect(await suspend(email)).toEqual({ ok: true, accountId: id, effects: [] });
+    expect(await suspend(email)).toEqual({
+      ok: true,
+      accountId: id,
+      effects: [],
+      onlyGuardianOf: [],
+    });
     expect(await isSuspended(context.db, id)).toBe(true);
     expect(await sessionsOf(id)).toEqual([]);
     expect(await links()).toEqual([]);
@@ -125,7 +130,12 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
   it('changes nothing as a preview, which says the same', async () => {
     const { id, email } = await newAccount();
     await signedIn(email);
-    expect(await suspend(email, true)).toEqual({ ok: true, accountId: id, effects: [] });
+    expect(await suspend(email, true)).toEqual({
+      ok: true,
+      accountId: id,
+      effects: [],
+      onlyGuardianOf: [],
+    });
     expect(await isSuspended(context.db, id)).toBe(false);
     expect(await sessionsOf(id)).toHaveLength(1);
     expect(await logOf(id)).toEqual([]);
@@ -155,7 +165,7 @@ describe('suspending an account (ADR-0018 §8, clarifications)', () => {
   it('happens once when two commands ask at the same time', async () => {
     const { id, email } = await newAccount();
     const results = await Promise.all([suspend(email), suspend(email)]);
-    expect(results).toContainEqual({ ok: true, accountId: id, effects: [] });
+    expect(results).toContainEqual({ ok: true, accountId: id, effects: [], onlyGuardianOf: [] });
     expect(results).toContainEqual({ ok: false, error: 'suspended-already' });
     expect(await logOf(id)).toHaveLength(1);
   });

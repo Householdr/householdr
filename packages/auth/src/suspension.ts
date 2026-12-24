@@ -5,7 +5,7 @@ import {
   suspendInHouseholds,
   utcDay,
   type Clock,
-  type SuspensionEffect,
+  type Suspended,
 } from '@householdr/application';
 import {
   accountEmails,
@@ -46,7 +46,7 @@ interface SuspensionContext {
 }
 
 export type SuspendResult =
-  | { ok: true; accountId: string; effects: SuspensionEffect[] }
+  | ({ ok: true; accountId: string } & Suspended)
   /** Not one account named, a reason from the list and a case number. */
   | { ok: false; error: 'invalid' }
   /** No account has that id or address. */
@@ -89,7 +89,7 @@ export async function suspendAccount(
         .returning({ id: suspensions.id });
       if (!suspended) return { ok: false, error: 'suspended-already' };
       // The households before the account, as deleting an account takes them.
-      const effects = await suspendInHouseholds(tx, clock, accountId);
+      const done = await suspendInHouseholds(tx, clock, accountId);
       await forgetEmailChanges(tx, accountId);
       await tx.delete(accountEmails).where(eq(accountEmails.accountId, accountId));
       await holdAccount(tx, accountId);
@@ -100,7 +100,7 @@ export async function suspendAccount(
         );
       await tx.delete(sessions).where(eq(sessions.userId, accountId));
       await tx.delete(dataExports).where(eq(dataExports.accountId, accountId));
-      const result = { ok: true, accountId, effects } as const;
+      const result = { ok: true, accountId, ...done } as const;
       if (preview) throw new OnlyPreview(result);
       return result;
     });
