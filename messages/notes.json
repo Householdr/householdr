@@ -5755,7 +5755,7 @@
     "needsReview": ["nl"]
   },
   "tasks.burden-hint": {
-    "note": "Hint under the field tasks.burden. A task's length is counted separately, so the number leaves it out (ADR-0001 \u00a75).",
+    "note": "Hint under the field tasks.burden. A task's length is counted separately, so the number leaves it out (ADR-0001 §5).",
     "needsReview": ["nl"]
   },
   "tasks.invalid-burden": {
