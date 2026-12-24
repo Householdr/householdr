@@ -14,10 +14,8 @@ export const load = (async ({ locals, url }) => {
   const { accountId } = locals.session;
   const context = await authContext();
   const households = await accountHouseholdList(context, accountId);
-  // A closed household is only here, for the heads who can restore it (ADR-0012 §6, CODE-20).
-  const restorable = locals.flags['household-deletion']
-    ? await closedHouseholdsOf({ ...context, account: accountId })
-    : [];
+  // A closed household is only here, for the heads who can restore it (ADR-0012 §6).
+  const restorable = await closedHouseholdsOf({ ...context, account: accountId });
   const left = url.searchParams.has('left');
   const closed = url.searchParams.has('closed');
   const [only] = households;

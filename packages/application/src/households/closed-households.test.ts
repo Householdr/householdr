@@ -3,6 +3,8 @@ import {
   areas,
   assignments,
   comparisons,
+  completions,
+  feedback,
   headProposals,
   households,
   inHousehold,
@@ -164,6 +166,11 @@ const full = async () => {
     await tx
       .insert(comparisons)
       .values({ ...own, harderTaskId: windows, easierTaskId: dishes, answeredAt: then });
+    const [done] = await tx.select({ id: completions.id }).from(completions);
+    await tx.insert(feedback).values({
+      ...{ ...own, completionId: done?.id ?? '', answer: 'harder' as const },
+      ...{ estimate: 0, answeredAt: then },
+    });
     await tx
       .insert(ledgerEntries)
       .values({ ...own, kind: 'settlement', week, change: 12.5, at: then });

@@ -104,6 +104,8 @@ export function sentence(about: NotificationAbout, culture: string, most = Infin
       return m['notifications.deletion-restored']({}, say);
     case 'deletion.started':
       return m['notifications.deletion-started']({}, say);
+    case 'completion.waiting':
+      return m['notifications.completion-waiting']({}, say);
     case 'reminder.due': {
       if (about.tasks.length === 0) return m['notifications.reminder-gone']({}, say);
       const locale = localeOf(culture);
@@ -152,6 +154,7 @@ export function cutNames(about: NotificationAbout): NotificationAbout {
     case 'head.proposed':
     case 'deletion.started':
     case 'deletion.restored':
+    case 'completion.waiting':
       return about;
     case 'swap.closed':
       return { ...about, give: cutTask(about.give) };

@@ -46,17 +46,10 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'availability-patterns': {
+  'child-approval': {
     kind: 'release',
     description:
-      'When members are usually at home, for co-parented children and weekend members (ADR-0005 §2, clarification): the page that sets it, and the days away it gives on the page of who is away.',
-    owner: 'Jens',
-    expires: '2027-03-31',
-  },
-  'household-deletion': {
-    kind: 'release',
-    description:
-      'Deleting a household by its heads: starting, confirming, cancelling and restoring it, and the notices to the other heads (ADR-0012 §6).',
+      'Heads turn approval of a child’s completions on or off, see what waits and approve it (ADR-0006 §4, clarifications), with its notification and its category on the settings page (ADR-0014 §2). It stays off until children have accounts.',
     owner: 'Jens',
     expires: '2027-03-31',
   },

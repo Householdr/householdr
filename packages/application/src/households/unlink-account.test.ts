@@ -3,6 +3,7 @@ import {
   accounts,
   comparisons,
   completions,
+  feedback,
   headProposals,
   members,
   notifications,
@@ -116,6 +117,11 @@ const lived = async () => {
   expect(await completeOccurrence(h.adult, { occurrence, doers: [h.alex] })).toMatchObject({
     ok: true,
   });
+  await h.inIt(async (tx) => {
+    const [done] = await tx.select({ id: completions.id }).from(completions);
+    const said = { completionId: done?.id ?? '', answer: 'harder', estimate: 0 } as const;
+    await tx.insert(feedback).values({ ...own, ...said, answeredAt: at });
+  });
   // Listed, as in Alex's morning e-mail.
   await h.inIt((tx) =>
     tx
@@ -131,6 +137,7 @@ type Lived = Awaited<ReturnType<typeof lived>>;
 const personal = async (h: Lived) => {
   const own = await h.inIt(async (tx) => ({
     answers: await tx.$count(comparisons, eq(comparisons.memberId, h.alex)),
+    feedback: await tx.$count(feedback, eq(feedback.memberId, h.alex)),
     firstRoundsOver: await tx.$count(members, eq(members.firstRoundOver, true)),
     notifications: await tx.$count(notifications, eq(notifications.memberId, h.alex)),
     proposals: await tx.$count(headProposals),
@@ -148,6 +155,7 @@ const personal = async (h: Lived) => {
 const before = {
   ...{
     answers: 1,
+    feedback: 1,
     firstRoundsOver: 1,
     notifications: 1,
     proposals: 1,
@@ -160,6 +168,7 @@ const before = {
 const after = {
   ...{
     answers: 0,
+    feedback: 0,
     firstRoundsOver: 0,
     notifications: 0,
     proposals: 0,

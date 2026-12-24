@@ -55,6 +55,7 @@ export {
   type BurdenTask,
   type Evidence,
 } from './burdens/estimate';
+export { asksFeedback } from './burdens/feedback';
 export { firstRound } from './burdens/first-round';
 export { inRandomOrder, nextPair } from './burdens/next-pair';
 export {
@@ -104,7 +105,7 @@ export {
   gatheredAt,
   netChanges,
   isTooLate,
-  joinsChanges,
+  joinsGathering,
   mornings,
   pushTime,
   readyAt,

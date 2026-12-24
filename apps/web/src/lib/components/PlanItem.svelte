@@ -10,15 +10,16 @@
 
   /**
    * A task in a week's plan: its day, its points for the reader, and why (ADR-0007 §5); once done,
-   * by whom, on which day, and undoing it; while it can be, choosing who did it (ADR-0006 §4). The
-   * reader's own task has a box at the end of its name that ticks it done with one tap, or unticks
-   * it to undo it. A head can give it to someone else while it can be moved (ADR-0006 §2–§3), and
-   * whoever may offers it in a swap (ADR-0002 §5).
+   * by whom, on which day, whether it waits for approval, and undoing it; while it can be, choosing
+   * who did it (ADR-0006 §4). The reader's own task has a box at the end of its name that ticks it
+   * done with one tap, or unticks it to undo it. A head can give it to someone else while it can be
+   * moved (ADR-0006 §2–§3), and whoever may offers it in a swap (ADR-0002 §5).
    */
   let {
     item,
     submit,
     takeBack,
+    skipFeedback,
   }: {
     item: ShownItem;
     /**
@@ -28,6 +29,8 @@
     submit?: (...targets: string[]) => SubmitFunction;
     /** Takes back that `occurrence` was marked done without a connection, then moves the focus. */
     takeBack: (occurrence: string, ...targets: string[]) => Promise<void>;
+    /** Takes away the question how it was, then moves the focus as `submit` does (UI-7). */
+    skipFeedback?: (completion: string, ...targets: string[]) => void;
   } = $props();
 
   const { key } = $derived(item);
@@ -134,6 +137,10 @@
     {#if item.done.loggedBy}
       <p class="text-sm wrap-break-word text-muted-foreground">{item.done.loggedBy}</p>
     {/if}
+    {#if item.done.waits}
+      <!-- Only for the child who did it, and heads who can approve it (ADR-0006 §4). -->
+      <p class="text-sm wrap-break-word">{m['plan.waits']()}</p>
+    {/if}
     {#if item.done.undo && !item.check && submit}
       <form method="POST" action="?/undo" use:enhance={submit(...afterUndo)}>
         <input type="hidden" name="occurrence" value={item.occurrence} />
@@ -161,6 +168,45 @@
         {m['plan.undo']()}
       </Button>
     {/if}
+  {/if}
+
+  {#if item.feedback && submit}
+    {@const { completion, question } = item.feedback}
+    <!-- Optional, and only right after doing it: it is gone once the page is opened again
+         (ADR-0003 §3b). -->
+    <div role="group" aria-labelledby="{key}-feedback" class="flex flex-col gap-2">
+      <p id="{key}-feedback" class="font-medium wrap-break-word">{question}</p>
+      <p class="text-sm text-muted-foreground">{m['plan.feedback-private']()}</p>
+      <form
+        method="POST"
+        action="?/feedback"
+        use:enhance={submit(...afterDone)}
+        class="flex flex-wrap gap-2"
+      >
+        <input type="hidden" name="occurrence" value={item.occurrence} />
+        <input type="hidden" name="completion" value={completion} />
+        <Button type="submit" name="answer" value="easier" variant="outline">
+          {m['plan.feedback-easier']()}
+        </Button>
+        <Button type="submit" name="answer" value="about right" variant="outline">
+          {m['plan.feedback-usual']()}
+        </Button>
+        <Button type="submit" name="answer" value="harder" variant="outline">
+          {m['plan.feedback-harder']()}
+        </Button>
+      </form>
+      <!-- Sends nothing: without JavaScript, it opens the plan again (CODE-13). -->
+      <form
+        method="GET"
+        onsubmit={(event) => {
+          if (!skipFeedback) return;
+          event.preventDefault();
+          skipFeedback(completion, ...afterDone);
+        }}
+      >
+        <Button type="submit" variant="ghost">{m['plan.feedback-skip']()}</Button>
+      </form>
+    </div>
   {/if}
 
   {#if item.complete && submit}

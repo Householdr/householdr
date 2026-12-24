@@ -55,8 +55,8 @@ const closed = async (twoFactor = true) => {
   return { id: householdId, locals: localsOf(accountId) };
 };
 
-const localsOf = (accountId: string, on = true) => ({
-  flags: { onboarding: true, 'household-deletion': on },
+const localsOf = (accountId: string) => ({
+  flags: { onboarding: true },
   session: { id: 'session', accountId },
 });
 
@@ -114,15 +114,12 @@ describe('the page of a closed household (ADR-0012 §6, clarifications)', () => 
     expect(await restore(locals, id)).toBe(403);
   });
 
-  it('is not found for anyone else, and while its flag is off (CODE-20)', async () => {
+  it('is not found for anyone else', async () => {
     const { id, locals } = await closed();
     const other = localsOf(await newAccount());
-    const off = localsOf(locals.session.accountId, false);
-    for (const who of [other, off]) {
-      expect(await page(who, id)).toBe(404);
-      expect(await restore(who, id)).toBe(404);
-      expect(await startPage(who)).toMatchObject({ households: [], restorable: [] });
-    }
+    expect(await page(other, id)).toBe(404);
+    expect(await restore(other, id)).toBe(404);
+    expect(await startPage(other)).toMatchObject({ households: [], restorable: [] });
     expect(await page({ ...locals, session: null }, id)).toBe('→ /sign-in');
   });
 });
