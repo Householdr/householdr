@@ -105,6 +105,7 @@ export {
 } from './households/create-own-household';
 export { finishSetupStep, setupProgress } from './households/setup-steps';
 export { startHousehold, startOptions } from './households/start-household';
+export { accountsToLink, linkManagedAccount } from './households/link-account';
 export { accountToUnlink, inviteAgain, unlinkAccount } from './households/unlink-account';
 export {
   acceptInvitation,

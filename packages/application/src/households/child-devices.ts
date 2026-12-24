@@ -47,7 +47,7 @@ interface ChildProfile {
 }
 
 /** A child's profile without an account, which one can be made for. */
-const withoutAccount = and(
+export const withoutAccount = and(
   eq(members.role, 'child'),
   isNull(members.accountId),
   isNotNull(members.birthDate),
@@ -226,14 +226,22 @@ export async function setUpManagedAccount(
       language: consentText.language,
     });
     await linkConsents(own, member, accountId);
-    await own
-      .update(members)
-      .set({ accountId, hadAccount: true, version: sql`${members.version} + 1` })
-      .where(eq(members.id, member));
-    // One made while the household's country let the child be invited (§9).
-    await own.delete(invitations).where(eq(invitations.memberId, member));
-    // From now on, it is the account they decide about.
-    await dropProfileRequests(own, member);
+    await giveAccount(own, member, accountId);
     return { ok: true, accountId } as const;
   });
+}
+
+/**
+ * Links managed account `accountId` to child profile `member`, which its caller holds: a new one, or
+ * the one the child has in another household (ADR-0010 §9).
+ */
+export async function giveAccount(tx: Transaction, member: string, accountId: string) {
+  await tx
+    .update(members)
+    .set({ accountId, hadAccount: true, version: sql`${members.version} + 1` })
+    .where(eq(members.id, member));
+  // One made while the household's country let the child be invited (§9).
+  await tx.delete(invitations).where(eq(invitations.memberId, member));
+  // From now on, it is the account they decide about.
+  await dropProfileRequests(tx, member);
 }

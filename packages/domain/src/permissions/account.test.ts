@@ -47,6 +47,8 @@ const matrix: Record<AccountAction, Record<Who, string>> = {
   'account.delete': { guardian: 'Y.Y.', pendingGuardian: 'Y...', stranger: 'Y...' },
   // Its guardians keep it; an adult has none, nor does anyone correct their own (ADR-0012 §6).
   'account.birthDate': { guardian: '..Y.', pendingGuardian: '....', stranger: '....' },
+  // Whoever links it is a head in that household too, which isn't checked here (ADR-0010 §9).
+  'account.link': { guardian: '..Y.', pendingGuardian: '....', stranger: '....' },
   // ADR-0010 §9.
   'guardian.invite': { guardian: '..Y.', pendingGuardian: '....', stranger: '....' },
   // Any guardian can always step down (ADR-0018 §6).

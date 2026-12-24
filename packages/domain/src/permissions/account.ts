@@ -54,6 +54,8 @@ export type AccountAction =
   | 'account.delete'
   /** Correct a child's birth date, which its guardians keep (ADR-0012 §6, clarification). */
   | 'account.birthDate'
+  /** Link a child's account to their profile in another household (ADR-0010 §9). */
+  | 'account.link'
   /** Invite another adult as co-guardian (ADR-0010 §9). */
   | 'guardian.invite'
   /** ADR-0010 §9, ADR-0018 §6. */
@@ -87,6 +89,7 @@ export function canForAccount(who: SignedIn, action: AccountAction, account: Acc
     case 'account.delete':
       return account.managed ? forManaged : self;
     case 'account.birthDate':
+    case 'account.link':
     case 'guardian.invite':
       return forManaged;
     case 'guardian.stepDown':
