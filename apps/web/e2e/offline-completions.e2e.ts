@@ -116,6 +116,46 @@ test('a task that someone else did meanwhile stays theirs, and the page says so'
   await expect(dishes).toContainText('Done today by Alex.');
 });
 
+test('what a child did says that it waits for approval once it is sent (ADR-0006 §4)', async ({
+  page,
+  context,
+  baseURL,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  const withApproval = { ...flags, 'child-approval': true };
+  await forceFlags(context, baseURL, withApproval);
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const kim = { email: `${testInfo.testId}-kim@example.org`, password: account.password };
+  await accounts.add(kim);
+  await accounts.addMember(kim.email, id, 'Kim', 'child');
+  await accounts.setShare(id, account.email, 0);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/approvals`);
+  await page.getByRole('button', { name: 'Turn on approval for Kim' }).click();
+  await expect(page.getByRole('status')).toHaveText('Approval is on for Kim.');
+
+  const device = await deviceOf(browser, 'kim', withApproval);
+  try {
+    const child = await device.newPage();
+    await signIn(child, kim, `/households/${id}`);
+    await open(child, `/households/${id}/plan`);
+    await device.setOffline(true);
+    await box(child, 'Dishes').click();
+    await expect(itemOf(child, 'Dishes')).toContainText(waits);
+    await device.setOffline(false);
+    await expect(child.getByText('Sent and marked done: Dishes.')).toBeVisible();
+    await expect(itemOf(child, 'Dishes')).toContainText('This counts once a head approves it.');
+    await expect(itemOf(child, 'Dishes')).not.toContainText(waits);
+  } finally {
+    await device.close();
+  }
+});
+
 test('two tasks of the same name that someone else did are both said', async ({
   page,
   context,

@@ -63,10 +63,15 @@ export const load = (async ({ locals, url, cookies }) => {
     mayLeave: result.mayLeave,
     mayChangeSettings: result.mayChangeSettings,
     mayStart: result.mayStart,
+    // Whether they approve what children did, once there is a child and something can be done.
+    mayApprove:
+      locals.flags['child-approval'] &&
+      result.mayChangeSettings &&
+      !result.mayStart &&
+      result.members.some(({ role }) => role === 'child'),
     namedHead: result.namedHead,
     askedAsHead: result.askedAsHead,
-    // Shown only while its flag is on (CODE-20).
-    deletion: locals.flags['household-deletion'] ? result.deletion : null,
+    deletion: result.deletion,
     mayStepDown: result.mayStepDown,
     needsTwoFactors: result.needsTwoFactors,
     // A head's powers wait after a recovery with a code (ADR-0030 §2).

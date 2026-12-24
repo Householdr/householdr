@@ -7,7 +7,7 @@ import {
   plans,
   type Transaction,
 } from '@householdr/db';
-import { can } from '@householdr/domain';
+import { can, type Member } from '@householdr/domain';
 import { and, eq, exists, inArray, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { changeLog } from '../households/change-log';
@@ -20,8 +20,8 @@ const id = v.pipe(v.string(), v.uuid());
 /**
  * Approves what waits for approval of a member or in a completion, however long ago it was done
  * (ADR-0006 §4, clarification). It counts in its own week's settlement, or in the next one if that
- * was posted already (ADR-0002 §1), at the points stored when it was done. The transaction must hold
- * the household's planning lock.
+ * was posted already (ADR-0002 §1), at the points stored when it was done. Returns how many credits
+ * waited. The transaction must hold the household's planning lock.
  */
 async function approveWaiting(
   tx: Transaction,
@@ -55,6 +55,7 @@ async function approveWaiting(
       .set({ approval: settled ? 'late' : null })
       .where(inArray(completionCredits.id, ids));
   }
+  return waiting.length;
 }
 
 /**
@@ -115,6 +116,31 @@ type ApproveCompletionResult =
   | { ok: false; error: 'not-allowed' };
 
 /**
+ * Approves, for head `actor`, what waits of completion `completion`, for each child it credits, and
+ * says how many that were (ADR-0006 §4). Its caller holds the household's planning lock.
+ */
+export async function approveCredits(
+  tx: Transaction,
+  actor: Member,
+  completion: string,
+): Promise<{ ok: true; count: number } | { ok: false; error: 'not-found' | 'not-allowed' }> {
+  const credits = await tx
+    .select({ member: completionCredits.memberId })
+    .from(completionCredits)
+    .where(eq(completionCredits.completionId, completion));
+  if (credits.length === 0) return { ok: false, error: 'not-found' };
+  const children = (
+    await membersOf(
+      tx,
+      credits.map((credit) => credit.member),
+    )
+  ).filter((member) => can(actor, { action: 'completion.approve', member }));
+  if (children.length === 0) return { ok: false, error: 'not-allowed' };
+  const ids = children.map((child) => child.id);
+  return { ok: true, count: await approveWaiting(tx, { completion, members: ids }) };
+}
+
+/**
  * A head approves a completion of a child's (ADR-0006 §4), for each child it credits. Approving it
  * twice changes nothing.
  */
@@ -130,20 +156,8 @@ export async function approveCompletion(
     async (tx): Promise<ApproveCompletionResult> => {
       // As settling and undoing lock it, so it is counted in exactly one settlement.
       await planningOf(tx, { lock: true });
-      const credits = await tx
-        .select({ member: completionCredits.memberId })
-        .from(completionCredits)
-        .where(eq(completionCredits.completionId, completion));
-      if (credits.length === 0) return { ok: false, error: 'not-found' };
-      const children = (
-        await membersOf(
-          tx,
-          credits.map((credit) => credit.member),
-        )
-      ).filter((member) => can(context.member, { action: 'completion.approve', member }));
-      if (children.length === 0) return { ok: false, error: 'not-allowed' };
-      await approveWaiting(tx, { completion, members: children.map((child) => child.id) });
-      return { ok: true };
+      const approved = await approveCredits(tx, context.member, completion);
+      return approved.ok ? { ok: true } : approved;
     },
   );
 }

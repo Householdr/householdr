@@ -10,14 +10,21 @@ import {
   tasks,
   type Transaction,
 } from '@householdr/db';
-import { can, completionCredits as creditsOf, householdDate } from '@householdr/domain';
+import {
+  can,
+  completionCredits as creditsOf,
+  householdDate,
+  type Member,
+} from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import type { HouseholdContext } from '../households/context';
 import { householdBurdens } from '../burdens/household-burdens';
+import { notifyWaiting } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import { rulesAgainst } from '../tasks/rules-against';
 import { named, type Named } from '../households/former-members';
+import { approveCredits } from './approval';
 import { creditedMembers, membersOf, thisPlanWeek } from './completion-week';
 
 const id = v.pipe(v.string(), v.uuid());
@@ -60,14 +67,15 @@ type CompleteOccurrenceResult =
  * did it together are each credited at their own cost (ADR-0002 §1), its assignee at the cost
  * stored with the plan; one who isn't its assignee picks it up, and the weekly settlement credits
  * them, not the assignee (§4). For a child whose completions a head approves, it waits for that,
- * unless a head who may approve it logs it (ADR-0006 §4, clarification). Logging it for someone
- * else is written to the activity log, once per member credited besides whoever logs it (ADR-0018
- * §5), and so is picking it up, once per member credited, as done to its assignee (§5,
- * clarification). A pick-up by someone the task's rules keep it from is refused when they log it
- * themselves, or a head who sees those rules does; logged by another member, who may not learn of
- * them, it is recorded as any other (ADR-0002 §4, clarification). An occurrence is done once: the
- * same completion sent again changes nothing, and any other finds it done, with who did it
- * (ADR-0019 §6).
+ * unless a head who may approve it logs it (ADR-0006 §4, clarification), and the heads who may are
+ * told (ADR-0014 §2). Logging it for someone else is written to the activity log, once per member
+ * credited besides whoever logs it (ADR-0018 §5), and so is picking it up, once per member
+ * credited, as done to its assignee (§5, clarification). A pick-up by someone the task's rules
+ * keep it from is refused when they log it themselves, or a head who sees those rules does; logged
+ * by another member, who may not learn of them, it is recorded as any other (ADR-0002 §4,
+ * clarification). An occurrence is done once: the same completion sent again changes nothing, and
+ * any other finds it done, with who did it (ADR-0019 §6), unless a head logs what a child already
+ * did, which approves it.
  */
 export async function completeOccurrence(
   context: HouseholdContext,
@@ -95,7 +103,7 @@ export async function completeOccurrence(
       .for('update', { of: occurrences });
     if (!occurrence) return { ok: false, error: 'not-found' };
     if (occurrence.status === 'done') {
-      return alreadyDone(tx, parsed.output.occurrence, actor.id, doerIds);
+      return alreadyDone(tx, parsed.output.occurrence, actor, doerIds);
     }
     if (occurrence.status !== 'open') return { ok: false, error: 'closed' };
 
@@ -184,6 +192,9 @@ export async function completeOccurrence(
     if (entries.length > 0) {
       await tx.insert(activityLog).values(entries.map((entry) => ({ householdId, at, ...entry })));
     }
+    if (waits.size > 0) {
+      await notifyWaiting(tx, { householdId, at: now, actor: actor.id });
+    }
     await announceChange(tx, 'completion', actor.id);
     return { ok: true, completionId: completion.id };
   });
@@ -191,12 +202,14 @@ export async function completeOccurrence(
 
 /**
  * For an occurrence done already: the same completion sent again, by whoever logged it for the
- * same members, changes nothing (ADR-0008 §7, ADR-0019 §6); any other is told who did it.
+ * same members, changes nothing (ADR-0008 §7, ADR-0019 §6). A head logging what waits for their
+ * approval, for the same members, approves it, as logging it first would have (ADR-0006 §4,
+ * clarification). Any other is told who did it.
  */
 async function alreadyDone(
   tx: Transaction,
   occurrenceId: string,
-  actorId: string,
+  actor: Member,
   doerIds: readonly string[],
 ): Promise<CompleteOccurrenceResult> {
   const [completion] = await tx
@@ -205,10 +218,12 @@ async function alreadyDone(
     .where(eq(completions.occurrenceId, occurrenceId));
   if (!completion) throw new Error('A done occurrence without its completion.');
   const doers = await creditedMembers(tx, completion.id);
-  const same =
-    completion.loggedBy === actorId &&
-    doers.length === doerIds.length &&
-    doers.every((doer) => doerIds.includes(doer.id));
-  if (same) return { ok: true, completionId: completion.id };
+  const same = doers.length === doerIds.length && doers.every((doer) => doerIds.includes(doer.id));
+  if (same) {
+    const approved = await approveCredits(tx, actor, completion.id);
+    if (completion.loggedBy === actor.id || (approved.ok && approved.count > 0)) {
+      return { ok: true, completionId: completion.id };
+    }
+  }
   return { ok: false, error: 'already-done', doers: doers.map(named) };
 }

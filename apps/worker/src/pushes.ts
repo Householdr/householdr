@@ -57,6 +57,7 @@ const namedTasks = 5;
  */
 export function pushContent(push: PreparedPush, householdId: string): PushContent {
   const { about, culture } = push;
+  const household = `/households/${householdId}`;
   const page = leadsTo(about.kind);
   return {
     title: push.household,
@@ -64,7 +65,7 @@ export function pushContent(push: PreparedPush, householdId: string): PushConten
       about.kind === 'reminder.due'
         ? sentence(cutNames(about), culture, namedTasks)
         : sentence(about, culture),
-    path: page === 'household' ? `/households/${householdId}` : `/households/${householdId}/plan`,
+    path: page === 'household' ? household : `${household}/${page}`,
   };
 }
 
