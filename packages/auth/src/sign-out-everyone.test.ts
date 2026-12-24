@@ -8,6 +8,7 @@ import {
 } from '@householdr/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { prepareAccountEmail } from './account-emails';
 import { createAuth } from './auth';
 import type { Cookie } from './cookies';
 import {
@@ -17,10 +18,16 @@ import {
   collectSession,
   findAskingDevice,
 } from './device-sign-in';
+import { linkAccount } from './password-reset';
 import { currentSession } from './sessions';
 import { signInWithPassword } from './sign-in';
 import { signOutEveryone } from './sign-out-everyone';
-import { createTestAccount, startTestQueue, testSignInContext } from './testing';
+import {
+  createTestAccount,
+  startTestQueue,
+  testSignInContext,
+  waitingAccountEmail,
+} from './testing';
 
 // Signing everyone out (ADR-0017 §11), on a real database (TEST-11).
 
@@ -120,6 +127,24 @@ describe('signOutEveryone (ADR-0017 §11)', () => {
     // They sign in again as before.
     await signedIn();
     expect(await left()).toMatchObject({ sessions: 1 });
+  });
+
+  it('stops links to reset a password, but one asked for after it works', async () => {
+    const { context } = test;
+    const { session } = await signedIn();
+    const reset = async () => {
+      const id = await waitingAccountEmail(context.db, session.accountId);
+      const email = await prepareAccountEmail(context, id);
+      if (email?.kind !== 'password-reset') throw new Error('No link');
+      return email.link.split('/').at(-1);
+    };
+    const works = { accountId: session.accountId, byCode: false };
+    const before = await reset();
+    await signOutEveryone(context, { preview: true });
+    expect(await linkAccount(context, before)).toEqual(works);
+    await signOutEveryone(context, { preview: false });
+    expect(await linkAccount(context, before)).toBeNull();
+    expect(await linkAccount(context, await reset())).toEqual(works);
   });
 
   it('ends a session that is just being made too (TEST-10)', async () => {

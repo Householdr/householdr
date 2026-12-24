@@ -1,5 +1,11 @@
-import { accounts, deviceRequests, sessions, type Transaction } from '@householdr/db';
-import { and, gt, isNull, sql } from 'drizzle-orm';
+import {
+  accounts,
+  deviceRequests,
+  sessions,
+  verifications,
+  type Transaction,
+} from '@householdr/db';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import type { SessionsContext } from './sessions';
 
 /** What signing everyone out ends, or would. */
@@ -14,9 +20,10 @@ export interface EveryoneSignedOut {
  * Signs every account out on every device, for the operator to respond to an incident (ADR-0017
  * §11): as `signOutOtherDevices` does for one account, but for all, with no session kept. What was
  * made in a session goes with it, such as its push subscriptions (ADR-0012 §2, clarification), and
- * nobody collects a session a device asked for before (ADR-0010 §4). Every account is held, so a
- * session just being made is ended too, or is made after this by signing in again. It changes
- * nothing with `preview`, and says how many it would end.
+ * nobody collects a session a device asked for before (ADR-0010 §4). Links to reset a password stop
+ * too, as `suspendAccount` stops one account's; whoever needs one asks for a new one. Every account is
+ * held, so a session or link just being made is ended too, or is made after this by signing in or
+ * asking again. It changes nothing with `preview`, and says how many it would end.
  */
 export async function signOutEveryone(
   { db, clock }: SessionsContext,
@@ -36,6 +43,7 @@ export async function signOutEveryone(
     // As `holdAccount` holds one: first, as every change of an account does (`holds.ts`).
     await tx.execute(sql`lock table ${accounts} in exclusive mode`);
     const ended = await count(tx);
+    await tx.delete(verifications).where(eq(verifications.purpose, 'password-reset'));
     await tx.delete(deviceRequests).where(waiting);
     await tx.delete(sessions);
     return ended;
