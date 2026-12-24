@@ -79,6 +79,7 @@ const on = {
   'two-factor': false,
   walkthrough: false,
   'first-comparisons': false,
+  'household-deletion': false,
   'live-updates': false,
   'completion-feedback': false,
   'push-notifications': true,

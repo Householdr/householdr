@@ -1,6 +1,6 @@
 {
-  "id": "be90bc72-cced-4545-b349-740535b087a3",
-  "prevId": "b4af79e9-931a-41de-9584-dd9a9be16c7a",
+  "id": "591bb0bf-6f55-457d-b1fb-c3d3b16703e5",
+  "prevId": "ba5dbd02-7581-4346-96bb-eceecb6215ef",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -277,7 +277,7 @@
       "checkConstraints": {
         "activity_log_action": {
           "name": "activity_log_action",
-          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected')"
+          "value": "\"activity_log\".\"action\" in ('household.name', 'household.timeZone', 'household.language',\n        'household.country', 'household.started', 'completion.logged', 'completion.undone',\n        'completion.picked-up', 'share.changed', 'temporary-share.added',\n        'temporary-share.removed', 'absence.added', 'absence.removed', 'unavailable.reported',\n        'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',\n        'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',\n        'swap.answered', 'profile.corrected', 'member.promoted',\n        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',\n        'deletion.started', 'deletion.confirmed', 'deletion.cancelled')"
         },
         "activity_log_task_name": {
           "name": "activity_log_task_name",
@@ -467,6 +467,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "charged_cost": {
+          "name": "charged_cost",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -629,6 +635,10 @@
         "assignments_cost": {
           "name": "assignments_cost",
           "value": "\"assignments\".\"cost\" >= 0"
+        },
+        "assignments_charged_cost": {
+          "name": "assignments_charged_cost",
+          "value": "\"assignments\".\"charged_cost\" >= 0"
         },
         "assignments_reason": {
           "name": "assignments_reason",
@@ -1161,140 +1171,6 @@
         }
       },
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.feedback": {
-      "name": "feedback",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "household_id": {
-          "name": "household_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "member_id": {
-          "name": "member_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "completion_id": {
-          "name": "completion_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "answer": {
-          "name": "answer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "estimate": {
-          "name": "estimate",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "answered_at": {
-          "name": "answered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "feedback_household_member": {
-          "name": "feedback_household_member",
-          "columns": [
-            {
-              "expression": "household_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "member_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "feedback_member": {
-          "name": "feedback_member",
-          "tableFrom": "feedback",
-          "tableTo": "members",
-          "columnsFrom": [
-            "household_id",
-            "member_id"
-          ],
-          "columnsTo": [
-            "household_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "feedback_completion": {
-          "name": "feedback_completion",
-          "tableFrom": "feedback",
-          "tableTo": "completions",
-          "columnsFrom": [
-            "household_id",
-            "completion_id"
-          ],
-          "columnsTo": [
-            "household_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "feedback_once": {
-          "name": "feedback_once",
-          "nullsNotDistinct": false,
-          "columns": [
-            "completion_id",
-            "member_id"
-          ]
-        }
-      },
-      "policies": {
-        "household_only": {
-          "name": "household_only",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"feedback\".\"household_id\" = nullif(current_setting('householdr.household_id', true), '')::uuid",
-          "withCheck": "\"feedback\".\"household_id\" = nullif(current_setting('householdr.household_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "feedback_answer": {
-          "name": "feedback_answer",
-          "value": "\"feedback\".\"answer\" in ('easier', 'about right', 'harder')"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.head_proposals": {
@@ -2004,6 +1880,13 @@
           "notNull": true,
           "default": false
         },
+        "agreed_to_delete": {
+          "name": "agreed_to_delete",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "reminders_email_after": {
           "name": "reminders_email_after",
           "type": "timestamp with time zone",
@@ -2012,13 +1895,6 @@
         },
         "corrected_before_start": {
           "name": "corrected_before_start",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "first_round_over": {
-          "name": "first_round_over",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -2179,6 +2055,10 @@
         "members_named_head": {
           "name": "members_named_head",
           "value": "not \"members\".\"named_head\" or (\"members\".\"role\" = 'head' and \"members\".\"left_at\" is null)"
+        },
+        "members_agreed_to_delete": {
+          "name": "members_agreed_to_delete",
+          "value": "not \"members\".\"agreed_to_delete\" or (\"members\".\"role\" = 'head' and \"members\".\"left_at\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -2472,7 +2352,7 @@
       "checkConstraints": {
         "notifications_kind": {
           "name": "notifications_kind",
-          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'reminder.due')"
+          "value": "\"notifications\".\"kind\" in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'reminder.due')"
         },
         "notifications_week": {
           "name": "notifications_week",

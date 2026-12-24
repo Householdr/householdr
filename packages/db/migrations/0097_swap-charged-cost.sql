@@ -1,0 +1,2 @@
+ALTER TABLE "assignments" ADD COLUMN "charged_cost" double precision;--> statement-breakpoint
+ALTER TABLE "assignments" ADD CONSTRAINT "assignments_charged_cost" CHECK ("assignments"."charged_cost" >= 0);
