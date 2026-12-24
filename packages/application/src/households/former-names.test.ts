@@ -124,6 +124,15 @@ describe('deleteFormerNames (ADR-0012 §5, clarification)', () => {
     expect(await consents()).toMatchObject([consent]);
   });
 
+  it('leaves it known that they were a head, which a closed household goes by (ADR-0012 §6)', async () => {
+    const h = await plannedHousehold(db);
+    const id = await former(h, 'Sam', { role: 'head' });
+    expect(await deleteFormerNames(work(h))).toBe(1);
+    expect(await h.inIt((tx) => tx.select().from(members).where(eq(members.id, id)))).toMatchObject(
+      [{ name: '', role: 'head', leftAt }],
+    );
+  });
+
   it('settles the week a child was in with the share of their age (ADR-0002 §1)', async () => {
     const week = '2026-10-05';
     const h = await plannedHousehold(db, { started: week, startedNow: true });
