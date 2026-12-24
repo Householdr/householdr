@@ -192,8 +192,7 @@ test('a push shows on the device, and tapping it opens its page', async ({
 
   // A headless browser shows no notifications, and opens no window that nobody tapped for, so the
   // test keeps both, and taps each notification as soon as it is shown.
-  const [worker] = context.serviceWorkers();
-  if (!worker) throw new Error('No service worker');
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
   await worker.evaluate(() => {
     const scope = globalThis as unknown as {
       kept: Kept;
