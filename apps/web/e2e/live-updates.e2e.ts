@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request, Route } from '@playwright/test';
 import { testWhatsNewCookie } from '../src/lib/server/forced-whats-new';
 import { deviceOf, expect, expectAccessible, forceFlags, signIn, test } from './fixtures';
 
@@ -17,6 +17,12 @@ const openLive = async (page: Page, path: string) => {
   await page.goto(path);
   expect((await stream).status()).toBe(200);
 };
+
+/** Whether `request` loads an open page again. */
+const isLoad = (request: Request) => request.url().includes('__data.json');
+
+/** Waits until a load that was answered has surely changed the page. */
+const settled = (page: Page) => page.waitForTimeout(300);
 
 /** What the page tells whoever hears it. */
 const said = (page: Page) => page.locator('[aria-live="polite"].sr-only');
@@ -189,6 +195,251 @@ test('what is entered while the page loads again stays', async ({ page, accounts
   await expect(name).toHaveValue('Elm Lane');
   await expect(page.getByLabel('Country').locator('option:checked')).toHaveText('Netherlands');
   await expect(page.getByLabel('Time zone')).toHaveValue('Europe/Amsterdam');
+});
+
+/** Holds the page's next load again, until `answer` gives what becomes of its request. */
+const holdLoad = async (page: Page) => {
+  let answer: (how: (route: Route) => Promise<void>) => void = () => {};
+  const how = new Promise<(route: Route) => Promise<void>>((resolve) => (answer = resolve));
+  await page.route('**/__data.json*', async (route) => (await how)(route), { times: 1 });
+  return { loading: page.waitForRequest('**/__data.json*'), answer };
+};
+
+const failures: Record<string, (route: Route) => Promise<void>> = {
+  'the connection is lost': (route) => route.abort('internetdisconnected'),
+  'the server can’t answer': (route) => route.fulfill({ status: 503, body: 'Busy' }),
+  'the page’s data can’t be read': (route) =>
+    route.fulfill({
+      contentType: 'text/sveltekit-data',
+      body: '{"type":"data","nodes":[null,{"type":"error","error":{"status":500,"message":"Internal Error"}}]}\n',
+    }),
+};
+for (const [why, fail] of Object.entries(failures)) {
+  test(`a page stays as it is when loading it again fails, as ${why}, and tries again`, async ({
+    page,
+    accounts,
+    account,
+  }) => {
+    await accounts.addSecondFactor(account.email);
+    const id = await accounts.addHousehold(account.email, 'Ash Lane');
+    await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+    await signIn(page, account, `/households/${id}`);
+    const { loading, answer } = await holdLoad(page);
+    await page.clock.install();
+    await page.goto(`/households/${id}/settings`);
+    await loading;
+    await mark(page);
+    const name = page.getByLabel('Household name');
+    await name.fill('Elm Lane');
+    const failed = page.waitForEvent('requestfinished', isLoad).catch(() => undefined);
+    const lost = page.waitForEvent('requestfailed', isLoad).catch(() => undefined);
+    answer(fail);
+    await Promise.race([failed, lost]);
+
+    // It tries again after a minute at most, over a new stream, once the form isn't in use.
+    await page.getByRole('button', { name: 'Save the settings' }).focus();
+    await expect(name).toHaveValue('Elm Lane');
+    const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
+    await page.clock.runFor(61_000);
+    expect((await stream).status()).toBe(200);
+    await page.clock.runFor(2000);
+    await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
+    await expect(name).toHaveValue('Elm Lane');
+    await expectKept(page);
+  });
+}
+
+test('what was entered while the page loaded again doesn’t come back once its form went through', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  const { loading, answer } = await holdLoad(page);
+  await page.goto(`/households/${id}/settings`);
+  await loading;
+  const name = page.getByLabel('Household name');
+  // Saved without the spaces, while that load is still under way.
+  await name.fill('  Elm Lane  ');
+  await page.getByRole('button', { name: 'Save the settings' }).click();
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+  await expect(name).toHaveValue('Elm Lane');
+  const loaded = page.waitForEvent('requestfinished', isLoad);
+  answer((route) => route.continue());
+  await loaded;
+  await settled(page);
+  await expect(name).toHaveValue('Elm Lane');
+});
+
+test('what was chosen while the page loads again stays as it was chosen last', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  const { loading, answer } = await holdLoad(page);
+  await page.goto(`/households/${id}/settings`);
+  await loading;
+  const country = page.getByLabel('Country');
+  const zone = page.getByLabel('Time zone');
+  await country.selectOption({ label: 'Spain' });
+  await zone.selectOption('Atlantic/Canary');
+  // Another country chooses its own time zone.
+  await country.selectOption({ label: 'Netherlands' });
+  await expect(zone).toHaveValue('Europe/Amsterdam');
+  const loaded = page.waitForEvent('requestfinished', isLoad);
+  answer((route) => route.continue());
+  await loaded;
+  await settled(page);
+  await expect(country.locator('option:checked')).toHaveText('Netherlands');
+  await expect(zone).toHaveValue('Europe/Amsterdam');
+});
+
+test('what is entered before the page’s code runs stays when it loads again', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  let run = () => {};
+  const running = new Promise<void>((resolve) => (run = resolve));
+  await page.route('**/*.js', async (route) => {
+    await running;
+    await route.continue();
+  });
+  await page.goto(`/households/${id}/settings`, { waitUntil: 'commit' });
+  const name = page.getByLabel('Household name');
+  await name.fill('Elm Lane');
+  const loaded = page.waitForEvent('requestfinished', isLoad);
+  run();
+  await loaded;
+  await settled(page);
+  await expect(name).toHaveValue('Elm Lane');
+});
+
+test('a page without a connection stays as it is, and loads again once it is back', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.setShare(id, account.email, 100);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/plan`);
+  await first;
+  await mark(page);
+  const summary = page.getByText('Done together, or by someone else?');
+  await summary.click();
+
+  // Next week is drafted while a choice is open.
+  await accounts.draftNextWeek(id);
+  await expect(page.getByRole('button', { name: 'Load again' })).toBeVisible();
+  await context.setOffline(true);
+  await summary.click();
+  await page.mouse.move(0, 0);
+  // Longer than it takes to look whether the page is free.
+  await page.waitForTimeout(2500);
+  const next = page.getByRole('heading', { name: 'Next week' });
+  await expect(next).toHaveCount(0);
+  await expectKept(page);
+
+  await context.setOffline(false);
+  await expect(next).toBeVisible();
+  await expectKept(page);
+});
+
+test('the bar stays under a mouse that goes from the list to it', async ({
+  page,
+  accounts,
+  account,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Only a mouse rests on something.');
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.setShare(id, account.email, 100);
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await openLive(page, `/households/${id}/plan`);
+  await first;
+  await mark(page);
+  await page.getByRole('listitem').filter({ hasText: 'Dishes' }).hover();
+  await accounts.draftNextWeek(id);
+  const load = page.getByRole('button', { name: 'Load again' });
+  await expect(load).toBeVisible();
+  await load.hover();
+  // Longer than it takes to look whether the page is free.
+  await page.waitForTimeout(2500);
+  await expect(load).toBeVisible();
+  await load.click();
+  await expect(page.locator('body')).not.toHaveAttribute('data-kept');
+  await expect(page.getByRole('checkbox', { name: /^Done: Dishes, / })).not.toBeChecked();
+});
+
+test('a page opened from data that was loaded before a change shows that change', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  const first = page.waitForEvent('requestfinished', isLoad);
+  await signIn(page, account, `/households/${id}`);
+  await first;
+  const link = page.getByRole('link', { name: 'The plan' });
+  const early = page.waitForEvent('requestfinished', isLoad);
+  await link.hover();
+  await early;
+  await accounts.publishThisWeek(id);
+  await link.click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Dishes' })).toHaveCount(1);
+});
+
+test('“Load again” never sends a form again that the page came from', async ({
+  page,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/settings`);
+  const name = page.getByLabel('Household name');
+  await name.fill('Elm Lane');
+  // Sent by the browser itself, as before the page's code has loaded.
+  const stream = page.waitForResponse((response) => response.url().endsWith('/live'));
+  await name.evaluate((input: HTMLInputElement) => input.form?.submit());
+  await stream;
+  await expect(page.getByRole('status')).toHaveText('The settings are saved.');
+  await name.fill('Oak Lane');
+
+  const tab = await page.context().newPage();
+  await tab.goto(`/households/${id}/settings`);
+  await tab.getByLabel('Household name').fill('Birch Lane');
+  await tab.getByRole('button', { name: 'Save the settings' }).click();
+  await expect(tab.getByRole('status')).toHaveText('The settings are saved.');
+
+  const sent: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST') sent.push(request.url());
+  });
+  await page.getByRole('button', { name: 'Load again' }).click();
+  await expect(name).toHaveValue('Birch Lane');
+  expect(sent).toEqual([]);
 });
 
 test('a choice someone has open stays open, and the plan follows once they close it', async ({

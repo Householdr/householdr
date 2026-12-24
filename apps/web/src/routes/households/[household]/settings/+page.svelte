@@ -16,6 +16,9 @@
   let { data, form, params }: PageProps = $props();
   /** What the form shows: what was entered when saving didn't work, the saved settings otherwise. */
   const values = $derived(form?.values ?? data.settings);
+  // Loading the same ones again changes nothing, so what was entered before the page's code ran stays.
+  const name = $derived(values.name);
+  const language = $derived(values.language);
   // The offered languages are the instance's, and the locale the account's, which don't change
   // while the page is open.
   // svelte-ignore state_referenced_locally
@@ -95,7 +98,7 @@
         autocomplete="off"
         required
         maxlength={100}
-        value={values.name}
+        value={name}
         {...problemAttributes('name')}
       />
       <FieldProblem id="name-problem" problem={problemOf('name')} />
@@ -140,7 +143,7 @@
         name="language"
         class="w-full"
         required
-        value={values.language}
+        value={language}
         {...problemAttributes('language', 'language-hint')}
       >
         {#each settings.languageOptions as language (language.code)}

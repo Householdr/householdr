@@ -1915,7 +1915,7 @@
   "live.done": "{task}: gedaan door {doers}.",
   "live.done-several": "{count} taken zijn afgevinkt.",
   "live.plan-changed": "De planning is veranderd.",
-  "live.waiting": "Deze pagina is misschien veranderd. Wat je hebt ingevuld, blijft staan tot je opnieuw laadt.",
+  "live.waiting": "Deze pagina is misschien veranderd. Wat je eventueel hebt ingevuld, blijft staan tot je opnieuw laadt.",
   "live.load": "Opnieuw laden",
   "correct-balance.page-title": "Het saldo van {name} corrigeren · Householdr",
   "correct-balance.title": "Het saldo van {name} corrigeren",

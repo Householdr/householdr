@@ -1915,7 +1915,7 @@
   "live.done": "{task}: done by {doers}.",
   "live.done-several": "{count} tasks were marked done.",
   "live.plan-changed": "The plan changed.",
-  "live.waiting": "This page may have changed. What you filled in stays until you load it again.",
+  "live.waiting": "This page may have changed. Anything you filled in stays until you load it again.",
   "live.load": "Load again",
   "correct-balance.page-title": "Correct {name}’s balance · Householdr",
   "correct-balance.title": "Correct {name}’s balance",
