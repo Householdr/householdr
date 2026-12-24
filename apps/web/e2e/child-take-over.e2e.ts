@@ -150,7 +150,8 @@ test('someone who turned 18 with a managed account gives it an address of their 
   await forceFlags(context, baseURL, flags);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await accounts.addChild(id, 'Mia', '2017-03-02', account.email);
+  const birthDate = Temporal.Now.plainDateISO().subtract({ years: 9 }).toString();
+  await accounts.addChild(id, 'Mia', birthDate, account.email);
 
   const phone = await deviceOf(browser, 'phone', flags);
   const theirs = await phone.newPage();

@@ -9,7 +9,7 @@ import {
   notificationPreferencesOf,
   type SavedPreferences,
 } from '@householdr/application';
-import { managedTestAccount, recordingLogger } from '@householdr/application/testing';
+import { lockWaits, managedTestAccount, recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   accountGuardians,
@@ -161,6 +161,24 @@ type Mia = Awaited<ReturnType<typeof mia>>;
 const approvedBefore = async ({ session }: Mia) => {
   const createdAt = new Date(context.clock.now().subtract({ minutes: 11 }).epochMilliseconds);
   await context.db.update(sessions).set({ createdAt }).where(eq(sessions.id, session.id));
+};
+
+/** A device that the child's guardian Robin approved, and that hasn't signed in yet: its secret. */
+const approvedDevice = async ({ id, robin }: Mia) => {
+  const { session } = await testSessionOf(context.auth, robin.id);
+  await context.db
+    .update(sessions)
+    .set({ approved: false, createdAt: new Date(context.clock.now().epochMilliseconds) })
+    .where(eq(sessions.id, session.id));
+  const asked = await askToSignIn(context, undefined, client, { forChild: true });
+  if (!asked.ok) throw new Error('Not asked');
+  const secret = asked.cookie.value;
+  const code = (await askedToSignIn(context, secret))?.code;
+  const found = await findAskingDevice(context, session, code);
+  if (!found.ok) throw new Error('Not found');
+  const input = { device: found.device.id, account: `child:${id}` };
+  expect(await approveDevice(context, session, input, client)).toEqual({ ok: true });
+  return secret;
 };
 
 const emailsTo = (account: string) =>
@@ -397,23 +415,11 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
   it('can’t be reached by a guardian any more, also one of the profile (§7, §9)', async () => {
     const { db, clock } = context;
     const child = await mia();
-    const robin = await testSessionOf(context.auth, child.robin.id);
-    // A device that a guardian approved, and that hasn't signed in yet.
-    await db
-      .update(sessions)
-      .set({ approved: false, createdAt: new Date(clock.now().epochMilliseconds) })
-      .where(eq(sessions.id, robin.session.id));
-    const asked = await askToSignIn(context, undefined, client, { forChild: true });
-    if (!asked.ok) throw new Error('Not asked');
-    const code = (await askedToSignIn(context, asked.cookie.value))?.code;
-    const found = await findAskingDevice(context, robin.session, code);
-    if (!found.ok) throw new Error('Not found');
-    const input = { device: found.device.id, account: `child:${child.id}` };
-    expect(await approveDevice(context, robin.session, input, client)).toEqual({ ok: true });
+    const secret = await approvedDevice(child);
 
     const { token } = await linkFor(child.session);
     expect(await takeOver(context, child.session, token)).toMatchObject({ ok: true });
-    expect(await collectSession(context, asked.cookie.value, client)).toMatchObject({ ok: false });
+    expect(await collectSession(context, secret, client)).toMatchObject({ ok: false });
     for (const action of [
       'account.sessions',
       'account.passkeys',
@@ -433,6 +439,33 @@ describe('a child who takes over their account (ADR-0010 §7)', () => {
     await passToGuardians(context, id);
     expect(await emailsTo(child.robin.id)).toEqual([]);
     expect(await emailsTo(child.id)).toHaveLength(1);
+  });
+});
+
+describe('a child who takes over their account as a device signs in to it (TEST-10)', () => {
+  it('ends that session too', async () => {
+    const { db } = context;
+    const child = await mia();
+    const secret = await approvedDevice(child);
+    const { token } = await linkFor(child.session);
+    const holding = await test.context.db.$client.connect();
+    let both;
+    try {
+      // The device's sign-in stops here, with its session made and not committed yet.
+      await holding.query('begin');
+      await holding.query('lock table auth.security_records in share mode');
+      const collecting = collectSession(context, secret, client);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(1);
+      const taking = takeOver(context, child.session, token);
+      await expect.poll(() => lockWaits(db), { timeout: 4_000 }).toBe(2);
+      await holding.query('commit');
+      both = Promise.all([collecting, taking]);
+    } finally {
+      // Never back into the pool, in case its transaction is still open.
+      holding.release(true);
+    }
+    expect(await both).toMatchObject([{ ok: true }, { ok: true }]);
+    expect(await stateOf(child.id)).toMatchObject({ sessions: 0, guardians: 0 });
   });
 });
 

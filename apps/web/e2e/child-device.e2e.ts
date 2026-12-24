@@ -17,6 +17,9 @@ const flags = {
   'children-accounts': true,
 };
 
+/** The birth date of a child below every country's consent age. */
+const nineYearsAgo = Temporal.Now.plainDateISO().subtract({ years: 9 }).toString();
+
 /** Whether nothing sticks out of the right side of `shown`, with text at both sizes. */
 const fits = async (shown: Page, state: string) => {
   for (const size of ['100%', '200%']) {
@@ -46,7 +49,7 @@ for (const javaScriptEnabled of [true, false]) {
       await forceFlags(context, baseURL, flags);
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
-      await accounts.addChild(id, 'Mia', '2017-03-02', account.email);
+      await accounts.addChild(id, 'Mia', nineYearsAgo, account.email);
 
       const tablet = await deviceOf(browser, 'tablet', flags, { javaScriptEnabled });
       const asking = await tablet.newPage();
@@ -178,7 +181,7 @@ test('nothing of it shows while it isn’t released (CODE-20)', async ({
   await expect(page.getByRole('link', { name: 'Ask a parent' })).toHaveCount(0);
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await accounts.addChild(id, 'Mia', '2017-03-02', account.email);
+  await accounts.addChild(id, 'Mia', nineYearsAgo, account.email);
   await signIn(page, account, `/households/${id}`);
   await page.getByRole('link', { name: 'Correct Mia’s profile' }).click();
   await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
@@ -197,7 +200,7 @@ test('works with the keyboard only, and fits 320 px, also with text at 200% (UI-
   await page.setViewportSize({ width: 320, height: 800 });
   await accounts.addSecondFactor(account.email);
   const id = await accounts.addHousehold(account.email, 'Ash Lane');
-  await accounts.addChild(id, 'Mia', '2017-03-02', account.email);
+  await accounts.addChild(id, 'Mia', nineYearsAgo, account.email);
 
   const tablet = await deviceOf(browser, 'tablet', flags);
   const asking = await tablet.newPage();

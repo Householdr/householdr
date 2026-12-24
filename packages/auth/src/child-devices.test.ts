@@ -399,9 +399,35 @@ describe('who may sign in a child’s device (TEST-4, ADR-0010 §4, §9)', () =>
     }
   });
 
+  it('only someone who signed in less than 10 minutes ago (§6)', async () => {
+    const { robin, child } = await withTablet();
+    const { mia, householdId, join } = await family();
+    await join(robin.id, { role: 'head', guards: true });
+    const createdAt = new Date(context.clock.now().subtract({ minutes: 10 }).epochMilliseconds);
+    await context.db.update(sessions).set({ createdAt }).where(eq(sessions.id, robin.session.id));
+    for (const account of [`child:${child}`, mia]) {
+      const { device, secret } = await ask(robin.session);
+      const input = { device, account, consent };
+      expect(await approveDevice(context, robin.session, input, phone)).toEqual({
+        ...{ ok: false, error: 'confirm' },
+      });
+      expect(await collectSession(context, secret, tablet)).toMatchObject({ error: 'waiting' });
+    }
+    const [profile] = await inHousehold(context.db, householdId, (tx) =>
+      tx.select().from(members).where(eq(members.role, 'child')),
+    );
+    expect(profile?.accountId).toBeNull();
+  });
+
   it('no longer someone whose guardianship ended before the device signed in', async () => {
     const { robin, secret } = await withTablet();
     await context.db.delete(accountGuardians).where(eq(accountGuardians.guardianId, robin.id));
+    expect(await collectSession(context, secret, tablet)).toEqual({ ok: false, error: 'expired' });
+  });
+
+  it('no longer someone who has no two factors by the time the device signs in', async () => {
+    const { robin, secret } = await withTablet();
+    await context.db.delete(passkeys).where(eq(passkeys.userId, robin.id));
     expect(await collectSession(context, secret, tablet)).toEqual({ ok: false, error: 'expired' });
   });
 
