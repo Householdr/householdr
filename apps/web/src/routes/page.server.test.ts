@@ -102,7 +102,8 @@ describe('the start page (ADR-0005 §1)', () => {
     const member = await membership(test.context, robin, birch);
     if (!member) throw new Error('Not a member');
     const head = { ...member, twoFactor: true };
-    const context = { db, clock, householdId: birch, member: head, recentSignIn: true };
+    const { queue } = test.context;
+    const context = { db, clock, queue, householdId: birch, member: head, recentSignIn: true };
     expect(await agreeToDeletion(context, { step: 'start-closes' })).toMatchObject({
       closed: true,
     });

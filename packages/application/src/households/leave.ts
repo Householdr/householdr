@@ -3,6 +3,7 @@ import { can, supportServiceIn, type SupportService } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
 import { memberWaits, type MayWait, type RecoveryWaits } from '../accounts/recovery-wait';
+import type { TellingContext } from './closing';
 import { endOwnMembership, leavingOutcome } from './end-own-membership';
 import { isCurrentMember } from './former-members';
 import type { HouseholdContext } from './membership';
@@ -49,17 +50,18 @@ type LeaveHouseholdResult =
  * it closes the household, and leave every plan of a week not yet over. The last head's role passes
  * at that moment, to whoever they named, who is asked later whether they take it on, or else to the
  * adult with an account longest in the household. With no other adult with an account to become
- * head, leaving closes the household at that moment: nobody can open it any more, and nothing is
- * planned or sent for it (ADR-0018 §2, clarification). So it does when every other head agreed to
- * delete it, who can restore it (ADR-0012 §6, clarification). Leaving does what the page said, or
- * changes nothing, so the page can say how it is now: that the household closes or stays, and who
- * becomes head by the rule. The household sees only that they are no longer in it, and who its heads are:
- * nothing is logged, and only its heads are told, in the app, that the membership ended; not even
- * whoever gets a task of theirs is (ADR-0018 §7–§8; ADR-0014 §2, clarification). An adult they
- * named head is told so, as the membership change a head needs.
+ * head, leaving closes the household at that moment: nobody can open it any more, nothing is
+ * planned for it, and its members are told a day later (ADR-0018 §2, clarification; ADR-0035). So
+ * it does when every other head agreed to delete it, who can restore it (ADR-0012 §6,
+ * clarification). Leaving does what the page said, or changes nothing, so the page can say how it
+ * is now: that the household closes or stays, and who becomes head by the rule. The household sees
+ * only that they are no longer in it, and who its heads are: nothing is logged, and only its heads
+ * are told, in the app, that the membership ended; not even whoever gets a task of theirs is
+ * (ADR-0018 §7–§8; ADR-0014 §2, clarification). An adult they named head is told so, as the
+ * membership change a head needs.
  */
 export async function leaveHousehold(
-  context: HouseholdContext & MayWait,
+  context: HouseholdContext & MayWait & TellingContext,
   input: unknown,
 ): Promise<LeaveHouseholdResult> {
   const self = context.member;
@@ -68,15 +70,15 @@ export async function leaveHousehold(
   }
   const parsed = v.safeParse(leaving, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  const { householdId } = context;
+  const { householdId, clock, queue } = context;
   const { shownAs, successor, expected } = parsed.output;
   return inHousehold(context.db, householdId, async (tx) => {
     // Only what the page said is done, so this is asked for whatever closes the household.
     const mayWait = (expected === 'closes' || expected === 'agreed') && !context.byOperator;
-    if (mayWait && (await memberWaits(tx, context.clock, self.id))) {
+    if (mayWait && (await memberWaits(tx, clock, self.id))) {
       return { ok: false, error: 'recovery-wait' } as const;
     }
-    return endOwnMembership(tx, { householdId, clock: context.clock }, self.id, {
+    return endOwnMembership(tx, { householdId, clock, queue }, self.id, {
       showsName: shownAs === 'name',
       successor: successor === '' ? null : successor,
       expected,

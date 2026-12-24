@@ -5,7 +5,9 @@
   [ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md); in §8 (clarification of
   2026-12-22), that an account is closed when the person is invited again and that a paused household
   isn't closed, and in §2, for 7 days after a recovery with a code, what can be done at once, are
-  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md)
+  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §2
+  (clarification of 2026-10-14) and §8, that leaving sends nothing to the household, when it closes the
+  household, is superseded by [ADR-0035](0035-members-are-told-when-their-household-closes.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) §2 (roles),

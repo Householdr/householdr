@@ -19,10 +19,11 @@ function signedIn(locals: App.Locals): Session {
 
 /** What deleting the account signed in needs (ADR-0010 §6, §10). */
 async function deletionContext(session: Session) {
-  const { db, clock } = await authContext();
+  const { db, clock, queue } = await authContext();
   return {
     db,
     clock,
+    queue,
     account: session.accountId,
     recentSignIn: await signedInRecently({ db, clock }, session),
     holdAccount: (tx: Parameters<typeof holdForDeletion>[0]) => holdForDeletion(tx, session),

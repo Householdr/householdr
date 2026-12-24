@@ -117,7 +117,7 @@ describe('setup’s step 5 (ADR-0007 §2)', () => {
       saved: undefined,
     });
     expect(await inLanguage('nl', () => listed(locals))).toMatchObject({
-      tasks: [{ name: 'Het PMD buitenzetten' }],
+      tasks: [{ name: 'Het pmd buitenzetten' }],
     });
     expect(await listed(locals, `?saved=${bin}`)).toMatchObject({ saved: 'Put out the recycling' });
     // An address nobody's form made.

@@ -9,7 +9,10 @@
   burdens, in §8, that a recovery code works only after the e-mail link, that a new invitation closes
   the old account and, where the link undoes a recovery, that the other passkeys and the password
   stay, and in §3 and §4, for 7 days after a recovery with a code, what can be done at once, are
-  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md)
+  superseded by [ADR-0030](0030-recovery-codes-for-every-account.md); in §10, that a guardian alone can
+  delete a managed account is superseded by [ADR-0033](0033-ending-a-childs-managed-account.md), and
+  (clarification of 2026-12-22) that leaving or deleting an account sends other members nothing, when it
+  closes the household, by [ADR-0035](0035-members-are-told-when-their-household-closes.md)
 - **Date:** 2026-10-04
 - **Deciders:** Jens
 - **Related:** [ADR-0001](0001-domain-model-and-weekly-allocation.md) (roles, children),

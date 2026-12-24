@@ -178,6 +178,18 @@ describe('the job queue', () => {
     expect(waitingEmails.map((job) => job.data)).toEqual([{ household, notification }]);
   });
 
+  it('queues a job to run not before a moment (ADR-0035)', async () => {
+    const data = {
+      ...{ household: crypto.randomUUID(), member: crypto.randomUUID() },
+      closedAt: '2026-10-08T08:00:00.000Z',
+    };
+    const from = Temporal.Now.instant().add({ hours: 24 });
+    await db.transaction((tx) => queueJob(queue, tx, 'household-closed-email', data, from));
+    expect(await queue.fetch('household-closed-email')).toEqual([]);
+    const jobs = await queue.findJobs('household-closed-email');
+    expect(jobs).toMatchObject([{ data, startAfter: new Date(from.epochMilliseconds) }]);
+  });
+
   it('queues a household’s step for a week once while it waits, by its key (ADR-0008 §10)', async () => {
     const household = crypto.randomUUID();
     const send = (week: string) =>

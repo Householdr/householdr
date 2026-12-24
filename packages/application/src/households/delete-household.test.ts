@@ -8,7 +8,7 @@ import {
   suspensions,
   type Database,
 } from '@householdr/db';
-import { testDatabase } from '@householdr/db/testing';
+import { idleQueue, testDatabase } from '@householdr/db/testing';
 import { asc, eq, ne } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { accountDeletionOf, deleteAccount } from '../accounts/delete-account';
@@ -34,7 +34,11 @@ afterAll(() => close());
 
 type Agreeing = Parameters<typeof agreeToDeletion>[0];
 
-const recent = (context: HouseholdContext): Agreeing => ({ ...context, recentSignIn: true });
+const recent = (context: HouseholdContext): Agreeing => ({
+  queue: idleQueue,
+  ...context,
+  recentSignIn: true,
+});
 
 /** Robin and Alex, both heads with two factors, and each as they act. */
 async function twoHeads() {
@@ -367,6 +371,7 @@ describe('deleting an account (ADR-0010 §10, ADR-0012 §6, clarifications)', ()
   const deleting = async (h: PlannedHousehold, member: string) => ({
     db,
     clock: h.clock,
+    queue: idleQueue,
     account: await accountOf(h, member),
     recentSignIn: true,
     holdAccount: () => Promise.resolve('held' as const),

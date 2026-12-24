@@ -43,7 +43,7 @@ import {
   type Database,
   type JobQueue,
 } from '@householdr/db';
-import { startTestQueue, testDatabase } from '@householdr/db/testing';
+import { idleQueue, startTestQueue, testDatabase } from '@householdr/db/testing';
 import { and, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import {
   forgetAccountEmail,
@@ -119,20 +119,25 @@ export async function setTestTimeZone(db: Database, householdId: string, timeZon
  * Adds a child with an account to household `householdId`, as managed accounts will (ADR-0010 §7), and
  * returns the account's ID.
  */
-export async function addTestChild(auth: Auth, db: Database, householdId: string) {
+export async function addTestChild(
+  auth: Auth,
+  db: Database,
+  householdId: string,
+  { name = 'Mia', email = `child-${householdId}@example.org` } = {},
+) {
   const accountId = await createTestAccount(auth, {
-    email: `child-${householdId}@example.org`,
+    email,
     password: randomBytes(16).toString('base64'),
   });
   await inHousehold(db, householdId, (tx) =>
     tx
       .insert(members)
-      .values({ householdId, name: 'Mia', role: 'child', birthDate: '2014-03-02', accountId }),
+      .values({ householdId, name, role: 'child', birthDate: '2014-03-02', accountId }),
   );
   return accountId;
 }
 
-export { breakConnections, startTestQueue } from '@householdr/db/testing';
+export { breakConnections, idleQueue, startTestQueue } from '@householdr/db/testing';
 
 /**
  * A fresh database for a test server of its own (TEST-11): where to connect, and how to drop it
@@ -588,9 +593,6 @@ export const testTotpKeys = (): TotpKeys => ({
   current: 1,
   keys: new Map([[1, randomBytes(32).toString('base64')]]),
 });
-
-/** Takes jobs and does none; tests of what is sent start a real queue (`startTestQueue`). */
-export const idleQueue = { send: () => Promise.resolve(null) } as unknown as JobQueue;
 
 /** What signing in needs, over a fresh database and with a clock the test sets (TEST-11). */
 export async function testSignInContext() {
