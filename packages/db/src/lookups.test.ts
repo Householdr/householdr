@@ -11,6 +11,7 @@ import {
   invitationHousehold,
   openHouseholds,
   startedHouseholds,
+  unopenedHouseholds,
 } from './lookups';
 import { households, invitations, members, parentalConsents, profileGuardians } from './schema';
 import { testDatabase } from './testing';
@@ -248,6 +249,32 @@ describe('openHouseholds (ADR-0008 §9, §10, ADR-0014 §7)', () => {
   });
 });
 
+describe('unopenedHouseholds (ADR-0012 §5, ADR-0008 §9, clarifications)', () => {
+  it('finds those last opened on the day or before, but none closed or paused (ADR-0018 §8)', async () => {
+    const robin = await newAccount();
+    const suspended = await newAccount();
+    await db.insert(suspensions).values({
+      accountId: suspended,
+      reason: 'taken-over',
+      caseNumber: '1',
+      suspendedAt: new Date(),
+    });
+    const lastOpened = async (lastOpenedOn: string, account: string, closedAt?: Date) => {
+      const id = await newHousehold(account);
+      await inHousehold(db, id, (tx) => tx.update(households).set({ lastOpenedOn, closedAt }));
+      return id;
+    };
+    const [on, before] = [
+      await lastOpened('2024-10-08', robin),
+      await lastOpened('2024-01-01', robin),
+    ];
+    await lastOpened('2024-10-09', robin);
+    await lastOpened('2024-10-08', robin, new Date());
+    await lastOpened('2024-10-08', suspended);
+    expect((await unopenedHouseholds(db, '2024-10-08')).sort()).toEqual([on, before].sort());
+  });
+});
+
 describe('the lookup functions (ADR-0008 §9, clarification)', () => {
   it('are these, and no others, so a new one is reviewed', async () => {
     const { rows } = await db.execute<{ name: string }>(sql`
@@ -263,6 +290,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
       'invitation_household',
       'open_households',
       'started_households',
+      'unopened_households',
     ]);
   });
 
@@ -279,6 +307,7 @@ describe('the lookup functions (ADR-0008 §9, clarification)', () => {
       { name: 'invitation_household', result: 'SETOF uuid' },
       { name: 'open_households', result: 'SETOF uuid' },
       { name: 'started_households', result: 'SETOF uuid' },
+      { name: 'unopened_households', result: 'SETOF uuid' },
     ]);
   });
 

@@ -72,6 +72,12 @@ export const accounts = auth.table(
       .notNull()
       .default(sql`(now() at time zone 'utc')::date`),
     /**
+     * The day the e-mail that warns of its deletion was last queued, and, once that e-mail was sent,
+     * the day it says the account is deleted (ADR-0012 §5, clarification). Both go when it is used.
+     */
+    warningQueuedOn: date(),
+    deletionDay: date(),
+    /**
      * For versioned updates of what the person corrects themselves, such as their name (CODE-14,
      * ADR-0019 §5). The library's own updates leave it as it is.
      */
@@ -399,7 +405,9 @@ export type AccountEmailKind =
   | 'account-unlinked'
   | 'data-export-ready'
   | 'device-approved'
-  | 'new-browser';
+  | 'new-browser'
+  | 'account-inactive'
+  | 'household-inactive';
 
 /** The account e-mails with a token link, which `auth.verifications` marks by purpose. */
 export type LinkKind = Extract<AccountEmailKind, 'sign-up' | 'password-reset' | 'email-change'>;
@@ -416,12 +424,21 @@ export const accountEmails = auth.table(
     kind: text().$type<AccountEmailKind>().notNull(),
     accountId: uuid().references(() => accounts.id, { onDelete: 'cascade' }),
     email: text(),
+    /**
+     * The household it is about: none but the warning to its heads that it is deleted is about one
+     * (ADR-0012 §5). It may be gone by the time the e-mail is made, and then none is sent.
+     */
+    householdId: uuid(),
     createdAt: createdAt(),
   },
   (t) => [
     check(
+      'account_emails_household',
+      sql`(${t.kind} = 'household-inactive') = (${t.householdId} is not null)`,
+    ),
+    check(
       'account_emails_kind',
-      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser')`,
+      sql`${t.kind} in ('sign-up', 'password-reset', 'password-changed', 'password-set', 'email-change', 'email-changed', 'passkey-added', 'passkey-recovered', 'recovered-with-code', 'passkey-removed', 'two-factor-on', 'two-factor-off', 'recovery-codes-changed', 'account-unlinked', 'data-export-ready', 'device-approved', 'new-browser', 'account-inactive', 'household-inactive')`,
     ),
     // A sign-up's goes to an address, every other one to an account. A change of address is the
     // account's and holds the address it goes to: the new one to confirm, or the previous one to

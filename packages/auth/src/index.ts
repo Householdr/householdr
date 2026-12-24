@@ -1,10 +1,13 @@
 // Sign-in, sessions and cookies, between the application and the web app (ADR-0023 §2, clarification).
+export { deleteInactiveAccounts } from './inactive-accounts';
 export {
+  accountEmailSent,
   deleteOldAccountEmails,
   forgetAccountEmail,
   prepareAccountEmail,
   type AccountEmail,
   type AccountEmailContext,
+  type Warning,
 } from './account-emails';
 export { holdForDeletion } from './account-deletion';
 export { createAuth, type Auth, type AuthSettings } from './auth';

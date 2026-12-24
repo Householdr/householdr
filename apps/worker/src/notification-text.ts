@@ -26,6 +26,12 @@ const daysOf = (first: Temporal.PlainDate, last: Temporal.PlainDate, locale: str
     Date.UTC(last.year, last.month - 1, last.day),
   );
 
+/** The day `day` for an account of `culture`, such as “12 October 2026”, as the app writes one. */
+export const longDay = (day: string, culture: string) =>
+  new Intl.DateTimeFormat(localeOf(culture), { dateStyle: 'long', timeZone: 'UTC' }).format(
+    new Date(day),
+  );
+
 /** The weekday and time of `at` in `locale`, such as “Tuesday 07:00”, as the app writes them. */
 const dayTime = (at: Temporal.PlainDateTime, locale: string) =>
   new Intl.DateTimeFormat(locale, {

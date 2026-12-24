@@ -78,7 +78,7 @@ describe('preparing a password reset e-mail (ADR-0010 §8)', () => {
       db.$client.options.max = 1;
       const { baseURL, secret } = test.context.auth.options;
       const auth = createAuth({ db, baseUrl: baseURL, secret });
-      const email = await prepareAccountEmail({ auth, db }, id);
+      const email = await prepareAccountEmail({ ...test.context, auth, db }, id);
       expect(email).toMatchObject({ kind: 'password-reset', to: account.email });
     } finally {
       await one.close();

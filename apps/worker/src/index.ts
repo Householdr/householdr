@@ -15,6 +15,7 @@ import {
   deleteExpiredConsents,
   deleteExpiredExports,
   deleteExpiredNotifications,
+  deleteInactiveHouseholds,
   forgetListedReminders,
   jobQueue,
   logQueueErrors,
@@ -25,6 +26,7 @@ import {
   createAuth,
   deleteExpiredLinks,
   deleteExpiredSecurityRecords,
+  deleteInactiveAccounts,
   deleteOldDeviceRequests,
   deleteOldSuspensions,
   forgetOldBrowsers,
@@ -201,6 +203,16 @@ export async function workQueues(context: WorkerContext) {
   await queue.work<Jobs['closed-households']>('closed-households', () =>
     deleteClosedHouseholds({ ...context, logger: stdoutLogger() }),
   );
+  // Like the other deletions, behind no flag: 24 months go by before it does anything (ADR-0012 §5).
+  await queue.work<Jobs['inactivity']>('inactivity', async () => {
+    const work = { ...context, queue, logger: stdoutLogger() };
+    // First the households, so that one due is deleted before an account in it is.
+    try {
+      await deleteInactiveHouseholds(work);
+    } finally {
+      await deleteInactiveAccounts(work);
+    }
+  });
   await queue.work<Jobs['coming-of-age']>('coming-of-age', () =>
     makeGrownChildrenAdults({ ...context, logger: stdoutLogger() }),
   );

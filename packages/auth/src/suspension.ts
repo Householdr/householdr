@@ -29,6 +29,9 @@ import { holdAccount } from './holds';
 /** How long a suspension stays in the operator's log after it ended (ADR-0012 §5, clarification). */
 const kept = Temporal.Duration.from({ hours: 365 * 24 });
 
+/** What an account that is used forgets: any warning that it would be deleted (ADR-0012 §5). */
+const unwarned = { warningQueuedOn: null, deletionDay: null };
+
 const asDate = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
 
 /** What the operator's command to suspend an account takes (CODE-12). */
@@ -160,7 +163,7 @@ export async function liftSuspension(
       // Its inactivity starts again (ADR-0012 §5, clarification).
       await tx
         .update(accounts)
-        .set({ lastUsedOn: utcDay(clock) })
+        .set({ lastUsedOn: utcDay(clock), ...unwarned })
         .where(eq(accounts.id, found.id));
       // None is left but one that started just as it was suspended.
       await tx.delete(sessions).where(eq(sessions.userId, found.id));
@@ -184,7 +187,7 @@ export async function useAccount({ db, clock }: SuspensionContext, accountId: st
   if (account.lastUsedOn < today) {
     await db
       .update(accounts)
-      .set({ lastUsedOn: today })
+      .set({ lastUsedOn: today, ...unwarned })
       .where(and(eq(accounts.id, accountId), lt(accounts.lastUsedOn, today)));
   }
   return true;

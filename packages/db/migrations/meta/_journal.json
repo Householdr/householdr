@@ -736,6 +736,13 @@
       "when": 1798087387075,
       "tag": "0104_last-used-days",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798088197282,
+      "tag": "0105_inactivity-warnings",
+      "breakpoints": true
     }
   ]
 }

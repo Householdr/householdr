@@ -112,7 +112,12 @@ export {
   type InvitationContext,
   type OpenInvitation,
 } from './households/invitations';
-export { utcDay } from './households/last-opened';
+export { inactivityOn, utcDay } from './households/last-opened';
+export {
+  deleteInactiveHouseholds,
+  householdWarned,
+  householdWarning,
+} from './households/inactive-households';
 export {
   accountHouseholdList,
   householdAccess,
