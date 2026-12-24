@@ -427,6 +427,27 @@ describe('an unused account of a child (ADR-0033, ADR-0010 §10)', () => {
     expect(await isThere(robin.id)).toBe(false);
   });
 
+  it('goes before its guardian, whichever of them was told first, and every one they guard', async () => {
+    const robin = await unused();
+    const [mias, bens] = [await mia([robin]), await mia([robin])];
+    await night();
+    await deliver();
+    // As if the e-mail about Ben's account was sent a day later than the others.
+    await context.db
+      .update(accounts)
+      .set({ deletionDay: '2026-11-09' })
+      .where(eq(accounts.id, bens));
+    pass(31);
+    await night();
+    expect(await isThere(mias)).toBe(false);
+    expect(await isThere(bens)).toBe(true);
+    expect(await isThere(robin.id)).toBe(true);
+    pass(1);
+    await night();
+    expect(await isThere(bens)).toBe(false);
+    expect(await isThere(robin.id)).toBe(false);
+  });
+
   it('counts a guardian’s warning no more once the child used it', async () => {
     const robin = await unused();
     const child = await mia([robin]);

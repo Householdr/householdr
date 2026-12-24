@@ -5,8 +5,8 @@ import {
   type Clock,
   type Logger,
 } from '@householdr/application';
-import { accounts, type JobQueue, type Transaction } from '@householdr/db';
-import { and, desc, eq, isNotNull, isNull, lte, not, or, sql } from 'drizzle-orm';
+import { accountGuardians, accounts, type JobQueue, type Transaction } from '@householdr/db';
+import { and, desc, eq, exists, isNotNull, isNull, lte, not, or, sql } from 'drizzle-orm';
 import { holdForDeletion } from './account-deletion';
 import { queueAccountEmail } from './account-emails';
 import { isInactive, type InactiveContext } from './account-warning';
@@ -19,8 +19,8 @@ import { unwarned } from './suspension';
 /**
  * Deletes the inactive accounts whose holder was told of it at least 30 days ago, and queues the
  * warning to the others. An account is deleted as its holder does it, shown as “Former member”
- * (`deleteAccount`), and never without an e-mail that was sent. Managed accounts go first, since one
- * without a guardian isn't deleted (ADR-0033). Running twice does nothing more (CODE-19), and one
+ * (`deleteAccount`), and never without an e-mail that was sent. Managed accounts go first, so that
+ * those who guard them can go the same night (`isDue`). Running twice does nothing more (CODE-19), and one
  * account's error doesn't keep the others from their turn (CODE-3): it is logged by its ID, and the
  * job fails at the end. It logs how many warnings weren't sent the last time, for the operator.
  */
@@ -72,14 +72,24 @@ const deleting = ({ db, clock }: InactiveContext, id: string) => ({
     holdForDeletion(tx, { accountId: id, stillDue: () => isDue(tx, clock, id) }),
 });
 
-/** Whether the account, which the caller holds, is still inactive, and its holder was told in time. */
+/**
+ * Whether the account, which the caller holds, is still inactive, and its holder was told in time.
+ * Not that of someone who still guards a managed account: that goes first, on its own day (ADR-0033).
+ */
 async function isDue(tx: Transaction, clock: Clock, id: string) {
   const { today, inactiveSince } = inactivityOn(clock);
+  const guards = tx
+    .select({ child: accountGuardians.childId })
+    .from(accountGuardians)
+    .where(eq(accountGuardians.guardianId, accounts.id));
   const [due] = await tx
     .select({ id: accounts.id })
     .from(accounts)
     .where(
-      and(eq(accounts.id, id), isInactive(tx, inactiveSince), lte(accounts.deletionDay, today)),
+      and(
+        ...[eq(accounts.id, id), isInactive(tx, inactiveSince), lte(accounts.deletionDay, today)],
+        not(exists(guards)),
+      ),
     );
   return due !== undefined;
 }
@@ -117,7 +127,7 @@ async function erase(context: InactiveContext, id: string) {
     expected: '',
     shownAgain: showsAgain,
   });
-  // `signed-out` says that it was used, or suspended, at that very moment.
+  // `signed-out` says that it isn't due: used or suspended at that very moment, or it guards a child.
   if (!result.ok && result.error !== 'signed-out') {
     throw new Error(`An inactive account that couldn’t be deleted: ${result.error}`);
   }

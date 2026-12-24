@@ -445,12 +445,14 @@ by the fewest people possible, and every such access is logged with its reason.
 >   this way.
 > - A **child's own account** goes like an adult's, but their profile stays
 >   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10).
-> - For a **managed account**, each guardian gets the e-mail, and of guardians told on different days
->   the last day counts ([ADR-0033](0033-ending-a-childs-managed-account.md)). Without a guardian, as at
+> - For a **managed account**, each guardian gets the e-mail. It is deleted once at least one of them
+>   was told, on the last day any of them was
+>   ([ADR-0033](0033-ending-a-childs-managed-account.md)). Without a guardian, as at
 >   18 until it has an address of its own, there is nobody to warn, so it is neither warned of nor
 >   deleted this way.
 > - The guardian of a managed account that was used in the last 24 months isn't inactive. A warning
->   from before the child used it counts no more.
+>   from before the child used it counts no more. While someone guards a managed account, their own isn't
+>   deleted this way, whichever day they were told: the child's goes first.
 
 > **Clarification (2026-12-24):** a **session** is deleted once it has expired, as nobody can use it any
 > more.
