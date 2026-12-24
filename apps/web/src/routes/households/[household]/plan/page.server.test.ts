@@ -480,7 +480,7 @@ describe('marking a task done, and undoing it (ADR-0006 §4)', () => {
     const [item] = await itemsOf({ membership: head }, 'Robin');
     const occurrence = item?.occurrence ?? '';
     const membership = { ...head, member: { ...head.member, twoFactor: false } };
-    await send('completeBy', { membership }, { occurrence, doer: lou.memberId });
+    await send('completeBy', { flags: {}, membership }, { occurrence, doer: lou.memberId });
     const waits = async (approval: boolean) => {
       const flags = { 'child-approval': approval };
       const items = await itemsOf({ flags, membership: head }, 'Robin');
