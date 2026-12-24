@@ -4,9 +4,8 @@ import { authContext } from '#lib/server/auth.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
-/** The page exists while its flag is on (CODE-20), for whoever is signed in. */
+/** The page is for whoever is signed in. */
 async function restoringContext(locals: App.Locals) {
-  if (!locals.flags['household-deletion']) error(404);
   if (!locals.session) redirect(303, '/sign-in');
   return { ...(await authContext()), account: locals.session.accountId };
 }
