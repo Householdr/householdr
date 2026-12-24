@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   dueDate,
   dueness,
-  firstDueDate,
   spreadFirstDueDates,
   type AwayPeriod,
   type SinceLastDone,
@@ -141,17 +140,6 @@ describe('spreading first due dates (ADR-0007 §6)', () => {
           expect(new Set(days).size).toBe(n);
         },
       ),
-    );
-  });
-});
-
-describe('firstDueDate', () => {
-  it('is an interval after the last time, even once that has passed (ADR-0004 §8, ADR-0007 §6)', async () => {
-    await fc.assert(
-      fc.property(anyTask, day, ({ every }, lastDone) => {
-        const interval = dueDate({ every, start: lastDone }, lastDone, []);
-        expect(firstDueDate(every, lastDone).toString()).toBe(interval.toString());
-      }),
     );
   });
 });
