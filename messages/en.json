@@ -1948,5 +1948,10 @@
   "children.passkeys-intro": "A device with a passkey can sign in again by itself. Is it lost? Sign it out, and remove its passkey too.",
   "children.none": "None of your children has a device of their own in Householdr yet. When you approve their first one, it shows here.",
   "children.two-factors": "To see your children’s devices and sign them out, first add a passkey or turn on two-factor authentication.",
-  "security.children-intro": "Your children’s devices stay signed in when you sign out your own. If someone else used your account, check those too."
+  "security.children-intro": "Your children’s devices stay signed in when you sign out your own. If someone else used your account, check those too.",
+  "children.notifications-page-title": "Notifications for {name} · Householdr",
+  "children.notifications-title": "Notifications for {name}",
+  "children.notifications-intro": "Choose what Householdr sends to your child’s devices. Push also has to be turned on on each device itself, under “Notification settings”. Your child’s other parents or guardians can change this too.",
+  "notification-settings.by-guardian": "A parent or guardian chooses what you get notifications of. You can turn push on or off for this device.",
+  "notification-settings.push-unavailable-child": "Push notifications aren’t set up on this server. You’ll find your notifications in the app."
 }

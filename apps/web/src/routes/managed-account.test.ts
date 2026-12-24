@@ -6,6 +6,10 @@ import { isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { actions as accountActions, load as account } from './account/+page.server';
 import { load as approving } from './approve-device/+page.server';
+import {
+  actions as notificationActions,
+  load as notificationSettings,
+} from './notification-settings/+page.server';
 import { actions as securityActions, load as security } from './security/+page.server';
 import { load as signedIn } from './signed-in/+page.server';
 
@@ -57,6 +61,11 @@ describe('the pages of a managed account (ADR-0010 §7)', () => {
       { account: 'Mia' },
     ]);
     expect(JSON.stringify(pages)).not.toContain('.invalid');
+  });
+
+  it('leave what it gets notifications of to its guardians (ADR-0014 §3)', async () => {
+    expect(await given(notificationSettings)).toMatchObject({ preferences: null, push: null });
+    expect(await given(notificationActions.save)).toBe(403);
   });
 
   it('refuse what it can’t do, sent all the same', async () => {

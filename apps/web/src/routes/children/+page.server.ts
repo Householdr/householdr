@@ -1,25 +1,15 @@
 import { managedChildrenOf } from '@householdr/application';
 import {
   guardedChildren,
-  mayApproveDevices,
   removeChildsPasskey,
   signOutChildsDevice,
   type GuardedChangeResult,
 } from '@householdr/auth';
-import { error, fail, redirect } from '@sveltejs/kit';
-import { authContext } from '#lib/server/auth.js';
+import { error, fail } from '@sveltejs/kit';
 import { daysSince } from '#lib/server/days-since.js';
+import { guardian } from '#lib/server/guardian.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
-
-/** The adult signed in, while children's accounts are released (CODE-20); a child guards nobody. */
-async function guardian(locals: App.Locals) {
-  if (!locals.flags['sign-in'] || !locals.flags['children-accounts']) error(404);
-  if (!locals.session) redirect(303, '/sign-in');
-  const context = await authContext();
-  if (!(await mayApproveDevices(context, locals.session))) error(403);
-  return { context, account: locals.session.accountId };
-}
 
 /**
  * The children whose account the guardian runs, with their devices and passkeys (ADR-0010 §7,

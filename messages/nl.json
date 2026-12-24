@@ -1948,5 +1948,10 @@
   "children.passkeys-intro": "Een apparaat met een passkey kan zelf opnieuw inloggen. Is het kwijt? Log het dan uit en verwijder ook de passkey ervan.",
   "children.none": "Nog geen van je kinderen heeft een eigen apparaat in Householdr. Keur je het eerste goed, dan staat het hier.",
   "children.two-factors": "Voeg eerst een passkey toe of zet tweestapsverificatie aan. Dan kun je de apparaten van je kinderen zien en uitloggen.",
-  "security.children-intro": "De apparaten van je kinderen blijven ingelogd als je je eigen apparaten uitlogt. Heeft iemand anders je account gebruikt? Controleer ze dan ook."
+  "security.children-intro": "De apparaten van je kinderen blijven ingelogd als je je eigen apparaten uitlogt. Heeft iemand anders je account gebruikt? Controleer ze dan ook.",
+  "children.notifications-page-title": "Meldingen voor {name} · Householdr",
+  "children.notifications-title": "Meldingen voor {name}",
+  "children.notifications-intro": "Kies wat Householdr naar de apparaten van je kind stuurt. Push moet ook op elk apparaat zelf aangezet worden, bij “Meldingsinstellingen”. Andere ouders of voogden van je kind kunnen dit ook wijzigen.",
+  "notification-settings.by-guardian": "Een ouder of voogd kiest waarvan je meldingen krijgt. Je kunt push op dit apparaat zelf aan- of uitzetten.",
+  "notification-settings.push-unavailable-child": "Pushmeldingen zijn niet ingesteld op deze server. Je vindt je meldingen in de app."
 }

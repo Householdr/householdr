@@ -5709,5 +5709,25 @@
   "security.children-intro": {
     "note": "On the security page of a guardian, above the link to children.title. Also advice after a recovery.",
     "needsReview": ["nl"]
+  },
+  "children.notifications-page-title": {
+    "note": "Page title of the page where a guardian chooses a child's notifications.",
+    "needsReview": ["nl"]
+  },
+  "children.notifications-title": {
+    "note": "Heading of that page; {name} is the child.",
+    "needsReview": ["nl"]
+  },
+  "children.notifications-intro": {
+    "note": "Above the choices. The quoted words are those of notification-settings.title.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.by-guardian": {
+    "note": "In place of the choices, on a child's own notification settings. A child reads it: short, simple words.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.push-unavailable-child": {
+    "note": "As notification-settings.push-unavailable, for a child, who gets no e-mail.",
+    "needsReview": ["nl"]
   }
 }

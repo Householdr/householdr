@@ -37,6 +37,8 @@ const matrix: Record<AccountAction, Record<Who, string>> = {
   'account.details': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
   // ADR-0014 §3, ADR-0010 §7.
   'account.notifications': { guardian: 'Y.Y.', pendingGuardian: 'Y...', stranger: 'Y...' },
+  // On the device in hand, a child's too (ADR-0014 §3, clarification).
+  'device.push': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
   // Not a managed account's, by anyone (ADR-0012 §6, clarification).
   'account.export': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
   // ADR-0012 §6, ADR-0010 §10.
@@ -58,12 +60,17 @@ describe('canForAccount (ADR-0017 §2, ADR-0010 §9)', () => {
     });
   }
 
-  it("leaves a managed account's own settings and data to its guardians, but its name and passkeys to the child", () => {
+  it("leaves a managed account's own settings and data to its guardians, but its name, passkeys and push on a device to the child", () => {
     const child: SignedIn = { account: 'managed', twoFactor: false };
     const own: Account = { id: 'managed', managed: true, guardians: ['g'] };
     const allowed = (Object.keys(matrix) as AccountAction[]).filter((action) =>
       canForAccount(child, action, own),
     );
-    expect(allowed).toEqual(['account.sessions', 'account.passkeys', 'account.details']);
+    expect(allowed).toEqual([
+      'account.sessions',
+      'account.passkeys',
+      'account.details',
+      'device.push',
+    ]);
   });
 });
