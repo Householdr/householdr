@@ -70,12 +70,16 @@
     if (passkey.problem.error === 'unsure') return m['reset.passkey-unsure']();
     return passkeyCodeProblem ?? m['reset.passkey-not-added']();
   });
+  /** What a browser that can't make a passkey says about them. */
+  const unsupported = $derived(
+    data.first ? m['reset.first-passkey-unsupported']() : m['reset.passkey-unsupported'](),
+  );
   // Not again once the server took one, while only the passkey is left to make.
   const passkeyAsksCode = $derived(!passkey.started && (asksCode || passkey.codeAsked));
 </script>
 
 <svelte:head>
-  <title>{m['reset.page-title']()}</title>
+  <title>{data.first ? m['reset.first-page-title']() : m['reset.page-title']()}</title>
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 px-4 py-12">
@@ -86,13 +90,19 @@
       next={{ href: made.href, text: m['recovery-codes.continue']() }}
     />
   {:else}
-    <h1 class="text-2xl font-semibold">{m['reset.title']()}</h1>
+    <h1 class="text-2xl font-semibold">
+      {data.first ? m['reset.first-title']() : m['reset.title']()}
+    </h1>
 
     {#if expired}
       <p>{m['reset.expired']()}</p>
       <p><a href={resolve('/forgot-password')} class="underline">{m['reset.ask-again']()}</a></p>
     {:else}
       <p class="wrap-break-word">{m['reset.account']({ email: data.account ?? '' })}</p>
+      {#if data.first}
+        <!-- A child who just took the account over (ADR-0010 §7). -->
+        <p>{m['reset.first-intro']()}</p>
+      {/if}
       {#if data.undoes}
         <p>{m['reset.undoes']()}</p>
       {/if}
@@ -164,10 +174,14 @@
           }}
         >
           <h2 id="new-passkey" class="text-lg font-semibold">{m['reset.passkey']()}</h2>
-          <p>
-            {m['reset.passkey-intro']()}
-            {#if !data.undoes}{m['reset.passkey-keeps']()}{/if}
-          </p>
+          {#if data.first}
+            <p>{m['reset.first-passkey-intro']()}</p>
+          {:else}
+            <p>
+              {m['reset.passkey-intro']()}
+              {#if !data.undoes}{m['reset.passkey-keeps']()}{/if}
+            </p>
+          {/if}
           {#key passkey.attempts}
             {#if passkeyProblem}
               <ErrorSummary
@@ -210,9 +224,9 @@
         </form>
       {:else if data.passkey}
         {#if passkey.supported === false}
-          <p class="border-t pt-6">{m['reset.passkey-unsupported']()}</p>
+          <p class="border-t pt-6">{unsupported}</p>
         {/if}
-        <noscript><p class="border-t pt-6">{m['reset.passkey-unsupported']()}</p></noscript>
+        <noscript><p class="border-t pt-6">{unsupported}</p></noscript>
       {/if}
     {/if}
   {/if}

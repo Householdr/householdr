@@ -410,14 +410,15 @@ export async function testAccounts(url: string) {
     /**
      * Makes the managed account of a child, Mia, guarded by the account at `guardian` (ADR-0010 §7),
      * with a passkey, and signs it in on a device named `browser` on Android for each of `browsers`.
+     * The child is born on `birthDate`, or under every consent age.
      */
-    addChildAccount: async (guardian: string, browsers: readonly string[]) => {
+    addChildAccount: async (guardian: string, browsers: readonly string[], birthDate?: string) => {
       const [account] = await db
         .select({ id: accounts.id })
         .from(accounts)
         .where(eq(accounts.email, guardian));
       if (!account) throw new Error('No such account');
-      const child = await managedTestAccount(db, { guardians: [account.id] });
+      const child = await managedTestAccount(db, { guardians: [account.id], birthDate });
       for (const browser of browsers) {
         const { session } = await testSessionOf(auth, child);
         await db

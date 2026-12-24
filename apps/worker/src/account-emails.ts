@@ -155,6 +155,16 @@ const notices = {
     m['email.device-approved.done'],
     m['email.device-approved.not-you'],
   ],
+  'child-took-over': [
+    m['email.child-took-over.subject'],
+    m['email.child-took-over.done'],
+    m['email.child-took-over.not-you'],
+  ],
+  'child-removed': [
+    m['email.child-removed.subject'],
+    m['email.child-removed.done'],
+    m['email.child.stays'],
+  ],
 } as const;
 
 /**
@@ -186,11 +196,6 @@ const aboutChildren = {
   'child-unlinked': [
     m['email.child-unlinked.subject'],
     m['email.child-unlinked.done'],
-    m['email.child.stays'],
-  ],
-  'child-removed': [
-    m['email.child-removed.subject'],
-    m['email.child-removed.done'],
     m['email.child.stays'],
   ],
 } as const;
@@ -255,6 +260,9 @@ function content(email: AccountEmail, locale: Locale, contact: string | null): C
       notYou({}, say),
       ...(email.kind === 'email-changed' ? headsWayBack(email.account, contact, say) : []),
       ...(email.kind === 'account-unlinked' ? wayToOwnData(contact, say) : []),
+      ...(email.kind === 'child-took-over' && contact
+        ? [{ text: m['email.email-changed.report']({}, say), link: contact }]
+        : []),
     ],
   };
 }

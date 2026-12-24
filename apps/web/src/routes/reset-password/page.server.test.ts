@@ -155,18 +155,21 @@ describe('the new-password page (ADR-0010 §8)', () => {
       account: email,
       code: false,
       undoes: false,
+      first: false,
       passkey: false,
     });
     expect(await opened('not-a-token')).toEqual({
       account: null,
       code: false,
       undoes: false,
+      first: false,
       passkey: false,
     });
     expect(await opened(undefined)).toEqual({
       account: null,
       code: false,
       undoes: false,
+      first: false,
       passkey: false,
     });
     await submit(token, newPassword);
@@ -174,6 +177,7 @@ describe('the new-password page (ADR-0010 §8)', () => {
       account: null,
       code: false,
       undoes: false,
+      first: false,
       passkey: false,
     });
   });
@@ -184,6 +188,7 @@ describe('the new-password page (ADR-0010 §8)', () => {
       account: email,
       code: false,
       undoes: false,
+      first: false,
       passkey: true,
     });
     for (const off of ['sign-in', 'passkeys']) {
@@ -253,12 +258,14 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
       account: email,
       code: true,
       undoes: false,
+      first: false,
       passkey: false,
     });
     expect(await opened('not-a-token')).toEqual({
       account: null,
       code: false,
       undoes: false,
+      first: false,
       passkey: false,
     });
   });
@@ -283,6 +290,7 @@ describe('the new-password page with two-factor on (ADR-0010 §8)', () => {
       account: email,
       code: true,
       undoes: false,
+      first: false,
       passkey: false,
     });
     // The old password is still the one: it gets as far as the code.

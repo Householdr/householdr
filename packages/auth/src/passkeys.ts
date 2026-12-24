@@ -102,10 +102,10 @@ export async function confirmWithPassword(
 
 /**
  * Whether this device signed in to a managed account in the last 10 minutes, by a guardian's approval:
- * enough to add a passkey on it, as the child has no other factor to give there (ADR-0010 §7,
- * clarification).
+ * enough to add a passkey on it, or to ask to take the account over, as the child has no other factor
+ * to give there (ADR-0010 §7, clarifications).
  */
-async function approvedByGuardian(
+export async function approvedByGuardian(
   { db, clock }: Pick<PasskeysContext, 'db' | 'clock'>,
   session: Session,
 ): Promise<boolean> {

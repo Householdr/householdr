@@ -24,6 +24,7 @@
   let addHeading = $state<HTMLElement>();
   let passwordHeading = $state<HTMLElement>();
   let emailHeading = $state<HTMLElement>();
+  let takeOverHeading = $state<HTMLElement>();
   let twoFactorHeading = $state<HTMLElement>();
   let turnOffHeading = $state<HTMLElement>();
   let newCodesHeading = $state<HTMLElement>();
@@ -101,7 +102,7 @@
 
   /** Why no link went to the new address, in words (CODE-13). */
   const emailProblem = $derived.by(() => {
-    switch (form?.email) {
+    switch (form?.email ?? form?.takeOver) {
       case 'invalid':
         return m['sign-up.invalid']();
       case 'same':
@@ -114,8 +115,11 @@
   });
 
   /** The problem next to the address field, when the address is what's wrong (UI-10). */
-  const emailFieldProblem = $derived(form?.email === 'later' ? undefined : emailProblem);
+  const emailFieldProblem = $derived(
+    form?.email === 'later' || form?.takeOver === 'later' ? undefined : emailProblem,
+  );
   const emailFactor = $derived(factorProblemOf('email', { inline: true }));
+  const takeOverFactor = $derived(factorProblemOf('take-over', { inline: true }));
 
   /** Why the new password wasn't saved, in words, next to its field (CODE-13, UI-10). */
   const passwordProblem = $derived.by(() => {
@@ -365,6 +369,86 @@
         {/if}
         <Button type="submit">{m['security.confirm-submit']()}</Button>
       </form>
+    </section>
+  {/if}
+
+  {#if data.takeOver}
+    <!-- A child of the consent age makes a managed account their own (ADR-0010 §7). -->
+    <section aria-labelledby="take-over" class="flex flex-col gap-4">
+      <h2 id="take-over" tabindex="-1" bind:this={takeOverHeading} class="text-lg font-semibold">
+        {m['take-over.title']()}
+      </h2>
+      <p>{m['take-over.intro']()}</p>
+      {#key form}
+        {#key passkeys.attempts}
+          {#if emailProblem}
+            <ErrorSummary
+              heading={m['security.email-failed']()}
+              message={emailProblem}
+              fields={emailFieldProblem
+                ? [{ id: 'take-over-email', problem: emailFieldProblem }]
+                : []}
+            />
+          {:else if takeOverFactor}
+            <ErrorSummary heading={m['security.email-failed']()} message={takeOverFactor.message} />
+          {/if}
+        {/key}
+      {/key}
+      {#if data.takeOver.approved || data.factor.passkey}
+        <form
+          method="POST"
+          action="?/takeOver"
+          use:enhance={afterChange(() => takeOverHeading)}
+          class="flex flex-col gap-4"
+        >
+          <div class="flex flex-col gap-2">
+            <Label for="take-over-email">{m['take-over.email']()}</Label>
+            <Input
+              id="take-over-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              required
+              maxlength={254}
+              value={form?.typed ?? ''}
+              aria-invalid={emailFieldProblem ? true : undefined}
+              aria-describedby={emailFieldProblem
+                ? 'take-over-hint take-over-problem'
+                : 'take-over-hint'}
+            />
+            <p id="take-over-hint" class="text-sm text-muted-foreground">
+              {m['take-over.hint']()}
+            </p>
+            <FieldProblem id="take-over-problem" problem={emailFieldProblem} />
+          </div>
+          {#if data.takeOver.approved}
+            <Button type="submit" class="self-start">{m['security.change-email']()}</Button>
+          {:else}
+            <FactorFields
+              id="take-over-factor"
+              password={false}
+              code={false}
+              passkey={withPasskey}
+              submit={m['security.change-email']()}
+              onpasskey={confirmWith('take-over')}
+              problem={takeOverFactor?.message}
+            />
+          {/if}
+        </form>
+      {/if}
+      {#if !data.takeOver.approved}
+        <!-- The other way to say it's them, and the only one without a passkey (ADR-0010 §7). -->
+        <p>{m['take-over.ask']()}</p>
+        <a
+          href={resolve('/sign-in/device?child')}
+          class="flex min-h-11 items-center self-start underline underline-offset-4"
+        >
+          {m['device.child-title']()}
+        </a>
+      {/if}
+      <p role="status" class="wrap-break-word">
+        {form?.takeOver === 'sent' ? m['take-over.sent']({ email: form.to }) : ''}
+      </p>
     </section>
   {/if}
 

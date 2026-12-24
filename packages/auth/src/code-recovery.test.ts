@@ -3,6 +3,7 @@ import { recordingLogger } from '@householdr/application/testing';
 import {
   accountEmails,
   accounts,
+  credentials,
   knownBrowsers,
   passkeys,
   rateLimits,
@@ -87,6 +88,18 @@ const tokenFor = async (email: string, code = '') => {
   return result.token;
 };
 
+/** Adds a passkey with `token`, as the page does. */
+const recoverHere = async (token: string) => {
+  const started = await recoveryPasskeyOptions(context, token, {});
+  if (!started.ok) throw new Error(started.error);
+  const response = testAuthenticator().register(
+    started.options as Parameters<TestAuthenticator['register']>[0],
+    site,
+  );
+  const headers = headersWith(...started.cookies);
+  return recoverWithPasskey(context, token, headers, { response }, client);
+};
+
 /** How the account stands: its sessions, passkeys and codes, and the e-mails waiting for it. */
 const standing = async (id: string) => {
   const { db } = context;
@@ -156,14 +169,7 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     await context.db.delete(accountEmails).where(eq(accountEmails.accountId, id));
     const token = await tokenFor(email, await lastTestRecoveryCode(context, id, codes));
     expect(await recoversPasskey(context, token)).toBe(true);
-    const started = await recoveryPasskeyOptions(context, token, {});
-    if (!started.ok) throw new Error(started.error);
-    const response = testAuthenticator().register(
-      started.options as Parameters<TestAuthenticator['register']>[0],
-      site,
-    );
-    const headers = headersWith(...started.cookies);
-    const added = await recoverWithPasskey(context, token, headers, { response }, client);
+    const added = await recoverHere(token);
     if (!added.ok) throw new Error(added.error);
     // It was the last one, so there are ten new ones.
     expect(added.recoveryCodes).toHaveLength(10);
@@ -184,6 +190,20 @@ describe('getting back in with a recovery code (ADR-0030 §1)', () => {
     expect(await standing(id)).toMatchObject({
       emails: ['recovery-codes-changed', 'recovered-with-code'],
     });
+  });
+
+  it('leaves the other codes of an account without a way in, with a password or a passkey (§2)', async () => {
+    for (const way of ['password', 'passkey'] as const) {
+      const { id, email, codes } = await person();
+      await context.db.delete(credentials).where(eq(credentials.userId, id));
+      const token = await tokenFor(email, codes[0]);
+      const made =
+        way === 'password'
+          ? await setNewPassword(context, { token, password: newPassword }, client)
+          : await recoverHere(token);
+      expect(made).toEqual({ ok: true });
+      expect(await standing(id)).toMatchObject({ codes: 9, emails: ['recovered-with-code'] });
+    }
   });
 
   it('uses a code once when it got in twice, and changes nothing the second time', async () => {

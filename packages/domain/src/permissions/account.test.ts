@@ -33,6 +33,8 @@ const matrix: Record<AccountAction, Record<Who, string>> = {
   'account.passkeys': { guardian: 'Y.Y.', pendingGuardian: 'Y...', stranger: 'Y...' },
   // Nobody changes another account's sign-in (ADR-0018 §2).
   'account.signIn': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
+  // Only the child takes over their managed account, never a guardian (ADR-0010 §7).
+  'account.takeOver': { guardian: '....', pendingGuardian: '....', stranger: '....' },
   // Only the person corrects their own name and culture, a child too (ADR-0012 §6).
   'account.details': { guardian: 'Y...', pendingGuardian: 'Y...', stranger: 'Y...' },
   // ADR-0014 §3, ADR-0010 §7.
@@ -60,7 +62,7 @@ describe('canForAccount (ADR-0017 §2, ADR-0010 §9)', () => {
     });
   }
 
-  it("leaves a managed account's own settings and data to its guardians, but its name, passkeys and push on a device to the child", () => {
+  it("leaves a managed account's own settings and data to its guardians, but its name, passkeys, push on a device and taking it over to the child", () => {
     const child: SignedIn = { account: 'managed', twoFactor: false };
     const own: Account = { id: 'managed', managed: true, guardians: ['g'] };
     const allowed = (Object.keys(matrix) as AccountAction[]).filter((action) =>
@@ -69,6 +71,7 @@ describe('canForAccount (ADR-0017 §2, ADR-0010 §9)', () => {
     expect(allowed).toEqual([
       'account.sessions',
       'account.passkeys',
+      'account.takeOver',
       'account.details',
       'device.push',
     ]);

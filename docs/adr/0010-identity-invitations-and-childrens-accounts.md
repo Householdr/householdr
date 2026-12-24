@@ -346,9 +346,9 @@ A child can take part in three ways, in increasing independence:
   > when it was last used: that would show when the child was online
   > ([ADR-0018](0018-household-safety.md) §3).
 
-  > **Not built yet (2026-12-24):** an **own account** for a child from the consent age: an invitation
-  > for a child (§5), and taking over a managed account (below). Until then, such a child has a profile
-  > only, which the app tells their guardian, or keeps the managed account they had.
+  > **Not built yet (2026-12-24):** an **invitation** for a child from the consent age (§5). Until then,
+  > such a child without an account has a profile only, which the app tells their guardian. A child
+  > can't **delete their own account** (§10) in the app yet either.
 
 - A **family device** (a shared tablet) can hold the sessions of several children; switching between
   them is a tap. By approving a shared device, the guardian accepts that the children on it can open
@@ -376,6 +376,31 @@ A child can take part in three ways, in increasing independence:
 - **Taking over the account** is the child's choice once they reach the consent age: they add and
   verify an e-mail address, and can add a password. Guardians are told, and can no longer approve
   devices for the account. Nothing in the household changes.
+
+  > **Clarification (2026-12-24):** the child asks for it on the account's security page, from the
+  > highest consent age of the countries of their households (§9). They type their own address, and
+  > show it's them as for adding a passkey: with one of the account's passkeys, or within 10 minutes
+  > of a guardian's approval of the device. The address gets the link every new address gets (§2),
+  > with the same answer for one that has an account. A page then says what changes, and a button does
+  > it, if everything still holds:
+  >
+  > - The address becomes the account's, and the guardians no longer run it. Each gets an e-mail that
+  >   says what changed, without the address ([ADR-0014](0014-notifications-and-reminders.md) §2).
+  >   They stay the guardians of the child's **profiles** (§10, clarification).
+  > - **Every session ends and every passkey goes.** The child then makes one new way to sign in, a
+  >   passkey or a password, as with a reset link (§8), and gets **ten recovery codes** with it, as
+  >   the guardians are no longer the way back ([ADR-0030](0030-recovery-codes-for-every-account.md)
+  >   §1).
+  > - The child accepts the instance's **terms**, as someone who joins by an invitation does (§1).
+  > - The page says that the **heads** of the household see the address, as they do every member's
+  >   ([ADR-0012](0012-privacy-and-data-protection.md) §3).
+  > - The notification choices stay as they were, now the child's to change; what only heads get
+  >   follows an adult's defaults. The consent records and the birth date stay as well.
+  >
+  > The account stays a child's while it has a birth date: it can't start a household (§1), nor accept
+  > an invitation to an **adult's** profile (§5). When a head removes the child from a household, the
+  > guardians of the **profile** are told (§10).
+
 - At **18**, the member's role changes from `child` to `adult` in each household, and heads are told.
   Their share has already reached 1.0 on the age curve
   ([ADR-0001](0001-domain-model-and-weekly-allocation.md) §4).
@@ -401,6 +426,9 @@ A child can take part in three ways, in increasing independence:
 > since the app can't tell which passkey was on the lost device. The e-mail about the recovery says
 > that they still work. The e-mail and the sign-in page both say how to remove a lost device's
 > passkey on the security page.
+
+> **Clarification (2026-12-24):** it also registers one for an account with **no way to sign in**,
+> neither a passkey nor a password, as a child has right after taking over their account (§7).
 
 ### 9. Guardians and parental consent
 

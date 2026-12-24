@@ -11,6 +11,7 @@ import {
   channelChoices,
   channelsWith,
   defaultPreferences,
+  managedCategories,
   managedChannelChoices,
   managedPreferences,
   type ChannelChoice,
@@ -43,6 +44,9 @@ const timeOfDay = v.pipe(
   v.regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   v.transform((time) => Temporal.PlainTime.from(time)),
 );
+
+/** A time of day as it is stored. */
+const toTheMinute = (time: Temporal.PlainTime) => time.toString({ smallestUnit: 'minute' });
 
 /** What saving the preferences sends (CODE-12), with these choices: quiet hours that can be kept. */
 const changedWith = (
@@ -131,6 +135,29 @@ export async function savedOf(
   };
 }
 
+/**
+ * Writes what a managed account gets notifications of, as it stands, inside `tx`: once its child
+ * takes it over, other defaults apply to what it doesn't have (ADR-0014 §3). They do to what only
+ * heads get, which a child never chose or got. Its caller holds the account.
+ */
+export async function keepPreferences(tx: Transaction, account: string) {
+  const { channels: all, quietHours, emailFallback } = await savedOf(tx, account);
+  const channels = Object.fromEntries(
+    managedCategories.map((category) => [category, all[category]]),
+  );
+  await tx
+    .insert(notificationPreferences)
+    .values({
+      accountId: account,
+      channels,
+      quietStart: toTheMinute(quietHours.start),
+      quietEnd: toTheMinute(quietHours.end),
+      emailFallback,
+      version: 1,
+    })
+    .onConflictDoUpdate({ target: notificationPreferences.accountId, set: { channels } });
+}
+
 type NotificationPreferencesResult =
   { ok: true; preferences: SavedPreferences } | { ok: false; error: 'not-allowed' };
 
@@ -180,11 +207,10 @@ export async function changeNotificationPreferences(
       return { ok: false, error: 'invalid', fields: [...new Set(keys)] };
     }
     const { version, quietStart, quietEnd, emailFallback, ...channels } = parsed.output;
-    const minutes = (time: Temporal.PlainTime) => time.toString({ smallestUnit: 'minute' });
     const values = {
       channels,
-      quietStart: minutes(quietStart),
-      quietEnd: minutes(quietEnd),
+      quietStart: toTheMinute(quietStart),
+      quietEnd: toTheMinute(quietEnd),
       emailFallback,
     };
     const table = {

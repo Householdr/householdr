@@ -4,10 +4,12 @@ import {
   accountHasPassword,
   accountPasskeys,
   accountTwoFactor,
+  approvedByGuardian,
   changePassword,
   confirmAddingPasskey,
   confirmWithPassword,
   requestEmailChange,
+  requestTakeOver,
   finishTwoFactor,
   mayApproveDevices,
   offersTwoFactor,
@@ -32,6 +34,7 @@ import { factorFailed, factorOf, factorProblem } from '#lib/server/factor.js';
 import { passkeysSession } from '#lib/server/passkeys.js';
 import { qrCode } from '#lib/server/qr-code.js';
 import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
+import { takesOver } from '#lib/server/take-over.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The page exists while sign-in's flag is on (CODE-20), for whoever is signed in. */
@@ -116,6 +119,11 @@ export const load = (async ({ locals, url }) => {
     // it signs in with, for password managers to save it under (UI-14); no address of a managed
     // account, which has neither (§7).
     password: { set: await accountHasPassword(context, session), address },
+    // A child of the consent age makes the account their own (§7), and says it's them with a passkey,
+    // unless a guardian approved this device just now.
+    takeOver: (await takesOver(locals, context, session))
+      ? { approved: await approvedByGuardian(context, session) }
+      : null,
     // Nothing about it for an account without a password, whose passkeys are two factors, nor where
     // the instance has no TOTP keys, unless it is on already (ADR-0017 §7).
     twoFactor: locals.flags['two-factor'] && (offered || twoFactor?.on) ? twoFactor : null,
@@ -208,6 +216,24 @@ export const actions = {
       return fail(status, { ...data, typed: kept });
     }
     return fail(result.error === 'later' ? 429 : 400, { email: result.error, typed: kept });
+  },
+  // Sends a link to the address a child takes the account over with (ADR-0010 §7), with the same
+  // answer for any address, as a change of it.
+  takeOver: async ({ locals, request, getClientAddress }) => {
+    const session = formSession(locals);
+    const context = await authContext();
+    if (!(await takesOver(locals, context, session))) error(403);
+    const form = await request.formData();
+    const typed = form.get('email');
+    const factor = factorOf(form, request, getClientAddress());
+    const result = await requestTakeOver(context, session, { email: typed }, factor);
+    if (result.ok) return { takeOver: 'sent' as const, to: result.email };
+    const kept = typeof typed === 'string' ? typed : '';
+    if (factorFailed(result)) {
+      const { status, data } = factorProblem('take-over', result, context.clock.now());
+      return fail(status, { ...data, typed: kept });
+    }
+    return fail(result.error === 'later' ? 429 : 400, { takeOver: result.error, typed: kept });
   },
   // Sets a new password, or a first one, with a factor (ADR-0010 §2, ADR-0028 §3). It never comes
   // back into the page (ADR-0011 §6, clarification).

@@ -22,6 +22,7 @@ const factorChanges = [
   'two-factor-on',
   'two-factor-off',
   'recovery-codes',
+  'take-over',
 ] as const;
 
 export type FactorChange = (typeof factorChanges)[number];
@@ -37,6 +38,12 @@ const waitingChanges: readonly FactorChange[] = [
 
 /** Those of passkeys, the only sign-in method a managed account has (ADR-0010 §7). */
 const passkeyChanges: readonly FactorChange[] = ['add-passkey', 'remove-passkey'];
+
+/** What an account has to be allowed to make `change` to itself (ADR-0017 §2). */
+function actionOf(change: FactorChange) {
+  if (change === 'take-over') return 'account.takeOver';
+  return passkeyChanges.includes(change) ? 'account.passkeys' : 'account.signIn';
+}
 
 /** What a change's request carries to show it comes from the account's holder (ADR-0028 §3). */
 export interface Factor {
@@ -133,7 +140,7 @@ export async function checkFactor(
   change: FactorChange,
   factor: Factor,
 ): Promise<{ ok: true } | FactorFailure> {
-  const action = passkeyChanges.includes(change) ? 'account.passkeys' : 'account.signIn';
+  const action = actionOf(change);
   if (!(await canForOwnAccount(context.db, session.accountId, action))) {
     return { ok: false, error: 'not-allowed' };
   }
