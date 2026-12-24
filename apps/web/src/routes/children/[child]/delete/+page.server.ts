@@ -16,6 +16,9 @@ const guarded = async (
   child: string,
 ) => (await managedChildrenOf(context, account)).find(({ id }) => id === child);
 
+/** What the page says of each refusal. */
+const refusals = { guarded: 'all-agree', suspended: 'by-operator' } as const;
+
 /** What deleting the child's account does, for their guardian to read first (ADR-0033). */
 export const load = (async ({ locals, params }) => {
   const { context, session, account } = await guardian(locals);
@@ -27,7 +30,8 @@ export const load = (async ({ locals, params }) => {
   if (!result.ok) {
     // Without two factors, or after a recovery: the page of their children says so.
     if (result.error === 'not-allowed') redirect(303, '/children');
-    return { name, refused: result.error };
+    // The page doesn't say why only the operator can, and neither does its data.
+    return { name, refused: refusals[result.error] };
   }
   const { profiles, unguardedElsewhere, confirm, expected } = result;
   // The guardian who asks is in each of these, so none is without one.

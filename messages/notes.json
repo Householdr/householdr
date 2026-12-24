@@ -6826,12 +6826,12 @@
     "note": "A warning, which stops nothing: once, for all households the guardian isn't in together. The page doesn't name them (ADR-0018 §6).",
     "needsReview": ["nl"]
   },
-  "child-deletion.guarded": {
+  "child-deletion.all-agree": {
     "note": "In place of the form when the child's account has more than one guardian (ADR-0033).",
     "needsReview": ["nl"]
   },
-  "child-deletion.suspended": {
-    "note": "In place of the form while the child's account is suspended (ADR-0018 §2). It doesn't say why.",
+  "child-deletion.by-operator": {
+    "note": "In place of the form when only the operator can delete the child's account (ADR-0018 §2). It doesn't say why.",
     "needsReview": ["nl"]
   },
   "child-deletion.changed": {

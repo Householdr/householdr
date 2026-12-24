@@ -163,7 +163,7 @@ describe('deleting a child’s account', () => {
        values ($1, 'taken-over', '1', now())`,
       [child],
     );
-    expect(await given(load, robin, child)).toEqual({ name: 'Mia', refused: 'suspended' });
+    expect(await given(load, robin, child)).toEqual({ name: 'Mia', refused: 'by-operator' });
     const input = { expected: '', shownAgain: '2' };
     expect(await given(erase, robin, child, input)).toBe(`/children/${child}/delete`);
     expect(await isThere(robin, child)).toBe(true);
@@ -174,7 +174,7 @@ describe('deleting a child’s account', () => {
     const child = await mia(robin, sam);
     const own = `/children/${child}/delete`;
     const input = { expected: '', shownAgain: '2' };
-    expect(await given(load, robin, child)).toEqual({ name: 'Mia', refused: 'guarded' });
+    expect(await given(load, robin, child)).toEqual({ name: 'Mia', refused: 'all-agree' });
     expect(await given(erase, robin, child, input)).toBe(own);
     expect(await isThere(robin, child)).toBe(true);
 

@@ -323,10 +323,10 @@ class Refused extends Error {
  * (ADR-0010 §10, ADR-0012 §6, ADR-0008 §9, clarifications). Each of its memberships ends as leaving
  * does (`endOwnMembership`), but a child's profile stays, without it, and its guardians there keep
  * guarding that. Its guardianships end, and the consents it gave keep the person's name and e-mail
- * address instead of the account (ADR-0012 §2, clarification). The households keep their records, under the choice made here for those it is in, and before for those it had left; where
- * that is "Former member", the name goes too. Nothing
- * is logged, nobody gets an e-mail, and only heads are told, in the app, that a member left. Sent
- * twice, it goes through twice (CODE-19).
+ * address instead of the account (ADR-0012 §2, clarification). The households keep their records,
+ * under the choice made here for those it is in, and before for those it had left; where that is
+ * "Former member", the name goes too. Nothing is logged, nobody gets an e-mail, and only heads are
+ * told, in the app, that a member left. Sent twice, it goes through twice (CODE-19).
  *
  * It takes the households first, one after another by id, each as its planning lock does (`planningOf`),
  * and then the account, as everything that needs both does. Nothing others do at the same time may

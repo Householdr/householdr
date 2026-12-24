@@ -441,7 +441,9 @@ profile in another household and other children have rows of their own.
 ### When the child has an account
 
 A child with a device of their own can have an account, which their guardians run. Move the guardianship
-of **both**: each profile, as above, and the account. This lists the accounts someone guards:
+of **both**: each profile, as above, and the account. When the account is deleted, whoever guards it
+guards the child's profile too, in each household they are a member of. This lists the accounts someone
+guards:
 
 ```sh
 docker compose exec postgres psql --username postgres --dbname householdr --command "

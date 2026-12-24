@@ -20,8 +20,10 @@
 <main class="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-12">
   <h1 class="text-2xl font-semibold wrap-anywhere">{m['child-deletion.title']({ name })}</h1>
 
-  {#if data.refused}
-    <p>{m[`child-deletion.${data.refused}`]()}</p>
+  {#if data.refused === 'all-agree'}
+    <p>{m['child-deletion.all-agree']()}</p>
+  {:else if data.refused === 'by-operator'}
+    <p>{m['child-deletion.by-operator']()}</p>
   {:else}
     <!-- A new summary for every attempt, so it takes the focus again. -->
     {#key form}
