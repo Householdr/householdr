@@ -9,12 +9,14 @@ import { workQueues } from './index';
 vi.mock('@householdr/application', async (original) => ({
   ...(await original<typeof import('@householdr/application')>()),
   deleteExpiredConsents: vi.fn(() => Promise.reject(new Error('unexpected'))),
+  deleteExpiredExports: vi.fn(() => Promise.reject(new Error('unexpected'))),
   deleteExpiredInvitations: vi.fn(() => Promise.resolve(2)),
   deleteFormerNames: vi.fn(() => Promise.resolve(3)),
   deleteExpiredUnsubscribeLinks: vi.fn(() => Promise.resolve(4)),
 }));
 vi.mock('@householdr/auth', async (original) => ({
   ...(await original<typeof import('@householdr/auth')>()),
+  deleteExpiredLinks: vi.fn(() => Promise.reject(new Error('unexpected'))),
   deleteExpiredSessions: vi.fn(() => Promise.resolve(5)),
   deleteForgottenCounts: vi.fn(() => Promise.resolve(6)),
 }));
@@ -47,7 +49,7 @@ it('deletes what expired in the jobs of its schedule, and logs only how many', a
         .filter(({ event }) => String(event).endsWith('.deleted'))
         .map(({ event, count }) => `${String(event)} ${String(count)}`)
         .sort();
-    // The first part of one job fails, which keeps none of its others from running.
+    // The first part of each job fails, which keeps none of its others from running.
     await expect
       .poll(deleted, { timeout: 4_000 })
       .toEqual([

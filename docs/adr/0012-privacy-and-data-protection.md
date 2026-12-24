@@ -408,8 +408,10 @@ by the fewest people possible, and every such access is logged with its reason.
 > once no account can change that any more: at once when their account is deleted (§6), and otherwise
 > within a day. Until then it stays, as the choice stays theirs
 > ([ADR-0018](0018-household-safety.md) §2, clarification). A profile that never had an account keeps
-> its name until a head deletes it (§6, clarification). Without its name a profile counts as deleted for
-> a **consent record** about it, which then keeps the name, and its year starts.
+> its name until a head deletes it (§6, clarification). With the name goes what deleting a profile
+> takes: a child's **birth date** and guardians, their notifications, and the shares kept for them once
+> the weeks they were in are settled. A **consent record** about them then keeps the name and birth
+> date, and its year starts.
 
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 

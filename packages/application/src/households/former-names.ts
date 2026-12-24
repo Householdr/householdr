@@ -3,25 +3,24 @@ import {
   households,
   inHousehold,
   members,
-  nextVersion,
   openHouseholds,
-  profileGuardians,
   type Transaction,
 } from '@householdr/db';
 import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm';
+import { planningOf } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
+import { shareColumns } from '../shares/member-share';
 import type { HouseholdsContext } from './context';
 import { eachHousehold } from './each-household';
-import { detachConsents } from './parental-consent';
+import { emptyProfile } from './empty-profile';
 
 /**
  * Deletes from household `householdId` the name of every former member who shows as "Former member"
- * and whom nobody can show by name any more: they had an account, and none is kept that could change
- * the choice (ADR-0012 §5, ADR-0018 §2, clarifications). One who never had an account keeps it until
- * a head deletes the profile (ADR-0012 §6, clarification). Without its name a profile counts as
- * deleted, so a consent record about it is detached with the name, and its year starts, and a child's
- * guardians have nothing left to guard. Returns how many names went. Its caller holds the household,
- * as its lock comes before a member's.
+ * and whom nobody can show by name any more, with all else the profile says about them
+ * (`emptyProfile`): they had an account, and none is kept that could change the choice (ADR-0012 §5,
+ * ADR-0018 §2, clarifications). One who never had an account keeps it until a head deletes the profile
+ * (ADR-0012 §6, clarification). Returns how many names went. Its caller holds the household's planning
+ * lock, which comes before a member's.
  */
 export async function forgetFormerNames(
   tx: Transaction,
@@ -29,7 +28,7 @@ export async function forgetFormerNames(
   householdId: string,
 ): Promise<number> {
   const forgotten = await tx
-    .select({ id: members.id })
+    .select(shareColumns)
     .from(members)
     .where(
       and(
@@ -41,14 +40,10 @@ export async function forgetFormerNames(
       ),
     )
     .for('update');
-  for (const { id } of forgotten) {
-    await detachConsents(tx, now, { householdId, memberId: id });
-    await tx
-      .update(members)
-      .set({ name: '', version: nextVersion(members) })
-      .where(eq(members.id, id));
-    await tx.delete(profileGuardians).where(eq(profileGuardians.memberId, id));
-  }
+  // The household may be gone since its caller listed it, and nobody is in it then.
+  if (forgotten.length === 0) return 0;
+  const planning = await planningOf(tx);
+  for (const row of forgotten) await emptyProfile(tx, { householdId, planning, now }, row);
   return forgotten.length;
 }
 

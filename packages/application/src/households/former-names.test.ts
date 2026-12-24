@@ -1,18 +1,24 @@
 import {
   accounts,
+  ledgerEntries,
   members,
   parentalConsents,
   profileGuardians,
+  shareChanges,
   type Database,
 } from '@householdr/db';
 import { testDatabase } from '@householdr/db/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { settlePlanWeek } from '../ledger/settle-plan-week';
+import { draftPlan } from '../plans/draft-plan';
+import { publishPlan } from '../plans/publish-plan';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
 import { recordingLogger } from '../testing';
 import { deleteClosedHouseholds } from './closed-households';
 import { closeHousehold } from './closing';
 import { deleteFormerNames } from './former-names';
+import { removeMember } from './remove-member';
 
 // The names of former members nobody can show by name any more (ADR-0012 §5, clarification), on a
 // real database (TEST-11). Deleting an account is tested in `delete-account.test.ts`.
@@ -77,7 +83,7 @@ describe('deleteFormerNames (ADR-0012 §5, clarification)', () => {
     expect(await deleteFormerNames(work(ash))).toBe(0);
   });
 
-  it('leaves a child’s name in their consent record, whose year starts, and ends its guardianship', async () => {
+  it('leaves a child’s name and birth date in their consent record only, whose year starts, and ends its guardianship', async () => {
     const h = await plannedHousehold(db);
     const [account] = await db
       .insert(accounts)
@@ -105,6 +111,9 @@ describe('deleteFormerNames (ADR-0012 §5, clarification)', () => {
     const consents = () => h.inIt((tx) => tx.select().from(parentalConsents));
     expect(await consents()).toMatchObject([consent]);
     expect(await h.inIt((tx) => tx.select().from(profileGuardians))).toEqual([]);
+    expect(
+      await h.inIt((tx) => tx.select().from(members).where(eq(members.id, memberId))),
+    ).toMatchObject([{ name: '', role: 'adult', birthDate: null, leftAt }]);
     // Nor does it keep the household from being deleted.
     await h.inIt((tx) => closeHousehold(tx, h.clock.now()));
     h.clock.advance({ hours: 14 * 24, seconds: 1 });
@@ -113,5 +122,34 @@ describe('deleteFormerNames (ADR-0012 §5, clarification)', () => {
       [],
     );
     expect(await consents()).toMatchObject([consent]);
+  });
+
+  it('settles the week a child was in with the share of their age (ADR-0002 §1)', async () => {
+    const week = '2026-10-05';
+    const h = await plannedHousehold(db, { started: week, startedNow: true });
+    const kim = await former(h, 'Kim', {
+      ...{ role: 'child', birthDate: '2016-03-01', leftAt: null },
+      joinedAt: new Date('2026-09-01T00:00:00Z'),
+    });
+    h.clock.advance({ hours: -3 * 24 });
+    await h.task('Dishes', 100, 'daily', week);
+    await draftPlan(h.head, { week });
+    await publishPlan(h.head, { week, version: (await h.plan(week))?.version });
+    h.clock.advance({ hours: 3 * 24 });
+    expect(await removeMember({ ...h.head, recentSignIn: true }, { member: kim })).toEqual({
+      ok: true,
+    });
+    expect(await deleteFormerNames(work(h))).toBe(1);
+    h.clock.advance({ hours: 5 * 24 });
+    await settlePlanWeek(h.scheduler, { week });
+    const entries = await h.inIt((tx) => tx.select().from(ledgerEntries));
+    // A child of ten has 49%, for the 82 of the week's 168 hours Kim was there.
+    const hours = 82 * 0.49;
+    expect(entries.find(({ memberId }) => memberId === kim)?.change).toBeCloseTo(
+      (-700 * hours) / (168 + 168 + hours),
+      6,
+    );
+    // Which tells their age no longer than that.
+    expect(await h.inIt((tx) => tx.select().from(shareChanges))).toEqual([]);
   });
 });
