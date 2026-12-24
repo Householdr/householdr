@@ -3,6 +3,8 @@ import {
   accountExport,
   accountNamed,
   deleteAccount,
+  guardianExport,
+  guardiansOf,
   leaveHousehold,
   leaveOptions,
   membership,
@@ -12,11 +14,12 @@ import {
 import { accountHouseholds, type Database } from '@householdr/db';
 import * as v from 'valibot';
 import { holdForDeletion } from './account-deletion';
-import { theAccount } from './suspension';
+import { isSuspended, theAccount } from './suspension';
 
 // What the operator does for someone whose account is suspended, once it is certain who asks: leave a
 // household, delete the account, or get its data (ADR-0018 §2, clarification), by the use cases the
-// app itself has for them. Anyone else does these in the app.
+// app itself has for them. Anyone else does these in the app, but for the data of a child's managed
+// account (ADR-0012 §6, clarification).
 
 interface RightsContext {
   db: Database;
@@ -144,13 +147,49 @@ export async function deleteForSuspended(
   return { ok: true, accountId: account.id, households, unguarded: page.children.length };
 }
 
-/** The data of the suspended account that `input` names, as *Download my data* holds it (ADR-0012 §6). */
-export async function exportForSuspended(
+/** Which guardian asks for a child's data, by the id of their account (CODE-12). */
+const asking = v.object({ guardian: v.optional(v.pipe(v.string(), v.uuid())) });
+
+type ExportRefusal =
+  | 'not-found'
+  /** Its holder downloads it in the app. */
+  | 'not-suspended'
+  /** A child's managed account, whose data goes to a guardian: the operator says which. */
+  | 'guardian-needed'
+  /** That account doesn't guard this one, or this isn't a managed account. */
+  | 'not-guardian'
+  /** That guardian's own account is suspended, and guards nobody meanwhile (ADR-0018 §8). */
+  | 'guardian-suspended';
+
+type ExportResult = { ok: true; data: object } | { ok: false; error: ExportRefusal };
+
+/**
+ * The data of the account that `input` names, which nobody downloads in the app now: of one that is
+ * suspended, as *Download my data* holds it (ADR-0012 §6); of a child's managed one, for the guardian
+ * `input` names, only what a guardian may see (§6, clarification). An adult whose account is still
+ * managed, as at 18 before it has an address of their own, has no guardians: it is theirs, whole.
+ */
+export async function exportByOperator(
   context: RightsContext & { templateName: TemplateName },
   input: unknown,
-) {
-  const account = await suspendedAccount(context.db, input);
-  if (!account.ok) return account;
-  const data = await accountExport(context, account.id);
-  return data ? { ok: true as const, data } : { ok: false as const, error: 'not-found' as const };
+): Promise<ExportResult> {
+  const named = v.safeParse(accountNamed, input);
+  const asked = v.safeParse(asking, input);
+  const account = named.success ? await theAccount(context.db, named.output) : undefined;
+  if (!account) return { ok: false, error: 'not-found' };
+  const guardian = asked.success ? asked.output.guardian : '';
+  const childs = account.managed && account.birthDate !== null;
+  if (childs && guardian === undefined) return { ok: false, error: 'guardian-needed' };
+  if (guardian !== undefined) {
+    const guardians = childs ? await guardiansOf(context.db, account.id) : [];
+    if (!guardians.includes(guardian)) return { ok: false, error: 'not-guardian' };
+    if (await isSuspended(context.db, guardian)) return { ok: false, error: 'guardian-suspended' };
+  } else if (!account.suspended && !account.managed) {
+    return { ok: false, error: 'not-suspended' };
+  }
+  const data =
+    guardian === undefined
+      ? await accountExport(context, account.id)
+      : await guardianExport(context, account.id, guardian);
+  return data ? { ok: true, data } : { ok: false, error: 'not-found' };
 }

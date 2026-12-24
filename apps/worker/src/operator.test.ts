@@ -84,6 +84,17 @@ describe('the operator’s commands', () => {
     expect(lines).toContain(`Only guardian of the accounts ${child}`);
   });
 
+  it('get a child’s data only for a guardian of theirs (ADR-0012 §6)', async () => {
+    const { id } = await head();
+    const child = await managedTestAccount(test.context.db, { guardians: [id] });
+    expect(await run(`data --account ${child}`)).toEqual({
+      ok: false,
+      lines: ['Refused: guardian-needed'],
+    });
+    const { lines } = await run(`data --account ${child} --guardian ${id}`);
+    expect(JSON.parse(lines.join('\n'))).toMatchObject({ account: { managed: true } });
+  });
+
   it('invite the head of a paused household again, and close one once confirmed (ADR-0030 §4)', async () => {
     const { email, household } = await head();
     const inviting = `invite-head --household ${household} --email ${email}`;

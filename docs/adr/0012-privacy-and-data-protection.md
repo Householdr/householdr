@@ -564,6 +564,19 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > guardian can ask the instance's operator for it, and a child who has taken the account over
 > downloads it. A guardian's own file names the children whose accounts they guard.
 
+> **Clarification (2026-12-24):** the file a guardian asks the operator for holds **what §3 lets a
+> guardian see**:
+>
+> - It has the child's name and birth date, their devices, and in the households **that guardian is a
+>   member of** the child's membership, share, availability, plans, completions, balance and activity.
+> - It leaves out what the child says in the comparison game or after a task, the estimates and the
+>   points of a task that follow from it, IP addresses, when a device was last used, and every other
+>   household. Of what the child did it gives the day, never the time.
+> - What is added to the child's own file later isn't in a guardian's until it is allowed here.
+> - Once the account is the child's own, only the child gets the file, whole. So does an adult whose
+>   account is still managed at 18 ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md)
+>   §7), from the operator.
+
 > **Clarification (2026-12-22):** **deleting a household** goes in steps:
 >
 > - Any head **starts** it from the household's settings. Until **every other head** has confirmed

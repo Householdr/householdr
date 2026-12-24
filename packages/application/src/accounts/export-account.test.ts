@@ -97,9 +97,9 @@ const inventory: Record<string, { in?: string; out: string; why: string }> = {
     why: 'an id, and how updates are made',
   },
   'auth.security_records': {
-    in: 'occurred_at ip_address browser system kind',
-    out: 'id account_id approved_by',
-    why: 'ids, the last of another person',
+    in: 'occurred_at ip_address browser system kind approved_by',
+    out: 'id account_id',
+    why: 'ids; of a guardian who approved a device, only the name',
   },
   'auth.known_browsers': {
     out: 'id account_id browser_hash used_at',
@@ -468,7 +468,13 @@ describe('the account in its export (ADR-0012 §6, clarification)', () => {
       ],
       signIns: [{ at: then, ipAddress: '192.0.2.1', ...device }],
       deviceApprovals: [
-        { at: then, ipAddress: '2001:db8::7', browser: 'Safari', system: 'iPadOS' },
+        {
+          at: then,
+          ipAddress: '2001:db8::7',
+          browser: 'Safari',
+          system: 'iPadOS',
+          approvedBy: null,
+        },
       ],
       notificationPreferences: {
         channels: expect.any(Object) as object,

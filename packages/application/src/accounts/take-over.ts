@@ -64,8 +64,8 @@ export async function lockHouseholdsOf(tx: Transaction, account: string) {
 }
 
 /** The guardians of the child's account `account`, by id (ADR-0010 §9). */
-export async function guardiansOf(tx: Transaction, account: string): Promise<string[]> {
-  const rows = await tx
+export async function guardiansOf(db: Database | Transaction, account: string): Promise<string[]> {
+  const rows = await db
     .select({ id: accountGuardians.guardianId })
     .from(accountGuardians)
     .where(eq(accountGuardians.childId, account));
