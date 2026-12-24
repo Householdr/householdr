@@ -163,7 +163,8 @@ account.
 > ([ADR-0029](0029-guardians-approve-changes-to-a-childs-profile.md)).
 
 > **Clarification (2026-12-23):** a one-off task the member added is something to keep too: the task
-> stays, and so does the record of who added it.
+> stays, and so does the record of who added it. The same goes for a task given to them in a draft
+> whose week is over, which isn't drafted again.
 
 ### 5. The household is away
 

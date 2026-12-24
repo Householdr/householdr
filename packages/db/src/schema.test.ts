@@ -237,6 +237,16 @@ describe('members', () => {
     );
   });
 
+  it('lets only a head who is still in the household agree to delete it (ADR-0012 §6)', async () => {
+    const agreedToDelete = true;
+    await addMember({ name: 'Sam', role: 'head', agreedToDelete });
+    const leftAt = new Date();
+    for (const other of [{ role: 'adult' as const }, { role: 'head' as const, leftAt }]) {
+      const refused = await refusal(addMember({ name: 'Sam', ...other, agreedToDelete }));
+      expect(refused).toBe('members_agreed_to_delete');
+    }
+  });
+
   it('needs a name and a known role', async () => {
     expect(await refusal(addMember({ name: '', role: 'adult' }))).toBe('members_name');
     // Only a deleted profile has no name: a former member who never shows under one (ADR-0012 §6).

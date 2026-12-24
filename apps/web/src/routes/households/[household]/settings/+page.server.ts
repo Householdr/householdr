@@ -22,7 +22,12 @@ export const load = (async ({ locals }) => {
   const result = await householdSettings(await settingsContext(locals));
   if (!result.ok) error(403);
   // The languages a household can have (ADR-0016 §1, §2).
-  return { settings: result.settings, languages: offeredLanguages };
+  return {
+    settings: result.settings,
+    languages: offeredLanguages,
+    // Deleting the household starts here once its flag is on (ADR-0012 §6, CODE-20).
+    mayDelete: locals.flags['household-deletion'],
+  };
 }) satisfies PageServerLoad;
 
 const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : '');

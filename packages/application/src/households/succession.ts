@@ -3,6 +3,7 @@ import { can, headCandidates, type Member } from '@householdr/domain';
 import { and, eq, ne, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { planningOf } from '../plans/planning';
+import { cancelDeletion } from './closing';
 import { isCurrentMember } from './former-members';
 import { becomeAdult, becomeHead } from './head-proposals';
 import type { HouseholdContext } from './context';
@@ -108,6 +109,8 @@ export async function answerHeadRole(
     const lastHead = await isLastHead(tx, named);
     const [next] = lastHead ? await successors(tx, { suspended: 'left out' }) : [];
     if (lastHead && !next) return { ok: false, error: 'only-adult' };
+    // Declining says nothing of closing the household, so it never does (ADR-0012 §6, clarification).
+    await cancelDeletion(tx);
     await becomeAdult(tx, self.id);
     if (next) await becomeHead(tx, next.id);
     return { ok: true };
