@@ -124,6 +124,9 @@ describe('inviting a child (ADR-0010 §1, §5)', () => {
       expect(await viewHousehold(one.head)).toMatchObject({
         members: [{ role: 'head' }, { id: one.mia, invitable }],
       });
+      expect(await viewHousehold({ ...one.head, children: false })).toMatchObject({
+        members: [{ role: 'head' }, { id: one.mia, invitable: false }],
+      });
     }
     const notFound = { ok: false, error: 'not-found' };
     expect(await invite(younger.head, { member: younger.mia })).toEqual(notFound);
@@ -183,6 +186,24 @@ describe('inviting a child (ADR-0010 §1, §5)', () => {
     expect(await acceptInvitation(h.head, mia, token, { created: true })).toMatchObject({
       ok: true,
     });
+  });
+
+  it('gives an adult’s account once the profile is an adult’s, and tells no guardian', async () => {
+    const h = await household();
+    const token = await linkFor(h);
+    // As turning 18, or a correction by a head, does.
+    await h.inIt(async (tx) => {
+      await tx.update(members).set({ role: 'adult', birthDate: null }).where(eq(members.id, h.mia));
+      await tx.delete(profileGuardians);
+    });
+    const mia = await newAccount();
+    expect(await acceptInvitation(h.head, mia, token, { created: true })).toMatchObject({
+      ok: true,
+    });
+    expect(await linked(h)).toBe(mia);
+    const [account] = await db.select().from(accounts).where(eq(accounts.id, mia));
+    expect(account?.birthDate).toBeNull();
+    expect(await mailsTo(h.account)).toEqual([]);
   });
 
   it('is for nobody else’s account (§5, clarification)', async () => {

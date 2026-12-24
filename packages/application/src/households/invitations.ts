@@ -31,7 +31,7 @@ import { endPause, passHeadRole } from './suspension';
 const linkLifetime = { hours: 7 * 24 } as const;
 
 /** Whether children are invited too, from the consent age: it has a release flag (CODE-20). */
-interface InvitingChildren {
+export interface InvitingChildren {
   children?: boolean;
 }
 

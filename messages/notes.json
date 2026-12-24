@@ -1151,7 +1151,7 @@
     "needsReview": ["nl"]
   },
   "invitation.not-allowed": {
-    "note": "Why accepting didn't work: the account's e-mail address isn't confirmed yet.",
+    "note": "Why accepting didn't work: the reader is a child whose guardians manage their account, so it has no address of its own (ADR-0010 §7). take-over.title is the heading on the security page.",
     "needsReview": ["nl"]
   },
   "invitation.for-an-adult": {

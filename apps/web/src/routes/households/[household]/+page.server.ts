@@ -40,7 +40,8 @@ const memberIn = async (request: Request) => {
  */
 export const load = (async ({ locals, url }) => {
   const context = await householdContext(locals);
-  const result = await viewHousehold(context);
+  const children = locals.flags['children-accounts'];
+  const result = await viewHousehold({ ...context, children });
   if (!result.ok) error(403);
   const now = context.clock.now();
   const { firstPlan } = result;
@@ -48,7 +49,6 @@ export const load = (async ({ locals, url }) => {
     name: result.name,
     members: result.members.map(({ invitationExpiresAt, ...member }) => ({
       ...member,
-      invitable: member.invitable && (member.role !== 'child' || locals.flags['children-accounts']),
       invitationDaysLeft: invitationExpiresAt ? daysUntil(now, invitationExpiresAt) : null,
     })),
     mayAddMembers: result.mayAddMembers,

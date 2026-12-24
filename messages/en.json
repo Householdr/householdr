@@ -372,7 +372,7 @@
   "invitation.accept": "Join the household",
   "invitation.failed": "Joining didn’t work",
   "invitation.member": "You’re already a member of {household}.",
-  "invitation.not-allowed": "Confirm your e-mail address first: joining a household needs it.",
+  "invitation.not-allowed": "Your parents or guardians still manage this account. Once you’re old enough, make it your own on the security page, then open this link again.",
   "invitation.for-an-adult": "This invitation is for an adult, and your account is a child’s. Ask whoever invited you to check your profile in their household.",
   "invitation.for-a-child": "This invitation is for {profile}, to join with an account of their own. Open the link on {profile}’s own device.",
   "invitation.birth-date": "The birth date of your account isn’t the one in this household. Ask a head of the household to check it there.",
@@ -1995,5 +1995,5 @@
   "reset.first-passkey-unsupported": "This browser can’t make a passkey. Choose a password instead.",
   "email.child-took-over.subject": "Your child now runs their own Householdr account",
   "email.child-took-over.done": "Your child now has a Householdr account of their own, with their own e-mail address. They look after its devices, passkeys and notifications themselves, so you can’t approve devices for it or see them.",
-  "email.child-took-over.not-you": "Ask your child whether they did this. If they didn’t, tell whoever runs this Householdr right away."
+  "email.child-took-over.not-you": "Ask your child whether they did this. If they didn’t, ask a head of the household to unlink the account, and tell whoever runs this Householdr right away."
 }

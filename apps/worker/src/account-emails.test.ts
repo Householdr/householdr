@@ -148,6 +148,7 @@ describe('the e-mails to a child’s guardians (ADR-0014 §2, ADR-0018 §6)', ()
     expect(text).toContain(
       'now has a Householdr account of their own, with their own e-mail address',
     );
+    expect(text).toContain('ask a head of the household to unlink the account');
     expect(text).toContain('tell whoever runs this Householdr right away');
     expect(html).toContain(`<a href="${contact}">Report it</a>`);
     expect(written({ kind: 'child-took-over', to }).html).not.toContain('<a ');

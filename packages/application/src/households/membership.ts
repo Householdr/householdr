@@ -29,7 +29,7 @@ import { planningOf, type Planning } from '../plans/planning';
 import type { Clock } from '../ports';
 import type { HouseholdContext, HouseholdsContext } from './context';
 import { isCurrentMember } from './former-members';
-import { isInvitable } from './invitations';
+import { isInvitable, type InvitingChildren } from './invitations';
 import { hasHeadPowers, signInMethods } from './sign-in-methods';
 import { isLastHead, successors } from './succession';
 
@@ -249,7 +249,9 @@ const roleOrder: Record<Role, number> = { head: 0, adult: 1, child: 2 };
  * The household's name and its members, heads first, then adults and children, each by name
  * (ADR-0007 §1, ADR-0018 §3).
  */
-export async function viewHousehold(context: HouseholdContext): Promise<ViewHouseholdResult> {
+export async function viewHousehold(
+  context: HouseholdContext & InvitingChildren,
+): Promise<ViewHouseholdResult> {
   if (!can(context.member, { action: 'household.view' }))
     return { ok: false, error: 'not-allowed' };
   return inHousehold(context.db, context.householdId, async (tx) => {
@@ -291,10 +293,7 @@ export async function viewHousehold(context: HouseholdContext): Promise<ViewHous
             ? { name: row.accountName, email: row.email }
             : null
           : null;
-      const invitable =
-        mayInvite &&
-        !hasAccount &&
-        isInvitable({ clock: context.clock, children: true }, { ...household, ...row });
+      const invitable = mayInvite && !hasAccount && isInvitable(context, { ...household, ...row });
       const expiresAt =
         invitable && row.invitationExpiresAt
           ? Temporal.Instant.fromEpochMilliseconds(row.invitationExpiresAt.getTime())
