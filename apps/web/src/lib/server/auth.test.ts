@@ -77,9 +77,9 @@ describe('authContext (ADR-0008 §13)', () => {
         vi.resetModules();
         const app = await import('./auth');
         const context = await app.authContext({ ...settings, BREACHED_PASSWORD_CHECK: setting });
-        expect(context.checkBreach !== undefined).toBe(looksUp);
         await context.queue.stop();
         await context.db.$client.end();
+        expect(context.checkBreach !== undefined).toBe(looksUp);
       }
     } finally {
       await close();

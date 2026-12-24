@@ -384,7 +384,7 @@ describe('the guard (ADR-0017 §2)', () => {
     // Every folder of the routes with a page or an endpoint, so a new one is asked for too.
     const routes = readdirSync(new URL('./routes', import.meta.url), { recursive: true })
       .map((file) => `/${String(file)}`)
-      .filter((file) => /\/\+(page|server)\.[^/]*$/.test(file))
+      .filter((file) => /\/\+(page|server)[@.][^/]*$/.test(file))
       .map((file) => file.replace(/\/\+[^/]*$/, '') || '/');
     expect(routes).toEqual(expect.arrayContaining(open));
     for (const route of routes) {
