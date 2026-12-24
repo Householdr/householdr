@@ -11,6 +11,7 @@ import {
 import { can, householdDate, isAdultOn, type Member, type Role } from '@householdr/domain';
 import { and, eq } from 'drizzle-orm';
 import * as v from 'valibot';
+import { endApproval } from '../completions/approval';
 import { notifyGuardianshipEnded } from '../notifications/notify';
 import { planningOf } from '../plans/planning';
 import { basisOf, seen, shareColumns, type ShareRow } from '../shares/member-share';
@@ -193,8 +194,9 @@ type CorrectProfileResult =
  * an adult's too. An adult has no birth date (§2). A profile made a child's needs one, with the head's
  * consent as when adding a child (ADR-0010 §9), and its invitation link goes, which only adults have
  * (§5). One made an adult's ends its guardianship, of which the other guardians in the household are
- * told, and keeps its consent records: proof kept as long as the profile (ADR-0012 §5). The default
- * share the role and age give changes from the next unpublished plan (ADR-0001 §4).
+ * told, approves what still waits for a head's approval (ADR-0006 §4, clarification), and keeps its
+ * consent records: proof kept as long as the profile (ADR-0012 §5). The default share the role and
+ * age give changes from the next unpublished plan (ADR-0001 §4).
  *
  * Once the household has started, a head's correction is in the activity log, without what it
  * changed (ADR-0018 §5); before, the start entry lists whose profile was corrected (§5,
@@ -263,6 +265,8 @@ export async function correctProfile(
         set: row.sharePercent,
       });
     }
+    // Only a child's completions are approved (ADR-0006 §4).
+    if (!child && row.role === 'child') await endApproval(tx, id);
     await tx
       .update(members)
       .set({

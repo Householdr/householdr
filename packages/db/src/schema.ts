@@ -227,6 +227,8 @@ export const members = pgTable(
      * finished it or skipped it (ADR-0007 §4, clarification). It says nothing of what they answered.
      */
     firstRoundOver: boolean().notNull().default(false),
+    /** Whether a child's completions wait for a head to approve them (ADR-0006 §4). */
+    needsApproval: boolean().notNull().default(false),
     /** For versioned updates (CODE-14, ADR-0023 §1). */
     version: integer().notNull().default(1),
   },
@@ -247,6 +249,11 @@ export const members = pgTable(
     check(
       'members_former',
       sql`${t.leftAt} is null or (${t.accountId} is null and ${t.sharePercent} is null)`,
+    ),
+    // Only a child's completions are approved, while they are a member.
+    check(
+      'members_needs_approval',
+      sql`not ${t.needsApproval} or (${t.role} = 'child' and ${t.leftAt} is null)`,
     ),
     // Only a former member has an account they had: a current one's is `account_id`.
     check('members_former_account', sql`${t.formerAccountId} is null or ${t.leftAt} is not null`),
@@ -549,6 +556,11 @@ export type ActivityAction =
   /** A head corrected the balance of its subject, never by how much or why (ADR-0002 §7, ADR-0018 §5). */
   | 'balance.corrected'
   /**
+   * Once it has started, a head turned approval of the completions of its subject, a child, on or
+   * off (ADR-0006 §4, ADR-0018 §5).
+   */
+  | 'approval.changed'
+  /**
    * A member added a one-off task, named by its name, which every member sees in the task list
    * anyway (ADR-0006 §3, ADR-0018 §5, clarifications).
    */
@@ -583,7 +595,7 @@ const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.pi
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
   'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
-  'account.unlinked', 'balance.corrected'`);
+  'account.unlinked', 'balance.corrected', 'approval.changed'`);
 
 /**
  * What was set before the household started, which its start entry lists
@@ -694,7 +706,7 @@ export const activityLog = pgTable(
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
         'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
-        'deletion.started', 'deletion.confirmed', 'deletion.cancelled')`,
+        'deletion.started', 'deletion.confirmed', 'deletion.cancelled', 'approval.changed')`,
     ),
     // The actions about a task name it, and only they.
     check(
@@ -1451,6 +1463,12 @@ export const completionCredits = pgTable(
     memberId: uuid().notNull(),
     /** Points, at the member's own cost (ADR-0001 §5). */
     points: doublePrecision().notNull(),
+    /**
+     * For what a child did, `pending` while it waits for a head's approval, which no settlement
+     * counts, and `late` once approved after its week was settled, until the next settlement counts
+     * it (ADR-0002 §1, ADR-0006 §4). None otherwise.
+     */
+    approval: text().$type<'pending' | 'late'>(),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -1467,6 +1485,7 @@ export const completionCredits = pgTable(
       foreignColumns: [members.householdId, members.id],
     }),
     check('completion_credits_points', sql`${t.points} >= 0`),
+    check('completion_credits_approval', sql`${t.approval} in ('pending', 'late')`),
   ],
 );
 

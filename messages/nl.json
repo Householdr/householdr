@@ -2056,5 +2056,18 @@
   "security.confirmed-household": "Bevestigd. De komende 10 minuten kun je akkoord gaan met het verwijderen van een huishouden zonder opnieuw te bevestigen. Ga daarvoor terug naar je huishouden.",
   "tasks.burden": "Hoe zwaar het is voor je huishouden",
   "tasks.burden-hint": "Los van hoelang het duurt: 1 is een gemiddelde taak, 2 is twee keer zo zwaar en 0,5 half zo zwaar. Wat leden zelf antwoorden, blijft voor henzelf tellen. Een wijziging telt vanaf de volgende planning.",
-  "tasks.invalid-burden": "Vul in hoe zwaar het is, van 0,2 tot 5, met hoogstens één cijfer na de komma."
+  "tasks.invalid-burden": "Vul in hoe zwaar het is, van 0,2 tot 5, met hoogstens één cijfer na de komma.",
+  "activity.approval-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt gewijzigd of de afgevinkte taken van {subject} goedkeuring nodig hebben.",
+        "who=yourself": "Je hebt gewijzigd of je afgevinkte taken goedkeuring nodig hebben.",
+        "who=to-you": "{actor} heeft gewijzigd of je afgevinkte taken goedkeuring nodig hebben.",
+        "who=themselves": "{actor} heeft gewijzigd of de eigen afgevinkte taken goedkeuring nodig hebben.",
+        "who=*": "{actor} heeft gewijzigd of de afgevinkte taken van {subject} goedkeuring nodig hebben."
+      }
+    }
+  ]
 }
