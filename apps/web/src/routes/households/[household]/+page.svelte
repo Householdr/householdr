@@ -534,6 +534,15 @@
     >
       {m['household.notifications']()}
     </a>
+    <!-- Only for a household with a child that has started: nothing is done before (ADR-0006 §4). -->
+    {#if data.mayApprove}
+      <a
+        href={resolve('/households/[household]/approvals', params)}
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['approvals.title']()}
+      </a>
+    {/if}
     {#if data.mayChangeSettings}
       <a
         href={resolve('/households/[household]/settings', params)}
