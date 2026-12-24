@@ -223,6 +223,7 @@ async function membershipExport(tx: Transaction, context: Household, member: Mem
     correctedBeforeStart: member.correctedBeforeStart,
     firstRoundOver: member.firstRoundOver,
     share: await shareOf(tx, member),
+    completionsNeedApproval: member.needsApproval,
     ...(await availabilityOf(tx, context, id)),
     constraints: (
       await tx
@@ -373,6 +374,7 @@ async function completionsOf(tx: Transaction, context: Household, { id, unlinked
       loggedBy: completions.loggedBy,
       doer: completionCredits.memberId,
       points: completionCredits.points,
+      approval: completionCredits.approval,
     })
     .from(completions)
     .innerJoin(occurrences, eq(occurrences.id, completions.occurrenceId))
@@ -394,6 +396,9 @@ async function completionsOf(tx: Transaction, context: Household, { id, unlinked
       // Only their own: what it costs another tells how hard they find it (ADR-0003 §5), also
       // whoever's account was linked before (ADR-0030 §3).
       points: own ? credit.points : null,
+      // Of whatever this member is credited with, whichever account was linked then; never of what
+      // is credited to others alone.
+      waitsForApproval: credit ? credit.approval === 'pending' : null,
     };
     return [{ at: first.at, own, entry }];
   });

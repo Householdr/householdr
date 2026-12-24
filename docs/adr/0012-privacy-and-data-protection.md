@@ -269,6 +269,11 @@ touches it, and how people exercise their rights.
 > nobody, and as an exception to §6, it isn't in *Download my data*: it is about whoever had the task
 > before, not about the member who has it.
 
+> **Clarification (2026-12-24):** a child's **member record** also keeps whether a head approves their
+> completions, and a **completion** whether it still waits for that
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4, clarification). They are membership data and
+> chore records, and in the child's export. Who approved one, and when, isn't kept.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't

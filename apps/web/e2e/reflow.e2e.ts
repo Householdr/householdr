@@ -48,6 +48,9 @@ for (const [language, locale] of [
       window: { from: '18:00', to: '21:00' },
     });
     await accounts.publishThisWeek(started);
+    // A second task to compare the first with, by a child on the head's device too (ADR-0007 §4).
+    await accounts.addTasks(account.email, started, 'Badkamer schoonmaken');
+    await accounts.addChild(started, 'Vandenbrouckevanhoutte', '2018-05-01', account.email);
     await signIn(page, account, '/');
     await page.setViewportSize({ width: 320, height: 800 });
 
@@ -79,10 +82,12 @@ for (const [language, locale] of [
     // Each household leads to pages the other doesn't have, or has with something else on them.
     const inStarted = await expectAllFit([`/households/${started}`, ...pages]);
     const inSetup = await expectAllFit([`/households/${setup}`]);
-    // The links did lead somewhere: to the published week, to a task's page and on, and to the steps
-    // of setting up.
+    // The links did lead somewhere: to the published week, to a task's page and on, to the first
+    // comparisons, and to the steps of setting up.
     expect([...inStarted]).toContain('/households/…/plan');
     expect([...inStarted]).toContain('/households/…/tasks/…/remove');
+    expect([...inStarted]).toContain('/households/…/comparisons/first');
+    expect([...inStarted]).toContain('/households/…/members/…/comparisons/play');
     expect([...inSetup]).toContain('/households/…/tasks/catalogue');
   });
 }
