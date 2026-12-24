@@ -1,4 +1,5 @@
 import {
+  accounts,
   activityLog,
   assignments,
   invitations,
@@ -17,6 +18,7 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
+import { managedTestAccount } from '../testing';
 import { editTask } from '../tasks/edit-task';
 import { taskToEdit } from '../tasks/task-to-edit';
 import { householdActivity } from './activity';
@@ -283,6 +285,31 @@ describe('removeMember (ADR-0005 §4, ADR-0018 §4)', () => {
     expect(log.ok && log.entries.map((e) => [e.action, e.subject])).toEqual([
       ['member.removed', null],
     ]);
+  });
+
+  it('keeps the record of a guardian of a child with an account, who has nothing else to keep', async () => {
+    const h = await started();
+    const [account] = await db
+      .insert(accounts)
+      .values({ name: 'Sam', email: `${h.householdId}@example.org`, culture: 'en-BE' })
+      .returning({ id: accounts.id });
+    if (!account) throw new Error('No account');
+    const child = await managedTestAccount(db, { guardians: [account.id] });
+    const kim = await profile(h, 'Kim', true);
+    // Added after this week's plan was drafted.
+    const [sam] = await h.inIt(async (tx) => {
+      await tx.update(members).set({ accountId: child }).where(eq(members.id, kim));
+      return tx
+        .insert(members)
+        .values({
+          ...{ householdId: h.householdId, accountId: account.id },
+          ...{ name: 'Sam', role: 'adult' as const },
+        })
+        .returning({ id: members.id });
+    });
+    if (!sam) throw new Error('No member');
+    expect(await removeMember(recently(h.head), { member: sam.id })).toEqual({ ok: true });
+    expect(await row(h, sam.id)).toMatchObject({ leftAt: new Date('2026-10-08T08:00:00Z') });
   });
 });
 

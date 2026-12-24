@@ -13,8 +13,9 @@ const isChilds = (locals: App.Locals, url: URL) =>
 export const load = (async ({ locals, cookies, url }) => {
   needsDeviceSignIn(locals);
   const asked = await askedToSignIn(await authContext(), cookies.get(deviceCookie));
-  const child = isChilds(locals, url);
-  if (!asked) return { child, asked: null };
+  const child = isChilds(locals, url) || (asked?.forChild ?? false);
+  // A code asked for before, for an adult's account, isn't one for a child.
+  if (!asked || (child && !asked.forChild)) return { child, asked: null };
   const link = new URL(`/approve-device/${asked.code}`, url).href;
   return { child, asked: { code: asked.code, qr: qrCode(link) } };
 }) satisfies PageServerLoad;
@@ -23,14 +24,17 @@ export const actions = {
   // Asks for a code, or for a new one in place of the last.
   ask: async ({ locals, cookies, request, getClientAddress, url }) => {
     needsDeviceSignIn(locals);
-    const result = await askToSignIn(await authContext(), cookies.get(deviceCookie), {
+    const client = {
       address: getClientAddress(),
       userAgent: request.headers.get('user-agent'),
-    });
+    };
+    const forChild = isChilds(locals, url);
+    const secret = cookies.get(deviceCookie);
+    const result = await askToSignIn(await authContext(), secret, client, { forChild });
     if (!result.ok) return fail(429, { error: result.error });
     cookies.set(result.cookie.name, result.cookie.value, result.cookie.options);
     // Loads anew, so that sending the page again asks for no other code.
-    redirect(303, isChilds(locals, url) ? '/sign-in/device?child' : '/sign-in/device');
+    redirect(303, forChild ? '/sign-in/device?child' : '/sign-in/device');
   },
   // Goes on once the other device approved it; the page does so by itself where scripts run.
   collect: async (event) => {

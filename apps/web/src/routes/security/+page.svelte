@@ -601,6 +601,12 @@
             {#if !data.mayApprove && !data.factor.passkey}
               <!-- A child's account has nothing to confirm with but a new approval (ADR-0010 §7). -->
               <p>{m['security.add-passkey-ask']()}</p>
+              <a
+                href={resolve('/sign-in/device?child')}
+                class="flex min-h-11 items-center self-start underline underline-offset-4"
+              >
+                {m['device.child-title']()}
+              </a>
             {:else}
               <FactorFields
                 id="add-factor"

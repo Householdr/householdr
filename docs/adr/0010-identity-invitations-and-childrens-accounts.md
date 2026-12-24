@@ -233,6 +233,8 @@ Rules:
 >
 > - The approver chooses who the device is for. **Nobody is chosen beforehand** for someone with
 >   children to choose from, so a child never gets their guardian's account by mistake.
+> - A device that **asked for a parent** (*ask a parent*) is known as a child's. It never signs in to
+>   the approver's own account: only a guardian approves it, for their child.
 > - The approval also lapses when the approver is **no longer the child's guardian** by the time the
 >   device collects its session, or no longer has two factors.
 > - The new device shows the **child's name**, to check that the right child is signed in.
@@ -334,9 +336,12 @@ A child can take part in three ways, in increasing independence:
   > to a member there. Every guardian of the profile becomes one of the account, and the profile's
   > consent records are linked to it (§9). Its language and conventions start as the guardian's.
   >
-  > For **10 minutes after a guardian approved a device**, a passkey can be added on it without
-  > another factor: the approval is the guardian's say. After that, one of the account's passkeys
-  > confirms it, or a guardian approves the device again.
+  > For **10 minutes after a device signs in by a guardian's approval**, a passkey can be added on it
+  > without another factor: the approval is the guardian's say. After that, one of the account's
+  > passkeys confirms it, or a guardian approves the device again.
+
+  > **Not built yet (2026-12-24):** the **consent age** (§9) isn't checked when a managed account is
+  > made. That check comes with taking the account over (below).
 
 - A **family device** (a shared tablet) can hold the sessions of several children; switching between
   them is a tap. By approving a shared device, the guardian accepts that the children on it can open

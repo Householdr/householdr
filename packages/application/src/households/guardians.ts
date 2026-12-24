@@ -1,5 +1,34 @@
-import { activityLog, members, profileGuardians, type Transaction } from '@householdr/db';
+import {
+  accountGuardians,
+  activityLog,
+  members,
+  profileGuardians,
+  type Transaction,
+} from '@householdr/db';
 import { and, eq, gte, or, sql } from 'drizzle-orm';
+import { alias, union } from 'drizzle-orm/pg-core';
+
+/**
+ * The members of the household whose guardian member `guardian`'s account is, by id: of a child's
+ * profile, or of the account a child has (ADR-0010 §9, clarification).
+ */
+export async function childrenGuardedBy(tx: Transaction, guardian: string): Promise<Set<string>> {
+  const child = alias(members, 'child');
+  const rows = await union(
+    tx
+      .select({ id: profileGuardians.memberId })
+      .from(profileGuardians)
+      .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
+      .where(eq(members.id, guardian)),
+    tx
+      .select({ id: child.id })
+      .from(child)
+      .innerJoin(accountGuardians, eq(accountGuardians.childId, child.accountId))
+      .innerJoin(members, eq(members.accountId, accountGuardians.guardianId))
+      .where(eq(members.id, guardian)),
+  );
+  return new Set(rows.map(({ id }) => id));
+}
 
 /**
  * Whether another guardian of child profile `child` than member `actor` has a say in changes to it

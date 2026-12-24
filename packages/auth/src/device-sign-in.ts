@@ -91,11 +91,13 @@ export type AskResult =
 /**
  * Asks to be signed in from another device (ADR-0010 §4), from `client`, whose browser may have the
  * `secret` of an earlier request in its cookie. A new request replaces the one it hadn't finished.
+ * One `forChild` is a child's device, which only a guardian can approve, for the child.
  */
 export async function askToSignIn(
   context: Pick<DeviceSignInContext, 'db' | 'clock' | 'counterKey'>,
   secret: string | undefined,
   client: Client,
+  { forChild = false } = {},
 ): Promise<AskResult> {
   const { clock, counterKey } = context;
   const own = usable(secret) ?? randomBytes(32).toString('base64url');
@@ -119,6 +121,7 @@ export async function askToSignIn(
       id,
       deviceHash,
       codeHash: counterKey('device-sign-in:code', codeOf(own, id)),
+      forChild,
       ...deviceOf(client.userAgent),
       createdAt: asDate(now),
       expiresAt: asDate(now.add(requestLifetime)),
@@ -161,15 +164,19 @@ async function openRequest(
   return request;
 }
 
-/** What the new device shows while it waits: its code, and until when it works; null for none. */
+/**
+ * What the new device shows while it waits: its code, until when it works, and whether it asked for a
+ * child; null for none.
+ */
 export async function askedToSignIn(
   context: Pick<DeviceSignInContext, 'db' | 'clock' | 'counterKey'>,
   secret: string | undefined,
-): Promise<{ code: string; until: Temporal.Instant } | null> {
+): Promise<{ code: string; until: Temporal.Instant; forChild: boolean } | null> {
   const own = usable(secret);
   const request = own && (await openRequest(context, own));
   if (!own || !request) return null;
-  return { code: shown(codeOf(own, request.id)), until: asInstant(request.expiresAt) };
+  const { id, expiresAt, forChild } = request;
+  return { code: shown(codeOf(own, id)), until: asInstant(expiresAt), forChild };
 }
 
 /** What the approver sees of the device that asks (ADR-0010 §4, clarification). */
@@ -178,6 +185,8 @@ export interface AskingDevice extends DeviceNames {
   /** The code the new device shows, to compare. */
   code: string;
   askedAt: Temporal.Instant;
+  /** Whether it asked for a child, so the approver's own account isn't offered (§4). */
+  forChild: boolean;
 }
 
 export type FindDeviceResult =
@@ -225,6 +234,7 @@ export async function findAskingDevice(
       browser: request.browser,
       system: request.system,
       askedAt: asInstant(request.createdAt),
+      forChild: request.forChild,
     },
   };
 }
@@ -265,8 +275,8 @@ export interface Approval {
 export type ApproveDeviceResult =
   | { ok: true }
   /**
-   * A managed account, whose guardians approve its devices, or a child whose guardian they aren't
-   * (ADR-0010 §7).
+   * A managed account, whose guardians approve its devices, a child whose guardian they aren't, or
+   * their own account for a device that asked for a child (ADR-0010 §4, §7).
    */
   | { ok: false; error: 'not-allowed' }
   /** The sign-in isn't recent: the person confirms it's them first (ADR-0010 §6). */
@@ -334,8 +344,13 @@ export async function approveDevice(
             gt(deviceRequests.expiresAt, asDate(context.clock.now())),
           ),
         )
-        .returning({ browser: deviceRequests.browser, system: deviceRequests.system });
+        .returning({
+          browser: deviceRequests.browser,
+          system: deviceRequests.system,
+          forChild: deviceRequests.forChild,
+        });
       if (!device) throw new NotApproved('not-found');
+      if (own && device.forChild) throw new NotApproved('not-allowed');
       const guardian = own ? null : session.accountId;
       const recording = { ...context, db: tx };
       await recordDeviceApproval(recording, accountId, client.address, device, guardian);

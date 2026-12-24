@@ -147,9 +147,9 @@ const family = async () => {
   return { robin, householdId, memberId: added.memberId, birthDate, mia, join };
 };
 
-/** The tablet asks: its secret, and the request as `session` finds it. */
+/** The tablet asks for a parent: its secret, and the request as `session` finds it. */
 const ask = async (session: Session) => {
-  const asked = await askToSignIn(context, undefined, tablet);
+  const asked = await askToSignIn(context, undefined, tablet, { forChild: true });
   if (!asked.ok) throw new Error('Not asked');
   const secret = asked.cookie.value;
   const found = await findAskingDevice(
@@ -158,6 +158,7 @@ const ask = async (session: Session) => {
     (await askedToSignIn(context, secret))?.code,
   );
   if (!found.ok) throw new Error('Not found');
+  expect(found.device.forChild).toBe(true);
   return { secret, device: found.device.id };
 };
 
@@ -326,6 +327,19 @@ describe('who may sign in a child’s device (TEST-4, ADR-0010 §4, §9)', () =>
     const { session } = await collect(secret);
     await refused(session, 'own');
     await refused(session, `child:${child}`);
+  });
+
+  it('never the approver’s own account, for a device that asked for a parent (§4)', async () => {
+    // Someone who guards no child, and a guardian.
+    for (const { session } of [await adult(), (await family()).robin]) {
+      await refused(session, 'own');
+      const { id } = session;
+      const given = eq(deviceRequests.approvedBySession, id);
+      expect(await context.db.$count(deviceRequests, given)).toBe(0);
+      expect(
+        await context.db.$count(accountEmails, eq(accountEmails.accountId, session.accountId)),
+      ).toBe(0);
+    }
   });
 
   it('no longer someone whose guardianship ended before the device signed in', async () => {

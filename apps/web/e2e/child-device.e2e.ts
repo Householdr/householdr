@@ -55,7 +55,7 @@ for (const javaScriptEnabled of [true, false]) {
 
       // Nobody is chosen beforehand, and the consent shows only for a child without an account.
       const who = page.getByRole('group', { name: 'Who is this device for?' });
-      await expect(who.getByRole('radio')).toHaveCount(2);
+      await expect(who.getByRole('radio')).toHaveCount(1);
       await expect(who.getByRole('radio', { checked: true })).toHaveCount(0);
       const consent = page.getByRole('checkbox', { name: 'I have parental responsibility' });
       await expect(consent).toBeHidden();
@@ -88,6 +88,30 @@ for (const javaScriptEnabled of [true, false]) {
     });
   });
 }
+
+test('someone who guards no child can’t approve a child’s device, and reads who can', async ({
+  page,
+  context,
+  baseURL,
+  browser,
+  account,
+}) => {
+  await forceFlags(context, baseURL, flags);
+  const tablet = await deviceOf(browser, 'tablet', flags);
+  const asking = await tablet.newPage();
+  await asking.goto('/sign-in/device?child');
+  await asking.getByRole('button', { name: 'Show a code' }).click();
+  const code = (await asking.getByRole('code').textContent()) ?? '';
+  await signIn(page, account, '/');
+  await page.goto('/approve-device');
+  await page.getByLabel('Code on the new device').fill(code);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('A parent or guardian of that child')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve this device' })).toHaveCount(0);
+  await expect(page.getByText(account.email)).toHaveCount(0);
+  await expectAccessible(page, 'for someone who guards no child');
+  await tablet.close();
+});
 
 test('nothing of it shows while it isn’t released (CODE-20)', async ({
   page,
@@ -149,9 +173,9 @@ test('works with the keyboard only, and fits 320 px, also with text at 200% (UI-
   await fits(page, 'asking for the code');
   await page.getByLabel('Code on the new device').fill(code);
   await page.keyboard.press('Enter');
-  const own = page.getByRole('radio', { name: 'Me' });
-  await own.focus();
-  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('radio', { name: 'Me' })).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Mia' }).focus();
+  await page.keyboard.press('Space');
   await expect(page.getByRole('radio', { name: 'Mia' })).toBeChecked();
   await fits(page, 'the child is chosen');
   await page.keyboard.press('Tab');

@@ -146,11 +146,13 @@ const testPasskey = (account: string, credential: string) =>
     [account, credential],
   );
 
-/** A laptop that shows a code. */
-const laptop = async () => {
-  const device = new Device('198.51.100.7');
-  expect(await outcome(() => ask.ask(device.event('/sign-in/device', {})))).toBe('/sign-in/device');
-  const shown = (await waiting(device.event('/sign-in/device'))) as {
+/** A laptop that shows a code, or a child's tablet that asks for a parent. */
+const laptop = async ({ child = false } = {}) => {
+  const flags = { ...on, 'children-accounts': child };
+  const device = new Device(child ? '203.0.113.9' : '198.51.100.7', null, flags);
+  const path = child ? '/sign-in/device?child' : '/sign-in/device';
+  expect(await outcome(() => ask.ask(device.event(path, {})))).toBe(path);
+  const shown = (await waiting(device.event(path))) as {
     asked: { code: string; qr: { size: number } } | null;
   };
   if (!shown.asked) throw new Error('No code.');
@@ -207,7 +209,7 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     if (!own) throw new Error('Not signed in.');
     const { householdId, mia } = await childOf({ email: guardian.email, session: own });
     const device = new Device('192.0.2.1', own, flags);
-    const asking = await laptop();
+    const asking = await laptop({ child: true });
     await outcome(() => link(device.event(`/approve-device/${asking.code}`)));
     const page = (await outcome(() => load(device.event('/approve-device')))) as {
       device: { id: string };
@@ -242,6 +244,31 @@ describe('signing in a new device from another one (ADR-0010 §4)', () => {
     );
     const consents = { rows: [{ text: m['approve-device.consent'](), language: 'en' }] };
     expect(results).toMatchObject([{}, {}, consents, {}]);
+  });
+
+  it('offers someone who guards no child nothing for a device that asked for a parent (§4)', async () => {
+    const { device } = await phone();
+    const adult = new Device('192.0.2.1', device.session, { ...on, 'children-accounts': true });
+    const tablet = await laptop({ child: true });
+    // By the link of the QR code, and by the code typed.
+    await outcome(() => link(adult.event(`/approve-device/${tablet.code}`)));
+    const linked = await outcome(() => load(adult.event('/approve-device')));
+    expect(linked).toMatchObject({ device: { forChild: true }, children: null });
+    adult.jar.delete(deviceCodeCookie.name);
+    await outcome(() => actions.find(adult.event('/approve-device', { code: tablet.code })));
+    expect(await outcome(() => load(adult.event('/approve-device')))).toMatchObject(
+      linked as object,
+    );
+    const { id } = (linked as { device: { id: string } }).device;
+    const sent = { device: id, account: 'own' };
+    expect(await outcome(() => actions.approve(adult.event('/approve-device', sent)))).toBe(403);
+    expect(await polled(tablet.device)).toBe('waiting');
+    // The tablet's page stays a child's, and shows no code that was asked for an adult.
+    expect(await waiting(tablet.device.event('/sign-in/device'))).toMatchObject({ child: true });
+    await outcome(() => ask.ask(tablet.device.event('/sign-in/device', {})));
+    expect(await waiting(tablet.device.event('/sign-in/device?child'))).toEqual({
+      ...{ child: true, asked: null },
+    });
   });
 
   it('asks for a parent on a child’s device, once that is released', async () => {

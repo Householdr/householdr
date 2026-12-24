@@ -101,8 +101,9 @@ export async function confirmWithPassword(
 }
 
 /**
- * Whether a guardian approved this device for a managed account in the last 10 minutes: enough to add
- * a passkey on it, as the child has no other factor to give there (ADR-0010 §7, clarification).
+ * Whether this device signed in to a managed account in the last 10 minutes, by a guardian's approval:
+ * enough to add a passkey on it, as the child has no other factor to give there (ADR-0010 §7,
+ * clarification).
  */
 async function approvedByGuardian(
   { db, clock }: Pick<PasskeysContext, 'db' | 'clock'>,
@@ -154,8 +155,8 @@ function confirmedWith(value: string, session: Session, token: string | undefine
  * new passkey's challenge share the library's cookie. So the factor gives a confirmation instead,
  * which only this session can use, in the browser that gave the factor, only to add one passkey,
  * started within five minutes; a newer one replaces it. The browser keeps its `token` in a cookie of
- * its own, and sends it with both steps. On a child's device a guardian approved just now, that
- * approval is the factor (ADR-0010 §7, clarification).
+ * its own, and sends it with both steps. On a child's device that a guardian's approval signed in
+ * just now, that approval is the factor (ADR-0010 §7, clarification).
  */
 export async function confirmAddingPasskey(
   context: PasskeysContext,

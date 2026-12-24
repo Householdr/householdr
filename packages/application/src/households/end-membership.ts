@@ -11,7 +11,6 @@ import {
   occurrences,
   parentalConsents,
   plans,
-  profileGuardians,
   swaps,
   taskConstraints,
   tasks,
@@ -25,6 +24,7 @@ import { notify } from '../notifications/notify';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
 import { reallocateLeaver } from '../plans/reallocate';
+import { childrenGuardedBy } from './guardians';
 import { dropHeadProposals } from './head-proposals';
 import { keepShareChange } from '../shares/share-changes';
 
@@ -96,7 +96,7 @@ export async function endMembership(
     (await hasHistory(tx, memberId, householdDate(now, planning.calendar.timeZone))) ||
     (removedBy !== undefined &&
       planning.firstWeek !== undefined &&
-      (await isGuardian(tx, memberId)));
+      (await childrenGuardedBy(tx, memberId)).size > 0);
   const leftAt = new Date(now.epochMilliseconds);
   await keepShare(tx, { householdId, planning, now }, memberId);
   await tx
@@ -195,17 +195,6 @@ async function keepShare(
   const { percent } = member;
   if (percent === null) return;
   await keepShareChange(tx, planning, now, { householdId, memberId, previous: percent, percent });
-}
-
-/** Whether member `memberId` is a guardian of a child's profile in the household (ADR-0018 §4). */
-async function isGuardian(tx: Transaction, memberId: string) {
-  const rows = await tx
-    .select({ child: profileGuardians.memberId })
-    .from(profileGuardians)
-    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
-    .where(eq(members.id, memberId))
-    .limit(1);
-  return rows.length > 0;
 }
 
 /**

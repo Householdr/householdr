@@ -4887,7 +4887,7 @@
     "needsReview": ["nl"]
   },
   "device.step-approve": {
-    "note": "Second step, on the signed-in device.",
+    "note": "Second step, on the signed-in device. The page is also on a child's device, where a parent does it, so it says it for either.",
     "needsReview": ["nl"]
   },
   "device.qr": {
@@ -5660,6 +5660,14 @@
   },
   "how-it-works.child-install": {
     "note": "For children, under a heading that says it is about iPhones and iPads.",
+    "needsReview": ["nl"]
+  },
+  "approve-device.no-consent": {
+    "note": "Problem next to the unticked consent (approve-device.consent) when a guardian approves a child's first device (ADR-0010 §9).",
+    "needsReview": ["nl"]
+  },
+  "approve-device.childs": {
+    "note": "In place of the button that approves, for someone who can approve for no child, when a child's device asked (ADR-0010 §4).",
     "needsReview": ["nl"]
   }
 }

@@ -187,6 +187,7 @@ describe('approving a device (ADR-0010 §4)', () => {
           browser: 'Firefox',
           system: 'Linux',
           askedAt: context.clock.now(),
+          forChild: false,
         },
       });
     }

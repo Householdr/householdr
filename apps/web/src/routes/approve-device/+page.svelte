@@ -20,16 +20,24 @@
     return undefined;
   });
 
+  /** Offered for any device but one that asked for a child (ADR-0010 §4). */
+  const ownOffered = $derived(!data.device?.forChild);
+  /** The field the choice's problem leads to. */
+  const firstChoice = $derived(
+    ownOffered
+      ? 'account-own'
+      : [...(data.children?.accounts ?? []), ...(data.children?.profiles ?? [])][0]?.value,
+  );
+
   /** What the approver still has to choose or tick, and the field it is about (CODE-13). */
   const missing = $derived.by(() => {
-    if (form?.error === 'account')
+    if (form?.error === 'account' && firstChoice)
       return { id: firstChoice, problem: m['approve-device.no-one']() };
     if (form?.error === 'consent')
-      return { id: 'consent', problem: m['profile.invalid-consent']() };
+      return { id: 'consent', problem: m['approve-device.no-consent']() };
     return undefined;
   });
   const chosen = $derived(form && 'chosen' in form ? form.chosen : undefined);
-  const firstChoice = 'account-own';
 
   /** Each step's own, so a screen reader hears that the page moved on. */
   const title = $derived.by(() => {
@@ -54,7 +62,7 @@
       checked={chosen === value}
       data-first={first ? '' : undefined}
       class="size-5 shrink-0 accent-primary"
-      aria-describedby={missing?.id === firstChoice ? 'account-problem' : undefined}
+      aria-describedby={form?.error === 'account' ? 'account-problem' : undefined}
     />
     <span class="min-w-0 wrap-anywhere">
       {name}
@@ -102,19 +110,24 @@
         <dt class="text-sm font-medium">{m['approve-device.asked']()}</dt>
         <dd>{asked(data.device.minutesAgo)}</dd>
       </div>
-      {#if !data.children}
+      {#if !data.children && ownOffered}
         <div>
           <dt class="text-sm font-medium">{m['approve-device.account']()}</dt>
           <dd class="wrap-anywhere">{data.account}</dd>
         </div>
       {/if}
     </dl>
-    <p class="font-medium">
-      {data.children ? m['approve-device.warning-chosen']() : m['approve-device.warning']()}
-    </p>
+    {#if data.children || ownOffered}
+      <p class="font-medium">
+        {data.children ? m['approve-device.warning-chosen']() : m['approve-device.warning']()}
+      </p>
+    {/if}
     {#if data.waitDays}
       <!-- After a recovery with a code (ADR-0030 §2). -->
       <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>
+    {:else if !data.children && !ownOffered}
+      <!-- It asked for a child, so it never signs in to the approver's own account (ADR-0010 §4). -->
+      <p>{m['approve-device.childs']()}</p>
     {:else if data.confirm}
       <!-- Approving needs a recent sign-in (ADR-0010 §4, §6); the security page confirms it. -->
       <p>{m['remove.confirm']()}</p>
@@ -140,7 +153,9 @@
                the other way round (ADR-0010 §4). -->
           <fieldset class="flex min-w-0 flex-col gap-2">
             <legend class="mb-2 font-semibold">{m['approve-device.who']()}</legend>
-            {@render choice('own', firstChoice, m['approve-device.me'](), data.account)}
+            {#if ownOffered}
+              {@render choice('own', 'account-own', m['approve-device.me'](), data.account)}
+            {/if}
             {#each data.children.accounts as child (child.value)}
               {@render choice(child.value, child.value, child.name)}
             {/each}
@@ -149,7 +164,7 @@
             {/each}
             <FieldProblem
               id="account-problem"
-              problem={missing?.id === firstChoice ? missing.problem : undefined}
+              problem={form?.error === 'account' ? m['approve-device.no-one']() : undefined}
             />
           </fieldset>
           {#if data.children.profiles.length > 0}
