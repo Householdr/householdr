@@ -53,7 +53,7 @@ export async function countAttempt(
   now: Temporal.Instant,
   forgetAfter: Temporal.Duration,
 ): Promise<{ waitUntil: Temporal.Instant } | { counted: CountedAttempt }> {
-  await deleteForgotten(db, now);
+  await deleteForgottenCounts(db, now);
   const keys = [...new Set(limits.map((limit) => limit.key))].sort();
   return db.transaction(async (tx) => {
     const rows = await lockCounts(tx, keys, now);
@@ -128,16 +128,18 @@ export async function forgetCount(db: Database | Transaction, key: string): Prom
 }
 
 /**
- * Deletes the counts forgotten by `now` (ADR-0012 §5, clarification). Counts another attempt holds
- * are left for the next time, so cleaning never waits on an attempt or deadlocks with one.
+ * Deletes the counts forgotten by `now`, and returns how many (ADR-0012 §5, clarification). Counts
+ * another attempt holds are left for the next time, so cleaning never waits on an attempt or
+ * deadlocks with one.
  */
-async function deleteForgotten(db: Database, now: Temporal.Instant) {
+export async function deleteForgottenCounts(db: Database, now: Temporal.Instant): Promise<number> {
   const forgotten = db
     .select({ key: rateLimits.key })
     .from(rateLimits)
     .where(lte(rateLimits.expiresAt, asDate(now)))
     .for('update', { skipLocked: true });
-  await db.delete(rateLimits).where(inArray(rateLimits.key, forgotten));
+  const { rowCount } = await db.delete(rateLimits).where(inArray(rateLimits.key, forgotten));
+  return rowCount ?? 0;
 }
 
 /** At most `max` in every `window`, counted from the first. */

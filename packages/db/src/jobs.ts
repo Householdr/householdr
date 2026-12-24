@@ -11,15 +11,17 @@ export interface Jobs {
   /** An account e-mail to send: the ID of its row in `auth.account_emails`. */
   'account-email': { id: string };
   /**
-   * Deletes the e-mailed links to sign up or to change an address that expired a week ago, every
-   * hour: carries nothing (ADR-0012 §5, clarification).
+   * Deletes the e-mailed links to sign up or to change an address that expired a week ago, and the
+   * unsubscribe links and sessions that expired, every hour: carries nothing (ADR-0012 §5,
+   * clarifications).
    */
   'expired-sign-up-links': Record<string, never>;
   /** Deletes the in-app notifications older than 90 days: carries nothing (ADR-0014 §7). */
   'expired-notifications': Record<string, never>;
   /**
-   * Deletes the consent records of profiles deleted a year ago, every night: carries nothing
-   * (ADR-0012 §5, clarifications).
+   * Deletes the consent records of profiles deleted a year ago, the invitations that expired a week
+   * ago and the names of former members nobody can show by name any more, every night: carries
+   * nothing (ADR-0012 §5, clarifications).
    */
   'expired-consents': Record<string, never>;
   /**
@@ -51,7 +53,10 @@ export interface Jobs {
   'expired-device-requests': Record<string, never>;
   /** Builds an account's export: the ID of its row in `auth.data_exports` (ADR-0012 §6). */
   'data-export': { id: string };
-  /** Deletes the exports kept for their 24 hours: carries nothing (ADR-0012 §5). */
+  /**
+   * Deletes the exports kept for their 24 hours, and the rate-limit counters whose window ended, every
+   * 5 minutes: carries nothing (ADR-0012 §5, clarification).
+   */
   'expired-data-exports': Record<string, never>;
   /** Queues the pushes that are due, household by household: carries nothing (ADR-0014 §7). */
   'push-tick': Record<string, never>;
@@ -207,7 +212,7 @@ const schedules: Partial<Record<QueueName, string>> = {
   'expired-pushes': '53 * * * *',
   // Every hour, off the full hour and the other deletions.
   'expired-account-emails': '37 * * * *',
-  // Every 5 minutes, as an export is kept 24 hours, not a day and an hour.
+  // Every 5 minutes, as an export and a rate-limit counter are kept 24 hours, not a day and an hour.
   'expired-data-exports': '*/5 * * * *',
   // Every minute, which is as late as a push may come.
   'push-tick': '* * * * *',

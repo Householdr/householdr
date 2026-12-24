@@ -532,8 +532,8 @@ export const sentPushes = auth.table(
  * The token of an e-mail's unsubscribe link (ADR-0014 §6, ADR-0017 §4, clarifications): random,
  * stored only as its hash, and used once. It lasts at least 30 days from when the e-mail was sent,
  * until the end of that day in UTC, so its expiry doesn't show when that was (ADR-0012 §5,
- * clarification). All it can do is turn the account's e-mails off. One for each e-mail; expired
- * ones are deleted as new ones are made.
+ * clarification). All it can do is turn the account's e-mails off. One for each e-mail; the worker
+ * deletes expired ones every hour, and each new one those before it.
  */
 export const unsubscribeTokens = auth.table(
   'unsubscribe_tokens',

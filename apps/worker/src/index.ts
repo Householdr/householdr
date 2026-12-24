@@ -14,7 +14,10 @@ import {
   deleteClosedHouseholds,
   deleteExpiredConsents,
   deleteExpiredExports,
+  deleteExpiredInvitations,
   deleteExpiredNotifications,
+  deleteExpiredUnsubscribeLinks,
+  deleteFormerNames,
   forgetListedReminders,
   jobQueue,
   logQueueErrors,
@@ -25,6 +28,8 @@ import {
   createAuth,
   deleteExpiredLinks,
   deleteExpiredSecurityRecords,
+  deleteExpiredSessions,
+  deleteForgottenCounts,
   deleteOldDeviceRequests,
   deleteOldSuspensions,
   forgetOldBrowsers,
@@ -130,6 +135,11 @@ export async function startWorker(env: Environment = process.env) {
  */
 const promptly = { burstWhenBatchFull: true };
 
+/** Logs how many of `what` a job deleted, if any: a count, never whose (SEC-3). */
+const logDeleted = (what: string, count: number) => {
+  if (count > 0) stdoutLogger().info(`${what}.deleted`, { count });
+};
+
 /**
  * Works every queue's jobs with `context`, and sends the scheduled ones, until the returned queue is
  * stopped.
@@ -150,9 +160,12 @@ export async function workQueues(context: WorkerContext) {
       }
     },
   );
-  await queue.work<Jobs['expired-sign-up-links']>('expired-sign-up-links', () =>
-    deleteExpiredLinks(context),
-  );
+  // Like the other deletions, behind no flag (ADR-0012 §5, clarifications).
+  await queue.work<Jobs['expired-sign-up-links']>('expired-sign-up-links', async () => {
+    await deleteExpiredLinks(context);
+    logDeleted('expired-unsubscribe-links', await deleteExpiredUnsubscribeLinks(context));
+    logDeleted('expired-sessions', await deleteExpiredSessions(context));
+  });
   // Like the other deletions, behind no flag (ADR-0012 §5, clarification).
   await queue.work<Jobs['expired-account-emails']>('expired-account-emails', () =>
     deleteOldAccountEmails(context),
@@ -179,9 +192,10 @@ export async function workQueues(context: WorkerContext) {
     },
   );
   // Like the other deletions, behind no flag (ADR-0012 §5).
-  await queue.work<Jobs['expired-data-exports']>('expired-data-exports', () =>
-    deleteExpiredExports(context),
-  );
+  await queue.work<Jobs['expired-data-exports']>('expired-data-exports', async () => {
+    await deleteExpiredExports(context);
+    logDeleted('forgotten-counts', await deleteForgottenCounts(context));
+  });
   // Unlike the features it serves, behind no flag: what was kept is deleted in time whatever is
   // switched off since (ADR-0012 §5).
   await queue.work<Jobs['expired-notifications']>('expired-notifications', async () => {
@@ -194,9 +208,19 @@ export async function workQueues(context: WorkerContext) {
     }
   });
   // Like the other deletions, behind no flag (ADR-0012 §5).
-  await queue.work<Jobs['expired-consents']>('expired-consents', () =>
-    deleteExpiredConsents({ ...context, logger: stdoutLogger() }),
-  );
+  await queue.work<Jobs['expired-consents']>('expired-consents', async () => {
+    const work = { ...context, logger: stdoutLogger() };
+    // Each part runs whatever fails in the ones before, and the job fails.
+    try {
+      await deleteExpiredConsents(work);
+    } finally {
+      try {
+        logDeleted('expired-invitations', await deleteExpiredInvitations(work));
+      } finally {
+        logDeleted('former-names', await deleteFormerNames(work));
+      }
+    }
+  });
   // Like the other deletions, behind no flag (ADR-0012 §6, ADR-0018 §2, clarifications).
   await queue.work<Jobs['closed-households']>('closed-households', () =>
     deleteClosedHouseholds({ ...context, logger: stdoutLogger() }),

@@ -39,6 +39,26 @@ interface UnsubscribeContext {
 const holdAccount = (tx: Transaction, account: string) =>
   tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, account)).for('key share');
 
+/** Deletes the links that expired by `now`, but for those another change holds. */
+async function deleteExpired(db: Database | Transaction, now: Temporal.Instant): Promise<number> {
+  const expired = db
+    .select({ tokenHash: unsubscribeTokens.tokenHash })
+    .from(unsubscribeTokens)
+    .where(lte(unsubscribeTokens.expiresAt, new Date(now.epochMilliseconds)))
+    .for('update', { skipLocked: true });
+  const { rowCount } = await db
+    .delete(unsubscribeTokens)
+    .where(inArray(unsubscribeTokens.tokenHash, expired));
+  return rowCount ?? 0;
+}
+
+/**
+ * Deletes the unsubscribe links that expired, and returns how many (ADR-0012 §5, clarifications).
+ * Those another change holds are left for the next time. Runs twice harmlessly.
+ */
+export const deleteExpiredUnsubscribeLinks = ({ db, clock }: UnsubscribeContext) =>
+  deleteExpired(db, clock.now());
+
 /**
  * A new unsubscribe link's token for `account`, for an e-mail sent at `now` (ADR-0014 §6, ADR-0017
  * §4, clarifications): random, stored only as its hash, until `expiryOf`. Expired ones go as it is
@@ -49,14 +69,8 @@ export async function newUnsubscribeToken(
   account: string,
   now: Temporal.Instant,
 ): Promise<string> {
-  const at = new Date(now.epochMilliseconds);
   await holdAccount(tx, account);
-  const expired = tx
-    .select({ tokenHash: unsubscribeTokens.tokenHash })
-    .from(unsubscribeTokens)
-    .where(lte(unsubscribeTokens.expiresAt, at))
-    .for('update', { skipLocked: true });
-  await tx.delete(unsubscribeTokens).where(inArray(unsubscribeTokens.tokenHash, expired));
+  await deleteExpired(tx, now);
   const token = randomBytes(32).toString('base64url');
   await tx.insert(unsubscribeTokens).values({
     tokenHash: hashOf(token),
