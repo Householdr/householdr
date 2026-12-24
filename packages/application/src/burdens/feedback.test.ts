@@ -1,4 +1,5 @@
 import {
+  comparisons,
   completionCredits,
   completions,
   feedback,
@@ -38,12 +39,12 @@ const week = '2026-10-12';
 const household = async () => {
   const h = await plannedHousehold(db);
   const dishes = await h.task('Dishes', 20, 'daily', '2026-10-08');
-  await h.task('Windows', 30, 'weekly', '2026-10-14');
+  const windows = await h.task('Windows', 30, 'weekly', '2026-10-14');
   await h.share(h.robin, 0);
   await draftPlan(h.scheduler, { week });
   await publishPlan(h.scheduler, { week });
   h.clock.advance({ hours: 6 * 24 });
-  return { ...h, dishes };
+  return { ...h, dishes, windows };
 };
 type Household = Awaited<ReturnType<typeof household>>;
 
@@ -131,6 +132,31 @@ describe('feedbackAsked (ADR-0003 §3b, clarification)', () => {
     const h = { ...planned, dishes: once };
     const completion = await done(h, h.adult);
     expect(await feedbackAsked(h.adult, completion)).toBe(false);
+  });
+
+  it('keeps the week’s questions for uncertain tasks: a settled daily one uses none', async () => {
+    const h = await household();
+    const every = { count: 1, unit: 'weeks' } as const;
+    const vacuum = await h.sinceLastDone('Vacuum', 30, every, '2026-10-14');
+    const oven = await h.sinceLastDone('Oven', 45, every, '2026-10-14');
+    // Alex has said often enough how the dishes compare with two others, and nothing of the oven.
+    await h.inIt((tx) =>
+      tx.insert(comparisons).values(
+        Array.from({ length: 40 }, (_, i) => {
+          const pair = [h.dishes, i % 2 === 0 ? h.windows : vacuum] as const;
+          const [harderTaskId, easierTaskId] = i % 4 < 2 ? pair : ([pair[1], pair[0]] as const);
+          const own = { householdId: h.householdId, memberId: h.alex, answeredAt: new Date(0) };
+          return { ...own, harderTaskId, easierTaskId };
+        }),
+      ),
+    );
+    await h.inIt((tx) =>
+      tx.update(occurrences).set({ taskId: oven }).where(eq(occurrences.taskId, h.windows)),
+    );
+    for (let i = 0; i < 4; i++) {
+      expect(await feedbackAsked(h.adult, await done(h, h.adult))).toBe(false);
+    }
+    expect(await feedbackAsked(h.adult, await done({ ...h, dishes: oven }, h.adult))).toBe(true);
   });
 
   it('doesn’t ask again once it was answered', async () => {

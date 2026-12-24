@@ -1990,5 +1990,5 @@
   "plan.feedback-harder": "Harder than usual",
   "plan.feedback-skip": "Skip",
   "plan.feedback-saved": "Thanks, your answer is saved.",
-  "plan.feedback-gone": "“{task}” isn’t marked done any more, so there was nothing to answer about."
+  "plan.feedback-gone": "“{task}” was undone or removed in the meantime."
 }

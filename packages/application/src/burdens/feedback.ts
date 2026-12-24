@@ -68,18 +68,19 @@ export async function feedbackAsked(
     const own = (await ownCompletions(tx, self.id)).filter(({ week }) => week === start.toString());
     const done = own.find((one) => one.completion === completionId);
     if (!done) return false;
-    const answers = await tx.$count(
-      feedback,
-      and(eq(feedback.completionId, completionId), eq(feedback.memberId, self.id)),
-    );
-    if (answers > 0) return false;
+    const answers = await tx
+      .select({ completion: feedback.completionId })
+      .from(feedback)
+      .where(eq(feedback.memberId, self.id));
+    const answered = new Set(answers.map((answer) => answer.completion));
     const { estimates } = await memberBurdens(tx, self.id, await burdenTasks(tx, today));
-    const estimate = estimates.get(done.task);
-    if (!estimate) return false;
     return asksFeedback(
-      own.map(({ credit }) => credit),
+      own.map((one) => ({
+        id: one.credit,
+        uncertainty: estimates.get(one.task)?.uncertainty ?? 0,
+        answered: answered.has(one.completion),
+      })),
       done.credit,
-      estimate,
     );
   });
 }

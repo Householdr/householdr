@@ -1990,5 +1990,5 @@
   "plan.feedback-harder": "Zwaarder dan anders",
   "plan.feedback-skip": "Overslaan",
   "plan.feedback-saved": "Bedankt, je antwoord is bewaard.",
-  "plan.feedback-gone": "“{task}” staat niet meer als gedaan, dus er viel niets meer te beantwoorden."
+  "plan.feedback-gone": "“{task}” is intussen ongedaan gemaakt of verwijderd."
 }
