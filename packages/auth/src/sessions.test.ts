@@ -118,6 +118,38 @@ describe('currentSession (ADR-0010 §6)', () => {
     expect(found.session?.culture).toBe('nl-NL');
   });
 
+  it('makes a session in use last 30 days again, once a day, with its cookie', async () => {
+    const { session, cookies } = await signIn(await newAccount());
+    const row = eq(sessions.id, session.id);
+    const expiry = async () =>
+      (await test.context.db.select().from(sessions).where(row))[0]?.expiresAt.getTime() ?? 0;
+    const full = await expiry();
+    // The library dates a session from the real time, not the test's clock: move its expiry
+    // instead, as if it was signed in so many hours ago. The real time may step a little.
+    const usedAfter = async (hours: number) => {
+      const expiresAt = new Date(full - hours * 3_600_000);
+      await test.context.db.update(sessions).set({ expiresAt }).where(row);
+      const found = await currentSession(test.context.auth, cookieHeader(cookies));
+      expect(found.session).toEqual(session);
+      return { cookies: found.cookies, extended: full - (await expiry()) < 60_000 };
+    };
+    expect(await usedAfter(23)).toEqual({ cookies: [], extended: false });
+    expect(await usedAfter(25)).toMatchObject({
+      cookies: [{ name: sessionCookie, options: { maxAge: 2_592_000 } }],
+      extended: true,
+    });
+  });
+
+  it('finds no one once the session has expired', async () => {
+    const { session, cookies } = await signIn(await newAccount());
+    await test.context.db
+      .update(sessions)
+      .set({ expiresAt: new Date(Date.now() - 3_600_000) })
+      .where(eq(sessions.id, session.id));
+    const found = await currentSession(test.context.auth, cookieHeader(cookies));
+    expect(found.session).toBeNull();
+  });
+
   it('finds no one without a valid session', async () => {
     expect((await currentSession(test.context.auth, new Headers())).session).toBeNull();
     const forged = cookieHeader([

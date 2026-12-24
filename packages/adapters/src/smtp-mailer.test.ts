@@ -125,6 +125,15 @@ describe('the SMTP mailer (ADR-0014 §7)', () => {
     expect(received[0]?.data).not.toMatch(/^X-Mailer:/im);
   });
 
+  it('names the link that stops it in List-Unsubscribe, for mail apps to open (ADR-0014 §6, clarification)', async () => {
+    const unsubscribe = 'https://householdr.example.org/unsubscribe/a-token';
+    await smtpMailer(settings()).send({ ...mail, unsubscribe });
+    expect(received[0]?.data).toMatch(
+      /^List-Unsubscribe: <https:\/\/householdr\.example\.org\/unsubscribe\/a-token>$/m,
+    );
+    expect(received[0]?.data).not.toMatch(/^List-Unsubscribe-Post:/im);
+  });
+
   it('encodes a subject in another language', async () => {
     await smtpMailer(settings()).send({ ...mail, subject: 'Votre planning a été publié' });
     expect(received[0]?.data).toMatch(/^Subject: =\?UTF-8\?Q\?.*\?=$/m);
