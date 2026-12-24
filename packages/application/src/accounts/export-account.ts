@@ -19,6 +19,7 @@ import { and, asc, eq, gt, isNotNull, like } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { savedOf } from '../notifications/preferences';
 import type { Clock } from '../ports';
+import { guardianInvitationsToExport } from './co-guardians';
 import { requestsToExport } from './guardian-requests';
 import { householdExport, type TemplateName } from './export-household';
 
@@ -137,6 +138,8 @@ async function aboutAccount(db: Database, account: string, now: Date) {
       .orderBy(asc(accounts.name)),
     // What it asked the other guardians of a child, and what it agreed to (ADR-0033).
     ...(await requestsToExport(db, account)),
+    // The links it made for a co-guardian (ADR-0010 §9), without the token.
+    guardianInvitations: await guardianInvitationsToExport(db, account),
     newEmailToConfirm: await newAddress(db, account, now),
     signIn: {
       password: password !== undefined,

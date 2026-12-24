@@ -181,6 +181,16 @@ const aboutChildren = {
     m['email.guardians-asked.done'],
     m['email.guardians-asked.answer'],
   ],
+  'guardian-joined': [
+    m['email.guardian-joined.subject'],
+    m['email.guardian-joined.done'],
+    m['email.guardian-joined.unknown'],
+  ],
+  'guardian-left': [
+    m['email.guardian-left.subject'],
+    m['email.guardian-left.done'],
+    m['email.guardian-left.again'],
+  ],
   'child-device-approved': [
     m['email.child-device-approved.subject'],
     m['email.child-device-approved.done'],

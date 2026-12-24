@@ -7066,6 +7066,118 @@
     "note": "Status message on the page of a guardian's children.",
     "needsReview": ["nl"]
   },
+  "co-guardians.are": {
+    "note": "Under a child's name: who looks after the account. {names} is a list, with the reader's own name in it.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.me": {
+    "note": "The reader's own name among a child's parents or guardians.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.page-title": {
+    "note": "Title of the page with who looks after a child's account, where they invite another.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.title": { "note": "Heading of that page.", "needsReview": ["nl"] },
+  "co-guardians.together": {
+    "note": "What a child's parents or guardians can do together: on the page where they invite another, and for whoever is invited.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.invite-title": { "note": "Heading, and the link to it.", "needsReview": ["nl"] },
+  "co-guardians.invite": {
+    "note": "What inviting another parent or guardian does.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.make": { "note": "Button.", "needsReview": ["nl"] },
+  "co-guardians.make-new": {
+    "note": "Button, while a link is out: that one stops working.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.revoke": { "note": "Button.", "needsReview": ["nl"] },
+  "co-guardians.revoked": {
+    "note": "Status message after revoking a link.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.failed": { "note": "Heading of an error.", "needsReview": ["nl"] },
+  "co-guardians.later": { "note": "Why no link was made.", "needsReview": ["nl"] },
+  "co-guardians.link": { "note": "Label of the field with the link.", "needsReview": ["nl"] },
+  "co-guardians.link-help": { "note": "Below the link.", "needsReview": ["nl"] },
+  "co-guardians.share-title": {
+    "note": "Title of what is shared with the link. It names nobody.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.share-text": {
+    "note": "Text shared with the link. It names nobody.",
+    "needsReview": ["nl"]
+  },
+  "co-guardians.qr-help": { "note": "Above the QR code.", "needsReview": ["nl"] },
+  "co-guardians.qr": { "note": "Name of the QR code for a screen reader.", "needsReview": ["nl"] },
+  "guardian-invitation.title": {
+    "note": "Heading for whoever is invited as a parent or guardian.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.intro": { "note": "What the invitation is to.", "needsReview": ["nl"] },
+  "guardian-invitation.seen": {
+    "note": "What the others learn of whoever accepts, that they can stop again, and what to do if they don’t know who sent the link: the page can’t say who invites them.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.accept": { "note": "Button.", "needsReview": ["nl"] },
+  "guardian-invitation.accepted": {
+    "note": "Status message after accepting.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.failed": { "note": "Heading of an error.", "needsReview": ["nl"] },
+  "guardian-invitation.no-consent": {
+    "note": "Problem with the box to consent.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.already": {
+    "note": "For a guardian who opens the link themself.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.for-an-adult": {
+    "note": "Why a child can’t accept.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.two-factors": {
+    "note": "Why they can’t accept yet, above a link to the security page.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.signed-out-title": {
+    "note": "Heading for someone signed out: it doesn’t name the child.",
+    "needsReview": ["nl"]
+  },
+  "guardian-invitation.signed-out": { "note": "For someone signed out.", "needsReview": ["nl"] },
+  "guardian-invitation.new-here": {
+    "note": "Above the link to create an account.",
+    "needsReview": ["nl"]
+  },
+  "stop-guarding.page-title": { "note": "Page title.", "needsReview": ["nl"] },
+  "stop-guarding.title": {
+    "note": "Heading. Stepping down as a guardian in Householdr, which says nothing of being a parent.",
+    "needsReview": ["nl"]
+  },
+  "stop-guarding.goes": { "note": "What stopping does.", "needsReview": ["nl"] },
+  "stop-guarding.stays": { "note": "What stopping leaves.", "needsReview": ["nl"] },
+  "stop-guarding.last": { "note": "Why the last guardian can’t stop.", "needsReview": ["nl"] },
+  "stop-guarding.failed": { "note": "Heading of an error.", "needsReview": ["nl"] },
+  "stop-guarding.submit": { "note": "Button, and the link to the page.", "needsReview": ["nl"] },
+  "stop-guarding.done": { "note": "Status message after stopping.", "needsReview": ["nl"] },
+  "email.guardian-joined.subject": {
+    "note": "Subject of the e-mail to every guardian that someone accepted an invitation. It names nobody.",
+    "needsReview": ["nl"]
+  },
+  "email.guardian-joined.done": { "note": "What happened.", "needsReview": ["nl"] },
+  "email.guardian-joined.unknown": {
+    "note": "What to do if they don’t know who it is.",
+    "needsReview": ["nl"]
+  },
+  "email.guardian-left.subject": {
+    "note": "Subject of the e-mail to every guardian that one stepped down.",
+    "needsReview": ["nl"]
+  },
+  "email.guardian-left.done": { "note": "What happened.", "needsReview": ["nl"] },
+  "email.guardian-left.again": { "note": "What to do if it wasn’t them.", "needsReview": ["nl"] },
   "security.confirm-intro-child-request": {
     "note": "On the security page, for a guardian who asks or agrees to something about a child's account.",
     "needsReview": ["nl"]

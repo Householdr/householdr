@@ -72,6 +72,28 @@ export const guardianRequests = auth.table(
   ],
 );
 
+/**
+ * The link with which someone else becomes a guardian of a child's managed account too, one at a time
+ * for a child (ADR-0010 §9). It goes once it is used, revoked or replaced, or 7 days on (ADR-0012 §2),
+ * and with the account that made it.
+ */
+export const guardianInvitations = auth.table(
+  'guardian_invitations',
+  {
+    childId: uuid()
+      .primaryKey()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    invitedBy: uuid()
+      .notNull()
+      .references(() => accounts.id, { onDelete: 'cascade' }),
+    /** Only the hash of the link's token is kept (SEC-7). */
+    tokenHash: text().notNull().unique(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index('guardian_invitations_invited_by').on(t.invitedBy)],
+);
+
 /** The guardians who agreed to a request so far. Who doesn't agree ends it, so that isn't kept. */
 export const guardianAnswers = auth.table(
   'guardian_answers',

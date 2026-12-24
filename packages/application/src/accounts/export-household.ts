@@ -44,6 +44,9 @@ import { taskNameLogged, taskNameOf, type TaskName } from '../tasks/task-name';
  */
 type Person = { me: true } | { name: string } | { formerMember: true } | { member: true };
 
+/** Who gave a consent: a guardian who was never in the household has no name there (ADR-0010 §9). */
+type Giver = Person | { otherGuardian: true };
+
 /** By what the file says of them: its owner, then the others by name, then those without one. */
 function byShown(a: Person, b: Person): number {
   const place = (person: Person) => ('me' in person ? 0 : 'name' in person ? 1 : 2);
@@ -155,9 +158,13 @@ async function consentsForMe(
     // The one they have now comes last, or else the one that ended last.
     .orderBy(sql`${members.leftAt} asc nulls last`);
   const memberOf = new Map(memberships.map((member) => [member.account, member.id]));
+  const giver = (id: string | null): Giver => {
+    const member = id === null ? undefined : memberOf.get(id);
+    return member === undefined ? { otherGuardian: true } : person(member);
+  };
   return consents.map(({ givenAt, givenBy, ...consent }) => ({
     givenOn: day(givenAt),
-    givenBy: person(memberOf.get(givenBy) ?? null),
+    givenBy: giver(givenBy),
     ...consent,
   }));
 }
@@ -248,7 +255,9 @@ export async function householdExport(
   const parts = [];
   for (const member of memberships) parts.push(await membershipExport(tx, context, member));
   return {
-    name: household.name,
+    // Not of a household it was never a member of, nor of one that keeps no membership of theirs any more
+    // (ADR-0012 §6, clarification).
+    name: memberships.length > 0 ? household.name : null,
     memberships: parts,
     guardianOf: guarded.map(({ child }) => context.person(child)),
     consentsGiven: await consentsOf(tx, account, context.person),

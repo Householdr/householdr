@@ -49,6 +49,8 @@ const tokenLinkPages = new Set([
   '/invitation',
   '/invitation/passkey/options',
   '/invitation/passkey',
+  '/guardian-invitations/[token]',
+  '/guardian-invitation',
   '/unsubscribe/[token]',
   '/unsubscribe',
   '/change-email/[token]',
@@ -126,6 +128,8 @@ const open = new Set([
   '/invitation',
   '/invitation/passkey/options',
   '/invitation/passkey',
+  '/guardian-invitations/[token]',
+  '/guardian-invitation',
   '/health',
   // An e-mail's one-click unsubscribe works without signing in (ADR-0014 §6, clarification).
   '/unsubscribe/[token]',

@@ -184,6 +184,17 @@ export {
   withdrawRequest,
   type GuardianRequest,
 } from './accounts/guardian-requests';
+export {
+  acceptGuardianInvitation,
+  deleteExpiredGuardianInvitations,
+  guardianInvitationWorks,
+  guardiansFor,
+  inviteGuardian,
+  isLastGuardian,
+  openGuardianInvitation,
+  revokeGuardianInvitation,
+  stepDownAsGuardian,
+} from './accounts/co-guardians';
 export { birthDateToCorrect, correctBirthDate } from './accounts/birth-date';
 export { accountDeletionOf, deleteAccount, showsAgain } from './accounts/delete-account';
 export {

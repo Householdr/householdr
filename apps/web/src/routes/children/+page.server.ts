@@ -1,4 +1,10 @@
-import { guardianRequestsFor, managedChildrenOf, withdrawRequest } from '@householdr/application';
+import {
+  guardianRequestsFor,
+  guardiansFor,
+  isLastGuardian,
+  managedChildrenOf,
+  withdrawRequest,
+} from '@householdr/application';
 import {
   answerRequest,
   guardedChildren,
@@ -13,7 +19,13 @@ import { recoveryWaitDays } from '#lib/server/recovery-wait.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** What the pages about one child say here once it is done. */
-const changes = ['account-deleted', 'birth-date-changed', 'request-asked'] as const;
+const changes = [
+  'account-deleted',
+  'birth-date-changed',
+  'request-asked',
+  'guardian-joined',
+  'guardian-left',
+] as const;
 
 /**
  * The children whose account the guardian runs, with their devices and passkeys (ADR-0010 §7,
@@ -23,10 +35,20 @@ export const load = (async ({ locals, url }) => {
   const { context, account } = await guardian(locals);
   const now = context.clock.now();
   const children = await guardedChildren(context, account);
+  // Everyone who guards each child sees the others (ADR-0018 §6, clarification).
+  const guardians = await Promise.all(children.map(({ id }) => guardiansFor(context, account, id)));
+  const guarded = await managedChildrenOf(context, account);
+  const waitDays = await recoveryWaitDays(locals);
+  // Without two factors they can't act for a child, but still step down (ADR-0010 §9, clarification).
+  const canStop = [];
+  if (children.length === 0 && !waitDays) {
+    for (const child of guarded)
+      if (!(await isLastGuardian(context, child.id))) canStop.push(child);
+  }
   const { requests, held } = await guardianRequestsFor(context, account);
   return {
-    children: children.map(({ id, name, households, devices, passkeys }) => ({
-      ...{ id, name, households },
+    children: children.map(({ id, name, households, devices, passkeys }, index) => ({
+      ...{ id, name, households, guardians: guardians[index]?.guardians ?? [] },
       devices: devices.map(({ since, ...device }) => ({ ...device, days: daysSince(now, since) })),
       passkeys: passkeys.map(({ since, ...key }) => ({ ...key, days: daysSince(now, since) })),
     })),
@@ -40,8 +62,9 @@ export const load = (async ({ locals, url }) => {
     changed: changes.find((change) => change === url.searchParams.get('changed')) ?? null,
     // Children they guard, or requests, but can't act for now: without two factors, or after a
     // recovery (ADR-0010 §3, ADR-0030 §2).
-    guards: held || (await managedChildrenOf(context, account)).length > 0,
-    waitDays: await recoveryWaitDays(locals),
+    guards: held || guarded.length > 0,
+    canStop,
+    waitDays,
   };
 }) satisfies PageServerLoad;
 

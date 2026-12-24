@@ -16,7 +16,12 @@ export async function queueAccountEmail(
   accountId: string,
   kind: Extract<
     AccountEmailKind,
-    'account-unlinked' | 'child-removed' | 'child-took-over' | 'guardians-asked'
+    | 'account-unlinked'
+    | 'child-removed'
+    | 'child-took-over'
+    | 'guardians-asked'
+    | 'guardian-joined'
+    | 'guardian-left'
   >,
 ) {
   const [email] = await tx

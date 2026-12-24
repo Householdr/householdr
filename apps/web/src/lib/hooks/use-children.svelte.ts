@@ -12,6 +12,8 @@ const statuses = {
   'birth-date-changed': m['child-birth-date.changed'],
   'profile-deleted': m['guardian-requests.profile-deleted'],
   'profile-corrected': m['guardian-requests.profile-corrected'],
+  'guardian-joined': m['guardian-invitation.accepted'],
+  'guardian-left': m['stop-guarding.done'],
   'request-asked': m['guardian-requests.asked'],
   'request-waiting': m['guardian-requests.waiting'],
   'request-refused': m['guardian-requests.refused'],

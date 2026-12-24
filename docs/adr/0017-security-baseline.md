@@ -206,6 +206,15 @@ A CSP violation during end-to-end tests fails the test (§10).
   > | Requests to a child's guardians | 3 per account per day |
   >
   > The day is the 24 hours from the first one. Over it, the screen says to try again later.
+
+  > **Clarification (2026-12-24):** the links for a co-guardian
+  > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9) have a limit of their own,
+  > counted in the same way:
+  >
+  > | What | Limit |
+  > |---|---|
+  > | Invitation links for a co-guardian | 20 per account per day |
+
 - **No user-written text goes into e-mails** to other people: an invitation e-mail says who invited
   you to which household and nothing more. That keeps our sending domain from carrying someone else's
   phishing message.

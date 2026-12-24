@@ -311,6 +311,12 @@ touches it, and how people exercise their rights.
 > profile, what (deleting it, or a new name and birth date), until when, and who agreed. It goes too
 > when the child, or whoever asked, leaves the household.
 
+> **Clarification (2026-12-24):** an **invitation for a co-guardian**
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9) keeps for which child, who made
+> it, when, until when, and a hash of the link, on the basis of the contract (b). It is deleted once it
+> is used, revoked or replaced, after 7 days, or with the account of whoever made it. *Download my
+> data* has the ones the account made, without the link.
+
 What is deliberately **not** stored:
 
 - **No reasons**: not for a reduced share, not for an absence, not for sudden unavailability. "I can't
@@ -615,6 +621,14 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 >
 > Neither has an e-mail address. The file a guardian asks for (above) has both too, with the days, and
 > the consents only of the households that guardian is in.
+
+> **Clarification (2026-12-24):** a guardian needn't be in the child's household, nor ever have been
+> ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9). So in the files:
+>
+> - Whoever gave a consent and isn't a member of that household, now or before, is **"another
+>   guardian"**, without a name. So is whoever's account is deleted.
+> - A household the account never was a member of has **no name**. Neither has one that keeps no
+>   membership of theirs any more.
 
 > **Clarification (2026-12-22):** **deleting a household** goes in steps:
 >

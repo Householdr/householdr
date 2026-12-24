@@ -23,8 +23,8 @@ for (const javaScriptEnabled of [true, false]) {
       await accounts.addChildAccount(account.email, ['Firefox', 'Chrome']);
       await signIn(page, account, '/');
       await page.goto('/security');
-      await page.getByRole('link', { name: 'Your children’s devices' }).click();
-      await expect(page).toHaveTitle('Your children’s devices · Householdr');
+      await page.getByRole('link', { name: 'Your children' }).click();
+      await expect(page).toHaveTitle('Your children · Householdr');
       const mia = page.getByRole('region', { name: 'Mia' });
       const devices = mia.getByRole('list', { name: 'Mia Signed-in devices' });
       await expect(devices.getByRole('listitem')).toHaveCount(2);
@@ -56,7 +56,7 @@ test('someone whose children have no account sees none, and no link to it', asyn
   await forceFlags(context, baseURL, flags);
   await signIn(page, account, '/');
   await page.goto('/security');
-  await expect(page.getByRole('link', { name: 'Your children’s devices' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Your children' })).toHaveCount(0);
   await page.goto('/children');
   await expect(page.getByText('None of your children has a device')).toBeVisible();
   await expectAccessible(page, 'without children');
@@ -280,7 +280,7 @@ for (const javaScriptEnabled of [true, false]) {
       if (javaScriptEnabled) await expectAccessible(page, 'a request of one’s own');
       await page.getByRole('link', { name: 'Delete the account' }).click();
       await expect(page.getByText('already waiting for an answer')).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Your children’s devices' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Your children' })).toBeVisible();
       await expect(ask).toHaveCount(0);
 
       await theirs.reload();
@@ -294,7 +294,7 @@ for (const javaScriptEnabled of [true, false]) {
       await agree.click();
       await expect(theirStatus).toHaveText('The birth date is changed.');
       if (javaScriptEnabled) {
-        const heading = theirs.getByRole('heading', { name: 'Your children’s devices' });
+        const heading = theirs.getByRole('heading', { name: 'Your children' });
         await expect(heading).toBeFocused();
       }
 
@@ -358,7 +358,7 @@ for (const javaScriptEnabled of [true, false]) {
       await theirs.setViewportSize({ width: 320, height: 800 });
       await signIn(theirs, other, '/');
       await theirs.goto('/security');
-      await theirs.getByRole('link', { name: 'Your children’s devices' }).click();
+      await theirs.getByRole('link', { name: 'Your children' }).click();
       const agree = theirs.getByRole('button', { name: 'I agree' });
       await expect(agree).toHaveAccessibleDescription(
         /correct Kim’s profile\. In a household you’re not in New name: Kimi/,
@@ -380,7 +380,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.goto(`/households/${id}`);
       await page.getByRole('link', { name: 'Correct Kimi’s profile' }).click();
       await expect(page.getByText('already waiting for an answer')).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Your children’s devices' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Your children' })).toBeVisible();
       await expect(ask).toHaveCount(0);
       await theirs.reload();
       await agree.click();
