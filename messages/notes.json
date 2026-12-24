@@ -2567,7 +2567,7 @@
     "needsReview": ["nl"]
   },
   "notification-settings.plan-published-who": {
-    "note": "Under “Your week’s plan is published”: who gets it (ADR-0014 §3, clarification).",
+    "note": "Under “The week’s plan is published”: who gets it (ADR-0014 §3, clarification).",
     "needsReview": ["nl"]
   },
   "notification-settings.reminders": {
@@ -2579,19 +2579,19 @@
     "needsReview": ["nl"]
   },
   "notification-settings.plan-changed": {
-    "note": "A category on the notification settings page: your published plan changed, because a task was given to you or a head moved one of yours (ADR-0014 §2, §3).",
+    "note": "A category on the notification settings page, and on a guardian's page for a child: the member's published plan changed, because a task was given to them or a head moved one of theirs (ADR-0014 §2, §3).",
     "needsReview": ["nl"]
   },
   "notification-settings.plan-changed-who": {
-    "note": "Under “Your plan changes”: who gets it (ADR-0014 §3, clarification).",
+    "note": "Under “A change to the plan”: who gets it (ADR-0014 §3, clarification).",
     "needsReview": ["nl"]
   },
   "notification-settings.swaps": {
-    "note": "A category on the notification settings page: a swap offered to you, or your own offer accepted or declined (ADR-0014 §2, §3).",
+    "note": "A category on the notification settings page, and on a guardian's page for a child: a swap offered to the member, or their own offer accepted or declined (ADR-0014 §2, §3).",
     "needsReview": ["nl"]
   },
   "notification-settings.swaps-who": {
-    "note": "Under “Swaps offered to you, and answers to yours”: who gets it (ADR-0014 §3, clarification).",
+    "note": "Under “Swap offers and answers”: who gets it (ADR-0014 §3, clarification).",
     "needsReview": ["nl"]
   },
   "notification-settings.plan-drafted": {
@@ -2695,7 +2695,7 @@
     "needsReview": ["nl"]
   },
   "notification-settings.conflict": {
-    "note": "When saving didn't work because the same account saved them elsewhere since the page opened (ADR-0019 §5).",
+    "note": "When saving didn't work because they were saved elsewhere since the page opened: by the same account on another device, or for a child by another guardian (ADR-0019 §5).",
     "needsReview": ["nl"]
   },
   "notification-settings.invalid-channel": {

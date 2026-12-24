@@ -23,5 +23,10 @@
     locale={data.locale}
     child
   />
-  <a href={resolve('/children')} class="underline underline-offset-4">{m['children.title']()}</a>
+  <a
+    href={resolve('/children')}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['children.title']()}
+  </a>
 </main>
