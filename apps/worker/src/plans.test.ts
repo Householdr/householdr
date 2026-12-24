@@ -384,3 +384,48 @@ describe('deleting closed households (ADR-0012 §6, ADR-0018 §2, clarifications
     }
   });
 });
+
+describe('children who turn 18 (ADR-0010 §7)', () => {
+  it('become adults with the scheduled job, whatever the flags', async () => {
+    const clock = settableClock(Temporal.Instant.from('2026-10-08T21:03:00Z'));
+    const { db } = test.context;
+    const { householdId } = await started(db, clock);
+    // Rows touched under the household's row-level security.
+    const inIt = async (statement: string) => {
+      const client = await db.$client.connect();
+      try {
+        await client.query('begin');
+        await client.query("select set_config('householdr.household_id', $1, true)", [householdId]);
+        const { rows } = await client.query<{ role: string }>(statement);
+        await client.query('commit');
+        return rows;
+      } finally {
+        client.release();
+      }
+    };
+    await inIt(
+      `insert into members (household_id, name, role, birth_date) values ('${householdId}', 'Kim', 'child', '2008-10-09')`,
+    );
+    const queue = await workQueues({
+      ...test.context,
+      clock,
+      flags: settableFlags(),
+      mailer: recordingMailer(),
+      push: null,
+      origin: 'https://householdr.example.org',
+    });
+    const run = async () => {
+      await queue.send('coming-of-age', {});
+      expect(await queue.drain('coming-of-age')).toMatchObject({ failed: 0 });
+      return inIt("select role from members where name = 'Kim'");
+    };
+    try {
+      expect(await run()).toEqual([{ role: 'child' }]);
+      // An hour later it is the 9th in Brussels.
+      clock.advance({ hours: 1 });
+      expect(await run()).toEqual([{ role: 'adult' }]);
+    } finally {
+      await queue.stop({ graceful: false });
+    }
+  });
+});

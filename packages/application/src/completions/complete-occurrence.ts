@@ -63,15 +63,15 @@ type CompleteOccurrenceResult =
  * carries over is still this week's until the next begins (ADR-0002 §2, clarifications); done by
  * then, the next plan shows it done, as no work of its own. By whoever did it, or by any member
  * with an account on their behalf, the completion recording who did it and who logged it. Those who
- * did it together are each credited at their own cost (ADR-0002 §1); one who isn't its assignee
- * picks it up, and the weekly settlement credits them, not the assignee (§4). Logging it for
- * someone else is written to the activity log, once per member credited besides whoever logs it
- * (ADR-0018 §5), and so is picking it up, once per member credited, as done to its assignee (§5,
- * clarification). A pick-up by someone the task's rules keep it from is refused when they log it
- * themselves, or a head who sees those rules does; logged by another member, who may not learn of
- * them, it is recorded as any other (ADR-0002 §4, clarification). An occurrence is done once: the
- * same completion sent again changes nothing, and any other finds it done, with who did it
- * (ADR-0019 §6).
+ * did it together are each credited at their own cost (ADR-0002 §1), its assignee at the cost
+ * stored with the plan; one who isn't its assignee picks it up, and the weekly settlement credits
+ * them, not the assignee (§4). Logging it for someone else is written to the activity log, once per
+ * member credited besides whoever logs it (ADR-0018 §5), and so is picking it up, once per member
+ * credited, as done to its assignee (§5, clarification). A pick-up by someone the task's rules keep
+ * it from is refused when they log it themselves, or a head who sees those rules does; logged by
+ * another member, who may not learn of them, it is recorded as any other (ADR-0002 §4,
+ * clarification). An occurrence is done once: the same completion sent again changes nothing, and
+ * any other finds it done, with who did it (ADR-0019 §6).
  */
 export async function completeOccurrence(
   context: HouseholdContext,
@@ -106,7 +106,7 @@ export async function completeOccurrence(
     const now = context.clock.now();
     const week = await thisPlanWeek(tx, now);
     const [planned] = await tx
-      .select({ planId: plans.id, assignee: assignments.memberId })
+      .select({ planId: plans.id, assignee: assignments.memberId, cost: assignments.cost })
       .from(assignments)
       .innerJoin(plans, eq(plans.id, assignments.planId))
       .where(
@@ -118,7 +118,7 @@ export async function completeOccurrence(
       );
     if (!planned) return { ok: false, error: 'not-this-week' };
     // Done by others than its assignee, it is picked up: their work now (ADR-0006 §3).
-    const { assignee } = planned;
+    const { assignee, cost } = planned;
     const pickers = assignee === null || doerIds.includes(assignee) ? [] : doerIds;
     const seesRules = can(actor, { action: 'household.tasks' });
     const told = pickers.filter((picker) => seesRules || picker === actor.id);
@@ -142,14 +142,17 @@ export async function completeOccurrence(
       })
       .returning({ id: completions.id });
     if (!completion) throw new Error('No completion was written.');
-    // Each at their own burden, as the plan charges it (ADR-0002 §1, ADR-0003 §1–§4).
+    // Its assignee at what the plan charges for it, which is always at their own burden, and anyone
+    // else at theirs now (ADR-0002 §1, §4, ADR-0003 §4).
     const burdenOf = await householdBurdens(tx, householdDate(now, calendar.timeZone));
     const task = {
       duration: occurrence.duration,
       burden: new Map(doerIds.map((doer) => [doer, burdenOf(occurrence.taskId, doer)])),
     };
+    const assigned =
+      assignee === null || cost === null ? undefined : { member: assignee, points: cost };
     await tx.insert(completionCredits).values(
-      creditsOf(task, doerIds).map(({ member, points }) => ({
+      creditsOf(task, doerIds, assigned).map(({ member, points }) => ({
         householdId,
         completionId: completion.id,
         memberId: member,
