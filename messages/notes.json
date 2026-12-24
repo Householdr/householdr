@@ -2350,6 +2350,18 @@
     "note": "Said once someone marks {task} done without a connection.",
     "needsReview": ["nl"]
   },
+  "plan.leave": {
+    "note": "Asked, with OK and Cancel, when someone goes to another page while tasks they marked done without a connection aren't sent yet (ADR-0019 §7).",
+    "needsReview": ["nl"]
+  },
+  "plan.unsure-title": {
+    "note": "Heading above plan.unsure.",
+    "needsReview": ["nl"]
+  },
+  "plan.unsure": {
+    "note": "When something else on the plan, such as answering a swap, ends in an error or gets no answer while tasks marked done without a connection still wait (ADR-0019 §7).",
+    "needsReview": ["nl"]
+  },
   "plan.sent": {
     "note": "Once there is a connection again: {tasks} are the names of the tasks that were sent, one or more.",
     "needsReview": ["nl"]

@@ -1,8 +1,9 @@
 import { applyAction, deserialize, type ActionResult } from '$app/forms';
-import { beforeNavigate } from '$app/navigation';
-import { untrack } from 'svelte';
+import { beforeNavigate, refreshAll } from '$app/navigation';
+import { tick, untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
-import type { ItemOutcome } from '#lib/hooks/use-plan.svelte.js';
+import type { ItemOutcome } from '#lib/item-outcome.js';
+import { m } from '#lib/paraglide/messages.js';
 
 /** A task someone marked done while there was no connection. */
 interface Waiting {
@@ -29,10 +30,10 @@ async function send({ action, body }: Waiting): Promise<ActionResult | null> {
       cache: 'no-store',
       body,
     });
-    if (response.status >= 500) return null;
     // Signed out meanwhile, it was sent on to the sign-in page.
-    if (response.redirected) return { type: 'redirect', status: 303, location: response.url };
-    return deserialize(await response.text());
+    if (response.status >= 500 || response.redirected) return null;
+    const result: ActionResult = deserialize(await response.text());
+    return result.type === 'redirect' ? null : result;
   } catch {
     return null;
   }
@@ -41,18 +42,42 @@ async function send({ action, body }: Waiting): Promise<ActionResult | null> {
 /**
  * Keeps the tasks someone marks done without a connection, and sends them once there is one
  * (ADR-0019 §7, clarification). They are only in the open page's memory: nothing is stored on the
- * device, and closing the page forgets them, which the browser asks about first where it can.
- * `page` is its data, as each load of it means that the server can be reached. Sending
- * never loads the page or moves the focus itself: live updates do the first when the page is free.
+ * device, and leaving the page forgets them, which it asks about first, as the browser does before
+ * closing it, where it can. `page` is its data, as each load of it means that the server can be
+ * reached. Live updates load the page once they are sent, when it is free; it does so itself only
+ * while they are off.
  */
 export function useOfflineCompletions(
-  page: () => { you: string; flags: Pick<App.Locals['flags'], 'offline-completions'> },
+  page: () => {
+    you: string;
+    flags: Pick<App.Locals['flags'], 'offline-completions' | 'live-updates'>;
+  },
 ) {
   const queue = new SvelteMap<string, Waiting>();
   /** What came of the last ones sent. */
   let sent = $state<string[]>([]);
   let refused = $state<Refused[]>([]);
   let sending = false;
+
+  const waits = (occurrence: string) => {
+    const state = queue.get(occurrence)?.state;
+    return state === 'waiting' || state === 'sending';
+  };
+  const anyWaits = () => [...queue.keys()].some(waits);
+
+  /**
+   * Loads the page, to show what was sent, with the focus kept. Not while any still waits: when a
+   * load fails, an error page takes its place, and they would be lost with it.
+   */
+  const load = async () => {
+    if (!navigator.onLine || anyWaits()) return;
+    const focused = document.activeElement?.id;
+    await refreshAll();
+    await tick();
+    if (focused && document.activeElement === document.body) {
+      document.getElementById(focused)?.focus();
+    }
+  };
 
   const flush = async () => {
     if (sending || !navigator.onLine) return;
@@ -67,9 +92,9 @@ export function useOfflineCompletions(
       queue.set(occurrence, { ...entry, state: 'sending' });
       const result = await send(entry);
       if (result === null) {
-        // Not reached after all: it waits for the next occasion, and so do the others.
+        // No answer: it waits for the next occasion.
         queue.set(occurrence, entry);
-        break;
+        continue;
       }
       if (result.type === 'success') {
         queue.set(occurrence, { ...entry, state: 'sent' });
@@ -81,8 +106,11 @@ export function useOfflineCompletions(
       }
     }
     sending = false;
+    // What the last round came to stays until there is something new to say.
+    if (done.length === 0 && not.length === 0) return;
     sent = done;
     refused = not;
+    if (!page().flags['live-updates']) await load();
   };
 
   $effect(() => {
@@ -104,8 +132,9 @@ export function useOfflineCompletions(
     };
   });
 
-  beforeNavigate(({ willUnload, cancel }) => {
-    if (willUnload && [...queue.values()].some(({ state }) => state !== 'sent')) cancel();
+  beforeNavigate(({ type, cancel }) => {
+    // Closing the page or leaving the app, the browser asks by itself once this is cancelled.
+    if (anyWaits() && (type === 'leave' || !confirm(m['plan.leave']()))) cancel();
   });
 
   /** Says what became of a tap on the page itself, as a form's answer does. */
@@ -115,6 +144,12 @@ export function useOfflineCompletions(
   return {
     /** Whether task `occurrence` waits to be sent, or for the page to show that it was. */
     has: (occurrence: string) => queue.has(occurrence),
+    /** Whether task `occurrence` still waits to be sent. */
+    waits,
+    /** Whether any task still waits to be sent. */
+    get waiting() {
+      return anyWaits();
+    },
     get sent() {
       return sent;
     },
@@ -130,11 +165,18 @@ export function useOfflineCompletions(
       queue.set(occurrence, { task, action, body, state: 'waiting' });
       await answer({ occurrence, waiting: true });
     },
-    /** Takes `occurrence` back, unless it is on its way already. */
+    /** Takes `occurrence` back, unless it is on its way; once it was sent, the page shows that. */
     takeBack: async (occurrence: string) => {
-      const waiting = queue.get(occurrence)?.state === 'waiting';
-      if (waiting) queue.delete(occurrence);
-      await answer(waiting ? { occurrence, undone: true } : { occurrence, waiting: true });
+      const state = queue.get(occurrence)?.state;
+      if (state === 'waiting') {
+        queue.delete(occurrence);
+        await answer({ occurrence, undone: true });
+      } else if (state === 'sending') {
+        await answer({ occurrence, waiting: true });
+      } else {
+        await answer({ occurrence, completed: true });
+        await load();
+      }
     },
   };
 }

@@ -37,7 +37,7 @@ test('a task marked done without a connection is sent once there is one', async 
     page.getByRole('status').filter({ hasText: /^Dishes isn’t marked done yet/ }),
   ).toBeVisible();
   await expectAccessible(page, 'a task that waits to be sent');
-  // At 320 px nothing sticks out of the page (UI-7).
+  // At 320 px nothing sticks out of the page (UI-16).
   const size = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
@@ -104,6 +104,150 @@ test('a task that someone else did meanwhile stays theirs, and the page says so'
   await context.setOffline(false);
   await expect(page.getByText('Dishes is done already, by Alex.')).toBeVisible();
   await expect(dishes).toContainText('Done today by Alex.');
+});
+
+test('two tasks of the same name that someone else did are both said', async ({
+  page,
+  context,
+  browser,
+  accounts,
+  account,
+}, testInfo) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  const alex = { email: `${testInfo.testId}-alex@example.org`, password: account.password };
+  await accounts.add(alex);
+  await accounts.addMember(alex.email, id, 'Alex');
+  await accounts.setShare(id, alex.email, 0);
+  for (let i = 0; i < 2; i++) {
+    await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  }
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  await context.setOffline(true);
+  await box(page, 'Dishes').nth(0).click();
+  await box(page, 'Dishes').nth(1).click();
+  await expect(page.getByText(waits)).toHaveCount(2);
+
+  const device = await deviceOf(browser, 'alex', flags);
+  try {
+    const other = await device.newPage();
+    await signIn(other, alex, `/households/${id}`);
+    await other.goto(`/households/${id}/plan`);
+    for (const done of [1, 2]) {
+      const open = itemOf(other, 'Dishes').filter({ hasText: 'Someone did it?' }).first();
+      await open.getByText('Someone did it?').click();
+      await open.getByRole('checkbox', { name: 'Robin' }).uncheck();
+      await open.getByRole('checkbox', { name: 'Alex (you)' }).check();
+      await open.getByRole('button', { name: /^Mark as done: Dishes, / }).click();
+      await expect(other.getByText(/Done today .*by you/)).toHaveCount(done);
+    }
+  } finally {
+    await device.close();
+  }
+
+  await context.setOffline(false);
+  await expect(page.getByText('Dishes is done already, by Alex.')).toHaveCount(2);
+});
+
+test('nothing takes the plan away silently while a task waits', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  await box(page, 'Vacuum').click();
+  await expect(itemOf(page, 'Vacuum')).toContainText(/Done today .*by you/);
+  await context.setOffline(true);
+  await box(page, 'Dishes').click();
+  await expect(itemOf(page, 'Dishes')).toContainText(waits);
+
+  // Another form that gets no answer: undoing the other task.
+  await box(page, 'Vacuum').click();
+  await expect(page.getByRole('region', { name: 'That may not have gone through' })).toBeFocused();
+  await expect(box(page, 'Vacuum')).toBeChecked();
+  await expect(itemOf(page, 'Dishes')).toContainText(waits);
+
+  // A link in the app: it asks first, and staying keeps the task.
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.message());
+    void dialog.dismiss();
+  });
+  const back = page.getByRole('link', { name: 'Back to Ash Lane' });
+  await back.click();
+  await expect.poll(() => asked).toEqual([expect.stringContaining('isn’t all sent yet')]);
+  await expect(itemOf(page, 'Dishes')).toContainText(waits);
+
+  // Once it is sent, nothing is asked any more.
+  await context.setOffline(false);
+  await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/households/${id}$`));
+  expect(asked).toHaveLength(1);
+});
+
+test('once sent, a task no longer says that it waits, also before the plan loads', async ({
+  page,
+  context,
+  accounts,
+  account,
+}) => {
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.addTask(id, { name: 'Vacuum', duration: 30, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  // An open choice keeps live updates from loading the plan (ADR-0019 §3).
+  await itemOf(page, 'Vacuum').getByText('Done together, or by someone else?').click();
+  await context.setOffline(true);
+  await box(page, 'Dishes').click();
+  await expect(itemOf(page, 'Dishes')).toContainText(waits);
+  await context.setOffline(false);
+  await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+  await expect(itemOf(page, 'Dishes')).not.toContainText(waits);
+  await expect(itemOf(page, 'Dishes')).not.toContainText('Done today');
+  await expect(box(page, 'Dishes')).toBeChecked();
+
+  // A tap on it shows what the server has, instead of taking it back.
+  await box(page, 'Dishes').click();
+  await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
+  await expect(box(page, 'Dishes')).toBeChecked();
+  await expect(box(page, 'Dishes')).toBeFocused();
+});
+
+test('without live updates, the plan loads once a task is sent', async ({
+  page,
+  context,
+  baseURL,
+  accounts,
+  account,
+}) => {
+  await forceFlags(context, baseURL, { ...flags, 'live-updates': false });
+  await accounts.addSecondFactor(account.email);
+  const id = await accounts.addHousehold(account.email, 'Ash Lane');
+  await accounts.addTask(id, { name: 'Dishes', duration: 20, frequency: 'weekly' });
+  await accounts.publishThisWeek(id);
+  await signIn(page, account, `/households/${id}`);
+  await page.goto(`/households/${id}/plan`);
+  await context.setOffline(true);
+  await box(page, 'Dishes').click();
+  await expect(itemOf(page, 'Dishes')).toContainText(waits);
+  await context.setOffline(false);
+  await expect(page.getByText('Sent and marked done: Dishes.')).toBeVisible();
+  await expect(itemOf(page, 'Dishes')).toContainText(/Done today .*by you/);
+  await expect(itemOf(page, 'Dishes')).not.toContainText(waits);
+  await expect(box(page, 'Dishes')).toBeFocused();
 });
 
 test('a task whose answer is lost waits too', async ({ page, context, accounts, account }) => {

@@ -58,10 +58,17 @@
 
   <!-- What became of tasks marked done without a connection (ADR-0019 §7). -->
   <div role="status" class="flex flex-col gap-2 empty:hidden">
-    {#each plan.offlineSaid as said (said)}
+    <!-- By place, as two tasks of the same name say the same. -->
+    {#each plan.offlineSaid as said, place (place)}
       <p class="wrap-break-word">{said}</p>
     {/each}
   </div>
+
+  {#key form}
+    {#if plan.unsure}
+      <ErrorSummary heading={m['plan.unsure-title']()} message={m['plan.unsure']()} />
+    {/if}
+  {/key}
 
   <!-- Swaps waiting for an answer, with what each does to the reader's own balance (ADR-0002 §5). -->
   {#if plan.swaps.length > 0 || plan.swapStatus() || plan.swapProblem()}
@@ -81,7 +88,12 @@
               <p class="text-sm wrap-break-word">{swap.balance}</p>
             {/if}
             {#if swap.mayAnswer}
-              <form method="POST" action="?/answer" use:enhance class="flex flex-wrap gap-3">
+              <form
+                method="POST"
+                action="?/answer"
+                use:enhance={plan.answer}
+                class="flex flex-wrap gap-3"
+              >
                 <input type="hidden" name="swap" value={swap.id} />
                 <Button
                   type="submit"
