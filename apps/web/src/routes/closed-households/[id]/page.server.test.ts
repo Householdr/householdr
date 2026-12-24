@@ -9,7 +9,9 @@ import { actions, load } from './+page.server';
 // (TEST-4), against a real database (TEST-11).
 
 let test: Awaited<ReturnType<typeof testSignInContext>>;
-vi.mock('#lib/server/auth.js', () => ({ authContext: () => Promise.resolve(test.context) }));
+vi.mock('#lib/server/auth.js', () => ({
+  authContext: () => Promise.resolve({ ...test.context, terms: null }),
+}));
 beforeAll(async () => {
   test = await testSignInContext();
 });
@@ -93,6 +95,7 @@ describe('the page of a closed household (ADR-0012 §6, clarifications)', () => 
       .toString();
     expect(await startPage(locals)).toEqual({
       households: [],
+      mayStart: true,
       restorable: [{ id, name: 'Ash Lane', deletedOn }],
       left: false,
       closed: false,

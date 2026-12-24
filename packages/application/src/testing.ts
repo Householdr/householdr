@@ -170,6 +170,16 @@ export function onlyGuardian(
   );
 }
 
+/** Makes account `account` a guardian of child `child` too. */
+export function alsoGuardian(
+  db: Database,
+  { householdId, child, account }: { householdId: string; child: string; account: string },
+) {
+  return inHousehold(db, householdId, (tx) =>
+    tx.insert(profileGuardians).values({ householdId, memberId: child, accountId: account }),
+  );
+}
+
 /** Who a household's rows are written for in a test: its database and the household. */
 interface InHousehold {
   db: Database;

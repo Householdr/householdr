@@ -92,6 +92,8 @@ export const load = (async ({ locals, url, cookies }) => {
     removed: url.searchParams.has('removed'),
     // Right after a head unlinked a member's account (ADR-0010 §5).
     unlinked: url.searchParams.has('unlinked'),
+    // Right after a head linked a child's account (ADR-0010 §9).
+    linked: url.searchParams.has('linked'),
     // Right after a head asked a member to become head, or stepped down (ADR-0018 §4).
     proposed: url.searchParams.has('proposed'),
     steppedDown: url.searchParams.has('stepped-down'),

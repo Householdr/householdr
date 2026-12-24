@@ -1,4 +1,9 @@
-import { childrenToSignIn, correctProfile, profileToCorrect } from '@householdr/application';
+import {
+  accountsToLink,
+  childrenToSignIn,
+  correctProfile,
+  profileToCorrect,
+} from '@householdr/application';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
@@ -28,12 +33,17 @@ export const load = (async ({ locals, params }) => {
     locals.flags['children-accounts'] && locals.session
       ? await childrenToSignIn(context, locals.session.accountId)
       : { profiles: [], ofAge: [] };
+  // Whether they look after an account that can be linked to it instead (§9).
+  const linkable =
+    locals.flags['children-accounts'] &&
+    (await accountsToLink({ ...context, recentSignIn: false }, { member: params.member }));
+  const accountToLink = linkable && linkable.ok && linkable.children.length > 0;
   const isThisChild = ({ member }: { member: string }) => member === params.member;
   const deviceToSetUp = profiles.some(isThisChild);
   // Or why not: from the consent age, nobody makes an account for them (§9).
   const hasConsentAge = ofAge.some(isThisChild);
   return {
-    ...{ household, profile, details, own, deletable, deviceToSetUp, hasConsentAge },
+    ...{ household, profile, details, own, deletable, accountToLink, deviceToSetUp, hasConsentAge },
     ...{ guarded, asked: result.asked },
   };
 }) satisfies PageServerLoad;

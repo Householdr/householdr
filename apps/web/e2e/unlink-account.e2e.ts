@@ -131,7 +131,8 @@ test('a head unlinks a child’s managed account, and reads how the child gets o
   await page.getByRole('link', { name: 'Mia’s account: unlink or invite again' }).click();
   const main = page.getByRole('main');
   await expect(main).toContainText('The child’s parents or guardians get an e-mail about it');
-  await expect(main).toContainText('can then approve a device for Mia again');
+  await expect(main).toContainText('link the right account on Mia’s profile, or this one again');
+  await expect(main).toContainText('approving a device for Mia makes a new one');
   await expect(main).not.toContainText('The wrong person joined');
   await expect(main).not.toContainText('invite');
   await expectAccessible(page, 'a managed account');

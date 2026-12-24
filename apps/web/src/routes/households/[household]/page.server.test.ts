@@ -173,6 +173,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       started: null,
       removed: false,
       unlinked: false,
+      linked: false,
       proposed: false,
       steppedDown: false,
       restored: false,

@@ -253,6 +253,16 @@
     {@render correction()}
   {/if}
 
+  {#if data.accountToLink}
+    <!-- Before setting up a device, which makes another account for the child (ADR-0010 §9). -->
+    <a
+      href={resolve('/households/[household]/members/[member]/link-account', params)}
+      class="flex min-h-11 items-center self-start wrap-anywhere underline underline-offset-4"
+    >
+      {m['profile.link-account']({ name: data.profile.name })}
+    </a>
+  {/if}
+
   {#if data.deviceToSetUp}
     <a
       href={resolve('/approve-device')}
