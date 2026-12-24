@@ -76,8 +76,9 @@ async function refusal(url: string): Promise<'gone' | 'off' | 'busy'> {
  * stream, which says only that something changed, and loads the page again when that is of a kind the
  * page shows, by its data's `live`. It waits while a form is being filled in, is on its way or didn't
  * go through, a choice is open, a task marked done still waits to be sent, a finger or button is
- * down, or the pointer is on a list that may get another order; `waiting` then says so. It never
- * moves the focus or the scroll position. `said` tells what others changed, for the live region.
+ * down, something is dragged, or the pointer is on a list that may get another order; `waiting` then
+ * says so. It never moves the focus or the scroll position. `said` tells what others changed, for the
+ * live region.
  */
 export function useLiveUpdates(household: () => string) {
   let waiting = $state(false);
@@ -118,6 +119,7 @@ export function useLiveUpdates(household: () => string) {
     let changes: Changes | undefined;
     let loading = false;
     let pressed = false;
+    let dragging = false;
     /** Whether the server answered that the reader may no longer open the page. */
     let gone = false;
     let hiddenAt = 0;
@@ -128,6 +130,7 @@ export function useLiveUpdates(household: () => string) {
     const editing = () => edited.some((form) => form.isConnected);
     const inUse = ({ reorders }: Changes) =>
       pressed ||
+      dragging ||
       editing() ||
       sent?.isConnected === true ||
       document.querySelector('main details[open] form') !== null ||
@@ -288,6 +291,14 @@ export function useLiveUpdates(household: () => string) {
     for (const type of ['pointerup', 'pointercancel']) {
       listen(type, () => {
         pressed = false;
+      });
+    }
+    // Dragging ends the pointer's own events, though its button is still down.
+    listen('dragstart', () => (dragging = true));
+    // Nor does `dragend` come when what was dragged left the page: the next move tells it is over.
+    for (const type of ['dragend', 'pointermove']) {
+      listen(type, () => {
+        dragging = false;
       });
     }
 

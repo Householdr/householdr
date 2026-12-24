@@ -6,6 +6,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import { useOfflineCompletions } from '#lib/hooks/use-offline-completions.svelte.js';
   import { usePlan } from '#lib/hooks/use-plan.svelte.js';
+  import { useTaskDrag } from '#lib/hooks/use-task-drag.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
   import type { PageProps } from './$types';
 
@@ -16,6 +17,7 @@
     () => form,
     useOfflineCompletions(() => data),
   );
+  const drag = useTaskDrag(() => data.flags['drag-in-draft']);
   /** Each week's heading, which takes the focus once publishing takes its button with it. */
   const headings = $state<Record<string, HTMLElement | undefined>>({});
 
@@ -149,6 +151,7 @@
         submit={plan.thenFocus}
         takeBack={plan.takeBack}
         skipFeedback={plan.skipFeedback}
+        {drag}
       />
     </section>
   {/each}

@@ -3,13 +3,15 @@
   import ErrorSummary from '#lib/components/ErrorSummary.svelte';
   import PlanItem from '#lib/components/PlanItem.svelte';
   import { Button } from '#lib/components/ui/button/index.js';
-  import type { ShownWeek } from '#lib/hooks/use-plan.svelte.js';
+  import type { ShownItem, ShownWeek } from '#lib/hooks/use-plan.svelte.js';
+  import type { TaskDrag } from '#lib/hooks/use-task-drag.svelte.js';
   import { m } from '#lib/paraglide/messages.js';
 
   /**
    * One week's plan: who does what, each with why it went to them (ADR-0007 §5), and for heads, a
    * draft's note, what nobody could take, and publishing it early (ADR-0006 §2), or drafting it
-   * again for those who joined after it was made (ADR-0002 §1, clarification).
+   * again for those who joined after it was made (ADR-0002 §1, clarification). In a draft, a head
+   * with a mouse can drag a task to another member's list.
    */
   let {
     week,
@@ -22,6 +24,7 @@
     submit,
     takeBack,
     skipFeedback,
+    drag,
     heading = $bindable(),
   }: {
     week: ShownWeek;
@@ -47,9 +50,16 @@
     takeBack: (occurrence: string, ...targets: string[]) => Promise<void>;
     /** Takes away the question how a task was, with the focus kept (UI-7). */
     skipFeedback: (completion: string, ...targets: string[]) => void;
+    /** Dragging a draft's tasks to other members. */
+    drag: TaskDrag;
     /** The week's heading, which takes the focus once publishing takes its button with it. */
     heading?: HTMLElement;
   } = $props();
+
+  const draggable = $derived(drag.able && week.draft !== null);
+  /** What `item` is dragged by, for a head who may move it. */
+  const handleOf = (item: ShownItem) =>
+    draggable && item.move ? drag.handle(week.id, item) : undefined;
 </script>
 
 <h2 id={week.id} tabindex="-1" bind:this={heading} class="text-xl font-semibold wrap-break-word">
@@ -64,7 +74,12 @@
 {/key}
 
 {#if week.draft}
-  <p class="rounded-lg border p-4">{week.draft}</p>
+  <div class="flex flex-col gap-2 rounded-lg border p-4">
+    <p>{week.draft}</p>
+    {#if draggable}
+      <p>{m['plan.drag']({ move: m['plan.move']() })}</p>
+    {/if}
+  </div>
 {/if}
 
 <!-- A new summary for every attempt, so it takes the focus again. -->
@@ -105,12 +120,25 @@
 <p role="status" class="wrap-break-word empty:hidden">{status}</p>
 
 {#each week.members as member (member.id)}
-  <section aria-labelledby="{week.id}-{member.id}" class="flex flex-col gap-2">
+  <!-- While a task is dragged, a dashed line marks who can get it, and a solid one who will. -->
+  <section
+    {@attach drag.target(week.id, member.id)}
+    aria-labelledby="{week.id}-{member.id}"
+    class={[
+      'flex flex-col gap-2 rounded-lg',
+      drag.takes(week.id, member.id) && [
+        'outline-offset-4',
+        drag.isOver(week.id, member.id)
+          ? 'outline-3 outline-primary'
+          : 'outline-2 outline-input outline-dashed',
+      ],
+    ]}
+  >
     <h3 id="{week.id}-{member.id}" class="font-semibold wrap-break-word">{member.heading}</h3>
     {#if member.items.length > 0}
       <ul aria-labelledby="{week.id}-{member.id}" class="flex flex-col divide-y rounded-lg border">
         {#each member.items as item (item.id)}
-          <PlanItem {item} {submit} {takeBack} {skipFeedback} />
+          <PlanItem {item} {submit} {takeBack} {skipFeedback} handle={handleOf(item)} />
         {/each}
       </ul>
     {:else}
@@ -125,7 +153,7 @@
     <p>{m['plan.unassigned-intro']()}</p>
     <ul aria-labelledby="{week.id}-unassigned" class="flex flex-col divide-y rounded-lg border">
       {#each week.unassigned as item (item.id)}
-        <PlanItem {item} {submit} {takeBack} {skipFeedback} />
+        <PlanItem {item} {submit} {takeBack} {skipFeedback} handle={handleOf(item)} />
       {/each}
     </ul>
   </section>
