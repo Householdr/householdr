@@ -18,6 +18,7 @@ type SetForMember = Extract<
   | 'account.unlinked'
   | 'profile.corrected'
   | 'balance.corrected'
+  | 'approval.changed'
   | 'swap.proposed'
   | 'swap.answered'
 >;

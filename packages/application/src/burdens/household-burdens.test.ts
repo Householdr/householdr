@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { draftPlan } from '../plans/draft-plan';
 import { plannedHousehold } from '../plans/testing';
 import { addTemplates } from '../tasks/add-templates';
+import { editTask } from '../tasks/edit-task';
+import { taskToEdit } from '../tasks/task-to-edit';
 import { householdBurdens } from './household-burdens';
 
 // Learned burdens reaching the plan (ADR-0003 §1–§4, ADR-0001 §5), on a real database (TEST-11).
@@ -78,5 +80,51 @@ describe('householdBurdens (ADR-0003 §1–§4)', () => {
     } finally {
       template.burden = seed;
     }
+  });
+
+  it('starts everyone at the household’s own baseline, and leaves members’ answers alone (ADR-0003 §3c)', async () => {
+    const h = await plannedHousehold(db);
+    const vacuum = await h.task('Vacuum', 30, 'weekly', '2026-10-14');
+    const bathroom = await h.task('Bathroom', 30, 'weekly', '2026-10-16');
+    const ratios = async () => {
+      const burdenOf = await h.inIt((tx) =>
+        householdBurdens(tx, Temporal.PlainDate.from('2026-10-08')),
+      );
+      const ratio = (member: string) => burdenOf(bathroom, member) / burdenOf(vacuum, member);
+      return { alex: ratio(h.alex), robin: ratio(h.robin) };
+    };
+    const editor = async () => {
+      const result = await taskToEdit(h.head, { taskId: bathroom });
+      if (!result.ok) throw new Error(`Not found: ${result.error}`);
+      return JSON.stringify(result);
+    };
+    const unanswered = await editor();
+    // Alex finds vacuuming harder.
+    await h.inIt((tx) =>
+      tx.insert(comparisons).values({
+        householdId: h.householdId,
+        memberId: h.alex,
+        harderTaskId: vacuum,
+        easierTaskId: bathroom,
+        answeredAt: new Date('2026-10-08T08:00:00Z'),
+      }),
+    );
+    // What the page a head sets it on loads doesn't depend on anyone's answers.
+    expect(await editor()).toBe(unanswered);
+
+    const before = await ratios();
+    expect(before.robin).toBe(1);
+    expect(before.alex).toBeLessThan(1);
+    const saved = await editTask(h.head, {
+      ...{ taskId: bathroom, version: 1, name: 'Bathroom', duration: 30, frequency: 'weekly' },
+      ...{ start: '2026-10-16', onMiss: 'roll over', burden: 2 },
+    });
+    expect(saved).toEqual({ ok: true });
+    const after = await ratios();
+    // Robin, who never answered, gets the baseline; Alex starts from it and stays below.
+    expect(after.robin).toBeCloseTo(2, 5);
+    expect(after.alex).toBeGreaterThan(before.alex);
+    expect(after.alex).toBeLessThan(after.robin);
+    expect(await h.inIt((tx) => tx.$count(comparisons))).toBe(1);
   });
 });

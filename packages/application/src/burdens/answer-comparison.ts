@@ -12,7 +12,7 @@ const taskId = v.pipe(v.string(), v.uuid(), v.toLowerCase());
  * them is harder. Comparisons are wins only (ADR-0003 §3a): "about the same" is a skip, which
  * records nothing.
  */
-const fields = v.pipe(
+export const comparisonAnswer = v.pipe(
   v.object({ tasks: v.strictTuple([taskId, taskId]), harder: taskId }),
   v.check(({ tasks: [first, second] }) => first !== second),
   v.check(({ tasks: pair, harder }) => pair.includes(harder)),
@@ -38,7 +38,7 @@ export async function answerComparison(
   if (!can(self, { action: 'comparison.play', member: self })) {
     return { ok: false, error: 'not-allowed' };
   }
-  const parsed = v.safeParse(fields, input);
+  const parsed = v.safeParse(comparisonAnswer, input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
   const {
     tasks: [first, second],

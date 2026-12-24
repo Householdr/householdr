@@ -256,6 +256,7 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
         answeredAt: new Date('2026-10-07T10:00:00Z'),
       }),
     );
+    await h.inIt((tx) => tx.update(members).set({ firstRoundOver: true }));
     // Away on Monday and from today to Friday, and next week; can't today too.
     await h.absent(h.alex, '2026-10-05', '2026-10-05');
     await h.absent(h.alex, '2026-10-08', '2026-10-09');
@@ -277,6 +278,7 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
       );
     expect(await leave(h.adult)).toEqual({ ok: true });
     expect(await h.inIt((tx) => tx.select().from(comparisons))).toEqual([]);
+    expect(await alexRow(h)).toMatchObject({ firstRoundOver: false });
     expect(await days()).toEqual([{ first: '2026-10-05' }, { first: '2026-10-08' }]);
     expect(await h.inIt((tx) => tx.select().from(unavailabilities))).toHaveLength(1);
     expect(await patterns()).toHaveLength(1);
