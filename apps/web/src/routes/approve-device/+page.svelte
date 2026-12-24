@@ -133,7 +133,9 @@
       <p>{m['recovery-wait.action']({ count: data.waitDays })}</p>
     {:else if !data.children && !ownOffered}
       <!-- It asked for a child, so it never signs in to the approver's own account (ADR-0010 §4). -->
-      <p>{m['approve-device.childs']()}</p>
+      {#if data.ofAge.length === 0}
+        <p>{m['approve-device.childs']()}</p>
+      {/if}
     {:else if data.confirm}
       <!-- Approving needs a recent sign-in (ADR-0010 §4, §6); the security page confirms it. -->
       <p>{m['remove.confirm']()}</p>

@@ -1929,7 +1929,7 @@
   "how-it-works.child-privacy": "The app keeps things like your name, your birthday, your tasks and your answers. Everyone at home can see the plan and what you did. There are no ads.",
   "how-it-works.child-install": "Want reminders? Ask a grown-up to put Householdr on your home screen.",
   "approve-device.no-consent": "Tick the box to agree to the child’s own device and account. Without it, the device can’t be approved.",
-  "child.consent-age": "{name} is old enough to decide about an account themselves, so a parent or guardian can’t set one up for them. Householdr doesn’t have such an account for children yet. {name}’s profile stays as it is.",
+  "child.consent-age": "{name} is old enough to agree to an account themselves, so a parent or guardian can’t do that for them. Householdr doesn’t offer accounts that children set up themselves. {name}’s profile stays as it is.",
   "approve-device.childs": "This device asked for a parent, to sign in a child. Only a parent or guardian of that child in Householdr can approve it. Is it your own device? Then choose “Sign in with another device” on it.",
   "children.page-title": "Your children’s devices · Householdr",
   "children.title": "Your children’s devices",
