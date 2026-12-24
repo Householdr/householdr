@@ -24,7 +24,7 @@
   </Button>
   <a
     href={resolve('/households/[household]', { household: params.household })}
-    class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['comparisons.back']({ household: data.household })}
   </a>

@@ -54,8 +54,9 @@
   const day = $derived(lastDoneId(template.key));
 </script>
 
-<li class="flex flex-col gap-2 p-4">
-  <label class="flex min-h-11 items-center gap-3">
+<li class="@container flex flex-col gap-2 p-4">
+  <!-- Below the box where there is no room beside it: large text on a small screen (UI-16). -->
+  <label class="flex min-h-11 flex-col gap-3 @min-[14rem]:flex-row @min-[14rem]:items-center">
     <input
       {id}
       type="checkbox"
@@ -65,7 +66,7 @@
       aria-describedby={none ? `${choicesProblemId} ${id}-about` : `${id}-about`}
       class="size-5 shrink-0 accent-primary"
     />
-    <span id="{id}-name" class="font-medium wrap-break-word">{template.name}</span>
+    <span id="{id}-name" class="min-w-0 font-medium wrap-break-word">{template.name}</span>
   </label>
   <p id="{id}-about" class="text-sm wrap-break-word">{template.description}</p>
   <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
