@@ -8,10 +8,10 @@ import { authContext } from './auth.js';
 
 /**
  * The household's context for the member opening a first round; the guard has checked that they are
- * one of its members (ADR-0017 §2). It exists only while its release flag is on (CODE-20).
+ * one of its members (ADR-0017 §2).
  */
 export async function firstRoundContext(locals: App.Locals) {
-  if (!locals.flags['first-comparisons'] || !locals.membership) error(404);
+  if (!locals.membership) error(404);
   const { db, clock, random } = await authContext();
   return { db, clock, random, ...locals.membership };
 }
