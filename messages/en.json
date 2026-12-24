@@ -2288,5 +2288,21 @@
   "approvals.week-over": "The task can’t be opened again: its week is over.",
   "take-over.intro-adult": "You’re 18, so your parents or guardians no longer manage this account. Give it your own e-mail address to run it yourself. Devices and passkeys added earlier keep working until you confirm that address, which signs them all out. Your household stays as it is.",
   "take-over.no-passkey": "Without a passkey, you can’t confirm here that it’s you. Ask a head of your household to invite you again. Once you have the link, sign out on this device first and then open it: you make a new account and keep your place in the household. Are you in no household? Then ask whoever runs this Householdr for help.",
-  "notification-settings.needs-address": "Give your account your own e-mail address first, on the security page. Then you choose here what you get notifications of. You can turn push on or off for this device."
+  "notification-settings.needs-address": "Give your account your own e-mail address first, on the security page. Then you choose here what you get notifications of. You can turn push on or off for this device.",
+  "account-deletion.profile-stays": "Your profile stays in {household}, with what you did there and your balance. The heads there act for you.",
+  "account-deletion.profile-unguarded": "In Householdr, none of your parents or guardians is in {household}.",
+  "child-deletion.page-title": "Delete {name}’s account · Householdr",
+  "child-deletion.title": "Delete {name}’s account",
+  "child-deletion.failed": "The account isn’t deleted",
+  "child-deletion.intro": "The account is deleted at once: {name}’s devices, passkeys, settings and notifications, and what {name} said about how hard tasks are. You can’t undo this, and nobody gets an e-mail about it.",
+  "child-deletion.stays": "{name}’s profile stays in {household}, with the history and balance. The heads there act for {name}.",
+  "child-deletion.unguarded": "In Householdr, no parent or guardian of {name}’s profile is in {household}.",
+  "child-deletion.unguarded-elsewhere": "In a household you’re not in, {name}’s profile will have no parent or guardian any more.",
+  "child-deletion.guarded": "Another parent or guardian has a say in this too, so you can’t delete this account by yourself. Ask whoever runs this Householdr: they can help if documents show how things stand.",
+  "child-deletion.changed": "Something changed since you opened this page, and so did what happens when you delete the account. This page is up to date again: check it before you delete the account.",
+  "child-deletion.changed-last": "Something changed again since you opened this page, and so did what happens when you delete the account. This page is up to date again. Check it: if you delete the account now, that goes through, even if something changes once more.",
+  "children.delete-account": "Delete the account",
+  "children.account-deleted": "The account is deleted.",
+  "security.confirm-intro-child-account": "Deleting a child’s account asks for a sign-in in the last 10 minutes. Confirm it’s you here, then go back.",
+  "security.confirmed-child-account": "Confirmed. For the next 10 minutes, you can delete the account without confirming again. Go back to that page to do that."
 }

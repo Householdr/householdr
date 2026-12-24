@@ -1,5 +1,11 @@
 import type { Clock } from '@householdr/application';
-import { accountSuspended, deviceRequests, sessions, type Database } from '@householdr/db';
+import {
+  accountSuspended,
+  deviceRequests,
+  sessions,
+  type Database,
+  type Transaction,
+} from '@householdr/db';
 import { and, eq, gt, isNull, lte, ne, or } from 'drizzle-orm';
 import * as v from 'valibot';
 import { forManagedSessions, type Auth } from './auth';
@@ -53,7 +59,7 @@ export interface SessionsContext {
  * the check it began with (ADR-0019 §1). It never extends the session, as a request does.
  */
 export async function sessionStands(
-  { db, clock }: SessionsContext,
+  { db, clock }: { db: Database | Transaction; clock: Clock },
   session: Session,
 ): Promise<boolean> {
   const [row] = await db

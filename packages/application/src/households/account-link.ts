@@ -39,6 +39,16 @@ export async function endAccountLink(
     const log = await changeLog(tx, { householdId, clock, member: { id: by } });
     await log('account.unlinked', memberId);
   }
+  await releaseProfile(tx, clock, memberId);
+  await queueAccountEmail(tx, queue, accountId, 'account-unlinked');
+}
+
+/**
+ * Leaves member `memberId` without its account, which is unlinked or deleted (ADR-0010 §10): the
+ * profile keeps its role, history and balance, and what was only the account holder's goes, as
+ * `endAccountLink` says. Its caller holds the household and then the member's row.
+ */
+export async function releaseProfile(tx: Transaction, clock: Clock, memberId: string) {
   await tx
     .update(members)
     .set({
@@ -57,7 +67,6 @@ export async function endAccountLink(
   await tx.delete(notifications).where(eq(notifications.memberId, memberId));
   await tx.update(occurrences).set({ listedFor: null }).where(eq(occurrences.listedFor, memberId));
   await dropHeadProposals(tx, memberId);
-  await queueAccountEmail(tx, queue, accountId, 'account-unlinked');
 }
 
 /**

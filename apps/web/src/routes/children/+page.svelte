@@ -10,7 +10,9 @@
   import type { PageProps } from './$types';
 
   let { data, form }: PageProps = $props();
-  const children = useChildren(() => form?.done);
+  const children = useChildren(
+    () => form?.done ?? (data.deleted ? ('account-deleted' as const) : undefined),
+  );
 
   const signedIn = (days: number) =>
     days < 1 ? m['children.signed-in-today']() : m['children.signed-in-days']({ count: days });
@@ -127,6 +129,13 @@
         class="flex min-h-11 items-center self-start underline underline-offset-4"
       >
         {m['notification-settings.title']()}
+      </a>
+      <a
+        href={resolve('/children/[child]/delete', { child: child.id })}
+        aria-describedby="child-{child.id}"
+        class="flex min-h-11 items-center self-start underline underline-offset-4"
+      >
+        {m['children.delete-account']()}
       </a>
     </section>
   {/each}

@@ -442,12 +442,10 @@ by the fewest people possible, and every such access is logged with its reason.
 >   was told. When the head role passed to someone else meanwhile, the new head is warned first.
 > - A **paused** or **closed** household and a **suspended** account are neither warned of nor deleted
 >   this way.
-> - A **child's own account** isn't yet either: deleting one isn't built yet
->   ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §10). Nor is a **managed
->   account** without a guardian, as at 18 until it has an address of its own: there is nobody to warn
->   ([ADR-0033](0033-ending-a-childs-managed-account.md)).
-> - Not built yet: deleting a managed account **with** a guardian this way, and leaving out a guardian
->   of one that is in use (ADR-0033). Until then no managed account is deleted this way.
+> - A **managed account** without a guardian isn't either, as at 18 until it has an address of its own:
+>   there is nobody to warn ([ADR-0033](0033-ending-a-childs-managed-account.md)).
+> - Not built yet: deleting a **child's own account** or a managed account **with** a guardian this way,
+>   and leaving out a guardian of one that is in use (ADR-0033). Until then neither is deleted this way.
 
 > **Clarification (2026-12-24):** a **session** is deleted once it has expired, as nobody can use it any
 > more.

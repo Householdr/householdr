@@ -2288,5 +2288,21 @@
   "approvals.week-over": "De taak kan niet meer open: de week is voorbij.",
   "take-over.intro-adult": "Je bent 18, dus je ouders of voogden beheren dit account niet meer. Geef het je eigen e-mailadres om het zelf te beheren. Apparaten en passkeys van vroeger blijven werken tot je dat adres bevestigt: dan worden ze allemaal uitgelogd. Je huishouden blijft zoals het is.",
   "take-over.no-passkey": "Zonder passkey kun je hier niet bevestigen dat jij het bent. Vraag een hoofd van je huishouden om je opnieuw uit te nodigen. Heb je de link, log dan eerst uit op dit apparaat en open hem daarna: je maakt een nieuw account en houdt je plaats in het huishouden. Zit je in geen huishouden? Vraag dan hulp aan wie deze Householdr beheert.",
-  "notification-settings.needs-address": "Geef je account eerst je eigen e-mailadres, op de beveiligingspagina. Dan kies je hier waarvan je meldingen krijgt. Je kunt push op dit apparaat zelf aan- of uitzetten."
+  "notification-settings.needs-address": "Geef je account eerst je eigen e-mailadres, op de beveiligingspagina. Dan kies je hier waarvan je meldingen krijgt. Je kunt push op dit apparaat zelf aan- of uitzetten.",
+  "account-deletion.profile-stays": "Je profiel blijft in {household}, met wat je er deed en je saldo. De hoofden daar doen voor jou wat nodig is.",
+  "account-deletion.profile-unguarded": "In Householdr zit geen ouder of voogd van jou in {household}.",
+  "child-deletion.page-title": "Het account van {name} verwijderen · Householdr",
+  "child-deletion.title": "Het account van {name} verwijderen",
+  "child-deletion.failed": "Het account is niet verwijderd",
+  "child-deletion.intro": "Het account wordt meteen verwijderd: de apparaten, passkeys, instellingen en meldingen van {name}, en wat {name} zei over hoe zwaar taken zijn. Dit kun je niet ongedaan maken, en niemand krijgt er een e-mail over.",
+  "child-deletion.stays": "Het profiel van {name} blijft in {household}, met de geschiedenis en het saldo. De hoofden daar doen voor {name} wat nodig is.",
+  "child-deletion.unguarded": "In Householdr zit geen ouder of voogd van het profiel van {name} in {household}.",
+  "child-deletion.unguarded-elsewhere": "In een huishouden waar je niet bij bent, heeft het profiel van {name} daarna geen ouder of voogd meer.",
+  "child-deletion.guarded": "Een andere ouder of voogd beslist hierover mee, dus je kunt dit account niet alleen verwijderen. Vraag het aan wie deze Householdr beheert: zij kunnen helpen als documenten aantonen hoe het zit.",
+  "child-deletion.changed": "Er is iets veranderd sinds je deze pagina opende, en dus ook wat er gebeurt als je het account verwijdert. Deze pagina klopt nu weer: kijk het na voordat je het account verwijdert.",
+  "child-deletion.changed-last": "Er is opnieuw iets veranderd sinds je deze pagina opende, en dus ook wat er gebeurt als je het account verwijdert. Deze pagina klopt nu weer. Kijk het na: als je het account nu verwijdert, gaat dat door, ook als er nog eens iets verandert.",
+  "children.delete-account": "Het account verwijderen",
+  "children.account-deleted": "Het account is verwijderd.",
+  "security.confirm-intro-child-account": "Het account van een kind verwijderen kan alleen als je in de laatste 10 minuten bent ingelogd. Bevestig hier dat jij het bent en ga dan terug.",
+  "security.confirmed-child-account": "Bevestigd. De komende 10 minuten kun je het account verwijderen zonder opnieuw te bevestigen. Ga daarvoor terug naar die pagina."
 }

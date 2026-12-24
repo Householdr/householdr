@@ -280,7 +280,8 @@ any more then, and it is deleted 14 days later.
 app, but can ask you to ([ADR-0018](adr/0018-household-safety.md) §2). Do it once you are certain who
 asks, within a month ([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). These refuse an account
 that isn't suspended, as its holder does this in the app, except `data` for
-[a child's account](#the-data-of-a-childs-account):
+[a child's account](#the-data-of-a-childs-account) and `delete` for
+[a child's account](#deleting-a-childs-account):
 
 ```sh
 docker compose exec worker /nodejs/bin/node build/operator.js leave --account <id> --household <id>
@@ -326,6 +327,24 @@ addresses or exact times, nor any household this guardian isn't in. Tell them so
 download everything once they have made the account their own. Hand the file over as above. It is
 refused while the guardian's own account is suspended. Someone who is 18 and whose account is still run
 this way has no guardians any more: they can ask for their own file, with `data --account <id>` alone.
+
+### Deleting a child's account
+
+A child's only guardian deletes the account in the app, on **Your children's devices**. With more than
+one, each has a say ([ADR-0033](adr/0033-ending-a-childs-managed-account.md)), and they come to you. So
+does a guardian who can't use their own account. This lists everyone who guards it:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select a.id as guardian, a.name, a.email from auth.account_guardians g
+  join auth.accounts a on a.id = g.guardian_id where g.child_id = '<account of the child>'"
+```
+
+Be certain that every one of them agrees, or go by documented evidence, such as a court's decision
+([ADR-0018](adr/0018-household-safety.md) §6). `delete --account <id>`, as above, then works without a
+suspension, and `--show-name` changes nothing. The child's profile stays in every household, with its
+history. Someone who is 18 and whose account is still run this way asks for it themselves. Note the
+date, the id, who asked and what you saw.
 
 ## Signing everyone out
 

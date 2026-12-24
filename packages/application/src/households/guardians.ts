@@ -79,6 +79,20 @@ export async function anotherGuardianHasASay(
   );
 }
 
+/**
+ * Whether child profile `child` has a guardian among the members of its household now: without its
+ * account, only they can act as one there (ADR-0010 §10, clarification).
+ */
+export async function hasGuardianHere(tx: Transaction, child: string): Promise<boolean> {
+  const here = await tx
+    .select({ id: members.id })
+    .from(profileGuardians)
+    .innerJoin(members, eq(members.accountId, profileGuardians.accountId))
+    .where(eq(profileGuardians.memberId, child))
+    .limit(1);
+  return here.length > 0;
+}
+
 /** A child's profile that one account alone guards. */
 export interface OnlyGuarded {
   id: string;

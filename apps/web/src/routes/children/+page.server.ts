@@ -15,7 +15,7 @@ import type { Actions, PageServerLoad } from './$types';
  * The children whose account the guardian runs, with their devices and passkeys (ADR-0010 §7,
  * ADR-0018 §6). Only of the account: of the households they share, it has just the name.
  */
-export const load = (async ({ locals }) => {
+export const load = (async ({ locals, url }) => {
   const { context, account } = await guardian(locals);
   const now = context.clock.now();
   const children = await guardedChildren(context, account);
@@ -25,6 +25,8 @@ export const load = (async ({ locals }) => {
       devices: devices.map(({ since, ...device }) => ({ ...device, days: daysSince(now, since) })),
       passkeys: passkeys.map(({ since, ...key }) => ({ ...key, days: daysSince(now, since) })),
     })),
+    // After deleting the account of one of them.
+    deleted: url.searchParams.get('account') === 'deleted',
     // Children they guard but can't act for now: without two factors, or after a recovery (ADR-0010
     // §3, ADR-0030 §2).
     guards: (await managedChildrenOf(context, account)).length > 0,

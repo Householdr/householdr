@@ -6793,5 +6793,69 @@
   "notification-settings.needs-address": {
     "note": "In place of the choices, on the notification settings of someone who turned 18 while a guardian still managed their account (ADR-0010 §7).",
     "needsReview": ["nl"]
+  },
+  "account-deletion.profile-stays": {
+    "note": "On the page where a child with an account of their own deletes it: a child stays a member of the household, without an account (ADR-0010 §10).",
+    "needsReview": ["nl"]
+  },
+  "account-deletion.profile-unguarded": {
+    "note": "After that sentence, when nobody in that household is registered as this child's guardian.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.page-title": {
+    "note": "Page title of the page where a guardian deletes a child's account (ADR-0033). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.title": {
+    "note": "Heading of that page, and the button that does it.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.failed": {
+    "note": "Heading of the error summary: nothing was done, the account is still there.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.intro": {
+    "note": "What deleting does, first on the page. The guardian never sees those answers themselves.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.stays": {
+    "note": "For each household the child and the guardian are both in (ADR-0010 §10).",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.unguarded": {
+    "note": "A warning after that sentence, which stops nothing.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.unguarded-elsewhere": {
+    "note": "The same warning for a household the guardian isn't in, which the page doesn't name (ADR-0018 §6).",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.guarded": {
+    "note": "In place of the form when the child's account has more than one guardian (ADR-0033).",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.changed": {
+    "note": "As account-deletion.changed, for a child's account.",
+    "needsReview": ["nl"]
+  },
+  "child-deletion.changed-last": {
+    "note": "As account-deletion.changed-last, for a child's account.",
+    "needsReview": ["nl"]
+  },
+  "children.delete-account": {
+    "note": "Link under a child's devices, to the page that deletes their account. The child's name is read out with it.",
+    "needsReview": ["nl"]
+  },
+  "children.account-deleted": {
+    "note": "Status message on the page of the children's devices, after deleting a child's account.",
+    "needsReview": ["nl"]
+  },
+  "security.confirm-intro-child-account": {
+    "note": "As security.confirm-intro-member, for deleting a child's account.",
+    "needsReview": ["nl"]
+  },
+  "security.confirmed-child-account": {
+    "note": "As security.confirmed-member, for deleting a child's account.",
+    "needsReview": ["nl"]
   }
 }

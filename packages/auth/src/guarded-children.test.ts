@@ -1,4 +1,4 @@
-import { accountOf, createHousehold } from '@householdr/application';
+import { accountOf, createHousehold, deleteAccount } from '@householdr/application';
 import { lockWaits, managedTestAccount } from '@householdr/application/testing';
 import {
   accountEmails,
@@ -12,6 +12,7 @@ import {
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  deletionByGuardian,
   guardedChildren,
   removeChildsPasskey,
   signOutChildsDevice,
@@ -262,6 +263,41 @@ describe('what a guardian takes away', () => {
       await tx.delete(accountGuardians).where(eq(accountGuardians.childId, child));
     });
     expect(await result).toEqual(notAllowed);
+    expect(await left(child)).toEqual([1, 1]);
+  });
+});
+
+describe('deletionByGuardian (ADR-0033)', () => {
+  /** Signed in here, not from another device, which would have to be confirmed first. */
+  const signedIn = async (account: string) => {
+    const { session } = await testSessionOf(test.context.auth, account);
+    const own = eq(sessions.id, session.id);
+    await test.context.db.update(sessions).set({ approved: false }).where(own);
+    return session;
+  };
+  const input = { shownAs: 'former member', expected: '', shownAgain: 2 };
+
+  it('takes the child’s devices along, and leaves the guardian signed in', async () => {
+    const { db } = test.context;
+    const robin = await adult();
+    const session = await signedIn(robin);
+    const { child } = await mia(robin);
+    const deleting = await deletionByGuardian(test.context, session, child);
+    expect(deleting.recentSignIn).toBe(true);
+    expect(await deleteAccount(deleting, input)).toEqual({ ok: true });
+    expect(await left(child)).toEqual([0, 0]);
+    expect(await db.$count(accounts, eq(accounts.id, child))).toBe(0);
+    expect(await db.$count(sessions, eq(sessions.id, session.id))).toBe(1);
+  });
+
+  it('changes nothing once the guardian’s own session has ended', async () => {
+    const { db } = test.context;
+    const robin = await adult();
+    const session = await signedIn(robin);
+    const { child } = await mia(robin);
+    const deleting = await deletionByGuardian(test.context, session, child);
+    await db.delete(sessions).where(eq(sessions.id, session.id));
+    expect(await deleteAccount(deleting, input)).toEqual({ ok: false, error: 'signed-out' });
     expect(await left(child)).toEqual([1, 1]);
   });
 });

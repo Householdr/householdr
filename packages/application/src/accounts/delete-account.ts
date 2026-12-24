@@ -2,6 +2,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import {
   accountDataHouseholds,
+  accountHouseholds,
   accounts,
   households,
   inHousehold,
@@ -15,29 +16,35 @@ import {
 } from '@householdr/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import * as v from 'valibot';
+import { releaseProfile } from '../households/account-link';
 import { endOwnMembership, leavingOutcome } from '../households/end-own-membership';
 import { forgetFormerNames } from '../households/former-names';
 import {
   accountsOnlyGuardedBy,
+  hasGuardianHere,
   profilesOnlyGuardedBy,
   type OnlyGuarded,
 } from '../households/guardians';
 import { startYearOf } from '../households/parental-consent';
 import type { AccountContext } from '../notifications/preferences';
 import type { Clock } from '../ports';
-import { canForOwnAccount } from './account';
+import { canForGuarded, canForOwnAccount } from './account';
 import { recoveryWait, type MayWait, type RecoveryWaits } from './recovery-wait';
+import { guardiansOf } from './take-over';
 
-// Deleting one's own account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications).
+// Deleting an account (ADR-0010 §10, ADR-0012 §6, ADR-0018 §2, with their clarifications): one's own,
+// or a child's managed one, for its guardian (ADR-0033).
 
-/** What deleting the account signed in needs, or showing what that does. */
-interface DeletionContext extends AccountContext {
-  /** Whether the account signed in, or confirmed it is them, in the last 10 minutes. */
+/** What deleting `account` needs, or showing what that does. */
+interface DeletionContext extends AccountContext, MayWait {
+  clock: Clock;
+  /** The guardian signed in, who asks it for a child's managed account; none for one's own. */
+  guardian?: string;
+  /** Whether who asks signed in, or confirmed it is them, in the last 10 minutes. */
   recentSignIn: boolean;
 }
 
-interface DeletingContext extends DeletionContext, MayWait {
-  clock: Clock;
+interface DeletingContext extends DeletionContext {
   /**
    * Drops the account's e-mails and links that wait, and holds the account until `tx` ends, unless
    * it is gone already, or the session that asks has ended. Signing in is the authentication
@@ -46,15 +53,33 @@ interface DeletingContext extends DeletionContext, MayWait {
   holdAccount: (tx: Transaction) => Promise<'held' | 'gone' | 'signed-out'>;
 }
 
+/** Why someone may not delete an account. */
+type NotTheirs =
+  | 'not-allowed'
+  /** Another guardian has a say too, so nobody deletes it alone (ADR-0033). */
+  | 'guarded';
+
 /**
- * Whether the account signed in may delete the account: its own, as any adult can (ADR-0018 §2).
- * A managed one is its guardians' to delete (ADR-0010 §10), and a child's own is refused by its
- * place in a household.
+ * Why who asks may not delete the account, or null if they may: everyone their own, a child too
+ * (ADR-0018 §2, ADR-0010 §10), and a managed one only its sole guardian (ADR-0033), with two factors
+ * and not while that waits after a recovery (ADR-0010 §3, ADR-0030 §2). The operator is certain who
+ * asks, and of the guardians' documents (ADR-0018 §6).
  * Whatever else refuses an account's deletion as a whole belongs here: the page and the deletion
- * both ask this first.
+ * both ask this first, and the deletion again once it holds the account.
  */
-const mayDelete = ({ db, account }: AccountContext) =>
-  canForOwnAccount(db, account, 'account.delete');
+async function refusalOf(
+  { clock, account, guardian, byOperator }: DeletionContext,
+  db: Database | Transaction,
+): Promise<NotTheirs | null> {
+  if (byOperator) return null;
+  if (guardian === undefined) {
+    return (await canForOwnAccount(db, account, 'account.delete')) ? null : 'not-allowed';
+  }
+  if (!(await canForGuarded({ db, clock }, guardian, 'account.delete', account))) {
+    return 'not-allowed';
+  }
+  return (await guardiansOf(db, account)).length > 1 ? 'guarded' : null;
+}
 
 /** A household the account is in, and what deleting the account does to it. */
 interface EndingMembership {
@@ -66,6 +91,14 @@ interface EndingMembership {
   agreed: boolean;
   /** Who becomes head, by name, if the account is its last head's. */
   nextHead: string | null;
+}
+
+/** A child's profile that stays in its household, without the account (ADR-0010 §10, clarification). */
+interface StayingProfile {
+  /** The household's name; none for one the guardian who asks isn't in (ADR-0018 §6). */
+  household: string | null;
+  /** Whether none of its guardians is in that household, who could act for it there. */
+  unguarded: boolean;
 }
 
 /** A child whose profile or account only this account guards. */
@@ -80,9 +113,13 @@ interface UnguardedChild {
 
 /** What deleting the account does in one household. */
 interface Effect {
+  /** The household's id. */
+  id: string;
   /** The account's member there now, if it has one. */
   self: { id: string; role: string } | null;
   ending: EndingMembership | null;
+  /** The child's profile that stays there, in place of a membership that ends. */
+  staying: { household: string; unguarded: boolean } | null;
   /** What ending that membership does to the household (`leavingOutcome`). */
   outcome: string;
   /** The children there with a profile that only the account guards. */
@@ -100,8 +137,13 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
     .from(members)
     .innerJoin(households, eq(households.id, members.householdId))
     .where(eq(members.accountId, account));
+  const staying =
+    self?.role === 'child'
+      ? { household: self.household, unguarded: !(await hasGuardianHere(tx, self.id)) }
+      : null;
+  const leaves = self && !staying;
   // As ending the membership names them.
-  const { outcome, candidates } = self
+  const { outcome, candidates } = leaves
     ? await leavingOutcome(tx, self)
     : { outcome: '', candidates: null };
   const alone = await profilesOnlyGuardedBy(tx, account);
@@ -111,8 +153,10 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
     .where(eq(parentalConsents.givenBy, account))
     .limit(1);
   return {
+    id: household,
     self: self ? { id: self.id, role: self.role } : null,
-    ending: self
+    staying,
+    ending: leaves
       ? {
           household: self.household,
           closes: outcome === 'closes',
@@ -123,9 +167,11 @@ async function effectIn(tx: Transaction, household: string, account: string): Pr
     outcome,
     children: alone,
     agreed: agreement !== undefined,
-    says: [household, self ? `in:${outcome}` : 'out', ...alone.map(({ id }) => id).sort()].join(
-      ' ',
-    ),
+    says: [
+      household,
+      self ? `in:${staying ? `stays:${String(staying.unguarded)}` : outcome}` : 'out',
+      ...alone.map(({ id }) => id).sort(),
+    ].join(' '),
   };
 }
 
@@ -164,6 +210,8 @@ type AccountDeletionResult =
       ok: true;
       /** The households the account is in, by name. */
       households: EndingMembership[];
+      /** The profiles of a child that stay in their households, by the household's name. */
+      profiles: StayingProfile[];
       /** The children left without a guardian: those named, by name, then any others. */
       children: UnguardedChild[];
       /** Whether it gave an agreement for a child, which is kept with its name and address. */
@@ -173,30 +221,36 @@ type AccountDeletionResult =
       /** What this says deleting does, which the page sends back. */
       expected: string;
     }
-  /** A child's account, which isn't deleted this way (ADR-0010 §10, clarification). */
-  | { ok: false; error: 'not-allowed' };
+  | { ok: false; error: NotTheirs };
 
 /**
- * What deleting the account signed in does, for its page to say first (ADR-0010 §10, clarification):
+ * What deleting the account does, for its page to say first (ADR-0010 §10, clarification):
  * the households it leaves, who becomes head of which or which close, and the children left without
  * a guardian. None of it stops the deletion.
  */
 export async function accountDeletionOf(context: DeletionContext): Promise<AccountDeletionResult> {
-  const { db, account } = context;
-  if (!(await mayDelete(context))) return { ok: false, error: 'not-allowed' };
+  const { db, account, guardian } = context;
+  const refusal = await refusalOf(context, db);
+  if (refusal) return { ok: false, error: refusal };
   const effects: Effect[] = [];
   for (const id of await householdsOf(db, account)) {
     effects.push(await inHousehold(db, id, (tx) => effectIn(tx, id, account)));
   }
-  if (effects.some(({ self }) => self?.role === 'child'))
-    return { ok: false, error: 'not-allowed' };
   const guarded = await guardedIn(db, account, effects);
+  // A guardian sees nothing of a household they aren't in (ADR-0018 §6).
+  const theirs = guardian === undefined ? null : await accountHouseholds(db, guardian);
+  const sees = (household: string) => theirs?.includes(household) ?? true;
   const byName = (a: string | null, b: string | null) =>
     a === null || b === null ? Number(a === null) - Number(b === null) : a.localeCompare(b);
   return {
     ok: true,
     households: effects
       .flatMap(({ ending }) => ending ?? [])
+      .sort((a, b) => byName(a.household, b.household)),
+    profiles: effects
+      .flatMap(({ id, staying }) =>
+        staying ? [{ ...staying, household: sees(id) ? staying.household : null }] : [],
+      )
       .sort((a, b) => byName(a.household, b.household)),
     children: [
       ...effects.flatMap(({ ending, children }) =>
@@ -232,8 +286,7 @@ export const showsAgain = 2;
 
 type DeleteAccountResult =
   | { ok: true }
-  /** A child's account, which isn't deleted this way (ADR-0010 §10, clarification). */
-  | { ok: false; error: 'not-allowed' }
+  | { ok: false; error: NotTheirs }
   | RecoveryWaits
   /** The sign-in isn't recent: they confirm it is them first (ADR-0010 §6). */
   | { ok: false; error: 'not-recent' }
@@ -246,15 +299,16 @@ type DeleteAccountResult =
 
 /** Undoes the whole deletion, with why. */
 class Refused extends Error {
-  constructor(readonly error: 'not-allowed' | 'changed' | 'signed-out') {
+  constructor(readonly error: NotTheirs | 'changed' | 'signed-out') {
     super('The account was not deleted.');
   }
 }
 
 /**
- * Deletes the account signed in, with everything that is only its own, at once and all or nothing
+ * Deletes the account, with everything that is only its own, at once and all or nothing
  * (ADR-0010 §10, ADR-0012 §6, ADR-0008 §9, clarifications). Each of its memberships ends as leaving
- * does (`endOwnMembership`), its guardianships end, and the consents it gave keep the person's name
+ * does (`endOwnMembership`), but a child's profile stays, without it. Its guardianships end, and the
+ * consents it gave keep the person's name
  * and e-mail address instead of the account (ADR-0012 §2, clarification). The households keep their
  * records, under the choice made here for those it is in, and before for those it had left; where
  * that is "Former member", the name goes too. Nothing
@@ -270,7 +324,8 @@ export async function deleteAccount(
   context: DeletingContext,
   input: unknown,
 ): Promise<DeleteAccountResult> {
-  if (!(await mayDelete(context))) return { ok: false, error: 'not-allowed' };
+  const refusal = await refusalOf(context, context.db);
+  if (refusal) return { ok: false, error: refusal };
   if (!context.byOperator && (await recoveryWait(context, context.account))) {
     return { ok: false, error: 'recovery-wait' };
   }
@@ -305,9 +360,10 @@ const longestPause = 200;
 
 async function erase(
   tx: Transaction,
-  { account, clock, holdAccount }: DeletingContext,
+  context: DeletingContext,
   { showsName, expected }: { showsName: boolean; expected: string | null },
 ) {
+  const { account, clock, holdAccount } = context;
   const ids = await householdsOf(tx, account);
   const effects: Effect[] = [];
   for (const id of ids) {
@@ -320,6 +376,9 @@ async function erase(
   const held = await holdAccount(tx);
   if (held === 'gone') return;
   if (held === 'signed-out') throw new Refused('signed-out');
+  // Nobody becomes its guardian any more, or makes it their own.
+  const refusal = await refusalOf(context, tx);
+  if (refusal) throw new Refused(refusal);
   // Held, it joins no household any more; one it joined since the first look isn't in what the page
   // said either.
   const now = await householdsOf(tx, account);
@@ -355,10 +414,10 @@ async function endIn(
   const [open] = await tx.select({ id: households.id }).from(households).for('no key update');
   if (!open) return null;
   const effect = await effectIn(tx, household.householdId, account);
-  const { self, outcome } = effect;
-  if (self?.role === 'child') throw new Refused('not-allowed');
+  const { self, ending, outcome } = effect;
   await tx.delete(profileGuardians).where(eq(profileGuardians.accountId, account));
-  if (self) {
+  if (self && !ending) await releaseProfile(tx, household.clock, self.id);
+  if (self && ending) {
     const ended = await endOwnMembership(tx, household, self.id, {
       showsName,
       successor: null,
