@@ -320,7 +320,7 @@ for (const change of ['name', 'country'] as const) {
     await accounts.addSecondFactor(account.email);
     const id = await accounts.addHousehold(account.email, 'Ash Lane');
     await signIn(page, account, `/households/${id}`);
-    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
     const name = page.getByLabel('Household name');
     const country = page.getByLabel('Country').locator('option:checked');
     const zone = page.getByLabel('Time zone');
