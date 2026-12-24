@@ -55,7 +55,7 @@ describe('closedEmail (ADR-0035)', () => {
     expect(html).toContain('<html lang="nl">');
     expect(subject).toBe('Een huishouden in Householdr is gesloten');
     expect(text).toContain('“Ash Lane” is gesloten.');
-    expect(text).toContain('Een hoofd kan het huishouden voor die dag nog herstellen.');
+    expect(text).toContain('Een hoofd kan het huishouden vóór die dag nog herstellen.');
     expect(closedEmail({ ...prepared, restorable: false }, origin, 'nl').text).not.toContain(
       'herstellen',
     );

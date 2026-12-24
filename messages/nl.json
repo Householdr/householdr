@@ -1935,7 +1935,7 @@
   "email.household-closed.done": "“{household}” is gesloten. Niemand kan het nog openen, en het wordt verwijderd op {day}, met alles erin.",
   "email.household-closed.data": "Tot dan kun je je gegevens eruit nog downloaden. Dat doe je op de pagina van je account.",
   "email.household-closed.action": "Naar je account",
-  "email.household-closed.restorable": "Een hoofd kan het huishouden voor die dag nog herstellen. Gebeurt dat, dan zie je het weer als je inlogt.",
+  "email.household-closed.restorable": "Een hoofd kan het huishouden vóór die dag nog herstellen. Gebeurt dat, dan zie je het weer als je inlogt.",
   "activity.account-unlinked": [
     {
       "declarations": ["input who", "input actor", "input subject"],
