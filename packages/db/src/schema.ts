@@ -2,7 +2,9 @@ import {
   defaultPlanTimings,
   type CatalogueArea,
   type Constraint,
+  type CorrectionReason,
   defaultRebalance,
+  type HomePattern,
   type HouseholdCalendar,
   type Interval,
   type NotificationKind,
@@ -91,10 +93,17 @@ export const households = pgTable(
      */
     setupStep: smallint().$type<SetupStep>().notNull().default(2),
     /**
-     * When it closed, as the last adult with an account left: nobody can open it any more, and
-     * nothing is planned or sent for it (ADR-0018 §2, clarification). None while it is open.
+     * When it closed, as the last adult with an account left or all its heads agreed to delete it:
+     * nobody can open it any more, and nothing is planned or sent for it (ADR-0018 §2, ADR-0012 §6,
+     * clarifications). None while it is open.
      */
     closedAt: timestamp({ withTimezone: true }),
+    /**
+     * Since when the 14 days until it is deleted stand still, as every head who can restore it was
+     * suspended, and for how many seconds they stood still before (ADR-0012 §6, clarifications).
+     */
+    deletionStoppedAt: timestamp({ withTimezone: true }),
+    deletionStoodStill: integer().notNull().default(0),
     /** When plans are drafted and published: hours before the week starts (ADR-0006 §2). */
     draftHours: smallint().notNull().default(defaultPlanTimings.draft),
     publishHours: smallint().notNull().default(defaultPlanTimings.publish),
@@ -203,6 +212,12 @@ export const members = pgTable(
      */
     namedHead: boolean().notNull().default(false),
     /**
+     * Whether this head agreed to delete the household: it closes once every head it has now did
+     * (ADR-0012 §6, clarification). It stays while the household is closed, for those who can restore
+     * it, and goes once the deletion is cancelled or they are no longer head.
+     */
+    agreedToDelete: boolean().notNull().default(false),
+    /**
      * From when their next morning e-mail may list the day's reminders (ADR-0014 §5,
      * clarification): the start of the day after the last was decided, or a few minutes on if it
      * failed; none until the first is planned, nor while reminders aren't released. Never when one
@@ -214,6 +229,13 @@ export const members = pgTable(
      * start entry lists it, and starting clears this (ADR-0018 §5, clarification).
      */
     correctedBeforeStart: boolean().notNull().default(false),
+    /**
+     * Whether their first round of the comparison game is over, so it isn't offered again: they
+     * finished it or skipped it (ADR-0007 §4, clarification). It says nothing of what they answered.
+     */
+    firstRoundOver: boolean().notNull().default(false),
+    /** Whether a child's completions wait for a head to approve them (ADR-0006 §4). */
+    needsApproval: boolean().notNull().default(false),
     /** For versioned updates (CODE-14, ADR-0023 §1). */
     version: integer().notNull().default(1),
   },
@@ -235,12 +257,22 @@ export const members = pgTable(
       'members_former',
       sql`${t.leftAt} is null or (${t.accountId} is null and ${t.sharePercent} is null)`,
     ),
+    // Only a child's completions are approved, while they are a member.
+    check(
+      'members_needs_approval',
+      sql`not ${t.needsApproval} or (${t.role} = 'child' and ${t.leftAt} is null)`,
+    ),
     // Only a former member has an account they had: a current one's is `account_id`.
     check('members_former_account', sql`${t.formerAccountId} is null or ${t.leftAt} is not null`),
     // Only a current head can be one the last head named and who hasn't answered yet.
     check(
       'members_named_head',
       sql`not ${t.namedHead} or (${t.role} = 'head' and ${t.leftAt} is null)`,
+    ),
+    // Only a current head agrees to delete the household.
+    check(
+      'members_agreed_to_delete',
+      sql`not ${t.agreedToDelete} or (${t.role} = 'head' and ${t.leftAt} is null)`,
     ),
   ],
 );
@@ -498,6 +530,11 @@ export type ActivityAction =
   /** Once it has started, a head said its subject, a profile without an account, can after all. */
   | 'unavailable.ended'
   /**
+   * Once it has started, a head changed when its subject, a profile without an account, is normally
+   * here, acting for them (ADR-0005 §2, ADR-0018 §5, clarification); never to what.
+   */
+  | 'pattern.changed'
+  /**
    * A head marked the whole household away for a time, never which days (ADR-0005 §5, ADR-0018 §5,
    * clarification).
    */
@@ -528,6 +565,13 @@ export type ActivityAction =
    * never which or to what (ADR-0012 §6, ADR-0018 §5).
    */
   | 'profile.corrected'
+  /** A head corrected the balance of its subject, never by how much or why (ADR-0002 §7, ADR-0018 §5). */
+  | 'balance.corrected'
+  /**
+   * Once it has started, a head turned approval of the completions of its subject, a child, on or
+   * off (ADR-0006 §4, ADR-0018 §5).
+   */
+  | 'approval.changed'
   /**
    * A member added a one-off task, named by its name, which every member sees in the task list
    * anyway (ADR-0006 §3, ADR-0018 §5, clarifications).
@@ -548,7 +592,12 @@ export type ActivityAction =
    */
   | 'swap.proposed'
   /** A head accepted or declined a swap for its subject, a profile without an account. */
-  | 'swap.answered';
+  | 'swap.answered'
+  /** A head started deleting the household, confirmed or cancelled it, or restored it (ADR-0012 §6). */
+  | 'deletion.started'
+  | 'deletion.confirmed'
+  | 'deletion.cancelled'
+  | 'deletion.restored';
 
 /** The actions whose entries name the task they were about, by its name (ADR-0018 §5). */
 const aboutTask = sql.raw(`'one-off.added', 'one-off.removed', 'assignment.given',
@@ -559,7 +608,8 @@ const toWhom = sql.raw(`'completion.logged', 'completion.undone', 'completion.pi
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
   'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
-  'account.unlinked'`);
+  'account.unlinked', 'balance.corrected', 'approval.changed',
+  'pattern.changed'`);
 
 /**
  * What was set before the household started, which its start entry lists
@@ -669,7 +719,9 @@ export const activityLog = pgTable(
         'unavailable.ended', 'away.added', 'away.removed', 'member.removed', 'one-off.added',
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
-        'profile.deleted', 'account.unlinked', 'member.succeeded')`,
+        'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
+        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',
+        'deletion.restored', 'approval.changed', 'pattern.changed')`,
     ),
     // The actions about a task name it, and only they.
     check(
@@ -852,7 +904,7 @@ export const tasks = pgTable(
     /**
      * The burden every member's estimate of it starts from (ADR-0003 §2): a template's copy its
      * seed burden as it was when the copy was added, which later catalogue changes leave alone
-     * (ADR-0007 §4, §6); any other task the neutral 1.0.
+     * (ADR-0007 §4, §6); any other task the neutral 1.0; or else what a head made of it (§3c).
      */
     prior: doublePrecision().notNull().default(1),
     /**
@@ -1038,6 +1090,61 @@ export const unavailabilities = pgTable(
     // Who can't in a span of time: those that end in or after it (ADR-0001 §6).
     index('unavailabilities_household_ends').on(t.householdId, t.endsAt),
     check('unavailabilities_times', sql`${t.startsAt} < ${t.endsAt}`),
+  ],
+);
+
+/**
+ * When a member is normally here (ADR-0005 §2, clarification): the domain's `HomePattern`, and the
+ * days it counts on, from `firstDay` up to and including `lastDay`, or for good. A change ends one
+ * and starts the next, so a week not settled yet keeps the days as they were. Only the member, and
+ * heads for a child or a profile without an account, see its days and times (ADR-0018 §3); no reason
+ * is asked or stored (ADR-0012 §2). It goes with the member's profile.
+ */
+export const availabilityPatterns = pgTable(
+  'availability_patterns',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    householdId: uuid()
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    memberId: uuid().notNull(),
+    kind: text().$type<HomePattern['kind']>().notNull(),
+    /** For `days`, the days they are here; for `week`, the one it starts on. */
+    days: smallint().array().$type<Weekday[]>().notNull(),
+    /** For `fortnight`: a day it starts on. */
+    start: date(),
+    /** For `week` and `fortnight`: the day it ends on. */
+    toDay: smallint().$type<Weekday>(),
+    fromTime: time().notNull(),
+    toTime: time().notNull(),
+    firstDay: date().notNull(),
+    lastDay: date(),
+  },
+  (t) => [
+    householdOnly(t.householdId),
+    // A member of its own household: foreign keys are checked past row-level security (CODE-17).
+    foreignKey({
+      name: 'availability_patterns_member',
+      columns: [t.householdId, t.memberId],
+      foreignColumns: [members.householdId, members.id],
+    }).onDelete('cascade'),
+    index('availability_patterns_household_member').on(t.householdId, t.memberId),
+    // One at a time.
+    uniqueIndex('availability_patterns_current')
+      .on(t.memberId)
+      .where(sql`${t.lastDay} is null`),
+    check('availability_patterns_dates', sql`${t.lastDay} >= ${t.firstDay}`),
+    check(
+      'availability_patterns_shape',
+      sql`${t.days} <@ '{1,2,3,4,5,6,7}'::smallint[] and (${t.toDay} is null or ${t.toDay} between 1 and 7)
+        and case ${t.kind}
+          when 'days' then cardinality(${t.days}) > 0 and ${t.start} is null and ${t.toDay} is null
+          when 'week' then cardinality(${t.days}) = 1 and ${t.start} is null and ${t.toDay} is not null
+          when 'fortnight' then cardinality(${t.days}) = 0 and ${t.start} is not null
+            and ${t.toDay} is not null
+          else false
+        end`,
+    ),
   ],
 );
 
@@ -1231,6 +1338,11 @@ export const assignments = pgTable(
     memberId: uuid(),
     /** Points: the task's minutes times the member's burden (ADR-0001 §5). */
     cost: doublePrecision(),
+    /**
+     * Once swapped, the cost it had before its first swap, which is still what the week's settlement
+     * charges: swaps don't change what anyone owes (ADR-0002 §1, §5). Shown to nobody.
+     */
+    chargedCost: doublePrecision(),
     reason: text().$type<Reason>(),
     unassignedCause: text().$type<UnassignedCause>(),
     /**
@@ -1279,6 +1391,7 @@ export const assignments = pgTable(
           and ${t.unassignedCause} is not null)`,
     ),
     check('assignments_cost', sql`${t.cost} >= 0`),
+    check('assignments_charged_cost', sql`${t.chargedCost} >= 0`),
     check(
       'assignments_reason',
       sql`${t.reason} in ('bound', 'assigned by head', 'linked', 'only eligible member',
@@ -1420,6 +1533,12 @@ export const completionCredits = pgTable(
     memberId: uuid().notNull(),
     /** Points, at the member's own cost (ADR-0001 §5). */
     points: doublePrecision().notNull(),
+    /**
+     * For what a child did, `pending` while it waits for a head's approval, which no settlement
+     * counts, and `late` once approved after its week was settled, until the next settlement counts
+     * it (ADR-0002 §1, ADR-0006 §4). None otherwise.
+     */
+    approval: text().$type<'pending' | 'late'>(),
   },
   (t) => [
     householdOnly(t.householdId),
@@ -1436,23 +1555,64 @@ export const completionCredits = pgTable(
       foreignColumns: [members.householdId, members.id],
     }),
     check('completion_credits_points', sql`${t.points} >= 0`),
+    check('completion_credits_approval', sql`${t.approval} in ('pending', 'late')`),
   ],
 );
 
 /**
- * What a ledger entry records (ADR-0002 §7). For now only a plan week's settlement; a head's
- * correction and a child's completion approved after its week was settled (ADR-0002 §1, ADR-0006
- * §4) come with the slices that build them.
+ * What a ledger entry records (ADR-0002 §7): a plan week's settlement, or a head's correction. A
+ * child's completion approved after its week was settled (ADR-0002 §1, ADR-0006 §4) comes with the
+ * slice that builds it.
  */
-export type LedgerKind = 'settlement';
+export type LedgerKind = 'settlement' | 'correction';
+
+/**
+ * How a task was for a member who did it, compared with what it usually is for them (ADR-0003 §3b),
+ * and when they said so. It is burden evidence like `comparisons`, which only the member sees. It
+ * goes with the completion, when that is undone, and with the member's profile (ADR-0012 §5). That
+ * a question was asked or skipped is stored nowhere.
+ */
+export const feedback = pgTable(
+  'feedback',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    householdId: uuid().notNull(),
+    /** Whose evidence it is. */
+    memberId: uuid().notNull(),
+    completionId: uuid().notNull(),
+    answer: text().$type<'easier' | 'about right' | 'harder'>().notNull(),
+    /** Their estimate of the task when they answered, which it is relative to (ADR-0003 §4). */
+    estimate: doublePrecision().notNull(),
+    answeredAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [
+    householdOnly(t.householdId),
+    // A member says it once for each completion.
+    unique('feedback_once').on(t.completionId, t.memberId),
+    foreignKey({
+      name: 'feedback_member',
+      columns: [t.householdId, t.memberId],
+      foreignColumns: [members.householdId, members.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'feedback_completion',
+      columns: [t.householdId, t.completionId],
+      foreignColumns: [completions.householdId, completions.id],
+    }).onDelete('cascade'),
+    index('feedback_household_member').on(t.householdId, t.memberId),
+    check('feedback_answer', sql`${t.answer} in ('easier', 'about right', 'harder')`),
+  ],
+);
 
 /**
  * A change to a member's balance, in points (ADR-0002 §7): the balance is the sum of the member's
  * entries, and their history is the list of them. A settlement is one plan week's done − owed for a
  * member (§1), posted once the week is over: one per member and week. Neither what they owed nor
  * what they did is kept, as both would tell their share and how hard they find their tasks
- * (ADR-0018 §4, ADR-0003 §5). An entry never changes and is never deleted while the household
- * exists: the app's role may only add and read them (`migrate.ts`).
+ * (ADR-0018 §4, ADR-0003 §5). A correction is by a head, for one of a fixed list of reasons, and its
+ * id comes with the form, so that sending it twice posts it once (§7, clarification). An entry never
+ * changes and is never deleted while the household exists: the app's role may only add and read them
+ * (`migrate.ts`).
  */
 export const ledgerEntries = pgTable(
   'ledger_entries',
@@ -1463,20 +1623,28 @@ export const ledgerEntries = pgTable(
       .references(() => households.id, { onDelete: 'cascade' }),
     memberId: uuid().notNull(),
     kind: text().$type<LedgerKind>().notNull(),
-    /** The first day of the plan week it settles. */
-    week: date().notNull(),
+    /** The first day of the plan week it settles; none for a correction, which is of no week. */
+    week: date(),
     /** What the balance changes by, in points: positive is ahead of the fair portion (§1). */
     change: doublePrecision().notNull(),
     /** When it was posted. */
     at: timestamp({ withTimezone: true }).notNull(),
+    /** For a correction: the head who made it, and why. */
+    correctedBy: uuid(),
+    reason: text().$type<CorrectionReason>(),
   },
   (t) => [
     householdOnly(t.householdId),
-    // A member of the entry's own household, and a plan week of it: foreign keys are checked past
+    // Members of the entry's own household, and a plan week of it: foreign keys are checked past
     // row-level security, so each includes the household.
     foreignKey({
       name: 'ledger_entries_member',
       columns: [t.householdId, t.memberId],
+      foreignColumns: [members.householdId, members.id],
+    }),
+    foreignKey({
+      name: 'ledger_entries_corrected_by',
+      columns: [t.householdId, t.correctedBy],
       foreignColumns: [members.householdId, members.id],
     }),
     foreignKey({
@@ -1490,7 +1658,19 @@ export const ledgerEntries = pgTable(
       .where(sql`${t.kind} = 'settlement'`),
     // The household's balances and their history, whatever the kind of entry.
     index('ledger_entries_member_week').on(t.householdId, t.memberId, t.week),
-    check('ledger_entries_kind', sql`${t.kind} in ('settlement')`),
+    check('ledger_entries_kind', sql`${t.kind} in ('settlement', 'correction')`),
+    // A settlement is of a week; a correction is by a head, with a reason, and of no week.
+    check(
+      'ledger_entries_correction',
+      sql`(${t.kind} = 'settlement') = (${t.week} is not null)
+        and (${t.kind} = 'correction') = (${t.correctedBy} is not null)
+        and (${t.kind} = 'correction') = (${t.reason} is not null)`,
+    ),
+    check(
+      'ledger_entries_reason',
+      sql`${t.reason} in ('not-logged', 'logged-by-mistake', 'wrong-points', 'agreed',
+        'earlier-correction')`,
+    ),
   ],
 );
 
@@ -1532,7 +1712,8 @@ export const notifications = pgTable(
      * For a notice that a member is no longer in the household, that member, whom it names as the
      * household's history does when it is read; none once their profile is deleted, when it says
      * "a former member" (ADR-0014 §2, ADR-0012 §6, clarifications). For a notice that a guardianship
-     * ended, the member whose profile became an adult's (ADR-0029).
+     * ended, the member whose profile became an adult's (ADR-0029), and for one that a child turned
+     * 18, that child (ADR-0010 §7).
      */
     subjectId: uuid().references(() => members.id, { onDelete: 'set null' }),
     /**
@@ -1601,7 +1782,7 @@ export const notifications = pgTable(
       .where(sql`${t.sameDayAfter} is not null`),
     check(
       'notifications_kind',
-      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'reminder.due')`,
+      sql`${t.kind} in ('plan.drafted', 'plan.published', 'plan.changed', 'swap.proposed', 'swap.accepted', 'swap.declined', 'swap.closed', 'membership.ended', 'head.named', 'head.proposed', 'guardianship.ended', 'member.came-of-age', 'deletion.started', 'deletion.restored', 'completion.waiting', 'reminder.due')`,
     ),
     // The notifications about a plan, and only they, name its week; a swap's, and only they, name
     // the swap; a changed plan's, and only they, the assignments. Both sides are true or false,
@@ -1624,12 +1805,12 @@ export const notifications = pgTable(
       'notifications_given',
       sql`${t.given} is null or (jsonb_typeof(${t.given}) = 'object' and ${t.kind} in ('plan.published', 'plan.changed', 'swap.accepted'))`,
     ),
-    // Only a notice that a member is no longer in the household, or that a guardianship ended, names
-    // one, and both are in the list alone: never pushed or e-mailed, so that leaving stays quiet
-    // (ADR-0018 §8, ADR-0029).
+    // Only a notice that a member is no longer in the household, that a guardianship ended, or that a
+    // child turned 18, names one. The first two are in the list alone: never pushed or e-mailed, so
+    // that leaving stays quiet (ADR-0018 §8, ADR-0029).
     check(
       'notifications_subject_id',
-      sql`${t.kind} in ('membership.ended', 'guardianship.ended') or ${t.subjectId} is null`,
+      sql`${t.kind} in ('membership.ended', 'guardianship.ended', 'member.came-of-age') or ${t.subjectId} is null`,
     ),
     check(
       'notifications_in_app_only',

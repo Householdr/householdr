@@ -68,6 +68,10 @@ balance(m) += done(m) − owed(m)
 >   settled, once, also the weeks the scheduler missed while it was down. A week without a published
 >   plan has nothing to settle.
 
+> **Clarification (2026-12-24):** a child's completion approved after its week was settled is counted
+> in the next settlement's own entry, not in an entry of its own: that would show what one task costs
+> the child, which only they see ([ADR-0003](0003-burden-estimation.md) §5).
+
 ### 2. What happens to a missed occurrence
 
 Each task has an **on-miss policy**:
@@ -122,6 +126,9 @@ punishing week from one bad week.
 > **Clarification (2026-10-12):** drafting a week uses the balances settled up to the week before
 > last. The week underway, whose plan the draft follows on, isn't settled until it ends, so its work
 > counts from the draft after.
+
+> **Clarification (2026-12-23):** a head's **correction** (§7) belongs to no week. It counts in full
+> from the next time a week is drafted or work is re-allocated.
 
 ### 4. Credit for extra work
 
@@ -200,6 +207,18 @@ disputes resolvable, and lets the head correct a mistake without editing history
 > leaves or is removed keeps their member record as a **former member**
 > ([ADR-0005](0005-membership-and-availability.md) §4, clarification), so their balance and history
 > stay their own, apart from any other former member's.
+
+> **Clarification (2026-12-23):** a head's **correction**:
+>
+> - The **why** is one of a fixed list, never free text, as no text is attached to a person
+>   ([ADR-0012](0012-privacy-and-data-protection.md) §2): work that wasn't logged, work logged by
+>   mistake, points that weren't right, something agreed together, or putting an earlier correction
+>   right.
+> - It is of **at most 500 points**, up or down, about 8 hours of work, so a typing error can't upset
+>   the plans. More takes several corrections.
+> - The head sees the balance before and after, and then confirms. The entry gets its id at that check,
+>   so confirming twice posts it once. If the balance changed in between, they check again.
+> - It is for a current member, the head included, once the household has started.
 
 ## Alternatives considered
 

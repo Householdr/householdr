@@ -16,6 +16,9 @@
   let { data, form, params }: PageProps = $props();
   /** What the form shows: what was entered when saving didn't work, the saved settings otherwise. */
   const values = $derived(form?.values ?? data.settings);
+  // Loading the same ones again changes nothing, so what was entered before the page's code ran stays.
+  const name = $derived(values.name);
+  const language = $derived(values.language);
   // The offered languages are the instance's, and the locale the account's, which don't change
   // while the page is open.
   // svelte-ignore state_referenced_locally
@@ -85,7 +88,15 @@
 
   <p role="status" class="empty:hidden">{form?.saved ? m['settings.saved']() : ''}</p>
 
-  <form method="POST" action="?/save" use:enhance class="flex flex-col gap-4">
+  <!-- Not reset once saved: it would lose the values that stayed the same. -->
+  <form
+    method="POST"
+    action="?/save"
+    use:enhance={() =>
+      ({ update }) =>
+        update({ reset: false })}
+    class="flex flex-col gap-4"
+  >
     <input type="hidden" name="version" value={values.version} />
     <div class="flex flex-col gap-2">
       <Label for="name">{m['household-setup.household-name']()}</Label>
@@ -95,7 +106,7 @@
         autocomplete="off"
         required
         maxlength={100}
-        value={values.name}
+        value={name}
         {...problemAttributes('name')}
       />
       <FieldProblem id="name-problem" problem={problemOf('name')} />
@@ -140,7 +151,7 @@
         name="language"
         class="w-full"
         required
-        value={values.language}
+        value={language}
         {...problemAttributes('language', 'language-hint')}
       >
         {#each settings.languageOptions as language (language.code)}
@@ -157,6 +168,13 @@
     <p class="text-sm text-muted-foreground">{m['settings.logged']()}</p>
     <Button type="submit" class="w-full">{m['settings.save']()}</Button>
   </form>
+
+  <a
+    href={resolve('/households/[household]/delete', params)}
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
+  >
+    {m['settings.delete']()}
+  </a>
 
   <a href={resolve('/households/[household]', params)} class="underline underline-offset-4">
     {m['settings.back']()}

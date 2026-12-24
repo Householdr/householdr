@@ -18,17 +18,21 @@ async function ownContext(locals: App.Locals) {
 }
 
 /**
- * Where someone with an account and no household starts one (ADR-0018 §4), or what it waits for:
+ * Where someone with an account starts a household, also next to those they are in (ADR-0005 §1,
+ * ADR-0018 §4), or what it waits for:
  * two factors (ADR-0010 §3), or the days after a recovery with a code (ADR-0030 §2).
  */
 export const load = (async ({ locals }) => {
   const context = await ownContext(locals);
   const result = await ownHouseholdToCreate(context);
-  if (!result.ok && result.error === 'in-household') redirect(303, '/');
   if (!result.ok && result.error === 'not-allowed') error(403);
   return {
     form: result.ok
-      ? { name: result.name, terms: result.asksTerms ? (context.terms?.url ?? null) : null }
+      ? {
+          key: crypto.randomUUID(),
+          name: result.name,
+          terms: result.asksTerms ? (context.terms?.url ?? null) : null,
+        }
       : null,
     // The languages a household can have (ADR-0016 §1, §2).
     languages: offeredLanguages,
@@ -40,7 +44,7 @@ export const load = (async ({ locals }) => {
 const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : '');
 
 export const actions = {
-  // Creates the household, whose setup the start page then resumes (ADR-0007 §2, clarification).
+  // Creates the household and goes on to its setup (ADR-0007 §2, clarification).
   default: async ({ locals, request }) => {
     const context = await ownContext(locals);
     const form = await request.formData();
@@ -55,8 +59,8 @@ export const actions = {
       terms: form.has('terms'),
     };
     const input = { ...values, weekStartDay: Number(values.weekStartDay) };
-    const result = await createOwnHousehold(context, input);
-    if (result.ok) redirect(303, '/');
+    const result = await createOwnHousehold(context, text(form.get('key')), input);
+    if (result.ok) redirect(303, `/households/${result.householdId}/setup`);
     // What was entered stays in the form (UI-10).
     if (result.error === 'invalid') {
       const invalid: OwnHouseholdField[] = result.fields;

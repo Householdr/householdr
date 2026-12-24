@@ -7,9 +7,11 @@ import {
   absences,
   areas,
   assignments,
+  availabilityPatterns,
   comparisons,
   completionCredits,
   completions,
+  feedback,
   households,
   members,
   occurrences,
@@ -466,6 +468,49 @@ describe('plans, occurrences and assignments (ADR-0008 §9, CODE-17)', () => {
       expect(changed).toEqual({ completions: [], credits: [] });
     });
 
+    it('have answers on how it was seen, written and kept in their own household only (ADR-0003 §3b)', async () => {
+      const said = (household: string, completionId: string, memberId: string) => ({
+        householdId: household,
+        completionId,
+        memberId,
+        answer: 'harder' as const,
+        estimate: 0,
+        answeredAt: new Date(),
+      });
+      const add = (as: string, row: ReturnType<typeof said>) =>
+        inHousehold(db, as, (tx) => tx.insert(feedback).values(row));
+      await add(birch, said(birch, birchCompletion, birchPlan.member));
+      expect(await inHousehold(db, ash, (tx) => tx.select().from(feedback))).toEqual([]);
+      expect(await refusal(add(ash, said(birch, birchCompletion, birchPlan.member)))).toBe(
+        refusedByRowSecurity,
+      );
+      // Foreign keys are checked past row-level security, so each key includes the household.
+      expect(await refusal(add(ash, said(ash, birchCompletion, ashPlan.member)))).toBe(
+        'feedback_completion',
+      );
+      const [own] = await inHousehold(db, ash, (tx) =>
+        tx.select({ id: completions.id }).from(completions),
+      );
+      expect(await refusal(add(ash, said(ash, own?.id ?? '', birchPlan.member)))).toBe(
+        'feedback_member',
+      );
+      const changed = await inHousehold(db, ash, async (tx) => ({
+        updated: await tx.update(feedback).set({ answer: 'easier' }).returning(),
+        deleted: await tx.delete(feedback).returning(),
+      }));
+      expect(changed).toEqual({ updated: [], deleted: [] });
+      expect(await inHousehold(db, birch, (tx) => tx.$count(feedback))).toBe(1);
+      // Said once for each completion, in one of three answers.
+      expect(await refusal(add(birch, said(birch, birchCompletion, birchPlan.member)))).toBe(
+        'feedback_once',
+      );
+      expect(
+        await refusal(
+          add(ash, { ...said(ash, own?.id ?? '', ashPlan.member), answer: 'awful' as 'harder' }),
+        ),
+      ).toBe('feedback_answer');
+    });
+
     it('keep an occurrence done once, and go with their credits when undone', async () => {
       expect(await refusal(complete(ash, ashPlan))).toBe('completions_once');
       await inHousehold(db, ash, (tx) => tx.delete(completions));
@@ -583,6 +628,57 @@ describe('comparisons (ADR-0008 §9, CODE-17)', () => {
       tx.select({ memberId: comparisons.memberId }).from(comparisons),
     );
     expect(theirs).toEqual([{ memberId: birches.member }]);
+  });
+});
+
+describe('availability patterns (ADR-0005 §2, ADR-0018 §3)', () => {
+  const headOf = async (id: string) => {
+    const [head] = await inHousehold(db, id, (tx) => tx.select({ id: members.id }).from(members));
+    if (!head) throw new Error('No head');
+    return head.id;
+  };
+  const weekend = {
+    kind: 'week',
+    days: [5 as const],
+    toDay: 7,
+    fromTime: '18:00',
+    toTime: '18:00',
+    firstDay: '2026-10-08',
+  } as const;
+
+  it('are seen and written in their own household only', async () => {
+    const [robin, sam] = [await headOf(ash), await headOf(birch)];
+    const own = { ...weekend, days: [...weekend.days] };
+    await inHousehold(db, ash, (tx) =>
+      tx.insert(availabilityPatterns).values({ householdId: ash, memberId: robin, ...own }),
+    );
+    const seen = (id: string) =>
+      inHousehold(db, id, (tx) => tx.select().from(availabilityPatterns));
+    expect(await seen(ash)).toHaveLength(1);
+    expect(await seen(birch)).toEqual([]);
+    expect(await db.select().from(availabilityPatterns)).toEqual([]);
+    const elsewhere = { householdId: birch, memberId: sam, ...own };
+    expect(
+      await refusal(
+        inHousehold(db, ash, (tx) => tx.insert(availabilityPatterns).values(elsewhere)),
+      ),
+    ).toBe(refusedByRowSecurity);
+    expect(
+      await refusal(
+        inHousehold(db, ash, (tx) => tx.update(availabilityPatterns).set({ householdId: birch })),
+      ),
+    ).toBe(refusedByRowSecurity);
+  });
+
+  it('are of a member of their own household', async () => {
+    const own = { ...weekend, days: [...weekend.days], memberId: await headOf(birch) };
+    expect(
+      await refusal(
+        inHousehold(db, ash, (tx) =>
+          tx.insert(availabilityPatterns).values({ householdId: ash, ...own }),
+        ),
+      ),
+    ).toBe('availability_patterns_member');
   });
 });
 
@@ -814,10 +910,12 @@ describe('every household-owned table (CODE-17)', () => {
       'activity_log',
       'areas',
       'assignments',
+      'availability_patterns',
       'away_periods',
       'comparisons',
       'completion_credits',
       'completions',
+      'feedback',
       'head_proposals',
       'households',
       'invitations',

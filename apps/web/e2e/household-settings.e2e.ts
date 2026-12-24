@@ -2,6 +2,7 @@ import {
   addPasskeyOnPage,
   expect,
   expectAccessible,
+  forceFlags,
   signIn,
   test,
   withAuthenticator,
@@ -84,9 +85,12 @@ for (const javaScriptEnabled of [true, false]) {
     test('a save from settings changed since keeps what was entered, and says who changed them', async ({
       page,
       context,
+      baseURL,
       accounts,
       account,
     }) => {
+      // Live updates would show them before the save (ADR-0019 §1): this page hasn't heard yet.
+      await forceFlags(context, baseURL, { 'live-updates': false });
       await accounts.addSecondFactor(account.email);
       const id = await accounts.addHousehold(account.email, 'Ash Lane');
       await signIn(page, account, `/households/${id}`);

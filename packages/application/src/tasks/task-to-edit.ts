@@ -26,6 +26,11 @@ export type EditableTask = TaskRepeat &
     id: string;
     /** In minutes. */
     duration: number;
+    /**
+     * How hard it is for the household, as a factor: its seed, or what a head made of it (ADR-0003
+     * §3c). It says nothing about what members said themselves (§5).
+     */
+    burden: number;
     version: number;
     /** The other tasks on its schedule, by name (ADR-0004 §1, clarification). */
     sharedWith: NamedTask[];
@@ -44,6 +49,7 @@ export async function readTask(tx: Transaction, taskId: string) {
       name: tasks.name,
       template: tasks.template,
       duration: tasks.duration,
+      burden: tasks.prior,
       version: tasks.version,
       scheduleId: schedules.id,
       scheduleVersion: schedules.version,
@@ -57,13 +63,14 @@ export async function readTask(tx: Transaction, taskId: string) {
     // A removed task is hidden for good (ADR-0001 §1, clarification).
     .where(and(eq(tasks.id, taskId), eq(tasks.removed, false)));
   if (!row) return undefined;
-  const { id, duration, version, scheduleId, scheduleVersion } = row;
+  const { id, duration, burden, version, scheduleId, scheduleVersion } = row;
   const sharedWith = othersOn(await tasksBySchedule(tx), scheduleId, id);
   const rules = await rulesOf(tx, id, row);
   const task: EditableTask = {
     id,
     ...taskNameOf(row),
     duration,
+    burden,
     version,
     sharedWith,
     ...(row.areaId !== null && { areaId: row.areaId }),

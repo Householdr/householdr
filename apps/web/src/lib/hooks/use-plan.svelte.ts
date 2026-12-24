@@ -11,15 +11,10 @@ import {
   weekDay,
   weekdayName,
 } from '#lib/intl.js';
+import { memberName, memberNames, type Named } from '#lib/member-names.js';
 import { m } from '#lib/paraglide/messages.js';
 import type { PastDayWords } from '#lib/past-day.js';
 import type { PastDay, Reason, RuleAgainst, UnassignedCause } from '@householdr/application';
-
-/** A member a completion names: no id or name for one shown as a former member (ADR-0012 §6). */
-interface Named {
-  id: string | null;
-  name: string | null;
-}
 
 /** A task of a week's plan, as page data. */
 interface ItemData {
@@ -42,6 +37,8 @@ interface ItemData {
     at: number | null;
     doers: Named[];
     loggedBy: Named | null;
+    /** Whether it waits for a head's approval, for the child who did it and heads who can give it. */
+    waits: boolean;
     mayUndo: boolean;
   } | null;
   /** What moving it sends, for a head who may (ADR-0006 §2–§3). */
@@ -120,8 +117,11 @@ export interface ShownItem {
     /** What it says, around the day, which shows the exact day in a tooltip (ADR-0008 §6). */
     said: { before: string; day: PastDayWords; after: string };
     loggedBy: string | null;
+    waits: boolean;
     undo: { completion: string; label: string } | null;
   } | null;
+  /** Right after the reader did it, now and then: how it was for them (ADR-0003 §3b). */
+  feedback: { completion: string; question: string } | null;
   /**
    * On the reader's own task, while it can be marked done or once it is: the box that says whether
    * it is, which ticks it with one tap or unticks it to undo it, when the reader may (ADR-0006 §4).
@@ -191,6 +191,9 @@ export interface ItemOutcome {
   /** The assignment moved, as a task carried over has one in each week's plan. */
   assignment?: string;
   completed?: boolean;
+  /** The completion to ask the reader about, who just did it (ADR-0003 §3b). */
+  ask?: string;
+  answeredFeedback?: boolean;
   undone?: boolean;
   moved?: boolean;
   proposed?: boolean;
@@ -270,11 +273,13 @@ export function usePlan(
   },
   outcome: () => ItemOutcome | null | undefined,
 ) {
+  /** The completion whose question the reader skipped, which nothing else knows (ADR-0003 §3b). */
+  let skipped = $state<string | null>(null);
+
   /** A member by name, the reader as “you” (UI-21). */
-  const nameOf = ({ id, name }: Named) =>
-    id === data().you ? m['plan.you']() : (name ?? m['plan.a-former-member']());
+  const nameOf = (member: Named) => memberName(member, data().you);
   /** Members by name. */
-  const names = (list: readonly Named[]) => listOf(list.map(nameOf), data().locale);
+  const names = (list: readonly Named[]) => memberNames(list, data());
 
   /** Who did it and when: the time for those it credits only (ADR-0018 §3). */
   const doneOf = (done: NonNullable<ItemData['completion']>, task: string, day: string) => {
@@ -302,6 +307,7 @@ export function usePlan(
         after,
       },
       loggedBy: done.loggedBy && m['plan.logged-by']({ name: nameOf(done.loggedBy) }),
+      waits: done.waits,
       undo: done.mayUndo
         ? { completion: done.id, label: m['plan.undo-label']({ task, day }) }
         : null,
@@ -365,6 +371,13 @@ export function usePlan(
           to: dayTime(row.window.end, timeZone, locale),
         },
         done: row.completion && doneOf(row.completion, row.task, day),
+        feedback:
+          row.completion && row.completion.id === last?.ask && row.completion.id !== skipped
+            ? {
+                completion: row.completion.id,
+                question: m['plan.feedback-question']({ task: row.task }),
+              }
+            : null,
         check,
         complete: row.completable
           ? {
@@ -557,7 +570,22 @@ export function usePlan(
     );
   });
 
+  /** Moves the focus to the first of `targets`, by id, that is there. */
+  const focusFirst = async (targets: readonly string[]) => {
+    await tick();
+    const target = targets.map((id) => document.getElementById(id)).find((found) => found);
+    target?.focus();
+  };
+
   return {
+    /** Whether something in them waits for a head's approval, as far as the reader may know. */
+    get waits() {
+      return weeks.some((week) =>
+        [...week.members.flatMap((member) => member.items), ...week.unassigned].some(
+          (item) => item.done?.waits,
+        ),
+      );
+    },
     get weeks() {
       return weeks;
     },
@@ -585,7 +613,9 @@ export function usePlan(
     statusOf: (week: string) => {
       const last = outcome();
       if (lastItem?.week !== week || !last || last.problem) return '';
-      const { task } = lastItem.item;
+      const { task, feedback } = lastItem.item;
+      if (last.answeredFeedback) return m['plan.feedback-saved']();
+      if (last.completed && feedback) return m['plan.completed-ask']({ task });
       if (last.completed) return m['plan.completed']({ task });
       if (last.undone) return m['plan.reopened']({ task });
       if (last.moved) return m['plan.moved']({ task });
@@ -639,6 +669,12 @@ export function usePlan(
           return {
             heading: m['plan.undo-failed'](),
             message: m['plan.undone-already']({ task }),
+            fields: [],
+          };
+        case 'feedback-gone':
+          return {
+            heading: m['comparisons.not-saved'](),
+            message: m['plan.feedback-gone']({ task }),
             fields: [],
           };
         case 'move-conflict':
@@ -700,10 +736,16 @@ export function usePlan(
       async ({ result, update }) => {
         await update({ refreshAll: true });
         if (result.type !== 'success') return;
-        await tick();
-        const target = targets.map((id) => document.getElementById(id)).find((found) => found);
-        target?.focus();
+        await focusFirst(targets);
       },
+    /**
+     * Takes away the question about `completion`, without sending anything, and moves the focus to
+     * the first of `targets` that is there (UI-7).
+     */
+    skipFeedback: (completion: string, ...targets: string[]) => {
+      skipped = completion;
+      void focusFirst(targets);
+    },
     /**
      * Publishes a draft, then moves the focus to `target`, its week's heading, once the button is
      * gone with the draft. When it didn't go through, the summary of why takes the focus instead.

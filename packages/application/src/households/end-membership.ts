@@ -1,9 +1,11 @@
 import {
   absences,
+  announceChange,
   assignments,
   comparisons,
   completionCredits,
   completions,
+  feedback,
   invitations,
   ledgerEntries,
   members,
@@ -21,6 +23,7 @@ import {
 } from '@householdr/db';
 import { householdDate } from '@householdr/domain';
 import { and, eq, gt, gte, inArray, lte, or, sql } from 'drizzle-orm';
+import { endApproval } from '../completions/approval';
 import { notify } from '../notifications/notify';
 import { redraftOpen } from '../plans/draft-plan';
 import type { Planning } from '../plans/planning';
@@ -78,12 +81,13 @@ interface Ending {
  * an answer that they proposed, or that was proposed to them, is void: it can no longer go through,
  * and nobody is asked to answer for someone who left (ADR-0019 §6). Their fair portion of this week
  * counts up to now. Whoever gets an occurrence of theirs is told only if head `removedBy` removed
- * them. Their comparison answers, invitation link, proposals as head and task constraints go
- * (ADR-0001 §3, clarification), and their absences, times they couldn't and temporary shares that
- * start after now; the others go once this week is settled, which counts them. A profile with
- * nothing to keep is deleted instead, unless a head removed a child's guardian once the household
- * has started: their record stays, so that the activity log still shows that a head removed them
- * (ADR-0029). Its caller holds the household's planning lock, as drafting does, and decides who may
+ * them. What a child did that still waits for a head's approval is approved (ADR-0006 §4,
+ * clarification). Their comparison answers, invitation link, proposals as head and task
+ * constraints go (ADR-0001 §3, clarification), and their absences, times they couldn't and temporary
+ * shares that start after now; the others go once this week is settled, which counts them. A profile
+ * with nothing to keep is deleted instead, unless a head removed a child's guardian once the
+ * household has started: their record stays, so that the activity log still shows that a head removed
+ * them (ADR-0029). Its caller holds the household's planning lock, as drafting does, and decides who may
  * end it.
  */
 export async function endMembership(
@@ -99,6 +103,7 @@ export async function endMembership(
       (await isGuardian(tx, memberId)));
   const leftAt = new Date(now.epochMilliseconds);
   await keepShare(tx, { householdId, planning, now }, memberId);
+  await endApproval(tx, memberId);
   await tx
     .update(members)
     .set({
@@ -111,7 +116,9 @@ export async function endMembership(
       sharePercent: null,
       showsName,
       namedHead: false,
+      agreedToDelete: false,
       remindersEmailAfter: null,
+      firstRoundOver: false,
       version: sql`${members.version} + 1`,
     })
     .where(eq(members.id, memberId));
@@ -160,9 +167,16 @@ export async function endMembership(
   const telling = removedBy === undefined ? undefined : { householdId, actor: removedBy };
   await reallocateLeaver(tx, { planning, now }, memberId, telling);
   await redraftOpen(tx, { householdId, planning, now });
+  // Open pages don't move at the moment someone leaves: it shows when they next load
+  // (ADR-0018 §8; ADR-0019 §1, clarification).
+  if (removedBy !== undefined) {
+    await announceChange(tx, 'plan', removedBy);
+    await announceChange(tx, 'draft', removedBy);
+  }
 
   // Burden evidence goes when the member leaves (ADR-0012 §5), as does an invitation link.
   await tx.delete(comparisons).where(eq(comparisons.memberId, memberId));
+  await tx.delete(feedback).where(eq(feedback.memberId, memberId));
   await tx.delete(invitations).where(eq(invitations.memberId, memberId));
   const today = householdDate(now, planning.calendar.timeZone).toString();
   await tx
@@ -210,9 +224,10 @@ async function isGuardian(tx: Transaction, memberId: string) {
 
 /**
  * Whether member `memberId` has history to stay in as a former member (ADR-0005 §4,
- * clarification): an occurrence in a published plan, or a published plan of a week begun by
- * `today` that was drafted once they had joined, which the week's settlement counts them in; a
- * completion they did or logged; a ledger entry; or a consent record.
+ * clarification): an occurrence in a published plan, or in a draft whose week is over by `today`,
+ * which isn't made again; a published plan of a week begun by `today` that was drafted once they had
+ * joined, which the week's settlement counts them in; a completion they did or logged; a ledger
+ * entry of theirs, or a correction they made; a consent record; or a one-off task they added.
  */
 async function hasHistory(tx: Transaction, memberId: string, today: Temporal.PlainDate) {
   const [member] = await tx
@@ -226,7 +241,12 @@ async function hasHistory(tx: Transaction, memberId: string, today: Temporal.Pla
         .select({ id: assignments.id })
         .from(assignments)
         .innerJoin(plans, eq(plans.id, assignments.planId))
-        .where(and(eq(assignments.memberId, memberId), eq(plans.status, 'published')))
+        .where(
+          and(
+            eq(assignments.memberId, memberId),
+            or(eq(plans.status, 'published'), lte(plans.weekEnd, today.toString())),
+          ),
+        )
         .limit(1),
     () =>
       tx
@@ -251,7 +271,7 @@ async function hasHistory(tx: Transaction, memberId: string, today: Temporal.Pla
       tx
         .select({ id: ledgerEntries.id })
         .from(ledgerEntries)
-        .where(eq(ledgerEntries.memberId, memberId))
+        .where(or(eq(ledgerEntries.memberId, memberId), eq(ledgerEntries.correctedBy, memberId)))
         .limit(1),
     () =>
       tx
@@ -259,6 +279,7 @@ async function hasHistory(tx: Transaction, memberId: string, today: Temporal.Pla
         .from(parentalConsents)
         .where(eq(parentalConsents.memberId, memberId))
         .limit(1),
+    () => tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.addedBy, memberId)).limit(1),
   ];
   for (const query of queries) {
     if ((await query()).length > 0) return true;

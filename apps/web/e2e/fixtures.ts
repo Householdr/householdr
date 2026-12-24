@@ -1,4 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
+import type { FlagKey } from '@householdr/application';
 import { testAccounts, type TestAccount } from '@householdr/auth/testing';
 import {
   test as base,
@@ -8,6 +9,7 @@ import {
   type Page,
   type Response,
 } from '@playwright/test';
+import { testFlagsCookie } from '../src/lib/server/forced-flags';
 import { ownNetwork } from './proxy';
 
 /** WCAG 2.2 AA, which is the target (ADR-0011 §1). */
@@ -187,6 +189,18 @@ async function withColorScheme(page: Page, colorScheme: 'light' | 'dark') {
   });
 }
 
+/** Forces flags on or off for the requests of `context`, as only the test build allows (ADR-0015 §10). */
+export async function forceFlags(
+  context: BrowserContext,
+  url: string | undefined,
+  flags: Partial<Record<FlagKey, boolean>>,
+) {
+  const forced = Object.entries(flags).map(([flag, on]) => [flag, on ? 'on' : 'off']);
+  await context.addCookies([
+    { name: testFlagsCookie, value: new URLSearchParams(forced).toString(), url },
+  ]);
+}
+
 /**
  * Signs in on `page`, landing on `landing`: its household, or the list of them (ADR-0005 §1). It
  * sends what the sign-in page's form sends without loading the page, for tests about something
@@ -227,7 +241,7 @@ export async function signInToSecurity(page: Page, account: TestAccount) {
  * set up as the test sets devices up, from a network of its own (`ownNetwork`). It runs JavaScript
  * unless `javaScriptEnabled` is false. With JavaScript, `goto` and `reload` on its pages wait until
  * the app has run its scripts on the page (`waitsForHydration`). `userAgent` makes it another
- * browser.
+ * browser, and `flags` are forced on it.
  *
  * Playwright gives a context a test makes every option of the test's own that it doesn't set, such
  * as the project's viewport and `javaScriptEnabled`, so this always sets `javaScriptEnabled` and
@@ -237,14 +251,16 @@ export async function deviceOf(
   browser: Browser,
   who: string,
   {
+    flags,
     javaScriptEnabled = true,
     userAgent,
   }: {
+    flags?: Partial<Record<FlagKey, boolean>>;
     javaScriptEnabled?: boolean;
     userAgent?: string;
   } = {},
 ) {
-  const { testId } = test.info();
+  const { testId, project } = test.info();
   const context = await browser.newContext({
     extraHTTPHeaders: ownNetwork(`${testId}-${who}`),
     javaScriptEnabled,
@@ -252,6 +268,7 @@ export async function deviceOf(
     ...(userAgent === undefined ? {} : { userAgent }),
   });
   if (javaScriptEnabled) waitsForHydration(context);
+  if (flags) await forceFlags(context, project.use.baseURL, flags);
   return context;
 }
 

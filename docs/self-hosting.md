@@ -172,10 +172,17 @@ Caddy passes on the visitor's address in `X-Forwarded-For`, which the app uses t
 sign-ins per address; `ADDRESS_HEADER` and `XFF_DEPTH` in `.env` are already set for one proxy in
 front. Another proxy works the same way, as long as it sets that header and terminates TLS.
 
-The app limits signing in, sending e-mails and making invitations. The proxy adds a coarse limit per
-address in front ([ADR-0017](adr/0017-security-baseline.md) §5). Caddy can't do that as it comes, so
-this `Caddyfile` doesn't: it needs a build with a rate-limit module, or a firewall that limits new
-connections per address.
+Open pages hold a connection on which the app tells them that something changed. This `Caddyfile`
+needs nothing for that. Another proxy must pass such an answer (`text/event-stream`) on as it comes,
+without buffering it, and leave the connection open while something passes at least every 25 seconds.
+Serve browsers over HTTP/2 or later, as Caddy does: over HTTP/1.1 they allow only a few connections
+to a site at once, which open pages would use up.
+
+The app limits signing in, sending e-mails and making invitations. It doesn't limit requests in
+general: that is up to your proxy, per address
+([ADR-0031](adr/0031-the-proxy-limits-requests-in-general.md)). Set it up before you open an instance
+to the internet, and count an IPv6 address by its /64 prefix. Caddy can't do it as it comes, so this
+`Caddyfile` doesn't: it needs a build with a rate-limit module.
 
 The app's logs name a page by its route, never by its address, and leave out the page someone came
 from. If your proxy keeps an access log, keep neither the full address nor the `Referer` header in
@@ -265,6 +272,20 @@ you close it.
 ```sh
 docker compose exec worker /nodejs/bin/node build/operator.js close --household <id>
 ```
+
+**A household its heads deleted** can be restored by them for 14 days. Those days stand still while
+every head who can restore it is suspended, until one of them can act as head again
+([ADR-0012](adr/0012-privacy-and-data-protection.md) §6). This lists the households whose days stand
+still, to go through every month:
+
+```sh
+docker compose exec postgres psql --username postgres --dbname householdr --command "
+  select id, deletion_stopped_at from households
+  where closed_at is not null and deletion_stopped_at is not null order by deletion_stopped_at"
+```
+
+Close one for good with `close`, as above, after the same 6 or 9 months. Its heads can't restore it
+any more then, and it is deleted 14 days later.
 
 **Someone who is suspended** can't leave a household, delete their account or download their data in the
 app, but can ask you to ([ADR-0018](adr/0018-household-safety.md) §2). Do it once you are certain who

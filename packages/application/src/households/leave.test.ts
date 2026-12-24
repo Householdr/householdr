@@ -1,5 +1,6 @@
 import {
   absences,
+  availabilityPatterns,
   accounts,
   activityLog,
   assignments,
@@ -255,10 +256,18 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
         answeredAt: new Date('2026-10-07T10:00:00Z'),
       }),
     );
+    await h.inIt((tx) => tx.update(members).set({ firstRoundOver: true }));
     // Away on Monday and from today to Friday, and next week; can't today too.
     await h.absent(h.alex, '2026-10-05', '2026-10-05');
     await h.absent(h.alex, '2026-10-08', '2026-10-09');
     await h.absent(h.alex, '2026-10-13', '2026-10-14');
+    const evening = Temporal.PlainTime.from('18:00');
+    await h.usually(
+      h.alex,
+      { kind: 'week', fromDay: 5, from: evening, toDay: 4, to: evening },
+      '2026-10-01',
+    );
+    const patterns = () => h.inIt((tx) => tx.select().from(availabilityPatterns));
     expect(await reportUnavailable(h.adult, { member: h.alex, lastDay: '2026-10-08' })).toEqual({
       ok: true,
     });
@@ -269,12 +278,30 @@ describe('leaveHousehold (ADR-0005 §4, ADR-0018 §2)', () => {
       );
     expect(await leave(h.adult)).toEqual({ ok: true });
     expect(await h.inIt((tx) => tx.select().from(comparisons))).toEqual([]);
+    expect(await alexRow(h)).toMatchObject({ firstRoundOver: false });
     expect(await days()).toEqual([{ first: '2026-10-05' }, { first: '2026-10-08' }]);
     expect(await h.inIt((tx) => tx.select().from(unavailabilities))).toHaveLength(1);
+    expect(await patterns()).toHaveLength(1);
     h.clock.advance({ hours: 96 });
     await settlePlanWeek(h.scheduler, { week: thisWeek });
     expect(await days()).toEqual([]);
     expect(await h.inIt((tx) => tx.select().from(unavailabilities))).toEqual([]);
+    expect(await patterns()).toEqual([]);
+  });
+
+  it('keeps the record of someone who added a one-off task, without other history', async () => {
+    const h = await published();
+    // Alex joined after this week's plan was drafted, and nothing in it is theirs.
+    await h.inIt(async (tx) => {
+      await tx.update(assignments).set({ memberId: h.robin });
+      await tx
+        .update(members)
+        .set({ joinedAt: new Date('2026-10-08T08:30:00Z') })
+        .where(eq(members.id, h.alex));
+    });
+    await h.oneOff('Fix the shelf', 30, '2026-10-08', { deadline: '2026-10-30' });
+    expect(await leave(h.adult)).toEqual({ ok: true });
+    expect(await alexRow(h)).toMatchObject({ accountId: null, showsName: false });
   });
 
   it('deletes a profile with nothing to keep, as of a household that hasn’t started', async () => {

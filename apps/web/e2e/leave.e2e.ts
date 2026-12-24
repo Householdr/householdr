@@ -57,7 +57,7 @@ for (const javaScriptEnabled of [true, false]) {
       await page.getByRole('button', { name: 'Leave the household' }).click();
       await expect(page).toHaveURL('/?left');
       await expect(page.getByRole('status')).toHaveText('You’ve left the household.');
-      await expect(page.getByText('You’re not in a household yet.')).toBeVisible();
+      await expect(page.getByText('You’re not in a household.')).toBeVisible();
       if (javaScriptEnabled) await expectAccessible(page, 'left');
       // Nothing of the household is theirs any more.
       await page.goto(`/households/${id}`);

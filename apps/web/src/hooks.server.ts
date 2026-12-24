@@ -1,7 +1,7 @@
 import { subscribe } from 'node:diagnostics_channel';
 import type { ServerResponse } from 'node:http';
-import { flagSource, stdoutLogger } from '@householdr/adapters';
-import { flagValues, isPaused, membership, type Flags } from '@householdr/application';
+import { stdoutLogger } from '@householdr/adapters';
+import { closedHouseholdOf } from '@householdr/application';
 import { currentSession, isSuspended, sessionCookie } from '@householdr/auth';
 import { error, redirect } from '@sveltejs/kit';
 import {
@@ -12,7 +12,8 @@ import {
 } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from './lib/paraglide/server.js';
 import { authContext, checkSettings } from './lib/server/auth';
-import { testFlagsCookie, withForcedFlags } from './lib/server/forced-flags';
+import { currentFlags } from './lib/server/current-flags';
+import { householdAccess } from './lib/server/household-access';
 import { reportContact } from './lib/server/report-contact';
 import { securityHeaders } from './security';
 
@@ -76,19 +77,9 @@ export const localise: Handle = ({ event, resolve }) =>
     }),
   );
 
-let flags: Flags | undefined;
-
-/**
- * Every flag is evaluated once per request, on the server (ADR-0015 §3). In the test build, a test
- * can force flags with a cookie (§10); a production build doesn't contain that code at all.
- */
+/** Every flag is evaluated once per request, on the server (ADR-0015 §3). */
 export const flag: Handle = ({ event, resolve }) => {
-  flags ??= flagSource();
-  const values = flagValues(flags);
-  event.locals.flags =
-    import.meta.env.MODE === 'test'
-      ? withForcedFlags(values, event.cookies.get(testFlagsCookie))
-      : values;
+  event.locals.flags = currentFlags(event.cookies);
   return resolve(event);
 };
 
@@ -156,13 +147,18 @@ export const guard: Handle = async ({ event, resolve }) => {
   const householdId = event.params.household;
   if (householdId !== undefined) {
     const member = session
-      ? await membership(await authContext(), session.accountId, householdId)
+      ? await householdAccess(await authContext(), session.accountId, householdId)
       : null;
-    if (!member) error(404);
-    // Its adults with an account are suspended, so only a child gets here (ADR-0018 §8).
-    if (member.role === 'child' && (await isPaused(await authContext(), householdId))) {
-      redirect(303, '/paused');
+    if (!member) {
+      // Of a closed household, its heads see only the page that restores it (ADR-0012 §6).
+      if (session) {
+        const context = { ...(await authContext()), account: session.accountId };
+        const closed = await closedHouseholdOf(context, householdId);
+        if (closed) redirect(303, `/closed-households/${closed.id}`);
+      }
+      error(404);
     }
+    if (member === 'paused') redirect(303, '/paused');
     event.locals.membership = { householdId, member };
   }
   return resolve(event);

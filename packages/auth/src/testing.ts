@@ -16,7 +16,12 @@ import {
   queueDueReminders,
   settlePlanWeek,
 } from '@householdr/application';
-import { recordingLogger, settableClock, settableFlags } from '@householdr/application/testing';
+import {
+  makeGrownAdultsIn,
+  recordingLogger,
+  settableClock,
+  settableFlags,
+} from '@householdr/application/testing';
 import {
   absences,
   accountEmails,
@@ -383,6 +388,9 @@ export async function testAccounts(url: string) {
           .values({ householdId, memberId: child.id, accountId: account.id });
       });
     },
+    /** Makes an adult of the children of household `householdId` who are 18, as the worker does. */
+    makeGrownAdults: (householdId: string) =>
+      makeGrownAdultsIn({ db, clock: { now: () => Temporal.Now.instant() } }, householdId),
     /** Sets the share of the account at `email` in household `householdId`, in percent. */
     setShare: async (householdId: string, email: string, percent: number) => {
       const account = db
@@ -544,7 +552,7 @@ export const idleQueue = { send: () => Promise.resolve(null) } as unknown as Job
 
 /** What signing in needs, over a fresh database and with a clock the test sets (TEST-11). */
 export async function testSignInContext() {
-  const { db, close } = await testDatabase();
+  const { db, url, close } = await testDatabase();
   const secret = randomBytes(32).toString('base64');
   const totpKeys = testTotpKeys();
   const context = {
@@ -554,7 +562,7 @@ export async function testSignInContext() {
     counterKey: counterKeys(secret),
     queue: idleQueue,
   } satisfies SignInContext & { queue: JobQueue };
-  return { context, close, secret, totpKeys };
+  return { context, url, close, secret, totpKeys };
 }
 
 /** The bytes of a key in base 32 (RFC 4648), as authenticator apps take it. */

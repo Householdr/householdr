@@ -135,6 +135,8 @@ for (const javaScriptEnabled of [true, false]) {
         'Hoover',
         'Every week',
         '30 minutes',
+        // How hard it is for the household (ADR-0003 §3c).
+        '1',
         /\d{4}/,
         'It moves on to the next week',
       ]);

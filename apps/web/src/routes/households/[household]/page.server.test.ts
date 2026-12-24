@@ -9,7 +9,12 @@ import {
 } from '@householdr/application';
 import { keptConsents } from '@householdr/application/testing';
 import { createAuth } from '@householdr/auth';
-import { createTestAccount, testSignInContext, startTestQueue } from '@householdr/auth/testing';
+import {
+  createTestAccount,
+  startTestHousehold,
+  testSignInContext,
+  startTestQueue,
+} from '@householdr/auth/testing';
 import { isActionFailure, isHttpError } from '@sveltejs/kit';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
@@ -61,7 +66,10 @@ const founded = async () => {
 const opened = async (locals: object, address = 'https://householdr.example.org/households/x') => {
   try {
     const url = new URL(address);
-    return await load({ locals, url } as unknown as Parameters<typeof load>[0]);
+    const flags = { 'child-approval': false };
+    return await load({ locals: { flags, ...locals }, url } as unknown as Parameters<
+      typeof load
+    >[0]);
   } catch (thrown) {
     if (isHttpError(thrown)) return thrown.status;
     throw thrown;
@@ -134,6 +142,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
   it('shows the household’s name and members, and which one is you', async () => {
     const membership = await founded();
     expect(await opened({ membership })).toEqual({
+      live: ['household'],
       name: 'Ash Lane',
       members: [
         {
@@ -148,6 +157,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
           proposable: false,
           headProposal: null,
           unlinkable: false,
+          firstRound: null,
         },
       ],
       mayAddMembers: false,
@@ -156,6 +166,7 @@ describe('a household’s page (ADR-0007 §1)', () => {
       mayStart: false,
       namedHead: null,
       askedAsHead: null,
+      deletion: null,
       mayStepDown: true,
       // Robin signs in with a password alone in this test (ADR-0010 §3).
       needsTwoFactors: true,
@@ -166,7 +177,9 @@ describe('a household’s page (ADR-0007 §1)', () => {
       unlinked: false,
       proposed: false,
       steppedDown: false,
+      restored: false,
       you: membership.member.id,
+      firstRound: false,
     });
   });
 
@@ -206,6 +219,20 @@ describe('a household’s page (ADR-0007 §1)', () => {
     });
     // Only right after starting.
     expect(await opened(locals)).toMatchObject({ mayStart: false, started: null });
+  });
+
+  it('leads a head with two factors to approval, once released, started and with a child (ADR-0006 §4)', async () => {
+    const membership = withTwoFactor(await founded());
+    const flags = { 'child-approval': true };
+    expect(await opened({ flags, membership })).toMatchObject({ mayApprove: false });
+    await addChild({ flags, membership }, kim);
+    expect(await opened({ flags, membership })).toMatchObject({ mayApprove: false });
+    await startTestHousehold(test.context.db, membership.householdId, '2026-10-12');
+    expect(await opened({ flags, membership })).toMatchObject({ mayApprove: true });
+    const off = { ...flags, 'child-approval': false };
+    expect(await opened({ flags: off, membership })).toMatchObject({ mayApprove: false });
+    const oneFactor = { ...membership, member: { ...membership.member, twoFactor: false } };
+    expect(await opened({ flags, membership: oneFactor })).toMatchObject({ mayApprove: false });
   });
 
   it('is not found outside a household', async () => {

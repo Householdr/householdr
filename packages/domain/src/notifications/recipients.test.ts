@@ -49,6 +49,12 @@ describe('recipients (ADR-0014 §2)', () => {
     expect(recipients(ended, household, 'robin')).toEqual(['sam']);
   });
 
+  it('tells every head that something waits for approval, but whoever logged it', () => {
+    const waiting = { kind: 'completion.waiting' } as const;
+    expect(recipients(waiting, household, 'kim')).toEqual(['robin', 'sam']);
+    expect(recipients(waiting, household, 'robin')).toEqual(['sam']);
+  });
+
   it('tells only the adult the last head named head as they left', () => {
     expect(recipients({ kind: 'head.named', member: 'alex' }, household, 'robin')).toEqual([
       'alex',
@@ -60,6 +66,18 @@ describe('recipients (ADR-0014 §2)', () => {
     expect(recipients({ kind: 'guardianship.ended', guardians }, household, 'robin')).toEqual([
       'alex',
     ]);
+  });
+
+  it('tells the other heads that one started deleting the household or restored it (ADR-0012 §6)', () => {
+    for (const kind of ['deletion.started', 'deletion.restored'] as const) {
+      expect(recipients({ kind }, household, 'robin')).toEqual(['sam']);
+    }
+  });
+
+  it('tells the heads and the guardians, each once, that a child turned 18', () => {
+    const guardians = new Set(['robin', 'alex']);
+    const event = { kind: 'member.came-of-age', guardians } as const;
+    expect(recipients(event, household, undefined).sort()).toEqual(['alex', 'robin', 'sam']);
   });
 
   it('tells only the adult a head asks to become head', () => {

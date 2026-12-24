@@ -51,11 +51,13 @@ const namedTasks = 5;
 
 /**
  * What a push says (ADR-0014 §6, clarification): the household it comes from, the notification's
- * sentence as its list says it, and the page it leads to, as its list's link does (`leadsTo`). A
- * reminder may be about any number of tasks, so its push cuts their names and names only some.
+ * sentence as its list says it or less, and the page it leads to, as its list's link does
+ * (`leadsTo`). A reminder may be about any number of tasks, so its push cuts their names and names
+ * only some.
  */
 export function pushContent(push: PreparedPush, householdId: string): PushContent {
   const { about, culture } = push;
+  const household = `/households/${householdId}`;
   const page = leadsTo(about.kind);
   return {
     title: push.household,
@@ -63,7 +65,7 @@ export function pushContent(push: PreparedPush, householdId: string): PushConten
       about.kind === 'reminder.due'
         ? sentence(cutNames(about), culture, namedTasks)
         : sentence(about, culture),
-    path: page === 'household' ? `/households/${householdId}` : `/households/${householdId}/plan`,
+    path: page === 'household' ? household : `${household}/${page}`,
   };
 }
 

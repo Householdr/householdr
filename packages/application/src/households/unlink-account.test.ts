@@ -3,6 +3,7 @@ import {
   accounts,
   comparisons,
   completions,
+  feedback,
   headProposals,
   members,
   notifications,
@@ -84,6 +85,9 @@ const lived = async () => {
       .insert(comparisons)
       .values({ ...own, harderTaskId: windows, easierTaskId: dishes, answeredAt: at }),
   );
+  await h.inIt((tx) =>
+    tx.update(members).set({ firstRoundOver: true }).where(eq(members.id, h.alex)),
+  );
   await draftPlan(h.head, { week: thisWeek });
   await publishPlan(h.head, { week: thisWeek, version: (await h.plan(thisWeek))?.version });
   const { accountId } = await alexs(h);
@@ -113,6 +117,11 @@ const lived = async () => {
   expect(await completeOccurrence(h.adult, { occurrence, doers: [h.alex] })).toMatchObject({
     ok: true,
   });
+  await h.inIt(async (tx) => {
+    const [done] = await tx.select({ id: completions.id }).from(completions);
+    const said = { completionId: done?.id ?? '', answer: 'harder', estimate: 0 } as const;
+    await tx.insert(feedback).values({ ...own, ...said, answeredAt: at });
+  });
   // Listed, as in Alex's morning e-mail.
   await h.inIt((tx) =>
     tx
@@ -128,6 +137,8 @@ type Lived = Awaited<ReturnType<typeof lived>>;
 const personal = async (h: Lived) => {
   const own = await h.inIt(async (tx) => ({
     answers: await tx.$count(comparisons, eq(comparisons.memberId, h.alex)),
+    feedback: await tx.$count(feedback, eq(feedback.memberId, h.alex)),
+    firstRoundsOver: await tx.$count(members, eq(members.firstRoundOver, true)),
     notifications: await tx.$count(notifications, eq(notifications.memberId, h.alex)),
     proposals: await tx.$count(headProposals),
     listed: await tx.$count(occurrences, eq(occurrences.listedFor, h.alex)),
@@ -142,11 +153,29 @@ const personal = async (h: Lived) => {
 };
 
 const before = {
-  ...{ answers: 1, notifications: 1, proposals: 1, listed: 1, guards: 1, completions: 1 },
+  ...{
+    answers: 1,
+    feedback: 1,
+    firstRoundsOver: 1,
+    notifications: 1,
+    proposals: 1,
+    listed: 1,
+    guards: 1,
+    completions: 1,
+  },
   mails: [],
 };
 const after = {
-  ...{ answers: 0, notifications: 0, proposals: 0, listed: 0, guards: 1, completions: 1 },
+  ...{
+    answers: 0,
+    feedback: 0,
+    firstRoundsOver: 0,
+    notifications: 0,
+    proposals: 0,
+    listed: 0,
+    guards: 1,
+    completions: 1,
+  },
   mails: ['account-unlinked'],
 };
 

@@ -60,6 +60,7 @@ const confirmingFor = [
   'head-role',
   'unlink-account',
   'delete-account',
+  'delete-household',
 ] as const;
 
 export const load = (async ({ locals, url }) => {

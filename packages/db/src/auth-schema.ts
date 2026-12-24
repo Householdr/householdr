@@ -60,6 +60,8 @@ export const accounts = auth.table(
      */
     recoveredAt: timestamp({ withTimezone: true }),
     waitsUntil: timestamp({ withTimezone: true }),
+    /** The number of the newest entry of What's new the account has seen, 0 for none (ADR-0032). */
+    whatsNewSeen: integer().notNull().default(0),
     /**
      * For versioned updates of what the person corrects themselves, such as their name (CODE-14,
      * ADR-0019 §5). The library's own updates leave it as it is.
@@ -470,7 +472,7 @@ export const notificationPreferences = auth.table(
     check(
       'notification_preferences_channels',
       sql`jsonb_typeof(${t.channels}) = 'object'
-        and ${t.channels} - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'head'] = '{}'::jsonb
+        and ${t.channels} - array['plan.published', 'reminders', 'plan.changed', 'swaps', 'plan.drafted', 'approvals', 'head', 'came-of-age'] = '{}'::jsonb
         and not jsonb_path_exists(${t.channels}, '$.* ? (!(@ == "push-and-email" || @ == "push" || @ == "email" || @ == "app"))')`,
     ),
     // Equal times could mean none or all day (ADR-0014 §3, clarification).

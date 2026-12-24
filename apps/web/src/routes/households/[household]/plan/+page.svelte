@@ -54,6 +54,16 @@
     <p>{m['plan.none']()}</p>
   {/if}
 
+  <!-- For a head who can approve what children did, while some of it waits (ADR-0006 §4). -->
+  {#if data.mayPublish && plan.waits}
+    <a
+      href={resolve('/households/[household]/approvals', params)}
+      class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+    >
+      {m['approvals.title']()}
+    </a>
+  {/if}
+
   <!-- Swaps waiting for an answer, with what each does to the reader's own balance (ADR-0002 §5). -->
   {#if plan.swaps.length > 0 || plan.swapStatus() || plan.swapProblem()}
     <section aria-labelledby="swaps" class="flex flex-col gap-3">
@@ -113,6 +123,7 @@
         attempt={form}
         publish={plan.publishThenFocus(() => headings[week.id])}
         submit={plan.thenFocus}
+        skipFeedback={plan.skipFeedback}
       />
     </section>
   {/each}
@@ -121,7 +132,7 @@
   {#if data.mayAddOneOffs}
     <a
       href={resolve('/households/[household]/tasks#add-one-off', params)}
-      class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+      class="flex min-h-11 items-center self-start underline underline-offset-4"
     >
       {m['plan.add-one-off']()}
     </a>
@@ -129,7 +140,7 @@
 
   <a
     href={resolve('/households/[household]', params)}
-    class="flex min-h-11 items-center self-start wrap-break-word underline underline-offset-4"
+    class="flex min-h-11 items-center self-start underline underline-offset-4"
   >
     {m['plan.back']({ household: data.household })}
   </a>

@@ -12,6 +12,7 @@ export type {
   PushTarget,
   Random,
 } from './ports';
+export { openWhatsNew, whatsNewFor } from './accounts/whats-new';
 export { flags, type FlagKey } from './flags/registry';
 export {
   householdActivity,
@@ -20,6 +21,13 @@ export {
 } from './households/activity';
 export { answerComparison } from './burdens/answer-comparison';
 export { comparisonGame, type ComparedTask } from './burdens/comparison-game';
+export { feedbackAsked, giveFeedback } from './burdens/feedback';
+export {
+  answerFirstRound,
+  firstRounds,
+  skipFirstRound,
+  viewFirstRound,
+} from './burdens/first-round';
 export {
   addAbsence,
   addAwayPeriod,
@@ -31,6 +39,13 @@ export {
   type HouseholdAway,
   type MemberAvailability,
 } from './availability/absences';
+export {
+  previewPattern,
+  removePattern,
+  setPattern,
+  viewPattern,
+  type PatternField,
+} from './availability/patterns';
 export { endUnavailable, reportUnavailable } from './availability/unavailability';
 export { addAdult } from './households/add-adult';
 export { addChild, type NewChildProblem } from './households/add-child';
@@ -42,6 +57,17 @@ export {
   proposeHead,
   withdrawHeadProposal,
 } from './households/propose-head';
+export {
+  agreeToDeletion,
+  cancelHouseholdDeletion,
+  householdDeletionOf,
+} from './households/delete-household';
+export {
+  closedHouseholdOf,
+  closedHouseholdsOf,
+  restoreHousehold,
+  type ClosedHousehold,
+} from './households/restore-household';
 export { stepDown, stepDownOptions } from './households/step-down';
 export { correctProfile, profileToCorrect } from './households/correct-profile';
 export { deleteProfile, profileToDelete } from './households/delete-profile';
@@ -52,6 +78,7 @@ export {
 } from './households/suspension';
 export { closePausedHousehold, inviteHeadAgain } from './households/paused-households';
 export { deleteClosedHouseholds } from './households/closed-households';
+export { makeGrownChildrenAdults } from './households/coming-of-age';
 export { deleteExpiredConsents } from './households/expired-consents';
 export type { ProfileProblem } from './households/profile-fields';
 export { memberToRemove, removeMember } from './households/remove-member';
@@ -97,9 +124,12 @@ export {
   type HouseholdMember,
   type HouseholdsContext,
 } from './households/membership';
+export { approveCompletion, setApproval } from './completions/approval';
+export { viewApprovals } from './completions/view-approvals';
 export { completeOccurrence } from './completions/complete-occurrence';
 export { undoCompletion } from './completions/undo-completion';
-export { householdBalances, type MemberBalance, type SettledWeek } from './ledger/balances';
+export { householdBalances, type BalanceChange, type MemberBalance } from './ledger/balances';
+export { balanceToCorrect, correctBalance, type CorrectionField } from './ledger/correct-balance';
 export { settlePlanWeek } from './ledger/settle-plan-week';
 export { deleteExpiredNotifications, forgetListedReminders } from './notifications/expired';
 export { unsubscribe, unsubscribeLinkWorks } from './notifications/unsubscribe';
@@ -212,6 +242,7 @@ export type {
   Member,
   NotificationCategory,
   NotificationKind,
+  CorrectionReason,
   PastDay,
   Reason,
   RebalancePreset,
@@ -224,4 +255,14 @@ export { defaultFlags, flagValues } from './flags/values';
 export { logQueueErrors } from './queue-errors';
 // The apps open the database and the job queue here, to put them into their contexts (ADR-0023 §4);
 // only use cases and `auth` query the one and queue jobs on the other.
-export { connect, jobQueue, type Database, type JobQueue, type Jobs } from '@householdr/db';
+export {
+  connect,
+  jobQueue,
+  listenForChanges,
+  type Change,
+  type ChangeType,
+  type Database,
+  type JobQueue,
+  type Jobs,
+} from '@householdr/db';
+export { hears } from './hears';

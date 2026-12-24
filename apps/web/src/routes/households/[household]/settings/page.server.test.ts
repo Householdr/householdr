@@ -70,6 +70,7 @@ const settings = { name: 'Ash Lane', country: 'BE', timeZone: 'Europe/Brussels',
 describe('the household settings page (ADR-0007 §2)', () => {
   it('shows a head the settings and the languages to choose from', async () => {
     expect(await opened(await headOf())).toEqual({
+      live: ['household'],
       settings: { ...settings, version: 1 },
       languages: ['en'],
     });

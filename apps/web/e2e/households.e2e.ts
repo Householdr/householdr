@@ -165,7 +165,7 @@ test('lists the households of an account in several', async ({ page, accounts, a
 
 test('says when the account is in no household', async ({ page, account }) => {
   await signIn(page, account, '/');
-  await expect(page.getByText('You’re not in a household yet.')).toBeVisible();
+  await expect(page.getByText('You’re not in a household.')).toBeVisible();
   await expectAccessible(page);
 });
 

@@ -23,6 +23,7 @@
     form?.values ?? {
       ...data.task,
       duration: String(data.task.duration),
+      burden: String(data.task.burden),
       // It keeps the dates it has, until another task's are chosen (ADR-0004 §1).
       sharedWith: '',
       ownDates: '',

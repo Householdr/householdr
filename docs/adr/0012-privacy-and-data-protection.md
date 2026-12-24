@@ -236,12 +236,43 @@ touches it, and how people exercise their rights.
 > and whether the head steps down, until it is answered, withdrawn or lapsed
 > ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3, clarification).
 
+> **Clarification (2026-12-23):** a **head's** record also keeps whether they agreed to delete the
+> household (§6), until that is cancelled or lapses, the household is restored, or it is deleted.
+
 > **Clarification (2026-12-23):** a **member's** record also keeps when an account was last unlinked from
 > it, to hide the exact completion times and the points of each task from before
 > ([ADR-0030](0030-recovery-codes-for-every-account.md) §3), and an **invitation** which head invited
 > someone again. The first is kept with the membership, the second until the invitation is accepted,
 > replaced or revoked. As an exception to §6, neither is in *Download my data*: they are about how the
 > profile is linked, not about the person.
+
+> **Clarification (2026-12-23):** a **member's** record also keeps **that their first round of the
+> comparison game is over**, finished or skipped, so that it isn't offered again
+> ([ADR-0007](0007-onboarding.md) §4, clarification). It is membership data, on the same basis, says
+> nothing of the answers, and is forgotten when the membership ends or the account is unlinked, as the
+> answers are. It is in *Download my data*.
+
+> **Clarification (2026-12-23):** a **ledger entry** for a head's correction
+> ([ADR-0002](0002-balance-ledger.md) §7, clarification) also keeps which head made it and why, from a
+> fixed list, never as text. It is a chore record like the rest of the ledger, and in the export of the
+> member whose balance it is. A head who leaves shows in it as they chose to appear (§6).
+
+> **Clarification (2026-12-23):** the **account** also keeps the number of the newest entry of
+> *What's new* it has seen ([ADR-0032](0032-whats-new-ships-with-the-app.md)), so that its "new"
+> marker goes away on every device. It is account data on the basis of the contract (b), shown to
+> nobody else, and kept while the account exists.
+
+> **Clarification (2026-12-24):** an **assignment** that was swapped also keeps **what it cost before
+> its first swap**, which the week's settlement charges, as a swap doesn't change what anyone owes
+> ([ADR-0002](0002-balance-ledger.md) §5). It is a chore record on the same basis, kept with the
+> assignment, and forgotten when the assignment goes to someone else than by a swap. It is shown to
+> nobody, and as an exception to §6, it isn't in *Download my data*: it is about whoever had the task
+> before, not about the member who has it.
+
+> **Clarification (2026-12-24):** a child's **member record** also keeps whether a head approves their
+> completions, and a **completion** whether it still waits for that
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4, clarification). They are membership data and
+> chore records, and in the child's export. Who approved one, and when, isn't kept.
 
 What is deliberately **not** stored:
 
@@ -501,6 +532,32 @@ Self-service wherever possible, so exercising a right never needs an e-mail to u
 > **Clarification (2026-12-23):** when a suspension pauses a household whose deletion had already
 > started ([ADR-0018](0018-household-safety.md) §8, clarification), its 14 days stand still until one
 > of its heads can act as head again, not only until it resumes. Its heads can restore it then.
+
+> **Clarification (2026-12-23):** what follows when the heads change while a household is being deleted:
+>
+> - When the last head who hadn't agreed yet **leaves**, **deletes their account** or **steps down**,
+>   the household closes, as every head left agreed. The page says so beforehand, and they still
+>   choose how the history shows them. During the 7 days after a recovery with a code, it waits as
+>   other risky actions do ([ADR-0030](0030-recovery-codes-for-every-account.md) §2).
+> - When the only head who agreed does so, the deletion **lapses**.
+> - When a head is **suspended** ([ADR-0018](0018-household-safety.md) §8), or declines being head
+>   after being named ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §3), the
+>   deletion is **cancelled**, and the other heads can start again.
+> - In a household that has **closed**, nobody becomes head when a membership ends, and the 14 days
+>   run on.
+> - The activity log shows only a head's own starting, confirming, cancelling and restoring. A
+>   deletion that ends in another way gives no entry.
+
+> **Clarification (2026-12-24):** what follows for **restoring** a household:
+>
+> - It needs two factors, and waits after a recovery with a code
+>   ([ADR-0030](0030-recovery-codes-for-every-account.md) §2).
+> - Restored on the day it closed, it goes on where it was. After longer, a week without a published
+>   plan isn't planned any more, as after a pause ([ADR-0018](0018-household-safety.md) §8,
+>   clarification).
+> - Once every head who can restore it is suspended, the 14 days stand still until one of them can act
+>   as head again, or the operator closes it for good, as a paused household
+>   ([ADR-0030](0030-recovery-codes-for-every-account.md) §4): it is deleted 14 days later.
 
 ### 7. Children
 

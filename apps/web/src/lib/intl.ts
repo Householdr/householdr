@@ -46,6 +46,12 @@ export function weekdayName(day: number, locale: string) {
   return new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(date);
 }
 
+/** The month `month`, 1 for January to 12 for December, in `locale`. */
+export function monthName(month: number, locale: string) {
+  const date = Date.UTC(2026, month - 1, 1);
+  return new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(date);
+}
+
 /**
  * The time zone `timeZone`, an IANA name, by its city and its name in `locale`, such as
  * “Brussels (Central European Time)”; where Intl has no name for a zone, its offset, such as
@@ -86,6 +92,11 @@ export function minutesText(minutes: number, locale: string) {
     unit: 'minute',
     unitDisplay: 'long',
   }).format(minutes);
+}
+
+/** How hard a task is, as a factor in `locale`, such as “1.5”. */
+export function factorText(factor: number, locale: string) {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(factor);
 }
 
 /** A day of the calendar, `YYYY-MM-DD`, in words in `locale`, such as “12 October 2026”. */
@@ -160,4 +171,19 @@ export function clockTime(time: string, locale: string) {
   return new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: 'UTC' }).format(
     Date.UTC(2000, 0, 1, hours, minutes),
   );
+}
+
+/**
+ * From `start` to `end` (epoch milliseconds) in `timeZone`, in `locale`, with their weekdays, such
+ * as “Friday 9 October at 18:00 – Sunday 11 October at 18:00”.
+ */
+export function momentsBetween(start: number, end: number, timeZone: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  }).formatRange(start, end);
 }

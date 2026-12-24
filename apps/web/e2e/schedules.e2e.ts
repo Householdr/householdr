@@ -7,6 +7,9 @@ import { expect, expectAccessible, signIn, test } from './fixtures';
 /** The form that adds a task, apart from the one for one-off tasks beside it (ADR-0006 §3). */
 const adding = (page: Page) => page.getByRole('region', { name: 'Add a task' });
 
+/** Whether a rule keeps to part of the year. */
+const partlyOn = (page: Page) => page.getByRole('checkbox', { name: 'Only part of the year' });
+
 /** A day `days` from now, as `YYYY-MM-DD`. */
 const fromNow = (days: number) =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -140,6 +143,67 @@ for (const javaScriptEnabled of [true, false]) {
       await expect(item('Put the bins out')).toContainText('Every week');
       await expect(item('Bring the bins in')).toContainText('Every two weeks');
       await expect(listed.filter({ hasText: 'Same dates as' })).toHaveCount(0);
+    });
+  });
+}
+
+for (const javaScriptEnabled of [true, false]) {
+  test.describe(javaScriptEnabled ? 'seasons' : 'seasons without JavaScript (CODE-10)', () => {
+    test.use({ javaScriptEnabled });
+
+    test('a head keeps a rule to part of the year, which the list says in words (ADR-0004 §2)', async ({
+      page,
+      accounts,
+      account,
+    }) => {
+      await accounts.addSecondFactor(account.email);
+      const id = await accounts.addHousehold(account.email, 'Ash Lane');
+      await signIn(page, account, `/households/${id}`);
+      await page.goto(`/households/${id}/tasks`);
+      const form = adding(page);
+      await form.getByLabel('What needs doing').fill('Take the recycling out');
+      await form.getByLabel('How long it takes, in minutes').fill('10');
+      await form.getByLabel('How often').selectOption({ label: 'Advanced schedule' });
+      const rule = form.getByRole('group', { name: 'Rule 1' });
+      await rule.getByRole('checkbox', { name: 'Tuesday' }).check();
+      if (javaScriptEnabled) await expect(rule.getByLabel('From month')).toHaveCount(0);
+      const partly = rule.getByRole('checkbox', { name: 'Only part of the year' });
+      await partly.focus();
+      await page.keyboard.press('Space');
+      if (javaScriptEnabled) {
+        // The words keep the rule at once, with the part of the year the fields start with.
+        await expect(form.getByText(/In words: Every Tuesday (in|from) [A-Z]/)).toBeVisible();
+      }
+      await rule.getByLabel('From month').selectOption({ label: 'September' });
+      await rule.getByLabel('Until month').selectOption({ label: 'June' });
+      if (javaScriptEnabled) {
+        await expect(
+          form.getByText('In words: Every Tuesday from September to June'),
+        ).toBeVisible();
+        await expectAccessible(page, 'part of the year');
+        await page.setViewportSize({ width: 320, height: 800 });
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = '200%';
+        });
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+          .toBe(320);
+      }
+      await form.getByLabel('What needs doing').press('Enter');
+      await expect(form.getByRole('status')).toHaveText('Take the recycling out is added.');
+      const listed = page.getByRole('list', { name: 'Tasks' }).getByRole('listitem');
+      await expect(listed).toContainText('Every Tuesday from September to June');
+
+      // Its page shows the part of the year, which goes once unticked.
+      await page.getByRole('link', { name: 'Edit Take the recycling out' }).click();
+      await expect(partlyOn(page)).toBeChecked();
+      await expect(page.getByLabel('From month')).toHaveValue('9');
+      await expect(page.getByLabel('Until day')).toHaveValue('30');
+      await partlyOn(page).uncheck();
+      await page.getByRole('button', { name: 'Save the task' }).click();
+      await expect(page.getByRole('status')).toHaveText('The task is saved.');
+      await page.goto(`/households/${id}/tasks`);
+      await expect(listed).toContainText(/How often\s*Every Tuesday\s/);
     });
   });
 }

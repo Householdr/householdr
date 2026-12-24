@@ -107,10 +107,10 @@ async function close(
   return {
     ok: true,
     lines: [
-      `Paused since ${result.since.toString({ smallestUnit: 'minute' })}`,
+      `${result.closed ? 'Closed, and its 14 days stand still since' : 'Paused since'} ${result.since.toString({ smallestUnit: 'minute' })}`,
       confirm
         ? 'Closed. It is deleted in 14 days.'
-        : 'Nothing has changed. Add --confirm to close it: it is deleted 14 days later.',
+        : `Nothing has changed. Add --confirm to close it${result.closed ? ' for good' : ''}: it is deleted 14 days later.`,
     ],
   };
 }

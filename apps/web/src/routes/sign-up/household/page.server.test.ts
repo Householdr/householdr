@@ -10,7 +10,7 @@ import { load } from './+page.server';
 let test: Awaited<ReturnType<typeof testSignInContext>>;
 let terms: HouseholdSignUpContext['terms'] = null;
 vi.mock('#lib/server/auth.js', () => ({
-  authContext: () => Promise.resolve({ ...test.context, terms }),
+  authContext: () => Promise.resolve({ ...test.context, terms, whatsNew: 0 }),
 }));
 
 beforeAll(async () => {

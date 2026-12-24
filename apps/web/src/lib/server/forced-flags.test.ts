@@ -3,6 +3,8 @@ import { withForcedFlags } from './forced-flags';
 
 describe('withForcedFlags (ADR-0015 §10)', () => {
   const values = {
+    'child-approval': false,
+    'live-updates': true,
     'push-notifications': true,
     'morning-email': true,
     reminders: true,

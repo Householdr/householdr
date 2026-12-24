@@ -1,4 +1,4 @@
-import { editTask, taskToEdit } from '@householdr/application';
+import { editTask, taskToEdit, type EditableTask } from '@householdr/application';
 import { error, fail } from '@sveltejs/kit';
 import { authContext } from '#lib/server/auth.js';
 import {
@@ -23,12 +23,15 @@ async function householdContext(locals: App.Locals) {
   return { db, clock, ...locals.membership };
 }
 
+/** A task as its page shows it, with how hard it is for the household (ADR-0003 §3c). */
+const shown = (task: EditableTask) => ({ ...shownTask(task), burden: task.burden });
+
 /** The task, for a head to change (ADR-0001 §2), from the version it is at now (ADR-0019 §5). */
 export const load = (async ({ locals, params }) => {
   const result = await taskToEdit(await householdContext(locals), { taskId: params.task });
   if (!result.ok) error(result.error === 'not-found' ? 404 : 403);
   const { earliest, latest } = result.starts;
-  const task = shownTask(result.task);
+  const task = shown(result.task);
   const today = result.today.toString();
   return {
     household: result.household,
@@ -62,6 +65,7 @@ export const actions = {
     const values = {
       name: text(form, 'name'),
       duration: text(form, 'duration'),
+      burden: text(form, 'burden'),
       frequency: text(form, 'frequency'),
       everyCount: text(form, 'everyCount'),
       everyUnit: text(form, 'everyUnit'),
@@ -88,6 +92,7 @@ export const actions = {
       name: changedName(form, values.name),
       taskId: params.task,
       duration: Number(values.duration),
+      burden: Number(values.burden),
       // Only the fields that were sent: a form without scripts sends both kinds (ADR-0004 §8).
       everyCount: values.everyCount ? Number(values.everyCount) : undefined,
       everyUnit: values.everyUnit || undefined,
@@ -110,7 +115,7 @@ export const actions = {
     // Their input stays, at the current version, so saving again keeps it (ADR-0019 §5).
     return fail(409, {
       values: { ...values, version: result.current.version },
-      conflict: { current: shownTask(result.current) },
+      conflict: { current: shown(result.current) },
     });
   },
 } satisfies Actions;
