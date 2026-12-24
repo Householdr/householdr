@@ -46,10 +46,10 @@ export const flags = {
     owner: 'Jens',
     expires: '2027-03-31',
   },
-  'availability-patterns': {
+  'completion-feedback': {
     kind: 'release',
     description:
-      'When members are usually at home, for co-parented children and weekend members (ADR-0005 §2, clarification): the page that sets it, and the days away it gives on the page of who is away.',
+      'Asking whoever just did a task how it was for them, now and then (ADR-0003 §3b, clarification).',
     owner: 'Jens',
     expires: '2027-03-31',
   },

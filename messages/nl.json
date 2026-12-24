@@ -2141,5 +2141,14 @@
         "who=*": "{actor} heeft het huishouden hersteld nadat het gesloten was."
       }
     }
-  ]
+  ],
+  "plan.completed-ask": "{task} staat als gedaan. Als je wilt, kun je eronder zeggen hoe zwaar het was.",
+  "plan.feedback-question": "Hoe zwaar was “{task}” deze keer?",
+  "plan.feedback-private": "Alleen jij ziet je antwoord. Het telt mee vanaf de volgende planning.",
+  "plan.feedback-easier": "Lichter dan anders",
+  "plan.feedback-usual": "Zoals anders",
+  "plan.feedback-harder": "Zwaarder dan anders",
+  "plan.feedback-skip": "Overslaan",
+  "plan.feedback-saved": "Bedankt, je antwoord is bewaard.",
+  "plan.feedback-gone": "“{task}” is intussen ongedaan gemaakt of verwijderd."
 }

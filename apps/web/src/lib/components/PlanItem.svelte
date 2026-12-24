@@ -18,6 +18,7 @@
   let {
     item,
     submit,
+    skipFeedback,
   }: {
     item: ShownItem;
     /**
@@ -25,6 +26,8 @@
      * that is there once it went through (UI-7).
      */
     submit?: (...targets: string[]) => SubmitFunction;
+    /** Takes away the question how it was, then moves the focus as `submit` does (UI-7). */
+    skipFeedback?: (completion: string, ...targets: string[]) => void;
   } = $props();
 
   const { key } = $derived(item);
@@ -139,6 +142,45 @@
         </Button>
       </form>
     {/if}
+  {/if}
+
+  {#if item.feedback && submit}
+    {@const { completion, question } = item.feedback}
+    <!-- Optional, and only right after doing it: it is gone once the page is opened again
+         (ADR-0003 §3b). -->
+    <div role="group" aria-labelledby="{key}-feedback" class="flex flex-col gap-2">
+      <p id="{key}-feedback" class="font-medium wrap-break-word">{question}</p>
+      <p class="text-sm text-muted-foreground">{m['plan.feedback-private']()}</p>
+      <form
+        method="POST"
+        action="?/feedback"
+        use:enhance={submit(...afterDone)}
+        class="flex flex-wrap gap-2"
+      >
+        <input type="hidden" name="occurrence" value={item.occurrence} />
+        <input type="hidden" name="completion" value={completion} />
+        <Button type="submit" name="answer" value="easier" variant="outline">
+          {m['plan.feedback-easier']()}
+        </Button>
+        <Button type="submit" name="answer" value="about right" variant="outline">
+          {m['plan.feedback-usual']()}
+        </Button>
+        <Button type="submit" name="answer" value="harder" variant="outline">
+          {m['plan.feedback-harder']()}
+        </Button>
+      </form>
+      <!-- Sends nothing: without JavaScript, it opens the plan again (CODE-13). -->
+      <form
+        method="GET"
+        onsubmit={(event) => {
+          if (!skipFeedback) return;
+          event.preventDefault();
+          skipFeedback(completion, ...afterDone);
+        }}
+      >
+        <Button type="submit" variant="ghost">{m['plan.feedback-skip']()}</Button>
+      </form>
+    </div>
   {/if}
 
   {#if item.complete && submit}
