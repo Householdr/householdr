@@ -853,6 +853,16 @@
       }
     }
   ],
+  "activity.pattern-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt gewijzigd wanneer {subject} er meestal is.",
+        "who=*": "{actor} heeft gewijzigd wanneer {subject} er meestal is."
+      }
+    }
+  ],
   "activity.unavailable-reported": [
     {
       "declarations": ["input who", "input actor", "input subject"],
@@ -2057,6 +2067,39 @@
   "tasks.burden": "Hoe zwaar het is voor je huishouden",
   "tasks.burden-hint": "Los van hoelang het duurt: 1 is een gemiddelde taak, 2 is twee keer zo zwaar en 0,5 half zo zwaar. Wat leden zelf antwoorden, blijft voor henzelf tellen. Een wijziging telt vanaf de volgende planning.",
   "tasks.invalid-burden": "Vul in hoe zwaar het is, van 0,2 tot 5, met hoogstens één cijfer na de komma.",
+  "activity.approval-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt gewijzigd of de afgevinkte taken van {subject} goedkeuring nodig hebben.",
+        "who=yourself": "Je hebt gewijzigd of je afgevinkte taken goedkeuring nodig hebben.",
+        "who=to-you": "{actor} heeft gewijzigd of je afgevinkte taken goedkeuring nodig hebben.",
+        "who=themselves": "{actor} heeft gewijzigd of de eigen afgevinkte taken goedkeuring nodig hebben.",
+        "who=*": "{actor} heeft gewijzigd of de afgevinkte taken van {subject} goedkeuring nodig hebben."
+      }
+    }
+  ],
+  "home.closed-title": "Gesloten huishoudens",
+  "home.deleted-on": "Wordt verwijderd op {day}",
+  "restore-household.page-title": "{household} is gesloten · Householdr",
+  "restore-household.title": "{household} is gesloten",
+  "restore-household.intro": "De hoofden gingen akkoord met het verwijderen. Het wordt met alles erin verwijderd op {day}. Tot dan kun je het herstellen.",
+  "restore-household.after": "Na het herstellen is het weer open voor de leden, zoals het was. De dagen dat het gesloten was, tellen als dagen waarop het huishouden weg was, dus niemand staat er iets voor in het krijt. Herstel je het op een latere dag dan het sloot, dan wordt een week waarvan de planning nog niet gepubliceerd is, niet meer gepland. De andere hoofden krijgen er een pushmelding en een e-mail over, en het activiteitenlogboek toont dat jij het herstelde.",
+  "restore-household.submit": "Het huishouden herstellen",
+  "restore-household.two-factors": "Een huishouden herstellen kan alleen met een account dat met twee factoren inlogt. Stel dat eerst in op de beveiligingspagina en kom dan hier terug.",
+  "household.restored": "Het huishouden is hersteld.",
+  "notifications.deletion-restored": "Het huishouden is hersteld. Het is weer open, zoals het was.",
+  "activity.deletion-restored": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt het huishouden hersteld nadat het gesloten was.",
+        "who=*": "{actor} heeft het huishouden hersteld nadat het gesloten was."
+      }
+    }
+  ],
   "plan.completed-ask": "{task} staat als gedaan. Als je wilt, kun je eronder zeggen hoe zwaar het was.",
   "plan.feedback-question": "Hoe zwaar was “{task}” deze keer?",
   "plan.feedback-private": "Alleen jij ziet je antwoord. Het telt mee vanaf de volgende planning.",

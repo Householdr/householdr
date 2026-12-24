@@ -68,6 +68,10 @@ balance(m) += done(m) − owed(m)
 >   settled, once, also the weeks the scheduler missed while it was down. A week without a published
 >   plan has nothing to settle.
 
+> **Clarification (2026-12-24):** a child's completion approved after its week was settled is counted
+> in the next settlement's own entry, not in an entry of its own: that would show what one task costs
+> the child, which only they see ([ADR-0003](0003-burden-estimation.md) §5).
+
 ### 2. What happens to a missed occurrence
 
 Each task has an **on-miss policy**:

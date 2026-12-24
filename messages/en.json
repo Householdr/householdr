@@ -853,6 +853,16 @@
       }
     }
   ],
+  "activity.pattern-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed when {subject} is usually here.",
+        "who=*": "{actor} changed when {subject} is usually here."
+      }
+    }
+  ],
   "activity.unavailable-reported": [
     {
       "declarations": ["input who", "input actor", "input subject"],
@@ -2057,6 +2067,39 @@
   "tasks.burden": "How hard it is for your household",
   "tasks.burden-hint": "Apart from how long it takes: 1 is an average task, 2 is twice as hard and 0.5 half as hard. Members’ own answers still count for themselves. A change counts from the next plan.",
   "tasks.invalid-burden": "Enter how hard it is, from 0.2 to 5, with one decimal at most.",
+  "activity.approval-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You changed whether {subject}’s completed tasks need approval.",
+        "who=yourself": "You changed whether your completed tasks need approval.",
+        "who=to-you": "{actor} changed whether your completed tasks need approval.",
+        "who=themselves": "{actor} changed whether their completed tasks need approval.",
+        "who=*": "{actor} changed whether {subject}’s completed tasks need approval."
+      }
+    }
+  ],
+  "home.closed-title": "Closed households",
+  "home.deleted-on": "Deleted on {day}",
+  "restore-household.page-title": "{household} is closed · Householdr",
+  "restore-household.title": "{household} is closed",
+  "restore-household.intro": "Its heads agreed to delete it. It is deleted with everything in it on {day}. Until then, you can restore it.",
+  "restore-household.after": "Restored, it is open to its members again, as it was. The days it was closed count as the household being away, so nobody owes anything for them. If you restore it on a later day than it closed, a week without a published plan isn't planned any more. The other heads are told, by push and e-mail, and the activity log shows that you restored it.",
+  "restore-household.submit": "Restore the household",
+  "restore-household.two-factors": "Restoring a household needs an account that signs in with two factors. Set that up on the security page first, then come back here.",
+  "household.restored": "The household is restored.",
+  "notifications.deletion-restored": "The household was restored. It is open again, as it was.",
+  "activity.deletion-restored": [
+    {
+      "declarations": ["input who", "input actor"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "You restored the household after it closed.",
+        "who=*": "{actor} restored the household after it closed."
+      }
+    }
+  ],
   "plan.completed-ask": "{task} is marked done. If you like, say below it how hard it was.",
   "plan.feedback-question": "How hard was “{task}” this time?",
   "plan.feedback-private": "Only you see your answer. It counts from the next plan.",
