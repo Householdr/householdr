@@ -12,7 +12,7 @@ import {
   type Transaction,
 } from '@householdr/db';
 import { can, householdDate, swapEffect, wholePoints, type Member } from '@householdr/domain';
-import { and, eq, inArray, or } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { isCurrentMember } from '../households/former-members';
 import type { HouseholdContext } from '../households/membership';
@@ -300,6 +300,8 @@ export async function answerSwap(
         .set({
           memberId: member,
           cost,
+          // What it cost before the first swap stays what the week charges (ADR-0002 §5).
+          chargedCost: sql`coalesce(${assignments.chargedCost}, ${assignments.cost})`,
           reason: 'swapped',
           unlistedOn: null,
           version: nextVersion(assignments),
