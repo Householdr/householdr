@@ -1,6 +1,7 @@
 import {
   acceptGuardianInvitation,
   accountDeletionOf,
+  accountExport,
   accountOf,
   accountsToLink,
   correctBirthDate,
@@ -372,6 +373,48 @@ describe('a child in two households (ADR-0010 §9)', () => {
   };
   const changedTo = (birthDate: string, guardian: string, child: string) =>
     correctBirthDate({ ...test.context, guardian, recentSignIn: true }, { child, birthDate });
+
+  it('has the consents given for them in both, and none that are about someone else (ADR-0012 §6)', async () => {
+    const { db } = test.context;
+    const { alex, child, second } = await twoHomes();
+    const { householdId, profile, inIt } = second;
+    // An account the profile had before keeps its record, and Noor has a profile of their own.
+    const before = await managedTestAccount(db, { guardians: [alex] });
+    const given = { householdId, givenBy: alex, givenAt: new Date('2026-01-01'), language: 'en' };
+    await inIt(async (tx) => {
+      const [noor] = await tx
+        .insert(members)
+        .values({ householdId, name: 'Noor', role: 'child', birthDate: born })
+        .returning({ id: members.id });
+      if (!noor) throw new Error('No Noor');
+      await tx.update(parentalConsents).set({ text: 'For Mia at Elm Street.' });
+      await tx.insert(parentalConsents).values([
+        { ...given, memberId: profile, childAccountId: before, text: 'For the other account.' },
+        { ...given, memberId: noor.id, text: 'For Noor.' },
+      ]);
+    });
+    const consents = async () => {
+      const file = await accountExport({ ...test.context, templateName: String }, child);
+      const theirs = file?.households.map(({ name, consentsForMe }) => [
+        name,
+        consentsForMe.map(({ givenBy, text }) => [givenBy, text]).toSorted(),
+      ]);
+      return Object.fromEntries(theirs ?? []) as unknown;
+    };
+    const ofOak = [
+      [{ name: 'Head' }, consentText.text],
+      [{ otherGuardian: true }, consentText.text],
+    ];
+    expect(await consents()).toEqual({ 'Oak Road': expect.arrayContaining(ofOak) as unknown });
+    expect(await link(second, child)).toEqual({ ok: true });
+    expect(await consents()).toEqual({
+      'Oak Road': expect.arrayContaining(ofOak) as unknown,
+      'Elm Street': [[{ name: 'Head' }, 'For Mia at Elm Street.']],
+    });
+    // Unlinked, the account has nothing of that household any more.
+    expect(await unlinkAccount(second.context, { member: profile })).toEqual({ ok: true });
+    expect(await consents()).toEqual({ 'Oak Road': expect.arrayContaining(ofOak) as unknown });
+  });
 
   it('has one birth date, and is unlinked in one of them alone', async () => {
     const { robin, alex, child, first, second } = await linkedHomes();

@@ -534,7 +534,8 @@ A child can take part in three ways, in increasing independence:
   > co-guardian's invitation. The account's guardians then guard the profile too. Linking takes a
   > recent sign-in, and isn't possible for 7 days after a recovery with a code
   > ([ADR-0030](0030-recovery-codes-for-every-account.md) §2). Nobody is told, and the activity log
-  > doesn't show it.
+  > doesn't show it. This replaces what the clarification of 2026-10-08 says of the profile's
+  > guardianship ending, and of when its guardians are invited.
 
   > **Clarification (2026-12-24):** a child who **joins with an account of their own** (§5) gets no
   > guardians on it, as after taking one over (§7). The profile keeps its guardians, with their say

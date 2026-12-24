@@ -503,6 +503,12 @@ by the fewest people possible, and every such access is logged with its reason.
 > former member's profile. When the child's own account is deleted, its former profiles still go at
 > once.
 
+> **Clarification (2026-12-24):** when a child's account is linked to their profile in **another
+> household** ([ADR-0010](0010-identity-invitations-and-childrens-accounts.md) §9), that profile's
+> **consent records** stay with the profile alone. Their year starts when the profile goes, also while
+> the account exists, which has consent records of its own. While it is linked, they are in the
+> child's file (§6).
+
 Deletion jobs run in the worker like any other scheduled job ([ADR-0008](0008-tech-stack.md) §10).
 
 ### 6. People's rights, built into the product
