@@ -853,6 +853,16 @@
       }
     }
   ],
+  "activity.pattern-changed": [
+    {
+      "declarations": ["input who", "input actor", "input subject"],
+      "selectors": ["who"],
+      "match": {
+        "who=you": "Je hebt gewijzigd wanneer {subject} er meestal is.",
+        "who=*": "{actor} heeft gewijzigd wanneer {subject} er meestal is."
+      }
+    }
+  ],
   "activity.unavailable-reported": [
     {
       "declarations": ["input who", "input actor", "input subject"],

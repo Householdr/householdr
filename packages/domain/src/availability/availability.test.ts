@@ -5,7 +5,7 @@ import {
   availableWindows,
   isAvailableDuring,
   type Availability,
-  type AvailabilityPattern,
+  type DatedPattern,
 } from './availability';
 
 const date = (iso: string) => Temporal.PlainDate.from(iso);
@@ -19,7 +19,8 @@ const pattern = (
   start: string,
   from: [number, string],
   to: [number, string],
-): AvailabilityPattern => ({
+): DatedPattern => ({
+  first: date('2026-01-01'),
   schedule: { rules: [{ rrule, start: date(start) }], extraDates: [], exceptionDates: [] },
   from: { dayOffset: from[0], time: time(from[1]) },
   to: { dayOffset: to[0], time: time(to[1]) },
@@ -37,12 +38,14 @@ describe('availabilityInWeek (ADR-0005 §2)', () => {
 
   it('counts a student home from Friday 18:00 to Sunday 18:00', () => {
     const weekends = pattern('FREQ=WEEKLY;BYDAY=FR', '2026-01-02', [0, '18:00'], [2, '18:00']);
-    expect(availabilityInWeek({ ...nobodyAway, pattern: weekends }, week, brussels)).toBe(48 / 168);
+    expect(availabilityInWeek({ ...nobodyAway, patterns: [weekends] }, week, brussels)).toBe(
+      48 / 168,
+    );
   });
 
   it('follows a co-parenting rhythm from Friday to Friday, every other week', () => {
     const alternate = pattern('FREQ=WEEKLY;INTERVAL=2', '2026-10-09', [0, '18:00'], [7, '18:00']);
-    const availability = { ...nobodyAway, pattern: alternate };
+    const availability = { ...nobodyAway, patterns: [alternate] };
     // Arrived Friday 9 October: here until Friday 16 October 18:00; back on 23 October and 6 November.
     expect(availabilityInWeek(availability, week, brussels)).toBe((4 * 24 + 18) / 168);
     expect(availabilityInWeek(availability, date('2026-11-02'), brussels)).toBe((2 * 24 + 6) / 168);
@@ -96,7 +99,7 @@ describe('availableWindows (ADR-0005 §2)', () => {
   it('lists the parts of a range the member is here, in order', () => {
     const evenings = pattern('FREQ=DAILY', '2026-01-01', [0, '18:00'], [0, '23:00']);
     const availability = {
-      pattern: evenings,
+      patterns: [evenings],
       absences: [{ from: date('2026-10-13'), to: date('2026-10-13') }],
       unavailable: [],
     };
@@ -115,16 +118,44 @@ describe('back-to-back pattern windows', () => {
   it('join into one window', () => {
     const everyWeek = pattern('FREQ=WEEKLY', '2026-10-09', [0, '18:00'], [7, '18:00']);
     const range = window('2026-10-12T00:00', '2026-10-19T00:00');
-    expect(shown(availableWindows({ ...nobodyAway, pattern: everyWeek }, range, brussels))).toEqual(
-      [['2026-10-12T00:00:00', '2026-10-19T00:00:00']],
-    );
+    expect(
+      shown(availableWindows({ ...nobodyAway, patterns: [everyWeek] }, range, brussels)),
+    ).toEqual([['2026-10-12T00:00:00', '2026-10-19T00:00:00']]);
+  });
+});
+
+describe('patterns that changed (ADR-0005 §2, clarification)', () => {
+  it('count each on its own days, and a day without one is spent here', () => {
+    const evenings = pattern('FREQ=DAILY', '2026-01-01', [0, '18:00'], [1, '08:00']);
+    const mornings = pattern('FREQ=DAILY', '2026-01-01', [0, '08:00'], [0, '12:00']);
+    const patterns = [
+      { ...evenings, first: date('2026-10-13'), last: date('2026-10-14') },
+      { ...mornings, first: date('2026-10-15') },
+    ];
+    expect(
+      shown(
+        availableWindows(
+          { ...nobodyAway, patterns },
+          window('2026-10-12T00:00', '2026-10-17T00:00'),
+          brussels,
+        ),
+      ),
+    ).toEqual([
+      // All of Monday, and what is left on Tuesday of an evening that began then.
+      ['2026-10-12T00:00:00', '2026-10-13T08:00:00'],
+      ['2026-10-13T18:00:00', '2026-10-14T08:00:00'],
+      // Wednesday's evening counts up to midnight, when the next pattern begins.
+      ['2026-10-14T18:00:00', '2026-10-15T00:00:00'],
+      ['2026-10-15T08:00:00', '2026-10-15T12:00:00'],
+      ['2026-10-16T08:00:00', '2026-10-16T12:00:00'],
+    ]);
   });
 });
 
 describe('isAvailableDuring (ADR-0005 §2, clarification)', () => {
   const homeFromSix = {
     ...nobodyAway,
-    pattern: pattern('FREQ=DAILY', '2026-01-01', [0, '18:00'], [1, '08:00']),
+    patterns: [pattern('FREQ=DAILY', '2026-01-01', [0, '18:00'], [1, '08:00'])],
   };
 
   it('is enough to be here for part of the window', () => {
