@@ -12,6 +12,10 @@ describe('leadsTo (ADR-0014 §6, clarification)', () => {
     expect(leadsTo('deletion.restored')).toBe('household');
   });
 
+  it('leads one about what waits for approval to where heads approve it', () => {
+    expect(leadsTo('completion.waiting')).toBe('approvals');
+  });
+
   it('leads one about a plan or a swap in it to the plan', () => {
     for (const kind of [
       'plan.drafted',

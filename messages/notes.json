@@ -6277,5 +6277,129 @@
   "plan.feedback-gone": {
     "note": "Why the answer to plan.feedback-question wasn't saved, under the heading comparisons.not-saved: the task was undone or removed meanwhile. {task} is the task's name.",
     "needsReview": ["nl"]
+  },
+  "plan.waits": {
+    "note": "Under a task that is done, for the child who did it and for the heads who can approve it: it doesn't count yet (ADR-0006 §4). Others see only that it is done.",
+    "needsReview": ["nl"]
+  },
+  "notifications.completion-waiting": {
+    "note": "A notification for heads: something a child did waits for approval (ADR-0014 §2, ADR-0006 §4). It gathers an hour of them, so it gives no number and names nobody. Pushed, or e-mailed if they chose that. A link to the page where they approve them.",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.approvals": {
+    "note": "A category of notification the account chooses a channel for: something a child did waits for a head's approval (ADR-0014 §2, ADR-0006 §4).",
+    "needsReview": ["nl"]
+  },
+  "notification-settings.approvals-who": {
+    "note": "Under “A child’s task waits for approval”: who gets it, and how often at most.",
+    "needsReview": ["nl"]
+  },
+  "approvals.page-title": {
+    "note": "Browser tab title of the page where heads approve what children did (ADR-0006 §4). Householdr is the product name, not translated.",
+    "needsReview": ["nl"]
+  },
+  "approvals.title": {
+    "note": "Heading of that page, and the link to it from the household's page and the plan. Only heads see it, and only once the household has a child.",
+    "needsReview": ["nl"]
+  },
+  "approvals.intro": {
+    "note": "Under the heading: what approval does. Counting is for the balances (ADR-0002 §1).",
+    "needsReview": ["nl"]
+  },
+  "approvals.waiting": {
+    "note": "Heading of the list of completed tasks of children that a head hasn't approved yet, oldest first.",
+    "needsReview": ["nl"]
+  },
+  "approvals.none": {
+    "note": "Instead of that list, when it is empty.",
+    "needsReview": ["nl"]
+  },
+  "approvals.done-by": {
+    "note": "In that list, under a task: who did it, such as 'Kim' or 'you and Kim'. The day it was done is on the line below.",
+    "needsReview": ["nl"]
+  },
+  "approvals.approve": {
+    "note": "Button next to a task in that list: it now counts for the child.",
+    "needsReview": ["nl"]
+  },
+  "approvals.approve-label": {
+    "note": "What screen readers call the Approve button: it starts with approvals.approve, then names the task and the day it was done (weekday, day and month).",
+    "needsReview": ["nl"]
+  },
+  "approvals.not-done": {
+    "note": "Button next to a task in that list, when it wasn't done after all: the task is open again, as with Undo in the plan. Only within the task's week.",
+    "needsReview": ["nl"]
+  },
+  "approvals.not-done-label": {
+    "note": "What screen readers call the Not done button: it starts with approvals.not-done, then names the task and the day it was marked done.",
+    "needsReview": ["nl"]
+  },
+  "approvals.not-done-hint": {
+    "note": "Above that list, when a task in it has the button approvals.not-done, which the quoted words repeat.",
+    "needsReview": ["nl"]
+  },
+  "approvals.approved": {
+    "note": "Shown after a head approved a task.",
+    "needsReview": ["nl"]
+  },
+  "approvals.reopened": {
+    "note": "Shown after a head pressed Not done.",
+    "needsReview": ["nl"]
+  },
+  "approvals.children": {
+    "note": "Heading of the list of the household's children, where a head turns approval on or off for each.",
+    "needsReview": ["nl"]
+  },
+  "approvals.no-children": {
+    "note": "Instead of that list, when the last child left or became an adult.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turn-off-hint": {
+    "note": "Above that list.",
+    "needsReview": ["nl"]
+  },
+  "approvals.is-on": {
+    "note": "Under a child's name in that list.",
+    "needsReview": ["nl"]
+  },
+  "approvals.is-off": {
+    "note": "Under a child's name in that list.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turn-on": {
+    "note": "Button next to a child: from then on, what they do waits for a head's approval.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turn-on-label": {
+    "note": "What screen readers call the Turn on button. {name} is the child.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turn-off": {
+    "note": "Button next to a child: what they do counts at once again.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turn-off-label": {
+    "note": "What screen readers call the Turn off button. {name} is the child.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turned-on": {
+    "note": "Shown after a head turned it on. {name} is the child.",
+    "needsReview": ["nl"]
+  },
+  "approvals.turned-off": {
+    "note": "Shown after a head turned it off. {name} is the child.",
+    "needsReview": ["nl"]
+  },
+  "approvals.failed": {
+    "note": "Heading of the summary when approving a task or marking it as not done didn't go through; the message under it says why.",
+    "needsReview": ["nl"]
+  },
+  "approvals.gone": {
+    "note": "Why, when someone undid the task a moment before the head approved it or pressed Not done.",
+    "needsReview": ["nl"]
+  },
+  "approvals.week-over": {
+    "note": "Why, when Not done comes after the end of the task's week.",
+    "needsReview": ["nl"]
   }
 }

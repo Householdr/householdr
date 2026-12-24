@@ -29,14 +29,21 @@ async function householdContext(locals: App.Locals) {
   return { db, clock, ...locals.membership };
 }
 
-/** A completion as page data: its day as `YYYY-MM-DD`, its moment as epoch milliseconds. */
-const completionData = ({ id, day, when, at, doers, loggedBy, mayUndo }: PlanCompletion) => ({
+/**
+ * A completion as page data: its day as `YYYY-MM-DD`, its moment as epoch milliseconds. Whether it
+ * waits for approval shows only once that is released (CODE-20).
+ */
+const completionData = (
+  { id, day, when, at, doers, loggedBy, waits, mayUndo }: PlanCompletion,
+  approval: boolean,
+) => ({
   id,
   day: day.toString(),
   when,
   at: at?.epochMilliseconds ?? null,
   doers,
   loggedBy,
+  waits: approval && waits,
   mayUndo,
 });
 
@@ -59,7 +66,7 @@ const inOrder = <T extends Omit<WeekPlan['unassigned'][number], 'cause'>>(
 };
 
 /** A week's plan as page data: days as `YYYY-MM-DD`, a moment as epoch milliseconds. */
-const weekData = (plan: WeekPlan | null) => {
+const weekData = (plan: WeekPlan | null, approval: boolean) => {
   if (!plan) return null;
   const item = (i: Omit<WeekPlan['unassigned'][number], 'cause'>) => ({
     id: i.id,
@@ -71,7 +78,7 @@ const weekData = (plan: WeekPlan | null) => {
       ? { start: i.window.start.epochMilliseconds, end: i.window.end.epochMilliseconds }
       : null,
     completable: i.completable,
-    completion: i.completion ? completionData(i.completion) : null,
+    completion: i.completion ? completionData(i.completion, approval) : null,
     // What moving it sends, for a head who may (ADR-0006 §2–§3, ADR-0019 §5).
     move: i.movable ? { version: i.version } : null,
     // Whether the reader may offer it in a swap (ADR-0002 §5).
@@ -102,11 +109,12 @@ export const load = (async ({ locals }) => {
   const context = await householdContext(locals);
   const result = await viewPlan(context);
   if (!result.ok) error(403);
+  const approval = locals.flags['child-approval'];
   return {
     household: result.household,
     timeZone: result.timeZone,
-    thisWeek: weekData(result.thisWeek),
-    nextWeek: weekData(result.nextWeek),
+    thisWeek: weekData(result.thisWeek, approval),
+    nextWeek: weekData(result.nextWeek, approval),
     mayPublish: result.mayPublish,
     swaps: result.swaps,
     // From the plan, as from the tasks page.

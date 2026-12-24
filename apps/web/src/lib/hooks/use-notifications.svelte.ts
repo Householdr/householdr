@@ -92,6 +92,8 @@ export function useNotifications(
         return m['notifications.deletion-restored']();
       case 'deletion.started':
         return m['notifications.deletion-started']();
+      case 'completion.waiting':
+        return m['notifications.completion-waiting']();
       case 'reminder.due': {
         // Their tasks were removed since.
         if (about.tasks.length === 0) return m['notifications.reminder-gone']();
