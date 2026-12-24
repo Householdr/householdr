@@ -245,7 +245,7 @@
                 {m['shares.temporary-hint']()}
               </p>
               <div class="flex flex-wrap gap-3">
-                <div class="flex flex-col gap-2">
+                <div class="flex min-w-0 flex-col gap-2">
                   <Label for="{prefix}-firstDay">{m['shares.first-day']()}</Label>
                   <Input
                     id="{prefix}-firstDay"
@@ -262,7 +262,7 @@
                     problem={temporaryProblemOf(share.id, 'firstDay')}
                   />
                 </div>
-                <div class="flex flex-col gap-2">
+                <div class="flex min-w-0 flex-col gap-2">
                   <Label for="{prefix}-lastDay">{m['shares.last-day']()}</Label>
                   <Input
                     id="{prefix}-lastDay"
