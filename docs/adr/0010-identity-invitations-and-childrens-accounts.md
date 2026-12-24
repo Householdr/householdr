@@ -330,6 +330,8 @@ A child can take part in three ways, in increasing independence:
   > ([ADR-0028](0028-one-way-e-mail-changes-and-sign-in-factors.md) §3). It **approves no devices**,
   > not even for itself (§4): only its guardians do. Setting an e-mail address, a password,
   > two-factor or recovery codes is refused. Where the app would show its address, it shows its name.
+  > It also turns **push** on or off on its own device; what it gets, its guardians choose
+  > ([ADR-0014](0014-notifications-and-reminders.md) §3).
 
   > **Clarification (2026-12-24):** the account is made **as the child's first device is approved**,
   > in one change, by a guardian of the profile who is a **head** of its household: it adds an account

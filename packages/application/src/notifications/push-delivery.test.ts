@@ -15,7 +15,7 @@ import {
   type Jobs,
 } from '@householdr/db';
 import { testDatabase, startTestQueue } from '@householdr/db/testing';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportUnavailable } from '../availability/unavailability';
 import { leaveHousehold } from '../households/leave';
@@ -24,8 +24,9 @@ import { draftPlan } from '../plans/draft-plan';
 import { publishPlan } from '../plans/publish-plan';
 import { proposeSwap } from '../plans/swaps';
 import { plannedHousehold, type PlannedHousehold } from '../plans/testing';
-import { recordingLogger, settableFlags } from '../testing';
+import { managedTestAccount, recordingLogger, settableFlags } from '../testing';
 import type { PushDeliveryContext } from './push-context';
+import { changeNotificationPreferences } from './preferences';
 import { placeOf } from './testing';
 import { deleteExpiredPushes, preparePush, pushSent, queueDuePushes } from './push-delivery';
 
@@ -248,6 +249,44 @@ describe('preparePush (ADR-0014 §3–§5, §7)', () => {
     expect(await preparePush(context, job)).toMatchObject({
       about: { kind: 'swap.proposed', member: 'Alex', give: { name: 'Dishes' }, take: null },
     });
+  });
+
+  it.each([
+    ['is sent none until a guardian chooses it', false],
+    ['is sent one once a guardian chose it', true],
+  ])('a child with a managed account and push on %s (§3)', async (_, chosen) => {
+    const { h, account: guardian, context } = await household();
+    const child = await managedTestAccount(db, { guardians: [guardian] });
+    await signedIn(child);
+    await h.inIt((tx) =>
+      tx
+        .update(members)
+        .set({ role: 'child', birthDate: '2014-03-02', accountId: child })
+        .where(eq(members.id, h.alex)),
+    );
+    if (chosen) {
+      const channels = {
+        ...{ 'plan.published': 'push', reminders: 'app', 'plan.changed': 'app', swaps: 'app' },
+        ...{ 'plan.drafted': 'app', head: 'app' },
+      };
+      const times = { quietStart: '21:30', quietEnd: '07:30' };
+      const input = { ...channels, ...times, emailFallback: false, version: 0 };
+      const choosing = { db, clock: h.clock, account: child, guardian };
+      expect(await changeNotificationPreferences(choosing, input)).toEqual({ ok: true });
+    }
+    await publishPlan(h.scheduler, { week });
+    const [published] = await h.inIt((tx) =>
+      tx
+        .select({ id: notifications.id })
+        .from(notifications)
+        .where(and(eq(notifications.memberId, h.alex), eq(notifications.kind, 'plan.published'))),
+    );
+    if (!published) throw new Error('The child isn’t told');
+    const push = await preparePush(context, {
+      household: h.householdId,
+      notification: published.id,
+    });
+    expect(push?.account).toBe(chosen ? child : undefined);
   });
 
   it('drops a push held in quiet hours for an offer that has closed since (clarification)', async () => {

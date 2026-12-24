@@ -85,10 +85,15 @@ const isField = (key: unknown): key is PreferencesField =>
  * Whether these preferences may be set: by the account itself, unless it is managed, whose guardians
  * do (ADR-0014 §3, ADR-0010 §7).
  */
-const mayChoose = (context: PreferencesContext) =>
+const mayChoose = (context: PreferencesContext, db: Database | Transaction = context.db) =>
   'guardian' in context
-    ? canForGuarded(context, context.guardian, 'account.notifications', context.account)
-    : canForOwnAccount(context.db, context.account, 'account.notifications');
+    ? canForGuarded(
+        { db, clock: context.clock },
+        context.guardian,
+        'account.notifications',
+        context.account,
+      )
+    : canForOwnAccount(db, context.account, 'account.notifications');
 
 /** The quiet hours of preferences as stored, or the defaults for an account that never saved. */
 export function quietHoursOf(row: {
@@ -146,46 +151,60 @@ type ChangeNotificationPreferencesResult =
   | { ok: false; error: 'not-allowed' }
   /** The fields that aren't valid. */
   | { ok: false; error: 'invalid'; fields: PreferencesField[] }
-  /** Saved from another device since the form was loaded, so nothing was (ADR-0019 §5). */
+  /**
+   * Saved from another device, or by another guardian, since the form was loaded, so nothing was
+   * (ADR-0019 §5).
+   */
   | { ok: false; error: 'conflict'; current: SavedPreferences };
 
 /**
  * Saves the account's notification preferences from the version its form was loaded with
  * (ADR-0014 §3, ADR-0019 §5). They are the account's, apart from any household, so a member of two
- * households sets them once. A guardian saves those of a child's managed account.
+ * households sets them once. A guardian saves those of a child's managed account. The account is held
+ * from the check until they are saved, so nobody saves them who may no longer choose.
  */
 export async function changeNotificationPreferences(
   context: PreferencesContext,
   input: unknown,
 ): Promise<ChangeNotificationPreferencesResult> {
-  if (!(await mayChoose(context))) return { ok: false, error: 'not-allowed' };
-  const parsed = v.safeParse('guardian' in context ? changedForChild : changedPreferences, input);
-  if (!parsed.success) {
-    const keys = parsed.issues.map(({ path }) => path?.[0]?.key).filter(isField);
-    return { ok: false, error: 'invalid', fields: [...new Set(keys)] };
-  }
-  const { version, quietStart, quietEnd, emailFallback, ...channels } = parsed.output;
-  const minutes = (time: Temporal.PlainTime) => time.toString({ smallestUnit: 'minute' });
-  const values = {
-    channels,
-    quietStart: minutes(quietStart),
-    quietEnd: minutes(quietEnd),
-    emailFallback,
-  };
-  const table = { id: notificationPreferences.accountId, version: notificationPreferences.version };
-  const saved =
-    version === 0
-      ? // The first save: unless another device saved first.
-        await context.db
-          .insert(notificationPreferences)
-          .values({ accountId: context.account, ...values, version: 1 })
-          .onConflictDoNothing()
-          .returning({ version: notificationPreferences.version })
-      : await context.db
-          .update(notificationPreferences)
-          .set({ ...values, version: nextVersion(table) })
-          .where(atVersion(table, context.account, version))
-          .returning({ version: notificationPreferences.version });
-  if (saved.length > 0) return { ok: true };
-  return { ok: false, error: 'conflict', current: await savedOf(context.db, context.account) };
+  return context.db.transaction(async (tx): Promise<ChangeNotificationPreferencesResult> => {
+    await tx
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(eq(accounts.id, context.account))
+      .for('update');
+    if (!(await mayChoose(context, tx))) return { ok: false, error: 'not-allowed' };
+    const parsed = v.safeParse('guardian' in context ? changedForChild : changedPreferences, input);
+    if (!parsed.success) {
+      const keys = parsed.issues.map(({ path }) => path?.[0]?.key).filter(isField);
+      return { ok: false, error: 'invalid', fields: [...new Set(keys)] };
+    }
+    const { version, quietStart, quietEnd, emailFallback, ...channels } = parsed.output;
+    const minutes = (time: Temporal.PlainTime) => time.toString({ smallestUnit: 'minute' });
+    const values = {
+      channels,
+      quietStart: minutes(quietStart),
+      quietEnd: minutes(quietEnd),
+      emailFallback,
+    };
+    const table = {
+      id: notificationPreferences.accountId,
+      version: notificationPreferences.version,
+    };
+    const saved =
+      version === 0
+        ? // The first save: unless another device saved first.
+          await tx
+            .insert(notificationPreferences)
+            .values({ accountId: context.account, ...values, version: 1 })
+            .onConflictDoNothing()
+            .returning({ version: notificationPreferences.version })
+        : await tx
+            .update(notificationPreferences)
+            .set({ ...values, version: nextVersion(table) })
+            .where(atVersion(table, context.account, version))
+            .returning({ version: notificationPreferences.version });
+    if (saved.length > 0) return { ok: true };
+    return { ok: false, error: 'conflict', current: await savedOf(tx, context.account) };
+  });
 }

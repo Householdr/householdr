@@ -14,7 +14,7 @@ test.beforeEach(async ({ context, baseURL }) => {
   await forceFlags(context, baseURL, flags);
 });
 
-const published = (page: Page) => page.getByLabel('Your week’s plan is published');
+const published = (page: Page) => page.getByLabel('The week’s plan is published');
 const drafted = (page: Page) => page.getByLabel('A draft plan is ready to check');
 const fallback = (page: Page) =>
   page.getByRole('checkbox', { name: 'When push can’t reach me, send it by e-mail instead' });
