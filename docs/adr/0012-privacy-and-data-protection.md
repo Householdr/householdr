@@ -246,6 +246,12 @@ touches it, and how people exercise their rights.
 > replaced or revoked. As an exception to §6, neither is in *Download my data*: they are about how the
 > profile is linked, not about the person.
 
+> **Clarification (2026-12-23):** a **member's** record also keeps **that their first round of the
+> comparison game is over**, finished or skipped, so that it isn't offered again
+> ([ADR-0007](0007-onboarding.md) §4, clarification). It is membership data, on the same basis, says
+> nothing of the answers, and is forgotten when the membership ends or the account is unlinked, as the
+> answers are. It is in *Download my data*.
+
 > **Clarification (2026-12-23):** a **ledger entry** for a head's correction
 > ([ADR-0002](0002-balance-ledger.md) §7, clarification) also keeps which head made it and why, from a
 > fixed list, never as text. It is a chore record like the rest of the ledger, and in the export of the
@@ -262,6 +268,11 @@ touches it, and how people exercise their rights.
 > assignment, and forgotten when the assignment goes to someone else than by a swap. It is shown to
 > nobody, and as an exception to §6, it isn't in *Download my data*: it is about whoever had the task
 > before, not about the member who has it.
+
+> **Clarification (2026-12-24):** a child's **member record** also keeps whether a head approves their
+> completions, and a **completion** whether it still waits for that
+> ([ADR-0006](0006-plan-lifecycle-and-completion.md) §4, clarification). They are membership data and
+> chore records, and in the child's export. Who approved one, and when, isn't kept.
 
 What is deliberately **not** stored:
 

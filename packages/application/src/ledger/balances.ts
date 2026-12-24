@@ -53,7 +53,10 @@ interface SettledWeek {
   /** Its first day, and the day after its last. */
   start: Temporal.PlainDate;
   end: Temporal.PlainDate;
-  /** In whole points: what they did that week less what they owed. */
+  /**
+   * In whole points: what they did that week, and what was approved late (ADR-0002 §1), less what
+   * they owed.
+   */
   change: number;
 }
 

@@ -36,12 +36,12 @@ ALTER TABLE "activity_log" ADD CONSTRAINT "activity_log_action" CHECK ("activity
         'one-off.removed', 'assignment.given', 'assignment.taken', 'swap.proposed',
         'swap.answered', 'profile.corrected', 'member.promoted',
         'profile.deleted', 'account.unlinked', 'member.succeeded', 'balance.corrected',
-        'deletion.started', 'deletion.confirmed', 'deletion.cancelled',
+        'deletion.started', 'deletion.confirmed', 'deletion.cancelled', 'approval.changed',
         'pattern.changed'));--> statement-breakpoint
 ALTER TABLE "activity_log" ADD CONSTRAINT "activity_log_subject" CHECK ("activity_log"."subject_id" is null or "activity_log"."action" in ('completion.logged', 'completion.undone', 'completion.picked-up',
   'share.changed', 'temporary-share.added', 'temporary-share.removed', 'absence.added',
   'absence.removed', 'unavailable.reported', 'unavailable.ended', 'member.removed',
   'member.promoted', 'member.succeeded', 'assignment.given', 'assignment.taken', 'swap.proposed', 'swap.answered', 'profile.corrected',
-  'account.unlinked', 'balance.corrected',
+  'account.unlinked', 'balance.corrected', 'approval.changed',
   'pattern.changed'));--> statement-breakpoint
 CREATE POLICY "household_only" ON "availability_patterns" AS PERMISSIVE FOR ALL TO public USING ("availability_patterns"."household_id" = nullif(current_setting('householdr.household_id', true), '')::uuid) WITH CHECK ("availability_patterns"."household_id" = nullif(current_setting('householdr.household_id', true), '')::uuid);

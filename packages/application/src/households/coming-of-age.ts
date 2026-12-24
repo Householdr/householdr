@@ -9,6 +9,7 @@ import {
 } from '@householdr/db';
 import { householdDate, isAdultOn } from '@householdr/domain';
 import { eq } from 'drizzle-orm';
+import { endApproval } from '../completions/approval';
 import { notifyCameOfAge } from '../notifications/notify';
 import { planningOf, type Planning } from '../plans/planning';
 import type { Clock, Logger } from '../ports';
@@ -79,8 +80,9 @@ async function grownChildren(
  * Makes an adult of `child`, who is 18: their birth date goes, as adults have none (ADR-0012 §2), and
  * so does the guardianship of their profile (ADR-0029). The weeks whose plan is published keep the
  * share they were planned with, and who does what in them stays (ADR-0001 §4). The heads and the
- * guardians are told, unless the child is a former member (ADR-0014 §2, clarification). Its caller
- * holds the planning lock and the member's row.
+ * guardians are told, unless the child is a former member (ADR-0014 §2, clarification). What they
+ * did that waits for a head's approval is approved, and nobody is told of that (ADR-0006 §4,
+ * clarification). Its caller holds the planning lock and the member's row.
  */
 async function comeOfAge(
   tx: Transaction,
@@ -95,6 +97,8 @@ async function comeOfAge(
     basis: basisOf(child),
     set: child.sharePercent,
   });
+  // Before the role: only a child's completions can wait for approval.
+  await endApproval(tx, memberId);
   await tx
     .update(members)
     .set({ role: 'adult', birthDate: null, version: nextVersion(members) })
